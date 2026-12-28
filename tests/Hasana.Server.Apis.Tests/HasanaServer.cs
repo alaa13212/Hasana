@@ -322,6 +322,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Provider));
             services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.GitHub));
             services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Asana));
+            services.AddHttpClient(AsanaClient.FILE_HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Asana));
             services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Push));
             services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Turnstile));
             services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Slack));

@@ -92,8 +92,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer, as a <see cref="ProviderFailingException" />
-    ///     when there is no answer, a gateway says there is none, nothing is at the address, or another issuer is named.
+    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read, name another issuer or give no https token endpoint, as a <see cref="ProviderFailingException" />
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, another issuer is named, or the token endpoint is not https.
     /// </summary>
     public async Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken)
     {
@@ -110,11 +110,17 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw ShowsNoProvider(exception) ? new ProviderFailingException(Refusal.ProviderUnreachable) : new RefusedException(Refusal.ProviderUnreachable);
         }
 
-        if (configuration.Issuer?.TrimEnd('/') == expected)
+        if (configuration.Issuer?.TrimEnd('/') != expected)
+        {
+            logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
+            throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
+        }
+
+        if (Uri.TryCreate(configuration.TokenEndpoint, UriKind.Absolute, out Uri? tokenEndpoint) && tokenEndpoint.Scheme == Uri.UriSchemeHttps)
             return configuration;
 
-        logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
-        throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
+        logger.LogWarning("Sign-in provider at Issuer={Issuer} states no https token endpoint, TokenEndpoint={TokenEndpoint}", expected, configuration.TokenEndpoint);
+        throw new ProviderFailingException(Refusal.ProviderUnreachable);
     }
 
     /// <summary>

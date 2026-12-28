@@ -750,7 +750,7 @@ public enum Refusal
     /// <summary>The GitHub App was connected, replaced or disconnected while GitHub was asked about the one to connect.</summary>
     GitHubConnectionChanged,
 
-    /// <summary>The GitHub server is not given as an https address.</summary>
+    /// <summary>The GitHub server is not given as a bare web address, or answers with a redirect.</summary>
     InvalidGitHubAddress,
 
     /// <summary>The GitHub App's id is missing or not a number.</summary>

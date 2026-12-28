@@ -163,6 +163,9 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity or HttpStatusCode.UnavailableForLegalReasons && !isLimited)
                 throw Refused($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
 
+            if ((int)response.StatusCode is >= 300 and < 400)
+                throw new GitHubException(Refusal.InvalidGitHubAddress, $"GitHub answered {request.RequestUri?.AbsolutePath} with a redirect, which Hasana does not follow.");
+
             if (!response.IsSuccessStatusCode)
                 throw Unanswered($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
 

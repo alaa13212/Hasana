@@ -47,6 +47,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>Whether GitHub refuses the app's keys.</summary>
     public bool ShouldRefuseKeys { get; set; }
 
+    /// <summary>Whether GitHub answers every call with a redirect.</summary>
+    public bool IsMoved { get; set; }
+
     /// <summary>What happens while Hasana waits for the app GitHub names for its keys or a manifest code, or null for nothing.</summary>
     public Func<Task>? WhileAppIsRead { get; set; }
 
@@ -76,6 +79,8 @@ internal sealed class FakeGitHub : HttpMessageHandler
         Interlocked.Increment(ref _calls);
         if (IsDown)
             return new HttpResponseMessage(HttpStatusCode.BadGateway);
+        if (IsMoved)
+            return new HttpResponseMessage(HttpStatusCode.MovedPermanently) { Headers = { Location = new Uri("https://elsewhere.example/") } };
 
         string[] path = request.RequestUri!.AbsolutePath.Trim('/').Split('/');
         if (path is ["api", "v3", ..])

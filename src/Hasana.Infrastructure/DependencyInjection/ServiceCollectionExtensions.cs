@@ -126,6 +126,7 @@ using Hasana.Infrastructure.Setup;
 using Hasana.Infrastructure.Shortcuts;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskCalendars;
@@ -233,7 +234,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailBranding, EmailBranding>();
         services.TryAddScoped<IPendingProviderSignIn, NoPendingProviderSignIn>();
         services.AddSingleton<IOrganisationSecrets, OrganisationSecrets>();
-        services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME, http => http.Timeout = ProviderClient.ANSWER_TIMEOUT);
+        services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME, http => http.Timeout = ProviderClient.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(CreateHandlerWithoutRedirects);
         services.AddSingleton<IProviderClient, ProviderClient>();
         services.AddSingleton<IStartConfiguration, StartConfiguration>();
         services.AddScoped<IProviderConnections, ProviderConnections>();
@@ -558,7 +559,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<ICurrentBrowser, NoBrowser>();
         services.AddSingleton<IConfiguredAddress, ConfiguredAddress>();
         services.AddSingleton(PushHosts.Read(configuration));
-        services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(CreateHandlerWithoutRedirects).RemoveAllLoggers();
         services.AddScoped<IPushKeys, PushKeys>();
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
@@ -571,9 +572,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeChannel, QueuedNoticeChannel>();
     }
 
+    private static SocketsHttpHandler CreateHandlerWithoutRedirects() => new() { AllowAutoRedirect = false, UseCookies = false };
+
     private static void AddSlack(IServiceCollection services)
     {
-        services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(CreateHandlerWithoutRedirects).RemoveAllLoggers();
         services.AddScoped<ISlackClient, SlackClient>();
         services.AddScoped<ISlackFailures, SlackFailures>();
         services.AddScoped<ISlackSender, SlackSender>();
@@ -586,7 +589,7 @@ public static class ServiceCollectionExtensions
     private static void AddGitHub(IServiceCollection services)
     {
         services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
-        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME, http => http.Timeout = GitHubClient.ANSWER_TIMEOUT);
+        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME, http => http.Timeout = GitHubClient.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(CreateHandlerWithoutRedirects);
         services.AddScoped<IGitHubClient, GitHubClient>();
         services.AddScoped<IGitHubService, GitHubService>();
         services.AddScoped<IPullRequests, PullRequests>();
@@ -596,7 +599,9 @@ public static class ServiceCollectionExtensions
 
     private static void AddAsanaImport(IServiceCollection services)
     {
-        services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME);
+        services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(CreateHandlerWithoutRedirects);
+        services.AddHttpClient(AsanaClient.FILE_HTTP_CLIENT_NAME)
+            .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
         services.AddScoped<IAsanaClient, AsanaClient>();
         services.AddScoped<IRawCrawlItems, RawCrawlItems>();
         services.AddScoped<IAsanaImportService, AsanaImportService>();
@@ -635,7 +640,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
         services.AddSingleton<IHostResolver, DnsHostResolver>();
         services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME)
-            .ConfigurePrimaryHttpMessageHandler(provider => ClientMetadataReader.CreateHandler(provider.GetRequiredService<IHostResolver>()));
+            .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
         services.AddScoped<IClientMetadataReader, ClientMetadataReader>();
         services.AddScoped<IAgentClients, AgentClients>();
         services.AddScoped<IAgentApprovals, AgentApprovals>();

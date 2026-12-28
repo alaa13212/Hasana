@@ -93,6 +93,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     [InlineData(Failure.ConfigurationTimedOut)]
     [InlineData(Failure.ConfigurationNotFound)]
     [InlineData(Failure.ConfigurationOfAnotherIssuer)]
+    [InlineData(Failure.ConfigurationWithoutHttps)]
     public async Task An_admin_signs_in_with_a_password_while_the_provider_fails(Failure failure)
     {
         Fail(failure);
@@ -442,6 +443,9 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         provider.IsDown = failure == Failure.Down;
         provider.IsClientRefused = failure is Failure.ClientRefused or Failure.ClientRefusedAfterCode;
         provider.IsCodeReadFirst = failure == Failure.ClientRefusedAfterCode;
+        if (failure == Failure.ConfigurationWithoutHttps)
+            provider.TokenEndpoint = "http://login.alnoor.example/token";
+
         provider.AnswerConfiguration = failure switch
         {
             Failure.ConfigurationDown => () => new HttpResponseMessage(HttpStatusCode.BadGateway),
@@ -478,6 +482,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         ConfigurationTimedOut,
         ConfigurationNotFound,
         ConfigurationOfAnotherIssuer,
+        ConfigurationWithoutHttps,
     }
 
     /// <summary>What happens to an admin's right to sign in with a password while Hasana waits for the provider.</summary>

@@ -50,6 +50,7 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     [InlineData(HttpStatusCode.NotFound, false, 1)]
     [InlineData(HttpStatusCode.Unauthorized, false, 1)]
     [InlineData(HttpStatusCode.UnavailableForLegalReasons, false, 1)]
+    [InlineData(HttpStatusCode.MovedPermanently, false, 1)]
     [InlineData(null, true, 2)]
     public async Task A_missing_pull_request_and_one_Hasana_may_not_read_are_refused_alike_and_after_as_long(HttpStatusCode? barred, bool isSuspended, int calls)
     {

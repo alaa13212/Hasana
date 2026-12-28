@@ -77,6 +77,38 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Null((await Settings(_workspace.Admin).DisconnectAsync(Ct)).App);
     }
 
+    [Theory]
+    [InlineData("https://github.example.com/admin?a=")]
+    [InlineData("https://github.example.com/#")]
+    [InlineData("https://user@github.example.com")]
+    public async Task A_server_address_with_more_than_scheme_host_and_port_is_refused_and_never_called(string server)
+    {
+        IGitHubService service = Settings(_workspace.Admin);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => service.SaveKeysAsync(Keys(server), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => service.StartManifestAsync(new GitHubManifestForm { ServerAddress = server }, Ct));
+
+        Assert.Equal(0, GitHub.Calls);
+    }
+
+    [Fact]
+    public async Task A_server_on_an_internal_address_is_connected_by_its_bare_address()
+    {
+        GitHubSettings settings = await Settings(_workspace.Admin).SaveKeysAsync(Keys(" HTTP://10.0.0.5:8080/ "), Ct);
+
+        Assert.Equal("http://10.0.0.5:8080", settings.App!.ServerAddress);
+    }
+
+    [Fact]
+    public async Task A_server_that_answers_with_a_redirect_is_refused_by_its_address()
+    {
+        GitHub.IsMoved = true;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => Settings(_workspace.Admin).SaveKeysAsync(Keys("https://github.example.com"), Ct));
+
+        Assert.Equal(1, GitHub.Calls);
+    }
+
     [Fact]
     public async Task The_manifest_asks_for_read_access_only_and_the_code_GitHub_sends_back_connects_the_app()
     {

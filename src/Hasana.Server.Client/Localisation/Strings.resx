@@ -3820,7 +3820,7 @@
     <value>GitHub did not accept the app's keys.</value>
   </data>
   <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
-    <value>Enter the GitHub address, starting with https://.</value>
+    <value>Enter only the GitHub server's address, such as https://github.example.com, with nothing after it.</value>
   </data>
   <data name="RefusalMissingGitHubAppId" xml:space="preserve">
     <value>Enter the App ID.</value>

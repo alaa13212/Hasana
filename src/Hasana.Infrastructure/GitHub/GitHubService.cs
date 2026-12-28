@@ -4,6 +4,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -137,9 +138,5 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         connection is null ? null : ConnectedGitHubApp.From(connection),
         address.Root + GitHubRoutes.WEBHOOKS);
 
-    private static string ServerOf(string typed)
-    {
-        string server = typed.Trim().TrimEnd('/');
-        return server.Length == 0 ? GitHubConnection.PUBLIC_SERVER : server;
-    }
+    private static string ServerOf(string typed) => typed.AsServerAddress() ?? GitHubConnection.PUBLIC_SERVER;
 }

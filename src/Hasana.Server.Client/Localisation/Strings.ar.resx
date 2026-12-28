@@ -3820,7 +3820,7 @@
     <value>لم يقبل GitHub مفاتيح التطبيق.</value>
   </data>
   <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
-    <value>أدخل عنوان GitHub بادئًا بـ https://.</value>
+    <value>أدخل عنوان خادم GitHub وحده، مثل https://github.example.com، دون أي شيء بعده.</value>
   </data>
   <data name="RefusalMissingGitHubAppId" xml:space="preserve">
     <value>أدخل معرّف التطبيق.</value>

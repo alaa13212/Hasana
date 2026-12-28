@@ -18,6 +18,20 @@ public static class WebAddressExtensions
     public static bool IsWebAddress(this string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
+    /// <summary>
+    ///     The scheme, host and port of <paramref name="text" />, trimmed, without a slash at the end; null when it is no http or https address or
+    ///     has a path, query, fragment or user info.
+    /// </summary>
+    public static string? AsServerAddress(this string text)
+    {
+        if (!text.IsWebAddress())
+            return null;
+
+        Uri address = new(text.Trim());
+        string server = address.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
+        return address.AbsoluteUri == server + "/" ? server : null;
+    }
+
     /// <summary>Whether <paramref name="text" /> is the address of data that holds a whole PNG, JPEG, GIF or WebP picture.</summary>
     public static bool IsPictureData(this string text) =>
         Array.Find(PICTURE_DATA, opening => text.StartsWith(opening, StringComparison.OrdinalIgnoreCase)) is { } start && Base64.IsValid(text.AsSpan(start.Length), out int length) && length > 0;

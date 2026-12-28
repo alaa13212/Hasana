@@ -10,7 +10,7 @@ public sealed class GitHubManifestForm
     public const int MAX_ORGANISATION_LENGTH = 100;
 
     /// <summary>The address of github.com or a GitHub Enterprise Server.</summary>
-    [WebAddress(Refusal.InvalidGitHubAddress)]
+    [GitHubServerAddress]
     public string ServerAddress { get; set; } = GitHubConnection.PUBLIC_SERVER;
 
     /// <summary>The GitHub organisation to own the app; empty for the admin's own account.</summary>
