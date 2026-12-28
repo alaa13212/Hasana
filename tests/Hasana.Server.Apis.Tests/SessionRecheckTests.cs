@@ -252,6 +252,20 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_provider_session_trades_its_refresh_token_and_goes_on_after_the_same_provider_is_connected_again()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        CookieContainer sara = await SignedInThroughProviderAsync(server, admin);
+        await SignInProviderTests.ConnectAsync(server, admin);
+
+        server.Clock.Advance(RECHECK);
+
+        Assert.NotNull((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+        Assert.Equal(1, server.Provider.RefreshCount);
+    }
+
+    [Fact]
     public async Task A_provider_session_whose_refresh_token_was_just_traded_ends_too_once_another_provider_is_connected()
     {
         await using HasanaSession server = HasanaServer.Start(postgres);
