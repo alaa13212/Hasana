@@ -1,13 +1,12 @@
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.People;
 
-internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session, ISharedReads reads) : IChangeActor
+internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) : IChangeActor
 {
     private long? _recordedId;
     private SystemActor? _system;
@@ -46,14 +45,14 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session, I
         if (_system is not null)
             return _system.Standing;
 
-        return await reads.ReadStandingAsync(db, RequirePersonId(), cancellationToken);
+        return await db.ReadStandingAsync(RequirePersonId(), cancellationToken);
     }
 
     public async Task<TeamRights> RightsInAsync(long teamId, CancellationToken cancellationToken) =>
-        (await reads.ReadTeamTreeAsync(db, cancellationToken)).RightsIn(teamId, await ReadStandingAsync(cancellationToken));
+        (await db.ReadTeamTreeAsync(cancellationToken)).RightsIn(teamId, await ReadStandingAsync(cancellationToken));
 
     public async Task<IReadOnlyDictionary<long, TeamRights>> RightsInEachAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
-        (await reads.ReadTeamTreeAsync(db, cancellationToken)).RightsInEach(teamIds, await ReadStandingAsync(cancellationToken));
+        (await db.ReadTeamTreeAsync(cancellationToken)).RightsInEach(teamIds, await ReadStandingAsync(cancellationToken));
 
     public void ActAs(SystemActor system) => (_system, _recordedId) = (system, null);
 

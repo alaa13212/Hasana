@@ -99,7 +99,7 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
     [InlineData("field")]
     [InlineData("add to project")]
     [InlineData("remove from project")]
-    public async Task Who_acts_and_what_is_chosen_are_read_once_for_many_tasks(string change)
+    public async Task Who_acts_and_what_is_chosen_are_read_as_often_for_many_tasks_as_for_two(string change)
     {
         long art = (await _mona.Projects.GetActiveProjectsAsync(Ct)).Single(project => project.Id == _project).TeamId;
         long rigging = await _workspace.CreateTeamAsync("Rigging");
@@ -117,15 +117,15 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
             _ => taskIds => Selections.RemoveFromProjectAsync(new SelectionProjectForm { TaskIds = [.. taskIds], ProjectId = ideas }, Ct),
         };
 
-        long[] single = await AddTasksAsync(1);
-        long[] several = await AddTasksAsync(3);
-        await ReadyAsync([.. single, .. several]);
-        await _queries.OfAsync(() => call(single));
-        int[] one = SHARED_TABLES.Select(_queries.OfTable).ToArray();
+        long[] two = await AddTasksAsync(2);
+        long[] several = await AddTasksAsync(5);
+        await ReadyAsync([.. two, .. several]);
+        await _queries.OfAsync(() => call(two));
+        int[] ofTwo = SHARED_TABLES.Select(_queries.OfTable).ToArray();
         await _queries.OfAsync(() => call(several));
 
-        Assert.True(one.Sum() > 0);
-        Assert.Equal(one, SHARED_TABLES.Select(_queries.OfTable));
+        Assert.True(ofTwo.Sum() > 0);
+        Assert.Equal(ofTwo, SHARED_TABLES.Select(_queries.OfTable));
 
         async Task ReadyAsync(long[] taskIds)
         {

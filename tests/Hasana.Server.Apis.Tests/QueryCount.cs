@@ -38,6 +38,34 @@ internal sealed partial class QueryCount : DbCommandInterceptor
         return _sent.Select(statement => statement.Text).ToList();
     }
 
+    /// <summary>
+    ///     How often each read of somebody's standing and of the team tree that <paramref name="call" /> sends comes again with no lock and no write of people, teams or memberships since; a read
+    ///     outside a transaction counts only when <paramref name="isRead" />.
+    /// </summary>
+    public async Task<IReadOnlyList<int>> RightsReadsAsync(Func<Task> call, bool isRead)
+    {
+        await RecordAsync(call);
+        List<int> counts = new();
+        Dictionary<string, int> known = new();
+        bool isCounted = isRead;
+        foreach (SentStatement statement in _sent)
+        {
+            if (LockOrRightsWrite().IsMatch(statement.Text))
+            {
+                counts.AddRange(known.Values);
+                known.Clear();
+                isCounted = true;
+            }
+            else if (isCounted && RightsRead().IsMatch(statement.Text))
+            {
+                string asked = $"{statement.Text} {string.Join(' ', statement.Parameters.Select(parameter => parameter.Value))}";
+                known[asked] = known.GetValueOrDefault(asked) + 1;
+            }
+        }
+
+        return [.. counts, .. known.Values];
+    }
+
     /// <summary>How many queries of the last <see cref="OfAsync" /> read <paramref name="table" />.</summary>
     public int OfTable(string table) => Queries.Count(query => query.Text.Contains($"FROM {table} AS ", StringComparison.Ordinal));
 
@@ -82,6 +110,13 @@ internal sealed partial class QueryCount : DbCommandInterceptor
 
     [GeneratedRegex(@"(,|\bSELECT|\bOR) \w+\.\w+ IN \(\s*SELECT \w+\.id\s+FROM tasks AS ")]
     private static partial Regex AmongTasks();
+
+    [GeneratedRegex(@"\bFOR (NO KEY )?UPDATE\b|\bFOR (KEY )?SHARE\b|LOCK TABLE|pg_advisory|(INSERT INTO|UPDATE|DELETE FROM) (people|teams|team_memberships)\b")]
+    private static partial Regex LockOrRightsWrite();
+
+    /// <summary>A read of a person's memberships, of whether they are an active Workspace admin, or of the team tree.</summary>
+    [GeneratedRegex(@"^SELECT (t\.team_id, t\.person_id, t\.role\s+FROM team_memberships AS t\s+WHERE t\.person_id = \S+|EXISTS \(\s*SELECT 1\s+FROM people AS p\s+WHERE p\.is_workspace_admin AND [^()]*\)|t\.id, t\.parent_id\s+FROM teams AS t)\s*$")]
+    private static partial Regex RightsRead();
 
     private TestWorkspace Counted(TestWorkspace workspace)
     {

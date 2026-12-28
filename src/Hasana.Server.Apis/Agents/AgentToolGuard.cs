@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Hasana.Application.Agents;
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
+using Hasana.Application.Reading;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Domain.Agents;
@@ -22,12 +24,13 @@ internal static class AgentToolGuard
         async (context, cancellationToken) =>
         {
             bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
-            if (!canChange && context.MatchedPrimitive is not McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true })
+            bool isRead = context.MatchedPrimitive is McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true };
+            if (!canChange && !isRead)
                 return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
 
             try
             {
-                return await next(context, cancellationToken);
+                return isRead ? await context.Services!.GetRequiredService<IReadSharing>().ReadTogetherAsync(() => next(context, cancellationToken).AsTask()) : await next(context, cancellationToken);
             }
             catch (FormRequiredException required)
             {

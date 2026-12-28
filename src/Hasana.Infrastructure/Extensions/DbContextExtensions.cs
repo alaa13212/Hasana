@@ -1,4 +1,5 @@
 using Hasana.Domain.Extensions;
+using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
@@ -65,6 +66,7 @@ internal static class DbContextExtensions
             catch (Exception exception) when (attempt < MAX_ATTEMPTS && IsLostRace(exception))
             {
                 db.ChangeTracker.Clear();
+                (db as HasanaDbContext)?.ForgetSharedReads();
             }
         }
     }
