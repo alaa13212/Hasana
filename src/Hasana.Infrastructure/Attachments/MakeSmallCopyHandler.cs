@@ -15,9 +15,6 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     /// <summary>The largest file a small copy is made of.</summary>
     private const long MAX_BYTES = 50 * 1024 * 1024;
 
-    /// <summary>How long the work on one picture may take once it is read.</summary>
-    private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(10);
-
     /// <summary>The wait before attachments copied meanwhile are looked for.</summary>
     private static readonly TimeSpan FOLLOW_UP_DELAY = TimeSpan.FromMinutes(1);
 
@@ -69,23 +66,8 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
         if (await ReadAsync(picture, cancellationToken) is not { } content)
             return null;
 
-        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        time.CancelAfter(WORK_LIMIT);
-        byte[]? copy = null;
-        try
-        {
-            copy = maker.TryMake(content, time.Token);
-        }
-        catch (Exception failure)
-        {
-            logger.LogWarning(failure, "Small copies: reading a picture failed. Key={Key}", picture.StorageKey);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if (copy is null)
-            logger.LogInformation("Small copies: none could be made of a picture, which keeps its icon. Key={Key} IsOutOfTime={IsOutOfTime}", picture.StorageKey, time.IsCancellationRequested);
-
-        return copy;
+        return PictureReader.TryInTime(token => maker.TryMake(content, token), (failure, isOutOfTime) =>
+            logger.Log(failure is null ? LogLevel.Information : LogLevel.Warning, failure, "Small copies: none could be made of a picture, which keeps its icon. Key={Key} IsOutOfTime={IsOutOfTime}", picture.StorageKey, isOutOfTime), cancellationToken);
     }
 
     /// <summary>The content of <paramref name="picture" />; null when the storage has none.</summary>

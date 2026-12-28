@@ -88,7 +88,10 @@ public sealed class Person : INamed, ISearchable
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 
     /// <summary>Whether the person or a workspace admin removed the person's picture, after which none shows until the person chooses one.</summary>
-    public bool HasRemovedPicture { get; set; }
+    public bool HasRemovedPicture { get; private set; }
+
+    /// <summary>The source whose picture the person picked to show; null when they picked none.</summary>
+    public PersonPictureSource? PickedPictureSource { get; private set; }
 
     /// <summary>The person's pictures, at most one from each source.</summary>
     public List<PersonPicture> Pictures { get; set; } = [];
@@ -105,6 +108,12 @@ public sealed class Person : INamed, ISearchable
     /// </summary>
     public bool MustAddAuthenticatorCode(bool isRequired, bool isPasswordSignInOn) =>
         isRequired && isPasswordSignInOn && HasPasswordAccount && !HasAuthenticatorCode;
+
+    /// <summary>Picks the picture from <paramref name="source" /> to show, also after a removal.</summary>
+    public void PickPicture(PersonPictureSource source) => (HasRemovedPicture, PickedPictureSource) = (false, source);
+
+    /// <summary>Has no picture of the person show, whichever arrives later, until one is picked.</summary>
+    public void RemovePicture() => (HasRemovedPicture, PickedPictureSource) = (true, null);
 
     /// <summary>Folds the name and email into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name, Email);

@@ -11,9 +11,14 @@ public sealed class PersonPicture
 {
     private const int KEY_LENGTH = 32;
 
-    /// <summary>Whether a picture is the one Hasana shows of its person.</summary>
+    /// <summary>
+    ///     Whether a picture is the one Hasana shows of its person: none after a removal, else the one from the source the person picked, else the one from the first source that
+    ///     has one.
+    /// </summary>
     public static readonly Expression<Func<PersonPicture, bool>> IS_SHOWN = picture =>
-        !picture.Person.HasRemovedPicture && !picture.Person.Pictures.Any(other => other.Source < picture.Source);
+        !picture.Person.HasRemovedPicture
+        && (picture.Source == picture.Person.PickedPictureSource
+            || !picture.Person.Pictures.Any(other => other.Source == picture.Person.PickedPictureSource || other.Source < picture.Source));
 
     public long Id { get; set; }
 

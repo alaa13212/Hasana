@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228024554_AddPersonPictures";
+    public override string LastMigrationId => "20261228032303_AddPersonPictures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4046,6 +4046,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
+
+                b.Property<int?>("PickedPictureSource")
+                    .HasColumnType("integer")
+                    .HasColumnName("picked_picture_source");
 
                 b.Property<string>("ProviderEmail")
                     .HasMaxLength(320)

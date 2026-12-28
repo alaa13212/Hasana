@@ -5,13 +5,13 @@ namespace Hasana.Infrastructure.Attachments;
 /// <summary>Reads pictures, which may be broken, huge or hostile.</summary>
 internal static class PictureReader
 {
-    /// <summary>The most pixels a picture may have.</summary>
-    private const long MAX_PIXELS = 64_000_000;
-
     /// <summary>How many times larger than asked for a picture is read at when its kind can be read smaller than it is.</summary>
     private const int READ_SCALE = 4;
 
     public static readonly SKSamplingOptions SAMPLING = new(SKFilterMode.Linear, SKMipmapMode.Linear);
+
+    /// <summary>How long the work on one picture may take.</summary>
+    private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(10);
 
     /// <summary>What the files of each kind that is read hold, and where.</summary>
     private static readonly (int Offset, byte[] Bytes)[] SIGNATURES =
@@ -24,20 +24,47 @@ internal static class PictureReader
     ];
 
     /// <summary>
-    ///     The first frame of <paramref name="picture" /> as it is meant to be seen, no larger than <paramref name="scaleOf" /> says of its size; null when it is broken, of a kind
-    ///     that cannot be read, over the pixel limit or not read before <paramref name="cancellationToken" /> ends.
+    ///     What <paramref name="make" /> makes of a picture within the time limit; null when it fails or makes nothing, after telling <paramref name="onNothing" /> the failure, if
+    ///     any, and whether the time was up.
     /// </summary>
-    public static SKBitmap? TryRead(byte[] picture, Func<SKSizeI, double> scaleOf, CancellationToken cancellationToken)
+    public static T? TryInTime<T>(Func<CancellationToken, T?> make, Action<Exception?, bool> onNothing, CancellationToken cancellationToken)
+        where T : class
+    {
+        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        time.CancelAfter(WORK_LIMIT);
+        T? made = null;
+        Exception? failure = null;
+        try
+        {
+            made = make(time.Token);
+        }
+        catch (Exception thrown)
+        {
+            failure = thrown;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (made is null)
+            onNothing(failure, time.IsCancellationRequested);
+
+        return made;
+    }
+
+    /// <summary>
+    ///     The first frame of <paramref name="picture" /> as it is meant to be seen, no larger than <paramref name="scaleOf" /> says of its size; null when it is broken, of a kind
+    ///     that cannot be read, too large for <paramref name="scaleOf" /> to give a scale or not read before <paramref name="cancellationToken" /> ends.
+    /// </summary>
+    public static SKBitmap? TryRead(byte[] picture, Func<SKSizeI, double?> scaleOf, CancellationToken cancellationToken)
     {
         if (!SIGNATURES.Any(signature => picture.AsSpan(Math.Min(signature.Offset, picture.Length)).StartsWith(signature.Bytes)))
             return null;
 
         using StoppableStream content = new(picture, cancellationToken);
         using SKCodec? codec = SKCodec.Create(content);
-        if (codec is null || (long)codec.Info.Width * codec.Info.Height > MAX_PIXELS)
+        if (codec is null || scaleOf(codec.Info.Size) is not { } asked)
             return null;
 
-        double scale = Math.Min(1, scaleOf(codec.Info.Size));
+        double scale = Math.Min(1, asked);
         using SKBitmap? read = Read(codec, (float)Math.Min(1, scale * READ_SCALE));
         if (read is null || cancellationToken.IsCancellationRequested)
             return null;

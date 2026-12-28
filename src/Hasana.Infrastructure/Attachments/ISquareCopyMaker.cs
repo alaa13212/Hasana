@@ -4,8 +4,8 @@ namespace Hasana.Infrastructure.Attachments;
 internal interface ISquareCopyMaker
 {
     /// <summary>
-    ///     A WebP copy of the middle square of <paramref name="picture" /> for each of <paramref name="sides" />, in pixels, none enlarged and with nothing else that the file holds;
-    ///     null when it is broken, of a kind that cannot be read, over the pixel limit or not read before <paramref name="cancellationToken" /> ends.
+    ///     WebP copies of the middle square of <paramref name="picture" />, none enlarged and with nothing else that the file holds; null when it is broken, of a kind that cannot be
+    ///     read, too long on a side or not read before <paramref name="cancellationToken" /> ends.
     /// </summary>
-    IReadOnlyList<byte[]>? TryMake(byte[] picture, IReadOnlyList<int> sides, CancellationToken cancellationToken);
+    SquareCopies? TryMake(byte[] picture, CancellationToken cancellationToken);
 }

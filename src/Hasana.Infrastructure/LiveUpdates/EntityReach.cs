@@ -631,7 +631,7 @@ internal static class EntityReach
         if (change.HasChanged(nameof(Person.DeactivatedAt)))
             reach.DeactivationIds.Add(((Person)change.Entity).Id);
 
-        if (change.HasChanged(nameof(Person.HasRemovedPicture)))
+        if (change.HasChanged(nameof(Person.HasRemovedPicture)) || change.HasChanged(nameof(Person.PickedPictureSource)))
             reach.Items.Add(LiveItem.PersonPictures);
     }
 

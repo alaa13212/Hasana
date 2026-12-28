@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261228024554_AddPersonPictures")]
+[Migration("20261228032303_AddPersonPictures")]
 partial class AddPersonPictures
 {
     /// <inheritdoc />
@@ -4044,6 +4044,10 @@ partial class AddPersonPictures
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
+
+                b.Property<int?>("PickedPictureSource")
+                    .HasColumnType("integer")
+                    .HasColumnName("picked_picture_source");
 
                 b.Property<string>("ProviderEmail")
                     .HasMaxLength(320)

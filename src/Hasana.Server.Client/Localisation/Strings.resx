@@ -14935,10 +14935,10 @@
     <value>A template can have at most 100 custom fields.</value>
   </data>
   <data name="RefusalInvalidPersonPicture" xml:space="preserve">
-    <value>Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP or GIF.</value>
+    <value>Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP, GIF or BMP.</value>
   </data>
   <data name="RefusalSvgPersonPicture" xml:space="preserve">
-    <value>An SVG cannot be your picture. Choose a JPEG, PNG, WebP or GIF.</value>
+    <value>An SVG cannot be your picture. Choose a JPEG, PNG, WebP, GIF or BMP.</value>
   </data>
   <data name="RefusalPersonPictureTooLarge" xml:space="preserve">
     <value>This file is too large. A picture is at most 15 MB.</value>
@@ -14968,7 +14968,7 @@
     <value>Their initials show in its place. Only they can upload another one.</value>
   </data>
   <data name="PictureHint" xml:space="preserve">
-    <value>JPEG, PNG, WebP or GIF, up to 15 MB. Everyone in the workspace sees it.</value>
+    <value>JPEG, PNG, WebP, GIF or BMP, up to 15 MB. Everyone in the workspace sees it.</value>
   </data>
   <data name="PositionPicture" xml:space="preserve">
     <value>Position your picture</value>

@@ -4,9 +4,13 @@ using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 
 namespace Hasana.Server.Apis.Tests;
@@ -16,6 +20,12 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
 {
     /// <summary>What the metadata of an uploaded photo says of where it was taken.</summary>
     private const string LOCATION = "24.7136N 46.6753E";
+
+    /// <summary>A source after <see cref="PersonPictureSource.Upload" /> in the order of precedence.</summary>
+    private const PersonPictureSource SECOND = PersonPictureSource.Upload + 1;
+
+    /// <summary>A source after <see cref="SECOND" /> in the order of precedence.</summary>
+    private const PersonPictureSource THIRD = SECOND + 1;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -143,6 +153,89 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Single(await Pictures(_omar).GetPicturesAsync(Ct));
     }
 
+    [Fact]
+    public async Task Without_a_pick_the_picture_from_the_first_source_shows_whichever_arrives_first()
+    {
+        await KeepAsync(THIRD);
+        Assert.Equal(THIRD, await ShownSourceAsync());
+
+        await KeepAsync(SECOND);
+        Assert.Equal(SECOND, await ShownSourceAsync());
+
+        await KeepAsync(THIRD);
+        Assert.Equal(SECOND, await ShownSourceAsync());
+    }
+
+    [Fact]
+    public async Task An_upload_stays_shown_when_a_picture_arrives_from_another_source()
+    {
+        await KeepAsync(SECOND);
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        Assert.Equal(PersonPictureSource.Upload, await ShownSourceAsync());
+
+        await KeepAsync(SECOND);
+        Assert.Equal(PersonPictureSource.Upload, await ShownSourceAsync());
+    }
+
+    [Fact]
+    public async Task After_a_removal_no_source_shows_until_the_person_picks_one_which_then_wins_over_the_first()
+    {
+        await KeepAsync(THIRD);
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        await Pictures(_mona).RemoveOwnAsync(Ct);
+        await KeepAsync(SECOND);
+        await KeepAsync(THIRD);
+        Assert.Null(await ShownSourceAsync());
+
+        await PickAsync(THIRD);
+        Assert.Equal(THIRD, await ShownSourceAsync());
+
+        await KeepAsync(THIRD);
+        await KeepAsync(SECOND);
+        Assert.Equal(THIRD, await ShownSourceAsync());
+
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        Assert.Equal(PersonPictureSource.Upload, await ShownSourceAsync());
+    }
+
+    [Fact]
+    public async Task A_picked_source_without_a_picture_leaves_the_first_source_shown()
+    {
+        await KeepAsync(SECOND);
+        await KeepAsync(THIRD);
+        await PickAsync(PersonPictureSource.Upload);
+
+        Assert.Equal(SECOND, await ShownSourceAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_picture_that_cannot_be_saved_leaves_the_old_one_and_no_files(bool isStorageFailing)
+    {
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        long old = await PictureIdAsync(_mona);
+        string[] oldFiles = _workspace.Server.Files.Keys.Order().ToArray();
+
+        if (isStorageFailing)
+        {
+            _workspace.Server.Files.SavesLeft = 1;
+            await Assert.ThrowsAnyAsync<Exception>(() => UploadAsync(_mona, TestPictures.Png(400, 400)));
+        }
+        else
+        {
+            using FailingWrites failing = FailingWrites.Of(_workspace.Server, "INSERT INTO person_pictures ");
+            await Assert.ThrowsAnyAsync<Exception>(() => UploadAsync(_mona, TestPictures.Png(400, 400)));
+        }
+
+        Assert.Equal(isStorageFailing ? 3 : 4, _workspace.Server.Files.Keys.Count);
+        Assert.Equal(old, await PictureIdAsync(_mona));
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
+        await ReleaseAsync();
+        Assert.Equal(oldFiles, _workspace.Server.Files.Keys.Order());
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(_mona, old));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -178,6 +271,8 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
         await AssertRefusedAsync(Refusal.InvalidPersonPicture, "Not a picture"u8.ToArray());
         await AssertRefusedAsync(Refusal.InvalidPersonPicture, []);
         await AssertRefusedAsync(Refusal.InvalidPersonPicture, TestPictures.HUGE);
+        await AssertRefusedAsync(Refusal.InvalidPersonPicture, TestPictures.Png(4097, 10));
+        await AssertRefusedAsync(Refusal.InvalidPersonPicture, TestPictures.Png(10, 4097));
         await AssertRefusedAsync(Refusal.InvalidPersonPicture, TestPictures.Png(300, 300)[..60]);
         await AssertRefusedAsync(Refusal.SvgPersonPicture, """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"""u8.ToArray());
         await AssertRefusedAsync(Refusal.PersonPictureTooLarge, new byte[PersonPictureForm.SIZE_LIMIT + 1]);
@@ -228,6 +323,34 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
     {
         using HttpResponseMessage answer = await ReadAsync(member, new PersonPictureCopy(pictureId, PersonPictureSize.Large));
         return answer.StatusCode;
+    }
+
+    /// <summary>Gives Mona a picture from <paramref name="source" />.</summary>
+    private async Task KeepAsync(PersonPictureSource source)
+    {
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IPersonPictures>().KeepAsync(new NewPersonPicture(_mona.Id, source, TestPictures.Png(300, 300)), Ct);
+    }
+
+    /// <summary>Has Mona pick the picture from <paramref name="source" />.</summary>
+    private async Task PickAsync(PersonPictureSource source)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        (await db.People.SingleAsync(person => person.Id == _mona.Id, Ct)).PickPicture(source);
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>The source of the picture everyone sees of Mona; null while they see none.</summary>
+    private async Task<PersonPictureSource?> ShownSourceAsync()
+    {
+        IReadOnlyList<ShownPersonPicture> shown = await Pictures(_omar).GetPicturesAsync(Ct);
+        if (shown.Count == 0)
+            return null;
+
+        long id = Assert.Single(shown).PictureId;
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(_omar, id));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        return (await db.PersonPictures.SingleAsync(picture => picture.Id == id, Ct)).Source;
     }
 
     /// <summary>Runs every job that is due to drop files no picture holds.</summary>

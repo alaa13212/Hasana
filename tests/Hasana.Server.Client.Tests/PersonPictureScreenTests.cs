@@ -97,8 +97,8 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", Refusal.InvalidPersonPicture, "Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP or GIF.")]
-    [InlineData("en", Refusal.SvgPersonPicture, "An SVG cannot be your picture. Choose a JPEG, PNG, WebP or GIF.")]
+    [InlineData("en", Refusal.InvalidPersonPicture, "Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP, GIF or BMP.")]
+    [InlineData("en", Refusal.SvgPersonPicture, "An SVG cannot be your picture. Choose a JPEG, PNG, WebP, GIF or BMP.")]
     [InlineData("en", Refusal.PersonPictureTooLarge, "This file is too large. A picture is at most 15 MB.")]
     [InlineData("ar", Refusal.PersonPictureTooLarge, "هذا الملف كبير جدًا. حجم الصورة 15 ميغابايت على الأكثر.")]
     public void A_file_that_cannot_be_used_says_why_and_opens_nothing(string code, Refusal refusal, string words)

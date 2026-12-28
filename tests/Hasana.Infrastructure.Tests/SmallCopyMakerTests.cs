@@ -6,8 +6,6 @@ namespace Hasana.Infrastructure.Tests;
 
 public sealed class SmallCopyMakerTests
 {
-    private const int EXIF_ORIENTATION_OFFSET = 28;
-
     /// <summary>A GIF of one red pixel.</summary>
     private static readonly byte[] GIF = Convert.FromHexString("47494638396101000100800000FF000000000021F90400000000002C00000000010001000002024401003B");
 
@@ -21,28 +19,28 @@ public sealed class SmallCopyMakerTests
     [InlineData(SKEncodedImageFormat.Webp)]
     public void A_picture_gets_a_small_WebP_of_its_shape(SKEncodedImageFormat kind)
     {
-        using SKBitmap copy = Read(MAKER.TryMake(Picture(new SKSizeI(2000, 1000), kind), Ct));
+        using SKBitmap copy = CopiedPictures.Read(MAKER.TryMake(CopiedPictures.Picture(new SKSizeI(2000, 1000), kind), Ct));
 
         Assert.Equal((SmallCopyMaker.SIDE, SmallCopyMaker.SIDE / 2), (copy.Width, copy.Height));
-        AssertColour(SKColors.Red, copy.GetPixel(10, 60));
-        AssertColour(SKColors.Blue, copy.GetPixel(245, 60));
+        CopiedPictures.AssertColour(SKColors.Red, copy.GetPixel(10, 60));
+        CopiedPictures.AssertColour(SKColors.Blue, copy.GetPixel(245, 60));
     }
 
     [Fact]
     public void A_GIF_and_a_BMP_get_one_and_a_small_picture_is_not_enlarged()
     {
-        using SKBitmap gif = Read(MAKER.TryMake(GIF, Ct));
-        using SKBitmap bmp = Read(MAKER.TryMake(Bmp(), Ct));
+        using SKBitmap gif = CopiedPictures.Read(MAKER.TryMake(GIF, Ct));
+        using SKBitmap bmp = CopiedPictures.Read(MAKER.TryMake(Bmp(), Ct));
 
         Assert.Equal((1, 1), (gif.Width, gif.Height));
-        AssertColour(SKColors.Red, gif.GetPixel(0, 0));
+        CopiedPictures.AssertColour(SKColors.Red, gif.GetPixel(0, 0));
         Assert.Equal((4, 4), (bmp.Width, bmp.Height));
     }
 
     [Fact]
     public void A_very_long_picture_keeps_at_least_a_pixel_of_its_width()
     {
-        using SKBitmap copy = Read(MAKER.TryMake(Picture(new SKSizeI(4000, 2), SKEncodedImageFormat.Png), Ct));
+        using SKBitmap copy = CopiedPictures.Read(MAKER.TryMake(CopiedPictures.Picture(new SKSizeI(4000, 2), SKEncodedImageFormat.Png), Ct));
 
         Assert.Equal((SmallCopyMaker.SIDE, 1), (copy.Width, copy.Height));
     }
@@ -54,7 +52,7 @@ public sealed class SmallCopyMakerTests
         clear.Erase(SKColors.Transparent);
         using SKData file = clear.Encode(SKEncodedImageFormat.Png, 100);
 
-        using SKBitmap copy = Read(MAKER.TryMake(file.ToArray(), Ct));
+        using SKBitmap copy = CopiedPictures.Read(MAKER.TryMake(file.ToArray(), Ct));
 
         Assert.Equal(0, copy.GetPixel(100, 100).Alpha);
     }
@@ -71,18 +69,18 @@ public sealed class SmallCopyMakerTests
     [InlineData(8, true, 60, 245)]
     public void A_photo_stored_turned_stands_upright(byte orientation, bool isOnItsSide, int redX, int redY)
     {
-        byte[] photo = Oriented(Picture(new SKSizeI(1200, 600), SKEncodedImageFormat.Jpeg), orientation);
+        byte[] photo = CopiedPictures.Oriented(CopiedPictures.Picture(new SKSizeI(1200, 600), SKEncodedImageFormat.Jpeg), orientation);
 
-        using SKBitmap copy = Read(MAKER.TryMake(photo, Ct));
+        using SKBitmap copy = CopiedPictures.Read(MAKER.TryMake(photo, Ct));
 
         Assert.Equal(isOnItsSide ? (128, 256) : (256, 128), (copy.Width, copy.Height));
-        AssertColour(SKColors.Red, copy.GetPixel(redX, redY));
+        CopiedPictures.AssertColour(SKColors.Red, copy.GetPixel(redX, redY));
     }
 
     [Fact]
     public void A_broken_picture_and_a_file_of_another_kind_get_none()
     {
-        byte[] whole = Picture(new SKSizeI(2000, 1000), SKEncodedImageFormat.Png);
+        byte[] whole = CopiedPictures.Picture(new SKSizeI(2000, 1000), SKEncodedImageFormat.Png);
 
         Assert.Null(MAKER.TryMake(whole[..(whole.Length / 2)], Ct));
         Assert.Null(MAKER.TryMake([1, 2, 3], Ct));
@@ -107,23 +105,7 @@ public sealed class SmallCopyMakerTests
         using CancellationTokenSource time = new();
         time.Cancel();
 
-        Assert.Null(MAKER.TryMake(Picture(new SKSizeI(2000, 1000), SKEncodedImageFormat.Png), time.Token));
-    }
-
-    /// <summary>A picture whose first half across is red and whose other half is blue.</summary>
-    private static byte[] Picture(SKSizeI size, SKEncodedImageFormat kind)
-    {
-        using SKBitmap picture = new(new SKImageInfo(size.Width, size.Height));
-        using (SKCanvas canvas = new(picture))
-        {
-            canvas.Clear(SKColors.Blue);
-            using SKPaint red = new();
-            red.Color = SKColors.Red;
-            canvas.DrawRect(0, 0, size.Width / 2f, size.Height, red);
-        }
-
-        using SKData file = picture.Encode(kind, 100);
-        return file.ToArray();
+        Assert.Null(MAKER.TryMake(CopiedPictures.Picture(new SKSizeI(2000, 1000), SKEncodedImageFormat.Png), time.Token));
     }
 
     /// <summary>A black BMP of four by four pixels.</summary>
@@ -133,28 +115,5 @@ public sealed class SmallCopyMakerTests
         "BM"u8.CopyTo(file);
         (file[2], file[10], file[14], file[18], file[22], file[26], file[28]) = (102, 54, 40, 4, 4, 1, 24);
         return file;
-    }
-
-    /// <summary>The <paramref name="photo" /> with an EXIF part that says how it was stored.</summary>
-    private static byte[] Oriented(byte[] photo, byte orientation)
-    {
-        byte[] exif = Convert.FromHexString("FFE100224578696600004D4D002A000000080001011200030000000100010000" + "00000000");
-        exif[EXIF_ORIENTATION_OFFSET + 1] = orientation;
-        return [.. photo[..2], .. exif, .. photo[2..]];
-    }
-
-    private static SKBitmap Read(byte[]? copy)
-    {
-        Assert.NotNull(copy);
-        using SKCodec codec = SKCodec.Create(new MemoryStream(copy));
-        Assert.Equal(SKEncodedImageFormat.Webp, codec.EncodedFormat);
-        return SKBitmap.Decode(copy);
-    }
-
-    private static void AssertColour(SKColor expected, SKColor actual)
-    {
-        Assert.InRange(actual.Red - expected.Red, -30, 30);
-        Assert.InRange(actual.Green - expected.Green, -30, 30);
-        Assert.InRange(actual.Blue - expected.Blue, -30, 30);
     }
 }

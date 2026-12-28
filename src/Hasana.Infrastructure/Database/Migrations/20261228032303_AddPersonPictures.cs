@@ -18,6 +18,12 @@ internal partial class AddPersonPictures : Migration
             nullable: false,
             defaultValue: false);
 
+        migrationBuilder.AddColumn<int>(
+            name: "picked_picture_source",
+            table: "people",
+            type: "integer",
+            nullable: true);
+
         migrationBuilder.CreateTable(
             name: "person_pictures",
             columns: table => new
@@ -59,6 +65,10 @@ internal partial class AddPersonPictures : Migration
 
         migrationBuilder.DropColumn(
             name: "has_removed_picture",
+            table: "people");
+
+        migrationBuilder.DropColumn(
+            name: "picked_picture_source",
             table: "people");
     }
 }

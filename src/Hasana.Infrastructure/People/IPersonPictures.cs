@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.People;
 internal interface IPersonPictures
 {
     /// <summary>
-    ///     Checks the file, stores square copies of it and gives them to the person in place of what they had from the same source; an upload also ends a removal. Refuses with
+    ///     Checks the file, stores square copies of it and gives them to the person in place of what they had from the same source; an upload is also picked to show, which ends a removal. Refuses with
     ///     <see cref="Refusal.InvalidPersonPicture" />, <see cref="Refusal.SvgPersonPicture" /> and <see cref="Refusal.PersonPictureTooLarge" />.
     /// </summary>
     Task KeepAsync(NewPersonPicture picture, CancellationToken cancellationToken);

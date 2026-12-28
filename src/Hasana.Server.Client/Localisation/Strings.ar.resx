@@ -14935,10 +14935,10 @@
     <value>لا يزيد القالب على 100 حقل مخصص.</value>
   </data>
   <data name="RefusalInvalidPersonPicture" xml:space="preserve">
-    <value>لا يستطيع Hasana قراءة هذا الملف كصورة. اختر صورة JPEG أو PNG أو WebP أو GIF.</value>
+    <value>لا يستطيع Hasana قراءة هذا الملف كصورة. اختر صورة JPEG أو PNG أو WebP أو GIF أو BMP.</value>
   </data>
   <data name="RefusalSvgPersonPicture" xml:space="preserve">
-    <value>لا يمكن أن تكون صورتك ملف SVG. اختر صورة JPEG أو PNG أو WebP أو GIF.</value>
+    <value>لا يمكن أن تكون صورتك ملف SVG. اختر صورة JPEG أو PNG أو WebP أو GIF أو BMP.</value>
   </data>
   <data name="RefusalPersonPictureTooLarge" xml:space="preserve">
     <value>هذا الملف كبير جدًا. حجم الصورة 15 ميغابايت على الأكثر.</value>
@@ -14968,7 +14968,7 @@
     <value>تظهر الأحرف الأولى من الاسم مكانها، ولا يمكن لغير صاحب الصورة رفع صورة أخرى.</value>
   </data>
   <data name="PictureHint" xml:space="preserve">
-    <value>صورة JPEG أو PNG أو WebP أو GIF لا تتجاوز 15 ميغابايت. يراها كل من في مساحة العمل.</value>
+    <value>صورة JPEG أو PNG أو WebP أو GIF أو BMP لا تتجاوز 15 ميغابايت. يراها كل من في مساحة العمل.</value>
   </data>
   <data name="PositionPicture" xml:space="preserve">
     <value>اضبط موضع صورتك</value>
