@@ -54,6 +54,9 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
             if (isPeriodGiven)
                 report.Add(new ReportedLoss(ImportReportKind.GoalPeriodGiven));
 
+            if (goal.TeamId is null && facts.IsTeamMissing)
+                report.Add(new ReportedLoss(ImportReportKind.GoalTeamMissing));
+
             ImportedGoal arrival = new(facts, goal, AsanaGoalMeasure.Of(facts.Record["metric"]), report);
             Measure(arrival);
             await ShareAsync(arrival, cancellationToken);

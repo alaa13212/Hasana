@@ -12984,6 +12984,9 @@
   <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
     <value>أُغلق في يوم الاستيراد لأن Asana لم تعطِ يوم إغلاقه</value>
   </data>
+  <data name="ImportReportKindGoalTeamMissing" xml:space="preserve">
+    <value>بلا فريق في Asana، فأصبح من أهداف المنظمة</value>
+  </data>
   <data name="StatusUpdateMadeByImport" xml:space="preserve">
     <value>أنشأه الاستيراد</value>
   </data>

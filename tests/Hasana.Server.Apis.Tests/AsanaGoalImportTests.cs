@@ -10,6 +10,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -105,7 +106,27 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
         Assert.Equal([("6001", "Paint", "Art", true), ("6002", "Grow", null, true), ("6003", "Shine", "Art", true), ("6004", "Loose", null, true)],
             goals.Select(goal => (goal.AsanaGid!, goal.Name, goal.Team, goal.IsStamped)));
         Assert.Equal(told + 1, await db.InboxItems.CountAsync(Ct));
-        Assert.Equal([("Shine", ImportReportKind.GoalClosingDayMissing, null)], await GoalEntriesAsync());
+        Assert.Equal([("Loose", ImportReportKind.GoalTeamMissing, null), ("Shine", ImportReportKind.GoalClosingDayMissing, null)], await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task A_goal_without_a_team_is_listed_as_made_an_Organisation_goal_unless_it_was_a_company_goal_or_goes_to_a_team()
+    {
+        Crawl.OfferGoals(("6001", "Company", null, []), ("6002", "Loose", null, []), ("6003", "Placed", null, []), ("6004", "Paint", "Art", []));
+        Crawl.DescribeGoal("6002", """{"is_workspace_level":false}""");
+        Crawl.DescribeGoal("6003", """{"is_workspace_level":false}""");
+        await Crawl.CrawlAsync();
+        await Crawl.LoadEverythingAsync();
+        Assert.Equal([("Loose", ImportReportKind.GoalTeamMissing, null), ("Placed", ImportReportKind.GoalTeamMissing, null)], await GoalEntriesAsync());
+
+        ImportSlice left = await BreakOffAsync("Placed");
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        await db.ImportLoadGoals.Where(row => row.Goal.Name == "Placed").ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, Games), Ct);
+        await Crawl.RunAsync(left);
+
+        Assert.Equal([("Company", null), ("Loose", null), ("Paint", "Art"), ("Placed", "Games")],
+            (await db.Goals.OrderBy(goal => goal.Name).Select(goal => new { goal.Name, Team = goal.Team == null ? null : goal.Team.Name }).ToListAsync(Ct)).Select(goal => (goal.Name, goal.Team)));
+        Assert.Equal([("Loose", ImportReportKind.GoalTeamMissing, null)], await GoalEntriesAsync());
     }
 
     [Fact]
