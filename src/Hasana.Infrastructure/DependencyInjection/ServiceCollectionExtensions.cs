@@ -643,7 +643,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
         services.AddScoped<IImportProjectLinks, ImportProjectLinks>();
+        services.AddScoped<IImportPhotos, ImportPhotos>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
+        services.AddJob<KeepAsanaPhoto, KeepAsanaPhotoHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }
 

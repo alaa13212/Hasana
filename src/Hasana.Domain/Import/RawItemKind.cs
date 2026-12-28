@@ -62,4 +62,7 @@ public enum RawItemKind
 
     /// <summary>A goal's Status updates.</summary>
     GoalStatusUpdates,
+
+    /// <summary>The photo of a user.</summary>
+    Photo = 40,
 }

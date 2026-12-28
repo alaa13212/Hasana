@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,9 @@ public sealed class AsanaUser
     public long? PersonId { get; set; }
 
     public Person? Person { get; set; }
+
+    /// <summary>The hash of the user's photo last given to the person they are; null until one is.</summary>
+    [StringLength(TokenHashes.LENGTH)] public string? PhotoHash { get; set; }
 
     /// <summary>Whether the user's membership of the Asana workspace is active; null when the latest crawl was not told.</summary>
     public bool? IsActive { get; set; }

@@ -45,6 +45,8 @@ internal static class AsanaKinds
 
     private const string GOAL_CONNECTION_FIELDS = "resource_subtype,contribution_weight,supporting_resource.name,supporting_resource.resource_type,supporting_resource.resource_subtype";
 
+    private const string PHOTO_FIELDS = "photo,photo.image_1024x1024,photo.image_128x128";
+
     /// <summary>The type Asana names for a portfolio among the items of another.</summary>
     private const string PORTFOLIO_TYPE = "portfolio";
 
@@ -58,7 +60,11 @@ internal static class AsanaKinds
     [
         new(RawItemKind.Projects, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/projects", "name,archived")) { ZipPath = _ => "shared/projects.json" },
         new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")) { ZipPath = _ => "shared/teams.json", WhenRefused = WhenRefused.LeaveOut },
-        new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email,photo")) { ZipPath = _ => "shared/users.json" },
+        new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email," + PHOTO_FIELDS))
+        {
+            ZipPath = _ => "shared/users.json",
+            Find = FoundInUsers,
+        },
         new(RawItemKind.WorkspaceMemberships, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin"))
             { ZipPath = _ => "shared/workspace_memberships.json" },
         new(RawItemKind.CustomFields, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/custom_fields", "name,type,description,enum_options.name,enum_options.color,enum_options.enabled,precision"))
@@ -102,7 +108,7 @@ internal static class AsanaKinds
             ZipPath = gid => $"tasks/{gid}/attachments.json",
             Find = attachments => attachments.Where(IsKeptByAsana).Select(FileOf),
         },
-        new(RawItemKind.File, AsanaScope.Found, AsanaReading.File, gid => Fields($"attachments/{gid}", "download_url")),
+        new(RawItemKind.File, AsanaScope.Found, AsanaReading.File, gid => Fields($"attachments/{gid}", "download_url")) { FileOf = AsanaFile.AttachedAs },
         new(RawItemKind.Portfolio, AsanaScope.Found, AsanaReading.Record, gid => Fields($"portfolios/{gid}", PORTFOLIO_FIELDS)) { ZipPath = gid => $"shared/portfolios/{gid}/portfolio.json" },
         new(RawItemKind.PortfolioItems, AsanaScope.Found, AsanaReading.List, gid => Fields($"portfolios/{gid}/items", "name,resource_type,resource_subtype"))
         {
@@ -122,6 +128,12 @@ internal static class AsanaKinds
             { ZipPath = gid => $"shared/goals/{gid}/connections.json" },
         new(RawItemKind.GoalMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", MEMBER_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/members.json" },
         new(RawItemKind.GoalStatusUpdates, AsanaScope.Found, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/status_updates.json" },
+        new(RawItemKind.Photo, AsanaScope.Found, AsanaReading.File, gid => Fields($"users/{gid}", PHOTO_FIELDS))
+        {
+            FileOf = AsanaFile.PhotoOf,
+            WhenRefused = WhenRefused.LeaveOut,
+            IsOptional = true,
+        },
     ];
 
     /// <summary>The kinds the workspace has one list of that not every plan of Asana offers.</summary>
@@ -152,6 +164,16 @@ internal static class AsanaKinds
 
         return kinds.Select(kind => Of(kind).ItemOf(gid));
     });
+
+    /// <summary>The photo of each user of a list who has one.</summary>
+    private static IEnumerable<FoundItem> FoundInUsers(IEnumerable<JsonObject> users)
+    {
+        foreach (JsonObject user in users)
+        {
+            if (user.GidOf() is { } gid && AsanaFile.PhotoOf(user) is { } photo)
+                yield return new FoundItem(RawItemKind.Photo, gid, $"shared/photos/{gid}{photo.Extension}") { Version = photo.Version };
+        }
+    }
 
     /// <summary>What there is to read about a portfolio besides its record.</summary>
     private static IEnumerable<FoundItem> FoundInPortfolio(string gid) => [Of(RawItemKind.PortfolioItems).ItemOf(gid), Of(RawItemKind.PortfolioMembers).ItemOf(gid)];

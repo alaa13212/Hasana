@@ -5,4 +5,7 @@ public enum PersonPictureSource
 {
     /// <summary>The person uploaded it.</summary>
     Upload,
+
+    /// <summary>The person's photo in Asana, which an import brought in.</summary>
+    Asana = 2,
 }

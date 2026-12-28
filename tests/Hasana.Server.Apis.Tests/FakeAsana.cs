@@ -37,7 +37,7 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
+    /// <summary>The status of the reply for each path or download address answered with an error, or for one page of a path after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
     /// <summary>Where each download address that has moved redirects to.</summary>
@@ -94,6 +94,9 @@ internal sealed class FakeAsana : HttpMessageHandler
             _asked.Enqueue(address.AbsoluteUri);
             if (Moved.TryGetValue(address.AbsoluteUri, out string? next))
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(next, UriKind.RelativeOrAbsolute) } };
+
+            if (Errors.TryGetValue(address.AbsoluteUri, out HttpStatusCode refused))
+                return Reply(refused, """{"errors":[]}""");
 
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null

@@ -12,6 +12,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>What a list of this kind shows there is to read next.</summary>
     public Func<IEnumerable<JsonObject>, IEnumerable<FoundItem>> Find { get; init; } = _ => [];
 
+    /// <summary>The file that the record Asana answers for an item of this kind names; null when it names none.</summary>
+    public Func<JsonObject, AsanaFile?> FileOf { get; init; } = _ => null;
+
     /// <summary>Whether what Asana answers shows it planned the project: dates of the project, a milestone or a status update.</summary>
     public Func<JsonNode, bool> HasPlan { get; init; } = _ => false;
 
@@ -20,6 +23,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
 
     /// <summary>What the crawl does when Asana refuses or rejects the read.</summary>
     public WhenRefused WhenRefused { get; init; }
+
+    /// <summary>Whether the crawl leaves an item of this kind out, instead of failing, once it could not be fetched as often as a crawl tries.</summary>
+    public bool IsOptional { get; init; }
 
     /// <summary>The item of this kind about <paramref name="gid" />.</summary>
     public FoundItem ItemOf(string gid) => new(Kind, gid, ZipPath!(gid));

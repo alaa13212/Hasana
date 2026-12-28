@@ -127,6 +127,13 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             await LeaveOutAsync(fetch.Item, cancellationToken);
             return true;
         }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && AsanaKinds.Of(fetch.Item.Kind).IsOptional && fetch.Import.Failures + 1 >= MAX_FAILURES)
+        {
+            logger.LogWarning(exception, "Asana crawl: an item could not be fetched and is left out. Item={Path}", fetch.Item.Path);
+            db.ChangeTracker.Clear();
+            await LeaveOutAsync(fetch.Item, cancellationToken);
+            return true;
+        }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Asana crawl: an item could not be fetched and is tried again. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
@@ -161,11 +168,11 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         AsanaRequest request = new(token, kind.Address(kind.Scope == AsanaScope.Workspace ? fetch.Import.WorkspaceGid! : item.Gid));
         if (kind.Reading == AsanaReading.File)
         {
-            JsonObject attachment = await asana.ReadAsync(request, cancellationToken);
-            string address = attachment["download_url"]?.GetValue<string>() ?? throw new AsanaException(AsanaFault.Unavailable, "Asana gives no download address for the file.");
-            await using Stream file = await asana.DownloadAsync(new Uri(address), cancellationToken);
-            await StoreAsync(item, file, cancellationToken);
-            return new Fetched([], null);
+            JsonObject record = await asana.ReadAsync(request, cancellationToken);
+            AsanaFile named = kind.FileOf(record) ?? throw new AsanaException(AsanaFault.Unavailable, "Asana gives no download address for the file.");
+            await using Stream content = await DownloadAsync(kind, named, cancellationToken);
+            await StoreAsync(item, content, cancellationToken);
+            return new Fetched([], null) { Version = named.Version };
         }
 
         JsonNode answer = kind.Reading == AsanaReading.Record
@@ -180,6 +187,19 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             return new Fetched([], null) { HasPlan = hasPlan };
 
         return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null) { HasPlan = hasPlan };
+    }
+
+    /// <summary>The content of <paramref name="file" />; a host that refuses an optional one or asks to wait counts as not answering.</summary>
+    private async Task<Stream> DownloadAsync(AsanaKind kind, AsanaFile file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await asana.DownloadAsync(file.Address, cancellationToken);
+        }
+        catch (AsanaException exception) when (kind.IsOptional && exception.Fault is AsanaFault.TokenRefused or AsanaFault.Limited)
+        {
+            throw new AsanaException(AsanaFault.Unreachable, exception.Message, exception);
+        }
     }
 
     /// <summary>Every record of the item's list, going on from the page an earlier try reached and keeping the pages read when this one stops short.</summary>
@@ -283,6 +303,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         item.IsRefused = false;
         item.IsStored = true;
         item.HasPlan = fetched.HasPlan;
+        item.Version = fetched.Version;
         item.IsFetched = true;
         AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
         if (import.Run == fetch.Job.Run)
@@ -395,6 +416,8 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     private sealed record Fetched(IReadOnlyList<FoundItem> Items, JsonArray? Projects)
     {
         public bool HasPlan { get; init; }
+
+        public string? Version { get; init; }
     }
 
     private sealed record Pages(RawItem Item, JsonArray Records, string Next);

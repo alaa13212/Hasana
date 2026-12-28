@@ -63,7 +63,7 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
                 () => clients.CreateClient(FILE_HTTP_CLIENT_NAME).GetAsync(asked, HttpCompletionOption.ResponseHeadersRead, cancellationToken), cancellationToken);
             if (!response.StatusCode.IsRedirect() || response.Headers.Location is not { } next)
             {
-                ThrowUnlessAnswered(response, "an attached file");
+                ThrowUnlessAnswered(response, "a file");
                 return await response.Content.ReadAsStreamAsync(cancellationToken);
             }
 
@@ -71,14 +71,14 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
             asked = new Uri(asked, next);
         }
 
-        throw new AsanaException(AsanaFault.Unavailable, "The address of an attached file redirects too many times.");
+        throw new AsanaException(AsanaFault.Unavailable, "The address of a file redirects too many times.");
     }
 
     /// <summary>Throws <see cref="AsanaException" /> unless <paramref name="address" /> is an https address of a public host.</summary>
     private async Task CheckPublicAsync(Uri address, CancellationToken cancellationToken)
     {
         if (address.Scheme != Uri.UriSchemeHttps)
-            throw new AsanaException(AsanaFault.Unavailable, $"The address of an attached file on {address.Host} is not https.");
+            throw new AsanaException(AsanaFault.Unavailable, $"The address of a file on {address.Host} is not https.");
 
         try
         {
@@ -86,11 +86,11 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
         }
         catch (HttpRequestException exception)
         {
-            throw new AsanaException(AsanaFault.Unavailable, $"The address of an attached file on {address.Host} is not public.", exception);
+            throw new AsanaException(AsanaFault.Unavailable, $"The address of a file on {address.Host} is not public.", exception);
         }
         catch (SocketException exception)
         {
-            throw new AsanaException(AsanaFault.Unreachable, $"The host {address.Host} of an attached file cannot be found.", exception);
+            throw new AsanaException(AsanaFault.Unreachable, $"The host {address.Host} of a file cannot be found.", exception);
         }
     }
 
