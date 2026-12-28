@@ -5,12 +5,17 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>The fields made for the custom fields Asana lists on a project or a portfolio, a type Hasana lacks as Text; <see cref="ReadIds" /> maps them once they are saved.</summary>
+/// <summary>The fields made for the custom fields Asana lists on a project or a portfolio, a type Hasana lacks as Text and a duration as a Number named with its unit; <see cref="ReadIds" /> maps them once they are saved.</summary>
 internal sealed class FieldPlan<TField, TOption> where TField : class, IValueField<TOption>, new() where TOption : class, IFieldOption, new()
 {
     private const string ENUM_TYPE = "enum";
 
     private const string NUMBER_TYPE = "number";
+
+    private const string DURATION_FORMAT = "duration";
+
+    /// <summary>The end of a duration field's name.</summary>
+    private const string DURATION_UNIT = " (minutes)";
 
     private const string UNNAMED_FIELD = "Field";
 
@@ -19,13 +24,14 @@ internal sealed class FieldPlan<TField, TOption> where TField : class, IValueFie
 
     private readonly List<PlannedField> _planned = new();
 
+    private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The new fields with their options, in Asana's order.</summary>
     public IEnumerable<TField> Fields => _planned.Select(planned => planned.Field);
 
     /// <summary>Plans the fields that <paramref name="record" />, a project or a portfolio, lists, as <paramref name="definitions" /> or else the list itself defines them.</summary>
     public FieldPlan(JsonObject record, IReadOnlyDictionary<string, JsonObject> definitions)
     {
-        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonObject setting in record["custom_field_settings"].RecordsOf())
         {
             if (setting["custom_field"] is not JsonObject listed || listed.GidOf() is not { } gid || _planned.Any(planned => planned.Gid == gid))
@@ -35,7 +41,9 @@ internal sealed class FieldPlan<TField, TOption> where TField : class, IValueFie
             List<PlannedOption> options = OptionsOf(definition);
             string type = definition["type"].AsText() ?? definition["resource_subtype"].AsText() ?? string.Empty;
             CustomFieldKind kind = type == ENUM_TYPE && options.Count > 0 ? CustomFieldKind.Dropdown : type == NUMBER_TYPE ? CustomFieldKind.Number : CustomFieldKind.Text;
-            TField field = new() { Name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), names), Kind = kind, Position = _planned.Count + 1 };
+            bool isDuration = kind == CustomFieldKind.Number && (definition["format"].AsText() ?? listed["format"].AsText()) == DURATION_FORMAT;
+            string name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), isDuration ? DURATION_UNIT : string.Empty);
+            TField field = new() { Name = name, Kind = kind, Position = _planned.Count + 1 };
             if (kind == CustomFieldKind.Dropdown)
                 field.Options.AddRange(options.Select(option => option.Option));
 
@@ -62,13 +70,19 @@ internal sealed class FieldPlan<TField, TOption> where TField : class, IValueFie
         return options;
     }
 
-    private static string UniqueName(string? asanaName, HashSet<string> taken)
+    /// <summary>A name no other field of the plan has that ends in <paramref name="unit" />, which <paramref name="asanaName" /> may end in already.</summary>
+    private string UniqueName(string? asanaName, string unit)
     {
-        string name = asanaName.AsPlainName(DisplayName.MAX_LENGTH);
+        string plainName = asanaName.AsPlainName();
+        if (unit.Length > 0 && plainName.EndsWith(unit, StringComparison.OrdinalIgnoreCase))
+            plainName = plainName[..^unit.Length];
+
+        int maxLength = DisplayName.MAX_LENGTH - unit.Length;
+        string name = plainName.CutTo(maxLength);
         string baseName = name.Length == 0 ? UNNAMED_FIELD : name;
-        string candidate = baseName;
-        for (int copy = 2; !taken.Add(candidate); copy++)
-            candidate = $"{baseName.CutTo(DisplayName.MAX_LENGTH - COPY_SUFFIX_LENGTH)} ({copy})";
+        string candidate = baseName + unit;
+        for (int copy = 2; !_names.Add(candidate); copy++)
+            candidate = $"{baseName.CutTo(maxLength - COPY_SUFFIX_LENGTH)} ({copy}){unit}";
 
         return candidate;
     }
