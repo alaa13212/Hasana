@@ -87,6 +87,35 @@ public sealed class AsanaTaskTemplateImportTests(PostgresContainer postgres) : A
         Assert.All(template.Tasks, task => Assert.Equal((0, 0, 0, null), (task.Followers.Count, task.Fields.Count, task.Attachments.Count, task.StartAfter)));
     }
 
+    [Fact]
+    public async Task Days_past_the_most_a_template_keeps_are_shortened_and_listed()
+    {
+        Crawl.OfferTaskTemplates("1001", ("8001", "Poster", """{"name":"Make a poster","relative_start_on":1500,"relative_due_on":2000,"subtasks":[{"name":"Print it","relative_due_on":7}]}"""));
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal([(TaskTemplate.MAX_DAYS_AFTER_USE, TaskTemplate.MAX_DAYS_AFTER_USE), (null, 5)],
+            (await TemplatesOf(db).SingleAsync(Ct)).Tasks.OrderBy(task => task.Position).Select(task => (task.StartAfter, task.DueAfter)));
+        Assert.Equal([(ImportReportKind.TaskTemplateDetailsLeftOut, null, null), (ImportReportKind.TaskTemplateAssignsNobody, "Poster", null), (ImportReportKind.TaskTemplateDaysShortened, "Poster", null)],
+            await TemplateLossesAsync());
+    }
+
+    [Fact]
+    public async Task A_crawl_from_before_templates_were_read_is_named_once_and_no_project_is_said_to_be_refused()
+    {
+        OfferInBoth();
+        await Crawl.CrawlAsync();
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        await db.RawItems.Where(item => item.Kind == RawItemKind.TaskTemplates || item.Kind == RawItemKind.TaskTemplate || item.Kind == RawItemKind.ProjectTemplates).ExecuteDeleteAsync(Ct);
+
+        await Crawl.LoadEverythingAsync();
+
+        ImportReportRow said = Assert.Single(await Crawl.LossesAsync());
+        Assert.Equal((ImportReportKind.TemplatesNotCrawled, true), (said.Kind, said.IsAboutWholeLoad));
+    }
+
     [Theory]
     [InlineData(ProjectKind.Delivery, true, 0)]
     [InlineData(ProjectKind.Backlog, false, 1)]
@@ -251,9 +280,6 @@ public sealed class AsanaTaskTemplateImportTests(PostgresContainer postgres) : A
         Crawl.OfferTaskTemplates("1001", ("8001", "Poster", """{"name":"Make a poster","attachments":[{"gid":"3001","name":"sketch.png","resource_subtype":"asana"}]}"""));
         Crawl.OfferTaskTemplates("1002", ("8002", "Banner", BARE));
     }
-
-    private async Task IncludeOldSiteAsync(bool isIncluded) =>
-        await Crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await Crawl.ProjectIdAsync(OLD), IsIncluded = isIncluded }, Ct);
 
     private async Task<long> TeamIdAsync(string name)
     {

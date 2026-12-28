@@ -13032,6 +13032,9 @@
   <data name="ImportReportKindTaskTemplateStartDateDropped" xml:space="preserve">
     <value>Start date dropped</value>
   </data>
+  <data name="ImportReportKindTaskTemplateDaysShortened" xml:space="preserve">
+    <value>Due date shortened: a template keeps 999 Working days</value>
+  </data>
   <data name="ImportReportKindTaskTemplateDependenciesDropped" xml:space="preserve">
     <value>Dependencies dropped: Asana does not tell which subtasks they join</value>
   </data>
@@ -13046,6 +13049,12 @@
   </data>
   <data name="ImportReportKindProjectTemplatesUnavailable" xml:space="preserve">
     <value>Asana did not show the project templates of the team</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateTeamsUnavailable" xml:space="preserve">
+    <value>Asana did not show its list of teams, so its project templates are not listed here</value>
+  </data>
+  <data name="ImportReportKindTemplatesNotCrawled" xml:space="preserve">
+    <value>No task templates or project templates: the crawl was made before Hasana read them. Crawl again before the next import</value>
   </data>
   <data name="ImportReportKindFormsAndRulesLeftOut" xml:space="preserve">
     <value>Forms and rules are not brought in: Asana lets no program read them</value>

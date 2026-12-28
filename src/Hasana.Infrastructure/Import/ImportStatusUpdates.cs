@@ -95,6 +95,9 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
         if (await db.TaskTemplates.IgnoreQueryFilters().AnyAsync(template => template.ImportLoadId == loadId, cancellationToken))
             report.Add(new ReportedLoss(ImportReportKind.TaskTemplateDetailsLeftOut));
 
+        if (await db.ImportLoadProjects.AnyAsync(project => project.LoadId == loadId && project.Project.Items.All(item => item.Kind != RawItemKind.TaskTemplates), cancellationToken))
+            report.Add(new ReportedLoss(ImportReportKind.TemplatesNotCrawled));
+
         report.Add(new ReportedLoss(ImportReportKind.FormsAndRulesLeftOut));
         db.ImportReportEntries.AddRange(report.Entries);
     }

@@ -23,6 +23,10 @@ internal sealed class StoredRawItems(HasanaDbContext db, IAttachmentStorage stor
     public async Task<JsonNode?> ReadLatestAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
         await ItemsOf(kind, gid).AnyAsync(item => !item.IsRefused, cancellationToken) ? await ReadAsync(kind, gid, cancellationToken) : null;
 
+    /// <summary>Whether Asana refused the item of <paramref name="kind" /> about <paramref name="gid" /> to the latest crawl; false for one no crawl asked for.</summary>
+    public Task<bool> IsRefusedAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
+        db.RawItems.AnyAsync(item => item.ProjectId == projectId && item.IsRefused && item.Kind == kind && item.Gid == gid, cancellationToken);
+
     /// <summary>The list the item of <paramref name="kind" /> about <paramref name="gid" /> holds; null when none is stored.</summary>
     public async Task<JsonArray?> ReadListAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) => await ReadAsync(kind, gid, cancellationToken) as JsonArray;
 

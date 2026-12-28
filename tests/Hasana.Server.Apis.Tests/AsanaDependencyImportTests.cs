@@ -376,9 +376,6 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         Crawl.Asana.Changed[list] = reply.ToJsonString();
     }
 
-    private async Task IncludeOldSiteAsync(bool isIncluded) =>
-        await Crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await Crawl.ProjectIdAsync(OLD), IsIncluded = isIncluded }, Ct);
-
     /// <summary>Every dependency, by the Asana ids of its blocking and its blocked task.</summary>
     private async Task<List<(string Blocking, string Blocked, DependencyType Type)>> LinksAsync()
     {

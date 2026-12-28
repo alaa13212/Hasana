@@ -84,9 +84,10 @@ Things to expect in the result:
   - **Status updates** arrive marked **From Asana**, without progress figures. An open goal that posted updates is reminded monthly, first at the end of the first full month after the import; one that never posted has reminders off. Comments and history of goals are not brought in; the report says so once.
 - **Task templates** come with their project: name, description, field values, Followers, files and links, dates, the other projects they list the task in, and their subtasks with the same details. The report lists what is left off: a follower who is no active person in Hasana, a project not imported, a file Asana did not give, a value for a field the project does not have.
   - **They assign nobody**, because Asana does not tell the assignee; the report lists each. Tags and comments are not brought in, which it says once. Dependencies between subtasks are dropped and listed.
-  - **Dates count Working days**, where Asana counts every day. With five Working days a week, 7 days become 5, 14 become 10 and 3 become 2. Only 0 stays 0.
+  - **Dates count Working days**, where Asana counts every day. With five Working days a week, 7 days become 5, 14 become 10 and 3 become 2. Only 0 stays 0. A template keeps at most 999 Working days; a longer count is shortened to that and listed.
   - A milestone template stays one, but becomes an ordinary one in a Backlog. An approval template becomes an ordinary one. Both losses are listed.
   - A project keeps at most 50 Task templates, and a template at most 100 subtasks; the rest is left out and listed.
+  - **A crawl made before Hasana read templates holds none**, neither task templates nor project templates, and the Import report says so: crawl again before the import.
 - **Forms and rules are not brought in**: Asana lets no program read them, so Hasana cannot tell which projects have any. The report says so once. Tasks that Asana's forms made arrive as ordinary tasks.
 - A task that is in several projects is imported once and gains each project as a home.
 
@@ -146,7 +147,7 @@ Work from the leads' tables, in this order.
 
 **After that:**
 
-- **Project templates.** The Import report lists each with its team, its roles and the newest imported project made from it. Open that project, choose **Save as template**, and add the roles. A template that no imported project was made from is made again from nothing.
+- **Project templates.** The Import report lists each with its team, its roles and the newest imported project made from it. Asana lists them by team: when it does not show the list of teams or the templates of one, the report says so, and you look those up in Asana. Open that project, choose **Save as template**, and add the roles. A template that no imported project was made from is made again from nothing.
 - **Gaps in Task templates.** Choose who each one gives its tasks to, and add the Tags and the dependencies between subtasks. A template made from a task in Asana may still have that task in the same project, completed and named `[Converted to template]` and its name: look there for the assignee, Tags and comments.
 - **Goals the report lists.** Look through those now set by hand, and either keep their figure up to date or give them a measure Hasana works out. Check the period of those that got one from Hasana.
 

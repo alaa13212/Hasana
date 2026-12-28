@@ -13032,6 +13032,9 @@
   <data name="ImportReportKindTaskTemplateStartDateDropped" xml:space="preserve">
     <value>حُذف تاريخ البدء</value>
   </data>
+  <data name="ImportReportKindTaskTemplateDaysShortened" xml:space="preserve">
+    <value>قُصّر تاريخ الاستحقاق لأن القالب يحتفظ بـ 999 يوم عمل</value>
+  </data>
   <data name="ImportReportKindTaskTemplateDependenciesDropped" xml:space="preserve">
     <value>حُذفت الاعتماديات لأن Asana لا تذكر المهام الفرعية التي تربطها</value>
   </data>
@@ -13046,6 +13049,12 @@
   </data>
   <data name="ImportReportKindProjectTemplatesUnavailable" xml:space="preserve">
     <value>لم تعرض Asana قوالب المشاريع لدى الفريق</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateTeamsUnavailable" xml:space="preserve">
+    <value>لم تعرض Asana قائمة فرقها، فقوالب مشاريعها غير مدرجة هنا</value>
+  </data>
+  <data name="ImportReportKindTemplatesNotCrawled" xml:space="preserve">
+    <value>لا قوالب مهام ولا قوالب مشاريع لأن البيانات جُلبت قبل أن تقرأ حسنة القوالب. اجلبها مرة أخرى قبل الاستيراد التالي</value>
   </data>
   <data name="ImportReportKindFormsAndRulesLeftOut" xml:space="preserve">
     <value>لا تُستورد النماذج والقواعد لأن Asana لا تتيح لأي برنامج قراءتها</value>

@@ -16,7 +16,7 @@ internal sealed class ImportTaskTemplates(HasanaDbContext db, IImportedWork impo
     {
         ImportReport left = new(scope.Source);
         JsonNode? list = await items.ReadLatestAsync(RawItemKind.TaskTemplates, scope.Source.Gid, cancellationToken);
-        if (list is null)
+        if (await items.IsRefusedAsync(RawItemKind.TaskTemplates, scope.Source.Gid, cancellationToken))
             left.Add(new ReportedLoss(ImportReportKind.TaskTemplatesUnavailable));
 
         int added = 0;

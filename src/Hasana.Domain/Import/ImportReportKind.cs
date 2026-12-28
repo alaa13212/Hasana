@@ -171,6 +171,9 @@ public enum ImportReportKind
     /// <summary>A task of the template arrived without its start date, which Hasana's rules for a Start date refuse.</summary>
     TaskTemplateStartDateDropped,
 
+    /// <summary>A task of the template is due after more Working days in Asana than a template keeps, and arrived with the most.</summary>
+    TaskTemplateDaysShortened,
+
     /// <summary>A task of the template arrived without its dependencies: Asana does not tell which subtasks they join.</summary>
     TaskTemplateDependenciesDropped,
 
@@ -185,6 +188,12 @@ public enum ImportReportKind
 
     /// <summary>Asana did not share the project templates of a team, which the entry names.</summary>
     ProjectTemplatesUnavailable,
+
+    /// <summary>Asana did not share the list of its teams, through which the project templates are found; one entry about the whole load says it.</summary>
+    ProjectTemplateTeamsUnavailable,
+
+    /// <summary>The crawl was made before Hasana read task templates and project templates, so the load has none; one entry about the whole load says it.</summary>
+    TemplatesNotCrawled,
 
     /// <summary>The load brought in no forms or rules, which Asana lets no program read; one entry about the whole load says it.</summary>
     FormsAndRulesLeftOut,

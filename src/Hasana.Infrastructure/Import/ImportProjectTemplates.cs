@@ -10,7 +10,7 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class ImportProjectTemplates(HasanaDbContext db, IImportedWork imported, IRawCrawl crawl) : IImportProjectTemplates
 {
-    private static readonly ImportReportKind[] REPORTED = [ImportReportKind.ProjectTemplateLeftOut, ImportReportKind.ProjectTemplatesUnavailable];
+    private static readonly ImportReportKind[] REPORTED = [ImportReportKind.ProjectTemplateLeftOut, ImportReportKind.ProjectTemplatesUnavailable, ImportReportKind.ProjectTemplateTeamsUnavailable];
 
     public async Task ReportAsync(long loadId, CancellationToken cancellationToken)
     {
@@ -19,6 +19,9 @@ internal sealed class ImportProjectTemplates(HasanaDbContext db, IImportedWork i
 
         IReadOnlyDictionary<string, JsonObject> teams = await crawl.ReadDefinitionsAsync(RawItemKind.Teams, cancellationToken);
         ImportReport unread = new(ImportSource.OfWhole(loadId));
+        if (await crawl.SharedItems.IsRefusedAsync(RawItemKind.Teams, string.Empty, cancellationToken))
+            unread.Add(new ReportedLoss(ImportReportKind.ProjectTemplateTeamsUnavailable));
+
         List<Listed> templates = new();
         foreach (string teamGid in await db.RawItems.AsNoTracking().Where(item => item.Kind == RawItemKind.ProjectTemplates && item.ProjectId == null).OrderBy(item => item.Id).Select(item => item.Gid).ToListAsync(cancellationToken))
         {
@@ -33,7 +36,8 @@ internal sealed class ImportProjectTemplates(HasanaDbContext db, IImportedWork i
         {
             string? usedGid = await db.ImportLoadProjects.Where(project => project.LoadId == loadId).Select(project => project.Project.TemplateGid).FirstOrDefaultAsync(cancellationToken);
             templates.RemoveAll(template => template.Gid != usedGid);
-            unread = new ImportReport(ImportSource.OfWhole(loadId));
+            if (usedGid is null || templates.Count > 0)
+                unread = new ImportReport(ImportSource.OfWhole(loadId));
         }
 
         Dictionary<string, long> newest = await NewestProjectsAsync(cancellationToken);

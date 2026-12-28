@@ -15,18 +15,18 @@ public sealed class AsanaProjectTemplateReportTests(PostgresContainer postgres) 
     public async Task Each_project_template_is_listed_with_its_team_roles_and_the_newest_imported_project_made_from_it()
     {
         Crawl.OfferProjectTemplates(("501", "Art", $"[{CAMPAIGN}]"), ("502", "Sales", """[{"gid":"9002","name":"Fair"}]"""));
-        Crawl.Describe("1001", """{"created_at":"2026-01-01T09:00:00.000Z","created_from_template":{"gid":"9001","name":"Campaign"}}""");
-        Crawl.Describe("1002", """{"created_at":"2026-03-01T09:00:00.000Z","created_from_template":{"gid":"9001","name":"Campaign"}}""");
+        Crawl.Describe("1001", """{"created_at":"2026-03-01T09:00:00.000Z","created_from_template":{"gid":"9001","name":"Campaign"}}""");
+        Crawl.Describe("1002", """{"created_at":"2026-01-01T09:00:00.000Z","created_from_template":{"gid":"9001","name":"Campaign"}}""");
         await Crawl.CrawlAsync();
 
         await Crawl.LoadEverythingAsync();
 
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        long old = await db.Projects.Where(project => project.Name == OLD).Select(project => project.Id).SingleAsync(Ct);
+        long spring = await db.Projects.Where(project => project.Name == SPRING).Select(project => project.Id).SingleAsync(Ct);
         IReadOnlyList<ImportReportRow> listed = await Crawl.LossesAsync();
         Assert.Equal([("Campaign", ImportReportKind.ProjectTemplateLeftOut), ("Fair", ImportReportKind.ProjectTemplateLeftOut)], listed.Select(entry => (entry.SourceName, entry.Kind)));
         ImportReportProjectTemplate campaign = listed[0].ProjectTemplate!;
-        Assert.Equal(("Art", old, OLD), (campaign.TeamName, campaign.ProjectId, campaign.ProjectName));
+        Assert.Equal(("Art", spring, SPRING), (campaign.TeamName, campaign.ProjectId, campaign.ProjectName));
         Assert.Equal(["Designer", "Writer"], campaign.RoleNames);
         ImportReportProjectTemplate fair = listed[1].ProjectTemplate!;
         Assert.Equal(("Sales", null, 0), (fair.TeamName, fair.ProjectId, fair.RoleNames.Count));
@@ -81,6 +81,41 @@ public sealed class AsanaProjectTemplateReportTests(PostgresContainer postgres) 
     }
 
     [Fact]
+    public async Task A_refused_list_of_teams_is_said_once_for_the_whole_load()
+    {
+        OfferCampaign();
+        Crawl.Asana.Errors["workspaces/100/teams"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        ImportReportRow said = Assert.Single(await Crawl.LossesAsync());
+        Assert.Equal((ImportReportKind.ProjectTemplateTeamsUnavailable, true), (said.Kind, said.IsAboutWholeLoad));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task A_later_import_says_the_teams_were_refused_only_for_a_project_made_from_a_template(bool isFromTemplate, int listed)
+    {
+        if (isFromTemplate)
+            Crawl.Describe("1002", """{"created_from_template":{"gid":"9002","name":"Fair"}}""");
+        await Crawl.Import.SaveTokenAsync(new AsanaTokenForm { Token = FakeAsana.TOKEN }, Ct);
+        await Crawl.Import.ChooseWorkspaceAsync(new AsanaWorkspaceChoice { Gid = "100" }, Ct);
+        await IncludeOldSiteAsync(isIncluded: false);
+        await Crawl.CrawlAgainAsync();
+        await Crawl.LoadEverythingAsync();
+        Crawl.Asana.Errors["workspaces/100/teams"] = HttpStatusCode.Forbidden;
+
+        await IncludeOldSiteAsync(isIncluded: true);
+        await Crawl.CrawlAgainAsync();
+        await Crawl.StartAsync(ImportLoadKind.Project, OLD);
+        await Crawl.UntilLoadedAsync();
+
+        Assert.Equal(listed, (await Crawl.LossesAsync()).Count(entry => entry.Kind == ImportReportKind.ProjectTemplateTeamsUnavailable));
+    }
+
+    [Fact]
     public async Task Every_report_says_once_that_forms_and_rules_are_not_brought_in_and_a_removed_trial_takes_it_along()
     {
         OfferCampaign();
@@ -102,7 +137,4 @@ public sealed class AsanaProjectTemplateReportTests(PostgresContainer postgres) 
         Crawl.OfferProjectTemplates(("501", "Art", $"[{CAMPAIGN}]"));
         Crawl.Describe("1001", """{"created_from_template":{"gid":"9001","name":"Campaign"}}""");
     }
-
-    private async Task IncludeOldSiteAsync(bool isIncluded) =>
-        await Crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await Crawl.ProjectIdAsync(OLD), IsIncluded = isIncluded }, Ct);
 }

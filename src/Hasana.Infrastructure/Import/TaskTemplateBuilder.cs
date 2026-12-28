@@ -70,22 +70,28 @@ internal sealed class TaskTemplateBuilder(BuildScope scope, IReadOnlySet<long> a
             Report(task, new ReportedLoss(ImportReportKind.TaskTemplateMilestoneDropped, SubtaskNameOf(task)));
     }
 
-    /// <summary>Gives <paramref name="task" /> its days in Working days, without a start that no task can have.</summary>
+    /// <summary>Gives <paramref name="task" /> its days in Working days, up to the most a template keeps, without a start that no task can have.</summary>
     private void SetDays(TaskTemplateTask task, TemplateNode node)
     {
-        task.DueAfter = WorkingDaysOf(node.Task["relative_due_on"]);
+        int? due = WorkingDaysOf(node.Task["relative_due_on"]);
+        task.DueAfter = Kept(due);
+        if (due > TaskTemplate.MAX_DAYS_AFTER_USE)
+            Report(task, new ReportedLoss(ImportReportKind.TaskTemplateDaysShortened, SubtaskNameOf(task)));
+
         if (WorkingDaysOf(node.Task["relative_start_on"]) is not { } start)
             return;
 
-        if (task.IsMilestone || task.DueAfter is null || start > task.DueAfter)
+        if (task.IsMilestone || due is null || start > due)
             Report(task, new ReportedLoss(ImportReportKind.TaskTemplateStartDateDropped, SubtaskNameOf(task)));
         else
-            task.StartAfter = start;
+            task.StartAfter = Kept(start);
+
+        static int? Kept(int? days) => days > TaskTemplate.MAX_DAYS_AFTER_USE ? TaskTemplate.MAX_DAYS_AFTER_USE : days;
     }
 
-    /// <summary>The Working days that <paramref name="days" />, a count of all days, holds, up to the most a template keeps; null for none.</summary>
+    /// <summary>The Working days that <paramref name="days" />, a count of all days, holds; null for none.</summary>
     private int? WorkingDaysOf(JsonNode? days) =>
-        days.AsNumber() is { } count and >= 0 ? Math.Min(scope.Calendar.WorkingDaysAmong((int)Math.Min(count, int.MaxValue)), TaskTemplate.MAX_DAYS_AFTER_USE) : null;
+        days.AsNumber() is { } count and >= 0 ? scope.Calendar.WorkingDaysAmong((int)Math.Min(count, int.MaxValue)) : null;
 
     /// <summary>Adds the attachments of <paramref name="node" /> that arrive to <paramref name="task" />; what they became, by Asana id.</summary>
     private Dictionary<string, Attachment> AddAttachments(TaskTemplateTask task, TemplateNode node)
