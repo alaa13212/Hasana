@@ -12760,7 +12760,13 @@
     <value>لم تشارك Asana قائمة الأهداف. يستخدم الاستيراد الأهداف التي قرأها جلب سابق، وإلا فلا يجلب أي هدف.</value>
   </data>
   <data name="AsanaRefusedListPortfolios" xml:space="preserve">
-    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وإلا فلا يجلب أي محفظة.</value>
+    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وتلك المشتركة مع صاحب الرمز أو التي ميّزها بنجمة، إن وُجدت.</value>
+  </data>
+  <data name="AsanaRefusedListSharedPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ المشتركة مع صاحب الرمز. قد يغيب بعضها عن الاستيراد.</value>
+  </data>
+  <data name="AsanaRefusedListStarredPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ التي ميّزها صاحب الرمز بنجمة. قد يغيب بعضها عن الاستيراد.</value>
   </data>
   <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
     <value>وصل بلا قياس: كانت Asana تحسبه من مهام مشاريعه ولم تعطِ بداية ومستهدفًا صالحين</value>

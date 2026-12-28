@@ -30,10 +30,10 @@ public enum RawItemKind
     /// <summary>The content of an attached file.</summary>
     File,
 
-    /// <summary>The portfolios Asana lists to the token.</summary>
+    /// <summary>The portfolios Asana lists to the token: those its owner owns, or all of them for a service account.</summary>
     Portfolios,
 
-    /// <summary>A portfolio another one holds.</summary>
+    /// <summary>A portfolio that another one holds, or that is shared with the token's owner or starred by them.</summary>
     Portfolio,
 
     /// <summary>The projects and portfolios a portfolio holds.</summary>
@@ -62,4 +62,10 @@ public enum RawItemKind
 
     /// <summary>A goal's Status updates.</summary>
     GoalStatusUpdates,
+
+    /// <summary>The portfolios the token's owner is a member of.</summary>
+    SharedPortfolios,
+
+    /// <summary>The portfolios the token's owner starred.</summary>
+    StarredPortfolios,
 }

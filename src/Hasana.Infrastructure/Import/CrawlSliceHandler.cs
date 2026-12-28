@@ -358,7 +358,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         int round = import.Round;
         RawItemKind[] planLists = AsanaKinds.PlanLists;
-        List<RawItemKind> refusedLists = await items.Refused(round).Where(item => planLists.Contains(item.Kind)).Select(item => item.Kind).ToListAsync(cancellationToken);
+        List<RawItemKind> refusedLists = await items.Refused(round).Where(item => item.IsStored && planLists.Contains(item.Kind)).Select(item => item.Kind).ToListAsync(cancellationToken);
         RawItemKind[] kept = refusedLists.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).ToArray();
         await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind) && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);

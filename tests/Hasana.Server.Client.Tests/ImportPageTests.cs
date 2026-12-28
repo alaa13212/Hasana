@@ -128,6 +128,18 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Asana did not share the list of portfolios shared with the token's owner. An import may miss some of them.", "Asana did not share the list of portfolios the token's owner starred. An import may miss some of them.")]
+    [InlineData("ar", "لم تشارك Asana قائمة المحافظ المشتركة مع صاحب الرمز. قد يغيب بعضها عن الاستيراد.", "لم تشارك Asana قائمة المحافظ التي ميّزها صاحب الرمز بنجمة. قد يغيب بعضها عن الاستيراد.")]
+    public void Refused_lists_of_shared_and_starred_portfolios_are_named_beside_the_count(string code, string shared, string starred)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Crawl = READY.Crawl with { RefusedItems = 2, RefusedLists = [RawItemKind.SharedPortfolios, RawItemKind.StarredPortfolios] } });
+
+        Assert.Equal(shared, page.Find("#crawl-refused-sharedportfolios").TextContent);
+        Assert.Equal(starred, page.Find("#crawl-refused-starredportfolios").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_crawl_shows_while_Asana_has_not_yet_listed_its_workspaces(string code)
     {

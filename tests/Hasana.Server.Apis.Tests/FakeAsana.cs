@@ -109,6 +109,10 @@ internal sealed class FakeAsana : HttpMessageHandler
             asked = $"{asked}/{goal}";
         if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
+        else if (asked == "portfolio_memberships" && query["user"] == "me")
+            asked = $"workspaces/{query["workspace"]}/{asked}";
+        else if (asked == "users/me/favorites" && query["resource_type"] == "portfolio")
+            asked = $"workspaces/{query["workspace"]}/favorites";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 

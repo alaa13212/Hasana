@@ -18,6 +18,10 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
     private const string PORTFOLIOS = "workspaces/100/portfolios";
 
+    private const string SHARED_PORTFOLIOS = "workspaces/100/portfolio_memberships";
+
+    private const string STARRED_PORTFOLIOS = "workspaces/100/favorites";
+
     private const string GOALS = "workspaces/100/goals";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -184,6 +188,15 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
         Asana.Changed[PORTFOLIOS] = reply.ToJsonString();
         Asana.Changed[$"portfolios/{gid}"] = new JsonObject { ["data"] = record.DeepClone() }.ToJsonString();
+    }
+
+    /// <summary>Has Asana name the offered portfolios on the lists of those the token's owner owns, is a member of and starred only as <paramref name="lists" /> say, by Asana id.</summary>
+    public void ListPortfolios((string[] Owned, string[] Shared, string[] Starred) lists)
+    {
+        JsonArray offered = JsonNode.Parse(Asana.Changed[PORTFOLIOS])!["data"]!.AsArray();
+        Asana.Changed[PORTFOLIOS] = Data(offered.Where(portfolio => lists.Owned.Contains(portfolio!["gid"]!.GetValue<string>())).Select(portfolio => portfolio!.DeepClone().AsObject()));
+        Asana.Changed[SHARED_PORTFOLIOS] = Data(lists.Shared.Select(gid => new JsonObject { ["gid"] = $"8{gid}", ["portfolio"] = new JsonObject { ["gid"] = gid, ["resource_type"] = "portfolio" } }));
+        Asana.Changed[STARRED_PORTFOLIOS] = Data(lists.Starred.Select(gid => new JsonObject { ["gid"] = gid, ["resource_type"] = "portfolio" }));
     }
 
     /// <summary>

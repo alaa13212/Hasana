@@ -272,7 +272,8 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
                 {"gid":"9002","access_level":"commenter","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}},
                 {"gid":"9003","access_level":"editor","member":{"gid":"602","resource_type":"user","name":"Omar Said"}},
                 {"gid":"9004","access_level":"editor","member":{"gid":"team-Art","resource_type":"team","name":"Art"}},
-                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}}]}
+                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}},
+                {"gid":"9006","access_level":"editor","member":{"gid":"700","resource_type":"agent","name":"Brief writer"}}]}
             """;
         foreach (string goal in new[] { "6001", "6002", "6003" })
             Crawl.Asana.Changed[$"memberships/{goal}"] = members;
@@ -294,6 +295,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
                 ("Secret", ImportReportKind.GoalEditingLost, "Omar Said"), ("Secret", ImportReportKind.GoalSharedTeamDropped, "Sales"), ("Shared", ImportReportKind.GoalEditingLost, "Omar Said"),
             ],
             await GoalEntriesAsync());
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
         Assert.False(await db.InboxItems.AnyAsync(item => item.GoalId != null, Ct));
     }
 

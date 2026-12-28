@@ -12760,7 +12760,13 @@
     <value>Asana did not share the list of goals. An import uses the goals an earlier crawl read, or brings none.</value>
   </data>
   <data name="AsanaRefusedListPortfolios" xml:space="preserve">
-    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, or brings none.</value>
+    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, and those shared with the token's owner or starred by them, if any.</value>
+  </data>
+  <data name="AsanaRefusedListSharedPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios shared with the token's owner. An import may miss some of them.</value>
+  </data>
+  <data name="AsanaRefusedListStarredPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios the token's owner starred. An import may miss some of them.</value>
   </data>
   <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
     <value>Arrived with no measure: Asana worked it out from its projects' tasks and gave no usable start and target</value>

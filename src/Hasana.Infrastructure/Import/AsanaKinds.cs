@@ -54,6 +54,9 @@ internal static class AsanaKinds
     /// <summary>Whether a project's zip takes the item: every one but the list of projects, which names other projects.</summary>
     public static readonly Expression<Func<RawItem, bool>> IS_ZIPPED = item => item.Kind != RawItemKind.Projects;
 
+    /// <summary>The kinds that hold what the crawl reads about each portfolio.</summary>
+    private static readonly RawItemKind[] PORTFOLIO_KINDS = [RawItemKind.Portfolio, RawItemKind.PortfolioItems, RawItemKind.PortfolioMembers];
+
     private static readonly AsanaKind[] ALL =
     [
         new(RawItemKind.Projects, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/projects", "name,archived")) { ZipPath = _ => "shared/projects.json" },
@@ -68,7 +71,21 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "shared/portfolios.json",
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
-            KeptWithList = [RawItemKind.Portfolio, RawItemKind.PortfolioItems, RawItemKind.PortfolioMembers],
+            KeptWithList = PORTFOLIO_KINDS,
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
+        new(RawItemKind.SharedPortfolios, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"portfolio_memberships?user=me&workspace={gid}", "portfolio.name"))
+        {
+            ZipPath = _ => "shared/shared_portfolios.json",
+            Find = memberships => FoundPortfolios(memberships.Select(membership => membership["portfolio"])),
+            KeptWithList = PORTFOLIO_KINDS,
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
+        new(RawItemKind.StarredPortfolios, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users/me/favorites?resource_type={PORTFOLIO_TYPE}&workspace={gid}", "name"))
+        {
+            ZipPath = _ => "shared/starred_portfolios.json",
+            Find = FoundPortfolios,
+            KeptWithList = PORTFOLIO_KINDS,
             WhenRefused = WhenRefused.NoneOutsidePlan,
         },
         new(RawItemKind.Goals, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"goals?workspace={gid}", GOAL_FIELDS))
@@ -160,9 +177,12 @@ internal static class AsanaKinds
     private static IEnumerable<FoundItem> FoundInGoal(string gid) => [Of(RawItemKind.GoalConnections).ItemOf(gid), Of(RawItemKind.GoalMembers).ItemOf(gid), Of(RawItemKind.GoalStatusUpdates).ItemOf(gid)];
 
     /// <summary>What there is to read about each portfolio a portfolio holds, its record among it.</summary>
-    private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => items
-        .Where(item => item["resource_type"].AsText() == PORTFOLIO_TYPE)
-        .Select(item => item.GidOf()!)
+    private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => FoundPortfolios(items.Where(item => item["resource_type"].AsText() == PORTFOLIO_TYPE));
+
+    /// <summary>What there is to read about each of <paramref name="portfolios" />, its record among it.</summary>
+    private static IEnumerable<FoundItem> FoundPortfolios(IEnumerable<JsonNode?> portfolios) => portfolios
+        .Select(portfolio => portfolio.GidOf())
+        .OfType<string>()
         .SelectMany(gid => FoundInPortfolio(gid).Prepend(Of(RawItemKind.Portfolio).ItemOf(gid)));
 
     private static bool IsKeptByAsana(JsonObject attachment) => attachment["host"]?.GetValue<string>() == ASANA_HOST;
