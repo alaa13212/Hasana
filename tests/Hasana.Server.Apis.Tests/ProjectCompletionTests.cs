@@ -7,6 +7,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

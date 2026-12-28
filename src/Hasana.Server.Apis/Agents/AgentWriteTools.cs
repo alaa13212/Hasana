@@ -99,7 +99,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
         writer.SetCompletedAsync(new AgentCompletion(isCompleted, taskId, taskIds), cancellationToken);
 
     [McpServerTool(Name = "add_comment", Title = "Add a comment", UseStructuredContent = true)]
-    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, at most 100 of each, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +
+    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, at most 100 together, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +
                  AgentToolText.WRITTEN_MARKDOWN)]
     public async Task<CreatedItem> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken) => new(await writer.AddCommentAsync(comment, cancellationToken));
 

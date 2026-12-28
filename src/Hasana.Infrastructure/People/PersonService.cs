@@ -3,13 +3,14 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.People;
 
-internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPerson, TimeProvider clock) : IPersonService
+internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPerson, IAccessRequestSettling accessRequests, TimeProvider clock) : IPersonService
 {
     public async Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken)
     {
@@ -31,7 +32,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(admin.Id, personId, cancellationToken));
     }
 
-    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" /> and ends their agents' connections.</summary>
+    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" />, ends their agents' connections and closes their open Access requests.</summary>
     private async Task DeactivateAsync(long adminId, long personId, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
@@ -45,6 +46,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
 
         await db.PushDevices.Where(device => device.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
     }
 }

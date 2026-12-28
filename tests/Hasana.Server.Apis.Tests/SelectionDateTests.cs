@@ -6,6 +6,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -133,6 +134,20 @@ public sealed class SelectionDateTests(PostgresContainer postgres) : IAsyncLifet
 
         await Of(_cast.Mona).SetRequestedDateAsync(new SelectionRequestedDateForm { TaskIds = [_sketch, _ink] }, Ct);
         Assert.Equal([null, null], await RequestedAsync());
+    }
+
+    [Fact]
+    public async Task A_task_with_more_dependents_than_a_shift_reaches_is_unknown_to_whoever_may_not_read_it()
+    {
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
+        long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
+        await _cast.Workspace.AddLongChainAsync(secret, (_cast.Mona, secretProject));
+
+        foreach (long unread in new[] { secret, TestWorkspace.UNKNOWN_ID })
+        {
+            SelectionRefusedException refused = await RefusedAsync(() => Of(_cast.Omar).ChangeDatesAsync(new SelectionDatesForm { TaskIds = [_sketch, unread], Due = new DateUpdate(THURSDAY) }, Ct));
+            Assert.Equal([new BlockingTask(_sketch, "Sketch", Refusal.DueDateNotAllowed), new BlockingTask(unread, null, Refusal.UnknownTask)], refused.Tasks);
+        }
     }
 
     private static Task<SelectionRefusedException> RefusedAsync(Func<Task> call) => Assert.ThrowsAsync<SelectionRefusedException>(call);

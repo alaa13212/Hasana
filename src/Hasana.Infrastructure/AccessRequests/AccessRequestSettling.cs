@@ -21,6 +21,9 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
     public async Task SettleMemberAsync(long personId, AccessItem item, CancellationToken cancellationToken) =>
         await CloseAsync(await Open().Where(request => request.RequesterId == personId).Where(AccessRequest.AskingFor(item)).ToListAsync(cancellationToken), cancellationToken);
 
+    public async Task SettleAllOfAsync(long personId, CancellationToken cancellationToken) =>
+        await CloseAsync(await Open().Where(request => request.RequesterId == personId).ToListAsync(cancellationToken), cancellationToken);
+
     public void Note()
     {
         _grown = db.ChangeTracker.TrackedEntries<TeamMembership>()

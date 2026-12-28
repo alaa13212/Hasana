@@ -1,6 +1,6 @@
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Why Asana did not give what was asked for.</summary>
+/// <summary>Why what was asked of Asana was not read.</summary>
 internal enum AsanaFault
 {
     /// <summary>The rate limit is reached.</summary>
@@ -9,7 +9,7 @@ internal enum AsanaFault
     /// <summary>The token is refused.</summary>
     TokenRefused,
 
-    /// <summary>The token may not have it, or it is gone.</summary>
+    /// <summary>The token may not have it, it is gone, or it is a file at an address Hasana refuses to download from.</summary>
     Unavailable,
 
     /// <summary>The plan of the Asana workspace does not offer it.</summary>

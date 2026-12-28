@@ -10,10 +10,10 @@ public static class PaletteMatch
     private const string WORD_START = " ";
     private const int MIN_PART_LENGTH = 3;
 
-    /// <summary>Those of <paramref name="entries" /> with every word of <paramref name="text" /> in one of their names, the best match first and no more than a group holds.</summary>
+    /// <summary>Those of <paramref name="entries" /> with every word a search for <paramref name="text" /> looks for in one of their names, the best match first and no more than a group holds.</summary>
     public static IReadOnlyList<PaletteEntry> Matching(IEnumerable<PaletteEntry> entries, string text)
     {
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(text);
         if (terms.Count == 0)
             return [];
 

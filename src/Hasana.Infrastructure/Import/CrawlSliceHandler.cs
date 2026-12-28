@@ -123,7 +123,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         }
         catch (AsanaException unavailable) when (unavailable.Fault is AsanaFault.Unavailable or AsanaFault.NotInPlan || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).WhenRefused == WhenRefused.LeaveOut))
         {
-            logger.LogWarning(unavailable, "Asana crawl: an item is left out because Asana does not give it. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
+            logger.LogWarning(unavailable, "Asana crawl: an item is left out. Reason={Reason} Item={Path} Project={ProjectId}", unavailable.Message, fetch.Item.Path, fetch.Item.ProjectId);
             await LeaveOutAsync(fetch.Item, cancellationToken);
             return true;
         }
@@ -142,7 +142,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         try
         {
-            token = secrets.Decrypt(sealedToken);
+            token = secrets.Decrypt(sealedToken, SecretPlace.ASANA_TOKEN);
             return true;
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
@@ -300,7 +300,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         await db.SaveChangesAsync(cancellationToken);
     });
 
-    /// <summary>Has done with an item Asana does not give; one that is the project's own record leaves the whole project out.</summary>
+    /// <summary>Has done with an item Asana does not share or Hasana refuses to download; one that is the project's own record leaves the whole project out.</summary>
     private Task LeaveOutAsync(RawItem left, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
         RawItem? item = await db.RawItems.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == left.Id, cancellationToken);

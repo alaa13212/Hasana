@@ -129,6 +129,39 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.WaitForAssertion(() => Assert.Single(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default))));
     }
 
+    [Theory]
+    [InlineData("en", "A comment can have at most 100 files and links.")]
+    [InlineData("ar", "لا يزيد التعليق على 100 ملف ورابط.")]
+    public void A_comment_takes_as_many_files_as_it_has_room_for_and_names_those_it_does_not_send(string code, string words)
+    {
+        UseLanguage(code);
+        DraftView draft = new("Look", 1, false, [], Enumerable.Range(1, 98).Select(number => new DraftLinkView($"https://example.com/{number}", $"Link {number}")).ToList());
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(draft));
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+
+        _ = _textArea.Started[0].FilesOffered([HERO]);
+        _ = _textArea.Started[0].FilesOffered([SONG, PLAN]);
+
+        pane.WaitForAssertion(() => Assert.Equal([PLAN.Name], Refused()));
+        Assert.Equal([new FileInText(PLAN.Key, null)], _textArea.Files);
+        AssertFitsAPhone(pane);
+        gate.SetResult();
+        pane.WaitForAssertion(() => Assert.Equal(words, pane.Find("#comment-files-full.field-hint").TextContent));
+        Assert.Equal(2, _files.Sent.Count);
+
+        _ = _textArea.Started[0].FilesOffered([PLAN]);
+
+        pane.WaitForAssertion(() => Assert.Equal([PLAN.Name], Refused()));
+        Assert.Equal(2, _files.Sent.Count);
+        pane.Find("#comment-form").Submit();
+        pane.WaitForAssertion(() => Assert.Equal([31, 32], Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).AttachmentIds));
+        pane.WaitForAssertion(() => Assert.Empty(Refused()));
+
+        IEnumerable<string> Refused() => pane.FindAll($"{COMMENT}-field [role=alert]").Where(alert => alert.TextContent.Contains(words, StringComparison.Ordinal)).Select(alert => alert.QuerySelector("bdi, [dir=auto]")!.TextContent);
+    }
+
     [Fact]
     public async Task Taking_a_picture_out_of_the_text_keeps_it_with_the_comment()
     {

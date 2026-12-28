@@ -4,7 +4,6 @@ using System.Text;
 using Hasana.Application.Branding;
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
-using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
@@ -363,7 +362,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         server.Files.IsFailing = !isSilent;
 
         SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
-        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = setup.AdminEmail }, Ct);
+        await server.RequestPasswordResetAsync(setup.AdminEmail);
 
         Assert.True(sent.IsEmailed);
         Assert.Equal(2, outbox.Sent.Count);

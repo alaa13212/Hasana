@@ -14,7 +14,7 @@ internal sealed class SelectedDates(ISelectionReader reader, IDateShifts shifts,
         RefusalRules.Enforce(form);
         long[] ids = SelectedTasks.IdsOf(form.TaskIds);
         SelectionDatesResult result = SelectionDatesResult.NONE;
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => MayPushLaterAsync(ids, form, cancellationToken)), async downstream =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => FindRootsAsync(ids, form, cancellationToken)), async downstream =>
         {
             SelectedTasks tasks = await reader.ReadAsync(ids, cancellationToken);
             SelectedRights rights = await reader.ReadRightsAsync(tasks, cancellationToken);
@@ -41,6 +41,10 @@ internal sealed class SelectedDates(ISelectionReader reader, IDateShifts shifts,
     private static Refusal? FaultOf(TaskItem task, SelectionDatesForm form) =>
         form.Start is { Date: { } start } ? task.CheckStartDate(start, form.Due is { } due ? due.Date : task.DueDate).ToRefusal() : null;
 
-    private async Task<bool> MayPushLaterAsync(long[] ids, SelectionDatesForm form, CancellationToken cancellationToken) =>
-        (await reader.ReadAsync(ids, cancellationToken)).Readable.Values.Any(task => SpanMove.Of(MoveOf(task, form)).IsLater);
+    /// <summary>All of <paramref name="ids" /> when the caller may read every one and <paramref name="form" /> may move one of them later; none otherwise.</summary>
+    private async Task<long[]> FindRootsAsync(long[] ids, SelectionDatesForm form, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<long, TaskItem> readable = (await reader.ReadAsync(ids, cancellationToken)).Readable;
+        return ids.All(readable.ContainsKey) && readable.Values.Any(task => SpanMove.Of(MoveOf(task, form)).IsLater) ? ids : [];
+    }
 }

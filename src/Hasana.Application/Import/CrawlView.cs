@@ -11,7 +11,7 @@ public sealed record CrawlView(CrawlState State, int FetchedItems, int WaitingIt
     /// <summary>The crawl before there was one.</summary>
     public static readonly CrawlView NOT_STARTED = new(CrawlState.NotStarted, 0, 0, null, null, null, null, false);
 
-    /// <summary>The items Asana did not share with the latest crawl.</summary>
+    /// <summary>The items Asana did not share with the latest crawl or Hasana refused to download.</summary>
     public int RefusedItems { get; init; }
 
     /// <summary>The kinds, goals or portfolios, whose whole list is among them; an import then reads the one an earlier crawl stored.</summary>

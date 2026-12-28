@@ -1,5 +1,6 @@
 @typeparam TItem
 @using System.Linq.Expressions
+@using Hasana.Application.Validation
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
@@ -37,7 +38,14 @@
             </li>
         </ol>
     }
-    <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm name-list-add" @onclick="AddAsync"><Icon Name="IconName.Plus" Class="size-4"/>@AddText</button>
+    @if (Limit is { } limit && limit.IsReachedBy(Value.Count))
+    {
+        <ListLimitNote Id="@($"{Id}-full")" Limit="limit"/>
+    }
+    else
+    {
+        <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm name-list-add" @onclick="AddAsync"><Icon Name="IconName.Plus" Class="size-4"/>@AddText</button>
+    }
     <FieldMessages Id="@MessageId" Field="Field"/>
 </fieldset>
 
@@ -95,6 +103,10 @@
 
     [Parameter]
     public int? MaxLength { get; set; }
+
+    /// <summary>The most rows the list may hold, and what is said in place of the button once they are there; null for no limit.</summary>
+    [Parameter]
+    public ListLimit? Limit { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;

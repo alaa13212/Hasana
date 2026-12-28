@@ -27,6 +27,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
     private const string RECHECK_DUE_ITEM = "hasana.recheck-due";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
+    private const string PROVIDER_ISSUER_ITEM = "hasana.provider-issuer";
     private const string SIGN_IN_METHOD_ITEM = "hasana.sign-in-method";
     private const string VERSION_ITEM = "hasana.session-version";
     private const string GROUPS_READ_AT_ITEM = "hasana.groups-read-at";
@@ -201,8 +202,13 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private static SessionSignIn SignInOf(AuthenticationProperties properties) => new(
         properties.Items.TryGetValue(SIGN_IN_METHOD_ITEM, out string? text) && Enum.TryParse(text, out SignInMethod method) ? method : SignInMethod.Password,
         properties.Items.TryGetValue(VERSION_ITEM, out string? number) && int.TryParse(number, CultureInfo.InvariantCulture, out int version) ? version : 0,
-        properties.GetTokenValue(REFRESH_TOKEN_NAME),
+        ProviderTokenOf(properties),
         TimeOf(properties, GROUPS_READ_AT_ITEM));
+
+    /// <summary>The provider's refresh token sealed into the cookie, with its issuer empty when the cookie has no record of it, or null when it holds none.</summary>
+    private static ProviderRefreshToken? ProviderTokenOf(AuthenticationProperties properties) => properties.GetTokenValue(REFRESH_TOKEN_NAME) is { } token
+        ? new ProviderRefreshToken(properties.Items.TryGetValue(PROVIDER_ISSUER_ITEM, out string? issuer) ? issuer ?? string.Empty : string.Empty, token)
+        : null;
 
     private static void MarkRecheckedAt(AuthenticationProperties properties, DateTimeOffset at) =>
         properties.Items[RECHECKED_AT_ITEM] = TextOf(at);
@@ -212,7 +218,12 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     {
         properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
         properties.Items[VERSION_ITEM] = signIn.Version.ToInvariantString();
-        properties.StoreTokens(signIn.ProviderRefreshToken is { } token ? [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = token }] : []);
+        properties.StoreTokens(signIn.ProviderRefreshToken is { } token ? [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = token.Value }] : []);
+        if (signIn.ProviderRefreshToken is { Issuer: { } issuer })
+            properties.Items[PROVIDER_ISSUER_ITEM] = issuer;
+        else
+            properties.Items.Remove(PROVIDER_ISSUER_ITEM);
+
         if (signIn.GroupsReadAt is { } readAt)
             properties.Items[GROUPS_READ_AT_ITEM] = TextOf(readAt);
         else

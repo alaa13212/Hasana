@@ -51,6 +51,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
     public Task<long> AddAsync(NewAttachment file, Func<Attachment, Task> follow, CancellationToken cancellationToken) => StoreAsync(file, follow, cancellationToken);
 
+    public Task RequireAsync(AttachmentPlace place, CancellationToken cancellationToken) => RequirePlaceAsync(place, cancellationToken);
+
+    public Task<long> AttachAsync(AttachmentPlace place, StoredFile file, CancellationToken cancellationToken) => AttachAsync(place, UploadOf(file), cancellationToken);
+
     public async Task<AttachmentRun> GetRunAsync(long attachmentId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -126,6 +130,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>Whether taking <paramref name="attachment" /> off deletes it, with nothing to restore: an upload not posted yet, or a file of a Private note.</summary>
     private static bool IsRemovedForGood(Attachment attachment) => attachment.IsDraft || attachment.PrivateNoteId is not null;
 
+    /// <summary>Whether a file added in <paramref name="place" /> waits there for its comment, answers, Task template or text.</summary>
+    private static bool IsUnsentIn(AttachmentPlace place) => place.IsForComment || place.IsTextPicture || (place.FormId ?? place.TaskTemplateId) is not null;
+
     /// <summary>Stores <paramref name="file" /> and attaches it with what <paramref name="follow" /> changes; the content is deleted when either fails.</summary>
     private async Task<long> StoreAsync(NewAttachment file, Func<Attachment, Task>? follow, CancellationToken cancellationToken)
     {
@@ -134,7 +141,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             throw new RefusedException(Refusal.TextTakesPicturesOnly);
 
         FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
-        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, new Upload(stored.Attachment, RoundTitleOf(stored.Whole)) { Follow = follow }, cancellationToken), cancellationToken);
+        return await intake.StoreAsync(new UploadBatch([upload], session.RequirePersonId()) { IsSentAtOnce = !IsUnsentIn(file.Place) }, stored => AttachAsync(file.Place, UploadOf(stored[0]) with { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
@@ -205,6 +212,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         activity.Record(task, onTask);
     }
 
+    private static Upload UploadOf(StoredFile file) => new(file.Attachment, RoundTitleOf(file.Whole));
+
     /// <summary>The title of the Wizard round that <paramref name="content" /> holds; null when it holds none.</summary>
     private static string? RoundTitleOf(byte[]? content) =>
         content?.ToText() is { } text && WizardFileReader.Read(text).Round is { } round ? round.Title.AsPlainName(TaskWizardRound.MAX_TITLE_LENGTH) : null;
@@ -217,6 +226,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         Func<Task> attach = async () =>
         {
             Spot spot = await RequirePlaceAsync(place, cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
             Attachment added = new()
             {
                 TaskId = spot.Task?.Id,
@@ -228,7 +238,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 GoalId = place.GoalId,
                 ProjectTemplateId = place.ProjectTemplateId,
                 IsTextPicture = place.IsTextPicture,
-                LeftTextAt = place.IsTextPicture ? clock.GetUtcNow() : null,
+                LeftTextAt = place.IsTextPicture ? now : null,
                 Name = attachment.Name,
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
@@ -236,7 +246,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Scan = attachment.StorageKey is null ? ScanState.Ready : intake.FirstScanState,
                 IsDraft = place.IsForComment || !place.IsTextPicture && (place.FormId ?? place.TaskTemplateId) is not null,
                 AddedById = session.RequirePersonId(),
-                AddedAt = clock.GetUtcNow(),
+                AddedAt = now,
             };
             db.Attachments.Add(added);
             if (spot.Task is not null)

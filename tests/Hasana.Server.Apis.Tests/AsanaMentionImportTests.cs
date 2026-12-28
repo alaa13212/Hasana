@@ -113,11 +113,11 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         string text = $"\"text\":{Json(plain)},\"html_text\":{Json(html)}";
         string updates = $$"""{"data":[{"gid":"7001","title":"Week 1","status_type":"on_track",{{text}},"created_at":"2025-03-01T09:00:00.000Z"},{"gid":"7002","title":"Week 2","status_type":"on_track","text":{{Json($"Next steps\n{plain}")}},"html_text":{{Json($"<strong>Next steps</strong>\n{html}")}},"created_at":"2025-03-02T09:00:00.000Z"}]}""";
         Fill((plain, html), "\"num_subtasks\":1");
-        Crawl.Asana.Changed["tasks/2001/stories"] = $$"""{"data":[{"gid":"4001","type":"comment",{{text}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}""";
+        Crawl.Asana.Changed["tasks/2001/stories"] = $$"""{"data":[{"gid":"4001","type":"comment","created_at":"2025-03-01T09:00:00.000Z",{{text}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}""";
         Crawl.Asana.Changed["tasks/2001/subtasks"] = """
-            {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"approved","completed":true,"assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
+            {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"approved","completed":true,"completed_at":"2025-03-01T10:00:00.000Z","assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
             """;
-        Crawl.Asana.Changed["tasks/2020/stories"] = $$"""{"data":[{"gid":"4002","type":"comment",{{text}},"created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
+        Crawl.Asana.Changed["tasks/2020/stories"] = $$"""{"data":[{"gid":"4002","type":"comment","created_at":"2025-03-01T09:00:00.000Z",{{text}},"created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
         Crawl.Asana.Changed["status_updates/1001"] = updates;
         Crawl.OfferGoals(("6001", "Grow", "Art", []));
         Crawl.DescribeGoal("6001", $$"""{"notes":{{Json(plain)}},"html_notes":{{Json(html)}}}""");
@@ -148,7 +148,7 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         Crawl.Fill("1001", """[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0}]""");
         string text = $"Ask {NOUR_ADDRESS}";
         Crawl.Asana.Changed["tasks/2001/stories"] = $$"""
-            {"data":[{"gid":"4001","type":"comment","text":{{Json(text)}},"html_text":{{Json($"<body>Ask {Mention(NOUR_ADDRESS, ("601", "Nour Aziz"))}</body>")}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
+            {"data":[{"gid":"4001","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":{{Json(text)}},"html_text":{{Json($"<body>Ask {Mention(NOUR_ADDRESS, ("601", "Nour Aziz"))}</body>")}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
             """;
         await LoadAsync();
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
@@ -184,7 +184,7 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         (string plain, string html) = ($"See {address},{LINA_ADDRESS} or {address}{LINA_ADDRESS}", $"<body>See {address},{lina} or {address}{lina}</body>");
         FillLinked();
         Crawl.Asana.Changed["tasks/2001/stories"] = $$"""
-            {"data":[{"gid":"4001","type":"comment","text":{{Json(plain)}},"html_text":{{Json(html)}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
+            {"data":[{"gid":"4001","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":{{Json(plain)}},"html_text":{{Json(html)}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
             """;
 
         await LoadAsync();
@@ -205,7 +205,7 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         Crawl.Asana.Changed["tasks/2001/subtasks"] = $$"""
             {"data":[{"gid":"2020","name":{{Json($"Sign off {address}")}},"resource_subtype":"approval","approval_status":"pending","completed":false,"assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
             """;
-        Crawl.Asana.Changed["tasks/2020/stories"] = """{"data":[{"gid":"4002","type":"comment","text":"Soon","created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
+        Crawl.Asana.Changed["tasks/2020/stories"] = """{"data":[{"gid":"4002","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":"Soon","created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
 
         await LoadAsync();
 
@@ -262,7 +262,24 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
     }
 
     [Fact]
-    public async Task Status_updates_and_goals_edited_as_the_load_writes_their_links_keep_the_edits()
+    public async Task A_description_and_a_comment_with_links_to_a_task_and_a_project_get_both_as_Mentions()
+    {
+        const string both = "Move https://app.asana.com/0/1002/2002 out of https://app.asana.com/0/1002/list";
+        FillLinked(notes: both);
+        Crawl.Asana.Changed["tasks/2001/stories"] = $$"""{"data":[{"gid":"4001","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":{{Json(both)}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}""";
+
+        await LoadAsync();
+
+        string arrived = $"Move {await LinkedAsync("task")} out of {await LinkedAsync("project")}";
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(arrived, await db.Tasks.Where(task => task.AsanaGid == "2001").Select(task => task.Description).SingleAsync(Ct));
+        Comment comment = await db.Comments.Include(row => row.Mentions).SingleAsync(Ct);
+        Assert.Equal(arrived, comment.Body);
+        Assert.Equal([MentionKind.Task, MentionKind.Project], comment.Mentions.Select(mention => mention.Kind).Order());
+    }
+
+    [Fact]
+    public async Task Status_updates_and_goals_edited_as_the_load_writes_their_links_stay_as_edited()
     {
         const string edited = "Edited, see https://app.asana.com/0/1002/list";
         Fill(("None", null));
@@ -278,8 +295,8 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         Task linking;
         await using (IDbContextTransaction editing = await rival.Database.BeginTransactionAsync(Ct))
         {
-            await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {project} FOR NO KEY UPDATE; UPDATE status_updates SET current_progress = {edited} WHERE project_id = {project}", Ct);
-            await rival.Database.ExecuteSqlAsync($"UPDATE goals SET description = {edited} WHERE id = {goal}", Ct);
+            await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {project} FOR NO KEY UPDATE; UPDATE status_updates SET current_progress = {edited}, is_edited = TRUE WHERE project_id = {project}", Ct);
+            await rival.Database.ExecuteSqlAsync($"UPDATE goals SET description = {edited}, description_version = description_version + 1 WHERE id = {goal}", Ct);
             linking = Crawl.RunSliceAsync(load);
             await Task.WhenAny(linking, Workspace.WaitForBlockedAsync(1));
             await editing.CommitAsync(Ct);
@@ -287,9 +304,8 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
 
         await linking;
 
-        string expected = $"Edited, see [](hasana:project/{await ProjectIdAsync("1002")})";
-        Assert.Equal(expected, await rival.StatusUpdates.Select(row => row.CurrentProgress).SingleAsync(Ct));
-        Assert.Equal(expected, await rival.Goals.Select(row => row.Description).SingleAsync(Ct));
+        Assert.Equal(edited, await rival.StatusUpdates.Select(row => row.CurrentProgress).SingleAsync(Ct));
+        Assert.Equal(edited, await rival.Goals.Select(row => row.Description).SingleAsync(Ct));
         Assert.Equal(ImportLoadState.Finished, await rival.ImportLoads.Select(row => row.State).SingleAsync(Ct));
     }
 
@@ -300,8 +316,8 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         string filler = new('x', Comment.MAX_BODY_LENGTH - 10);
         Crawl.Fill("1001", """[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0}]""");
         Crawl.Asana.Changed["tasks/2001/stories"] = $$"""
-            {"data":[{"gid":"4001","type":"comment","text":{{Json($"{filler} {LINA_ADDRESS}")}},"html_text":{{Json($"<body>{filler} {mention}</body>")}},"created_by":{"gid":"600","name":"Lina Haddad"} },
-            {"gid":"4002","type":"comment","text":{{Json($"{filler[..^20]} https://app.asana.com/0/1002/2999")}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
+            {"data":[{"gid":"4001","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":{{Json($"{filler} {LINA_ADDRESS}")}},"html_text":{{Json($"<body>{filler} {mention}</body>")}},"created_by":{"gid":"600","name":"Lina Haddad"} },
+            {"gid":"4002","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":{{Json($"{filler[..^20]} https://app.asana.com/0/1002/2999")}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
             """;
 
         await LoadAsync();
@@ -319,9 +335,9 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         string goalFiller = filler[..^(fields.Length + 2)];
         Fill(TooLong(filler), "\"num_subtasks\":1");
         Crawl.Asana.Changed["tasks/2001/subtasks"] = """
-            {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"approved","completed":true,"assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
+            {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"approved","completed":true,"completed_at":"2025-03-01T10:00:00.000Z","assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
             """;
-        Crawl.Asana.Changed["tasks/2020/stories"] = $$"""{"data":[{"gid":"4002","type":"comment",{{TextOf(TooLong(verdictFiller))}},"created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
+        Crawl.Asana.Changed["tasks/2020/stories"] = $$"""{"data":[{"gid":"4002","type":"comment","created_at":"2025-03-01T09:00:00.000Z",{{TextOf(TooLong(verdictFiller))}},"created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
         Crawl.Asana.Changed["status_updates/1001"] = $$"""
             {"data":[{"gid":"7001","title":"Week 1","status_type":"on_track",{{TextOf(TooLong(filler))}},"created_at":"2025-03-01T09:00:00.000Z"},
             {"gid":"7002","title":"Week 2","status_type":"on_track",{{TextOf(TooLong(filler, "Next steps\n"))}},"created_at":"2025-03-02T09:00:00.000Z"}]}

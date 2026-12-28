@@ -23,7 +23,12 @@ public sealed class NewCommentForm : ICompositeForm
 
     /// <summary>Whether the comment brings files or links, which may stand without words.</summary>
     [JsonIgnore]
-    public bool HasAttachments => AttachmentIds.Count > 0 || Links.Count > 0;
+    public bool HasAttachments => AttachmentCount > 0;
+
+    /// <summary>How many files and links the comment brings.</summary>
+    [JsonIgnore]
+    [CountUpTo(Refusal.TooManyCommentAttachments, Comment.MAX_ATTACHMENTS)]
+    public int AttachmentCount => AttachmentIds.Count + Links.Count;
 
     [JsonIgnore]
     public IEnumerable<object> Parts => Links;

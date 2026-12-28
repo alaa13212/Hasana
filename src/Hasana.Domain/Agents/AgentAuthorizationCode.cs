@@ -38,6 +38,9 @@ public sealed class AgentAuthorizationCode
 
     public string? EncryptedProviderToken { get; set; }
 
+    /// <summary>The issuer of the provider that gave <see cref="EncryptedProviderToken" />; null when the code holds none or its giver is not on record.</summary>
+    [StringLength(SignInProvider.MAX_ISSUER_LENGTH)] public string? ProviderIssuer { get; set; }
+
     /// <summary>When the groups the person's roles were last set from were read, as the provider sent them for the session they approved the client in; null when they were not.</summary>
     public DateTimeOffset? GroupsReadAt { get; set; }
 

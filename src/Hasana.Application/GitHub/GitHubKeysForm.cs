@@ -11,7 +11,7 @@ public sealed class GitHubKeysForm
     public const int MAX_SECRET_LENGTH = 200;
 
     /// <summary>The address of github.com or a GitHub Enterprise Server.</summary>
-    [WebAddress(Refusal.InvalidGitHubAddress)]
+    [GitHubServerAddress]
     public string ServerAddress { get; set; } = GitHubConnection.PUBLIC_SERVER;
 
     [Chosen(Refusal.MissingGitHubAppId)]

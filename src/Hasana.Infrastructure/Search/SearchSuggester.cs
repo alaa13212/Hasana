@@ -19,7 +19,7 @@ internal sealed class SearchSuggester(HasanaDbContext db) : ISearchSuggester
             return await SuggestTasksAsync(form, scope, cancellationToken);
 
         IQueryable<NamedThing> things = db.NamedThings(type, new ThingBounds(scope, form.ProjectId));
-        things = type is FilterValueType.Section or FilterValueType.Tag ? things.Where(thing => thing.Name.ToLower().Contains(form.Text.Trim().ToLowerInvariant())) : things.MatchingAll(thing => thing.SearchText, SearchFolding.Terms(form.Text));
+        things = type is FilterValueType.Section or FilterValueType.Tag ? things.Where(thing => thing.Name.ToLower().Contains(form.Text.Trim().ToLowerInvariant())) : things.MatchingAll(thing => thing.SearchText, SearchFolding.SearchTerms(form.Text));
         List<NamedThing> found = await things.OrderBy(thing => thing.Name).ThenBy(thing => thing.Id).Take(SearchSuggestForm.MAX_COUNT).ToListAsync(cancellationToken);
         return found.Select(thing => SearchSuggestion.From(thing, thing.Detail)).ToList();
     }

@@ -1,6 +1,8 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
+using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Changes;
 
 namespace Hasana.Infrastructure.Agents;
 
@@ -10,8 +12,17 @@ internal interface IAgentAttachments
     /// <summary>The files decoded and checked against the size limit, nothing stored yet; refuses with <see cref="Refusal.InvalidAgentFile" /> or <see cref="Refusal.AttachmentTooLarge" />.</summary>
     Task<IReadOnlyList<DecodedFile>> DecodeAsync(IReadOnlyList<AgentFile> files, CancellationToken cancellationToken);
 
-    /// <summary>The ids of <paramref name="files" /> stored and attached at <paramref name="place" />.</summary>
-    Task<IReadOnlyList<long>> StoreAsync(AttachmentPlace place, IReadOnlyList<DecodedFile> files, CancellationToken cancellationToken);
+    /// <summary>Refuses unless each of <paramref name="links" /> can be attached and, for a <paramref name="place" /> that is there already, the caller may add to it.</summary>
+    Task RequireAsync(AttachmentPlace? place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Stores <paramref name="files" />, then runs <paramref name="steps" /> on them as <see cref="IWorkChanges.ChangeTogetherAsync(Func{Task}, CancellationToken)" /> does; a change made again runs on the same stored files, and one
+    ///     that fails leaves none.
+    /// </summary>
+    Task ChangeWithFilesAsync(IReadOnlyList<DecodedFile> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken);
+
+    /// <summary>The ids of <paramref name="files" /> once attached at <paramref name="place" />.</summary>
+    Task<IReadOnlyList<long>> AttachAsync(AttachmentPlace place, IReadOnlyList<StoredFile> files, CancellationToken cancellationToken);
 
     /// <summary>Attaches <paramref name="links" /> at <paramref name="place" />.</summary>
     Task LinkAsync(AttachmentPlace place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken);

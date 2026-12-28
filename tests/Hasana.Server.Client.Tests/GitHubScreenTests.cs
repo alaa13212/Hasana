@@ -73,6 +73,21 @@ public sealed class GitHubScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void A_server_address_with_a_path_is_refused_beside_its_field(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED with { App = null });
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        page.Find("#github-manifest-server").Change("https://github.example.com/admin");
+        page.Find("#github-manifest-form").Submit();
+
+        Assert.Contains("https://github.example.com", page.Find("#github-manifest-form").TextContent);
+        Assert.Empty(Server.Sent<IGitHubService, GitHubManifestForm>(service => service.StartManifestAsync(default!, default)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_pull_request_is_asked_with_its_address_and_no_reviewers(string code)
     {
         UseLanguage(code);

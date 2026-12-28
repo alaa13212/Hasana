@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Network;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Agents;
@@ -25,29 +26,6 @@ internal sealed class ClientMetadataReader(IHttpClientFactory httpClients, IHost
 
     private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(5);
 
-    /// <summary>The handler that connects only to public addresses, checked at the moment of connecting.</summary>
-    public static SocketsHttpHandler CreateHandler(IHostResolver resolver) => new()
-    {
-        AllowAutoRedirect = false,
-        UseProxy = false,
-        UseCookies = false,
-        ConnectCallback = async (context, cancellationToken) =>
-        {
-            IPAddress[] addresses = await ReadPublicAsync(resolver, context.DnsEndPoint.Host, cancellationToken);
-            Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try
-            {
-                await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
-        },
-    };
-
     public async Task<ClientMetadata> ReadAsync(string address, CancellationToken cancellationToken)
     {
         if (!IsDocumentAddress(address, out Uri? document))
@@ -57,7 +35,7 @@ internal sealed class ClientMetadataReader(IHttpClientFactory httpClients, IHost
         timeout.CancelAfter(TIMEOUT);
         try
         {
-            await ReadPublicAsync(resolver, document.DnsSafeHost, timeout.Token);
+            await resolver.ResolvePublicAsync(document.DnsSafeHost, timeout.Token);
             byte[] body = await DownloadAsync(document, timeout.Token);
             return Parse(address, body);
         }
@@ -67,16 +45,6 @@ internal sealed class ClientMetadataReader(IHttpClientFactory httpClients, IHost
             logger.LogWarning("Agent client metadata document unreadable at Address={Address} Reason={Reason}", address, exception.Message);
             throw new RefusedException(Refusal.UnreadableClientMetadata);
         }
-    }
-
-    /// <summary>The addresses of <paramref name="host" />, all of them public; throws when any is not.</summary>
-    private static async Task<IPAddress[]> ReadPublicAsync(IHostResolver resolver, string host, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<IPAddress> addresses = await resolver.ResolveAsync(host, cancellationToken);
-        if (addresses.Count == 0 || !addresses.All(address => address.IsPublic()))
-            throw new HttpRequestException($"The host {host} has no public address only.");
-
-        return addresses.ToArray();
     }
 
     /// <summary>Whether <paramref name="address" /> is an https address with a path, written as it is read, and no fragment or user info.</summary>

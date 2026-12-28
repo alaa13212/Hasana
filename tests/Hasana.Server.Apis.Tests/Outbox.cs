@@ -15,6 +15,9 @@ public sealed class Outbox : IEmailSender
     /// <summary>What sending waits for, given the token that stops it; null to send at once.</summary>
     public Func<CancellationToken, Task>? WhileSending { get; set; }
 
+    /// <summary>What the server waits for before it confirms an email it has delivered, given the token that stops it; null to confirm at once.</summary>
+    public Func<CancellationToken, Task>? WhileConfirming { get; set; }
+
     public bool CanSend => true;
 
     public IReadOnlyList<EmailMessage> Sent
@@ -36,6 +39,9 @@ public sealed class Outbox : IEmailSender
 
         lock (_sent)
             _sent.Add(message);
+
+        if (WhileConfirming is { } confirm)
+            await confirm(cancellationToken);
     }
 
     /// <summary>Every email sent to <paramref name="to" />.</summary>

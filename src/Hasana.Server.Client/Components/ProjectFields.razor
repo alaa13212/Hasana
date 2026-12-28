@@ -3,6 +3,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Rules
 @using Hasana.Application.Tasks
+@using Hasana.Application.Validation
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
@@ -11,7 +12,7 @@
 
 <PageSection Id="project-fields-section" Heading="@Localizer["CustomFields"]">
     <Actions>
-        @if (CanEdit)
+        @if (CanEdit && !IsFull)
         {
             <div class="flex flex-wrap gap-1">
                 @if (_cloneable.Count > 0)
@@ -37,6 +38,10 @@
                 }
             </RowAction>
         </FieldList>
+        @if (CanEdit && IsFull)
+        {
+            <ListLimitNote Id="project-fields-full" Limit="ListLimit.OF_PROJECT_FIELDS"/>
+        }
         @if (CanEdit && Unlisted.Any())
         {
             <PageSection Id="fields-off-list" Heading="@Localizer["FieldsOffList"]" HeadingLevel="3">
@@ -84,6 +89,9 @@
     private IReadOnlyList<CustomFieldSummary> Listed => Fields.Where(item => item.IsListed).ToList();
 
     private IEnumerable<CustomFieldSummary> Unlisted => Fields.Where(item => !item.IsListed);
+
+    /// <summary>Whether the project has the most fields it may, those off its list counted and one still on its way there not.</summary>
+    private bool IsFull => ListLimit.OF_PROJECT_FIELDS.IsReachedBy(Fields.Count(item => item.Id > 0));
 
     /// <summary>No field yet, then each one offered.</summary>
     private IReadOnlyList<long?> CloneableIds => [null, .. _cloneable.Select(item => (long?)item.Id)];

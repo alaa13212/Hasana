@@ -1,0 +1,18 @@
+@using Hasana.Application.Validation
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="@Class" role="status">@Localizer.Name(Limit.TooMany)</p>
+
+@code {
+    /// <summary>The element id of the words.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The limit of the list that takes no more.</summary>
+    [Parameter, EditorRequired]
+    public ListLimit Limit { get; set; }
+
+    [Parameter]
+    public string Class { get; set; } = "field-hint";
+}

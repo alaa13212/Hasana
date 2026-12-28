@@ -141,9 +141,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
         _following.Run(async () =>
         {
             follows++;
-            await using HasanaDbContext db = _workspace.OpenDatabase();
-            db.TaskFollowers.Add(new TaskFollower { TaskId = _task, PersonId = _omar.Id });
-            await db.SaveChangesAsync(Ct);
+            await _workspace.FollowDirectlyAsync(_task, _omar);
         });
 
         await AddAsync(_omar);

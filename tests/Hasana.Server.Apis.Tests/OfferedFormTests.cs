@@ -8,6 +8,7 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

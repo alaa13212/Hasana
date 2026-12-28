@@ -103,11 +103,10 @@ public sealed class SignInAttemptTests(PostgresContainer postgres) : IAsyncLifet
     public async Task A_completed_password_reset_starts_the_count_again()
     {
         await FailAsync(_omar, 10);
-        IPasswordResetService resets = Server.Api<IPasswordResetService>();
-        await resets.RequestAsync(new PasswordResetRequest { Email = _omar }, Ct);
+        await Server.RequestPasswordResetAsync(_omar);
         await AssertWaitsAsync(_omar);
 
-        await resets.ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(_omar), Password = NEW_PASSWORD }, Ct);
+        await Server.Api<IPasswordResetService>().ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(_omar), Password = NEW_PASSWORD }, Ct);
 
         await TryAsync(_omar, NEW_PASSWORD);
     }

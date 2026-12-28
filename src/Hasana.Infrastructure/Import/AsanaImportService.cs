@@ -42,7 +42,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         RefusalRules.Enforce(form);
         await db.RequireOpenImportAsync(cancellationToken);
         string token = form.Token.Trim();
-        string encrypted = secrets.Encrypt(token);
+        string encrypted = secrets.Encrypt(token, SecretPlace.ASANA_TOKEN);
         IReadOnlyList<AsanaWorkspace> workspaces = await ReadWorkspacesAsync(token, cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
@@ -326,7 +326,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
     {
         try
         {
-            return secrets.Decrypt(import.Token);
+            return secrets.Decrypt(import.Token, SecretPlace.ASANA_TOKEN);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

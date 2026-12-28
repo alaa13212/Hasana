@@ -28,7 +28,7 @@ public interface IIntakeService
     Task<StatusChangeResult> DeclineAsync(DeclineForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The tasks an Intake item may repeat, those named most like it first: with words, the tasks the caller may read whose name has every one, open ones first and Rejected ones
+    ///     The tasks an Intake item may repeat, those named most like it first: with words, the tasks the caller may read whose name has every one a search looks for, open ones first and Rejected ones
     ///     left out; with none, the open ones of its project, of its team's projects and assigned to its team. None when the caller may not triage it; refuses with
     ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.SearchTooLong" />.
     /// </summary>

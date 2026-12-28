@@ -1,10 +1,15 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
+using Hasana.Application.Validation;
+using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentAttachments(IAttachmentService attachments, IAttachmentContentService content) : IAgentAttachments
+internal sealed class AgentAttachments(IAttachmentService attachments, IAttachmentAdding adding, IUploadIntake intake, IWorkChanges changes, ICurrentSession session) : IAgentAttachments
 {
     private const int BASE64_CHARACTERS_PER_GROUP = 4;
     private const int BYTES_PER_GROUP = 3;
@@ -24,14 +29,31 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
         return files.Select(Decode).ToList();
     }
 
-    public async Task<IReadOnlyList<long>> StoreAsync(AttachmentPlace place, IReadOnlyList<DecodedFile> files, CancellationToken cancellationToken)
+    public async Task RequireAsync(AttachmentPlace? place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken)
+    {
+        foreach (NewLinkForm form in LinkFormsOf(place ?? new AttachmentPlace(), links))
+            RefusalRules.Enforce(form);
+
+        if (place is not null)
+            await adding.RequireAsync(place, cancellationToken);
+    }
+
+    public async Task ChangeWithFilesAsync(IReadOnlyList<DecodedFile> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken)
+    {
+        long limit = await attachments.GetSizeLimitAsync(cancellationToken);
+        List<FileIntake> uploads = files.Select(file => new FileIntake(file.Name, new MemoryStream(file.Content), file.Content.Length, limit)).ToList();
+        await intake.StoreAsync(new UploadBatch(uploads, session.RequirePersonId()) { IsSentAtOnce = true }, async stored =>
+        {
+            await changes.ChangeTogetherAsync(() => steps(stored), cancellationToken);
+            return stored.Count;
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<long>> AttachAsync(AttachmentPlace place, IReadOnlyList<StoredFile> files, CancellationToken cancellationToken)
     {
         List<long> ids = new();
-        foreach (DecodedFile file in files)
-        {
-            await using MemoryStream stream = new(file.Content);
-            ids.Add(await content.AddAsync(new NewAttachment(place, file.Name, stream, file.Content.Length), cancellationToken));
-        }
+        foreach (StoredFile file in files)
+            ids.Add(await adding.AttachAsync(place, file, cancellationToken));
 
         return ids;
     }

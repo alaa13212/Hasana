@@ -25,12 +25,18 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
+    /// <summary>The key of the connection's <see cref="ConnectionWatches" /> among its <see cref="HubCallerContext.Items" />.</summary>
+    private static readonly object WATCHES_KEY = new();
+
+    private ConnectionWatches Watches => (ConnectionWatches)Context.Items[WATCHES_KEY]!;
+
     /// <summary>
     ///     Closes the connection at a random moment, at most <see cref="SessionRecheck.EARLY_WINDOW" /> before its session is due a
     ///     re-check, telling the client that it may return. One due within that time closes when it is due.
     /// </summary>
     public override Task OnConnectedAsync()
     {
+        Context.Items[WATCHES_KEY] = new ConnectionWatches(Context.ConnectionId);
         TimeSpan untilRecheck = CookieSession.GetRecheckDue(Context.GetHttpContext()!) - clock.GetUtcNow();
         TimeSpan life = LifeOf(untilRecheck);
         IConnectionLifetimeNotificationFeature connection = Context.Features.GetRequiredFeature<IConnectionLifetimeNotificationFeature>();
@@ -40,14 +46,15 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
     }
 
     /// <summary>
-    ///     Starts sending this connection a message whenever <paramref name="item" /> changes, when the person can read it;
-    ///     otherwise throws a <see cref="HubException" /> that says nothing about the item.
+    ///     Starts sending this connection a message whenever <paramref name="item" /> changes, when the person can read it
+    ///     and the connection has room for it; otherwise throws a <see cref="HubException" /> that says nothing about the item.
     /// </summary>
     [HubMethodName(LiveUpdateMessages.WATCH)]
     public async Task WatchAsync(LiveItem item)
     {
         await RequireReadableAsync(item);
-        await Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName());
+        if ((await Watches.JoinAsync(Groups, [item])).Count == 0)
+            throw new HubException(WATCH_REFUSED);
     }
 
     /// <summary>As <see cref="WatchAsync" />; whether <paramref name="item" /> may have changed since the browser began to read it <paramref name="readAgo" /> ago.</summary>
@@ -60,11 +67,11 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
 
     /// <summary>Stops sending this connection messages about <paramref name="item" />.</summary>
     [HubMethodName(LiveUpdateMessages.UNWATCH)]
-    public Task UnwatchAsync(LiveItem item) => Groups.RemoveFromGroupAsync(Context.ConnectionId, item.ToGroupName());
+    public Task UnwatchAsync(LiveItem item) => Watches.LeaveAsync(Groups, [item]);
 
     /// <summary>
     ///     As <see cref="WatchAsync" /> for each item of <paramref name="list" />: starts sending messages about those the person can
-    ///     read and answers with the others, and with those that may have changed since the browser read them.
+    ///     read and the connection has room for, and answers with the others, and with those that may have changed since the browser read them.
     /// </summary>
     [HubMethodName(LiveUpdateMessages.WATCH_ALL)]
     public async Task<WatchAnswer> WatchAllAsync(WatchList list)
@@ -72,8 +79,8 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
         RequireList(list.Items);
         accessor.HttpContext = Context.GetHttpContext();
         IReadOnlySet<LiveItem> watchable = await rights.WatchableAmongAsync(list.Items, Context.ConnectionAborted);
-        await Task.WhenAll(watchable.Select(item => Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName())));
-        return new WatchAnswer(list.Items.Where(item => !watchable.Contains(item)).ToList(), list.ReadAgo is { } readAgo ? recent.NamedWithin(readAgo, watchable) : []);
+        IReadOnlySet<LiveItem> watched = await Watches.JoinAsync(Groups, list.Items.Where(watchable.Contains));
+        return new WatchAnswer(list.Items.Where(item => !watched.Contains(item)).ToList(), list.ReadAgo is { } readAgo ? recent.NamedWithin(readAgo, watched) : []);
     }
 
     /// <summary>Stops sending this connection messages about each of <paramref name="items" />.</summary>
@@ -81,7 +88,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
     public Task UnwatchAllAsync(IReadOnlyList<LiveItem> items)
     {
         RequireList(items);
-        return Task.WhenAll(items.Select(UnwatchAsync));
+        return Watches.LeaveAsync(Groups, items);
     }
 
     /// <summary>Refuses more than <see cref="LiveUpdateMessages.MAX_ITEMS" /> items and any that is not <see cref="LiveItem.IsWatchedInLists" />.</summary>
@@ -115,21 +122,21 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
 
     private Task ReadAsync(LiveItem item) => item.Kind switch
     {
-        LiveItemKind.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
+        LiveItemKind.ProjectList when item == LiveItem.ProjectList => projects.GetProjectsAsync(Context.ConnectionAborted),
         LiveItemKind.Project or LiveItemKind.ProjectFields or LiveItemKind.ProjectTags => rights.RequireProjectAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Task => rights.RequireTaskAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Intake => intake.GetIntakeAsync(new IntakeQuery { TeamId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.Workload => workload.GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(item.Id), Weeks = 1 }, Context.ConnectionAborted),
         LiveItemKind.TeamCalendar => teams.GetMembersAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.PortfolioWorkload => workload.GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfPortfolio(item.Id), Weeks = 1 }, Context.ConnectionAborted),
-        LiveItemKind.PortfolioList => portfolios.GetPortfoliosAsync(Context.ConnectionAborted),
+        LiveItemKind.PortfolioList when item == LiveItem.PortfolioList => portfolios.GetPortfoliosAsync(Context.ConnectionAborted),
         LiveItemKind.Portfolio => portfolios.GetPortfolioAsync(item.Id, Context.ConnectionAborted),
-        LiveItemKind.GoalList => goals.GetGoalsAsync(new GoalsQuery(), Context.ConnectionAborted),
+        LiveItemKind.GoalList when item == LiveItem.GoalList => goals.GetGoalsAsync(new GoalsQuery(), Context.ConnectionAborted),
         LiveItemKind.Goal => goals.GetGoalAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.RuleRuns => rules.GetRulesAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.IntakeRules => rules.GetIntakeRulesAsync(item.Id, Context.ConnectionAborted),
-        LiveItemKind.Import => import.GetAsync(Context.ConnectionAborted),
-        LiveItemKind.ImportMapping => mapping.GetAsync(new AsanaMappingQuery(), Context.ConnectionAborted),
+        LiveItemKind.Import when item == LiveItem.Import => import.GetAsync(Context.ConnectionAborted),
+        LiveItemKind.ImportMapping when item == LiveItem.ImportMapping => mapping.GetAsync(new AsanaMappingQuery(), Context.ConnectionAborted),
         LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork or LiveItemKind.SavedSearches or LiveItemKind.Pins or LiveItemKind.HomePage or LiveItemKind.PrivateNotes or LiveItemKind.MyRules when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
         _ => throw new HubException(WATCH_REFUSED),
     };

@@ -54,8 +54,8 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Hasana could not read the provider's settings at that issuer address. Check the address and try again.")]
-    [InlineData("ar", "تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.")]
+    [InlineData("en", "Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.")]
+    [InlineData("ar", "تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها ليس عنوان https. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.")]
     public void A_provider_that_setup_goes_on_to_and_that_fails_leaves_the_sign_in_page_with_its_message_to_try_again(string code, string refusal)
     {
         UseLanguage(code);

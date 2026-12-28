@@ -17,8 +17,14 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>How many of the next deletes fail.</summary>
     public int FailingDeletes { get; set; }
 
+    /// <summary>How many of the next deletes are taken and never answered.</summary>
+    public int SilentDeletes { get; set; }
+
     /// <summary>Whether saving content fails.</summary>
     public bool IsFailingSaves { get; set; }
+
+    /// <summary>How many more saves succeed before every later one fails; null for no end.</summary>
+    public int? SavesLeft { get; set; }
 
     /// <summary>Whether it takes a request for content and never answers it.</summary>
     public bool IsSilent { get; set; }
@@ -28,6 +34,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 
     /// <summary>The key whose content opens and then never answers a read, cancelled or not; null for none.</summary>
     public string? SilentReadKey { get; set; }
+
+    /// <summary>How many reads were never answered.</summary>
+    public int SilentReads { get; private set; }
 
     /// <summary>Whether a request for content fails.</summary>
     public bool IsFailing { get; set; }
@@ -46,7 +55,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
-        if (IsFailingSaves)
+        if (IsFailingSaves || SavesLeft-- <= 0)
             throw new IOException("Save failed.");
 
         using MemoryStream copy = new();
@@ -78,6 +87,12 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
             throw new IOException("Delete failed.");
         }
 
+        if (SilentDeletes > 0)
+        {
+            SilentDeletes--;
+            return new TaskCompletionSource().Task.WaitAsync(_end.Token);
+        }
+
         _files.TryRemove(key, out _);
         return Task.CompletedTask;
     }
@@ -90,7 +105,11 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             storage._longestBuffer = Math.Max(storage._longestBuffer, buffer.Length);
-            return IsSilent ? new ValueTask<int>(new TaskCompletionSource<int>().Task.WaitAsync(storage._end.Token)) : base.ReadAsync(buffer, cancellationToken);
+            if (!IsSilent)
+                return base.ReadAsync(buffer, cancellationToken);
+
+            storage.SilentReads++;
+            return new ValueTask<int>(new TaskCompletionSource<int>().Task.WaitAsync(storage._end.Token));
         }
     }
 }

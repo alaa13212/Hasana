@@ -219,8 +219,8 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         PushKeyPair pair = await db.PushKeyPairs.SingleAsync(Ct);
 
         Assert.Equal([pair.PublicKey], keys);
-        Assert.StartsWith("v1:", pair.EncryptedPrivateKey, StringComparison.Ordinal);
-        pair.EncryptedPrivateKey = "v1:AAAA";
+        Assert.StartsWith("v2:", pair.EncryptedPrivateKey, StringComparison.Ordinal);
+        pair.EncryptedPrivateKey = "v2:AAAA";
         await db.SaveChangesAsync(Ct);
         string? replaced = (await push.GetAsync(Ct)).PublicKey;
         Assert.NotNull(replaced);

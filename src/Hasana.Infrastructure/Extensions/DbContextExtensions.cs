@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
@@ -35,6 +36,9 @@ internal static class DbContextExtensions
 
     /// <summary>The class of the two-key advisory locks that keep two sendings of Outside requests from one connection apart.</summary>
     private const int VISITOR_CONNECTION_LOCK_CLASS = 0x48_41_53_56;
+
+    /// <summary>The class of the two-key advisory locks that keep two requests for a password reset link to one email apart.</summary>
+    private const int RESET_REQUEST_LOCK_CLASS = 0x48_41_53_52;
 
     /// <summary>What names the open change; null outside a transaction.</summary>
     public static Guid? ChangeId(this DbContext db) => db.Database.CurrentTransaction?.TransactionId;
@@ -100,6 +104,10 @@ internal static class DbContextExtensions
             await steps();
             await transaction.CommitAsync();
         });
+
+    /// <summary>Has each wait for a lock fail after <paramref name="maxWait" /> until the open transaction ends.</summary>
+    public static Task LimitLockWaitsAsync(this DbContext db, TimeSpan maxWait, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {((long)maxWait.TotalMilliseconds).ToInvariantString()}, true)", cancellationToken);
 
     /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the portfolio with <paramref name="portfolioId" />.</summary>
     public static Task ChangeHoldingPortfolioAsync(this DbContext db, long portfolioId, Func<Task> change) =>
@@ -221,6 +229,10 @@ internal static class DbContextExtensions
     /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the connection to Slack or a Slack link.</summary>
     public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
+
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else queues a password reset link to the normalised <paramref name="email" />.</summary>
+    public static Task ChangeHoldingResetRequestsAsync(this DbContext db, string email, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({RESET_REQUEST_LOCK_CLASS}, hashtext({email}))", change);
 
     /// <summary>Keeps the changes that add dependencies apart until the open transaction ends.</summary>
     public static Task HoldDependenciesAsync(this DbContext db, CancellationToken cancellationToken) =>

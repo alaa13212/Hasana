@@ -1,4 +1,4 @@
-@typeparam TEntry
+@typeparam TEntry where TEntry : class
 @inherits ActingComponentBase
 @using Hasana.Application.Activity
 @inject IStringLocalizer<Strings> Localizer
@@ -17,19 +17,21 @@
             </span>
         </ItemTemplate>
     </ItemList>
-    @if (_isAll)
+    @if (_read is null ? HasMore : _hasMoreThanRead)
     {
-        <button id="@($"{Id}-latest")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowLatest">@Localizer["ShowLatestActivity"]</button>
+        <ActionButton Id="@($"{Id}-earlier")" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowEarlierActivity"]" OnClick="ShowEarlierAsync"/>
     }
-    else if (HasMore)
+    @if (_read is not null)
     {
-        <button id="@($"{Id}-all")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowAllAsync">@Localizer["ShowAllActivity"]</button>
+        <ActionButton Id="@($"{Id}-latest")" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowLatestActivity"]" OnClick="ShowLatest"/>
     }
 </PageSection>
 
 @code {
-    private IReadOnlyList<TEntry>? _all;
-    private bool _isAll;
+    /// <summary>The entries of the pages asked for; null while only the latest are shown.</summary>
+    private IReadOnlyList<TEntry>? _read;
+    private bool _hasMoreThanRead;
+    private int _pages;
 
     /// <summary>The element id of the list, which the section's and its buttons' ids start with.</summary>
     [Parameter, EditorRequired]
@@ -47,9 +49,9 @@
     [Parameter]
     public bool HasMore { get; set; }
 
-    /// <summary>Reads every entry, newest first.</summary>
+    /// <summary>Reads the page of the entries before the one given, or the newest page for null.</summary>
     [Parameter, EditorRequired]
-    public Func<CancellationToken, Task<IReadOnlyList<TEntry>>> ReadAll { get; set; } = null!;
+    public Func<TEntry?, CancellationToken, Task<ActivityPage<TEntry>>> ReadPage { get; set; } = null!;
 
     /// <summary>When an entry's change was made.</summary>
     [Parameter, EditorRequired]
@@ -75,30 +77,55 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private IReadOnlyList<TEntry>? Shown => _isAll ? _all : Latest;
+    private IReadOnlyList<TEntry> Shown => _read ?? Latest;
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_isAll)
+        if (_pages > 0)
             await LoadAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        if (_isAll)
-            _all = await ReadAll(cancellationToken);
+        List<TEntry> read = new();
+        bool hasMore = true;
+        for (int page = 0; page < _pages && hasMore; page++)
+        {
+            ActivityPage<TEntry> next = await ReadPage(read.LastOrDefault(), cancellationToken);
+            read.AddRange(next.Items);
+            hasMore = next.HasMore;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_pages > 0)
+            (_read, _hasMoreThanRead) = (read, hasMore);
     }
 
-    private Task ShowAllAsync()
+    private Task ShowEarlierAsync() => ActAsync(async () =>
     {
-        _isAll = true;
-        return LoadAsync();
-    }
+        _pages++;
+        IReadOnlyList<TEntry>? before = _read;
+        ActivityPage<TEntry> next;
+        try
+        {
+            next = await ReadPage(before?.LastOrDefault(), CancellationToken.None);
+        }
+        catch
+        {
+            _pages = Math.Max(_pages - 1, 0);
+            throw;
+        }
+
+        if (_read != before || _pages == 0)
+            return;
+
+        (_read, _hasMoreThanRead) = ([.. before ?? [], .. next.Items], next.HasMore);
+    }, shouldReload: false);
 
     private void ShowLatest()
     {
-        _isAll = false;
-        _all = null;
+        _pages = 0;
+        _read = null;
     }
 }

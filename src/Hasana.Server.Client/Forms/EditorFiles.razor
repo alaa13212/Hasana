@@ -3,6 +3,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Application.Validation
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
@@ -46,6 +47,7 @@
     private LiveWatches? _scans;
     private Task<bool> _sending = Task.FromResult(true);
     private long _sizeLimit;
+    private int _underWay;
     private int _percent;
     private bool _isRefused;
     private bool _isUnreadable;
@@ -57,6 +59,14 @@
     /// <summary>Where the files go; null for a text that takes none.</summary>
     [Parameter, EditorRequired]
     public AttachmentPlace? Place { get; set; }
+
+    /// <summary>The most files, with whatever counts as one, that may stand with the text, and what those past it are refused for; null for no limit.</summary>
+    [Parameter]
+    public ListLimit? Limit { get; set; }
+
+    /// <summary>How many files, with whatever counts as one, stand with the text, those on their way not counted.</summary>
+    [Parameter]
+    public int Count { get; set; }
 
     /// <summary>Runs with each file offered and what became of it.</summary>
     [Parameter, EditorRequired]
@@ -78,7 +88,7 @@
             await _scans.DisposeAsync();
     }
 
-    /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, or says that the text takes none.</summary>
+    /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, as many as there is room for, or says which it does not take.</summary>
     public Task SendAsync(IReadOnlyList<OfferedFile> offered)
     {
         if (_waiting.Count == 0)
@@ -88,8 +98,11 @@
         _isUnreadable = false;
         if (Place is { } place)
         {
-            _waiting.AddRange(offered);
-            _sending = SendAfterAsync(_sending, new Offer(offered, place));
+            int room = Limit?.RoomAfter(Count + _underWay) ?? offered.Count;
+            Offer offer = new(offered.Take(room).ToList(), offered.Skip(room).ToList(), place);
+            _waiting.AddRange(offer.Files);
+            _underWay += offer.Files.Count;
+            _sending = SendAfterAsync(_sending, offer);
             FormUploads.Of(EditContext).Add(_sending);
         }
 
@@ -125,12 +138,25 @@
         await _scans.AddAsync(new LiveItem(LiveItemKind.Drafts, me.Id), OnScanned);
     }
 
-    /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are; whether all became attachments.</summary>
+    /// <summary>Forgets the files there was no room for once nothing stands with the text, as after a comment was sent.</summary>
+    protected override void OnParametersSet()
+    {
+        if (Limit is { } limit && Count + _underWay == 0)
+            _failed.RemoveAll(file => file.Refusal == limit.TooMany);
+    }
+
+    /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
     {
+        SentFile[] refused = offer.LeftOver.Select(file => new SentFile(file.Name, file.Size, Refusal: Limit?.TooMany)).ToArray();
+        _failed.AddRange(refused);
+        await Task.WhenAll(offer.LeftOver.Zip(refused, HandOnAsync));
         await Task.WhenAny(earlier);
+        bool isAllSent = refused.Length == 0;
+        if (offer.Files.Count == 0)
+            return isAllSent;
+
         long? sizeLimit = await ReadSizeLimitAsync();
-        bool isAllSent = true;
         foreach (OfferedFile file in offer.Files)
         {
             SentFile sent = await SendAsync(file, offer.Place, sizeLimit);
@@ -143,6 +169,7 @@
             _waiting.Remove(file);
             ShowProgress(0);
             await HandOnAsync(file, sent);
+            _underWay--;
         }
 
         StateHasChanged();
@@ -194,6 +221,6 @@
         StateHasChanged();
     }
 
-    /// <summary>Files offered at once, and where they go.</summary>
-    private sealed record Offer(IReadOnlyList<OfferedFile> Files, AttachmentPlace Place);
+    /// <summary>Files offered at once, those there is room for and those left over, and where they go.</summary>
+    private sealed record Offer(IReadOnlyList<OfferedFile> Files, IReadOnlyList<OfferedFile> LeftOver, AttachmentPlace Place);
 }

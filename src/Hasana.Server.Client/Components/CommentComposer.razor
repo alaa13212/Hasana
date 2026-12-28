@@ -3,7 +3,9 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Application.Validation
 @using Hasana.Domain.Drafts
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
@@ -42,14 +44,21 @@
                 }
             </ul>
         }
+        @if (IsFull)
+        {
+            <ListLimitNote Id="comment-files-full" Limit="ListLimit.OF_COMMENT_ATTACHMENTS" Class="@($"px-3 pt-1 {(_form.AttachmentCount > ListLimit.OF_COMMENT_ATTACHMENTS.MaxCount ? "text-error text-sm" : "field-hint")}")"/>
+        }
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" IsMarkedOnSend="true" OnAccepted="AddedAsync">
             <FormSection>
                 <RichTextField @ref="_editor" Id="@FIELD_ID" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
-                               IsSentByKeys="true" FilePlace="Place" HasFileButtonBeside="true" OnFileSent="KeepFileAsync" OnFileLate="KeepLateAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                               IsSentByKeys="true" FilePlace="Place" FileLimit="ListLimit.OF_COMMENT_ATTACHMENTS" FileCount="_form.AttachmentCount" HasFileButtonBeside="true" OnFileSent="KeepFileAsync" OnFileLate="KeepLateAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
-            <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
+            @if (!IsFull)
+            {
+                <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
+            }
             @if (_keeper.IsKeptOrRefused)
             {
                 <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" IsCompact="true" OnDiscard="_keeper.DiscardAsync"/>
@@ -91,6 +100,9 @@
     private SignedInPerson? Me { get; set; }
 
     private ComposedComment Composed => new(_form.Body, [.. _files], [.. _form.Links]);
+
+    /// <summary>Whether the comment has the most files and links it may.</summary>
+    private bool IsFull => ListLimit.OF_COMMENT_ATTACHMENTS.IsReachedBy(_form.AttachmentCount);
 
     private AttachmentPlace Place => new() { TaskId = TaskId, IsForComment = true };
 
@@ -292,6 +304,7 @@
     private Task KeepLinkAsync(NewLinkForm link)
     {
         _form.Links.Add(link);
+        StateHasChanged();
         return Task.CompletedTask;
     }
 

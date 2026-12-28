@@ -267,6 +267,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<OutsideSending> OutsideSendings => Set<OutsideSending>();
 
+    public DbSet<CountedSending> CountedSendings => Set<CountedSending>();
+
     public DbSet<UsedSum> UsedSums => Set<UsedSum>();
 
     public DbSet<Rule> Rules => Set<Rule>();
@@ -366,6 +368,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PendingMention> PendingMentions => Set<PendingMention>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
+
+    public DbSet<UploadInProgress> UploadsInProgress => Set<UploadInProgress>();
 
     public DbSet<Draft> Drafts => Set<Draft>();
 

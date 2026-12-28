@@ -48,7 +48,7 @@ internal sealed class SlackSender(ISlackClient client, IOrganisationSecrets secr
     {
         try
         {
-            return secrets.Decrypt(connection.EncryptedToken);
+            return secrets.Decrypt(connection.EncryptedToken, SecretPlace.SLACK_TOKEN);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

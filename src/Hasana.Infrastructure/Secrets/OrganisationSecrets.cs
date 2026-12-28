@@ -14,7 +14,7 @@ internal sealed class OrganisationSecrets : IOrganisationSecrets
     /// <summary>The fewest characters the secret key has.</summary>
     private const int MIN_KEY_LENGTH = 32;
 
-    private const string FORMAT_PREFIX = "v1:";
+    private const string FORMAT_PREFIX = "v2:";
     private const int KEY_BYTES = 32;
     private const string KEY_PURPOSE = "Hasana organisation secrets";
 
@@ -31,8 +31,8 @@ internal sealed class OrganisationSecrets : IOrganisationSecrets
         _key = HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(setting), KEY_BYTES, info: Encoding.UTF8.GetBytes(KEY_PURPOSE));
     }
 
-    /// <summary>Encrypts <paramref name="secret" />; refuses with <see cref="Refusal.SecretKeyNotSet" /> when the install has no secret key.</summary>
-    public string Encrypt(string secret)
+    /// <summary>Encrypts <paramref name="secret" /> to be kept in <paramref name="place" />; refuses with <see cref="Refusal.SecretKeyNotSet" /> when the install has no secret key.</summary>
+    public string Encrypt(string secret, SecretPlace place)
     {
         byte[] key = _key ?? throw new RefusedException(Refusal.SecretKeyNotSet);
         byte[] plain = Encoding.UTF8.GetBytes(secret);
@@ -41,12 +41,12 @@ internal sealed class OrganisationSecrets : IOrganisationSecrets
         Span<byte> tag = sealedBytes.AsSpan(nonce.Length, AesGcm.TagByteSizes.MaxSize);
         RandomNumberGenerator.Fill(nonce);
         using AesGcm aes = new(key, tag.Length);
-        aes.Encrypt(nonce, plain, sealedBytes.AsSpan(nonce.Length + tag.Length), tag);
+        aes.Encrypt(nonce, plain, sealedBytes.AsSpan(nonce.Length + tag.Length), tag, BindingTo(place));
         return FORMAT_PREFIX + Convert.ToBase64String(sealedBytes);
     }
 
-    /// <summary>The secret <see cref="Encrypt" /> sealed into <paramref name="encrypted" />.</summary>
-    public string Decrypt(string encrypted)
+    /// <summary>The secret <see cref="Encrypt" /> sealed into <paramref name="encrypted" /> for <paramref name="place" />; fails when it was sealed for another place.</summary>
+    public string Decrypt(string encrypted, SecretPlace place)
     {
         byte[] key = _key ?? throw new InvalidOperationException("Set Hasana__SecretKey to the key the organisation's secrets were encrypted with.");
         if (!encrypted.StartsWith(FORMAT_PREFIX, StringComparison.Ordinal))
@@ -58,7 +58,9 @@ internal sealed class OrganisationSecrets : IOrganisationSecrets
         ReadOnlySpan<byte> cipher = sealedBytes.AsSpan(nonce.Length + tag.Length);
         byte[] plain = new byte[cipher.Length];
         using AesGcm aes = new(key, tag.Length);
-        aes.Decrypt(nonce, cipher, tag, plain);
+        aes.Decrypt(nonce, cipher, tag, plain, BindingTo(place));
         return Encoding.UTF8.GetString(plain);
     }
+
+    private static byte[] BindingTo(SecretPlace place) => Encoding.UTF8.GetBytes(place.Binding);
 }

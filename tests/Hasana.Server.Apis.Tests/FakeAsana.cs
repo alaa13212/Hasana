@@ -17,7 +17,6 @@ internal sealed class FakeAsana : HttpMessageHandler
     public const string SECOND_TOKEN = "1/1200000000000002:eeeeffff00001111";
 
     private const string API_PATH = "/api/1.0/";
-    private const string DOWNLOAD_HOST = "asanausercontent.example";
 
     /// <summary>What Asana gives of each project and portfolio a portfolio lists, whatever is asked for.</summary>
     private static readonly string[] COMPACT_FIELDS = ["name", "resource_subtype"];
@@ -40,6 +39,9 @@ internal sealed class FakeAsana : HttpMessageHandler
 
     /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
+
+    /// <summary>Where each download address that has moved redirects to.</summary>
+    public ConcurrentDictionary<string, string> Moved { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
@@ -87,9 +89,12 @@ internal sealed class FakeAsana : HttpMessageHandler
     private HttpResponseMessage Answer(HttpRequestMessage request)
     {
         Uri address = request.RequestUri!;
-        if (address.Host == DOWNLOAD_HOST)
+        if (!address.AbsolutePath.StartsWith(API_PATH, StringComparison.Ordinal))
         {
             _asked.Enqueue(address.AbsoluteUri);
+            if (Moved.TryGetValue(address.AbsoluteUri, out string? next))
+                return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(next, UriKind.RelativeOrAbsolute) } };
+
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null
                 ? new HttpResponseMessage { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(file)) }

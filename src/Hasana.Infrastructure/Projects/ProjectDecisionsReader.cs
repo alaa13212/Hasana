@@ -101,11 +101,11 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         if (query.DeciderIds.Count > 0)
             rounds = rounds.Where(round => query.DeciderIds.Contains(round.DeciderId!.Value));
 
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         if (terms.Count > 0)
             rounds = rounds.Where(terms.Select(Holds).Aggregate((every, next) => every.And(next)).Or(IsAskedOn(terms)));
 
-        IReadOnlyList<SearchTerm> sourceTerms = SearchFolding.Terms(query.Source);
+        IReadOnlyList<SearchTerm> sourceTerms = SearchFolding.SearchTerms(query.Source);
         return sourceTerms.Count == 0 ? rounds : rounds.Where(IsAskedOn(sourceTerms));
     }
 
@@ -132,7 +132,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         if (query.DeciderIds.Count > 0)
             recorded = recorded.Where(decision => decision.Deciders.Any(decider => query.DeciderIds.Contains(decider.PersonId)));
 
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         if (terms.Count > 0)
             recorded = recorded.Where(SearchExtensions.MatchesAll<RecordedDecision>(decision => decision.SearchText, terms).Or(IsLinkedTo(scope, query.Text)));
 

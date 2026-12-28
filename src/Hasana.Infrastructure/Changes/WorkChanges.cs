@@ -75,6 +75,12 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
 
     public Task ChangeTogetherAsync(Func<Task> steps, CancellationToken cancellationToken) => db.ChangeTogetherAsync(steps);
 
+    public Task ChangeTogetherAsync(TimeSpan maxWait, Func<Task> steps, CancellationToken cancellationToken) => db.ChangeTogetherAsync(async () =>
+    {
+        await db.LimitLockWaitsAsync(maxWait, cancellationToken);
+        await steps();
+    });
+
     public async Task SaveSoFarAsync(CancellationToken cancellationToken)
     {
         RequireOpenChange();

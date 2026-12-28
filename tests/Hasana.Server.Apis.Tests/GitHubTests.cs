@@ -22,6 +22,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Server.Apis.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
 namespace Hasana.Server.Apis.Tests;
@@ -75,6 +76,38 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
             (settings.App!.ServerAddress, settings.App.AppId, settings.App.Slug, settings.App.ShouldCountBotReviews));
         Assert.EndsWith(GitHubRoutes.WEBHOOKS, settings.WebhookAddress);
         Assert.Null((await Settings(_workspace.Admin).DisconnectAsync(Ct)).App);
+    }
+
+    [Theory]
+    [InlineData("https://github.example.com/admin?a=")]
+    [InlineData("https://github.example.com/#")]
+    [InlineData("https://user@github.example.com")]
+    public async Task A_server_address_with_more_than_scheme_host_and_port_is_refused_and_never_called(string server)
+    {
+        IGitHubService service = Settings(_workspace.Admin);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => service.SaveKeysAsync(Keys(server), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => service.StartManifestAsync(new GitHubManifestForm { ServerAddress = server }, Ct));
+
+        Assert.Equal(0, GitHub.Calls);
+    }
+
+    [Fact]
+    public async Task A_server_on_an_internal_address_is_connected_by_its_bare_address()
+    {
+        GitHubSettings settings = await Settings(_workspace.Admin).SaveKeysAsync(Keys(" HTTP://10.0.0.5:8080/ "), Ct);
+
+        Assert.Equal("http://10.0.0.5:8080", settings.App!.ServerAddress);
+    }
+
+    [Fact]
+    public async Task A_server_that_answers_with_a_redirect_is_refused_by_its_address()
+    {
+        GitHub.IsMoved = true;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidGitHubAddress, () => Settings(_workspace.Admin).SaveKeysAsync(Keys("https://github.example.com"), Ct));
+
+        Assert.Equal(1, GitHub.Calls);
     }
 
     [Fact]
@@ -664,6 +697,65 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         DeliverableView read = await OnlyAsync();
         Assert.Equal((pull.Recorded["title"]!.GetValue<string>(), state, expected), (read.PullRequest!.Title, read.PullRequest.State, read.Outcome));
         Assert.NotEmpty(read.Rounds[^1].GitHubReviews!);
+    }
+
+    [Fact]
+    public async Task Null_reviews_and_review_requests_in_a_reply_are_passed_over_when_GitHub_decides()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.Decision = "REVIEW_REQUIRED";
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Requested.Add("hubot");
+        JsonObject reply = pull.ToJson();
+        reply["latestOpinionatedReviews"]!["nodes"]!.AsArray().Insert(0, null);
+        reply["reviewRequests"]!["nodes"]!.AsArray().Insert(0, null);
+        pull.Recorded = reply;
+
+        await RequestAsync(Linked(pull));
+
+        DeliverableView read = await OnlyAsync();
+        Assert.Equal(ReviewOutcome.Pending, read.Outcome);
+        Assert.Equal("octocat", Assert.Single(read.Rounds[^1].GitHubReviews!).Login);
+        Assert.Equal(["hubot"], read.PullRequest!.RequestedNames);
+    }
+
+    [Fact]
+    public async Task A_pull_request_whose_reply_cannot_be_read_stays_as_it_was_while_the_others_are_read_and_is_asked_no_sooner_than_they_are()
+    {
+        await ConnectAsync();
+        FakePullRequest garbled = GitHub.Pull(7);
+        FakePullRequest other = GitHub.Pull(8);
+        await RequestAsync(Linked(garbled), Linked(other));
+        garbled.State = "MERGED";
+        garbled.Decision = "APPROVED";
+        JsonObject reply = garbled.ToJson();
+        reply["latestOpinionatedReviews"] = null;
+        garbled.Recorded = reply;
+        other.Title = "Draw the footer";
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            await db.PullRequests.ExecuteUpdateAsync(update => update.SetProperty(pull => pull.ReadAt, pull => pull.ReadAt.AddMinutes(-30)), Ct);
+
+        PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
+        await CheckAsync();
+
+        await using HasanaDbContext after = _workspace.OpenDatabase();
+        List<PullRequest> pulls = await after.PullRequests.AsNoTracking().OrderBy(pull => pull.Number).ToListAsync(Ct);
+        Assert.Equal([("Draw the new hero", PullRequestState.Open, false), ("Draw the footer", PullRequestState.Open, false)], pulls.Select(pull => (pull.Title, pull.State, pull.IsUnreadable)));
+        Assert.Equal(WorkStatus.InReview, await OnlyRowStatusAsync());
+        Assert.True(_workspace.Server.Log.Has("pull request 7 in alnoor/site could not be read"));
+
+        int queries = GitHub.Queries;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await CheckAsync();
+        Assert.Equal(queries, GitHub.Queries);
+
+        garbled.Recorded = null;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await CheckAsync();
+        Assert.Equal(PullRequestState.Merged, await after.PullRequests.Where(pull => pull.Number == 7).Select(pull => pull.State).SingleAsync(Ct));
+
+        Task CheckAsync() => _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
     }
 
     [Fact]

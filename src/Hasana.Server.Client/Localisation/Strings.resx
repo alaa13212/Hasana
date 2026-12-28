@@ -613,7 +613,7 @@
     <value>List at least one email domain, such as example.com, separated by commas.</value>
   </data>
   <data name="RefusalProviderUnreachable" xml:space="preserve">
-    <value>Hasana could not read the provider's settings at that issuer address. Check the address and try again.</value>
+    <value>Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
@@ -3820,7 +3820,7 @@
     <value>GitHub did not accept the app's keys.</value>
   </data>
   <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
-    <value>Enter the GitHub address, starting with https://.</value>
+    <value>Enter the address the GitHub server itself answers at, such as https://github.example.com, with nothing after it. An address that redirects, such as from http to https, does not work.</value>
   </data>
   <data name="RefusalMissingGitHubAppId" xml:space="preserve">
     <value>Enter the App ID.</value>
@@ -4048,7 +4048,7 @@
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>Items {0} did not share: {1}</value>
+    <value>Items {0} did not share or Hasana refused to download: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>Projects {0} did not share:</value>
@@ -5222,6 +5222,9 @@
   </data>
   <data name="ShowAllActivity" xml:space="preserve">
     <value>Show all</value>
+  </data>
+  <data name="ShowEarlierActivity" xml:space="preserve">
+    <value>Show earlier changes</value>
   </data>
   <data name="ShowLatestActivity" xml:space="preserve">
     <value>Show the latest only</value>
@@ -12486,6 +12489,9 @@
   <data name="RefusalFormFullToday" xml:space="preserve">
     <value>This form takes no more requests today. Try again tomorrow.</value>
   </data>
+  <data name="RefusalFormSentTooOften" xml:space="preserve">
+    <value>You have sent this form too many times in the last hour. Try again later.</value>
+  </data>
   <data name="RefusalFormNeedsSignIn" xml:space="preserve">
     <value>Sign in to fill in this form.</value>
   </data>
@@ -14886,6 +14892,9 @@
   <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
     <value>This task has too many subtasks to duplicate at once.</value>
   </data>
+  <data name="RefusalTooManyUnsentFiles" xml:space="preserve">
+    <value>You can have at most 100 files that are not sent yet, those in your drafts included, together at most 20 times the size limit for one file. Send or remove some of them.</value>
+  </data>
   <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
     <value>The task changed while it was being duplicated. Try again.</value>
   </data>
@@ -14912,5 +14921,17 @@
   </data>
   <data name="RemoveSectionShort" xml:space="preserve">
     <value>Remove section</value>
+  </data>
+  <data name="RefusalTooManyCommentAttachments" xml:space="preserve">
+    <value>A comment can have at most 100 files and links.</value>
+  </data>
+  <data name="RefusalTooManyCustomFields" xml:space="preserve">
+    <value>A project can have at most 100 custom fields, including those off its list.</value>
+  </data>
+  <data name="RefusalTooManyFieldOptions" xml:space="preserve">
+    <value>A dropdown can have at most 500 options.</value>
+  </data>
+  <data name="RefusalTooManyTemplateFields" xml:space="preserve">
+    <value>A template can have at most 100 custom fields.</value>
   </data>
 </root>

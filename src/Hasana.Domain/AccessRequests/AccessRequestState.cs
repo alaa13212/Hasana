@@ -12,6 +12,6 @@ public enum AccessRequestState
     /// <summary>Answered by declining, with an optional reason.</summary>
     Declined,
 
-    /// <summary>Closed by itself once the requester may read the item another way.</summary>
+    /// <summary>Closed by itself once the requester may read the item another way, the item is gone or the requester is deactivated.</summary>
     NoLongerNeeded,
 }

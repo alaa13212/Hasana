@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
@@ -54,6 +55,20 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("<p dir=\"ltr\">Looks <strong>good</strong></p>\n", comments[0].BodyHtml);
         Assert.Equal(("Omar Haddad", HasanaServer.START.AddHours(1).AddMinutes(5)), (comments[1].Author.Name, comments[1].CreatedAt));
         Assert.Equal("<p dir=\"ltr\">&lt;script&gt;x&lt;/script&gt; Agreed</p>\n", comments[1].BodyHtml);
+    }
+
+    [Fact]
+    public async Task A_comment_takes_a_hundred_files_and_links_together()
+    {
+        long file = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task, IsForComment = true }, "hero.png");
+        NewCommentForm form = new() { TaskId = _task, Body = "All of it", AttachmentIds = [file], Links = Enumerable.Range(1, 100).Select(number => new NewLinkForm { Url = $"https://example.com/{number}" }).ToList() };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCommentAttachments, () => _monaComments.AddCommentAsync(form, Ct));
+        Assert.Empty(await _monaComments.GetCommentsAsync(_task, Ct));
+
+        form.Links.RemoveAt(0);
+        await _monaComments.AddCommentAsync(form, Ct);
+        Assert.Equal(100, Assert.Single(await _monaComments.GetCommentsAsync(_task, Ct)).Attachments!.Count);
     }
 
     [Fact]

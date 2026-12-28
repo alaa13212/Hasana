@@ -93,7 +93,7 @@ public enum Refusal
     /// <summary>The allowed email domains are empty, or one is not a domain such as alnoor.example.</summary>
     InvalidAllowedDomains,
 
-    /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address.</summary>
+    /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address, or it gives no https token address.</summary>
     ProviderUnreachable,
 
     /// <summary>Whoever runs the install has not set the key that encrypts organisation secrets.</summary>
@@ -270,7 +270,7 @@ public enum Refusal
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
 
-    /// <summary>A workspace admin deactivated this person, so they cannot sign in, be invited, give a verdict or decide.</summary>
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in, be invited, give a verdict, decide, or ask for or be given access.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
@@ -741,7 +741,7 @@ public enum Refusal
     /// <summary>The person had GitHub read too many pull requests in a short time, to link them or submit them again.</summary>
     TooManyPullRequestReads,
 
-    /// <summary>GitHub did not answer.</summary>
+    /// <summary>GitHub did not answer, or not in a form Hasana can read.</summary>
     GitHubUnreachable,
 
     /// <summary>GitHub does not accept the keys, or the code of the app it was asked to create.</summary>
@@ -750,7 +750,7 @@ public enum Refusal
     /// <summary>The GitHub App was connected, replaced or disconnected while GitHub was asked about the one to connect.</summary>
     GitHubConnectionChanged,
 
-    /// <summary>The GitHub server is not given as an https address.</summary>
+    /// <summary>The GitHub server is not given as a bare web address, or answers with a redirect.</summary>
     InvalidGitHubAddress,
 
     /// <summary>The GitHub App's id is missing or not a number.</summary>
@@ -1492,6 +1492,9 @@ public enum Refusal
     /// <summary>The Form took as many requests from outside today as it takes in a day.</summary>
     FormFullToday,
 
+    /// <summary>The person, or their agents, sent the same Form as many times within an hour as one person may.</summary>
+    FormSentTooOften,
+
     /// <summary>There is no such celebration to give as an Appreciation.</summary>
     UnknownCelebration,
 
@@ -1683,4 +1686,19 @@ public enum Refusal
 
     /// <summary>The task moved to another place while it was being duplicated.</summary>
     TaskChangedMeanwhile,
+
+    /// <summary>The person has as many unsent files as one may have, or as large ones together.</summary>
+    TooManyUnsentFiles,
+
+    /// <summary>A comment, or a draft of one, holds more files and links than one may.</summary>
+    TooManyCommentAttachments,
+
+    /// <summary>The project has as many Custom fields as one may, those off its list counted.</summary>
+    TooManyCustomFields,
+
+    /// <summary>A Dropdown has more options than one may.</summary>
+    TooManyFieldOptions,
+
+    /// <summary>The project template has more Custom fields than one may.</summary>
+    TooManyTemplateFields,
 }

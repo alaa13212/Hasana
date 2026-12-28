@@ -45,12 +45,14 @@ jobs:
         run: sh scripts/next-version.test.sh
       - name: Affected projects
         run: sh scripts/affected-projects.test.sh
+      - name: Checksums of Tailwind and daisyUI
+        run: sh scripts/check-tailwind.test.sh
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Editor script
         run: sh scripts/test-editor.sh
-      - name: Compose publishes the port to the server only
+      - name: Compose publishes the port to the server only, and needs a database password
         run: sh scripts/compose.test.sh
       - name: No duplicated blocks
         run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh

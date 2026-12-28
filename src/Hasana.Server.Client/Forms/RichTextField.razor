@@ -6,6 +6,7 @@
 @using System.Text.RegularExpressions
 @using Hasana.Application.Attachments
 @using Hasana.Application.Mentions
+@using Hasana.Application.Validation
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Extensions
@@ -69,7 +70,7 @@
     {
         <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
     }
-    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" OnSent="PutFileAsync" OnScanned="RefreshFilesAsync"/>
+    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" Limit="FileLimit" Count="FileCount" OnSent="PutFileAsync" OnScanned="RefreshFilesAsync"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
@@ -129,6 +130,14 @@
     /// <summary>Where files pasted, dropped or chosen while writing go, which takes pictures only when they become Text pictures; null for a text that takes none.</summary>
     [Parameter]
     public AttachmentPlace? FilePlace { get; set; }
+
+    /// <summary>The most files, with whatever counts as one, that may stand with the text, and what those past it are refused for; null for no limit.</summary>
+    [Parameter]
+    public ListLimit? FileLimit { get; set; }
+
+    /// <summary>How many files, with whatever counts as one, stand with the text.</summary>
+    [Parameter]
+    public int FileCount { get; set; }
 
     /// <summary>Runs with each of those files that became an attachment, once the text shows it when it is a picture or audio.</summary>
     [Parameter]

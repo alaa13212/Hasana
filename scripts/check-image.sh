@@ -13,6 +13,7 @@ if [ -z "$image" ]; then
 fi
 
 export HASANA_PORT="${HASANA_PORT:-18080}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-hasana-check-image}"
 work=$(mktemp -d)
 printf 'services:\n  hasana:\n    image: %s\n    pull_policy: never\n    restart: "no"\n' "$image" > "$work/image.yaml"
 compose() {

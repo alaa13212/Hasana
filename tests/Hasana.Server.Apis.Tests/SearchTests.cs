@@ -513,15 +513,16 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Every_word_counts_however_many_there_are_and_however_long()
+    public async Task Every_word_up_to_the_twentieth_counts_however_long_and_later_ones_do_not()
     {
-        string[] words = Enumerable.Range(1, 12).Select(number => $"word{number}x").ToArray();
+        string[] words = Enumerable.Range(1, 19).Select(number => $"w{number}x").ToArray();
         string longWord = new('q', 90);
         long both = await _mona.QuickAddAsync(_public, $"{string.Join(' ', words)} {longWord}");
         await _mona.QuickAddAsync(_public, string.Join(' ', words));
-        await _mona.QuickAddAsync(_public, $"{string.Join(' ', words[..11])} {longWord}");
+        await _mona.QuickAddAsync(_public, $"{string.Join(' ', words[..18])} {longWord}");
 
         Assert.Equal([both], await TaskIdsAsync(_omar, $"{string.Join(' ', words)} {longWord}"));
+        Assert.Equal([both], await TaskIdsAsync(_omar, $"{string.Join(' ', words)} {longWord} {words[0]} absent"));
         Assert.Equal(0, (await SearchAsync(_omar, $"{string.Join(' ', words)} {new string('q', 91)}")).Tasks.Total);
     }
 
