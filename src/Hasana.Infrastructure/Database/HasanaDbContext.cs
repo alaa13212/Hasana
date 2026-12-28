@@ -36,6 +36,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
@@ -532,9 +533,9 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) => TEAM_SOURCE(this, cancellationToken);
 
-    /// <summary>The workspace's team tree as it stands.</summary>
-    public async Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
-        new(await ReadTeamNodesAsync(cancellationToken));
+    /// <summary>The workspace's team tree as it stands, read once for the steps that share it.</summary>
+    public Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
+        ReadRightsOnceAsync(nameof(TeamTree), async () => new TeamTree(await ReadTeamNodesAsync(cancellationToken)));
 
     /// <summary>The team tree as the open change leaves it, the moves it has not saved yet included.</summary>
     public async Task<TeamTree> ReadChangedTeamTreeAsync(CancellationToken cancellationToken)
@@ -574,15 +575,15 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return ids.Union(lineage).ToArray();
     }
 
-    /// <summary>Whether <paramref name="personId" /> is an active workspace admin, and their role in each team they belong to.</summary>
-    public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
-    {
-        bool isWorkspaceAdmin = await IS_ACTIVE_WORKSPACE_ADMIN(this, personId, cancellationToken);
-        Dictionary<long, TeamRole> roles = new();
-        await foreach (TeamMembership membership in MEMBERSHIPS_OF_PERSON(this, personId).WithCancellation(cancellationToken))
-            roles[membership.TeamId] = membership.Role;
+    /// <summary>Whether <paramref name="personId" /> is an active workspace admin, and their role in each team they belong to, read once for the steps that share it.</summary>
+    public Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken) =>
+        ReadRightsOnceAsync(personId, () => ReadOwnStandingAsync(personId, cancellationToken));
 
-        return new WorkspaceStanding(isWorkspaceAdmin, roles);
+    /// <summary>Has the facts that steps share read again.</summary>
+    public void ForgetSharedReads()
+    {
+        if (_scope is not null)
+            Scoped<ISharedReads>().Forget();
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -599,6 +600,19 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         modelBuilder.HasDbFunction(typeof(CalendarFunctions).GetMethod(nameof(CalendarFunctions.WorkingDays))!).HasName(CalendarFunctions.WORKING_DAYS_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
         CollectionValueComparers.Apply(modelBuilder);
+    }
+
+    /// <summary>What <see cref="ISharedReads.RightsOnceAsync{T}" /> of the scope the context is leased to answers; leased to none, what <paramref name="read" /> does.</summary>
+    private Task<T> ReadRightsOnceAsync<T>(object key, Func<Task<T>> read) => _scope is null ? read() : Scoped<ISharedReads>().RightsOnceAsync(key, read);
+
+    private async Task<WorkspaceStanding> ReadOwnStandingAsync(long personId, CancellationToken cancellationToken)
+    {
+        bool isWorkspaceAdmin = await IS_ACTIVE_WORKSPACE_ADMIN(this, personId, cancellationToken);
+        Dictionary<long, TeamRole> roles = new();
+        await foreach (TeamMembership membership in MEMBERSHIPS_OF_PERSON(this, personId).WithCancellation(cancellationToken))
+            roles[membership.TeamId] = membership.Role;
+
+        return new WorkspaceStanding(isWorkspaceAdmin, roles);
     }
 
     private async Task<List<TeamNode>> ReadTeamNodesAsync(CancellationToken cancellationToken)

@@ -2,7 +2,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Search;
 using Hasana.RemoteService;
 
-namespace Hasana.Server.Client.Reading;
+namespace Hasana.Application.Reading;
 
 /// <summary>Tells the calls that only read from those that may change something.</summary>
 public static class ReadRoutes

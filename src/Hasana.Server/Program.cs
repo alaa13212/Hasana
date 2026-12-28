@@ -28,6 +28,7 @@ if (role.ShouldServePages)
     app.MapStaticAssets();
     app.UseAuthentication();
     app.UseAuthorization();
+    app.UseReadSharing();
     app.MapRemoteServices().RequireAuthorization();
     app.MapLiveUpdates();
     app.MapAttachments();

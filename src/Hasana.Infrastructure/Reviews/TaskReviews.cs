@@ -6,7 +6,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -14,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, IRichText richText, ISharedReads reads, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, IRichText richText, TimeProvider clock) : ITaskReviews
 {
     /// <summary>The Work reviews with their deliverables, reviewers, rounds and verdicts.</summary>
     private IQueryable<WorkReview> WholeReviews => db.WorkReviews
@@ -132,7 +131,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         if (!hasUnrouted)
             return (new TeamTree([]), new WorkspaceStanding(false, new Dictionary<long, TeamRole>()));
 
-        return (await reads.ReadTeamTreeAsync(db, cancellationToken), await reads.ReadStandingAsync(db, personId, cancellationToken));
+        return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
     }
 
     /// <summary>The Work reviews and the Decision requests to read tasks' states from.</summary>

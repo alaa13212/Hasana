@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hasana.Application.Agents;
 using Hasana.Application.Forms;
+using Hasana.Application.Reading;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Domain.Agents;
@@ -22,12 +23,13 @@ internal static class AgentToolGuard
         async (context, cancellationToken) =>
         {
             bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
-            if (!canChange && context.MatchedPrimitive is not McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true })
+            bool isRead = context.MatchedPrimitive is McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true };
+            if (!canChange && !isRead)
                 return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
 
             try
             {
-                return await next(context, cancellationToken);
+                return isRead ? await ReadAsync(context.Services!.GetRequiredService<IReadSharing>(), () => next(context, cancellationToken)) : await next(context, cancellationToken);
             }
             catch (FormRequiredException required)
             {
@@ -38,6 +40,14 @@ internal static class AgentToolGuard
                 return Refused(TextOf(refused));
             }
         };
+
+    /// <summary>What <paramref name="call" /> answers, its steps sharing what they read.</summary>
+    private static async Task<CallToolResult> ReadAsync(IReadSharing sharing, Func<ValueTask<CallToolResult>> call)
+    {
+        CallToolResult? result = null;
+        await sharing.ShareAsync(async () => { result = await call(); });
+        return result!;
+    }
 
     private static CallToolResult Refused(string text) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = text }] };
