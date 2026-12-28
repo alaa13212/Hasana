@@ -180,8 +180,9 @@
             }
 
             await PutAsync(file, sent);
+            Task counted = CountAsync(-1);
             Task handingOn = OnSent.InvokeAsync(sent);
-            await CountAsync(-1);
+            await counted;
             await FollowAsync(handingOn, sent);
         }
 

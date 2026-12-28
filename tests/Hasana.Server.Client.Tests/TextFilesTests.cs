@@ -166,15 +166,18 @@ public sealed class TextFilesTests : LocalisedContextBase
     {
         KeepDraftWithLinks(98);
         IRenderedComponent<TaskPane> pane = Show();
+        AttachmentAdder adder = AdderOf(pane);
         Server.Hold<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default));
         _ = _textArea.Started[0].FilesOffered([HERO]);
         pane.WaitForAssertion(() => Assert.Single(pane.FindAll("#comment-file-31")));
-        Assert.Single(pane.FindAll("#comment-attach"));
+        Assert.Same(adder, AdderOf(pane));
 
         _ = _textArea.Started[0].FilesOffered([SONG, PLAN]);
 
         Assert.Equal([SONG.Name], pane.FindAll($"{COMMENT}-uploads li bdi, {COMMENT}-uploads li [dir=auto]").Select(name => name.TextContent));
         Assert.Contains(PLAN.Name, Assert.Single(pane.FindAll($"{COMMENT}-field [role=alert]")).TextContent, StringComparison.Ordinal);
+
+        static AttachmentAdder AdderOf(IRenderedComponent<TaskPane> pane) => pane.FindComponents<AttachmentAdder>().Single(adder => adder.Instance.Id == "comment-attach").Instance;
     }
 
     [Theory]
