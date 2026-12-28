@@ -1887,9 +1887,6 @@
   <data name="AskedTeamHint" xml:space="preserve">
     <value>The team decides which of its members answers.</value>
   </data>
-  <data name="MoreOptions" xml:space="preserve">
-    <value>More options</value>
-  </data>
   <data name="SendRequest" xml:space="preserve">
     <value>Send request</value>
   </data>
@@ -2355,6 +2352,12 @@
   <data name="AddDeliverable" xml:space="preserve">
     <value>Add deliverable</value>
   </data>
+  <data name="DeliverableNumber" xml:space="preserve">
+    <value>Deliverable {0}</value>
+  </data>
+  <data name="SeveralDeliverablesHint" xml:space="preserve">
+    <value>Each deliverable has its own reviewers and is approved on its own.</value>
+  </data>
   <data name="RemoveDeliverable" xml:space="preserve">
     <value>Remove deliverable</value>
   </data>
@@ -2438,6 +2441,9 @@
   </data>
   <data name="OptionName" xml:space="preserve">
     <value>Option {0}</value>
+  </data>
+  <data name="DecisionOptionName" xml:space="preserve">
+    <value>Option name</value>
   </data>
   <data name="OptionTradeOff" xml:space="preserve">
     <value>Trade-offs</value>
