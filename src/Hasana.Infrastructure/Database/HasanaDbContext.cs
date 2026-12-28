@@ -37,11 +37,13 @@ using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Infrastructure.Database;
@@ -537,22 +539,22 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
         ReadRightsOnceAsync(nameof(TeamTree), async () => new TeamTree(await ReadTeamNodesAsync(cancellationToken)));
 
-    /// <summary>The team tree as the open change leaves it, the moves it has not saved yet included.</summary>
+    /// <summary>The team tree as the open change leaves it, the moves it has not saved yet included once <see cref="ChangeTracker.DetectChanges" /> has found them.</summary>
     public async Task<TeamTree> ReadChangedTeamTreeAsync(CancellationToken cancellationToken)
     {
         Dictionary<long, TeamNode> nodes = (await ReadTeamNodesAsync(cancellationToken)).ToDictionary(node => node.Id);
-        foreach (Team team in ChangeTracker.Entries<Team>().Where(entry => entry.State == EntityState.Modified).Select(entry => entry.Entity))
+        foreach (Team team in ChangeTracker.TrackedEntries<Team>().Where(entry => entry.State == EntityState.Modified).Select(entry => entry.Entity))
             nodes[team.Id] = new TeamNode(team.Id, team.ParentId);
 
         return new TeamTree(nodes.Values);
     }
 
-    /// <summary>The memberships of the people with <paramref name="personIds" />, as the open change leaves them, what it has not saved yet included.</summary>
+    /// <summary>The memberships of the people with <paramref name="personIds" />, as the open change leaves them, what it has not saved yet included once <see cref="ChangeTracker.DetectChanges" /> has found it.</summary>
     public async Task<List<TeamMembership>> ReadMembershipsAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
         List<TeamMembership> memberships = await TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken);
         memberships.RemoveAll(membership => Entry(membership).State == EntityState.Deleted);
-        memberships.AddRange(ChangeTracker.Entries<TeamMembership>()
+        memberships.AddRange(ChangeTracker.TrackedEntries<TeamMembership>()
             .Where(entry => entry.State == EntityState.Added && personIds.Contains(entry.Entity.PersonId))
             .Select(entry => entry.Entity));
         return memberships;

@@ -46,8 +46,7 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
             ? await Open().Select(request => request.RequesterId).Distinct().ToListAsync(cancellationToken)
             : _grown;
         Forget();
-        await SettleRequestersAsync(grown, cancellationToken);
-        return true;
+        return await SettleRequestersAsync(grown, cancellationToken);
     }
 
     public void Forget()
@@ -56,8 +55,8 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
         _isEveryoneGrown = false;
     }
 
-    /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read.</summary>
-    private async Task SettleRequestersAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
+    /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read, and answers whether there were any.</summary>
+    private async Task<bool> SettleRequestersAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
     {
         List<AccessRequest> open = await Open().Where(request => personIds.Contains(request.RequesterId)).ToListAsync(cancellationToken);
         List<AccessRequest> needless = new();
@@ -68,17 +67,17 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
             needless.AddRange(asked.Where(request => readable.Contains(request.Item)));
         }
 
-        await CloseAsync(needless, cancellationToken);
+        return await CloseAsync(needless, cancellationToken);
     }
 
     private IQueryable<AccessRequest> Open() => db.AccessRequests.Where(request => request.State == AccessRequestState.Open);
 
-    /// <summary>Closes those of <paramref name="requests" /> still open as no longer needed and marks what told of them seen.</summary>
-    private async Task CloseAsync(List<AccessRequest> requests, CancellationToken cancellationToken)
+    /// <summary>Closes those of <paramref name="requests" /> still open as no longer needed and marks what told of them seen. Answers whether there were any.</summary>
+    private async Task<bool> CloseAsync(List<AccessRequest> requests, CancellationToken cancellationToken)
     {
         List<AccessRequest> open = requests.Where(request => request.IsOpen).ToList();
         if (open.Count == 0)
-            return;
+            return false;
 
         DateTimeOffset now = clock.GetUtcNow();
         long[] requestIds = open.Select(request => request.Id).ToArray();
@@ -88,5 +87,7 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
         foreach (InboxItem told in await db.InboxItems.Where(item => item.AccessRequestId != null && requestIds.Contains(item.AccessRequestId.Value) && item.SeenAt == null)
                      .ToListAsync(cancellationToken))
             told.MarkSeen(now);
+
+        return true;
     }
 }

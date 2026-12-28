@@ -9,7 +9,7 @@ namespace Hasana.Infrastructure.Goals;
 
 internal sealed class DepartedGoalOwners(HasanaDbContext db, IGoalActivityLog activity) : IDepartedGoalOwners
 {
-    public async Task ClearAsync(IReadOnlyList<long> personIds, IReadOnlyList<long> movedTeamIds, CancellationToken cancellationToken)
+    public async Task<bool> ClearAsync(IReadOnlyList<long> personIds, IReadOnlyList<long> movedTeamIds, CancellationToken cancellationToken)
     {
         long[] changedIds = personIds.ToArray();
         TeamTree tree = await db.ReadChangedTeamTreeAsync(cancellationToken);
@@ -20,11 +20,12 @@ internal sealed class DepartedGoalOwners(HasanaDbContext db, IGoalActivityLog ac
             .Where(goal => goal.OwnerId != null && (changedIds.Contains(goal.OwnerId.Value) || (goal.TeamId != null && reachedTeamIds.Contains(goal.TeamId.Value))))
             .ToListAsync(cancellationToken);
         if (owned.Count == 0)
-            return;
+            return false;
 
         long[] ownerIds = owned.Select(goal => goal.OwnerId!.Value).Distinct().ToArray();
         Dictionary<long, Person> owners = await db.People.Where(person => ownerIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
         ILookup<long, TeamMembership> held = (await db.ReadMembershipsAsync(ownerIds, cancellationToken)).ToLookup(membership => membership.PersonId);
+        bool hasCleared = false;
         foreach (Goal goal in owned)
         {
             Person owner = owners[goal.OwnerId!.Value];
@@ -33,6 +34,9 @@ internal sealed class DepartedGoalOwners(HasanaDbContext db, IGoalActivityLog ac
 
             activity.RecordByHasana(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.OwnerChanged, FromOwnerId = owner.Id });
             goal.OwnerId = null;
+            hasCleared = true;
         }
+
+        return hasCleared;
     }
 }

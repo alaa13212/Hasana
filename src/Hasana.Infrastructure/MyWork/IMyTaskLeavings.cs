@@ -8,7 +8,7 @@ internal interface IMyTaskLeavings
 
     /// <summary>
     ///     Notes on each section place that the collected changes touched whether its task is on that person's My Tasks now, and puts each task with an answer
-    ///     they ask of someone new on top for them, without saving. False when nothing was collected.
+    ///     they ask of someone new on top for them, without saving. Answers whether that changed a place.
     /// </summary>
     Task<bool> NoteAsync(CancellationToken cancellationToken);
 

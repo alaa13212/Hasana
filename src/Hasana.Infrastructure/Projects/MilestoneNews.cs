@@ -70,7 +70,7 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
     {
         await db.DateChanges.Where(change => taskIds.Contains(change.TaskId) && change.IsNoticeHeld && change.HeldMilestoneLateFor != null).LoadAsync(cancellationToken);
         await db.StatusChanges.Where(change => taskIds.Contains(change.TaskId) && change.IsNoticeHeld && change.HeldMilestoneLateFor != null).LoadAsync(cancellationToken);
-        return db.ChangeTracker.Entries<LateNewsChangeBase>()
+        return db.ChangeTracker.TrackedEntries<LateNewsChangeBase>()
             .Where(entry => entry.State != EntityState.Deleted && entry.Entity.IsNoticeHeld && taskIds.Contains(entry.Entity.TaskId))
             .Select(entry => entry.Entity).ToList();
     }
