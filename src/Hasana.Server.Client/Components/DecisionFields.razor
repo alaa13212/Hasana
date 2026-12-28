@@ -1,12 +1,15 @@
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Reviews
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-question")" Label="@Localizer["DecisionQuestion"]" IsWrapping="true" MaxLength="DecisionRound.MAX_QUESTION_LENGTH" @bind-Value="Form.Question"/>
+<RichTextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="Form.Context"/>
 <div class="ask-sentence">
     @Localizer.WithUserText("AskToDecide", DeciderPicker, DuePicker)
 </div>
@@ -17,26 +20,20 @@
 }
 @foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
 {
-    <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
-        <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
+    <AskedPart @key="option" Id="@($"{Id}-option-{index}")" Title="@Localizer["OptionName", index + 1]" RemoveId="@($"{Id}-remove-option-{index}")" RemoveText="@Localizer["RemoveOption"]"
+               OnRemove="() => Form.Options.Remove(option)">
+        <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["DecisionOptionName"]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
         <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
-        <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
-            <Icon Name="IconName.Close" Class="size-4"/>
-            @Localizer["RemoveOption"]
-        </button>
-    </fieldset>
+    </AskedPart>
 }
-<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
+<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
     <Icon Name="IconName.Plus" Class="size-4"/>
     @Localizer["AddOption"]
 </button>
-<FoldedSection Id="@($"{Id}-more")" Heading="@Localizer["MoreOptions"]" Class="form-more" IsUnfolded="_isMoreShown">
-    <RichTextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="Form.Context"/>
-    <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
-</FoldedSection>
+<ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
 
 @code {
-    private bool _isMoreShown;
+    private readonly PendingFocus _focus = new();
     private bool _didSuggest;
 
     /// <summary>What the element ids start with.</summary>
@@ -90,8 +87,6 @@
     private RenderFragment DuePicker =>
         @<div><DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" @bind-Value="Form.AnswerBy"/></div>;
 
-    protected override void OnInitialized() => _isMoreShown = Form.Context.Length > 0 || Form.IsRequired;
-
     /// <summary>Puts the person suggested in a form that names nobody, and the default date in one that names none, once each is read.</summary>
     protected override void OnParametersSet()
     {
@@ -103,6 +98,14 @@
 
         if (Calendar is { } calendar && Form.AnswerBy is null)
             Prefill(() => Form.AnswerBy = ReviewDue.Again(calendar, AnswerDays).Date);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
+
+    private void Add()
+    {
+        Form.Options.Add(new DecisionOptionForm());
+        _focus.Ask($"{Id}-option-name-{Form.Options.Count - 1}");
     }
 
     private void Ask(AskedParty? asked)

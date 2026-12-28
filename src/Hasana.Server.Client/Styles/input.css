@@ -6953,6 +6953,10 @@
         scroll-margin-block: 0.75rem;
     }
 
+    .task-pane-body > .inline-form {
+        flex: none;
+    }
+
     .inline-form .form-buttons {
         margin-block-start: 0.25rem;
     }
@@ -7227,10 +7231,6 @@
     .field-form .fieldset > fieldset > .btn {
         align-self: flex-start;
         margin-inline-start: -0.75rem;
-    }
-
-    .field-form .fieldset > .deliverable > .btn {
-        margin-block-start: 0.25rem;
     }
 
     .field-form .picked-field {
@@ -7958,6 +7958,51 @@
         padding: 0.75rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
+    }
+
+    /* One of the like things a request asks about, under a band that names it. */
+    .field-form .fieldset > .asked-part {
+        margin-block-start: 0.5rem;
+        padding-block-end: 0.75rem;
+        padding-inline: 0.75rem;
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 24%, transparent);
+        border-radius: var(--radius-box);
+    }
+
+    .field-form .fieldset > .asked-part + .asked-part {
+        margin-block-start: 0.875rem;
+    }
+
+    :is(.request-form, .asked-part) .textarea[rows="1"] {
+        field-sizing: content;
+        min-block-size: 2.5rem;
+        max-block-size: 14rem;
+        resize: none;
+    }
+
+    .asked-part-band {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-inline: -0.75rem;
+        padding-block: 0.25rem;
+        padding-inline: 0.75rem 0.25rem;
+        border-block-end: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+        border-start-start-radius: calc(var(--radius-box) - 1px);
+        border-start-end-radius: calc(var(--radius-box) - 1px);
+        background: color-mix(in oklab, var(--color-base-content) 7%, var(--color-base-100));
+    }
+
+    .asked-part-band > .btn:disabled {
+        opacity: 0.35;
+    }
+
+    .asked-part-band > h4 {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        font-size: 0.9375rem;
+        font-weight: 600;
     }
 
     /* Where the review stands, above the task's activity. */
