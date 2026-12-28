@@ -1,3 +1,4 @@
+using Hasana.Application.Activity;
 using Hasana.Application.DeviceCopies;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
@@ -313,8 +314,11 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         TaskDetail stored = await Services.GetRequiredService<ITaskService>().GetTaskAsync(rows[^1].Task.Id, TestContext.Current.CancellationToken);
 
         Assert.Equal(rows[^1].Task.Id, stored.Id);
-        foreach (string route in new[] { "CommentService/GetComments", "TaskActivityService/GetActivity", "RecordedDecisionService/GetForTask" })
+        foreach (string route in new[] { "CommentService/GetComments", "RecordedDecisionService/GetForTask" })
             Assert.Empty((await Copies.FindAsync(StoredRead.Find(route, [RemoteJson.ToElement(stored.Id)])!))!.ReadAnswer<object[]>()!);
+
+        LatestTaskActivity<ActivityView> activity = (await Copies.FindAsync(StoredRead.Find("TaskActivityService/GetLatestActivity", [RemoteJson.ToElement(stored.Id)])!))!.ReadAnswer<LatestTaskActivity<ActivityView>>()!;
+        Assert.Empty(activity.Each());
 
         Assert.All((await Copies.ListCopiesAsync()).Where(copy => copy.Read.About is { Kind: LiveItemKind.Task }), copy => Assert.NotNull(copy.Label!.Names));
     }

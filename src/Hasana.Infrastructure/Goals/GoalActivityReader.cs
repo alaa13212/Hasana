@@ -15,7 +15,7 @@ internal sealed class GoalActivityReader(HasanaDbContext db, IVisibility visibil
     {
         ActivityPage<GoalActivity> page = await db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner)
             .Where(entry => entry.GoalId == query.ItemId)
-            .ReadPageAsync(query.Before, size, cancellationToken);
+            .ReadPageAsync(query, size, cancellationToken);
         long[] ids = page.Items.Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.GoalDescriptionRevisions.Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);

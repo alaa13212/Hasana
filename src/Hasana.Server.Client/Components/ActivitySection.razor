@@ -48,9 +48,9 @@
     [Parameter]
     public bool HasMore { get; set; }
 
-    /// <summary>Reads the page of the entries before a place, or the newest page for null.</summary>
+    /// <summary>Reads the page of the entries before a place, or the newest page for null, back to a time if one is given.</summary>
     [Parameter, EditorRequired]
-    public Func<ActivityPlace?, CancellationToken, Task<ActivityPage<TEntry>>> ReadPage { get; set; } = null!;
+    public Func<ActivityPlace?, DateTimeOffset?, CancellationToken, Task<ActivityPage<TEntry>>> ReadPage { get; set; } = null!;
 
     /// <summary>The id <see cref="ReadChanges" /> takes for an entry that changed the description; null for any other.</summary>
     [Parameter, EditorRequired]
@@ -74,7 +74,7 @@
 
     private IReadOnlyList<TEntry> Shown => _pages.Read?.Items ?? Latest;
 
-    public ActivitySection() => _pages = new ActivityPages<TEntry>((before, cancellationToken) => ReadPage(before, cancellationToken));
+    public ActivitySection() => _pages = new ActivityPages<TEntry>((before, backTo, cancellationToken) => ReadPage(before, backTo, cancellationToken));
 
     protected override async Task OnParametersSetAsync()
     {
@@ -83,7 +83,7 @@
             await LoadAsync();
     }
 
-    protected override Task ReadAsync(CancellationToken cancellationToken) => _pages.ReadAgainAsync(null, cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _pages.ReadAgainAsync(cancellationToken);
 
     private Task ShowEarlierAsync() => ReadMoreAsync(_pages.ReadNextAsync);
 

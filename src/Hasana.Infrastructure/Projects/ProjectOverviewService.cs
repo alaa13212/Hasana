@@ -132,12 +132,12 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         return await open.CountAsync(passes, cancellationToken);
     }
 
-    /// <summary>The page of <paramref name="size" /> entries that <paramref name="query" /> asks for.</summary>
+    /// <summary>The page of entries that <paramref name="query" /> asks for, of at most <paramref name="size" /> unless it is to reach back to a time.</summary>
     private async Task<ActivityPage<ProjectActivityView>> ReadActivityAsync(ActivityQuery query, int size, CancellationToken cancellationToken)
     {
         ActivityPage<ProjectActivity> page = await db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner).Include(entry => entry.RolePerson).Include(entry => entry.Rule)
             .Where(entry => entry.ProjectId == query.ItemId)
-            .ReadPageAsync(query.Before, size, cancellationToken);
+            .ReadPageAsync(query, size, cancellationToken);
         long[] ids = page.Items.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);

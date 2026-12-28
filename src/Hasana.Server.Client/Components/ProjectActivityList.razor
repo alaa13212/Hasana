@@ -21,8 +21,8 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    private Task<ActivityPage<ProjectActivityView>> ReadPageAsync(ActivityPlace? before, CancellationToken cancellationToken) =>
-        Overviews.GetActivityAsync(new ActivityQuery { ItemId = ProjectId, Before = before }, cancellationToken);
+    private Task<ActivityPage<ProjectActivityView>> ReadPageAsync(ActivityPlace? before, DateTimeOffset? backTo, CancellationToken cancellationToken) =>
+        Overviews.GetActivityAsync(new ActivityQuery { ItemId = ProjectId, Before = before, BackTo = backTo }, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Overviews.GetDescriptionChangesAsync(ProjectId, revisionId, cancellationToken);
 

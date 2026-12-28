@@ -11,7 +11,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.RichText;
-using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -231,7 +230,7 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
         CopiedTask copied = Assert.Single(await copies.GetTasksAsync(new CopiedTasksQuery { TaskIds = [secretTask, _task, TestWorkspace.UNKNOWN_ID] }, Ct));
 
         Assert.Equivalent(await omar.Tasks.GetTaskAsync(_task, Ct), copied.Task);
-        Assert.Equivalent(await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(_task, Ct), copied.Activity);
+        Assert.Equivalent(await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetLatestActivityAsync(_task, Ct), copied.Activity);
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCopiedItems, () => copies.GetTasksAsync(new CopiedTasksQuery { TaskIds = [.. Enumerable.Repeat(_task, CopiedTasksQuery.MAX_COUNT + 1)] }, Ct));
     }
 

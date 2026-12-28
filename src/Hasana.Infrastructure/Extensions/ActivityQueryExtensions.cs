@@ -13,6 +13,13 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Reads items' records of their own changes.</summary>
 internal static class ActivityQueryExtensions
 {
+    /// <summary>The items that an entry shows only to whoever may see them.</summary>
+    public static readonly IReadOnlyList<ActivityTarget> CHECKED_TARGETS = [ActivityTarget.Project, ActivityTarget.CustomField, ActivityTarget.Tag, ActivityTarget.Subtask];
+
+    /// <summary>The items that an entry shows to every reader of the task, without the name of one they may not read.</summary>
+    public static readonly IReadOnlyList<ActivityTarget> UNCHECKED_TARGETS =
+        [ActivityTarget.Task, ActivityTarget.Person, ActivityTarget.Team, ActivityTarget.RelatedTask, ActivityTarget.ReasonTask, ActivityTarget.Form];
+
     private static readonly ActivityKind[] PROJECT_KINDS = KindsNaming(ActivityTarget.Project);
     private static readonly ActivityKind[] FIELD_KINDS = KindsNaming(ActivityTarget.CustomField);
     private static readonly ActivityKind[] TAG_KINDS = KindsNaming(ActivityTarget.Tag);
@@ -28,13 +35,19 @@ internal static class ActivityQueryExtensions
 
     private static readonly Expression<Func<TaskActivity, bool>> IS_OF_REVIEW = entry => REVIEW_KINDS.Contains(entry.Kind);
 
-    /// <summary>The page of at most <paramref name="size" /> of the entries that comes after <paramref name="before" />, newest first; the newest page for null.</summary>
-    public static async Task<ActivityPage<TEntry>> ReadPageAsync<TEntry>(this IQueryable<TEntry> entries, ActivityPlace? before, int size, CancellationToken cancellationToken) where TEntry : class, IActivityEntry
+    /// <summary>The page of the entries that <paramref name="query" /> asks for, newest first, of at most <paramref name="size" /> unless it is to reach back to a time.</summary>
+    public static async Task<ActivityPage<TEntry>> ReadPageAsync<TEntry>(this IQueryable<TEntry> entries, ActivityQuery query, int size, CancellationToken cancellationToken) where TEntry : class, IActivityEntry
     {
-        if (before is not null)
+        if (query.Before is { } before)
         {
             DateTimeOffset at = before.At.ToUniversalTime();
             entries = entries.Where(entry => entry.At <= at && (entry.At < at || entry.Id < before.EntryId));
+        }
+
+        if (query.BackTo is { } backTo)
+        {
+            DateTimeOffset since = backTo.ToUniversalTime();
+            size = Math.Max(size, await entries.Where(entry => entry.At >= since).Take(ActivityQuery.LONGEST_PAGE_SIZE).CountAsync(cancellationToken));
         }
 
         List<TEntry> read = await entries.OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).Take(size + 1).ToListAsync(cancellationToken);

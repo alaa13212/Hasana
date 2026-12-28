@@ -7,7 +7,7 @@ namespace Hasana.Application.Activity;
 public interface ITaskActivityService
 {
     /// <summary>The newest entries of a task's Activity history for each part of its feed, as <see cref="GetActivityAsync" /> reads them.</summary>
-    Task<LatestTaskActivity> GetLatestActivityAsync(long taskId, CancellationToken cancellationToken);
+    Task<LatestTaskActivity<ActivityView>> GetLatestActivityAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     A page of a task's Activity history, newest first, without the entries that name what the caller may not read, such as a project or a Custom field, or, when they read the task only by

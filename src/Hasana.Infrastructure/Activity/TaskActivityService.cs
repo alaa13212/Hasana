@@ -21,17 +21,15 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 {
     private const int MAX_AGENT_ACTIONS = 100;
 
-    public Task<LatestTaskActivity> GetLatestActivityAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
+    public Task<LatestTaskActivity<ActivityView>> GetLatestActivityAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        LatestEntries latest = new(await ReadLatestAsync(FeedMode.Comments), await ReadLatestAsync(FeedMode.Reviews), await ReadLatestAsync(FeedMode.All));
+        LatestTaskActivity<TaskActivity> latest = new(await ReadLatestAsync(FeedMode.Comments), await ReadLatestAsync(FeedMode.Reviews), await ReadLatestAsync(FeedMode.All));
         IReadOnlyDictionary<long, ActivityView> views = await ViewsOfAsync(latest.Each(), scope, cancellationToken);
-        return new LatestTaskActivity(latest.Main.As(ViewOf), latest.Reviews.As(ViewOf), latest.All.As(ViewOf));
+        return latest.As(entry => views[entry.Id]);
 
         Task<ActivityPage<TaskActivity>> ReadLatestAsync(FeedMode mode) => ReadEntriesAsync(new TaskActivityQuery { ItemId = taskId, Mode = mode }, scope, cancellationToken);
-
-        ActivityView ViewOf(TaskActivity entry) => views[entry.Id];
     });
 
     public Task<ActivityPage<ActivityView>> GetActivityAsync(TaskActivityQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
@@ -87,7 +85,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .Where(entry => entry.TaskId == query.ItemId)
             .ShownIn(query.Mode)
             .VisibleTo(db, scope)
-            .ReadPageAsync(query.Before, ActivityQuery.PAGE_SIZE, cancellationToken);
+            .ReadPageAsync(query, ActivityQuery.PAGE_SIZE, cancellationToken);
 
     /// <summary>The views of entries that <paramref name="scope" /> may see, by their ids, each without the names of tasks and Forms it may not read.</summary>
     private async Task<IReadOnlyDictionary<long, ActivityView>> ViewsOfAsync(IReadOnlyCollection<TaskActivity> entries, ReadScope scope, CancellationToken cancellationToken)
@@ -158,12 +156,5 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
         return (await db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
             .Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-    }
-
-    /// <summary>The newest page of entries for each part of a task's feed.</summary>
-    private readonly record struct LatestEntries(ActivityPage<TaskActivity> Main, ActivityPage<TaskActivity> Reviews, ActivityPage<TaskActivity> All)
-    {
-        /// <summary>Each entry of the pages once.</summary>
-        public IReadOnlyCollection<TaskActivity> Each() => Main.Items.Concat(Reviews.Items).Concat(All.Items).DistinctBy(entry => entry.Id).ToList();
     }
 }

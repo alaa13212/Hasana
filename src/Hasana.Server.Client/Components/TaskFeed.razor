@@ -7,7 +7,6 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
-@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
@@ -18,7 +17,7 @@
 
 @{
     IReadOnlyList<FeedEntry>? shown = Shown;
-    _news = _isReadingBack ? FeedNews.NONE : FeedNews.Of(shown ?? [], _sight);
+    _news = _changes is { IsReadingBack: true, IsShort: true } ? FeedNews.NONE : FeedNews.Of(shown ?? [], _sight);
     ActivityView? earliest = _changes.Read is { HasMore: true, Items: [.., { } last] } ? last : null;
 }
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
@@ -208,13 +207,10 @@
     private FeedMode _mode = FeedMode.Comments;
 
     /// <summary>The newest changes for each mode; null before any are read.</summary>
-    private LatestTaskActivity? _latest;
+    private LatestTaskActivity<ActivityView>? _latest;
 
     /// <summary>The changes read that the mode shows.</summary>
     private ActivityPages<ActivityView> _changes;
-
-    /// <summary>Whether earlier pages are being read until every new change is.</summary>
-    private bool _isReadingBack;
 
     /// <summary>The element id of a comment to bring into sight once it shows; null for none.</summary>
     private string? _toReveal;
@@ -356,35 +352,39 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         long taskId = TaskId;
-        FeedMode mode = _mode;
         bool isSameTask = taskId == _readTaskId;
-        Task<LatestTaskActivity> latestRead = History.GetLatestActivityAsync(taskId, cancellationToken);
+        Task<LatestTaskActivity<ActivityView>> latestRead = History.GetLatestActivityAsync(taskId, cancellationToken);
         ShownComments comments = isSameTask ? _comments : new ShownComments(StateHasChanged);
-        ActivityPages<ActivityView> changes = isSameTask ? _changes : ChangesOf(taskId, mode);
-        LatestTaskActivity? latest = null;
+        LatestTaskActivity<ActivityView>? latest = null;
         await comments.ReadAsync(async () =>
         {
             IReadOnlyList<CommentView> read = await Comments.GetCommentsAsync(taskId, cancellationToken);
             latest = await latestRead;
-            await changes.ReadAgainAsync(latest.PageOf(mode), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             return read;
         });
         _comments = comments;
         _latest = latest;
-        _changes = changes;
         _readTaskId = taskId;
-        _sight = _sight.TaskId == taskId ? _sight with { IsUnknown = false } : new FeedSight(taskId, Me?.Id);
-        if (mode != _mode)
-            RunAside(() => ShowAsync(_mode));
+        _sight = _sight.TaskId == taskId ? _sight with { IsUnknown = false } : new FeedSight(taskId, Me?.Id) { HasSkipped = _mode == FeedMode.Reviews };
+        if (!isSameTask)
+            _changes = ChangesOf(taskId, _mode);
+
+        RunAside(() => _changes.RenewAsync(latest!.PageOf(_mode)));
     }
 
     private ActivityPages<ActivityView> ChangesOf(long taskId, FeedMode mode) => new(
-        (before, cancellationToken) => History.GetActivityAsync(new TaskActivityQuery { ItemId = taskId, Mode = mode, Before = before }, cancellationToken),
+        (before, backTo, cancellationToken) => History.GetActivityAsync(new TaskActivityQuery { ItemId = taskId, Mode = mode, Before = before, BackTo = backTo }, cancellationToken),
         () => _sight.TaskId == taskId ? _sight.SeenUntil : null);
 
     /// <summary>Shows what <paramref name="mode" /> does of the feed, from its newest changes on.</summary>
     private Task ShowAsync(FeedMode mode)
     {
+        if (mode != FeedMode.Reviews && _sight.HasSkipped)
+            _sight = _sight with { HasSkipped = false, ReachedUntil = null, ReachedFrom = null };
+        else if (mode == FeedMode.Reviews && _mode != FeedMode.Reviews)
+            _sight = _sight with { HasSkipped = _sight.SeenUntil is null || _changes.IsShort || _news.FirstUnreached is not null };
+
         _mode = mode;
         if (_latest is null)
             return Task.CompletedTask;
@@ -400,24 +400,15 @@
         _toFocusIfLost = _changes.Read is { HasMore: false, Items: [.., { } earliest] } ? RowIdOf(earliest) : EARLIER_ID;
     }
 
-    /// <summary>Reads earlier pages until every new change is read, or one cannot be.</summary>
+    /// <summary>Reads back to the first new change, as far as one page may reach.</summary>
     private async Task ReadBackAsync()
     {
-        if (_isReadingBack || !_changes.IsShort)
-            return;
-
-        _isReadingBack = true;
         try
         {
-            while (!HasLeft && _changes.IsShort)
-                await _changes.ReadNextAsync();
+            await _changes.ReadBackAsync();
         }
-        catch (Exception exception) when (IsUnanswered(exception))
+        catch (Exception exception) when (exception.IsUnansweredCall())
         {
-        }
-        finally
-        {
-            _isReadingBack = false;
         }
 
         if (!HasLeft)
@@ -425,8 +416,6 @@
     }
 
     private static string RowIdOf(ActivityView change) => $"activity-{change.Id}";
-
-    private static bool IsUnanswered(Exception exception) => exception is HttpRequestException or RemoteServiceException or RefusedException;
 
     /// <summary>Learns at the first time which entries the person had not seen before, and notes all as seen once they have come to the new ones.</summary>
     private async Task NoteVisitAsync()
@@ -436,7 +425,7 @@
             return;
 
         bool isFirst = sight.SeenUntil is null;
-        if (!isFirst && (_changes.IsShort || _news.FirstUnreached is not null || latest <= sight.NotedUntil))
+        if (!isFirst && (sight.HasSkipped || _changes.IsShort || _news.FirstUnreached is not null || latest <= sight.NotedUntil))
             return;
 
         _isNoting = true;
@@ -445,7 +434,7 @@
         {
             before = await Visits.VisitAsync(new TaskVisitForm { TaskId = sight.TaskId, SeenUntil = isFirst ? null : latest }, CancellationToken.None);
         }
-        catch (Exception exception) when (IsUnanswered(exception))
+        catch (Exception exception) when (exception.IsUnansweredCall())
         {
         }
         finally
@@ -488,7 +477,7 @@
         if (!isReached)
             return;
 
-        _sight = _sight with { ReachedUntil = LatestAt() };
+        _sight = _sight with { ReachedUntil = LatestAt(), ReachedFrom = _changes.IsShort ? _changes.Read?.Items[^1].At : null };
         StateHasChanged();
     }
 

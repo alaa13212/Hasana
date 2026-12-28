@@ -303,24 +303,41 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
+        long secretTask = await _mona.QuickAddAsync(secret, "Merge teams");
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = secretTask, Name = _urgent }, Ct);
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         (ActivityKind kind, long targetId) = hidden switch
         {
             ActivityTarget.Project => (ActivityKind.HomeAdded, secret),
-            ActivityTarget.CustomField => (ActivityKind.FieldSet, TestWorkspace.UNKNOWN_ID),
-            _ => (ActivityKind.TagAdded, TestWorkspace.UNKNOWN_ID),
+            ActivityTarget.CustomField => (ActivityKind.FieldSet, await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = secret, Name = "Size" }, Ct)),
+            _ => (ActivityKind.TagAdded, (await _mona.Tags.GetProjectTagsAsync(secret, Ct)).Single().Id),
         };
         TaskActivity Hidden(int index) => new() { Kind = kind, TargetId = targetId, From = "Size", To = "Reorganisation", At = HasanaServer.START.AddMinutes(index) };
         await SeedAsync(id, Enumerable.Range(0, 30).Select(index => Hidden(-60 + index)));
         await SeedAsync(id, Enumerable.Range(0, 38).Select(index => index % 2 == 0 ? new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(1 + index) } : Hidden(1 + index)));
 
         ActivityPage<ActivityView> page = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All }, Ct);
-        LatestTaskActivity latest = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetLatestActivityAsync(id, Ct);
+        LatestTaskActivity<ActivityView> latest = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetLatestActivityAsync(id, Ct);
 
         Assert.Equal((20, false), (page.Items.Count, page.HasMore));
         Assert.Equal(19, page.Items.Count(entry => entry.Kind == ActivityKind.Renamed));
         Assert.Equal((20, false), (latest.All.Items.Count, latest.All.HasMore));
         Assert.DoesNotContain(page.Items, entry => entry.Kind == kind);
+    }
+
+    [Fact]
+    public async Task A_page_that_is_to_reach_back_to_a_time_does_so_in_one_answer_up_to_a_limit()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await SeedAsync(id, Enumerable.Range(0, 260).Select(index => new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(1 + index) }));
+        ActivityPlace newest = ActivityPlace.Of((await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All })).Items[0]);
+
+        ActivityPage<ActivityView> near = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All, BackTo = newest.At.AddMinutes(-5) });
+        ActivityPage<ActivityView> reached = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All, Before = newest, BackTo = newest.At.AddMinutes(-50) });
+        ActivityPage<ActivityView> cut = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All, Before = newest, BackTo = HasanaServer.START });
+
+        Assert.Equal([(20, true), (50, true), (ActivityQuery.LONGEST_PAGE_SIZE, true)], new[] { near, reached, cut }.Select(page => (page.Items.Count, page.HasMore)));
+        Assert.Equal([newest.At.AddMinutes(-1), newest.At.AddMinutes(-50)], [reached.Items[0].At, reached.Items[^1].At]);
     }
 
     [Fact]
@@ -330,13 +347,13 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         await SeedAsync(id, Enumerable.Range(0, 3).Select(index => new TaskActivity { Kind = index == 0 ? ActivityKind.ReviewChanged : ActivityKind.StatusChanged, From = nameof(WorkStatus.ToDo), To = index == 1 ? nameof(WorkStatus.InProgress) : nameof(WorkStatus.InReview), At = HasanaServer.START.AddMinutes(1 + index) }));
         await SeedAsync(id, Enumerable.Range(0, 25).Select(index => new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(10 + index) }));
 
-        LatestTaskActivity latest = await _activity.GetLatestActivityAsync(id, Ct);
+        LatestTaskActivity<ActivityView> latest = await _activity.GetLatestActivityAsync(id, Ct);
 
-        Assert.Equal([(ActivityKind.StatusChanged, nameof(WorkStatus.InProgress)), (ActivityKind.Created, null)], latest.Main.Items.Select(entry => (entry.Kind, entry.To)));
+        Assert.Equal([(ActivityKind.StatusChanged, nameof(WorkStatus.InProgress)), (ActivityKind.Created, null)], latest.BetweenComments.Items.Select(entry => (entry.Kind, entry.To)));
         Assert.Equal([ActivityKind.ReviewChanged], latest.Reviews.Items.Select(entry => entry.Kind));
-        Assert.Equal((false, false, true), (latest.Main.HasMore, latest.Reviews.HasMore, latest.All.HasMore));
-        Assert.Equal(latest.Main.Items.Select(entry => entry.Id), (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments })).Items.Select(entry => entry.Id));
-        Assert.Equal([ActivityKind.Created], (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments, Before = ActivityPlace.Of(latest.Main.Items[0]) })).Items.Select(entry => entry.Kind));
+        Assert.Equal((false, false, true), (latest.BetweenComments.HasMore, latest.Reviews.HasMore, latest.All.HasMore));
+        Assert.Equal(latest.BetweenComments.Items.Select(entry => entry.Id), (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments })).Items.Select(entry => entry.Id));
+        Assert.Equal([ActivityKind.Created], (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments, Before = ActivityPlace.Of(latest.BetweenComments.Items[0]) })).Items.Select(entry => entry.Kind));
         Assert.Empty((await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Reviews, Before = ActivityPlace.Of(latest.Reviews.Items[0]) })).Items);
     }
 

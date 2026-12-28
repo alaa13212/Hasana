@@ -24,7 +24,7 @@ else
             }
             @if (BeforeItem?.Invoke(item) is { } before)
             {
-                <li @key="BEFORE_KEY" class="list-row @BeforeItemClass">@before</li>
+                <li @key="KeyBefore(item)" class="list-row @BeforeItemClass">@before</li>
             }
             <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" style="@ItemStyle?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
         }
@@ -32,9 +32,6 @@ else
 }
 
 @code {
-    /// <summary>What tells the row of <see cref="BeforeItem" /> from the items' rows.</summary>
-    private const string BEFORE_KEY = "before-item";
-
     private bool _isKeyed;
 
     /// <summary>The list's element id; null for none.</summary>
@@ -81,7 +78,7 @@ else
     [Parameter]
     public Func<TItem, string?>? ItemHeading { get; set; }
 
-    /// <summary>What a row of its own before an item shows, told for one item and null for the others; null for none.</summary>
+    /// <summary>What a row of its own before an item shows, null for an item without one; null for none.</summary>
     [Parameter]
     public Func<TItem, RenderFragment?>? BeforeItem { get; set; }
 
@@ -109,4 +106,7 @@ else
         _isKeyed = ItemKey is not null && Items is not null && Items.Select(ItemKey).Distinct().Count() == Items.Count;
 
     private object? KeyOf(TItem item) => _isKeyed ? ItemKey!(item) : null;
+
+    /// <summary>What tells the row before an item from every other row.</summary>
+    private object? KeyBefore(TItem item) => _isKeyed ? (nameof(BeforeItem), ItemKey!(item)) : null;
 }

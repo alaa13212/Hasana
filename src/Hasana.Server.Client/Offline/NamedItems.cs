@@ -45,7 +45,7 @@ public static class NamedItems
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetAssignableAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync))] = In<IReadOnlyList<CommentView>>(comments => MentionedIn(comments.Select(comment => comment.BodyHtml).ToList())),
-        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync))] = In<LatestTaskActivity>(OfActivity),
+        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync))] = In<LatestTaskActivity<ActivityView>>(OfActivity),
         [RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync))] =
             In<IReadOnlyList<RecordedDecisionSummary>>(decisions => ListOf(decisions.Select(decision => decision.FirstTask?.Id), decisions.Select(decision => (long?)decision.ProjectId))),
     };
@@ -68,9 +68,9 @@ public static class NamedItems
     private static CopiedItems? OfPins(IReadOnlyList<PinListing> pins) =>
         pins.Any(pin => pin.Subject.Kind == PinKind.Portfolio) ? null : ListOf([], pins.Select(pin => pin.Subject.ProjectId ?? pin.ViewOf?.ProjectId));
 
-    private static CopiedItems OfActivity(LatestTaskActivity latest)
+    private static CopiedItems OfActivity(LatestTaskActivity<ActivityView> latest)
     {
-        List<ActivityView> entries = [.. latest.Main.Items, .. latest.Reviews.Items, .. latest.All.Items];
+        IReadOnlyList<ActivityView> entries = latest.Each();
         return ListOf(entries.SelectMany(entry => new[] { entry.RelatedTaskId, entry.ReasonTaskId }), entries.Select(entry => entry.ProjectId));
     }
 
