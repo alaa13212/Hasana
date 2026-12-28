@@ -65,6 +65,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find("#decision-question").Change(QUESTION);
         pane.Find("#decision-context").Input("Two quotes came in.");
         pane.Find("#decision-add-option").Click();
+        Assert.Equal("Option 1", pane.Find("#decision-option-0 > .asked-part-band > h4").TextContent);
+        Assert.Empty(pane.FindAll("#request-approval details"));
         pane.Find("#decision-option-name-0").Change("Vendor A");
         pane.Find("#decision-option-trade-off-0").Change("Cheaper, slower.");
         pane.Pick("decision-decider", 0);

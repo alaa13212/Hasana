@@ -232,10 +232,10 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add deliverable", "Deliverable name", "Optional: approval does not wait for it", "Remove deliverable", "Required")]
-    [InlineData("ar", "إضافة مُخرَج", "اسم المُخرَج", "اختياري: الاعتماد لا ينتظره", "إزالة المُخرَج", "إلزامي")]
+    [InlineData("en", "Add deliverable", "Deliverable name", "Optional: approval does not wait for it", "Remove deliverable", "Required", "Deliverable 1", "Deliverable 2")]
+    [InlineData("ar", "إضافة مُخرَج", "اسم المُخرَج", "اختياري: الاعتماد لا ينتظره", "إزالة المُخرَج", "إلزامي", "المُخرَج 1", "المُخرَج 2")]
     public void A_request_takes_several_deliverables_and_keeps_the_required_reviewers_on_those_not_optional(
-        string code, string add, string name, string optional, string remove, string required)
+        string code, string add, string name, string optional, string remove, string required, string first, string second)
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
@@ -243,12 +243,19 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#request-approval-open").Click();
 
-        Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0"));
+        Assert.Equal(first, pane.Find(".asked-part > .asked-part-band > h4").TextContent);
+        Assert.All(pane.FindAll("#review-optional-0, #remove-deliverable-0"), control => Assert.True(control.HasAttribute("disabled")));
+        IReadOnlyList<string> alone = FieldsOfTheFirst(pane);
         Assert.Equal(required, pane.Find("#review-reviewers-0-asked .is-locked .text-muted").TextContent);
         Assert.Empty(pane.FindAll($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
+        Assert.Empty(pane.FindAll("#request-approval details"));
         Assert.Equal(add, pane.Find("#add-deliverable").TextContent.Trim());
         pane.Find("#add-deliverable").Click();
 
+        Assert.Equal(alone, FieldsOfTheFirst(pane));
+        Assert.Empty(pane.FindAll("#review-optional-0[disabled], #remove-deliverable-0[disabled]"));
+        Assert.Equal([first, second], pane.FindAll(".asked-part > .asked-part-band > h4").Select(title => title.TextContent));
+        Assert.Equal("deliverable-fields-1-title", pane.Find("#deliverable-fields-1").GetAttribute("aria-labelledby"));
         Assert.Equal(name, pane.Find("label[for=review-name-1]").TextContent);
         Assert.Equal(optional, pane.Find("label:has(> #review-optional-1) > span").TextContent);
         Assert.Equal(remove, pane.Find("#remove-deliverable-1").TextContent.Trim());
@@ -583,6 +590,9 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         pane.Pick("review-reviewers-0", 1);
         pane.Pick("review-reviewers-0-add", 0);
     }
+
+    private static IReadOnlyList<string> FieldsOfTheFirst(IRenderedComponent<TaskPane> pane) =>
+        pane.FindAll("#deliverable-fields-0 [id]").Select(element => element.Id!).ToList();
 
     private static string HeaderOf(IRenderedComponent<TaskPane> pane) => WhiteSpace().Replace(pane.Find("#task-review-status").TextContent, " ").Trim();
 

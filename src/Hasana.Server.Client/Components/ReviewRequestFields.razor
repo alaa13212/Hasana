@@ -6,13 +6,16 @@
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <fieldset @key="part" id="deliverable-fields-@index" class="@(Request.Deliverables.Count > 1 ? "deliverable" : null)">
-        @if (part.TypeId is null && Request.Deliverables.Count > 1)
+    <AskedPart @key="part" Id="@($"deliverable-fields-{index}")" Title="@(IsTyped ? null : TitleOf(index, part))" RemoveId="@($"remove-deliverable-{index}")"
+               RemoveText="@Localizer["RemoveDeliverable"]" CanRemove="Request.Deliverables.Count > 1" OnRemove="() => Request.Deliverables.Remove(part)">
+        @if (!IsTyped && part.TypeId is null)
         {
             @NameField(index, part)
         }
@@ -43,6 +46,16 @@
                 <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
             }
         }
+        @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
+        {
+            <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
+                         Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
+        }
+        @if (HasKinds(part))
+        {
+            <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="KindIdsFor(part)" ItemText="KindText"
+                         Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
+        }
         @if (CarriesOf(part) == DeliverableCarries.Link)
         {
             <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
@@ -63,51 +76,24 @@
             <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
                          @bind-Value="part.ApprovalsAsked"/>
         }
-        @if (HasMore(part))
+        @if (!IsTyped || part.IsOptional)
         {
-            <FoldedSection Id="@($"review-more-{index}")" Heading="@Localizer["MoreOptions"]" Class="form-more">
-                @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
-                {
-                    <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
-                                 Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
-                }
-                @if (HasKinds(part))
-                {
-                    <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="KindIdsFor(part)" ItemText="KindText"
-                                 Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
-                }
-                @if (part.TypeId is null && Request.Deliverables.Count == 1)
-                {
-                    @NameField(index, part)
-                }
-                @if (Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null))
-                {
-                    <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
-                                 ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
-                }
-                @if (!IsTyped && Request.Deliverables.Count == 1)
-                {
-                    @AddButton
-                }
-            </FoldedSection>
+            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional" IsDisabled="!CanBeOptional(part)"
+                         ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
         }
-        @if (Request.Deliverables.Count > 1)
-        {
-            <button id="remove-deliverable-@index" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Request.Deliverables.Remove(part)">
-                <Icon Name="IconName.Close" Class="size-4"/>
-                @Localizer["RemoveDeliverable"]
-            </button>
-        }
-    </fieldset>
+    </AskedPart>
 }
-@if (!IsTyped && Request.Deliverables.Count > 1)
+@if (!IsTyped)
 {
+    <p id="deliverables-hint" class="field-hint text-muted">@Localizer["SeveralDeliverablesHint"]</p>
     @AddButton
 }
 
 @code {
     /// <summary>The element id of what picks the first reviewer.</summary>
     public const string FIRST_REVIEWER_ID = "review-reviewers-0";
+
+    private readonly PendingFocus _focus = new();
 
     /// <summary>The deliverable whose reviewer Hasana suggested and the person left; null for none.</summary>
     private DeliverableForm? _suggested;
@@ -173,6 +159,11 @@
 
         DateUndated();
     }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
+
+    /// <summary>What heads a deliverable: its Review type, or its place among them.</summary>
+    private string TitleOf(int index, DeliverableForm part) => part.TypeId is null ? Localizer["DeliverableNumber", index + 1] : TypeText(part.TypeId);
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()
@@ -280,6 +271,9 @@
         SetPullRequest(part, string.Empty);
     }
 
+    /// <summary>Whether the deliverable's choice to be optional is open: not for the only one, which the review waits for.</summary>
+    private bool CanBeOptional(DeliverableForm part) => Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null);
+
     private void SetOptional(DeliverableForm part, bool isOptional)
     {
         part.IsOptional = isOptional;
@@ -291,15 +285,13 @@
         DeliverableForm added = new() { DueDate = DefaultDue };
         Seat(added);
         Request.Deliverables.Add(added);
+        _focus.Ask($"review-name-{Request.Deliverables.Count - 1}");
     }
 
     /// <summary>Whether Hasana's reviewers answer for the deliverable, not GitHub.</summary>
     private bool IsAskedInHasana(DeliverableForm part) => !part.IsPullRequest || IsUnreadable(part);
 
     private bool HasKinds(DeliverableForm part) => part.Id is null && AskedOf(part) is null && KindIdsFor(part).Count > 1;
-
-    /// <summary>Whether the deliverable has any answer most requests leave as it is.</summary>
-    private bool HasMore(DeliverableForm part) => !IsTyped || HasKinds(part) || part.IsOptional || Review is not null;
 
     private IReadOnlyList<AskedParty> PartiesFor(DeliverableForm part) => [.. PeopleFor(part).Select(AskedParty.From), .. Options.Teams.Select(AskedParty.From)];
 

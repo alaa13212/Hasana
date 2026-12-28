@@ -1887,9 +1887,6 @@
   <data name="AskedTeamHint" xml:space="preserve">
     <value>يحدد الفريق مَن يجيب من أعضائه.</value>
   </data>
-  <data name="MoreOptions" xml:space="preserve">
-    <value>خيارات أخرى</value>
-  </data>
   <data name="SendRequest" xml:space="preserve">
     <value>إرسال الطلب</value>
   </data>
@@ -2355,6 +2352,12 @@
   <data name="AddDeliverable" xml:space="preserve">
     <value>إضافة مُخرَج</value>
   </data>
+  <data name="DeliverableNumber" xml:space="preserve">
+    <value>المُخرَج {0}</value>
+  </data>
+  <data name="SeveralDeliverablesHint" xml:space="preserve">
+    <value>لكل مُخرَج مراجعوه، ويُعتمد كلٌّ منها على حدة.</value>
+  </data>
   <data name="RemoveDeliverable" xml:space="preserve">
     <value>إزالة المُخرَج</value>
   </data>
@@ -2438,6 +2441,9 @@
   </data>
   <data name="OptionName" xml:space="preserve">
     <value>الخيار {0}</value>
+  </data>
+  <data name="DecisionOptionName" xml:space="preserve">
+    <value>اسم الخيار</value>
   </data>
   <data name="OptionTradeOff" xml:space="preserve">
     <value>المفاضلات</value>

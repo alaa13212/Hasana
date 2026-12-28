@@ -1,0 +1,42 @@
+<fieldset id="@Id" class="@(Title is null ? null : "asked-part")" aria-labelledby="@(Title is null ? null : TitleId)">
+    @if (Title is not null)
+    {
+        <div class="asked-part-band">
+            <h4 id="@TitleId"><UserText Text="@Title"/></h4>
+            <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@RemoveText" AriaLabel="@RemoveText" IsDisabled="!CanRemove" OnClick="OnRemove"/>
+        </div>
+    }
+    @ChildContent
+</fieldset>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the band says; null for no band.</summary>
+    [Parameter, EditorRequired]
+    public string? Title { get; set; }
+
+    /// <summary>The element id of the button that removes the part.</summary>
+    [Parameter, EditorRequired]
+    public string RemoveId { get; set; } = string.Empty;
+
+    /// <summary>The words a screen reader says for the button that removes the part.</summary>
+    [Parameter, EditorRequired]
+    public string RemoveText { get; set; } = string.Empty;
+
+    /// <summary>Whether the part can be removed now.</summary>
+    [Parameter]
+    public bool CanRemove { get; set; } = true;
+
+    /// <summary>Removes the part.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnRemove { get; set; }
+
+    /// <summary>The fields of the part.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private string TitleId => $"{Id}-title";
+}
