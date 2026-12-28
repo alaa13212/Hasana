@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Import
+@using Hasana.Application.Projects
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
@@ -48,6 +49,29 @@
                                         @(" ")<span class="text-muted">@Localizer["ImportReportWaitsOn"]</span>@(" ")<UserText Text="@blocking"/>
                                     }
                                 </span>
+                            }
+                            @if (entry.Template is { } template)
+                            {
+                                <span class="min-w-0">@Localizer.WithUserText("ImportReportTemplate", template)</span>
+                            }
+                            @if (entry.ProjectTemplate is { } listed)
+                            {
+                                @if (listed.TeamName is { } team)
+                                {
+                                    <span class="min-w-0">@Localizer.WithUserText("ImportReportTemplateTeam", team)</span>
+                                }
+                                @if (listed.RoleNames.Count > 0)
+                                {
+                                    <span class="min-w-0">@Localizer.WithUserText("ImportReportTemplateRoles", new ListedText(listed.RoleNames))</span>
+                                }
+                                @if (listed.ProjectId is { } projectId)
+                                {
+                                    <span class="min-w-0">@Localizer["ImportReportTemplateProject"] <a class="link" href="@ProjectLink.PathOf(projectId)"><UserText Text="@(listed.ProjectName!)"/></a></span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">@Localizer["ImportReportTemplateNoProject"]</span>
+                                }
                             }
                             @if (entry.Date is { } date)
                             {

@@ -120,6 +120,15 @@ public sealed class WorkingCalendarTests
         Assert.Equal(isWorkingDay, calendar.IsWorkingDay(Day(day)));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(3, 2)]
+    [InlineData(7, 5)]
+    [InlineData(14, 10)]
+    public void A_count_of_all_days_holds_its_share_of_the_work_week_and_at_least_one_working_day_unless_it_is_none(int days, int workingDays) =>
+        Assert.Equal(workingDays, Riyadh().WorkingDaysAmong(days));
+
     [Fact]
     public void A_work_week_with_no_days_is_refused()
     {

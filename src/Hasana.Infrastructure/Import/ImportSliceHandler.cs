@@ -5,10 +5,10 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>
-///     Runs the next step of a load and queues the one after it: brings in a crawled project, once they are in joins the milestones and dependencies across them, then brings in each crawled
+///     Runs the next step of a load and queues the one after it: brings in a crawled project, once they are in joins the milestones, dependencies and Task templates across them and reports the project templates, then brings in each crawled
 ///     portfolio and then each crawled goal, then writes the links to tasks and projects as Mentions and ends the load. A joining or link step that fails runs again with its job until it has failed every try.
 /// </summary>
-internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader projects, IPortfolioLoader portfolios, IGoalLoader goals, IImportMilestones milestones, IImportDependencies dependencies, IImportLinks links, IImportProjectLinks projectLinks, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
+internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader projects, IPortfolioLoader portfolios, IGoalLoader goals, IImportMilestones milestones, IImportDependencies dependencies, IImportTaskTemplates taskTemplates, IImportProjectTemplates projectTemplates, IImportLinks links, IImportProjectLinks projectLinks, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
 {
     public async Task HandleAsync(ImportSlice job, CancellationToken cancellationToken)
     {
@@ -39,6 +39,8 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
             case ImportStepKind.Join:
                 await milestones.SettleAsync(step.LoadId, cancellationToken);
                 await dependencies.MakeAsync(step.LoadId, cancellationToken);
+                await taskTemplates.ListInProjectsAsync(step.LoadId, cancellationToken);
+                await projectTemplates.ReportAsync(step.LoadId, cancellationToken);
                 break;
             case ImportStepKind.Portfolio:
                 await portfolios.LoadAsync(new PortfolioLoad(step.LoadId, step.SourceId), cancellationToken);

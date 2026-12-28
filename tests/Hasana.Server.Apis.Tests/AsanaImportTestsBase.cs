@@ -1,3 +1,4 @@
+using Hasana.Application.Import;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -32,6 +33,10 @@ public abstract class AsanaImportTestsBase(PostgresContainer postgres) : IAsyncL
     public async ValueTask DisposeAsync() => await Workspace.DisposeAsync();
 
     private protected static string GidOf(string project) => project == SPRING ? "1001" : "1002";
+
+    /// <summary>Has the next crawl take the Old site project or leave it out.</summary>
+    private protected async Task IncludeOldSiteAsync(bool isIncluded) =>
+        await Crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await Crawl.ProjectIdAsync(OLD), IsIncluded = isIncluded }, Ct);
 
     /// <summary>Runs the slice the load is at while another change holds the task <paramref name="gid" />, and kills it once it waits for that task.</summary>
     private protected async Task KillOnceBlockedAsync(long load, string gid)

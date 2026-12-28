@@ -4798,7 +4798,7 @@
     <value>Remove trial</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>This removes the trial's projects, portfolios, goals, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
+    <value>This removes the trial's projects, portfolios, goals, tasks, comments, attachments, tags and Import report, and the forms, rules and Task templates of its projects. The people it brought in stay.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
@@ -12998,6 +12998,81 @@
   </data>
   <data name="ImportReportKindGoalTeamMissing" xml:space="preserve">
     <value>Had no team in Asana, so it became an Organisation goal</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateUnavailable" xml:space="preserve">
+    <value>Task template left out: Asana did not show it</value>
+  </data>
+  <data name="ImportReportKindTaskTemplatesUnavailable" xml:space="preserve">
+    <value>Task templates left out: Asana did not show the list of them</value>
+  </data>
+  <data name="ImportReportKindTaskTemplatePastLimit" xml:space="preserve">
+    <value>Task template left out: a project keeps 50</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateAssignsNobody" xml:space="preserve">
+    <value>Assigns nobody: Asana does not tell the assignee</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFollowerDropped" xml:space="preserve">
+    <value>Not made a Follower: no active person here</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateProjectDropped" xml:space="preserve">
+    <value>Not listed in a project that was not imported</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFileDropped" xml:space="preserve">
+    <value>File left off: Asana did not give it</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFieldDropped" xml:space="preserve">
+    <value>Value left off: the project does not have the field</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateMilestoneDropped" xml:space="preserve">
+    <value>Milestone became an ordinary task</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateApprovalDropped" xml:space="preserve">
+    <value>Approval became an ordinary task</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateStartDateDropped" xml:space="preserve">
+    <value>Start date dropped</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDaysShortened" xml:space="preserve">
+    <value>Due date shortened: a template keeps 999 Working days</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDependenciesDropped" xml:space="preserve">
+    <value>Dependencies dropped: Asana does not tell which subtasks they join</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateSubtaskDropped" xml:space="preserve">
+    <value>Subtask left out</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDetailsLeftOut" xml:space="preserve">
+    <value>Tags and comments of Asana task templates are not brought in</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateLeftOut" xml:space="preserve">
+    <value>Project template not brought in</value>
+  </data>
+  <data name="ImportReportKindProjectTemplatesUnavailable" xml:space="preserve">
+    <value>Asana did not show the project templates of the team</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateTeamsUnavailable" xml:space="preserve">
+    <value>Asana did not show its list of teams, so its project templates are not listed here</value>
+  </data>
+  <data name="ImportReportKindTemplatesNotCrawled" xml:space="preserve">
+    <value>No task templates or project templates: the crawl was made before Hasana read them. Crawl again before the next import</value>
+  </data>
+  <data name="ImportReportKindFormsAndRulesLeftOut" xml:space="preserve">
+    <value>Forms and rules are not brought in: Asana lets no program read them</value>
+  </data>
+  <data name="ImportReportTemplate" xml:space="preserve">
+    <value>Task template: {0}</value>
+  </data>
+  <data name="ImportReportTemplateTeam" xml:space="preserve">
+    <value>Team: {0}</value>
+  </data>
+  <data name="ImportReportTemplateRoles" xml:space="preserve">
+    <value>Roles: {0}</value>
+  </data>
+  <data name="ImportReportTemplateProject" xml:space="preserve">
+    <value>Newest project made from it:</value>
+  </data>
+  <data name="ImportReportTemplateNoProject" xml:space="preserve">
+    <value>No imported project was made from it</value>
   </data>
   <data name="StatusUpdateMadeByImport" xml:space="preserve">
     <value>Made by the import</value>

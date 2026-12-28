@@ -182,7 +182,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         await StoreAsync(item, answer, cancellationToken);
         bool hasPlan = kind.HasPlan(answer);
         if (answer is not JsonArray records)
-            return new Fetched([], null) { HasPlan = hasPlan };
+            return new Fetched(kind.Find([answer.AsObject()]).ToList(), null) { HasPlan = hasPlan, TemplateGid = answer["created_from_template"].GidOf() };
 
         return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null) { HasPlan = hasPlan };
     }
@@ -290,7 +290,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
 
     private Task RecordAsync(Fetch fetch, Fetched fetched, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
-        RawItem? item = await db.RawItems.SingleOrDefaultAsync(row => row.Id == fetch.Item.Id, cancellationToken);
+        RawItem? item = await db.RawItems.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == fetch.Item.Id, cancellationToken);
         if (item is null)
         {
             await jobs.EnqueueAsync(new ReleaseRawCrawlContent([fetch.Item.PendingKey!]), cancellationToken);
@@ -308,6 +308,9 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         item.HasPlan = fetched.HasPlan;
         item.Version = fetched.Version;
         item.IsFetched = true;
+        if (item is { Kind: RawItemKind.Project, Project: { } project })
+            project.TemplateGid = fetched.TemplateGid;
+
         AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
         if (import.Run == fetch.Job.Run)
         {
@@ -426,6 +429,9 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         public bool HasPlan { get; init; }
 
         public string? Version { get; init; }
+
+        /// <summary>The Asana id of the project template a project was made from; null for none.</summary>
+        public string? TemplateGid { get; init; }
     }
 
     private sealed record Pages(RawItem Item, JsonArray Records, string Next);

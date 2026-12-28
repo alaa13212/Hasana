@@ -1,4 +1,5 @@
 using Hasana.Domain.Import;
+using Hasana.Domain.Names;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
@@ -19,6 +20,10 @@ internal sealed class ImportReport(ImportSource source)
         Subject = loss.Subject.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
         SubjectGid = loss.Gid,
         WaitsOn = loss.WaitsOn.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
+        Template = loss.Template,
+        TeamName = loss.TeamName.AsPlainName(DisplayName.MAX_LENGTH).NullIfBlank(),
+        RoleNames = loss.RoleNames?.ToArray() ?? [],
+        ProjectId = loss.ProjectId,
         AsanaFigure = loss.AsanaFigure,
         Figure = loss.Figure,
         Date = loss.Date,

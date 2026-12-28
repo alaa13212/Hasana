@@ -24,7 +24,7 @@ internal static class AsanaKinds
                                        + "tags.name,followers.name," + FIELD_VALUES + ",custom_fields.resource_subtype,custom_fields.people_value.name,permalink_url,dependencies,dependents";
 
     private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,owner.resource_type,team.name,members.name,members.resource_type,"
-                                          + "privacy_setting," + FIELD_SETTINGS + "," + FIELD_VALUES;
+                                          + "privacy_setting,created_from_template.name," + FIELD_SETTINGS + "," + FIELD_VALUES;
 
     private const string DEPENDENCY_FIELDS = "name,dependency_type";
 
@@ -45,6 +45,16 @@ internal static class AsanaKinds
 
     private const string GOAL_CONNECTION_FIELDS = "resource_subtype,contribution_weight,supporting_resource.name,supporting_resource.resource_type,supporting_resource.resource_subtype";
 
+    private const string TASK_TEMPLATE_FIELDS = "name,template.memberships.project.name";
+
+    /// <summary>What a task template gives of its task and of each of its subtasks.</summary>
+    private const string TEMPLATE_TASK_FIELDS = "name,task_resource_subtype,description,html_description,relative_start_on,relative_due_on,followers.name,followers.resource_type,attachments.name,attachments.resource_subtype,dependencies," + FIELD_VALUES;
+
+    /// <summary>How many tasks may be above a subtask in Asana.</summary>
+    private const int MAX_SUBTASK_DEPTH = 5;
+
+    private const string PROJECT_TEMPLATE_FIELDS = "name,team.name,requested_roles.name";
+
     private const string PHOTO_FIELDS = "photo,photo.image_1024x1024,photo.image_128x128";
 
     /// <summary>The type Asana names for a portfolio among the items of another.</summary>
@@ -62,7 +72,12 @@ internal static class AsanaKinds
     private static readonly AsanaKind[] ALL =
     [
         new(RawItemKind.Projects, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/projects", "name,archived")) { ZipPath = _ => "shared/projects.json" },
-        new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility")) { ZipPath = _ => "shared/teams.json", WhenRefused = WhenRefused.LeaveOut },
+        new(RawItemKind.Teams, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/teams", "name,description,visibility"))
+        {
+            ZipPath = _ => "shared/teams.json",
+            Find = teams => teams.Select(team => team.GidOf()).OfType<string>().Select(gid => Of(RawItemKind.ProjectTemplates).ItemOf(gid)),
+            WhenRefused = WhenRefused.LeaveOut,
+        },
         new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email," + PHOTO_FIELDS))
         {
             ZipPath = _ => "shared/users.json",
@@ -145,6 +160,24 @@ internal static class AsanaKinds
             { ZipPath = gid => $"shared/goals/{gid}/connections.json" },
         new(RawItemKind.GoalMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", MEMBER_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/members.json" },
         new(RawItemKind.GoalStatusUpdates, AsanaScope.Found, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/status_updates.json" },
+        new(RawItemKind.TaskTemplates, AsanaScope.Project, AsanaReading.List, gid => Fields($"task_templates?project={gid}", "name"))
+        {
+            ZipPath = _ => "task_templates.json",
+            Find = templates => templates.Select(template => template.GidOf()).OfType<string>().Select(gid => Of(RawItemKind.TaskTemplate).ItemOf(gid)),
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
+        new(RawItemKind.TaskTemplate, AsanaScope.Found, AsanaReading.Record, gid => Fields($"task_templates/{gid}", TaskTemplateFields()))
+        {
+            ZipPath = gid => $"task_templates/{gid}.json",
+            Find = templates => templates.SelectMany(TemplateNode.OutlineOf).SelectMany(node => node.Attachments).Where(attachment => attachment.GidOf() is not null)
+                .Select(attachment => IsKeptByAsana(attachment) ? FileOf(attachment) : Of(RawItemKind.TaskTemplateLink).ItemOf(attachment.GidOf()!)),
+        },
+        new(RawItemKind.TaskTemplateLink, AsanaScope.Found, AsanaReading.Record, gid => Fields($"attachments/{gid}", ATTACHMENT_FIELDS)) { ZipPath = gid => $"task_templates/links/{gid}.json" },
+        new(RawItemKind.ProjectTemplates, AsanaScope.Found, AsanaReading.List, gid => Fields($"project_templates?team={gid}", PROJECT_TEMPLATE_FIELDS))
+        {
+            ZipPath = gid => $"shared/project_templates/{gid}.json",
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
         new(RawItemKind.Photo, AsanaScope.Found, AsanaReading.File, gid => Fields($"users/{gid}", PHOTO_FIELDS))
         {
             NamedFile = AsanaFile.PhotoOf,
@@ -153,13 +186,24 @@ internal static class AsanaKinds
     ];
 
     /// <summary>The kinds the workspace has one list of that not every plan of Asana offers.</summary>
-    public static RawItemKind[] PlanLists => ALL.Where(kind => kind.WhenRefused == WhenRefused.NoneOutsidePlan).Select(kind => kind.Kind).ToArray();
+    public static RawItemKind[] PlanLists => In(AsanaScope.Workspace).Where(kind => kind.WhenRefused == WhenRefused.NoneOutsidePlan).Select(kind => kind.Kind).ToArray();
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
 
     public static IEnumerable<AsanaKind> In(AsanaScope scope) => ALL.Where(kind => kind.Scope == scope);
 
+    /// <summary>Whether Asana keeps the file of <paramref name="attachment" />, which a task template lists without a host, unlike a link.</summary>
+    public static bool IsKeptByAsana(JsonObject attachment) => (attachment["host"] ?? attachment["resource_subtype"]).AsText() == ASANA_HOST;
+
     private static string Fields(string path, string fields) => QueryStrings.Append(path, ("opt_fields", fields));
+
+    /// <summary>The fields of a task template, those of its subtasks at every depth among them.</summary>
+    private static string TaskTemplateFields()
+    {
+        string[] fields = TEMPLATE_TASK_FIELDS.Split(',');
+        IEnumerable<string> prefixes = Enumerable.Range(0, MAX_SUBTASK_DEPTH + 1).Select(depth => "template." + string.Concat(Enumerable.Repeat("subtasks.", depth)));
+        return string.Join(',', prefixes.SelectMany(prefix => fields.Select(field => prefix + field)).Prepend(TASK_TEMPLATE_FIELDS));
+    }
 
     /// <summary>Whether a task of the list is a milestone.</summary>
     private static bool HasMilestone(JsonNode tasks) => tasks.RecordsOf().Any(task => task["resource_subtype"].AsText() == TaskNode.MILESTONE_SUBTYPE);
@@ -205,8 +249,6 @@ internal static class AsanaKinds
         .Select(portfolio => portfolio.GidOf())
         .OfType<string>()
         .SelectMany(gid => FoundInPortfolio(gid).Prepend(Of(RawItemKind.Portfolio).ItemOf(gid)));
-
-    private static bool IsKeptByAsana(JsonObject attachment) => attachment["host"]?.GetValue<string>() == ASANA_HOST;
 
     private static FoundItem FileOf(JsonObject attachment)
     {

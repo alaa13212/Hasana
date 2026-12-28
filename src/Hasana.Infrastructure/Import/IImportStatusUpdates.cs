@@ -20,6 +20,6 @@ internal interface IImportStatusUpdates
     /// </summary>
     GoalStatusUpdate? AddTo(ImportedGoal arrival, PostedGoalUpdates updates);
 
-    /// <summary>Adds the entries of the Import report, unsaved, that say once what the load with the id <paramref name="loadId" /> left out of all the status updates and goals it brought in.</summary>
+    /// <summary>Adds the entries of the Import report, unsaved, that say once what the load with the id <paramref name="loadId" /> left out of all the status updates, goals and Task templates it brought in, that it brought in no forms or rules, and that the crawl holds no templates when it was made before Hasana read them.</summary>
     Task ReportLeftOutAsync(long loadId, CancellationToken cancellationToken);
 }

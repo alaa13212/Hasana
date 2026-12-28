@@ -37,7 +37,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         Assert.Equal(new DateOnly(2027, 1, 10), await db.Tasks.Where(task => task.AsanaGid == "2105").Select(task => task.DueDate).SingleAsync(Ct));
         Assert.All(await db.TaskActivities.Select(activity => activity.Kind).ToListAsync(Ct), kind => Assert.Equal(ActivityKind.ImportedFromAsana, kind));
         Assert.False(await db.InboxItems.AnyAsync(item => item.TaskId != null, Ct));
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
 
         (string blocking, string blocked, DependencyType type) = Assert.Single(await LinksAsync());
         Assert.Equal(blocking == "2101" ? DependencyType.StartToStart : DependencyType.FinishToFinish, type);
-        ImportReportRow circle = Assert.Single((await Crawl.ReportAsync()).Entries);
+        ImportReportRow circle = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.DependencyCircleDropped, $"Task {blocking}", $"Task {blocked}"), (circle.Kind, circle.Subject, circle.WaitsOn));
     }
 
@@ -120,9 +120,9 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
 
         await Crawl.LoadEverythingAsync();
 
-        ImportReportView bulk = await Crawl.ReportAsync();
-        Assert.All(bulk.Entries, entry => Assert.Equal((ImportReportKind.DependencyEndMissing, "Spring release"), (entry.Kind, entry.SourceName)));
-        Assert.Equal([("Task 2101", "Task 2103"), ("Task 2102", "2999"), ("Task 2104", "Task 2102")], bulk.Entries.Select(entry => (entry.Subject!, entry.WaitsOn!)).Order());
+        IReadOnlyList<ImportReportRow> bulk = await Crawl.LossesAsync();
+        Assert.All(bulk, entry => Assert.Equal((ImportReportKind.DependencyEndMissing, "Spring release"), (entry.Kind, entry.SourceName)));
+        Assert.Equal([("Task 2101", "Task 2103"), ("Task 2102", "2999"), ("Task 2104", "Task 2102")], bulk.Select(entry => (entry.Subject!, entry.WaitsOn!)).Order());
 
         await IncludeOldSiteAsync(isIncluded: true);
         await Crawl.CrawlAgainAsync();
@@ -131,8 +131,8 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
 
         Assert.Empty(await LinksAsync());
         await AssertNothingKeptAsync();
-        ImportReportView later = await Crawl.ReportAsync();
-        Assert.Equal([("Task 2101", "Task 2103"), ("Task 2104", "Task 2102")], later.Entries.Select(entry => (entry.Subject!, entry.WaitsOn!)).Order());
+        IReadOnlyList<ImportReportRow> later = await Crawl.LossesAsync();
+        Assert.Equal([("Task 2101", "Task 2103"), ("Task 2104", "Task 2102")], later.Select(entry => (entry.Subject!, entry.WaitsOn!)).Order());
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         await Crawl.UntilLoadedAsync();
 
         Assert.Equal([("2101", "2102", DependencyType.FinishToStart)], await LinksAsync());
-        Assert.Equal([("Task 2101", "Task 2103")], (await Crawl.ReportAsync()).Entries.Select(entry => (entry.Subject!, entry.WaitsOn!)));
+        Assert.Equal([("Task 2101", "Task 2103")], (await Crawl.LossesAsync()).Select(entry => (entry.Subject!, entry.WaitsOn!)));
 
         await Crawl.Load.RemoveTrialAsync(Ct);
         Assert.Empty(await LinksAsync());
@@ -169,7 +169,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         await Crawl.LoadEverythingAsync();
 
         Assert.Empty(await LinksAsync());
-        ImportReportRow entry = Assert.Single((await Crawl.ReportAsync()).Entries);
+        ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.DependencyEndMissing, "Approve it"), (entry.Kind, entry.WaitsOn));
     }
 
@@ -190,7 +190,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         List<(string Blocking, string Blocked, DependencyType Type)> links = await LinksAsync();
         Assert.Equal(Dependency.MAX_PER_TASK, links.Count(link => link.Blocked == "2103"));
         Assert.Single(links, link => link.Blocked != "2103");
-        Assert.Equal([ImportReportKind.DependencyCircleDropped, ImportReportKind.DependencyPastLimitDropped], (await Crawl.ReportAsync()).Entries.Select(entry => entry.Kind).Order());
+        Assert.Equal([ImportReportKind.DependencyCircleDropped, ImportReportKind.DependencyPastLimitDropped], (await Crawl.LossesAsync()).Select(entry => entry.Kind).Order());
         await AssertNothingKeptAsync();
     }
 
@@ -226,7 +226,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         List<(string Blocking, string Blocked, DependencyType Type)> links = await LinksAsync();
         Assert.Equal(linkCount, links.Count);
         Assert.Contains(("2401", "2900", DependencyType.StartToStart), links);
-        Assert.Equal([ImportReportKind.DependencyEndMissing, ImportReportKind.DependencyEndMissing], (await Crawl.ReportAsync()).Entries.Select(entry => entry.Kind));
+        Assert.Equal([ImportReportKind.DependencyEndMissing, ImportReportKind.DependencyEndMissing], (await Crawl.LossesAsync()).Select(entry => entry.Kind));
         await AssertNothingKeptAsync();
     }
 
@@ -250,7 +250,7 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         await using HasanaDbContext after = Workspace.Server.OpenDatabase();
         Assert.Equal(DependencyType.StartToStart, (await after.Dependencies.SingleAsync(Ct)).Type);
         Assert.Equal(ImportLoadState.Finished, (await after.ImportLoads.SingleAsync(Ct)).State);
-        ImportReportRow dropped = Assert.Single((await Crawl.ReportAsync()).Entries);
+        ImportReportRow dropped = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.DependencyEndDeleted, "Task 2103", "Task 2102"), (dropped.Kind, dropped.Subject, dropped.WaitsOn));
     }
 
@@ -375,9 +375,6 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
 
         Crawl.Asana.Changed[list] = reply.ToJsonString();
     }
-
-    private async Task IncludeOldSiteAsync(bool isIncluded) =>
-        await Crawl.Import.IncludeProjectAsync(new AsanaProjectChoice { ProjectId = await Crawl.ProjectIdAsync(OLD), IsIncluded = isIncluded }, Ct);
 
     /// <summary>Every dependency, by the Asana ids of its blocking and its blocked task.</summary>
     private async Task<List<(string Blocking, string Blocked, DependencyType Type)>> LinksAsync()

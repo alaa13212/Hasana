@@ -1,5 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Templates;
@@ -12,7 +14,8 @@ namespace Hasana.Domain.TaskTemplates;
 [Index(nameof(ProjectTemplateId))]
 [Index(nameof(CreatedById))]
 [Index(nameof(ChangedById))]
-public sealed class TaskTemplate : TemplateBase, IWorkRecord
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class TaskTemplate : TemplateBase, IWorkRecord, IImported
 {
     public const int MAX_PER_PROJECT = 50;
 
@@ -28,6 +31,10 @@ public sealed class TaskTemplate : TemplateBase, IWorkRecord
     /// <summary>The id of the project template that gives the template to the projects made from it; null for one of a project.</summary>
     public long? ProjectTemplateId { get; set; }
 
+    public long? ImportLoadId { get; set; }
+
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
     /// <summary>The id its tasks name the project it makes tasks in by.</summary>
     [NotMapped]
     public long HomeId => ProjectId ?? ProjectTemplate.NEW_PROJECT_ID;
@@ -39,6 +46,8 @@ public sealed class TaskTemplate : TemplateBase, IWorkRecord
     public Project? Project { get; set; }
 
     public ProjectTemplate? ProjectTemplate { get; set; }
+
+    public ImportLoad? ImportLoad { get; set; }
 
     /// <summary>The task the template makes and its subtasks, each after the one it is under, by <see cref="TaskTemplateTask.Position" />.</summary>
     public List<TaskTemplateTask> Tasks { get; set; } = new();

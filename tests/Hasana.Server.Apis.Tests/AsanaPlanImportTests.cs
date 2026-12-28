@@ -58,7 +58,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         Assert.False(row.IsArchived);
         TaskItem milestone = await db.Tasks.SingleAsync(Ct);
         Assert.Equal((true, new DateOnly(2026, 12, 20), null), (milestone.IsMilestone, milestone.DueDate, milestone.OriginalDueDate));
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Project row = await db.Projects.SingleAsync(Ct);
         Assert.Equal((COMPLETED, null, false), (row.CompletedAt, row.CompletedById, row.IsArchived));
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Theory]
@@ -88,7 +88,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         Project row = await db.Projects.SingleAsync(Ct);
         Assert.Equal(kind, row.Kind);
         Assert.True(row.IsArchived);
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         Assert.True(row.IsArchived);
         List<TaskItem> tasks = await db.Tasks.OrderBy(task => task.AsanaGid).ToListAsync(Ct);
         Assert.Equal([("Alpha", new DateOnly(2025, 2, 10)), ("Write copy", new DateOnly(2025, 2, 11)), ("Beta", null)], tasks.Select(task => (task.Name, task.DueDate)));
-        ImportReportView report = await ReportAsync();
-        Assert.All(report.Entries, entry => Assert.Equal(("1001", "Spring release"), (entry.SourceGid, entry.SourceName)));
+        IReadOnlyList<ImportReportRow> losses = await _crawl.LossesAsync();
+        Assert.All(losses, entry => Assert.Equal(("1001", "Spring release"), (entry.SourceGid, entry.SourceName)));
         Assert.Equal(
             [
                 (ImportReportKind.StartDateDropped, null, new DateOnly(2024, 11, 1)),
@@ -124,7 +124,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
                 (ImportReportKind.MilestoneMadeTask, "Alpha", new DateOnly(2025, 2, 10)),
                 (ImportReportKind.MilestoneMadeTask, "Beta", null),
             ],
-            report.Entries.Select(entry => (entry.Kind, entry.Subject, entry.Date)));
+            losses.Select(entry => (entry.Kind, entry.Subject, entry.Date)));
     }
 
     [Theory]
@@ -143,7 +143,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal(expected, (await db.Projects.SingleAsync(Ct)).Visibility);
         Assert.Equal(expected == ItemVisibility.Private ? [_lead.Id] : [], await db.ProjectMembers.Select(member => member.PersonId).ToListAsync(Ct));
-        Assert.Equal(isListed ? [(ImportReportKind.ProjectPrivacyUnknown, "Spring release")] : [], (await ReportAsync()).Entries.Select(entry => (entry.Kind, entry.SourceName)));
+        Assert.Equal(isListed ? [(ImportReportKind.ProjectPrivacyUnknown, "Spring release")] : [], (await _crawl.LossesAsync()).Select(entry => (entry.Kind, entry.SourceName)));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.Equal([_lead.Id], await db.ProjectMembers.Select(member => member.PersonId).ToListAsync(Ct));
         Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Equal(_lead.Id, await OwnerIdAsync());
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Equal(above.Id, await OwnerIdAsync());
-        Assert.Empty((await ReportAsync()).Entries);
+        Assert.Empty(await _crawl.LossesAsync());
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Null(await OwnerIdAsync());
-        Assert.Equal([(ImportReportKind.OwnerDropped, "Nour Aziz")], (await ReportAsync()).Entries.Select(entry => (entry.Kind, entry.Subject)));
+        Assert.Equal([(ImportReportKind.OwnerDropped, "Nour Aziz")], (await _crawl.LossesAsync()).Select(entry => (entry.Kind, entry.Subject)));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Null(await OwnerIdAsync());
-        Assert.Equal([(ImportReportKind.OwnerDropped, "Nour Aziz", null)], (await ReportAsync()).Entries.Select(entry => (entry.Kind, entry.Subject, entry.Date)));
+        Assert.Equal([(ImportReportKind.OwnerDropped, "Nour Aziz", null)], (await _crawl.LossesAsync()).Select(entry => (entry.Kind, entry.Subject, entry.Date)));
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Null(await OwnerIdAsync());
-        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single((await ReportAsync()).Entries).Kind);
+        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single(await _crawl.LossesAsync()).Kind);
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.False(await db.People.AnyAsync(person => person.Email == "nour@example.com", Ct));
     }
@@ -244,7 +244,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await ImportAsync();
 
         Assert.Null(await OwnerIdAsync());
-        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single((await ReportAsync()).Entries).Kind);
+        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single(await _crawl.LossesAsync()).Kind);
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await loading;
 
         Assert.Null(await OwnerIdAsync());
-        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single((await ReportAsync()).Entries).Kind);
+        Assert.Equal(ImportReportKind.OwnerDropped, Assert.Single(await _crawl.LossesAsync()).Kind);
     }
 
     [Fact]
@@ -344,8 +344,6 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
         await _crawl.LoadEverythingAsync();
         return await ReadProjectAsync();
     }
-
-    private Task<ImportReportView> ReportAsync() => _crawl.Load.GetReportAsync(new ImportReportQuery(), Ct);
 
     private async Task<ProjectDetail> ReadProjectAsync()
     {

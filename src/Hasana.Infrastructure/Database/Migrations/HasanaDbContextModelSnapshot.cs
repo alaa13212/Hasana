@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228055530_RandomiseRelatedLinkIds";
+    public override string LastMigrationId => "20261228062841_ImportTaskTemplates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2742,6 +2742,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(300)")
                     .HasColumnName("name");
 
+                b.Property<string>("TemplateGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("template_gid");
+
                 b.HasKey("Id")
                     .HasName("pk_asana_projects");
 
@@ -2984,6 +2989,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("load_id");
 
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.PrimitiveCollection<string[]>("RoleNames")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("role_names");
+
                 b.Property<string>("SourceGid")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -3005,6 +3019,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(40)
                     .HasColumnType("character varying(40)")
                     .HasColumnName("subject_gid");
+
+                b.Property<string>("TeamName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("team_name");
+
+                b.Property<string>("Template")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("template");
 
                 b.Property<string>("WaitsOn")
                     .HasMaxLength(500)
@@ -3080,6 +3104,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("LoadId")
                     .HasDatabaseName("ix_import_report_entries_load_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_import_report_entries_project_id");
 
                 b.ToTable("import_report_entries");
             });
@@ -7690,6 +7717,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("AsanaGid")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("asana_gid");
+
                 b.Property<DateTimeOffset?>("ChangedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("changed_at");
@@ -7713,6 +7745,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
+
+                b.Property<long?>("ImportLoadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("import_load_id");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -7749,6 +7785,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProjectTemplateId")
                     .HasDatabaseName("ix_task_templates_project_template_id");
+
+                b.HasIndex("ImportLoadId", "AsanaGid")
+                    .HasDatabaseName("ix_task_templates_import_load_id_asana_gid");
 
                 b.ToTable("task_templates", t =>
                     {
@@ -11222,7 +11261,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_import_report_entries_import_loads_load_id");
 
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_import_report_entries_projects_project_id");
+
                 b.Navigation("Load");
+
+                b.Navigation("Project");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportedDependency", b =>
@@ -12905,6 +12952,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DeletedById")
                     .HasConstraintName("fk_task_templates_people_deleted_by_id");
 
+                b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
+                    .WithMany()
+                    .HasForeignKey("ImportLoadId")
+                    .HasConstraintName("fk_task_templates_import_loads_import_load_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -12922,6 +12974,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CreatedBy");
 
                 b.Navigation("DeletedBy");
+
+                b.Navigation("ImportLoad");
 
                 b.Navigation("Project");
 

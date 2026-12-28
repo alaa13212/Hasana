@@ -118,6 +118,8 @@ internal sealed class FakeAsana : HttpMessageHandler
             asked = $"{asked}/{parent}";
         if (query["supported_goal"] is { } goal)
             asked = $"{asked}/{goal}";
+        if ((query["project"] ?? query["team"]) is { } holder)
+            asked = $"{asked}/of/{holder}";
         if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
         else if (asked == "portfolio_memberships" && query["user"] == "me")

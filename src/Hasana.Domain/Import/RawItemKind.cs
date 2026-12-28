@@ -69,6 +69,18 @@ public enum RawItemKind
     /// <summary>The portfolios the token's owner starred.</summary>
     StarredPortfolios,
 
+    /// <summary>The task templates Asana lists in a project.</summary>
+    TaskTemplates,
+
+    /// <summary>A task template, with its subtasks.</summary>
+    TaskTemplate,
+
+    /// <summary>The record of a link attached to a task template, whose address the template does not give.</summary>
+    TaskTemplateLink,
+
+    /// <summary>The project templates of an Asana team.</summary>
+    ProjectTemplates,
+
     /// <summary>The photo of a user.</summary>
     Photo = 40,
 }

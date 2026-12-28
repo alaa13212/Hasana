@@ -4798,7 +4798,7 @@
     <value>أزل الاستيراد التجريبي</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومحافظ وأهداف ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومحافظ وأهداف ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد وما في مشاريعه من نماذج وقواعد وقوالب مهام. أما الأشخاص الذين أضافهم فيبقون.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
@@ -12998,6 +12998,81 @@
   </data>
   <data name="ImportReportKindGoalTeamMissing" xml:space="preserve">
     <value>بلا فريق في Asana، فأصبح من أهداف المنظمة</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateUnavailable" xml:space="preserve">
+    <value>قالب مهمة لم يُستورد لأن Asana لم تعرضه</value>
+  </data>
+  <data name="ImportReportKindTaskTemplatesUnavailable" xml:space="preserve">
+    <value>لم تُستورد قوالب المهام لأن Asana لم تعرض قائمتها</value>
+  </data>
+  <data name="ImportReportKindTaskTemplatePastLimit" xml:space="preserve">
+    <value>قالب مهمة لم يُستورد لأن المشروع يحتفظ بـ 50 قالبًا</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateAssignsNobody" xml:space="preserve">
+    <value>لا يُسند إلى أحد لأن Asana لا تذكر المكلف</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFollowerDropped" xml:space="preserve">
+    <value>لم يُضف متابعًا لأنه ليس شخصًا نشطًا هنا</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateProjectDropped" xml:space="preserve">
+    <value>لم يُدرج في مشروع لم يُستورد</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFileDropped" xml:space="preserve">
+    <value>ملف لم يُرفق لأن Asana لم تعطه</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateFieldDropped" xml:space="preserve">
+    <value>قيمة حُذفت لأن المشروع لا يحوي الحقل</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateMilestoneDropped" xml:space="preserve">
+    <value>أصبح المعلم مهمة عادية</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateApprovalDropped" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateStartDateDropped" xml:space="preserve">
+    <value>حُذف تاريخ البدء</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDaysShortened" xml:space="preserve">
+    <value>قُصّر تاريخ الاستحقاق لأن القالب يحتفظ بـ 999 يوم عمل</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDependenciesDropped" xml:space="preserve">
+    <value>حُذفت الاعتماديات لأن Asana لا تذكر المهام الفرعية التي تربطها</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateSubtaskDropped" xml:space="preserve">
+    <value>مهمة فرعية لم تُستورد</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDetailsLeftOut" xml:space="preserve">
+    <value>لا تُستورد وسوم قوالب المهام في Asana ولا تعليقاتها</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateLeftOut" xml:space="preserve">
+    <value>قالب مشروع لم يُستورد</value>
+  </data>
+  <data name="ImportReportKindProjectTemplatesUnavailable" xml:space="preserve">
+    <value>لم تعرض Asana قوالب المشاريع لدى الفريق</value>
+  </data>
+  <data name="ImportReportKindProjectTemplateTeamsUnavailable" xml:space="preserve">
+    <value>لم تعرض Asana قائمة فرقها، فقوالب مشاريعها غير مدرجة هنا</value>
+  </data>
+  <data name="ImportReportKindTemplatesNotCrawled" xml:space="preserve">
+    <value>لا قوالب مهام ولا قوالب مشاريع لأن البيانات جُلبت قبل أن تقرأ حسنة القوالب. اجلبها مرة أخرى قبل الاستيراد التالي</value>
+  </data>
+  <data name="ImportReportKindFormsAndRulesLeftOut" xml:space="preserve">
+    <value>لا تُستورد النماذج والقواعد لأن Asana لا تتيح لأي برنامج قراءتها</value>
+  </data>
+  <data name="ImportReportTemplate" xml:space="preserve">
+    <value>قالب المهمة: {0}</value>
+  </data>
+  <data name="ImportReportTemplateTeam" xml:space="preserve">
+    <value>الفريق: {0}</value>
+  </data>
+  <data name="ImportReportTemplateRoles" xml:space="preserve">
+    <value>الأدوار: {0}</value>
+  </data>
+  <data name="ImportReportTemplateProject" xml:space="preserve">
+    <value>أحدث مشروع أُنشئ منه:</value>
+  </data>
+  <data name="ImportReportTemplateNoProject" xml:space="preserve">
+    <value>لم يُنشأ منه أي مشروع مستورد</value>
   </data>
   <data name="StatusUpdateMadeByImport" xml:space="preserve">
     <value>أنشأه الاستيراد</value>

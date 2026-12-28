@@ -1,9 +1,13 @@
+using System.Text.Json.Nodes;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>What building the tasks of one crawled project needs to know: what is brought in, the project made for it, and the ids of what the tasks refer to.</summary>
+/// <summary>What building the tasks and Task templates of one crawled project needs to know: what is brought in, the project made for it, and the ids of what they refer to.</summary>
 internal sealed class BuildScope
 {
     private readonly Dictionary<long, int> _homePositions = new();
@@ -51,7 +55,37 @@ internal sealed class BuildScope
     public HashSet<string> ReportedMilestones { get; } = new();
 
     /// <summary>The <paramref name="writing" /> of <paramref name="node" /> as Markdown, with the people it mentions and the attachments of the node built so far.</summary>
-    public string MarkdownOf(TaskNode node, AsanaWriting writing) => AsanaAttachmentLinks.ToHasana(AsanaText.ToMarkdown(writing, Mentioned), node.ArrivedAttachments);
+    public string MarkdownOf(TaskNode node, AsanaWriting writing) => MarkdownOf(writing, node.ArrivedAttachments);
+
+    /// <summary><paramref name="writing" /> as Markdown, with the people it mentions and the attachments among <paramref name="arrived" />, by Asana id.</summary>
+    public string MarkdownOf(AsanaWriting writing, IReadOnlyDictionary<string, Attachment> arrived) => AsanaAttachmentLinks.ToHasana(AsanaText.ToMarkdown(writing, Mentioned), arrived);
+
+    /// <summary>The attachment, on nothing yet, that <paramref name="listed" />, an attachment in Asana, becomes; null when its file was not copied or it links to no web address.</summary>
+    public Attachment? AttachmentOf(JsonObject listed)
+    {
+        string? gid = listed.GidOf();
+        Attachment attachment = new() { Name = AttachmentName.Clean(listed["name"].AsText() ?? gid ?? string.Empty), AddedById = StarterId, AddedAt = listed["created_at"].AsMoment() ?? Now };
+        if (AsanaKinds.IsKeptByAsana(listed))
+        {
+            if (gid is null || !Files.TryGetValue(gid, out StoredFile file))
+                return null;
+
+            attachment.StorageKey = file.Key;
+            attachment.Size = file.Size;
+            attachment.Scan = file.Scan;
+        }
+        else
+        {
+            string? address = (listed["view_url"].AsText() ?? listed["permanent_url"].AsText() ?? listed["download_url"].AsText())?.Trim();
+            if (address is null || address.Length > Attachment.MAX_URL_LENGTH || !address.IsWebAddress())
+                return null;
+
+            attachment.Url = address;
+        }
+
+        attachment.Id = AttachmentIds.Dequeue();
+        return attachment;
+    }
 
     /// <summary>Places the subtask <paramref name="gid" /> under the made task <paramref name="parentGid" />, both Asana ids; false when the project has it under another task.</summary>
     public bool TryPlaceUnder(string gid, string parentGid) => _parentGids.TryAdd(gid, parentGid) || _parentGids[gid] == parentGid;

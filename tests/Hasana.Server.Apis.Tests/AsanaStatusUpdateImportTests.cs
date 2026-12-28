@@ -149,7 +149,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Assert.Equal(
             [("on_track", StatusUpdateValue.OnTrack), ("at_risk", StatusUpdateValue.AtRisk), ("off_track", StatusUpdateValue.OffTrack), ("on_hold", StatusUpdateValue.OnHold), ("complete", StatusUpdateValue.Complete), ("dropped", StatusUpdateValue.Dropped)],
             (await db.StatusUpdates.Where(update => update.ProjectId == project).OrderBy(update => update.PostedAt).ToListAsync(Ct)).Select(update => (update.Title, update.Value)));
-        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateDropped, "Spring release", "achieved", new DateOnly(2025, 3, 7))], await ReportAsync());
+        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateDropped, "Spring release", "achieved", new DateOnly(2025, 3, 7))], await LossesAsync());
         Assert.Null((await db.Projects.SingleAsync(Ct)).CompletedAt);
     }
 
@@ -169,7 +169,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Assert.All(list.Earlier, update => Assert.Null(update.Author));
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Assert.False(await db.People.AnyAsync(person => person.Name == "Omar Said", Ct));
-        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateAuthorDropped, "Spring release", "Omar Said", null)], await ReportAsync());
+        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateAuthorDropped, "Spring release", "Omar Said", null)], await LossesAsync());
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         List<StatusUpdate> updates = await db.StatusUpdates.OrderBy(update => update.PostedAt).ToListAsync(Ct);
         Assert.Equal((200, 100_000), (updates[0].Title.Length, updates[0].CurrentProgress.Length));
         Assert.Equal("2 Mar 2025", updates[1].Title);
-        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateShortened, "Spring release", title, new DateOnly(2025, 3, 1))], await ReportAsync());
+        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateShortened, "Spring release", title, new DateOnly(2025, 3, 1))], await LossesAsync());
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         long project = await ImportAsync();
 
         Assert.Equal(StatusCadence.Off, (await Updates.GetCadenceAsync(project, Ct)).Cadence);
-        Assert.Empty(await ReportAsync());
+        Assert.Empty(await LossesAsync());
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             Assert.Equal(["Week 11", "Week 12"], await db.StatusUpdates.OrderBy(update => update.PostedAt).Select(update => update.Title).ToListAsync(Ct));
 
-        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateAuthorDropped, "Spring release", "Omar Said", null)], await ReportAsync());
+        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null), (ImportReportKind.StatusUpdateAuthorDropped, "Spring release", "Omar Said", null)], await LossesAsync());
         long latest = (await Updates.GetStatusUpdatesAsync(await ProjectIdAsync(), Ct)).Latest!.Summary.Id;
         await _workspace.Server.Api<IStatusUpdateCommentService>(_lead.Browser).AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = latest, Body = "Noted" }, Ct);
 
@@ -388,7 +388,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await _crawl.CrawlAsync();
         await _crawl.LoadEverythingAsync();
 
-        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null)], await ReportAsync());
+        Assert.Equal([(ImportReportKind.StatusUpdateCommentsLeftOut, string.Empty, null, null)], await LossesAsync());
     }
 
     private async Task CheckOnAsync(DateOnly day)
@@ -444,6 +444,6 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         return await db.Teams.Where(team => team.Name == "Art").Select(team => team.Id).SingleAsync(Ct);
     }
 
-    private async Task<IEnumerable<(ImportReportKind Kind, string SourceName, string? Subject, DateOnly? Date)>> ReportAsync() =>
-        (await _crawl.Load.GetReportAsync(new ImportReportQuery(), Ct)).Entries.Select(entry => (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
+    private async Task<IEnumerable<(ImportReportKind Kind, string SourceName, string? Subject, DateOnly? Date)>> LossesAsync() =>
+        (await _crawl.LossesAsync()).Select(entry => (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
 }

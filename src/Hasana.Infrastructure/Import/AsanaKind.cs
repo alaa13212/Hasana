@@ -9,7 +9,7 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>Where the item about an Asana id lies in a zip; null for a kind whose path names more than the id.</summary>
     public Func<string, string>? ZipPath { get; init; }
 
-    /// <summary>What a list of this kind shows there is to read next.</summary>
+    /// <summary>What the records of a list of this kind, or its one record, show there is to read next.</summary>
     public Func<IEnumerable<JsonObject>, IEnumerable<FoundItem>> Find { get; init; } = _ => [];
 
     /// <summary>The file that the record Asana answers for an item of this kind names; null when it names none.</summary>

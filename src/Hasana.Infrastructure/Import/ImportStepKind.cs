@@ -6,7 +6,7 @@ internal enum ImportStepKind
     /// <summary>Brings in a crawled project.</summary>
     Project,
 
-    /// <summary>Settles the milestones and makes the dependencies across the projects.</summary>
+    /// <summary>Settles the milestones, makes the dependencies and lists the Task templates across the projects, and reports the project templates.</summary>
     Join,
 
     /// <summary>Brings in a crawled portfolio.</summary>

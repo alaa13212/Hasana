@@ -12,10 +12,10 @@ internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSetting
     /// <summary>How long a copied file waits for the attachment that holds it.</summary>
     private static readonly TimeSpan COPY_LIFETIME = TimeSpan.FromDays(1);
 
-    public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<JsonObject> attachments, StoredRawItems items, CancellationToken cancellationToken)
     {
         Dictionary<string, StoredFile> files = new();
-        foreach (JsonObject attachment in nodes.SelectMany(node => node.Attachments.RecordsOf()))
+        foreach (JsonObject attachment in attachments)
         {
             if (attachment.GidOf() is not { } gid || files.ContainsKey(gid) || await items.FileKeyOfAsync(gid, cancellationToken) is not { } rawKey)
                 continue;

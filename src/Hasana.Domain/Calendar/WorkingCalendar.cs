@@ -137,6 +137,13 @@ public sealed class WorkingCalendar
         return count;
     }
 
+    /// <summary>About how many working days <paramref name="days" /> days in a row hold: at least one, but none for no days.</summary>
+    public int WorkingDaysAmong(int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(days);
+        return days == 0 ? 0 : Math.Max(1, (int)Math.Round((decimal)days * _workWeek.Count / DAYS_IN_WEEK, MidpointRounding.AwayFromZero));
+    }
+
     /// <summary>The exact time from <paramref name="start" /> to <paramref name="end" /> without the days outside the work week.</summary>
     public TimeSpan TimeOnWorkingDays(DateTimeOffset start, DateTimeOffset end)
     {
