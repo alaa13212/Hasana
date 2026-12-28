@@ -24,7 +24,7 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
     /// <summary>The Hasana status of each one Asana gives.</summary>
     public required IReadOnlyDictionary<string, TValue> Values { get; init; }
 
-    /// <summary>The people the authors and likers are.</summary>
+    /// <summary>The people the updates name.</summary>
     public required StatusUpdatePeople People { get; init; }
 
     /// <summary>The update <paramref name="posted" />, one with no title taking its day as one; null, reported dropped, when its status is none of <see cref="Values" />.</summary>
@@ -38,10 +38,10 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
             return null;
         }
 
-        AsanaStatusText text = AsanaStatusText.Of(posted.Record["text"].AsText(), posted.Record["html_text"].AsText());
+        AsanaStatusText text = AsanaStatusText.Of(posted.Writing, People.Listed);
         (string shortTitle, bool isTitleCut) = title.Cut(DisplayName.MAX_LENGTH);
-        (string currentProgress, bool isCurrentProgressCut) = text.CurrentProgress.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
-        (string nextSteps, bool isNextStepsCut) = text.NextSteps.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
+        (string currentProgress, bool isCurrentProgressCut) = text.CurrentProgress.CutMarkdown(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
+        (string nextSteps, bool isNextStepsCut) = text.NextSteps.CutMarkdown(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
         if (isTitleCut || isCurrentProgressCut || isNextStepsCut)
             report.Add(new ReportedLoss(ImportReportKind.StatusUpdateShortened, title, day));
 
@@ -66,7 +66,7 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
         if (posted.Author is not { } author)
             return null;
 
-        if (People.Authors.TryGetValue(author.Gid, out long id))
+        if (People.Listed.TryGetValue(author.Gid, out long id))
             return id;
 
         if (!string.IsNullOrWhiteSpace(author.Name) && _formerAuthors.Add(author.Gid))

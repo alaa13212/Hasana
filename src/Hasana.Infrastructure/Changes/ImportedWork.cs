@@ -43,19 +43,23 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
         db.ChangeTracker.Clear();
     });
 
-    public Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    public Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken) => ChangeAsync(tasks.LoadId, async () =>
     {
-        triggers.StartNone();
-        db.ChangeTracker.Clear();
-        long[] taskIds = tasks.TaskIds;
-        if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == tasks.LoadId, cancellationToken))
-            throw new ImportEndedException();
-
-        await HoldTasksAsync(taskIds, cancellationToken);
+        await HoldTasksAsync(tasks.TaskIds, cancellationToken);
         await decide();
-        await db.SaveChangesAsync(cancellationToken);
-        db.ChangeTracker.Clear();
-    });
+    }, cancellationToken);
+
+    public Task ChangeProjectsAsync(ImportedProjects projects, Func<Task> decide, CancellationToken cancellationToken) => ChangeAsync(projects.LoadId, async () =>
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = ANY({projects.ProjectIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        await decide();
+    }, cancellationToken);
+
+    public Task ChangeGoalsAsync(ImportedGoals goals, Func<Task> decide, CancellationToken cancellationToken) => ChangeAsync(goals.LoadId, async () =>
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = ANY({goals.GoalIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        await decide();
+    }, cancellationToken);
 
     public Task HoldTasksAsync(long[] taskIds, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
@@ -92,6 +96,19 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
                 await db.Tags.Where(tag => tag.ImportLoadId == loadId).ExecuteDeleteAsync(cancellationToken);
         });
     }
+
+    /// <summary>Runs <paramref name="change" /> and saves, while the load with the id <paramref name="loadId" /> runs.</summary>
+    private Task ChangeAsync(long loadId, Func<Task> change, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    {
+        triggers.StartNone();
+        db.ChangeTracker.Clear();
+        if (!await db.ImportLoads.Running().AnyAsync(load => load.Id == loadId, cancellationToken))
+            throw new ImportEndedException();
+
+        await change();
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+    });
 
     private async Task QueueReleasesAsync(IQueryable<Attachment> files, CancellationToken cancellationToken)
     {

@@ -9,6 +9,9 @@ internal sealed record PostedStatusUpdate(JsonObject Record, DateTimeOffset At, 
     /// <summary>The Asana users who liked it.</summary>
     public IReadOnlyList<AsanaPerson> Likers { get; } = Record["likes"].RecordsOf().Select(like => AsanaPerson.Of(like["user"])).OfType<AsanaPerson>().ToList();
 
+    /// <summary>What it says.</summary>
+    public AsanaWriting Writing => AsanaWriting.TextOf(Record);
+
     /// <summary>The status updates among <paramref name="records" />, oldest first, one with no time counting as posted at <paramref name="untimed" />.</summary>
     public static IReadOnlyList<PostedStatusUpdate> ListOf(IEnumerable<JsonObject> records, DateTimeOffset untimed) => records
         .Select(record => new PostedStatusUpdate(record, record["created_at"].AsMoment() ?? untimed, AsanaPerson.Of(record["author"]) ?? AsanaPerson.Of(record["created_by"])))

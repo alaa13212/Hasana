@@ -20,7 +20,7 @@ public sealed class WorkingCalendar
     public DateOnly Today => DayOf(_clock.GetUtcNow());
 
     /// <summary>The time of day it is now in the organisation's time zone.</summary>
-    public TimeOnly TimeOfDay => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _timeZone).DateTime);
+    public TimeOnly TimeOfDay => TimeOnly.FromDateTime(LocalTimeOf(_clock.GetUtcNow()));
 
     /// <summary>The IANA name of the organisation's time zone.</summary>
     public string TimeZoneId => _timeZone.Id;
@@ -42,7 +42,10 @@ public sealed class WorkingCalendar
     public bool IsWorkingDay(DateOnly day) => _workWeek.Contains(day.DayOfWeek);
 
     /// <summary>The date <paramref name="moment" /> falls on in the organisation's time zone.</summary>
-    public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, _timeZone).DateTime);
+    public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(LocalTimeOf(moment));
+
+    /// <summary>The date and time of day of <paramref name="moment" /> in the organisation's time zone.</summary>
+    public DateTime LocalTimeOf(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, _timeZone).DateTime;
 
     /// <summary>The moment <paramref name="day" /> begins in the organisation's time zone, in UTC, no earlier than the calendar's first moment.</summary>
     public DateTimeOffset StartOf(DateOnly day)

@@ -11,7 +11,7 @@ internal interface IImportStatusUpdates
     /// </summary>
     Task AddAsync(ProjectFacts facts, ProjectStructure structure, CancellationToken cancellationToken);
 
-    /// <summary>The people the authors and likers of <paramref name="posted" /> are, made where they are missing; an author Asana no longer lists is left out.</summary>
+    /// <summary>The people the authors and likers of <paramref name="posted" /> and those mentioned in them are, made where they are missing; an author or person mentioned whom Asana no longer lists is left out.</summary>
     Task<StatusUpdatePeople> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken);
 
     /// <summary>

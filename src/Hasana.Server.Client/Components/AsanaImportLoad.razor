@@ -61,6 +61,7 @@
                 <p id="import-links-failed" class="text-sm">@Localizer["AsanaImportLinksFailed"]</p>
                 @if (load.UnmadeLinks.Shown.Count > 0)
                 {
+                    <p id="import-unmade-lead" class="text-sm">@Localizer["AsanaImportUnmadeLinksLead"]</p>
                     <ItemList TItem="UnmadeImportLink" Id="import-unmade-links" Label="@Localizer["AsanaImportUnmadeLinks"]" Items="load.UnmadeLinks.Shown" EmptyText="@string.Empty" IsPlain="true">
                         <ItemTemplate Context="link">
                             <span class="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
@@ -70,10 +71,10 @@
                             </span>
                         </ItemTemplate>
                     </ItemList>
-                }
-                @if (load.UnmadeLinks.HasMore)
-                {
-                    <p id="import-unmade-more" class="text-muted text-sm">@Localizer["AsanaImportUnmadeMore", UnmadeImportLinks.MAX_SHOWN]</p>
+                    @if (load.UnmadeLinks.HasMore)
+                    {
+                        <p id="import-unmade-more" class="text-muted text-sm">@Localizer["AsanaImportUnmadeMore", UnmadeImportLinks.MAX_SHOWN]</p>
+                    }
                 }
             }
         </div>
