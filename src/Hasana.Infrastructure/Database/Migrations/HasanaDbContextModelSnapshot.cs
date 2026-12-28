@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228005454_LimitUnsentUploads";
+    public override string LastMigrationId => "20261228022258_RandomiseRelatedLinkIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8750,12 +8750,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("related_id");
 
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
+                b.Property<long>("Id")
                     .HasColumnType("bigint")
                     .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.HasKey("TaskId", "RelatedId")
                     .HasName("pk_related_tasks");

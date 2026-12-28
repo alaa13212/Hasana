@@ -138,7 +138,8 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         long crowded = ids["2004"];
         long last = pages[^1];
         await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {crowded} FOR NO KEY UPDATE", Ct);
-        await rival.Database.ExecuteSqlAsync($"INSERT INTO related_tasks (task_id, related_id) VALUES ({crowded}, {last}), ({last}, {crowded})", Ct);
+        rival.RelatedTasks.AddRange(new RelatedTask { TaskId = crowded, RelatedId = last }, new RelatedTask { TaskId = last, RelatedId = crowded });
+        await rival.SaveChangesAsync(Ct);
 
         Task linking = _crawl.RunSliceAsync(load);
         await Task.WhenAny(linking, _workspace.WaitForBlockedAsync(1));
@@ -375,9 +376,9 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     private async Task RelateAsync(long taskId, long[] otherIds)
     {
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO related_tasks (task_id, related_id)
-            SELECT {taskId}, other FROM unnest({otherIds}) AS other UNION ALL SELECT other, {taskId} FROM unnest({otherIds}) AS other
-            """, Ct);
+        foreach (long otherId in otherIds)
+            db.RelatedTasks.AddRange(new RelatedTask { TaskId = taskId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = taskId });
+
+        await db.SaveChangesAsync(Ct);
     }
 }

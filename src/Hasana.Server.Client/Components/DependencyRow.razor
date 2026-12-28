@@ -15,7 +15,7 @@
     }
     else
     {
-        <span class="dependency-name text-muted" id="@($"{IdPrefix}-private")">@Localizer["PrivateTask"]</span>
+        <span class="dependency-name text-muted">@Localizer["PrivateTask"]</span>
     }
     <DependencyTypePicker Id="@($"{IdPrefix}-type-{View.TaskId}")" Type="View.Type" CanChange="View.CanChange" OnRetype="OnRetype"/>
     @if (View.CanChange)
