@@ -177,7 +177,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal([SONG.Name], pane.FindAll($"{COMMENT}-uploads li bdi, {COMMENT}-uploads li [dir=auto]").Select(name => name.TextContent));
         Assert.Contains(PLAN.Name, Assert.Single(pane.FindAll($"{COMMENT}-field [role=alert]")).TextContent, StringComparison.Ordinal);
 
-        static AttachmentAdder AdderOf(IRenderedComponent<TaskPane> pane) => pane.FindComponents<AttachmentAdder>().Single(adder => adder.Instance.Id == "comment-attach").Instance;
+        static AttachmentAdder AdderOf(IRenderedComponent<TaskPane> shown) => shown.FindComponents<AttachmentAdder>().Single(found => found.Instance.Id == "comment-attach").Instance;
     }
 
     [Theory]
