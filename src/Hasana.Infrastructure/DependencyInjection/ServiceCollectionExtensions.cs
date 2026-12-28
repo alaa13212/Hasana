@@ -127,6 +127,7 @@ using Hasana.Infrastructure.Shortcuts;
 using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Network;
 using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskCalendars;
@@ -168,6 +169,7 @@ public static class ServiceCollectionExtensions
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
+        services.AddSingleton<IHostResolver, DnsHostResolver>();
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IDeviceCopyService, DeviceCopyService>();
         services.AddScoped<ISelfSavedTexts, SelfSavedTexts>();
@@ -638,7 +640,6 @@ public static class ServiceCollectionExtensions
     private static void AddAgents(IServiceCollection services)
     {
         services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
-        services.AddSingleton<IHostResolver, DnsHostResolver>();
         services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME)
             .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
         services.AddScoped<IClientMetadataReader, ClientMetadataReader>();

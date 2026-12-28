@@ -44,7 +44,7 @@ public sealed class RawItem
     /// <summary>The offset of the page a list read so far goes on at, the earlier pages stored under <see cref="PendingKey" />.</summary>
     public string? NextPage { get; set; }
 
-    /// <summary>Whether Asana did not share the item with <see cref="Round" />.</summary>
+    /// <summary>Whether Asana did not share the item with <see cref="Round" />, or Hasana refused to download it.</summary>
     public bool IsRefused { get; set; }
 
     /// <summary>The latest round that came across the item.</summary>

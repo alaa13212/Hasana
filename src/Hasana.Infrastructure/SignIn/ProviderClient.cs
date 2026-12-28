@@ -93,7 +93,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
     ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read, name another issuer or give no https token endpoint, as a <see cref="ProviderFailingException" />
-    ///     when there is no answer, a gateway says there is none, nothing is at the address, another issuer is named, or the token endpoint is not https.
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, it redirects, another issuer is named, or there is no https token endpoint.
     /// </summary>
     public async Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken)
     {
@@ -270,12 +270,12 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         return PayloadText(token, EMAIL_VERIFIED_CLAIM) is { } text ? string.Equals(text, bool.TrueString, StringComparison.OrdinalIgnoreCase) : null;
     }
 
-    /// <summary>The token endpoint's answer to <paramref name="form" />, which names nobody; throws as for no answer when a gateway says the provider is out of reach.</summary>
+    /// <summary>The token endpoint's answer to <paramref name="form" />, which names nobody; throws as for no answer when a gateway says the provider is out of reach or the endpoint redirects.</summary>
     private async Task<TokenRefusal> AskForRefusalAsync(OpenedProvider provider, Dictionary<string, string> form, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = TokenRequest(provider, form);
         using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
-        if (IsFromGateway(response.StatusCode))
+        if (IsOutOfReach(response.StatusCode))
             response.EnsureSuccessStatusCode();
 
         try
@@ -299,9 +299,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         };
     }
 
-    /// <summary>Whether <paramref name="status" /> is a gateway's word that what is behind it is out of reach.</summary>
-    private static bool IsFromGateway(HttpStatusCode status) =>
-        status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+    /// <summary>Whether <paramref name="status" /> is a gateway's word that what is behind it is out of reach, or a redirect to another address.</summary>
+    private static bool IsOutOfReach(HttpStatusCode status) =>
+        status.IsRedirect() || status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
     /// <summary>Whether <paramref name="exception" />, from reading a configuration, says that no provider answers at its address.</summary>
     private static bool ShowsNoProvider(Exception exception)
@@ -309,7 +309,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
         {
             if (cause.Data[HttpDocumentRetriever.StatusCode] is HttpStatusCode status)
-                return status == HttpStatusCode.NotFound || IsFromGateway(status);
+                return status == HttpStatusCode.NotFound || IsOutOfReach(status);
             if (IsNoAnswer(cause, CancellationToken.None))
                 return true;
         }

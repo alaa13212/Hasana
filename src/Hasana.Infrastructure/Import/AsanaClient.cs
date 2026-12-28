@@ -5,8 +5,8 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hasana.Domain.Extensions;
-using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Network;
 
 namespace Hasana.Infrastructure.Import;
 
@@ -61,7 +61,7 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
             await CheckPublicAsync(asked, cancellationToken);
             HttpResponseMessage response = await TrySendAsync(
                 () => clients.CreateClient(FILE_HTTP_CLIENT_NAME).GetAsync(asked, HttpCompletionOption.ResponseHeadersRead, cancellationToken), cancellationToken);
-            if ((int)response.StatusCode is < 300 or >= 400 || response.Headers.Location is not { } next)
+            if (!response.StatusCode.IsRedirect() || response.Headers.Location is not { } next)
             {
                 ThrowUnlessAnswered(response, "an attached file");
                 return await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -82,11 +82,11 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
 
         try
         {
-            await resolver.ReadPublicAsync(address.DnsSafeHost, cancellationToken);
+            await resolver.ResolvePublicAsync(address.DnsSafeHost, cancellationToken);
         }
         catch (HttpRequestException exception)
         {
-            throw new AsanaException(AsanaFault.Unavailable, "The address of an attached file is not public.", exception);
+            throw new AsanaException(AsanaFault.Unavailable, $"The address of an attached file on {address.Host} is not public.", exception);
         }
         catch (SocketException exception)
         {

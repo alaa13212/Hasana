@@ -613,7 +613,7 @@
     <value>List at least one email domain, such as example.com, separated by commas.</value>
   </data>
   <data name="RefusalProviderUnreachable" xml:space="preserve">
-    <value>Hasana could not read the provider's settings at that issuer address. Check the address and try again.</value>
+    <value>Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
@@ -3820,7 +3820,7 @@
     <value>GitHub did not accept the app's keys.</value>
   </data>
   <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
-    <value>Enter only the GitHub server's address, such as https://github.example.com, with nothing after it.</value>
+    <value>Enter the address the GitHub server itself answers at, such as https://github.example.com, with nothing after it. An address that redirects, such as from http to https, does not work.</value>
   </data>
   <data name="RefusalMissingGitHubAppId" xml:space="preserve">
     <value>Enter the App ID.</value>
@@ -4048,7 +4048,7 @@
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>Items {0} did not share: {1}</value>
+    <value>Items {0} did not share or Hasana refused to download: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>Projects {0} did not share:</value>

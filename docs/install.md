@@ -69,6 +69,8 @@ Every setting is an environment variable on the `hasana` service. The [README](.
 
 Workspace admins can make the server call internal addresses. The sign-in provider and the GitHub server they enter may be on your own network, so Hasana calls whatever address they give, and the token address the provider names. If a workspace admin should not reach a service this way, block it from the container with your firewall.
 
+Files attached in Asana are downloaded straight from their public address, never through an outbound proxy such as one set in `HTTPS_PROXY`. An install that reaches the internet only through such a proxy cannot crawl them, and the crawl fails at the first one. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, itself while you [move from Asana](moving-from-asana.md).
+
 Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email. A person who thinks someone else is in their account resets their password: it signs their other browsers out within 30 minutes, and disconnects their agents and stops push messages in those browsers at once. Adding or removing an authenticator code does the same.
 
 ## Push messages
@@ -160,7 +162,7 @@ The link signs in the workspace admin with that email (the first workspace admin
 
 After 10 wrong passwords in a row for one email, Hasana refuses every password for that email, the right one too, until a minute after the last wrong password it checked; tries it refuses do not make the wait longer. If someone keeps guessing at a workspace admin's email so that the admin never gets their turn, the admin can sign in with this link, or reset the password by email when email is set up.
 
-When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, gives a token address that is not https, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
+When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, answers there or at its token address with a redirect, gives no token address or one that is not https, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
 
 ## Bigger installs
 

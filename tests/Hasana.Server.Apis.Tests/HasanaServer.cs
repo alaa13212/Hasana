@@ -11,6 +11,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Network;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;

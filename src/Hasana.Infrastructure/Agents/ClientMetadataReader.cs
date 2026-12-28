@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Network;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Agents;
@@ -34,7 +35,7 @@ internal sealed class ClientMetadataReader(IHttpClientFactory httpClients, IHost
         timeout.CancelAfter(TIMEOUT);
         try
         {
-            await resolver.ReadPublicAsync(document.DnsSafeHost, timeout.Token);
+            await resolver.ResolvePublicAsync(document.DnsSafeHost, timeout.Token);
             byte[] body = await DownloadAsync(document, timeout.Token);
             return Parse(address, body);
         }

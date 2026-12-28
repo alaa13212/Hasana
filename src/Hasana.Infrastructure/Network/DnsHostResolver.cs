@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace Hasana.Infrastructure.Agents;
+namespace Hasana.Infrastructure.Network;
 
 /// <summary><see cref="IHostResolver" /> over the system's DNS.</summary>
 internal sealed class DnsHostResolver : IHostResolver

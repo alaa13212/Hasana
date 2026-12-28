@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Sockets;
-using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Network;
 
 namespace Hasana.Infrastructure.Extensions;
 
 /// <summary>Helpers for reaching only hosts on the public internet.</summary>
 internal static class HostResolverExtensions
 {
-    /// <summary>The addresses of <paramref name="host" />, all of them public; throws <see cref="HttpRequestException" /> when any is not.</summary>
-    public static async Task<IPAddress[]> ReadPublicAsync(this IHostResolver resolver, string host, CancellationToken cancellationToken)
+    /// <summary>Looks up the addresses of <paramref name="host" />; throws <see cref="HttpRequestException" /> unless every one is public.</summary>
+    public static async Task<IPAddress[]> ResolvePublicAsync(this IHostResolver resolver, string host, CancellationToken cancellationToken)
     {
         IReadOnlyList<IPAddress> addresses = await resolver.ResolveAsync(host, cancellationToken);
         if (addresses.Count == 0 || !addresses.All(address => address.IsPublic()))
@@ -25,7 +25,7 @@ internal static class HostResolverExtensions
         UseCookies = false,
         ConnectCallback = async (context, cancellationToken) =>
         {
-            IPAddress[] addresses = await resolver.ReadPublicAsync(context.DnsEndPoint.Host, cancellationToken);
+            IPAddress[] addresses = await resolver.ResolvePublicAsync(context.DnsEndPoint.Host, cancellationToken);
             Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             try
             {

@@ -9,7 +9,7 @@ internal interface IProviderClient
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
     ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read, name another issuer or give no https token endpoint, as a <see cref="ProviderFailingException" />
-    ///     when there is no answer, a gateway says there is none, nothing is at the address, another issuer is named, or the token endpoint is not https.
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, it redirects, another issuer is named, or there is no https token endpoint.
     /// </summary>
     Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken);
 

@@ -83,6 +83,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     [InlineData(Failure.Down)]
     [InlineData(Failure.TokensDown)]
     [InlineData(Failure.TokensUnreachable)]
+    [InlineData(Failure.TokensMoved)]
     [InlineData(Failure.ClientRefused)]
     [InlineData(Failure.ClientUnknown)]
     [InlineData(Failure.ClientRefusedAfterCode)]
@@ -92,8 +93,10 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     [InlineData(Failure.ConfigurationUnreachable)]
     [InlineData(Failure.ConfigurationTimedOut)]
     [InlineData(Failure.ConfigurationNotFound)]
+    [InlineData(Failure.ConfigurationMoved)]
     [InlineData(Failure.ConfigurationOfAnotherIssuer)]
     [InlineData(Failure.ConfigurationWithoutHttps)]
+    [InlineData(Failure.ConfigurationWithoutTokens)]
     public async Task An_admin_signs_in_with_a_password_while_the_provider_fails(Failure failure)
     {
         Fail(failure);
@@ -437,14 +440,20 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         });
     }
 
+    private static HttpResponseMessage MovedTo(string address) => new(HttpStatusCode.MovedPermanently) { Headers = { Location = new Uri(address) } };
+
     private void Fail(Failure failure)
     {
         FakeSignInProvider provider = _server.Provider;
         provider.IsDown = failure == Failure.Down;
         provider.IsClientRefused = failure is Failure.ClientRefused or Failure.ClientRefusedAfterCode;
         provider.IsCodeReadFirst = failure == Failure.ClientRefusedAfterCode;
-        if (failure == Failure.ConfigurationWithoutHttps)
-            provider.TokenEndpoint = "http://login.alnoor.example/token";
+        provider.TokenEndpoint = failure switch
+        {
+            Failure.ConfigurationWithoutHttps => "http://login.alnoor.example/token",
+            Failure.ConfigurationWithoutTokens => null,
+            _ => provider.TokenEndpoint,
+        };
 
         provider.AnswerConfiguration = failure switch
         {
@@ -452,6 +461,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
             Failure.ConfigurationUnreachable => () => throw new HttpRequestException("Connection refused."),
             Failure.ConfigurationTimedOut => () => throw new TaskCanceledException("Too slow."),
             Failure.ConfigurationNotFound => () => new HttpResponseMessage(HttpStatusCode.NotFound),
+            Failure.ConfigurationMoved => () => MovedTo("https://login.elsewhere.example/.well-known/openid-configuration"),
             Failure.ConfigurationOfAnotherIssuer => () => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { issuer = "https://login.elsewhere.example" }) },
             _ => null,
         };
@@ -459,6 +469,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         {
             Failure.TokensDown => _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
             Failure.TokensUnreachable => _ => throw new HttpRequestException("Connection refused."),
+            Failure.TokensMoved => _ => MovedTo("https://login.elsewhere.example/token"),
             Failure.ClientUnknown => _ => FakeSignInProvider.Refusal(HttpStatusCode.BadRequest, "unauthorized_client"),
             Failure.EntraAppUnknown => grant => grant == "client_credentials" ? FakeSignInProvider.EntraRefusal(700016) : null,
             Failure.EntraAppDisabled => grant => grant == "client_credentials" ? FakeSignInProvider.EntraRefusal(7000112) : null,
@@ -472,6 +483,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         Down,
         TokensDown,
         TokensUnreachable,
+        TokensMoved,
         ClientRefused,
         ClientUnknown,
         ClientRefusedAfterCode,
@@ -481,8 +493,10 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         ConfigurationUnreachable,
         ConfigurationTimedOut,
         ConfigurationNotFound,
+        ConfigurationMoved,
         ConfigurationOfAnotherIssuer,
         ConfigurationWithoutHttps,
+        ConfigurationWithoutTokens,
     }
 
     /// <summary>What happens to an admin's right to sign in with a password while Hasana waits for the provider.</summary>

@@ -93,7 +93,7 @@ public enum Refusal
     /// <summary>The allowed email domains are empty, or one is not a domain such as alnoor.example.</summary>
     InvalidAllowedDomains,
 
-    /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address.</summary>
+    /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address, or it gives no https token address.</summary>
     ProviderUnreachable,
 
     /// <summary>Whoever runs the install has not set the key that encrypts organisation secrets.</summary>

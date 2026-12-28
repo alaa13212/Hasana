@@ -12,7 +12,7 @@ public interface ISignInProviderService
 
     /// <summary>
     ///     Connects the sign-in provider in <paramref name="form" />, replacing the one before; refuses with <see cref="Refusal.ProviderUnreachable" />
-    ///     when its configuration cannot be read and with <see cref="Refusal.NoAdminCouldSignIn" /> when no workspace admin could sign in.
+    ///     when its configuration cannot be read or gives no https token address, and with <see cref="Refusal.NoAdminCouldSignIn" /> when no workspace admin could sign in.
     ///     A session or agent connection from the provider whose person's email domain is no longer allowed ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken);
