@@ -37,7 +37,7 @@ internal static class DbContextExtensions
     /// <summary>The class of the two-key advisory locks that keep two sendings of Outside requests from one connection apart.</summary>
     private const int VISITOR_CONNECTION_LOCK_CLASS = 0x48_41_53_56;
 
-    /// <summary>The class of the two-key advisory locks that keep two requests for a password reset link to one email apart.</summary>
+    /// <summary>The class of the two-key advisory locks that keep two changes to the requests for a password reset link to one email apart.</summary>
     private const int RESET_REQUEST_LOCK_CLASS = 0x48_41_53_52;
 
     /// <summary>What names the open change; null outside a transaction.</summary>
@@ -163,6 +163,10 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>Holds the projects the people with <paramref name="personIds" /> own until the open transaction ends. Hold them before the people.</summary>
+    public static Task HoldProjectsOwnedByAsync(this DbContext db, long[] personIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE owner_id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>
     ///     Holds the rows of the person linked to <paramref name="subject" /> at the sign-in provider and of the one with the normalised
     ///     <paramref name="email" /> until the open transaction ends, as <see cref="HoldPeopleAsync" /> does.
@@ -230,7 +234,7 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
 
-    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else queues a password reset link to the normalised <paramref name="email" />.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the requests for a password reset link to the normalised <paramref name="email" />.</summary>
     public static Task ChangeHoldingResetRequestsAsync(this DbContext db, string email, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({RESET_REQUEST_LOCK_CLASS}, hashtext({email}))", change);
 

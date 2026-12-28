@@ -12,6 +12,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

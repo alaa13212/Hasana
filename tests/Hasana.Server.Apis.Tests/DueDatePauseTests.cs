@@ -12,6 +12,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Reviews;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 

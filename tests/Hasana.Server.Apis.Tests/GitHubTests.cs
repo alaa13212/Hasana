@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -21,6 +22,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Server.Apis.Extensions;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
@@ -279,7 +281,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         HttpResponseMessage answer = await PostAsync(new Delivery("pull_request_review.submitted", pull, "another secret"));
 
-        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, answer.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
         Assert.Equal(queries, GitHub.Queries);
         Assert.Equal(ReviewOutcome.Pending, (await OnlyAsync()).Outcome);
     }
@@ -733,8 +735,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         reply["latestOpinionatedReviews"] = null;
         garbled.Recorded = reply;
         other.Title = "Draw the footer";
-        await using (HasanaDbContext db = _workspace.OpenDatabase())
-            await db.PullRequests.ExecuteUpdateAsync(update => update.SetProperty(pull => pull.ReadAt, pull => pull.ReadAt.AddMinutes(-30)), Ct);
+        await AgeReadsAsync();
 
         PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
         await CheckAsync();
@@ -756,6 +757,73 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(PullRequestState.Merged, await after.PullRequests.Where(pull => pull.Number == 7).Select(pull => pull.State).SingleAsync(Ct));
 
         Task CheckAsync() => _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Pull_requests_GitHub_did_not_answer_about_while_it_was_down_are_asked_for_again_at_the_next_check()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+        await AgeReadsAsync();
+        PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
+        GitHub.IsDown = true;
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+        Assert.Equal(WorkStatus.InReview, await OnlyRowStatusAsync());
+
+        GitHub.IsDown = false;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+
+        Assert.Equal(WorkStatus.Approved, await OnlyRowStatusAsync());
+    }
+
+    [Fact]
+    public async Task Pull_requests_GitHub_left_unanswered_while_it_answered_others_are_asked_for_again_at_the_next_check()
+    {
+        await ConnectAsync();
+        FakePullRequest answered = GitHub.Pull(7);
+        FakePullRequest left = GitHub.Pull(8, "Shop");
+        await RequestAsync(Linked(answered), Linked(left));
+        (answered.Title, left.Title) = ("Draw the footer", "Draw the basket");
+        await AgeReadsAsync();
+        PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
+        GitHub.Barred["alnoor/shop"] = HttpStatusCode.BadGateway;
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+        Assert.Equal(["Draw the footer", "Draw the new hero"], await TitlesAsync());
+
+        GitHub.Barred.Clear();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+
+        Assert.Equal(["Draw the footer", "Draw the basket"], await TitlesAsync());
+
+        async Task<IEnumerable<string>> TitlesAsync() => (await DetailAsync()).Review!.Deliverables.Select(deliverable => deliverable.PullRequest!.Title);
+    }
+
+    [Theory]
+    [InlineData("OPEN", "Draw the new hero", PullRequestState.Open, ReviewOutcome.Pending)]
+    [InlineData("MERGED", "Draw the hero again", PullRequestState.Merged, ReviewOutcome.Approved)]
+    public async Task A_pull_request_whose_review_decision_failed_stays_as_it_was_unless_its_state_decides_while_the_others_are_read(string state, string title, PullRequestState read, ReviewOutcome outcome)
+    {
+        await ConnectAsync();
+        FakePullRequest failing = GitHub.Pull(7);
+        FakePullRequest other = GitHub.Pull(8);
+        await RequestAsync(Linked(failing), Linked(other));
+        failing.Title = "Draw the hero again";
+        failing.State = state;
+        failing.Decision = "REVIEW_REQUIRED";
+        failing.IsDecisionFailing = true;
+        failing.Review("octocat", "APPROVED");
+        other.Review("octocat", "APPROVED");
+
+        await AgeReadsAsync();
+        await PollAsync();
+
+        IReadOnlyList<DeliverableView> deliverables = (await DetailAsync()).Review!.Deliverables;
+        Assert.Equal((title, read, outcome), (deliverables[0].PullRequest!.Title, deliverables[0].PullRequest!.State, deliverables[0].Outcome));
+        Assert.Equal(ReviewOutcome.Approved, deliverables[1].Outcome);
     }
 
     [Fact]
@@ -886,6 +954,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Single(await db.InboxItems.Where(item => item.RecipientId == member.Id && item.Kind == expected.Kind && item.TaskId == expected.TaskId && item.ActorKind == ActorKind.GitHub).ToListAsync(Ct));
+    }
+
+    /// <summary>Makes every read of a pull request half an hour older.</summary>
+    private async Task AgeReadsAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.PullRequests.ExecuteUpdateAsync(update => update.SetProperty(pull => pull.ReadAt, pull => pull.ReadAt.AddMinutes(-30)), Ct);
     }
 
     private Task PollAsync() => _workspace.Server.RunCheckAsync<PullRequestPollWorker>();

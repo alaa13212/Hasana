@@ -11,6 +11,9 @@ public sealed class JobRunner<TJob>(IJobHandler<TJob> handler) : IJobRunner wher
     /// <summary>The stored payload of <paramref name="job" />.</summary>
     public static string Serialize(TJob job) => JsonSerializer.Serialize(job);
 
+    /// <summary>The job stored as <paramref name="payload" />.</summary>
+    public static TJob Deserialize(string payload) => JsonSerializer.Deserialize<TJob>(payload)!;
+
     public Task RunAsync(string payload, CancellationToken cancellationToken) =>
-        handler.HandleAsync(JsonSerializer.Deserialize<TJob>(payload)!, cancellationToken);
+        handler.HandleAsync(Deserialize(payload), cancellationToken);
 }

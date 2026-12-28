@@ -14,7 +14,7 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
     private const int BASE64_CHARACTERS_PER_GROUP = 4;
     private const int BYTES_PER_GROUP = 3;
 
-    public async Task<IReadOnlyList<DecodedFile>> DecodeAsync(IReadOnlyList<AgentFile> files, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<FileIntake>> DecodeAsync(IReadOnlyList<AgentFile> files, CancellationToken cancellationToken)
     {
         if (files.Count == 0)
             return [];
@@ -26,7 +26,7 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
         if (files.Any(file => file.ContentBase64.Length / BASE64_CHARACTERS_PER_GROUP * BYTES_PER_GROUP > limit + BYTES_PER_GROUP))
             throw new RefusedException(Refusal.AttachmentTooLarge);
 
-        return files.Select(Decode).ToList();
+        return files.Select(file => Decode(file, limit)).ToList();
     }
 
     public async Task RequireAsync(AttachmentPlace? place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken)
@@ -38,11 +38,9 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
             await adding.RequireAsync(place, cancellationToken);
     }
 
-    public async Task ChangeWithFilesAsync(IReadOnlyList<DecodedFile> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken)
+    public async Task ChangeWithFilesAsync(IReadOnlyList<FileIntake> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken)
     {
-        long limit = await attachments.GetSizeLimitAsync(cancellationToken);
-        List<FileIntake> uploads = files.Select(file => new FileIntake(file.Name, new MemoryStream(file.Content), file.Content.Length, limit)).ToList();
-        await intake.StoreAsync(new UploadBatch(uploads, session.RequirePersonId()) { IsSentAtOnce = true }, async stored =>
+        await intake.StoreAsync(new UploadBatch(files, session.RequirePersonId()) { IsSentAtOnce = true }, async stored =>
         {
             await changes.ChangeTogetherAsync(() => steps(stored), cancellationToken);
             return stored.Count;
@@ -67,11 +65,12 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
     public IReadOnlyList<NewLinkForm> LinkFormsOf(AttachmentPlace place, IReadOnlyList<AgentLink> links) =>
         links.Select(link => new NewLinkForm { Place = place, Url = link.Url, Name = link.Name ?? string.Empty }).ToList();
 
-    private static DecodedFile Decode(AgentFile file)
+    private static FileIntake Decode(AgentFile file, long limit)
     {
         try
         {
-            return new DecodedFile(file.Name, Convert.FromBase64String(file.ContentBase64));
+            byte[] content = Convert.FromBase64String(file.ContentBase64);
+            return new FileIntake(file.Name, new MemoryStream(content), content.Length, limit);
         }
         catch (FormatException)
         {

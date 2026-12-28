@@ -33,9 +33,9 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Select(wait => new Wait(wait.TaskId, wait.Name)).ToListAsync(cancellationToken),
             .. await db.Tasks.Where(TaskWaits.HAS_QUESTION_FOR_REQUESTER).Where(task => taskIds.Contains(task.Id))
                 .Select(task => new Wait(task.Id, task.Requester!.Name)).ToListAsync(cancellationToken),
-            .. await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => taskIds.Contains(link.BlockedTaskId))
-                .OrderBy(link => link.BlockingTaskId)
-                .Select(link => new Wait(link.BlockedTaskId, readable.Any(task => task.Id == link.BlockingTaskId) ? link.BlockingTask.Name : null, link.BlockingTaskId)).ToListAsync(cancellationToken),
+            .. (await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => taskIds.Contains(link.BlockedTaskId))
+                    .Select(link => new Wait(link.BlockedTaskId, readable.Any(task => task.Id == link.BlockingTaskId) ? link.BlockingTask.Name : null, link.BlockingTaskId)).ToListAsync(cancellationToken))
+                .OrderBy(wait => wait.Name is null).ThenBy(wait => wait.Name, StringComparer.Ordinal).ThenBy(wait => wait.On.TaskId),
         ];
         return waits.DistinctBy(wait => (wait.TaskId, wait.On)).ToLookup(wait => wait.TaskId, wait => wait.On);
     }

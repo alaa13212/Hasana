@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
@@ -60,7 +59,11 @@ internal sealed class TextPictures(
         HashSet<long> shown = (await ReadTextsAsync(owner, cancellationToken)).SelectMany(text => text.ParseMarkdown(cancellationToken).AttachmentIds()).ToHashSet();
         DateTimeOffset now = clock.GetUtcNow();
         foreach (Attachment picture in await db.Attachments.Where(picture => ids.Contains(picture.Id)).ToListAsync(cancellationToken))
-            picture.LeftTextAt = shown.Contains(picture.Id) ? null : picture.LeftTextAt ?? now;
+        {
+            bool isShown = shown.Contains(picture.Id);
+            picture.LeftTextAt = isShown ? null : picture.LeftTextAt ?? now;
+            picture.HasBeenShown |= isShown;
+        }
     }
 
     public async Task<IReadOnlyList<StoredText>> OwnAsync(TextOwner owner, IReadOnlyList<StoredText> texts, CancellationToken cancellationToken)
@@ -85,6 +88,9 @@ internal sealed class TextPictures(
             made.LeftTextAt = made.AddedAt;
         }
 
+        long[] copiedIds = foreign.Where(picture => readableIds.Contains(picture.Id)).Select(picture => picture.Id).ToArray();
+        IQueryable<Attachment> firstShown = db.Attachments.IgnoreQueryFilters().Where(Attachment.IS_PICTURE_NEVER_SHOWN).Where(picture => copiedIds.Contains(picture.Id));
+        await changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(firstShown, setters => setters.SetProperty(picture => picture.HasBeenShown, true), []), cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long?> replacements = foreign.Where(picture => owned.ContainsKey(picture.StorageKey!)).ToDictionary(picture => picture.Id, picture => (long?)owned[picture.StorageKey!].Id);
         return texts.Select(text => text.WithAttachments(replacements, markdownText, cancellationToken)).ToList();
@@ -109,40 +115,40 @@ internal sealed class TextPictures(
         return read.Select(item => item.Copy.Text.ReplaceAttachments(item.Ids.ToDictionary(id => id, id => made.GetValueOrDefault((item.Copy.To, id))?.Id), cancellationToken)).ToList();
     }
 
-    public async Task<IReadOnlySet<long>> FindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
+    public async Task<ShownPictures> HoldAndFindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
     {
         if (pictureIds.Length == 0)
-            return new HashSet<long>();
+            return ShownPictures.None;
 
+        await HoldAsync(pictureIds, cancellationToken);
         List<string> ids = pictureIds.Select(id => id.ToInvariantString()).ToList();
-        List<string> shown = await db.Database.SqlQuery<string>($"""
-            SELECT DISTINCT found[1] AS "Value"
+        return ShownPictures.From(await db.Database.SqlQuery<FoundInText>($"""
+            SELECT DISTINCT found[1] AS id, is_in_draft
             FROM (
-                SELECT description AS body FROM tasks
-                UNION ALL SELECT body FROM comments
-                UNION ALL SELECT text FROM drafts
-                UNION ALL SELECT next_steps FROM drafts
-                UNION ALL SELECT description FROM private_notes
-                UNION ALL SELECT description FROM goals
-                UNION ALL SELECT current_progress FROM goal_status_updates
-                UNION ALL SELECT next_steps FROM goal_status_updates
-                UNION ALL SELECT description FROM projects
-                UNION ALL SELECT current_progress FROM status_updates
-                UNION ALL SELECT next_steps FROM status_updates
-                UNION ALL SELECT body FROM status_update_comments
-                UNION ALL SELECT why FROM recorded_decisions
-                UNION ALL SELECT context FROM decision_rounds
-                UNION ALL SELECT answer FROM decision_rounds
-                UNION ALL SELECT comment FROM review_verdicts
-                UNION ALL SELECT comment FROM rule_actions
-                UNION ALL SELECT introduction FROM forms
-                UNION ALL SELECT description FROM project_templates
-                UNION ALL SELECT content::text FROM project_template_parts
-                UNION ALL SELECT description FROM task_template_tasks
+                SELECT description AS body, false AS is_in_draft FROM tasks
+                UNION ALL SELECT body, false FROM comments
+                UNION ALL SELECT text, true FROM drafts
+                UNION ALL SELECT next_steps, true FROM drafts
+                UNION ALL SELECT description, false FROM private_notes
+                UNION ALL SELECT description, false FROM goals
+                UNION ALL SELECT current_progress, false FROM goal_status_updates
+                UNION ALL SELECT next_steps, false FROM goal_status_updates
+                UNION ALL SELECT description, false FROM projects
+                UNION ALL SELECT current_progress, false FROM status_updates
+                UNION ALL SELECT next_steps, false FROM status_updates
+                UNION ALL SELECT body, false FROM status_update_comments
+                UNION ALL SELECT why, false FROM recorded_decisions
+                UNION ALL SELECT context, false FROM decision_rounds
+                UNION ALL SELECT answer, false FROM decision_rounds
+                UNION ALL SELECT comment, false FROM review_verdicts
+                UNION ALL SELECT comment, false FROM rule_actions
+                UNION ALL SELECT introduction, false FROM forms
+                UNION ALL SELECT description, false FROM project_templates
+                UNION ALL SELECT content::text, false FROM project_template_parts
+                UNION ALL SELECT description, false FROM task_template_tasks
             ) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
             WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({ids})
-            """).ToListAsync(cancellationToken);
-        return shown.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToHashSet();
+            """).ToListAsync(cancellationToken));
     }
 
     /// <summary>A copy of <paramref name="picture" />, added to <paramref name="owner" /> by the caller now.</summary>

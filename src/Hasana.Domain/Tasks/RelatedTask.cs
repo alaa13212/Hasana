@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
@@ -12,9 +12,8 @@ public sealed class RelatedTask : ITaskScoped
     /// <summary>The most tasks one task is related to.</summary>
     public const int MAX_PER_TASK = 100;
 
-    /// <summary>The identity of the row, which names it where the task it links to may not be named.</summary>
-    [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-    public long Id { get; set; }
+    /// <summary>The random identity of the row, which names it where the task it links to may not be named.</summary>
+    public long Id { get; set; } = RandomIds.Create();
 
     public long TaskId { get; set; }
 

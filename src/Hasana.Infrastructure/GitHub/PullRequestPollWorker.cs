@@ -7,15 +7,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.GitHub;
 
-/// <summary>Reads the unmerged pull requests GitHub decides about again every half hour.</summary>
+/// <summary>Reads the unmerged pull requests GitHub decides about again every half hour, and at the next check when GitHub was down.</summary>
 internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<PullRequestPollWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
-    /// <summary>How old a read, or an ask GitHub did not answer, is when the next check reads again.</summary>
+    /// <summary>How old a read, or an ask that left a pull request unread while GitHub was up, is when the next check reads again.</summary>
     private static readonly TimeSpan READ_AGE = TimeSpan.FromMinutes(29);
 
     private readonly TimeProvider _clock = clock;
 
-    /// <summary>When a check last asked for each pull request, by its id, within <see cref="READ_AGE" />.</summary>
+    /// <summary>When a check last asked for each pull request, by its id, within <see cref="READ_AGE" />, without the asks made while GitHub was down.</summary>
     private Dictionary<long, DateTimeOffset> _askedAt = new();
 
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
@@ -33,8 +33,8 @@ internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimePro
         if (ids.Count == 0)
             return;
 
-        await services.GetRequiredService<IPullRequests>().RefreshAsync(ids, cancellationToken);
-        foreach (long id in ids)
+        IReadOnlyList<long> unanswered = await services.GetRequiredService<IPullRequests>().RefreshAsync(ids, cancellationToken);
+        foreach (long id in ids.Except(unanswered))
             _askedAt[id] = now;
     }
 }

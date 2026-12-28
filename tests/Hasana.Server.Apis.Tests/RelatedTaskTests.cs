@@ -11,6 +11,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -184,6 +185,28 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         await UnrelateAsync(_dana, (_hero, secret));
 
         Assert.Empty((await Related(_dana, _hero)).Items);
+    }
+
+    [Fact]
+    public async Task Neither_the_order_nor_the_link_ids_of_private_related_tasks_tell_which_is_older()
+    {
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
+        List<long> secrets = [];
+        for (int index = 0; index < 12; index++)
+            secrets.Add(await _cast.Mona.QuickAddAsync(secretProject, $"Merge team {index}"));
+
+        await _cast.Mona.DescribeAsync(_hero, string.Join(' ', secrets.Select(id => $"[task](hasana:task/{id})")));
+
+        Dictionary<long, long> tasksByLink = (await Related(_cast.Mona, _hero)).Items.ToDictionary(item => item.LinkId, item => item.Id!.Value);
+        List<long> links = (await Related(_cast.Omar, _hero)).Items.Select(item => item.LinkId).ToList();
+        List<long> listed = links.Select(link => tasksByLink[link]).ToList();
+        List<long> byLink = links.Order().Select(link => tasksByLink[link]).ToList();
+        Assert.Equal(secrets, listed.Order());
+        Assert.NotEqual(secrets, listed);
+        Assert.NotEqual(secrets, listed.AsEnumerable().Reverse());
+        Assert.NotEqual(secrets, byLink);
+        Assert.NotEqual(secrets, byLink.AsEnumerable().Reverse());
+        Assert.Equal(links, (await Related(_cast.Omar, _hero)).Items.Select(item => item.LinkId));
     }
 
     [Fact]

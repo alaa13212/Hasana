@@ -12,7 +12,7 @@ public interface IProjectOverviewService
     Task<ProjectOverview> GetOverviewAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>One page of a project's Project activity, newest first; refuses with <see cref="Refusal.UnknownProject" />.</summary>
-    Task<ActivityPage<ProjectActivityView>> GetActivityAsync(ProjectActivityQuery query, CancellationToken cancellationToken);
+    Task<ActivityPage<ProjectActivityView>> GetActivityAsync(ActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Changes the Project description, over whatever it says now; whoever works on the owning team's projects may. Refuses with

@@ -490,6 +490,20 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
             users.Select(user => (user.Name, user.IsGuest, user.IsActive, user.IsMembershipUnknown)));
     }
 
+    [Theory]
+    [InlineData("noura\u0007@alnoor.example")]
+    [InlineData("Noura <noura@alnoor.example>")]
+    [InlineData("noura")]
+    public async Task An_Asana_email_nobody_could_sign_in_with_counts_as_missing(string email)
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", email), ("602", "Sami", " Sami@AlNoor.example ")]);
+
+        await _crawl.CrawlAsync();
+
+        Assert.Equal([("Noura", null), ("Sami", "sami@alnoor.example")], (await UsersAsync()).Select(user => (user.Name, user.Email)));
+    }
+
     [Fact]
     public async Task A_chosen_arrival_stays_through_later_crawls_but_a_choice_to_arrive_active_ends_when_the_user_leaves_Asana_becomes_a_guest_or_loses_their_email()
     {

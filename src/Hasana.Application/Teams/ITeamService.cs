@@ -39,7 +39,8 @@ public interface ITeamService
 
     /// <summary>
     ///     Adds a person to a team with a role, or sets the role of one already in it. A workspace admin or a lead of
-    ///     the team or a team above may; anyone else is refused with <see cref="Refusal.MembershipChangeNotAllowed" />.
+    ///     the team or a team above may; anyone else is refused with <see cref="Refusal.MembershipChangeNotAllowed" />. Someone deactivated can be given
+    ///     another role but not be added (<see cref="Refusal.UnknownPerson" />).
     /// </summary>
     Task SetMemberAsync(MembershipForm form, CancellationToken cancellationToken);
 
@@ -51,7 +52,8 @@ public interface ITeamService
 
     /// <summary>
     ///     Applies <paramref name="form" /> and lists each policy it changes in the team's policy change list; only the
-    ///     team's lead or a lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />).
+    ///     team's lead or a lead above may (<see cref="Refusal.TeamPolicyChangeNotAllowed" />). Someone deactivated who is not in
+    ///     the team cannot be made Dispatcher (<see cref="Refusal.UnknownPerson" />).
     /// </summary>
     Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken);
 

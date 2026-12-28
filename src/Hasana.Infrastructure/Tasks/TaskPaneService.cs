@@ -42,7 +42,7 @@ internal sealed class TaskPaneService(
             Projects = await ReadAsync(task.CanAddToProject, () => projects.GetActiveProjectsAsync(cancellationToken)),
             RecordedDecisions = await ReadAsync(true, () => recordedDecisions.GetForTaskAsync(taskId, cancellationToken)),
             Comments = await ReadAsync(true, () => comments.GetCommentsAsync(taskId, cancellationToken)),
-            Activity = await ReadAsync(true, () => activity.GetActivityAsync(taskId, cancellationToken)),
+            Activity = await ReadAsync(true, () => activity.GetLatestActivityAsync(taskId, cancellationToken)),
             Draft = await ReadAsync(true, () => drafts.GetDraftAsync(DraftPlace.OfComment(taskId), cancellationToken)),
         };
     });

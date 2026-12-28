@@ -7,6 +7,9 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Helpers for plain text.</summary>
 internal static class TextExtensions
 {
+    /// <summary>The most characters of a text from outside that a log message holds.</summary>
+    private const int MAX_LOGGED_LENGTH = 500;
+
     /// <summary><paramref name="text" />, or null when it is empty or only spaces.</summary>
     public static string? NullIfBlank(this string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
@@ -32,6 +35,9 @@ internal static class TextExtensions
 
     /// <summary>A client's name for itself, without control and formatting characters, cut to the longest a client's name may be.</summary>
     public static string AsClientName(this string text) => text.AsPlainName(AgentClient.MAX_NAME_LENGTH, isFormattingDropped: true);
+
+    /// <summary><paramref name="text" /> from outside for a log message, without control and formatting characters, cut to <see cref="MAX_LOGGED_LENGTH" />; empty for no text.</summary>
+    public static string AsLogText(this string? text) => text.AsPlainName(MAX_LOGGED_LENGTH, isFormattingDropped: true);
 
     /// <summary>Whether <paramref name="other" /> names the same resource address, a trailing slash and the case of scheme and host aside.</summary>
     public static bool IsSameResource(this string resource, string other) =>

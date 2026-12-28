@@ -1,5 +1,4 @@
 using Bunit;
-using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
@@ -18,6 +17,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -245,7 +245,7 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         Projects = Array.Empty<ProjectSummary>(),
         RecordedDecisions = Array.Empty<RecordedDecisionSummary>(),
         Comments = DefaultServerAnswers.COMMENTS,
-        Activity = Array.Empty<ActivityView>(),
+        Activity = TaskActivityAnswers.LatestOf([]),
         Draft = new FoundDraft(null),
     };
 

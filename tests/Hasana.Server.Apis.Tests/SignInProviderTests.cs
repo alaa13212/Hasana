@@ -1,12 +1,15 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Secrets;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -14,6 +17,9 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda at the provider");
     private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
+
+    /// <summary>What a provider sends to break out of its line in the log, to hide text there and to fill the log.</summary>
+    private static readonly string HOSTILE = "un\r\nsa\u001b[2Jfe\u009b\u202e" + new string('x', 10_000);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -172,6 +178,59 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task The_error_an_answer_brings_is_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await SetUpAsync(server);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () =>
+            server.Api<ISignInService>(new CookieContainer()).FinishProviderSignInAsync(new ProviderSignInFinish { Error = HOSTILE }, Ct));
+
+        AssertCleanAndShort(server.Log.Single("ProviderError="));
+    }
+
+    [Fact]
+    public async Task What_an_ID_token_that_fails_its_checks_states_is_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        server.Provider.ChangeIdToken = token => token.Issuer = HOSTILE;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => server.SignInThroughProviderAsync(new CookieContainer(), SARA));
+
+        string logged = server.Log.Single("ID token failed its checks");
+        AssertCleanAndShort(logged);
+        Assert.Contains("SecurityTokenInvalidIssuerException", logged);
+    }
+
+    [Fact]
+    public async Task What_the_token_endpoint_breaks_off_with_is_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        server.Provider.AnswerTokens = _ => throw new HttpRequestException($"invalid status line {HOSTILE}");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => server.SignInThroughProviderAsync(new CookieContainer(), SARA));
+
+        AssertCleanAndShort(server.Log.Single("token endpoint unreachable"));
+    }
+
+    [Fact]
+    public async Task A_token_answer_in_an_unknown_charset_is_refused_and_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        StringContent content = new("{}");
+        content.Headers.Remove("Content-Type");
+        content.Headers.TryAddWithoutValidation("Content-Type", $"application/json; charset={new string('x', 3_000)}");
+        server.Provider.AnswerTokens = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => server.SignInThroughProviderAsync(new CookieContainer(), SARA));
+
+        AssertCleanAndShort(server.Log.Single("token endpoint unreachable"));
+    }
+
+    [Fact]
     public async Task An_answer_more_than_10_minutes_after_the_start_is_refused()
     {
         await using HasanaSession server = HasanaServer.Start(postgres);
@@ -183,6 +242,47 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.FinishProviderSignInAsync(answer, Ct));
         Assert.Equal(Refusal.ProviderSignInFailed, refusal.Reason);
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_sign_in_begun_with_another_provider_is_refused_and_the_new_one_is_sent_nothing()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(server, admin);
+
+        await AssertRefusedAskingNobodyAsync(server, () => signIn.FinishProviderSignInAsync(answer, Ct));
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_sign_in_with_no_record_of_its_provider_is_refused_and_nothing_is_sent()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        CookieContainer browser = new();
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+        ForgetIssuer(server, browser);
+
+        await AssertRefusedAskingNobodyAsync(server, () => signIn.FinishProviderSignInAsync(answer, Ct));
+    }
+
+    [Fact]
+    public async Task A_sign_in_under_way_finishes_after_the_same_provider_is_connected_again()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+
+        await ConnectAsync(server, admin);
+        await signIn.FinishProviderSignInAsync(answer, Ct);
+
+        Assert.Equal(SARA.Name, (await signIn.GetStateAsync(Ct)).Person?.Name);
     }
 
     [Fact]
@@ -255,6 +355,39 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 
         Assert.Equal(Refusal.ProviderUnreachable, refusal.Reason);
         Assert.Null((await server.Api<ISignInProviderService>(admin).GetSettingsAsync(Ct)).Provider);
+    }
+
+    [Fact]
+    public async Task Another_issuer_or_a_token_endpoint_without_https_is_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+
+        server.Provider.AnswerConfiguration = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { issuer = HOSTILE }) };
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => ConnectAsync(server, admin));
+        server.Provider.AnswerConfiguration = null;
+        server.Provider.TokenEndpoint = HOSTILE;
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => ConnectAsync(server, admin));
+
+        AssertCleanAndShort(server.Log.Single("StatedIssuer="));
+        AssertCleanAndShort(server.Log.Single("TokenEndpoint="));
+    }
+
+    [Fact]
+    public async Task A_configuration_that_cannot_be_read_is_logged_clean_and_short_with_the_cause()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+
+        server.Provider.AnswerConfiguration = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(HOSTILE) };
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => ConnectAsync(server, admin));
+        string unreadable = server.Log.Single("configuration unreadable");
+        server.Provider.AnswerConfiguration = () => throw new HttpRequestException("no route to the provider");
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => ConnectAsync(server, admin));
+
+        AssertCleanAndShort(unreadable);
+        Assert.Contains("JsonException", unreadable);
+        AssertCleanAndShort(server.Log.Single("no route to the provider"));
     }
 
     [Theory]
@@ -440,6 +573,34 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     {
         await server.SignInThroughProviderAsync(admin, HUDA);
         await server.Api<ISignInProviderService>(admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+    }
+
+    /// <summary>Fails unless <paramref name="finish" /> is refused as a failed provider sign-in with nothing sent to the provider.</summary>
+    private static async Task AssertRefusedAskingNobodyAsync(HasanaSession server, Func<Task> finish)
+    {
+        int requestCount = server.Provider.RequestCount;
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(finish);
+
+        Assert.Equal(Refusal.ProviderSignInFailed, refusal.Reason);
+        Assert.Equal(requestCount, server.Provider.RequestCount);
+    }
+
+    /// <summary>Removes the issuer from the sealed provider sign-in that <paramref name="browser" /> has under way.</summary>
+    private static void ForgetIssuer(HasanaSession server, CookieContainer browser)
+    {
+        IDataProtector protector = server.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Hasana.ProviderSignIn");
+        Cookie cookie = browser.GetAllCookies().Single(candidate => candidate.Name == "hasana.provider-sign-in");
+        JsonObject ticket = JsonNode.Parse(protector.Unprotect(cookie.Value))!.AsObject();
+        Assert.True(ticket.Remove("Issuer"));
+        cookie.Value = protector.Protect(ticket.ToJsonString());
+    }
+
+    /// <summary>Checks that <paramref name="logged" /> is one line of at most 2,000 characters with nothing hidden in it.</summary>
+    private static void AssertCleanAndShort(string logged)
+    {
+        Assert.DoesNotContain(logged, character => char.IsControl(character) || character == '\u202e');
+        Assert.InRange(logged.Length, 1, 2_000);
     }
 
     private static PasswordSignIn AdminPassword() => new() { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD };

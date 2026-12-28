@@ -14,6 +14,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Domain.Visibility;
 

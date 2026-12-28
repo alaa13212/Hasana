@@ -33,8 +33,8 @@ public interface IGoalService
     /// <summary>A goal with its latest activity; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
     Task<GoalDetail> GetGoalAsync(long goalId, CancellationToken cancellationToken);
 
-    /// <summary>Everything in a goal's activity, newest first; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
-    Task<IReadOnlyList<GoalActivityView>> GetActivityAsync(long goalId, CancellationToken cancellationToken);
+    /// <summary>One page of a goal's Goal activity, newest first; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    Task<ActivityPage<GoalActivityView>> GetActivityAsync(ActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>What a description change changed, by the id its activity entry carries; refuses with <see cref="Refusal.UnknownDescriptionChange" />.</summary>
     Task<DescriptionDiff> GetDescriptionChangesAsync(long goalId, long revisionId, CancellationToken cancellationToken);

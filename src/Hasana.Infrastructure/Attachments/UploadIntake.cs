@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storage, IUnsentUploads unsent, IJobQueue jobs, MalwareScanSettings scanning, ILogger<UploadIntake> logger) : IUploadIntake
+internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storage, IUnsentUploads unsent, IJobQueue jobs, MalwareScanSettings scanning, IPlannedDeletes deletes, ILogger<UploadIntake> logger) : IUploadIntake
 {
     public ScanState FirstScanState => scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready;
 
@@ -66,7 +66,7 @@ internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storag
             throw new RefusedException(Refusal.AttachmentTooLarge);
         }
 
-        return new StoredFile(new Attachment { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count }, content.Whole);
+        return new StoredFile(file, new Attachment { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count }, content.Whole);
     }
 
     /// <summary>Deletes what a failed upload stored under <paramref name="keys" />, but for what a saved attachment holds; deletes nothing when the attachments cannot be read.</summary>
@@ -83,20 +83,6 @@ internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storag
             return;
         }
 
-        foreach (string key in keys.Where(key => !held.Contains(key)))
-            await DropContentAsync(key);
-    }
-
-    /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
-    private async Task DropContentAsync(string key)
-    {
-        try
-        {
-            await storage.DeleteAsync(key, CancellationToken.None);
-        }
-        catch (Exception failure)
-        {
-            logger.LogWarning(failure, "Attachment storage: deleting {Key} after a failed upload failed; the ReleaseAttachmentContent job deletes it.", key);
-        }
+        await deletes.DeleteAsync(keys.Where(key => !held.Contains(key)));
     }
 }

@@ -12,6 +12,7 @@ using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
@@ -35,7 +36,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         if (task.TemplateId is { } templateId)
             return await CreateFromTemplateAsync(task, templateId, cancellationToken);
 
-        IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
+        IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
         QuickAddForm added = new() { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name };
         RefusalRules.Enforce(added);
         await projectAccess.RequireWorkOnProjectAsync(task.ProjectId, cancellationToken);
@@ -247,9 +248,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         }
 
         long taskId = comment.TaskId ?? throw new RefusedException(Refusal.InvalidCommentPlace);
-        IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
+        IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
         AttachmentPlace place = new() { TaskId = taskId, IsForComment = true };
-        RefusalRules.Enforce(FormOf(files.Select(_ => DecodedFile.NOT_STORED_ID)));
+        RefusalRules.Enforce(FormOf(files.Select(_ => IAgentAttachments.NOT_STORED_ID)));
         await attachments.RequireAsync(place, [], cancellationToken);
         long id = 0;
         await attachments.ChangeWithFilesAsync(files, async stored =>
@@ -297,7 +298,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             throw new RefusedException(Refusal.InvalidAgentFile);
 
         AttachmentPlace place = new() { TaskId = added.TaskId, DeliverableId = added.DeliverableId, Round = added.Round };
-        IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(added.Files ?? [], cancellationToken);
+        IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(added.Files ?? [], cancellationToken);
         await attachments.RequireAsync(place, added.Links ?? [], cancellationToken);
         await attachments.ChangeWithFilesAsync(files, async stored =>
         {

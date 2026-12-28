@@ -1,4 +1,6 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -17,4 +19,24 @@ internal static class PersonQueryExtensions
     public static Task NoteRefreshTokenAsync(this IQueryable<Person> people, bool isGiven, CancellationToken cancellationToken) =>
         people.Where(person => person.DidProviderGiveRefreshToken != isGiven)
             .ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DidProviderGiveRefreshToken, isGiven), cancellationToken);
+
+    /// <summary>
+    ///     Holds the people with <paramref name="personIds" />, no two alike, as <see cref="DbContextExtensions.HoldPeopleSharedAsync" /> does; refuses with
+    ///     <see cref="Refusal.UnknownPerson" /> unless each is active.
+    /// </summary>
+    public static async Task HoldActivePeopleAsync(this HasanaDbContext db, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    {
+        if (personIds.Count == 0)
+            return;
+
+        await db.HoldPeopleSharedAsync(personIds.ToArray(), cancellationToken);
+        await db.RequireActivePeopleAsync(personIds, cancellationToken);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless each of <paramref name="personIds" />, no two alike, is the id of an active person.</summary>
+    public static async Task RequireActivePeopleAsync(this HasanaDbContext db, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    {
+        if (await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Count)
+            throw new RefusedException(Refusal.UnknownPerson);
+    }
 }

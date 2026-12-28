@@ -2,7 +2,9 @@ using Hasana.Application.Settings;
 using System.Net;
 using System.Text.Json;
 using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
+using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
@@ -14,6 +16,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Deletion;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
@@ -21,6 +24,7 @@ using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -105,6 +109,7 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
         long taken = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
         long unused = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
         await DescribeGoalAsync(goal, Showing(kept, taken));
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         await DescribeGoalAsync(goal, Showing(kept));
         Assert.Equal([kept], (await Files(Cast.Omar).Service.GetRunAsync(kept, Ct)).Files.Select(file => file.Id));
 
@@ -121,11 +126,131 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
     }
 
     [Fact]
+    public async Task A_picture_no_text_ever_showed_is_removed_with_its_file_a_day_after_it_was_uploaded()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(1) - TimeSpan.FromMinutes(1));
+        await PassAsync(0);
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Mona).DownloadStatusAsync(picture));
+
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await PassAsync(0);
+        Assert.Empty(await StoredAsync());
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        DateTimeOffset now = Cast.Workspace.Server.Clock.GetUtcNow();
+        Assert.True(await db.Jobs.AnyAsync(job => job.Type.Contains(nameof(ReleaseAttachmentContent)) && job.RunAt == now, Ct));
+    }
+
+    [Fact]
+    public async Task A_picture_only_a_saved_draft_holds_stays_while_it_does_and_goes_with_it()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        DraftPlace place = DraftPlace.OfComment(await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch"));
+        IDraftService drafts = Of<IDraftService>(Cast.Mona);
+        await drafts.SaveDraftAsync(new SaveDraftForm { Place = place, Text = Showing(picture) }, Ct);
+
+        await PassAsync(1);
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Mona).DownloadStatusAsync(picture));
+        await PassAsync(DeletionRetention.DAYS - 1);
+        Assert.Equal([picture], await StoredAsync());
+
+        await drafts.DiscardDraftAsync(place, Ct);
+        await PassAsync(0);
+        Assert.Equal([picture], await StoredAsync());
+        await PassAsync(1);
+        Assert.Empty(await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_that_only_a_task_or_a_comment_showed_for_a_moment_keeps_its_30_days()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long described = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long commented = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Cast.Mona.DescribeAsync(task, Showing(described));
+        await Cast.Mona.DescribeAsync(task, "Cut");
+        ICommentService comments = Of<ICommentService>(Cast.Mona);
+        long comment = await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = Showing(commented) }, Ct);
+        await comments.EditCommentAsync(new EditCommentForm { CommentId = comment, Body = "Cut" }, Ct);
+
+        await PassAsync(1);
+        Assert.Equal([described, commented], await StoredAsync());
+        await PassAsync(DeletionRetention.DAYS - 2);
+        await Cast.Mona.DescribeAsync(task, Showing(described));
+        await PassAsync(1);
+        Assert.Equal([described], await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_taken_out_of_a_text_and_kept_in_a_draft_stays_30_days_after_the_draft_is_gone()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        await DescribeGoalAsync(goal, Showing(picture));
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await DescribeGoalAsync(goal, "Cut");
+        DraftPlace place = DraftPlace.OfComment(await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch"));
+        IDraftService drafts = Of<IDraftService>(Cast.Mona);
+        await drafts.SaveDraftAsync(new SaveDraftForm { Place = place, Text = Showing(picture) }, Ct);
+
+        await PassAsync(DeletionRetention.DAYS);
+        await drafts.DiscardDraftAsync(place, Ct);
+        await PassAsync(DeletionRetention.DAYS - 1);
+        Assert.Equal([picture], await StoredAsync());
+        await PassAsync(1);
+        Assert.Empty(await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_first_shown_as_the_copy_of_another_goal_keeps_its_30_days()
+    {
+        long from = await MakeGoalAsync(ItemVisibility.Public);
+        long to = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = from });
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await DescribeGoalAsync(to, Showing(picture));
+        long pasted = await ShownInGoalAsync(to);
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await DescribeGoalAsync(to, "Cut");
+
+        await PassAsync(DeletionRetention.DAYS - 1);
+        Assert.Equal([picture, pasted], await StoredAsync());
+        await PassAsync(1);
+        Assert.Empty(await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_text_saved_while_the_clean_up_waits_for_its_picture_keeps_it()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
+
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await using IDbContextTransaction hold = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM attachments WHERE id = {picture} FOR UPDATE", Ct);
+        Task cleanUp = Cast.Workspace.Server.RunCheckAsync<LeftTextPictureWorker>();
+        await Cast.Workspace.Server.WaitForBlockedAsync(1).WaitAsync(TimeSpan.FromMinutes(1), Ct);
+        await Cast.Mona.DescribeAsync(task, Showing(picture));
+        await hold.CommitAsync(Ct);
+        await cleanUp;
+
+        Assert.Equal([picture], await StoredAsync());
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Mona).DownloadStatusAsync(picture));
+    }
+
+    [Fact]
     public async Task Taking_out_and_putting_back_at_the_same_time_as_the_clean_up_loses_no_picture_a_text_shows()
     {
         long goal = await MakeGoalAsync(ItemVisibility.Public);
         long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
-        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(DeletionRetention.DAYS));
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
 
         await Task.WhenAll(DescribeGoalAsync(goal, Showing(picture)), Cast.Workspace.Server.RunCheckAsync<LeftTextPictureWorker>());
 

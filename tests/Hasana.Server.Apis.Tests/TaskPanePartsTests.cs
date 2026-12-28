@@ -39,7 +39,7 @@ public sealed class TaskPanePartsTests(PostgresContainer postgres)
         AssertSame(await mona.Projects.GetActiveProjectsAsync(Ct), pane.Projects);
         AssertSame(await workspace.Server.Api<IRecordedDecisionService>(mona.Browser).GetForTaskAsync(subtask, Ct), pane.RecordedDecisions);
         AssertSame(await workspace.Server.Api<ICommentService>(mona.Browser).GetCommentsAsync(subtask, Ct), pane.Comments);
-        AssertSame(await workspace.Server.Api<ITaskActivityService>(mona.Browser).GetActivityAsync(subtask, Ct), pane.Activity);
+        AssertSame(await workspace.Server.Api<ITaskActivityService>(mona.Browser).GetLatestActivityAsync(subtask, Ct), pane.Activity);
         AssertSame(await workspace.Server.Api<IDraftService>(mona.Browser).GetDraftAsync(DraftPlace.OfComment(subtask), Ct), pane.Draft);
     }
 
