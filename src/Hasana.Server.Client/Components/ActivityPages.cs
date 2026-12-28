@@ -60,14 +60,23 @@ public sealed class ActivityPages<TEntry>(Func<ActivityPlace?, DateTimeOffset?, 
         }
     }
 
-    /// <summary>Reads all that was read again, in one page.</summary>
+    /// <summary>Reads all that was read again, in one page, and once more when an earlier page was joined on meanwhile.</summary>
     public async Task ReadAgainAsync(CancellationToken cancellationToken)
     {
         int start = _start;
-        ActivityPage<TEntry> read = await readPage(null, _askedBackTo, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (start == _start)
-            (Read, _askedBackTo) = (read, EarlierOf(_askedBackTo, PlaceAfter(read)?.At));
+        DateTimeOffset? backTo;
+        ActivityPage<TEntry> read;
+        do
+        {
+            backTo = _askedBackTo;
+            read = await readPage(null, backTo, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (start != _start)
+                return;
+        }
+        while (backTo != _askedBackTo);
+
+        (Read, _askedBackTo) = (read, EarlierOf(backTo, PlaceAfter(read)?.At));
     }
 
     /// <summary>
