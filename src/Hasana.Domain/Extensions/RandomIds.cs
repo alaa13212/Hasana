@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 
 namespace Hasana.Domain.Extensions;
 
-/// <summary>Ids that tell nothing about when a row was made or how it compares with another.</summary>
+/// <summary>Random ids for rows.</summary>
 public static class RandomIds
 {
-    /// <summary>The bits of an id, all of which a JSON number carries exactly.</summary>
+    /// <summary>The number of random bits in an id.</summary>
     private const int ID_BITS = 53;
 
     /// <summary>A new random id, zero or above.</summary>
