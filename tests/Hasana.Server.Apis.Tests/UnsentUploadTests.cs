@@ -1,11 +1,14 @@
 using System.Text;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
+using Hasana.Application.Drafts;
 using Hasana.Application.Goals;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.WizardRounds;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
@@ -42,10 +45,10 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
         int kept = Server.Files.Keys.Count;
 
         await AssertFullAsync(ForComment);
-        await AssertFullAsync(new AttachmentPlace { TaskId = _task });
         await AssertFullAsync(new AttachmentPlace { FormId = await Forms.OpenAsync(content => content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?"))) });
 
         Assert.Equal(kept, Server.Files.Keys.Count);
+        await UploadAsync(new AttachmentPlace { TaskId = _task });
         await new AttachmentCalls(Cast.Workspace, Cast.Sami).UploadAsync(ForComment, "sami.png");
         await Server.Api<ICommentService>(Cast.Mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = _task, AttachmentIds = [sent] }, Ct);
         await UploadAsync(ForComment);
@@ -124,18 +127,37 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
         Use(await ArtTeamCast.StartWithWorkersAsync(Postgres));
         await PrepareAsync();
         await SeedUnsentAsync(99);
-        FailingDelete cut = new("uploads_in_progress");
-        Server.Intercept(cut);
         Server.Files.SavesLeft = 0;
-        await Assert.ThrowsAnyAsync<Exception>(() => UploadAsync(ForComment));
+        using (FailingWrites.Of(Server, "DELETE FROM uploads_in_progress "))
+            await Assert.ThrowsAnyAsync<Exception>(() => UploadAsync(ForComment));
+
         Server.Files.SavesLeft = null;
-        Assert.True(cut.HasFailed);
         await AssertFullAsync(ForComment);
 
         Server.Clock.Advance(TimeSpan.FromDays(1));
         await UntilReceivingAsync(0);
 
         await UploadAsync(ForComment);
+    }
+
+    [Fact]
+    public async Task Files_in_a_saved_draft_count_after_a_day_but_not_once_their_task_is_out_of_reach()
+    {
+        await Cast.DisposeAsync();
+        Use(await ArtTeamCast.StartWithWorkersAsync(Postgres));
+        await PrepareAsync();
+        long kept = await UploadAsync(ForComment);
+        await Server.Api<IDraftService>(Cast.Mona.Browser).SaveDraftAsync(new SaveDraftForm { Place = DraftPlace.OfComment(_task), Text = "Look", AttachmentIds = [kept] }, Ct);
+        long deleted = _task;
+        await PrepareAsync();
+        Server.Clock.Advance(TimeSpan.FromDays(1));
+        await SeedUnsentAsync(99);
+
+        await AssertFullAsync(ForComment);
+
+        await Server.Api<IDeletionService>(Cast.Mona.Browser).DeleteTaskAsync(deleted, Ct);
+        await UploadAsync(ForComment);
+        await AssertFullAsync(ForComment);
     }
 
     [Fact]
@@ -157,14 +179,15 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
     public async Task An_agents_files_count_together_and_the_agent_is_told_the_limit()
     {
         await PrepareAsync();
-        await SeedUnsentAsync(98);
+        await SeedUnsentAsync(100);
+        await SeedReceivingAsync(98);
         await using McpClient agent = await Server.Agents.OpenMcpAsync((await Server.Agents.ConnectAsync(Cast.Mona.Browser)).AccessToken);
 
         CallToolResult refused = await agent.CallToolAsync("add_attachments", McpClientCalls.Args(new { attachments = new { taskId = _task, files = FilesOf(3) } }), cancellationToken: Ct);
 
         Assert.True(refused.IsError);
         string told = Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text;
-        Assert.StartsWith("Refused: TooManyUnsentFiles. Nothing was changed. Your person can have at most 100 files that are not sent yet", told);
+        Assert.StartsWith("Refused: TooManyUnsentFiles. Nothing was changed. Your person and their agents can upload at most 100 files at the same time", told);
         Assert.Contains("at most 20 times the size limit for one file", told);
         Assert.Empty(Server.Files.Keys);
         await agent.CallOkAsync("add_attachments", new { attachments = new { taskId = _task, files = FilesOf(2) } });
@@ -211,6 +234,14 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
             AddedById = Cast.Mona.Id,
             AddedAt = Server.Clock.GetUtcNow(),
         }));
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Has Mona send <paramref name="count" /> files that are still being received, straight in the database.</summary>
+    private async Task SeedReceivingAsync(int count)
+    {
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        db.UploadsInProgress.AddRange(Enumerable.Range(0, count).Select(_ => new UploadInProgress { StorageKey = Guid.NewGuid().ToString("N"), PersonId = Cast.Mona.Id, Size = 1 }));
         await db.SaveChangesAsync(Ct);
     }
 

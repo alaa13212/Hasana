@@ -262,8 +262,8 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "hero.png was not attached: You can have at most 100 files that are not sent yet, together at most 20 times the size limit for one file. Send or remove some of them, or try again in a day.")]
-    [InlineData("ar", "لم يُرفق hero.png: يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه، أو حاول مرة أخرى بعد يوم.")]
+    [InlineData("en", "hero.png was not attached: You can have at most 100 files that are not sent yet, those in your drafts included, together at most 20 times the size limit for one file. Send or remove some of them.")]
+    [InlineData("ar", "لم يُرفق hero.png: يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، بما فيها ملفات مسوداتك، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه.")]
     public void A_file_beyond_the_unsent_ones_a_person_may_have_names_the_limit_and_what_to_do(string code, string refused)
     {
         UseLanguage(code);

@@ -130,6 +130,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>Whether taking <paramref name="attachment" /> off deletes it, with nothing to restore: an upload not posted yet, or a file of a Private note.</summary>
     private static bool IsRemovedForGood(Attachment attachment) => attachment.IsDraft || attachment.PrivateNoteId is not null;
 
+    /// <summary>Whether a file added in <paramref name="place" /> waits there for its comment, answers, Task template or text.</summary>
+    private static bool IsUnsentIn(AttachmentPlace place) => place.IsForComment || place.IsTextPicture || (place.FormId ?? place.TaskTemplateId) is not null;
+
     /// <summary>Stores <paramref name="file" /> and attaches it with what <paramref name="follow" /> changes; the content is deleted when either fails.</summary>
     private async Task<long> StoreAsync(NewAttachment file, Func<Attachment, Task>? follow, CancellationToken cancellationToken)
     {
@@ -138,7 +141,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             throw new RefusedException(Refusal.TextTakesPicturesOnly);
 
         FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
-        return await intake.StoreAsync(new UploadBatch([upload], session.RequirePersonId()), stored => AttachAsync(file.Place, UploadOf(stored[0]) with { Follow = follow }, cancellationToken), cancellationToken);
+        return await intake.StoreAsync(new UploadBatch([upload], session.RequirePersonId()) { IsSentAtOnce = !IsUnsentIn(file.Place) }, stored => AttachAsync(file.Place, UploadOf(stored[0]) with { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>

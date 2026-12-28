@@ -39,7 +39,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public const int MAX_URL_LENGTH = 2000;
 
-    /// <summary>How many unsent files one person has at most: uploads no comment, task, project or sent Form holds yet.</summary>
+    /// <summary>How many unsent files one person has at most: uploads for a comment not posted, answers not sent or a Task template not saved, Text pictures no text has shown yet, and files being received.</summary>
     public const int MAX_UNSENT = 100;
 
     /// <summary>How many times the size limit for one file the unsent files of one person come to at most.</summary>

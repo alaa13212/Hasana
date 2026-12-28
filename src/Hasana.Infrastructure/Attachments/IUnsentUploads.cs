@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Attachments;
 internal interface IUnsentUploads
 {
     /// <summary>
-    ///     Counts the files of <paramref name="batch" /> as being received and answers the keys to store them under, whose content is deleted after a day unless an attachment holds it. Refuses with
+    ///     Counts the files of <paramref name="batch" /> as being received and answers the keys to store them under, whose content is deleted after a day unless an attachment holds it for good or a draft has it. Counts nothing for a batch of nobody. Refuses with
     ///     <see cref="Refusal.TooManyUnsentFiles" /> when their person would have over <see cref="Attachment.MAX_UNSENT" /> unsent files or over <see cref="Attachment.MAX_UNSENT_SIZE_LIMITS" /> times the size limit.
     /// </summary>
     Task<IReadOnlyList<string>> BeginAsync(UploadBatch batch, CancellationToken cancellationToken);

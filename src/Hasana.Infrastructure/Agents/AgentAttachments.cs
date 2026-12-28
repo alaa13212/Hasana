@@ -42,7 +42,7 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
     {
         long limit = await attachments.GetSizeLimitAsync(cancellationToken);
         List<FileIntake> uploads = files.Select(file => new FileIntake(file.Name, new MemoryStream(file.Content), file.Content.Length, limit)).ToList();
-        await intake.StoreAsync(new UploadBatch(uploads, session.RequirePersonId()), async stored =>
+        await intake.StoreAsync(new UploadBatch(uploads, session.RequirePersonId()) { IsSentAtOnce = true }, async stored =>
         {
             await changes.ChangeTogetherAsync(() => steps(stored), cancellationToken);
             return stored.Count;

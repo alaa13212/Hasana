@@ -49,7 +49,7 @@ internal static class AgentToolGuard
         { Reason: Refusal.MoreReadersNotConfirmed } =>
             $"{refused.Message} Nothing was changed. Warning: this lists a private task where more people can read it or its subtasks. Ask your person, and call again with hasConfirmedReaders true if they agree.",
         { Reason: Refusal.TooManyUnsentFiles } =>
-            $"{refused.Message} Nothing was changed. Your person can have at most {Attachment.MAX_UNSENT} files that are not sent yet, the files of this call included, together at most {Attachment.MAX_UNSENT_SIZE_LIMITS} times the size limit for one file. Send fewer files at once, or ask your person to send or remove some that wait in comments and forms.",
+            $"{refused.Message} Nothing was changed. Your person and their agents can upload at most {Attachment.MAX_UNSENT} files at the same time, the files of this call included, together at most {Attachment.MAX_UNSENT_SIZE_LIMITS} times the size limit for one file. Send fewer files at once, or try again shortly.",
         _ => refused.Message,
     };
 
