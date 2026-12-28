@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228005454_LimitUnsentUploads";
+    public override string LastMigrationId => "20261228020423_FindResetRequestsByEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3714,6 +3714,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_jobs");
 
+                var index = b.HasIndex("Payload")
+                    .HasDatabaseName("ix_jobs_payload")
+                    .HasFilter("type = 'Hasana.Infrastructure.PasswordResets.SendPasswordReset'");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "jsonb_path_ops" });
+
                 b.HasIndex("RunAt")
                     .HasDatabaseName("ix_jobs_run_at");
 
@@ -3951,6 +3958,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<bool>("IsHandedOver")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_handed_over");
 
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")

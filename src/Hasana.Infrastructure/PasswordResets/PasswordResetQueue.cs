@@ -11,14 +11,23 @@ internal sealed class PasswordResetQueue(HasanaDbContext db, IJobQueue jobs) : I
 {
     public Task EnqueueAsync(SendPasswordReset request, DateTimeOffset runAt, CancellationToken cancellationToken)
     {
-        string sameEmail = JsonSerializer.Serialize(new Dictionary<string, string> { [nameof(SendPasswordReset.Email)] = request.Email });
-        IQueryable<Job> waiting = db.Jobs.Where(job => job.Type == JobRunner<SendPasswordReset>.Type && job.LeasedUntil == null && job.FailedAt == null
-                                                       && EF.Functions.JsonContains(job.Payload, sameEmail));
+        IQueryable<Job> waiting = RequestsFor(request.Email).Where(job => job.LeasedUntil == null);
         return db.ChangeHoldingResetRequestsAsync(request.Email, async () =>
         {
-            DateTimeOffset? place = await waiting.MinAsync(job => (DateTimeOffset?)job.RunAt, cancellationToken);
+            List<Job> replaced = await waiting.AsNoTracking().ToListAsync(cancellationToken);
             await waiting.ExecuteDeleteAsync(cancellationToken);
-            await jobs.EnqueueAtAsync(request, place ?? runAt, cancellationToken);
+            DateTimeOffset askedAt = replaced.Select(job => JobRunner<SendPasswordReset>.Deserialize(job.Payload).AskedAt).Append(request.AskedAt).Max();
+            await jobs.EnqueueAtAsync(request with { AskedAt = askedAt }, replaced.Select(job => job.RunAt).Append(runAt).Min(), cancellationToken);
         });
+    }
+
+    public Task RemoveAllAsync(string email, CancellationToken cancellationToken) =>
+        db.ChangeHoldingResetRequestsAsync(email, () => RequestsFor(email).ExecuteDeleteAsync(cancellationToken));
+
+    /// <summary>The requests for the normalised <paramref name="email" /> that wait or are running.</summary>
+    private IQueryable<Job> RequestsFor(string email)
+    {
+        string sameEmail = JsonSerializer.Serialize(new Dictionary<string, string> { [nameof(SendPasswordReset.Email)] = email });
+        return db.Jobs.Where(job => job.Type == EF.Constant(JobRunner<SendPasswordReset>.Type) && job.FailedAt == null && EF.Functions.JsonContains(job.Payload, sameEmail));
     }
 }

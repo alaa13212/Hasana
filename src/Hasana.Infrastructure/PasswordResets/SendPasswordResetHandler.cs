@@ -13,7 +13,7 @@ namespace Hasana.Infrastructure.PasswordResets;
 
 /// <summary>
 ///     Emails a new password reset link, unless password sign-in is off, the request is older than a link lasts, nobody has a password account with the email, their email is outdated or another link
-///     was emailed to them just before. A request from before that link, whose worker may have stopped while sending it, waits until a new one may be sent.
+///     was emailed to them just before. While it is unknown whether the email server took that link, the request waits until a new one may be sent; a link it took serves every request made until then.
 /// </summary>
 internal sealed class SendPasswordResetHandler(
     HasanaDbContext db,
@@ -50,6 +50,28 @@ internal sealed class SendPasswordResetHandler(
             await db.PasswordResets.Where(reset => reset.TokenHash == token.Hash)
                 .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.EmailedAt, (DateTimeOffset?)null), CancellationToken.None);
             cancellationToken.ThrowIfCancellationRequested();
+            return;
+        }
+
+        await RecordHandedOverAsync(person, token);
+    }
+
+    /// <summary>Records that the email server took the link with <paramref name="token" />, and removes the requests of <paramref name="person" />; logs a failure.</summary>
+    private async Task RecordHandedOverAsync(Person person, SecretToken token)
+    {
+        try
+        {
+            await db.ChangeTogetherAsync(async () =>
+            {
+                await db.HoldEmailAsync(person.Email, CancellationToken.None);
+                await db.PasswordResets.Where(reset => reset.TokenHash == token.Hash)
+                    .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.IsHandedOver, true), CancellationToken.None);
+                await requests.RemoveAllAsync(person.Email, CancellationToken.None);
+            });
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Password reset email to PersonId={PersonId} was sent but could not be recorded as handed over", person.Id);
         }
     }
 
@@ -81,7 +103,7 @@ internal sealed class SendPasswordResetHandler(
                               ?? db.PasswordResets.Add(new PasswordReset { Person = person }).Entity;
         if (reset.EmailedAt is { } emailedAt && now < emailedAt + PasswordResetLink.RESEND_WAIT)
         {
-            if (job.AskedAt < emailedAt)
+            if (!reset.IsHandedOver)
                 await requests.EnqueueAsync(job, emailedAt + PasswordResetLink.RESEND_WAIT, cancellationToken);
 
             return null;
@@ -89,6 +111,7 @@ internal sealed class SendPasswordResetHandler(
 
         reset.TokenHash = token.Hash;
         reset.EmailedAt = now;
+        reset.IsHandedOver = false;
         reset.ExpiresAt = now + PasswordResetLink.LIFETIME;
         await db.SaveChangesAsync(cancellationToken);
         return person;
