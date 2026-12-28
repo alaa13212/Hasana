@@ -63,6 +63,10 @@ internal sealed class FormSubmissions(
             await limits.RequireNotFullAsync(first.Form.Id, cancellationToken);
             read = ReadFromOutside(first, today, cancellationToken);
         }
+        else
+        {
+            await senderLimit.RequirePlaceAsync((await OpenAsync(submission, sender)).Form.Id, cancellationToken);
+        }
 
         SentForm? sent = null;
         await changes.ChangeOnProjectAsync(projectId, async () =>

@@ -24,6 +24,7 @@ internal sealed class AgentForms(
     ITaskFormService taskForms,
     ITaskAccess tasks,
     ITaskFillings fillings,
+    ISenderLimit senderLimit,
     IAgentAttachments attachments,
     IVisibility visibility,
     IRichText richText,
@@ -105,6 +106,7 @@ internal sealed class AgentForms(
         if (form.Version != sending.Version)
             throw new RefusedException(Refusal.FormChanged);
 
+        await senderLimit.RequirePlaceAsync(form.Id, cancellationToken);
         FormFilling filling = new(form, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today);
         filling.Accept(submission.Answers);
         return (form.Id, GivenIn(filling));

@@ -8,14 +8,17 @@ namespace Hasana.Infrastructure.Forms;
 
 internal sealed class SenderLimit(HasanaDbContext db, IChangeActor actor, TimeProvider clock) : ISenderLimit
 {
-    public async Task CountAsync(Form form, CancellationToken cancellationToken)
+    public async Task RequirePlaceAsync(long formId, CancellationToken cancellationToken)
     {
         long senderId = actor.RequirePersonId();
-        DateTimeOffset now = clock.GetUtcNow();
-        DateTimeOffset since = now - CountedSending.LIMITED_OVER;
-        if (await db.CountedSendings.CountAsync(sending => sending.FormId == form.Id && sending.PersonId == senderId && sending.At > since, cancellationToken) >= CountedSending.MAX_PER_PERSON)
+        DateTimeOffset since = clock.GetUtcNow() - CountedSending.LIMITED_OVER;
+        if (await db.CountedSendings.CountAsync(sending => sending.FormId == formId && sending.PersonId == senderId && sending.At > since, cancellationToken) >= CountedSending.MAX_PER_PERSON)
             throw new RefusedException(Refusal.FormSentTooOften);
+    }
 
-        db.CountedSendings.Add(new CountedSending { FormId = form.Id, PersonId = senderId, At = now });
+    public async Task CountAsync(Form form, CancellationToken cancellationToken)
+    {
+        await RequirePlaceAsync(form.Id, cancellationToken);
+        db.CountedSendings.Add(new CountedSending { FormId = form.Id, PersonId = actor.RequirePersonId(), At = clock.GetUtcNow() });
     }
 }

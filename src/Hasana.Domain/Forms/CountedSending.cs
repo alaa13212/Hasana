@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
 
-/// <summary>One sending of a Form by someone signed in, or by their agent, kept for a day to limit how often they send it.</summary>
+/// <summary>One sending of a Form that made a task, by someone signed in or by their agent, kept for a day to limit how often they send it.</summary>
 [Index(nameof(FormId), nameof(PersonId), nameof(At))]
 [Index(nameof(At))]
 public sealed class CountedSending

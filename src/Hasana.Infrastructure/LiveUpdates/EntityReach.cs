@@ -124,7 +124,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: when an Appreciation was last told of, sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report, how much of a task's activity they have seen,
-    ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
+    ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, what limits how often people send a Form, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [

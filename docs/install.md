@@ -57,7 +57,9 @@ A form that is open to anyone takes 20 requests an hour from one internet connec
 - Have the proxy send `X-Forwarded-For` with the visitor's address. Caddy and Traefik do so by themselves; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 - Let nobody reach Hasana around the proxy: whoever connects from a trusted address can claim any visitor's address. With a proxy on the host, leave `HASANA_BIND` unset, so the port is published to the host alone.
 
-Without this setting Hasana ignores `X-Forwarded-For`, so no visitor can pretend to be someone else, but everyone behind the proxy counts as one connection: all visitors together can then send only 20 requests an hour through such forms, and share 120 reads a minute: each opening of a form is one read, and each sending another. The limits by connection do not count people who are signed in: each of them, together with the agents that act for them, sends the same form at most 60 times an hour.
+Without this setting Hasana ignores `X-Forwarded-For`, so no visitor can pretend to be someone else, but everyone behind the proxy counts as one connection: all visitors together can then send only 20 requests an hour through such forms, and share 120 reads a minute: each opening of a form is one read, and each sending another. These limits do not count people who are signed in.
+
+Someone who is signed in, together with the agents that act for them, sends the same form at most 60 times an hour, whatever connection they use. A form filled in on a task that exists does not count.
 
 Do not set `ASPNETCORE_FORWARDEDHEADERS_ENABLED` to `true`: it would believe `X-Forwarded-For` from anyone, whatever `Hasana__TrustedProxies` says, so Hasana refuses to start with it.
 

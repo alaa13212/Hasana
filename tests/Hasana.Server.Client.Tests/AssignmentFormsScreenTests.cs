@@ -322,19 +322,6 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_form_sent_too_often_says_to_try_later_and_keeps_the_answers()
-    {
-        IRenderedComponent<AssignmentForms> dialog = Assign();
-        dialog.Find("#question-3").Change("A3");
-        Server.Refuse<ITaskFormService, SentForm>(service => service.SendAsync(default!, default), Refusal.FormSentTooOften);
-
-        dialog.Find("#fill-form").Submit();
-
-        dialog.WaitForAssertion(() => Assert.Contains("Try again later.", dialog.Find("#fill-form [role=alert]").TextContent));
-        Assert.Equal("A3", dialog.Find("#question-3").GetAttribute("value"));
-    }
-
-    [Fact]
     public void A_form_that_cannot_be_opened_says_why_and_leaves_the_others()
     {
         Offer(BANNER, VIDEO);

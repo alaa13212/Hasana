@@ -50,22 +50,34 @@ public sealed class FormSendingLimitTests(PostgresContainer postgres) : FormTest
     }
 
     [Fact]
-    public async Task Filling_a_form_in_on_a_task_and_sending_it_by_link_at_once_cannot_both_take_the_last_place()
+    public async Task Two_sendings_at_once_cannot_both_take_the_last_place()
+    {
+        long form = await Forms.OpenAsync();
+        await SeedAsync((Cast.Omar, form), 59);
+        FormSubmission banner = await Forms.AnswerAsync((Cast.Omar, form, "A banner"));
+        FormSubmission poster = await Forms.AnswerAsync((Cast.Omar, form, "A poster"));
+        Refusal?[] outcomes = new Refusal?[2];
+
+        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects FOR UPDATE",
+            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Omar).SendAsync(banner, Ct)),
+            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Omar).SendAsync(poster, Ct)));
+
+        Assert.Equal([null, Refusal.FormSentTooOften], outcomes.Order());
+        Assert.Equal(1, await CountTasksAsync());
+    }
+
+    [Fact]
+    public async Task Filling_a_form_in_on_a_task_is_neither_counted_nor_limited()
     {
         long store = await Cast.Workspace.CreateTeamAsync("Store");
         TestWorkspace.Member huda = await Cast.Workspace.AddPersonToAsync("Huda Karim", (store, TeamRole.Lead));
         long task = await huda.QuickAddAsync(await huda.CreateProjectAsync("Shop", store), "Poster for the window");
         long form = await Forms.OfferAsync("Banner request");
-        await SeedAsync((huda, form), 59);
-        FormSubmission byLink = await Forms.AnswerAsync((huda, form, "A banner"));
-        Refusal?[] outcomes = new Refusal?[2];
+        await SeedAsync((huda, form), 60);
 
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Forms.Of(huda).SendAsync(byLink, Ct)),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Forms.FillInAsync((huda, form, task))));
+        await Forms.FillInAsync((huda, form, task));
 
-        Assert.Equal([null, Refusal.FormSentTooOften], outcomes.Order());
-        Assert.Equal(Refusal.FormSentTooOften, await TestWorkspace.OutcomeAsync(() => Forms.FillInAsync((huda, form, task))));
+        Assert.Equal(60, (await CountedFormsAsync()).Count);
     }
 
     [Fact]
