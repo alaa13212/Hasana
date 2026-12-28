@@ -14919,4 +14919,16 @@
   <data name="RemoveSectionShort" xml:space="preserve">
     <value>إزالة القسم</value>
   </data>
+  <data name="RefusalTooManyCommentAttachments" xml:space="preserve">
+    <value>لا يزيد التعليق على 100 ملف ورابط.</value>
+  </data>
+  <data name="RefusalTooManyCustomFields" xml:space="preserve">
+    <value>لا يزيد المشروع على 100 حقل مخصص، ومنها ما هو خارج القائمة.</value>
+  </data>
+  <data name="RefusalTooManyFieldOptions" xml:space="preserve">
+    <value>لا تزيد القائمة المنسدلة على 500 خيار.</value>
+  </data>
+  <data name="RefusalTooManyTemplateFields" xml:space="preserve">
+    <value>لا يزيد القالب على 100 حقل مخصص.</value>
+  </data>
 </root>

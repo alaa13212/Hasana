@@ -12,7 +12,7 @@ public interface IDraftService
 
     /// <summary>
     ///     Keeps the text as the caller's draft and answers its version; 0 when none stands because it is empty. Refuses with <see cref="Refusal.DraftGone" />, for what it belongs to
-    ///     that the caller may not read, or for a text too long to post.
+    ///     that the caller may not read, for a text too long to post, or with <see cref="Refusal.TooManyCommentAttachments" /> when its files and links grow past what a comment takes.
     /// </summary>
     Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken);
 

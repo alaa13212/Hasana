@@ -13,7 +13,7 @@ public interface IReportListService
     Task<ReportList> GetAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     At most <see cref="FindReportForm.MAX_COUNT" /> teams, projects and portfolios whose name has every typed word and whose Report the caller may open,
+    ///     At most <see cref="FindReportForm.MAX_COUNT" /> teams, projects and portfolios whose name has every typed word a search looks for and whose Report the caller may open,
     ///     by name; refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
     [Authorize]

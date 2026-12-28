@@ -70,6 +70,12 @@ public sealed class SearchFoldingTests
         Assert.Empty(SearchFolding.Terms(null));
     }
 
+    [Fact]
+    public void A_search_looks_for_the_first_twenty_different_words()
+    {
+        Assert.Equal("abcdefghijklmnopqrst".Select(letter => letter.ToString()), SearchFolding.SearchTerms("a A b c d e f g h i j k l m n o p q r s t u v w x y z").Select(term => term.Variants[0]));
+    }
+
     [Theory]
     [InlineData("Add the refund window", "refund", "refund")]
     [InlineData("Two Refunds due", "refund", "Refunds")]

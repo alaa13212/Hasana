@@ -50,6 +50,7 @@ internal sealed class TemplateProjects(
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_templates WHERE id = {form.TemplateId} FOR SHARE", cancellationToken);
             ProjectTemplate template = await templates.RequireReadAsync(
                 db.ProjectTemplates.AsNoTracking().WithSetup().Include(item => item.Views).Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), form.TemplateId, cancellationToken);
+            ListLimit.OF_PROJECT_FIELDS.RequireRoom(0, template.Fields.Count);
             Project project = await AddProjectAsync(form, template, cancellationToken);
             Dictionary<long, TemplateRoleFill> fills = await RequireFillsAsync(form.Roles, template, cancellationToken);
             (bool hasUsualReviewRules, List<string> leftOutReviewers) = await SetReviewRulesAsync(project, template, cancellationToken);
@@ -165,7 +166,7 @@ internal sealed class TemplateProjects(
         db.Sections.AddRange(sections.Values);
         Dictionary<ProjectTemplateField, CustomField> fields = template.Fields.ToDictionary(field => field, field => new CustomField { ProjectId = projectId, Name = field.Name, Kind = field.Kind, Position = field.Position });
         foreach ((ProjectTemplateField field, CustomField added) in fields)
-            added.OfferOptions(field.Options.Select(option => option.Name).ToList());
+            added.CopyOptions(field.Options.Select(option => option.Name).ToList());
 
         db.CustomFields.AddRange(fields.Values);
 

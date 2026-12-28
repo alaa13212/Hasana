@@ -14919,4 +14919,16 @@
   <data name="RemoveSectionShort" xml:space="preserve">
     <value>Remove section</value>
   </data>
+  <data name="RefusalTooManyCommentAttachments" xml:space="preserve">
+    <value>A comment can have at most 100 files and links.</value>
+  </data>
+  <data name="RefusalTooManyCustomFields" xml:space="preserve">
+    <value>A project can have at most 100 custom fields, including those off its list.</value>
+  </data>
+  <data name="RefusalTooManyFieldOptions" xml:space="preserve">
+    <value>A dropdown can have at most 500 options.</value>
+  </data>
+  <data name="RefusalTooManyTemplateFields" xml:space="preserve">
+    <value>A template can have at most 100 custom fields.</value>
+  </data>
 </root>

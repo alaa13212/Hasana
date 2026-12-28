@@ -1689,4 +1689,16 @@ public enum Refusal
 
     /// <summary>The person has as many unsent files as one may have, or as large ones together.</summary>
     TooManyUnsentFiles,
+
+    /// <summary>A comment, or a draft of one, holds more files and links than one may.</summary>
+    TooManyCommentAttachments,
+
+    /// <summary>The project has as many Custom fields as one may, those off its list counted.</summary>
+    TooManyCustomFields,
+
+    /// <summary>A Dropdown has more options than one may.</summary>
+    TooManyFieldOptions,
+
+    /// <summary>The project template has more Custom fields than one may.</summary>
+    TooManyTemplateFields,
 }

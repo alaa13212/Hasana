@@ -59,12 +59,12 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }
 
-    /// <summary>The tasks with every word of <paramref name="form" /> outside the place it searches; when there are none, those with the most of its words or words like them.</summary>
+    /// <summary>The tasks with every word a search for <paramref name="form" /> looks for outside the place it searches; when there are none, those with the most of its words or words like them.</summary>
     private async Task<SearchResults> FindNearestAsync(SearchForm form, CancellationToken cancellationToken)
     {
         SearchTyped typed = TypedConditions.For(form.Where?.Of ?? FilterOf.Tasks).Extract(form.Text, SearchOperators.EnglishNames);
         FilterGroup? where = typed.Within(form.Where);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(typed.Words);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(typed.Words);
         if (terms.Count == 0 || where?.Of == FilterOf.Projects)
             return SearchResults.Empty;
 
@@ -77,12 +77,12 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         return SearchResults.NearestOf(NearMatch.Similar, await ShowAsync(await new TaskSearch(db).ReadNearestAsync(request, cancellationToken), request, cancellationToken));
     }
 
-    /// <summary>What has every word of <paramref name="form" />, the form being valid.</summary>
+    /// <summary>What has every word a search for <paramref name="form" /> looks for, the form being valid.</summary>
     private async Task<SearchResults> FindAsync(SearchForm form, CancellationToken cancellationToken)
     {
         SearchTyped typed = TypedConditions.For(form.Where?.Of ?? FilterOf.Tasks).Extract(form.Text, SearchOperators.EnglishNames);
         FilterGroup? where = typed.Within(form.Where);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(typed.Words);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(typed.Words);
         if (terms.Count == 0 && where is null && form.Scope is null && form.Report is null)
             return SearchResults.Empty;
 
@@ -199,7 +199,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id), changeable.Contains(id), tasks.Reported?[id], excerpts.GetValueOrDefault(id)))).ToList();
     }
 
-    /// <summary>The projects the searcher may read that have every word and pass <paramref name="passing" />, null passing every one.</summary>
+    /// <summary>The projects the searcher may read that have every word of the request and pass <paramref name="passing" />, null passing every one.</summary>
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, Expression<Func<Project, bool>>? passing, CancellationToken cancellationToken)
     {
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
@@ -211,7 +211,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     }
 
     /// <summary>
-    ///     The Recorded decisions of the projects the searcher may read that have every word in what or why, those with the words in what first,
+    ///     The Recorded decisions of the projects the searcher may read that have every word of the request in what or why, those with the words in what first,
     ///     the standing before the superseded and those before the withdrawn among each, the newest first.
     /// </summary>
     private async Task<SearchGroup<RecordedDecisionResult>> FindRecordedDecisionsAsync(SearchRequest request, CancellationToken cancellationToken)
@@ -234,7 +234,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         return new SearchGroup<RecordedDecisionResult>(shown.Select(RecordedDecisionResult.From).ToList(), total);
     }
 
-    /// <summary>The goals the searcher may read that have every word in the name or the description, those with the words in the name first and the open before the closed among each.</summary>
+    /// <summary>The goals the searcher may read that have every word of the request in the name or the description, those with the words in the name first and the open before the closed among each.</summary>
     private async Task<SearchGroup<GoalSummary>> FindGoalsAsync(SearchRequest request, CancellationToken cancellationToken)
     {
         if (!request.Includes(SearchKind.Goal))

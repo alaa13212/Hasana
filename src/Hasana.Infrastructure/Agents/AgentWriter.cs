@@ -9,6 +9,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
@@ -24,6 +25,9 @@ namespace Hasana.Infrastructure.Agents;
 
 internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates, ITaskTemplateAccess templateAccess, IProjectAccess projectAccess) : IAgentWriter
 {
+    /// <summary>What the files and links of a comment are called together.</summary>
+    private const string COMMENT_ATTACHMENTS = "filesAndLinks";
+
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
@@ -232,7 +236,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
-        AgentList.RequireWithinLimits(new AgentList(nameof(comment.Files), comment.Files?.Count), new AgentList(nameof(comment.Links), comment.Links?.Count));
+        AgentList.RequireWithinLimits(new AgentList(nameof(comment.Files), comment.Files?.Count), new AgentList(nameof(comment.Links), comment.Links?.Count),
+            new AgentList(COMMENT_ATTACHMENTS, (comment.Files?.Count ?? 0) + (comment.Links?.Count ?? 0)) { Max = Comment.MAX_ATTACHMENTS });
         if (comment.StatusUpdateId is { } statusUpdateId)
         {
             if (comment.TaskId is not null || comment.Files is { Count: > 0 } || comment.Links is { Count: > 0 })

@@ -16,6 +16,9 @@ public sealed class Comment : WrittenCommentBase, IWrittenComment, ITaskScoped, 
     /// <summary>The longest comment as a person sends it, with the names in its mentions.</summary>
     public const int MAX_TYPED_BODY_LENGTH = MAX_BODY_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
+    /// <summary>The most files and links together on one comment.</summary>
+    public const int MAX_ATTACHMENTS = 100;
+
     public long Id { get; set; }
 
     public long TaskId { get; set; }
