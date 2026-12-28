@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Drafts;
@@ -48,6 +49,12 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The length of a <see cref="StorageKey" />.</summary>
     public const int STORAGE_KEY_LENGTH = 32;
 
+    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, and a Text picture for a text to show it, unless a draft holds it.</summary>
+    public static readonly TimeSpan UNSENT_LIFETIME = TimeSpan.FromDays(1);
+
+    /// <summary>Whether it is a Text picture no saved text is known to have shown, a draft aside.</summary>
+    public static readonly Expression<Func<Attachment, bool>> IS_PICTURE_NEVER_SHOWN = file => file.IsTextPicture && !file.HasBeenShown;
+
     public long Id { get; set; }
 
     /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet, on a Task template, on a Private note and for a Text picture.</summary>
@@ -80,8 +87,11 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>Whether it is a Text picture, which whoever may read the text may open.</summary>
     public bool IsTextPicture { get; set; }
 
-    /// <summary>Since when no text it belongs to shows it, the time it was uploaded until one does, or when another text was last found to show it; null while one it belongs to shows it, and for any other attachment.</summary>
+    /// <summary>Since when no text it belongs to shows it, which is <see cref="AddedAt" /> until one does, or when the clean-up last found another text or a draft that shows it; null while one it belongs to shows it, and for any other attachment.</summary>
     public DateTimeOffset? LeftTextAt { get; set; }
+
+    /// <summary>Whether a saved text, its own or any other but not a draft, has shown the Text picture; false for any other attachment.</summary>
+    public bool HasBeenShown { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -164,7 +174,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     public bool ShouldGetSmallCopy => StorageKey is not null && Scan == ScanState.Ready && !HasSmallCopy && AttachmentMedia.Of(Name).IsShrinkable;
 
     /// <summary>A new attachment of the same file or link, on nothing yet, sharing the stored file.</summary>
-    public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, HasSmallCopy = HasSmallCopy, AddedById = AddedById, AddedAt = AddedAt, SearchText = SearchText };
+    public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, HasSmallCopy = HasSmallCopy, AddedById = AddedById, AddedAt = AddedAt, HasBeenShown = HasBeenShown, SearchText = SearchText };
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

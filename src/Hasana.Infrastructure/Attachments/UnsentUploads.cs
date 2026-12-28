@@ -1,20 +1,22 @@
+using System.Linq.Expressions;
 using Hasana.Application.Attachments;
+using Hasana.Application.Drafts;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Drafts;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, IJobQueue jobs, TimeProvider clock, ILogger<UnsentUploads> logger) : IUnsentUploads
+internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, IDraftPlaces places, IJobQueue jobs, TimeProvider clock, ILogger<UnsentUploads> logger) : IUnsentUploads
 {
-    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it, and how long a Text picture no text has shown yet counts as unsent.</summary>
-    private static readonly TimeSpan UNSENT_LIFETIME = TimeSpan.FromDays(1);
-
     public async Task<IReadOnlyList<string>> BeginAsync(UploadBatch batch, CancellationToken cancellationToken)
     {
         List<string> keys = batch.Files.Select(_ => StorageKeyExtensions.NewStorageKey()).ToList();
@@ -47,10 +49,10 @@ internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, 
 
     private static long SizeOf(FileIntake file) => file.Length ?? file.Limit;
 
-    /// <summary>Has the content under each of <paramref name="keys" /> deleted once <see cref="UNSENT_LIFETIME" /> is over, unless an attachment holds it for good or a draft has it then.</summary>
+    /// <summary>Has the content under each of <paramref name="keys" /> deleted once <see cref="Attachment.UNSENT_LIFETIME" /> is over, unless an attachment holds it for good or a draft has it then.</summary>
     private async Task PlanReleaseAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken)
     {
-        DateTimeOffset end = clock.GetUtcNow() + UNSENT_LIFETIME;
+        DateTimeOffset end = clock.GetUtcNow() + Attachment.UNSENT_LIFETIME;
         foreach (string key in keys)
             await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), end, cancellationToken);
     }
@@ -73,14 +75,27 @@ internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, 
             throw new RefusedException(Refusal.TooManyUnsentFiles);
     }
 
-    /// <summary>The stored files of the person with <paramref name="personId" /> that wait to be sent. Those of a draft they can no longer read are left out, as they cannot remove them.</summary>
+    /// <summary>The stored files of the person with <paramref name="personId" /> that wait to be sent. A Text picture no saved text has shown waits for <see cref="Attachment.UNSENT_LIFETIME" />, and for as long as a draft of theirs shows it. Files only a draft they can no longer read holds are left out.</summary>
     private async Task<List<KeptFile>> ReadWaitingAsync(long personId, CancellationToken cancellationToken)
     {
         IQueryable<Attachment> readable = db.ReadableAttachments(await visibility.GetScopeAsync(cancellationToken));
-        DateTimeOffset since = clock.GetUtcNow() - UNSENT_LIFETIME;
-        return await db.Attachments
-            .Where(file => file.AddedById == personId && file.StorageKey != null && (file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)) || file.IsTextPicture && file.LeftTextAt == file.AddedAt && file.AddedAt > since))
+        DateTimeOffset since = clock.GetUtcNow() - Attachment.UNSENT_LIFETIME;
+        long[] inDrafts = await FindInDraftsAsync(personId, cancellationToken);
+        Expression<Func<Attachment, bool>> isWaiting = Attachment.IS_PICTURE_NEVER_SHOWN.And(file => file.AddedAt > since || inDrafts.Contains(file.Id)).Or(file => file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)));
+        return await db.Attachments.Where(file => file.AddedById == personId && file.StorageKey != null).Where(isWaiting)
             .Select(file => new KeptFile(file.StorageKey!, file.Size)).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The ids of the attachments that the texts of the drafts of the person with <paramref name="personId" /> name, of those they can still read.</summary>
+    private async Task<long[]> FindInDraftsAsync(long personId, CancellationToken cancellationToken)
+    {
+        List<Draft> drafts = await db.Drafts.AsNoTracking().Where(draft => draft.AuthorId == personId
+                && (draft.Text.Contains(TextPictureExtensions.ATTACHMENT_ADDRESS) || draft.NextSteps.Contains(TextPictureExtensions.ATTACHMENT_ADDRESS))).ToListAsync(cancellationToken);
+        if (drafts.Count == 0)
+            return [];
+
+        IReadOnlyDictionary<DraftPlace, DraftItem> readable = await places.ReadAsync(drafts.Select(draft => draft.Place).ToList(), cancellationToken);
+        return drafts.Where(draft => readable.ContainsKey(draft.Place)).SelectMany(draft => draft.Text.NamedAttachmentIds().Concat(draft.NextSteps.NamedAttachmentIds())).Distinct().ToArray();
     }
 
     /// <summary>A stored file: the key it is stored under, and its size in bytes.</summary>
