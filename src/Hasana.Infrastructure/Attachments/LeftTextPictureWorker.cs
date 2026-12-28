@@ -1,5 +1,6 @@
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Deletion;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
@@ -10,7 +11,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Removes, with their files, the Text pictures whose own texts have not shown them for <see cref="DeletionRetention.DAYS" /> days, and keeps one that another text shows for as long again.</summary>
+/// <summary>
+///     Removes, with their files, the Text pictures no text has shown within <see cref="Attachment.UNSENT_LIFETIME" />, once no draft holds them, and those whose own texts have not shown them for
+///     <see cref="DeletionRetention.DAYS" /> days. One that another text shows, or a draft after a text has, is kept for as long again.
+/// </summary>
 internal sealed class LeftTextPictureWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<LeftTextPictureWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
     /// <summary>How many pictures are looked for in the texts at a time.</summary>
@@ -21,29 +25,32 @@ internal sealed class LeftTextPictureWorker(IServiceScopeFactory scopes, TimePro
         IWorkChanges changes = services.GetRequiredService<IWorkChanges>();
         ITextPictures pictures = services.GetRequiredService<ITextPictures>();
         ITaskRemoval removal = services.GetRequiredService<ITaskRemoval>();
-        DateTimeOffset cutOff = DeletionRetention.CutOff(Clock.GetUtcNow());
-        IQueryable<Attachment> left = services.GetRequiredService<HasanaDbContext>().Attachments.IgnoreQueryFilters().Where(picture => picture.IsTextPicture && picture.LeftTextAt <= cutOff);
+        DateTimeOffset now = Clock.GetUtcNow();
+        DateTimeOffset cutOff = DeletionRetention.CutOff(now);
+        DateTimeOffset unsentCutOff = now - Attachment.UNSENT_LIFETIME;
+        IQueryable<Attachment> left = services.GetRequiredService<HasanaDbContext>().Attachments.IgnoreQueryFilters().Where(picture => picture.IsTextPicture && picture.LeftTextAt <= unsentCutOff)
+            .Where(Attachment.IS_PICTURE_NEVER_SHOWN.Or(picture => picture.LeftTextAt <= cutOff));
         await ForEachPageAsync(async after => await left.Select(picture => picture.Id).Where(id => id > after).OrderBy(id => id).Take(PAGE_SIZE).ToArrayAsync(cancellationToken), async page =>
         {
-            IReadOnlySet<long> shownIds = await pictures.FindShownAsync(page, cancellationToken);
-            foreach (long id in page)
-                await changes.ChangeTogetherAsync(() => shownIds.Contains(id) ? KeepAsync(id) : RemoveAsync(id), cancellationToken);
+            if (page.Length > 0)
+                await changes.ChangeTogetherAsync(() => CleanAsync(page), cancellationToken);
 
             return page.Length == PAGE_SIZE ? page[^1] : null;
         });
 
-        Task KeepAsync(long id)
+        async Task CleanAsync(long[] ids)
         {
-            DateTimeOffset now = Clock.GetUtcNow();
-            return changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(left.Where(picture => picture.Id == id), setters => setters.SetProperty(picture => picture.LeftTextAt, now), []), cancellationToken);
-        }
-
-        async Task RemoveAsync(long id)
-        {
-            IQueryable<Attachment> rows = left.Where(picture => picture.Id == id);
-            string[] keys = await rows.Select(picture => picture.StorageKey!).ToArrayAsync(cancellationToken);
-            await changes.DeleteInBulkAsync(rows, [], cancellationToken);
+            (long[] inTexts, long[] inDrafts) = await pictures.HoldAndFindShownAsync(ids, cancellationToken);
+            IQueryable<Attachment> held = left.Where(picture => ids.Contains(picture.Id));
+            await KeepAsync(held.Where(picture => inTexts.Contains(picture.Id)));
+            await KeepAsync(held.Where(Attachment.IS_PICTURE_NEVER_SHOWN.Not()).Where(picture => inDrafts.Contains(picture.Id)));
+            IQueryable<Attachment> unshown = held.Where(picture => !inTexts.Contains(picture.Id) && !inDrafts.Contains(picture.Id));
+            string[] keys = await unshown.Select(picture => picture.StorageKey!).ToArrayAsync(cancellationToken);
+            await changes.DeleteInBulkAsync(unshown, [], cancellationToken);
             await removal.ReleaseAsync(keys, cancellationToken);
         }
+
+        Task KeepAsync(IQueryable<Attachment> shown) =>
+            changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(shown, setters => setters.SetProperty(picture => picture.LeftTextAt, now), []), cancellationToken);
     }
 }

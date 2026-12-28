@@ -85,6 +85,10 @@ internal sealed class TextPictures(
             made.LeftTextAt = made.AddedAt;
         }
 
+        long[] copiedIds = foreign.Where(picture => readableIds.Contains(picture.Id)).Select(picture => picture.Id).ToArray();
+        DateTimeOffset now = clock.GetUtcNow();
+        IQueryable<Attachment> firstShown = db.Attachments.IgnoreQueryFilters().Where(Attachment.IS_PICTURE_NEVER_SHOWN).Where(picture => copiedIds.Contains(picture.Id));
+        await changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(firstShown, setters => setters.SetProperty(picture => picture.LeftTextAt, now), []), cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long?> replacements = foreign.Where(picture => owned.ContainsKey(picture.StorageKey!)).ToDictionary(picture => picture.Id, picture => (long?)owned[picture.StorageKey!].Id);
         return texts.Select(text => text.WithAttachments(replacements, markdownText, cancellationToken)).ToList();
@@ -109,40 +113,42 @@ internal sealed class TextPictures(
         return read.Select(item => item.Copy.Text.ReplaceAttachments(item.Ids.ToDictionary(id => id, id => made.GetValueOrDefault((item.Copy.To, id))?.Id), cancellationToken)).ToList();
     }
 
-    public async Task<IReadOnlySet<long>> FindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
+    public async Task<ShownPictures> HoldAndFindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
     {
         if (pictureIds.Length == 0)
-            return new HashSet<long>();
+            return new ShownPictures([], []);
 
+        await HoldAsync(pictureIds, cancellationToken);
         List<string> ids = pictureIds.Select(id => id.ToInvariantString()).ToList();
-        List<string> shown = await db.Database.SqlQuery<string>($"""
-            SELECT DISTINCT found[1] AS "Value"
+        List<ShownPicture> shown = await db.Database.SqlQuery<ShownPicture>($"""
+            SELECT DISTINCT found[1] AS id, is_draft
             FROM (
-                SELECT description AS body FROM tasks
-                UNION ALL SELECT body FROM comments
-                UNION ALL SELECT text FROM drafts
-                UNION ALL SELECT next_steps FROM drafts
-                UNION ALL SELECT description FROM private_notes
-                UNION ALL SELECT description FROM goals
-                UNION ALL SELECT current_progress FROM goal_status_updates
-                UNION ALL SELECT next_steps FROM goal_status_updates
-                UNION ALL SELECT description FROM projects
-                UNION ALL SELECT current_progress FROM status_updates
-                UNION ALL SELECT next_steps FROM status_updates
-                UNION ALL SELECT body FROM status_update_comments
-                UNION ALL SELECT why FROM recorded_decisions
-                UNION ALL SELECT context FROM decision_rounds
-                UNION ALL SELECT answer FROM decision_rounds
-                UNION ALL SELECT comment FROM review_verdicts
-                UNION ALL SELECT comment FROM rule_actions
-                UNION ALL SELECT introduction FROM forms
-                UNION ALL SELECT description FROM project_templates
-                UNION ALL SELECT content::text FROM project_template_parts
-                UNION ALL SELECT description FROM task_template_tasks
+                SELECT description AS body, false AS is_draft FROM tasks
+                UNION ALL SELECT body, false FROM comments
+                UNION ALL SELECT text, true FROM drafts
+                UNION ALL SELECT next_steps, true FROM drafts
+                UNION ALL SELECT description, false FROM private_notes
+                UNION ALL SELECT description, false FROM goals
+                UNION ALL SELECT current_progress, false FROM goal_status_updates
+                UNION ALL SELECT next_steps, false FROM goal_status_updates
+                UNION ALL SELECT description, false FROM projects
+                UNION ALL SELECT current_progress, false FROM status_updates
+                UNION ALL SELECT next_steps, false FROM status_updates
+                UNION ALL SELECT body, false FROM status_update_comments
+                UNION ALL SELECT why, false FROM recorded_decisions
+                UNION ALL SELECT context, false FROM decision_rounds
+                UNION ALL SELECT answer, false FROM decision_rounds
+                UNION ALL SELECT comment, false FROM review_verdicts
+                UNION ALL SELECT comment, false FROM rule_actions
+                UNION ALL SELECT introduction, false FROM forms
+                UNION ALL SELECT description, false FROM project_templates
+                UNION ALL SELECT content::text, false FROM project_template_parts
+                UNION ALL SELECT description, false FROM task_template_tasks
             ) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
             WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({ids})
             """).ToListAsync(cancellationToken);
-        return shown.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToHashSet();
+        ILookup<bool, long> idsByDraft = shown.ToLookup(picture => picture.IsDraft, picture => long.Parse(picture.Id, CultureInfo.InvariantCulture));
+        return new ShownPictures([.. idsByDraft[false]], [.. idsByDraft[true]]);
     }
 
     /// <summary>A copy of <paramref name="picture" />, added to <paramref name="owner" /> by the caller now.</summary>
@@ -179,4 +185,7 @@ internal sealed class TextPictures(
         string description = await db.ProjectTemplates.Where(template => template.Id == templateId).Select(template => template.Description).SingleAsync(cancellationToken);
         return [description, .. formParts.Select(part => part.Read<FormContentForm>().Introduction)];
     }
+
+    /// <summary>A picture found in a text.</summary>
+    private sealed record ShownPicture(string Id, bool IsDraft);
 }

@@ -1,8 +1,10 @@
+using System.Linq.Expressions;
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -12,9 +14,6 @@ namespace Hasana.Infrastructure.Attachments;
 
 internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, IJobQueue jobs, TimeProvider clock, ILogger<UnsentUploads> logger) : IUnsentUploads
 {
-    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it, and how long a Text picture no text has shown yet counts as unsent.</summary>
-    private static readonly TimeSpan UNSENT_LIFETIME = TimeSpan.FromDays(1);
-
     public async Task<IReadOnlyList<string>> BeginAsync(UploadBatch batch, CancellationToken cancellationToken)
     {
         List<string> keys = batch.Files.Select(_ => StorageKeyExtensions.NewStorageKey()).ToList();
@@ -47,10 +46,10 @@ internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, 
 
     private static long SizeOf(FileIntake file) => file.Length ?? file.Limit;
 
-    /// <summary>Has the content under each of <paramref name="keys" /> deleted once <see cref="UNSENT_LIFETIME" /> is over, unless an attachment holds it for good or a draft has it then.</summary>
+    /// <summary>Has the content under each of <paramref name="keys" /> deleted once <see cref="Attachment.UNSENT_LIFETIME" /> is over, unless an attachment holds it for good or a draft has it then.</summary>
     private async Task PlanReleaseAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken)
     {
-        DateTimeOffset end = clock.GetUtcNow() + UNSENT_LIFETIME;
+        DateTimeOffset end = clock.GetUtcNow() + Attachment.UNSENT_LIFETIME;
         foreach (string key in keys)
             await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), end, cancellationToken);
     }
@@ -77,9 +76,9 @@ internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, 
     private async Task<List<KeptFile>> ReadWaitingAsync(long personId, CancellationToken cancellationToken)
     {
         IQueryable<Attachment> readable = db.ReadableAttachments(await visibility.GetScopeAsync(cancellationToken));
-        DateTimeOffset since = clock.GetUtcNow() - UNSENT_LIFETIME;
-        return await db.Attachments
-            .Where(file => file.AddedById == personId && file.StorageKey != null && (file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)) || file.IsTextPicture && file.LeftTextAt == file.AddedAt && file.AddedAt > since))
+        DateTimeOffset since = clock.GetUtcNow() - Attachment.UNSENT_LIFETIME;
+        Expression<Func<Attachment, bool>> isWaiting = Attachment.IS_PICTURE_NEVER_SHOWN.And(file => file.AddedAt > since).Or(file => file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)));
+        return await db.Attachments.Where(file => file.AddedById == personId && file.StorageKey != null).Where(isWaiting)
             .Select(file => new KeptFile(file.StorageKey!, file.Size)).ToListAsync(cancellationToken);
     }
 

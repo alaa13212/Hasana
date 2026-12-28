@@ -22,6 +22,6 @@ internal interface ITextPictures
     /// <summary>Gives the new owner of each of <paramref name="copies" />, which is saved, its own copies of the ready pictures the text shows, and answers the texts with them in place and without any other attachment.</summary>
     Task<IReadOnlyList<string>> CopyAsync(IReadOnlyList<TextCopy> copies, CancellationToken cancellationToken);
 
-    /// <summary>Those of <paramref name="pictureIds" /> that any text still shows, whatever it belongs to, also when that is Deleted.</summary>
-    Task<IReadOnlySet<long>> FindShownAsync(long[] pictureIds, CancellationToken cancellationToken);
+    /// <summary>Holds the pictures with <paramref name="pictureIds" /> until the open change ends, and answers which of them are still shown.</summary>
+    Task<ShownPictures> HoldAndFindShownAsync(long[] pictureIds, CancellationToken cancellationToken);
 }
