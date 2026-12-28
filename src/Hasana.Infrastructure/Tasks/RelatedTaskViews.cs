@@ -13,7 +13,7 @@ internal sealed class RelatedTaskViews(HasanaDbContext db, IVisibility visibilit
 {
     public async Task<RelatedTasksView> ReadAsync(long taskId, bool canChange, CancellationToken cancellationToken)
     {
-        var linked = await db.RelatedTasks.Where(link => link.TaskId == taskId && link.Related.DeletedAt == null).OrderBy(link => link.RelatedId)
+        var linked = await db.RelatedTasks.Where(link => link.TaskId == taskId && link.Related.DeletedAt == null).OrderBy(link => link.Id)
             .Select(link => new { link.Id, link.RelatedId }).ToListAsync(cancellationToken);
         if (linked.Count == 0)
             return RelatedTasksView.None;

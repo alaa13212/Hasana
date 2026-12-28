@@ -200,6 +200,29 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_waiting_task_lists_a_private_task_after_the_readable_ones_by_name_whichever_is_older()
+    {
+        long legal = await _workspace.CreateTeamAsync("Legal");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (legal, TeamRole.Lead));
+        long hidden = await lina.CreateProjectAsync("Secret", (legal, ItemVisibility.Private));
+        long older = await lina.QuickAddAsync(hidden, "Contract");
+        long rig = await _sara.QuickAddOwnAsync(_project, "Rig");
+        long ink = await _sara.QuickAddOwnAsync(_project, "Ink");
+        long newer = await lina.QuickAddAsync(hidden, "Annex");
+        long[] waiting = [await OwnAsync("Poster"), await OwnAsync("Banner")];
+        foreach ((long task, long secret) in waiting.Zip([older, newer]))
+        {
+            foreach ((TestWorkspace.Member member, long blocking) in new[] { (_mona, rig), (_mona, ink), (lina, secret) })
+                await _workspace.Server.Api<IDependencyService>(member.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = blocking }, Ct);
+        }
+
+        IReadOnlyList<MyTaskRow> rows = (await MineAsync(_mona)).WaitingOnOthers;
+
+        Assert.Equal(waiting.Order(), rows.Select(row => row.Task.Id).Order());
+        Assert.All(rows, row => Assert.Equal([new WaitedOn("Ink", ink), new WaitedOn("Rig", rig), new WaitedOn(null)], row.WaitsOn));
+    }
+
+    [Fact]
     public async Task A_completed_task_stays_in_its_section_for_7_days_and_goes_on_top_of_it_when_reopened()
     {
         long sketch = await OwnAsync("Sketch");
