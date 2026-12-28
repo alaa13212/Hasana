@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Drops the file, with its small copy, of an upload nobody posted or sent and no draft holds, and of a purged attachment once no attachment row refers to it; the upload counts as being received no more.</summary>
-internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage) : IJobHandler<ReleaseAttachmentContent>
+/// <summary>Drops the file, with its small copy, of an upload nobody posted or sent and no draft holds, of a copy made for an import that failed, and of a purged attachment once no attachment row refers to it; the upload counts as being received no more.</summary>
+internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, TimeProvider clock) : IJobHandler<ReleaseAttachmentContent>
 {
     public async Task HandleAsync(ReleaseAttachmentContent job, CancellationToken cancellationToken)
     {
@@ -22,7 +22,7 @@ internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkC
         if (await db.Attachments.IgnoreQueryFilters().AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
             return;
 
-        await storage.DeleteAsync(job.Key.ToSmallCopyKey(), cancellationToken);
-        await storage.DeleteAsync(job.Key, cancellationToken);
+        await clock.AskStorageAsync(token => storage.DeleteAsync(job.Key.ToSmallCopyKey(), token), cancellationToken);
+        await clock.AskStorageAsync(token => storage.DeleteAsync(job.Key, token), cancellationToken);
     }
 }

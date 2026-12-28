@@ -113,6 +113,27 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_failed_call_ends_and_its_files_are_deleted_later_when_storage_never_answers_a_delete()
+    {
+        _workspace.Server.Intercept(new FailingCommits("INSERT INTO comments"));
+        Files.SilentDeletes = 1;
+
+        Task failing = FailAsync("add_comment");
+        while (!failing.IsCompleted)
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(5));
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+        }
+
+        await failing;
+        Assert.Equal((0, 2), (Files.SilentDeletes, Files.Keys.Count));
+        Files.SilentDeletes = 1;
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
+        await _workspace.RunJobsUntilFilesKeptAsync(0);
+        Assert.Equal(0, Files.SilentDeletes);
+    }
+
+    [Fact]
     public async Task A_call_refused_for_its_words_its_links_or_its_task_stores_nothing()
     {
         object[] files = [FileOf("a.txt")];

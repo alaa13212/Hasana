@@ -7,14 +7,14 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Attachments;
 
 /// <summary>Asks the storage for one change as the process starts, and logs an error when it cannot be made.</summary>
-internal sealed class AttachmentStorageCheck(IAttachmentStorage storage, IConfiguration configuration, ILogger<AttachmentStorageCheck> logger) : BackgroundService
+internal sealed class AttachmentStorageCheck(IAttachmentStorage storage, IConfiguration configuration, TimeProvider clock, ILogger<AttachmentStorageCheck> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
         try
         {
-            await storage.DeleteAsync(StorageKeyExtensions.NewStorageKey(), stoppingToken);
+            await clock.AskStorageAsync(token => storage.DeleteAsync(StorageKeyExtensions.NewStorageKey(), token), stoppingToken);
         }
         catch (Exception unreachable) when (!stoppingToken.IsCancellationRequested)
         {

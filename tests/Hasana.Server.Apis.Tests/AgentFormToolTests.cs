@@ -188,7 +188,7 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
         Assert.Equal((true, 1), (failed.IsError, commits.Count));
         Assert.Equal(3, Cast.Workspace.Server.Files.Keys.Count);
         TaskDetail made = await Cast.Dina.Tasks.GetTaskAsync(sent.TaskId, Ct);
-        Assert.Equal(["one.txt", "three.txt", "two.txt"], made.Attachments!.Select(attachment => attachment.Name).Order());
+        Assert.Equal(["one.txt", "two.txt", "three.txt"], made.Attachments!.Select(attachment => attachment.Name));
     }
 
     [Fact]
