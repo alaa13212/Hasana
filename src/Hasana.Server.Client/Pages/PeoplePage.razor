@@ -6,11 +6,17 @@
 @using Hasana.Application.Rules
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Pictures
 @inject IPersonService PersonService
 @inject IWeeklyCapacityService CapacityService
+@inject IPersonPictureService PictureService
+@inject IPersonPictureAddresses Pictures
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
+<PictureWatch OnChanged="StateHasChanged"/>
 <SettingsLayout Heading="@Localizer["People"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
     <Actions>
         @if (Person.IsWorkspaceAdmin)
@@ -23,7 +29,7 @@
             <FindBox Id="find-person" Label="@Localizer["FindListedPerson"]" Count="_people.Shown?.Count ?? 0" @bind-Text="_search"/>
             <ListWindow TItem="ListedPerson" ListId="people" Items="Found" Context="shown">
                 <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@(IsSearching ? Localizer["NoPersonFound", _search.Trim().Isolated()] : Localizer["NoPeople"])" ItemId="@(person => $"person-{person.Id}")"
-                           ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
+                           ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "row-linked is-deactivated" : "row-linked")">
                     <ItemTemplate Context="person">
                         <span class="item-name">
                             <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
@@ -51,17 +57,27 @@
                             }
                         </span>
                         <span class="item-cell is-tool row-tools">
-                            @if (!person.IsDeactivated && person.Id != Person.Id)
+                            @if (CanDeactivate(person) || HasPicture(person))
                             {
                                 <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
-                                    <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
-                                                  OnClick="() => DeactivateAsync(person)"/>
+                                    @if (HasPicture(person))
+                                    {
+                                        <ActionButton Id="@($"remove-picture-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Trash" Text="@Localizer["RemovePicture"]" OnClick="() => AskToRemovePictureAsync(person)"/>
+                                    }
+                                    @if (CanDeactivate(person))
+                                    {
+                                        <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
+                                                      OnClick="() => DeactivateAsync(person)"/>
+                                    }
                                 </MoreActionsMenu>
                             }
                         </span>
                     </ItemTemplate>
                 </ItemTable>
             </ListWindow>
+            <ConfirmDialog Id="@PICTURE_DIALOG_ID" Title="@Localizer["RemovePictureOfTitle", (_pictured?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{PICTURE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemovePicture"]" OnConfirm="RemovePictureAsync">
+                <Message>@Localizer["RemovePictureOfNote"]</Message>
+            </ConfirmDialog>
             <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
         </AdminOnly>
     </ChildContent>
@@ -71,7 +87,13 @@
     /// <summary>Where workspace admins see and deactivate people.</summary>
     public const string ROUTE = PersonLink.ROOT;
 
+    private const string PICTURE_DIALOG_ID = "remove-person-picture";
+
     private readonly ShownWithChanges<IReadOnlyList<ListedPerson>> _people;
+
+    /// <summary>The person whose picture the admin is asked about; null before the first.</summary>
+    private ListedPerson? _pictured;
+
     private string _search = string.Empty;
     private long? _menuPersonId;
     private RuleUseGuard _uses = null!;
@@ -94,6 +116,24 @@
     }
 
     private static IReadOnlyList<string> TeamNamesOf(ListedPerson person) => person.Teams.Select(team => team.Name).ToList();
+
+    private bool HasPicture(ListedPerson person) => Pictures.Find(person.Id, PersonPictureSize.Small) is not null;
+
+    /// <summary>Whether the admin may deactivate a person, which they never do to themselves.</summary>
+    private bool CanDeactivate(ListedPerson person) => !person.IsDeactivated && person.Id != Person.Id;
+
+    private Task AskToRemovePictureAsync(ListedPerson person)
+    {
+        _menuPersonId = null;
+        _pictured = person;
+        return Elements.ShowDialogAsync(PICTURE_DIALOG_ID);
+    }
+
+    private async Task RemovePictureAsync()
+    {
+        await ActAsync(() => PictureService.RemoveAsync(_pictured!.Id, CancellationToken.None), shouldReload: false);
+        await Pictures.ReloadAsync();
+    }
 
     private bool IsFound(ListedPerson person) =>
         TeamNamesOf(person).Append(person.Name).Append(person.Email).Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));

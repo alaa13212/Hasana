@@ -35,6 +35,7 @@ if (role.ShouldServePages)
     app.MapGitHubWebhooks();
     app.MapAgents();
     app.MapBrandLogos();
+    app.MapPersonPictures();
     app.MapBrandedPage();
 }
 

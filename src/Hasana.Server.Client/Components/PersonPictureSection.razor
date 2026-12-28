@@ -1,0 +1,116 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Pictures
+@inject IPersonPictureService PictureService
+@inject IPersonPictureAddresses Pictures
+@inject IBrowserPictureCrop Crop
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<PictureWatch OnChanged="StateHasChanged"/>
+<PageSection Id="preferences-picture" Heading="@Localizer["PersonPicture"]">
+    <div class="own-picture">
+        <PersonAvatar PersonId="Me.Id" Name="@Me.Name"/>
+        <div class="own-picture-tools">
+            <label class="btn btn-sm picture-pick">
+                <Icon Name="IconName.Paperclip" Class="size-4"/>
+                <span>@Localizer[HasPicture ? "ChangePicture" : "UploadPicture"]</span>
+                <input id="picture-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" aria-describedby="picture-hint" @ref="_input" @onchange="PickAsync"/>
+            </label>
+            @if (HasPicture)
+            {
+                <ConfirmButton Id="remove-picture" Class="btn-ghost btn-sm" Text="@Localizer["RemovePicture"]" Title="@Localizer["RemovePictureTitle"]" OnConfirm="RemoveAsync">
+                    <Message>@Localizer["RemoveOwnPictureNote"]</Message>
+                </ConfirmButton>
+            }
+            <p id="picture-hint" class="field-hint">@Localizer["PictureHint"]</p>
+        </div>
+    </div>
+    @if (!_isCropping)
+    {
+        <RefusalAlert Refusal="@(_pickRefusal ?? Refusal)" IsSmall="true"/>
+    }
+</PageSection>
+
+<Modal Id="@DIALOG_ID" Title="@Localizer["PositionPicture"]" BoxClass="picture-crop-box" OnClosed="LeaveCropAsync">
+    <div @ref="_stage" class="picture-stage" tabindex="0" role="application" aria-label="@Localizer["PictureStage"]" aria-describedby="picture-stage-hint" data-zoom="picture-zoom">
+        <img alt="" draggable="false"/>
+        <span class="picture-stage-circle" aria-hidden="true"></span>
+    </div>
+    <label class="picture-zoom">
+        <span>@Localizer["Zoom"]</span>
+        <input id="picture-zoom" type="range" class="range range-primary range-sm" step="0.01"/>
+    </label>
+    <p id="picture-stage-hint" class="field-hint">@Localizer["PictureStageHint"]</p>
+    @if (_isCropping)
+    {
+        <RefusalAlert Refusal="Refusal" IsSmall="true"/>
+    }
+    <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" commandfor="@DIALOG_ID" command="close">@Localizer["Cancel"]</button>
+        <ActionButton Id="save-picture" Class="btn-primary" IsWaitShown="true" Text="@Localizer["Save"]" OnClick="SaveAsync"/>
+    </div>
+</Modal>
+
+@code {
+    private const string DIALOG_ID = "picture-crop";
+
+    private ElementReference _input;
+    private ElementReference _stage;
+    private bool _isCropping;
+
+    /// <summary>Why the file picked last cannot be used; null when it can.</summary>
+    private Refusal? _pickRefusal;
+
+    /// <summary>The person signed in.</summary>
+    [CascadingParameter]
+    private SignedInPerson Me { get; set; } = null!;
+
+    private bool HasPicture => Pictures.Find(Me.Id, PersonPictureSize.Large) is not null;
+
+    /// <summary>Puts the picked file in the dialog, or says why it cannot be used.</summary>
+    private async Task PickAsync()
+    {
+        if (await Crop.OpenAsync(_input, _stage) is not { } picked)
+            return;
+
+        ForgetRefusal();
+        _pickRefusal = picked.Refusal;
+        if (_pickRefusal is not null)
+            return;
+
+        _isCropping = true;
+        await Elements.ShowDialogAsync(DIALOG_ID);
+    }
+
+    private async Task SaveAsync()
+    {
+        await ActAsync(async () =>
+        {
+            byte[] content = await Crop.DrawAsync(_stage) ?? throw new RefusedException(Application.Refusals.Refusal.InvalidPersonPicture);
+            await PictureService.UploadAsync(new PersonPictureForm { Content = content }, CancellationToken.None);
+        }, shouldReload: false);
+        if (Refusal is not null)
+            return;
+
+        await Pictures.ReloadAsync();
+        await Elements.CloseDialogAsync(DIALOG_ID);
+    }
+
+    private async Task RemoveAsync()
+    {
+        _pickRefusal = null;
+        await ActAsync(() => PictureService.RemoveOwnAsync(CancellationToken.None), shouldReload: false);
+        await Pictures.ReloadAsync();
+    }
+
+    private Task LeaveCropAsync()
+    {
+        _isCropping = false;
+        ForgetRefusal();
+        return Crop.ClearAsync(_stage);
+    }
+}

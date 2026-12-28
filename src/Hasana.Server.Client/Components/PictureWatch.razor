@@ -1,0 +1,15 @@
+@implements IDisposable
+@using Hasana.Server.Client.Pictures
+@inject IPersonPictureAddresses Pictures
+
+@code {
+    /// <summary>Raised when the picture of anyone changes.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnChanged { get; set; }
+
+    public void Dispose() => Pictures.Changed -= Tell;
+
+    protected override void OnInitialized() => Pictures.Changed += Tell;
+
+    private void Tell(object? sender, EventArgs args) => _ = InvokeAsync(OnChanged.InvokeAsync);
+}

@@ -1,17 +1,29 @@
+@implements IDisposable
+@using Hasana.Application.People
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Pictures
+@inject IPersonPictureAddresses Pictures
 
 <span class="@(IsSmall ? "avatar-initials avatar-initials-sm" : "avatar-initials")" data-tone="@(PersonId % TONES)" data-initials="@Name.Initials()"
-      title="@(IsNamed ? Name : null)" role="@(IsNamed ? "img" : null)" aria-label="@(IsNamed ? Name : null)" aria-hidden="@(IsNamed ? null : "true")"></span>
+      title="@(IsNamed ? Name : null)" role="@(IsNamed ? "img" : null)" aria-label="@(IsNamed ? Name : null)" aria-hidden="@(IsNamed ? null : "true")">
+    @if (Address is { } address)
+    {
+        <img @key="address" src="@address" alt="" decoding="async" draggable="false"/>
+    }
+</span>
 
 @code {
     /// <summary>How many avatar colours the stylesheet has.</summary>
     private const int TONES = 6;
 
-    /// <summary>The id of the person, which picks the colour.</summary>
+    /// <summary>The address of the picture drawn last; null for none.</summary>
+    private string? _drawn;
+
+    /// <summary>The id of the person, which picks the picture and the colour.</summary>
     [Parameter, EditorRequired]
     public long PersonId { get; set; }
 
-    /// <summary>The person's name, whose first letters the avatar shows.</summary>
+    /// <summary>The person's name, whose first letters the avatar shows when they have no picture.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
 
@@ -22,4 +34,19 @@
     /// <summary>Whether the avatar says the person's name itself, where no name stands beside it.</summary>
     [Parameter]
     public bool IsNamed { get; set; }
+
+    private string? Address => Pictures.Find(PersonId, IsSmall ? PersonPictureSize.Small : PersonPictureSize.Large);
+
+    public void Dispose() => Pictures.Changed -= Refresh;
+
+    protected override void OnInitialized() => Pictures.Changed += Refresh;
+
+    protected override void OnAfterRender(bool firstRender) => _drawn = Address;
+
+    /// <summary>Draws the avatar again when its picture is another one now.</summary>
+    private void Refresh(object? sender, EventArgs args)
+    {
+        if (Address != _drawn)
+            _ = InvokeAsync(StateHasChanged);
+    }
 }

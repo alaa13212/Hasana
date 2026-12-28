@@ -249,6 +249,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();
+        services.AddScoped<IPersonPictures, PersonPictures>();
+        services.AddScoped<IPersonPictureService, PersonPictureService>();
+        services.AddScoped<IPersonPictureContentService, PersonPictureContentService>();
+        services.AddJob<ReleasePersonPicture, ReleasePersonPictureHandler>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ISearchSuggester, SearchSuggester>();
         services.AddScoped<ISearchNamer, SearchNamer>();
@@ -493,6 +497,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddSingleton<ISmallCopyMaker, SmallCopyMaker>();
+        services.AddSingleton<ISquareCopyMaker, SquareCopyMaker>();
         services.AddJob<MakeSmallCopy, MakeSmallCopyHandler>();
         services.AddScoped<IDeletionRights, DeletionRights>();
         services.AddScoped<IDeletedContainers, DeletedContainers>();

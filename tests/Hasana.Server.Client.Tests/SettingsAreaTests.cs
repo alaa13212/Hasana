@@ -62,15 +62,15 @@ public sealed class SettingsAreaTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Language", "Appearance", "Keyboard shortcuts")]
-    [InlineData("ar", "اللغة", "المظهر", "اختصارات لوحة المفاتيح")]
+    [InlineData("en", "Your picture", "Language", "Appearance", "Keyboard shortcuts")]
+    [InlineData("ar", "صورتك", "اللغة", "المظهر", "اختصارات لوحة المفاتيح")]
     public void Preferences_hold_what_a_person_picks_about_the_look_and_the_language(string code, params string[] sections)
     {
         UseLanguage(code);
 
         IRenderedComponent<PreferencesPage> page = RenderSignedIn<PreferencesPage>(OMAR);
 
-        Assert.Equal(sections, page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(sections, page.FindAll("h2").Where(heading => heading.Closest("dialog") is null).Select(heading => heading.TextContent.Trim()));
         AssertFitsAPhone(page);
     }
 }
