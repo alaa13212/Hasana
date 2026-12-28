@@ -9,7 +9,8 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for.
+///     two projects, their tasks and the files attached to them. A record holds only the fields
+///     a call asks for, and one inside it its type only when that is asked for.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {
@@ -109,6 +110,10 @@ internal sealed class FakeAsana : HttpMessageHandler
             asked = $"{asked}/{goal}";
         if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
+        else if (asked == "portfolio_memberships" && query["user"] == "me")
+            asked = $"workspaces/{query["workspace"]}/{asked}";
+        else if (asked == "users/me/favorites" && query["resource_type"] == "portfolio")
+            asked = $"workspaces/{query["workspace"]}/favorites";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 
@@ -145,7 +150,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (JsonNode.Parse(reply) is not JsonObject answer)
             return reply;
 
-        Keep(answer["data"], fields);
+        Keep(answer["data"], [.. fields, "resource_type"]);
         return answer.ToJsonString();
     }
 
@@ -158,7 +163,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (node is not JsonObject record)
             return;
 
-        foreach (string name in record.Select(property => property.Key).Where(key => key is not ("gid" or "resource_type")).ToList())
+        foreach (string name in record.Select(property => property.Key).Where(key => key != "gid").ToList())
         {
             if (!fields.Any(field => field == name || field.StartsWith($"{name}.", StringComparison.Ordinal)))
                 record.Remove(name);

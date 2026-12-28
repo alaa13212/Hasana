@@ -293,12 +293,13 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
                 {"gid":"9002","access_level":"commenter","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}},
                 {"gid":"9003","access_level":"editor","member":{"gid":"602","resource_type":"user","name":"Omar Said"}},
                 {"gid":"9004","access_level":"editor","member":{"gid":"team-Art","resource_type":"team","name":"Art"}},
-                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}}]}
+                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}},
+                {"gid":"9006","access_level":"editor","member":{"gid":"700","resource_type":"agent","name":"Brief writer"}}]}
             """;
         foreach (string goal in new[] { "6001", "6002", "6003" })
             Crawl.Asana.Changed[$"memberships/{goal}"] = members;
         foreach (string goal in new[] { "6001", "6003", "6004" })
-            Crawl.DescribeGoal(goal, """{"privacy_setting":"members_only","followers":[{"gid":"601","name":"Nour Aziz"}]}""");
+            Crawl.DescribeGoal(goal, """{"privacy_setting":"members_only","followers":[{"gid":"601","name":"Nour Aziz"},{"gid":"700","resource_type":"agent","name":"Brief writer"}]}""");
         Crawl.Asana.Errors["memberships/6004"] = HttpStatusCode.Forbidden;
         await Crawl.CrawlAsync();
 
@@ -315,7 +316,31 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
                 ("Secret", ImportReportKind.GoalEditingLost, "Omar Said"), ("Secret", ImportReportKind.GoalSharedTeamDropped, "Sales"), ("Shared", ImportReportKind.GoalEditingLost, "Omar Said"),
             ],
             await GoalEntriesAsync());
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
         Assert.False(await db.InboxItems.AnyAsync(item => item.GoalId != null, Ct));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_Asana_AI_teammate_who_owns_a_goal_becomes_no_person_and_the_goal_has_no_owner(bool isTypeInRecord)
+    {
+        Crawl.OfferGoals(("6001", "Secret", "Art", []));
+        string type = isTypeInRecord ? "\"resource_type\":\"agent\"," : string.Empty;
+        Crawl.DescribeGoal("6001", $$"""{"privacy_setting":"members_only","owner":{"gid":"700",{{type}}"name":"Brief writer"} }""");
+        if (isTypeInRecord)
+            Crawl.Asana.Errors["memberships/6001"] = HttpStatusCode.Forbidden;
+        else
+            Crawl.Asana.Changed["memberships/6001"] = """{"data":[{"gid":"9001","access_level":"admin","member":{"gid":"700","resource_type":"agent","name":"Brief writer"}}]}""";
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Null((await db.Goals.SingleAsync(Ct)).OwnerId);
+        Assert.False(await db.GoalMembers.AnyAsync(Ct));
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
+        Assert.Empty(await GoalEntriesAsync());
     }
 
     [Fact]

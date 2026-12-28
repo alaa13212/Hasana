@@ -358,8 +358,10 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         int round = import.Round;
         RawItemKind[] planLists = AsanaKinds.PlanLists;
-        List<RawItemKind> refusedLists = await items.Refused(round).Where(item => planLists.Contains(item.Kind)).Select(item => item.Kind).ToListAsync(cancellationToken);
+        List<RawItemKind> refusedLists = await items.Refused(round).Where(item => item.IsStored && planLists.Contains(item.Kind)).Select(item => item.Kind).ToListAsync(cancellationToken);
         RawItemKind[] kept = refusedLists.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).ToArray();
+        IQueryable<RawItem> itemLists = db.RawItems.Where(item => item.ProjectId == null && item.Kind == RawItemKind.PortfolioItems && item.Round == round);
+        await items.RemoveAsync(ItemsTaken().Where(item => item.Kind == RawItemKind.Portfolio && item.Round < round && itemLists.Any(list => list.Gid == item.Gid)), cancellationToken);
         await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind) && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
         await mappingRows.SyncAsync(import.StartedById!.Value, cancellationToken);

@@ -23,7 +23,7 @@ internal static class AsanaKinds
                                        + "modified_at,due_on,due_at,start_on,start_at,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"
                                        + "tags.name,followers.name," + FIELD_VALUES + ",custom_fields.resource_subtype,custom_fields.people_value.name,permalink_url,dependencies,dependents";
 
-    private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,team.name,members.name,"
+    private const string PROJECT_FIELDS = "name,notes,html_notes,archived,color,created_at,modified_at,due_on,start_on,completed,completed_at,owner,owner.name,owner.resource_type,team.name,members.name,members.resource_type,"
                                           + "privacy_setting," + FIELD_SETTINGS + "," + FIELD_VALUES;
 
     private const string DEPENDENCY_FIELDS = "name,dependency_type";
@@ -32,14 +32,14 @@ internal static class AsanaKinds
 
     private const string ATTACHMENT_FIELDS = "name,host,size,resource_subtype,created_at,download_url,view_url,permanent_url,parent.name";
 
-    private const string PORTFOLIO_FIELDS = "name,archived,color,owner.name,members.name,privacy_setting,public,start_on,due_on,permalink_url,created_at,created_by.name,"
+    private const string PORTFOLIO_FIELDS = "name,archived,color,owner.name,owner.resource_type,members.name,members.resource_type,privacy_setting,public,start_on,due_on,permalink_url,created_at,created_by.name,"
                                             + FIELD_SETTINGS + "," + FIELD_VALUES;
 
     private const string STATUS_UPDATE_FIELDS = "status_type,title,text,html_text,author.name,created_by.name,created_at,modified_at,parent,resource_subtype,likes.user.name,num_likes";
 
     private const string MEMBER_FIELDS = "access_level,member.name,member.resource_type";
 
-    private const string GOAL_FIELDS = "name,notes,html_notes,owner.name,followers.name,team.name,is_workspace_level,start_on,due_on,time_period.start_on,time_period.end_on,time_period.period,time_period.display_name,"
+    private const string GOAL_FIELDS = "name,notes,html_notes,owner.name,owner.resource_type,followers.name,followers.resource_type,team.name,is_workspace_level,start_on,due_on,time_period.start_on,time_period.end_on,time_period.period,time_period.display_name,"
                                        + "status,privacy_setting,metric.unit,metric.currency_code,metric.precision,metric.progress_source,metric.is_custom_weight,metric.initial_number_value,metric.target_number_value,"
                                        + "metric.current_number_value,metric.current_display_value," + FIELD_VALUES;
 
@@ -53,6 +53,9 @@ internal static class AsanaKinds
 
     /// <summary>Whether a project's zip takes the item: every one but the list of projects, which names other projects.</summary>
     public static readonly Expression<Func<RawItem, bool>> IS_ZIPPED = item => item.Kind != RawItemKind.Projects;
+
+    /// <summary>The kinds that hold what the crawl reads about each portfolio.</summary>
+    private static readonly RawItemKind[] PORTFOLIO_KINDS = [RawItemKind.Portfolio, RawItemKind.PortfolioItems, RawItemKind.PortfolioMembers];
 
     private static readonly AsanaKind[] ALL =
     [
@@ -68,7 +71,21 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "shared/portfolios.json",
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
-            KeptWithList = [RawItemKind.Portfolio, RawItemKind.PortfolioItems, RawItemKind.PortfolioMembers],
+            KeptWithList = PORTFOLIO_KINDS,
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
+        new(RawItemKind.SharedPortfolios, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"portfolio_memberships?user=me&workspace={gid}", "portfolio.name"))
+        {
+            ZipPath = _ => "shared/shared_portfolios.json",
+            Find = memberships => FoundPortfolios(memberships.Select(membership => membership["portfolio"])),
+            KeptWithList = PORTFOLIO_KINDS,
+            WhenRefused = WhenRefused.NoneOutsidePlan,
+        },
+        new(RawItemKind.StarredPortfolios, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users/me/favorites?resource_type={PORTFOLIO_TYPE}&workspace={gid}", "name"))
+        {
+            ZipPath = _ => "shared/starred_portfolios.json",
+            Find = FoundPortfolios,
+            KeptWithList = PORTFOLIO_KINDS,
             WhenRefused = WhenRefused.NoneOutsidePlan,
         },
         new(RawItemKind.Goals, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"goals?workspace={gid}", GOAL_FIELDS))
@@ -160,9 +177,12 @@ internal static class AsanaKinds
     private static IEnumerable<FoundItem> FoundInGoal(string gid) => [Of(RawItemKind.GoalConnections).ItemOf(gid), Of(RawItemKind.GoalMembers).ItemOf(gid), Of(RawItemKind.GoalStatusUpdates).ItemOf(gid)];
 
     /// <summary>What there is to read about each portfolio a portfolio holds, its record among it.</summary>
-    private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => items
-        .Where(item => item["resource_type"].AsText() == PORTFOLIO_TYPE)
-        .Select(item => item.GidOf()!)
+    private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => FoundPortfolios(items.Where(item => item["resource_type"].AsText() == PORTFOLIO_TYPE));
+
+    /// <summary>What there is to read about each of <paramref name="portfolios" />, its record among it.</summary>
+    private static IEnumerable<FoundItem> FoundPortfolios(IEnumerable<JsonNode?> portfolios) => portfolios
+        .Select(portfolio => portfolio.GidOf())
+        .OfType<string>()
         .SelectMany(gid => FoundInPortfolio(gid).Prepend(Of(RawItemKind.Portfolio).ItemOf(gid)));
 
     private static bool IsKeptByAsana(JsonObject attachment) => attachment["host"]?.GetValue<string>() == ASANA_HOST;

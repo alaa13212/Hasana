@@ -208,7 +208,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         [
             "files/3001/hero.png", "project.json", "sections.json", "shared/goals.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
             "shared/portfolios/4001/members.json", "shared/portfolios/4002/items.json", "shared/portfolios/4002/members.json",
-            "shared/portfolios/4002/portfolio.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
+            "shared/portfolios/4002/portfolio.json", "shared/shared_portfolios.json", "shared/starred_portfolios.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
             "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
             "tasks/2002/attachments.json", "tasks/2002/dependencies.json", "tasks/2002/stories.json", "tasks/2003/attachments.json", "tasks/2003/stories.json",
         ], spring.Keys.Order(StringComparer.Ordinal));
@@ -524,7 +524,8 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_plan_without_portfolios_has_none()
     {
         await ReadyAsync();
-        Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.PaymentRequired;
+        foreach (string list in new[] { "portfolios", "portfolio_memberships", "favorites" })
+            Asana.Errors[$"workspaces/100/{list}"] = HttpStatusCode.PaymentRequired;
         await Import.StartCrawlAsync(Ct);
 
         AsanaImportView done = await UntilAsync(CrawlState.Finished);
@@ -537,6 +538,10 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     [Theory]
     [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.BadRequest)]
     [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.Forbidden)]
+    [InlineData("portfolio_memberships", RawItemKind.SharedPortfolios, HttpStatusCode.BadRequest)]
+    [InlineData("portfolio_memberships", RawItemKind.SharedPortfolios, HttpStatusCode.Forbidden)]
+    [InlineData("favorites", RawItemKind.StarredPortfolios, HttpStatusCode.BadRequest)]
+    [InlineData("favorites", RawItemKind.StarredPortfolios, HttpStatusCode.NotFound)]
     [InlineData("goals", RawItemKind.Goals, HttpStatusCode.BadRequest)]
     [InlineData("goals", RawItemKind.Goals, HttpStatusCode.Forbidden)]
     [InlineData("goals", RawItemKind.Goals, HttpStatusCode.NotFound)]
@@ -550,7 +555,12 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(2, done.Crawl.RefusedItems);
         Assert.Equal([kind], done.Crawl.RefusedLists);
-        Assert.DoesNotContain($"shared/{list}.json", (await ZipAsync("Spring release")).Keys);
+        Assert.DoesNotContain(kind switch
+        {
+            RawItemKind.SharedPortfolios => "shared/shared_portfolios.json",
+            RawItemKind.StarredPortfolios => "shared/starred_portfolios.json",
+            _ => $"shared/{list}.json",
+        }, (await ZipAsync("Spring release")).Keys);
     }
 
     [Fact]
