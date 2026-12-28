@@ -180,7 +180,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
                 {"gid":"9002","access_level":"viewer","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}},
                 {"gid":"9003","access_level":"editor","member":{"gid":"602","resource_type":"user","name":"Omar Said"}},
                 {"gid":"9004","access_level":"editor","member":{"gid":"501","resource_type":"team","name":"Art"}},
-                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}}]}
+                {"gid":"9005","access_level":"viewer","member":{"gid":"502","resource_type":"team","name":"Sales"}},
+                {"gid":"9006","access_level":"editor","member":{"gid":"700","resource_type":"agent","name":"Brief writer"}}]}
             """;
         Crawl.Asana.Changed["memberships/4001"] = members;
         Crawl.Asana.Changed["memberships/4002"] = members;
@@ -195,6 +196,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
         Assert.Equal(
             [("Secret", ImportReportKind.PortfolioEditingLost, "Omar Said"), ("Secret", ImportReportKind.PortfolioTeamDropped, "Sales"), ("Shared", ImportReportKind.PortfolioEditingLost, "Omar Said")],
             (await PortfolioEntriesAsync()).Select(entry => (entry.SourceName, entry.Kind, entry.Subject)));
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
         Assert.False(await db.InboxItems.AnyAsync(item => item.Kind == NoticeKind.AddedToPortfolio, Ct));
     }
 
@@ -202,7 +204,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
     public async Task A_portfolio_whose_members_Asana_does_not_share_keeps_the_readers_its_record_names_and_reports_the_owners_lost_editing()
     {
         Crawl.OfferPortfolios(("4001", "Secret", ["1001"]), ("4002", "Shared", ["1001"]));
-        const string people = """{"owner":{"gid":"602","name":"Omar Said"},"members":[{"gid":"601","name":"Nour Aziz"},{"gid":"602","name":"Omar Said"}]}""";
+        const string people = """{"owner":{"gid":"602","name":"Omar Said"},"members":[{"gid":"601","name":"Nour Aziz"},{"gid":"602","name":"Omar Said"},{"gid":"700","resource_type":"agent","name":"Brief writer"}]}""";
         Crawl.DescribePortfolio("4001", people);
         Crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only"}""");
         Crawl.DescribePortfolio("4002", people);
@@ -216,6 +218,28 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
         Assert.Equal(["Nour Aziz", "Omar Said"], await db.PortfolioMembers.OrderBy(member => member.Person.Name).Select(member => member.Person.Name).ToListAsync(Ct));
         Assert.Equal([("Secret", ImportReportKind.PortfolioEditingLost, "Omar Said"), ("Shared", ImportReportKind.PortfolioEditingLost, "Omar Said")],
             (await PortfolioEntriesAsync()).Select(entry => (entry.SourceName, entry.Kind, entry.Subject)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_Asana_AI_teammate_who_owns_a_portfolio_becomes_no_person_and_no_member(bool isTypeInRecord)
+    {
+        Crawl.OfferPortfolios(("4001", "Secret", ["1001"]));
+        string type = isTypeInRecord ? "\"resource_type\":\"agent\"," : string.Empty;
+        Crawl.DescribePortfolio("4001", $$"""{"privacy_setting":"members_only","owner":{"gid":"700",{{type}}"name":"Brief writer"} }""");
+        if (isTypeInRecord)
+            Crawl.Asana.Errors["memberships/4001"] = HttpStatusCode.Forbidden;
+        else
+            Crawl.Asana.Changed["memberships/4001"] = """{"data":[{"gid":"9001","access_level":"admin","member":{"gid":"700","resource_type":"agent","name":"Brief writer"}}]}""";
+        await Crawl.CrawlAsync();
+
+        Assert.Equal(1, (await Crawl.LoadEverythingAsync()).Load!.Added.Portfolios);
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.False(await db.PortfolioMembers.AnyAsync(Ct));
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
+        Assert.Empty(await PortfolioEntriesAsync());
     }
 
     [Fact]
@@ -384,6 +408,100 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
     }
 
     [Fact]
+    public async Task Portfolios_shared_with_the_tokens_owner_or_starred_arrive_once_whichever_lists_name_them()
+    {
+        Crawl.Staff([("601", "Nour Aziz", "nour@example.com")]);
+        Crawl.OfferPortfolios(("4001", "Own", ["1001"]), ("4002", "Shared", ["1001", "1002"]), ("4003", "Starred", ["1002"]));
+        Crawl.DescribePortfolio("4002", """
+            {"privacy_setting":"members_only","custom_field_settings":[{"custom_field":{"gid":"71","name":"Sponsor","type":"text","resource_subtype":"text"}}]}
+            """);
+        Crawl.Asana.Changed["memberships/4002"] = """{"data":[{"gid":"9001","access_level":"viewer","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}}]}""";
+        Crawl.ListPortfolios((["4001"], ["4001", "4002"], ["4001", "4002", "4003"]));
+
+        await Crawl.CrawlAsync();
+        foreach (string gid in new[] { "4001", "4002", "4003" })
+            Assert.Equal((1, 1, 1), (Crawl.Asana.TimesAsked($"portfolios/{gid}"), Crawl.Asana.TimesAsked($"portfolios/{gid}/items"), Crawl.Asana.TimesAsked($"memberships/{gid}")));
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal([("Own", 1), ("Shared", 2), ("Starred", 1)],
+            (await db.Portfolios.OrderBy(portfolio => portfolio.Name).Select(portfolio => new { portfolio.Name, Items = portfolio.Items.Count }).ToListAsync(Ct)).Select(portfolio => (portfolio.Name, portfolio.Items)));
+        Assert.Equal(["Sponsor"], await db.PortfolioFields.Where(field => field.Portfolio.Name == "Shared").Select(field => field.Name).ToListAsync(Ct));
+        Assert.Equal(["Nour Aziz"], await db.PortfolioMembers.Where(member => member.Portfolio.Name == "Shared").Select(member => member.Person.Name).ToListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("portfolio_memberships")]
+    [InlineData("favorites")]
+    public async Task A_list_of_shared_or_starred_portfolios_refused_from_the_first_crawl_keeps_no_portfolio_gone_from_the_others(string refused)
+    {
+        Crawl.OfferPortfolios(("4001", "Own", ["1001"]), ("4002", "Gone", ["1001"]));
+        Crawl.Asana.Errors[$"workspaces/100/{refused}"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAsync();
+        Assert.Equal(["Gone", "Own"], await NamesAsync());
+
+        Crawl.ListPortfolios((["4001"], [], []));
+        await Crawl.CrawlAgainAsync();
+
+        Assert.Equal(["Own"], await NamesAsync());
+    }
+
+    [Fact]
+    public async Task A_shared_portfolio_keeps_its_row_and_team_while_Asana_refuses_the_list_that_named_it()
+    {
+        Crawl.OfferPortfolios(("4001", "Own", ["1001"]), ("4002", "Shared", ["1001"]));
+        Crawl.ListPortfolios((["4001"], ["4002"], []));
+        await Crawl.CrawlAsync();
+        await ChooseTeamAsync("Shared", Games);
+        Crawl.Asana.Errors["workspaces/100/portfolio_memberships"] = HttpStatusCode.Forbidden;
+
+        await Crawl.CrawlAgainAsync();
+
+        PortfolioMappingRow shared = await RowAsync("Shared");
+        Assert.Equal(("Games", false), (shared.TeamName, shared.IsUnavailable));
+        Assert.Equal(2, (await Crawl.LoadEverythingAsync()).Load!.Added.Portfolios);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_portfolio_changed_in_Asana_arrives_as_the_crawl_that_read_it_last_found_it_whichever_list_is_refused(bool isOwnListRefusedLater)
+    {
+        Crawl.OfferPortfolios(("4001", "Old name", ["1001"]));
+        Crawl.ListPortfolios((["4001"], ["4001"], []));
+        await Crawl.CrawlAsync();
+        Crawl.DescribePortfolio("4001", """{"name":"New name","privacy_setting":"members_only"}""");
+        Crawl.Asana.Errors["workspaces/100/portfolio_memberships"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+        if (isOwnListRefusedLater)
+        {
+            Crawl.Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.Forbidden;
+            await Crawl.CrawlAgainAsync();
+        }
+
+        Assert.Equal(["New name"], await NamesAsync());
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Portfolio portfolio = await db.Portfolios.SingleAsync(Ct);
+        Assert.Equal(("New name", ItemVisibility.Private), (portfolio.Name, portfolio.Visibility));
+    }
+
+    [Fact]
+    public async Task A_portfolio_only_the_shared_list_still_names_arrives_as_that_crawl_found_it()
+    {
+        Crawl.OfferPortfolios(("4001", "Old name", ["1001"]));
+        Crawl.ListPortfolios((["4001"], ["4001"], []));
+        await Crawl.CrawlAsync();
+        Crawl.DescribePortfolio("4001", """{"name":"New name"}""");
+        Crawl.Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.Forbidden;
+
+        await Crawl.CrawlAgainAsync();
+
+        Assert.Equal(["New name"], await NamesAsync());
+    }
+
+    [Fact]
     public async Task A_refused_list_of_portfolios_is_named_and_keeps_the_rows_their_teams_and_what_an_earlier_crawl_read()
     {
         Crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
@@ -524,6 +642,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
     }
 
     private async Task<PortfolioMappingRow> RowAsync(string name) => (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Single(row => row.Name == name);
+
+    private async Task<IReadOnlyList<string>> NamesAsync() => (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Select(row => row.Name).ToList();
 
     private async Task ChooseTeamAsync(string name, long teamId) =>
         await Mapping.ChangePortfolioTeamAsync(new PortfolioTeamChoice { PortfolioId = (await RowAsync(name)).PortfolioId, TeamId = teamId }, Ct);

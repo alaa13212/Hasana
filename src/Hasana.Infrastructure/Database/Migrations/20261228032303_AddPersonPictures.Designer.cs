@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261228030740_MarkShownPictures")]
-partial class MarkShownPictures
+[Migration("20261228032303_AddPersonPictures")]
+partial class AddPersonPictures
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -545,10 +545,6 @@ partial class MarkShownPictures
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
-
-                b.Property<bool>("HasBeenShown")
-                    .HasColumnType("boolean")
-                    .HasColumnName("has_been_shown");
 
                 b.Property<bool>("HasSmallCopy")
                     .HasColumnType("boolean")
@@ -3716,13 +3712,6 @@ partial class MarkShownPictures
                 b.HasKey("Id")
                     .HasName("pk_jobs");
 
-                var index = b.HasIndex("Payload")
-                    .HasDatabaseName("ix_jobs_payload")
-                    .HasFilter("type = 'Hasana.Infrastructure.PasswordResets.SendPasswordReset'");
-
-                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
-                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "jsonb_path_ops" });
-
                 b.HasIndex("RunAt")
                     .HasDatabaseName("ix_jobs_run_at");
 
@@ -3961,10 +3950,6 @@ partial class MarkShownPictures
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
-                b.Property<bool>("IsHandedOver")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_handed_over");
-
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
@@ -4036,6 +4021,10 @@ partial class MarkShownPictures
                     .HasColumnType("boolean")
                     .HasColumnName("has_letter_shortcuts");
 
+                b.Property<bool>("HasRemovedPicture")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_removed_picture");
+
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")
                     .HasColumnName("is_workspace_admin");
@@ -4055,6 +4044,10 @@ partial class MarkShownPictures
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
+
+                b.Property<int?>("PickedPictureSource")
+                    .HasColumnType("integer")
+                    .HasColumnName("picked_picture_source");
 
                 b.Property<string>("ProviderEmail")
                     .HasMaxLength(320)
@@ -4095,6 +4088,42 @@ partial class MarkShownPictures
                     .HasDatabaseName("ix_people_provider_subject");
 
                 b.ToTable("people");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.People.PersonPicture", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("key");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Source")
+                    .HasColumnType("integer")
+                    .HasColumnName("source");
+
+                b.HasKey("Id")
+                    .HasName("pk_person_pictures");
+
+                b.HasIndex("Key")
+                    .HasDatabaseName("ix_person_pictures_key");
+
+                b.HasIndex("PersonId", "Source")
+                    .IsUnique()
+                    .HasDatabaseName("ix_person_pictures_person_id_source");
+
+                b.ToTable("person_pictures");
             });
 
         modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
@@ -11487,6 +11516,18 @@ partial class MarkShownPictures
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Hasana.Domain.People.PersonPicture", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany("Pictures")
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_person_pictures_people_person_id");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -14090,6 +14131,11 @@ partial class MarkShownPictures
                 b.Navigation("DecisionRounds");
 
                 b.Navigation("ReviewRounds");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.People.Person", b =>
+            {
+                b.Navigation("Pictures");
             });
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>

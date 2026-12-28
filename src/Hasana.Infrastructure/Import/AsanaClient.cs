@@ -17,9 +17,6 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
     /// <summary>The name of the <see cref="HttpClient" /> that downloads files.</summary>
     public const string FILE_HTTP_CLIENT_NAME = "AsanaFiles";
 
-    /// <summary>How many redirects a download may take.</summary>
-    public const int MAX_DOWNLOAD_REDIRECTS = 5;
-
     private const string API_ROOT = "https://app.asana.com/api/1.0/";
     private const int PAGE_SIZE = 100;
     private static readonly TimeSpan DEFAULT_RETRY_AFTER = TimeSpan.FromMinutes(1);
@@ -55,43 +52,22 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
 
     public async Task<Stream> DownloadAsync(Uri address, CancellationToken cancellationToken)
     {
-        Uri asked = address;
-        for (int redirects = 0; redirects <= MAX_DOWNLOAD_REDIRECTS; redirects++)
-        {
-            await CheckPublicAsync(asked, cancellationToken);
-            HttpResponseMessage response = await TrySendAsync(
-                () => clients.CreateClient(FILE_HTTP_CLIENT_NAME).GetAsync(asked, HttpCompletionOption.ResponseHeadersRead, cancellationToken), cancellationToken);
-            if (!response.StatusCode.IsRedirect() || response.Headers.Location is not { } next)
-            {
-                ThrowUnlessAnswered(response, "an attached file");
-                return await response.Content.ReadAsStreamAsync(cancellationToken);
-            }
-
-            response.Dispose();
-            asked = new Uri(asked, next);
-        }
-
-        throw new AsanaException(AsanaFault.Unavailable, "The address of an attached file redirects too many times.");
-    }
-
-    /// <summary>Throws <see cref="AsanaException" /> unless <paramref name="address" /> is an https address of a public host.</summary>
-    private async Task CheckPublicAsync(Uri address, CancellationToken cancellationToken)
-    {
-        if (address.Scheme != Uri.UriSchemeHttps)
-            throw new AsanaException(AsanaFault.Unavailable, $"The address of an attached file on {address.Host} is not https.");
-
+        HttpResponseMessage response;
         try
         {
-            await resolver.ResolvePublicAsync(address.DnsSafeHost, cancellationToken);
+            response = await TrySendAsync(() => resolver.GetPublicAsync(clients.CreateClient(FILE_HTTP_CLIENT_NAME), address, cancellationToken), cancellationToken);
         }
-        catch (HttpRequestException exception)
+        catch (AddressNotPublicException exception)
         {
-            throw new AsanaException(AsanaFault.Unavailable, $"The address of an attached file on {address.Host} is not public.", exception);
+            throw new AsanaException(AsanaFault.Unavailable, $"A file on {address.Host} is at no public https address.", exception);
         }
         catch (SocketException exception)
         {
-            throw new AsanaException(AsanaFault.Unreachable, $"The host {address.Host} of an attached file cannot be found.", exception);
+            throw new AsanaException(AsanaFault.Unreachable, $"The host of a file on {address.Host} cannot be found.", exception);
         }
+
+        ThrowUnlessAnswered(response, "a file");
+        return await response.Content.ReadAsStreamAsync(cancellationToken);
     }
 
     private async Task<JsonObject> SendAsync(AsanaRequest request, CancellationToken cancellationToken)

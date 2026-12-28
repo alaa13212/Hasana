@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -9,7 +10,8 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for.
+///     two projects, their tasks and the files attached to them. A record holds only the fields
+///     a call asks for, and one inside it its type only when that is asked for.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {
@@ -37,11 +39,14 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
+    /// <summary>The status of the reply for each path or download address answered with an error, or for one page of a path after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
     /// <summary>Where each download address that has moved redirects to.</summary>
     public ConcurrentDictionary<string, string> Moved { get; } = new();
+
+    /// <summary>The download addresses answered with headers whose content never comes.</summary>
+    public ConcurrentBag<string> Stalled { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
@@ -95,6 +100,12 @@ internal sealed class FakeAsana : HttpMessageHandler
             if (Moved.TryGetValue(address.AbsoluteUri, out string? next))
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(next, UriKind.RelativeOrAbsolute) } };
 
+            if (Errors.TryGetValue(address.AbsoluteUri, out HttpStatusCode refused))
+                return Reply(refused, """{"errors":[]}""");
+
+            if (Stalled.Contains(address.AbsoluteUri))
+                return new HttpResponseMessage { Content = new StreamContent(new Pipe().Reader.AsStream()) };
+
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null
                 ? new HttpResponseMessage { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(file)) }
@@ -109,6 +120,10 @@ internal sealed class FakeAsana : HttpMessageHandler
             asked = $"{asked}/{goal}";
         if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
+        else if (asked == "portfolio_memberships" && query["user"] == "me")
+            asked = $"workspaces/{query["workspace"]}/{asked}";
+        else if (asked == "users/me/favorites" && query["resource_type"] == "portfolio")
+            asked = $"workspaces/{query["workspace"]}/favorites";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
 
@@ -145,7 +160,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (JsonNode.Parse(reply) is not JsonObject answer)
             return reply;
 
-        Keep(answer["data"], fields);
+        Keep(answer["data"], [.. fields, "resource_type"]);
         return answer.ToJsonString();
     }
 
@@ -158,7 +173,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (node is not JsonObject record)
             return;
 
-        foreach (string name in record.Select(property => property.Key).Where(key => key is not ("gid" or "resource_type")).ToList())
+        foreach (string name in record.Select(property => property.Key).Where(key => key != "gid").ToList())
         {
             if (!fields.Any(field => field == name || field.StartsWith($"{name}.", StringComparison.Ordinal)))
                 record.Remove(name);

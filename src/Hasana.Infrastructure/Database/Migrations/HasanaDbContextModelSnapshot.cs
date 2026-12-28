@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228031010_RandomiseRelatedLinkIds";
+    public override string LastMigrationId => "20261228055530_RandomiseRelatedLinkIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3261,6 +3261,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(38)")
                     .HasColumnName("storage_key");
 
+                b.Property<string>("Version")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("version");
+
                 b.HasKey("Id")
                     .HasName("pk_raw_items");
 
@@ -4038,6 +4043,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("has_letter_shortcuts");
 
+                b.Property<bool>("HasRemovedPicture")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_removed_picture");
+
                 b.Property<bool>("IsWorkspaceAdmin")
                     .HasColumnType("boolean")
                     .HasColumnName("is_workspace_admin");
@@ -4057,6 +4066,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
+
+                b.Property<int?>("PickedPictureSource")
+                    .HasColumnType("integer")
+                    .HasColumnName("picked_picture_source");
 
                 b.Property<string>("ProviderEmail")
                     .HasMaxLength(320)
@@ -4097,6 +4110,48 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_people_provider_subject");
 
                 b.ToTable("people");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.People.PersonPicture", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FileHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("file_hash");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("key");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Source")
+                    .HasColumnType("integer")
+                    .HasColumnName("source");
+
+                b.HasKey("Id")
+                    .HasName("pk_person_pictures");
+
+                b.HasIndex("Key")
+                    .HasDatabaseName("ix_person_pictures_key");
+
+                b.HasIndex("PersonId", "Source")
+                    .IsUnique()
+                    .HasDatabaseName("ix_person_pictures_person_id_source");
+
+                b.ToTable("person_pictures");
             });
 
         modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
@@ -11486,6 +11541,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Hasana.Domain.People.PersonPicture", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany("Pictures")
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_person_pictures_people_person_id");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -14089,6 +14156,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DecisionRounds");
 
                 b.Navigation("ReviewRounds");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.People.Person", b =>
+            {
+                b.Navigation("Pictures");
             });
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>

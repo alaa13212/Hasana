@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Import;
 
-/// <summary>One item of the Raw crawl: a list or record as Asana answered it, or an attached file; waiting to be fetched or stored.</summary>
+/// <summary>One item of the Raw crawl: a list or record as Asana answered it, an attached file or a user's photo; waiting to be fetched or stored.</summary>
 [Index(nameof(Round), nameof(IsFetched), nameof(Kind))]
 [Index(nameof(Gid))]
 [Index(nameof(StorageKey))]
@@ -23,7 +24,7 @@ public sealed class RawItem
 
     public RawItemKind Kind { get; set; }
 
-    /// <summary>The Asana id of what the item is about: the task, attachment or project; empty for a list of the workspace.</summary>
+    /// <summary>The Asana id of what the item is about: the task, attachment, user or project; empty for a list of the workspace.</summary>
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string Gid { get; set; } = string.Empty;
 
     /// <summary>Where the item lies in a downloaded zip.</summary>
@@ -35,6 +36,9 @@ public sealed class RawItem
     /// <summary>Whether content is stored under <see cref="StorageKey" />.</summary>
     public bool IsStored { get; set; }
 
+    /// <summary>The hash of what tells the stored content of a photo from another photo of the same user; null for any other kind.</summary>
+    [StringLength(TokenHashes.LENGTH)] public string? Version { get; set; }
+
     /// <summary>Whether the stored content shows Asana planned the project: dates of the project, a milestone or a status update.</summary>
     public bool HasPlan { get; set; }
 
@@ -44,7 +48,7 @@ public sealed class RawItem
     /// <summary>The offset of the page a list read so far goes on at, the earlier pages stored under <see cref="PendingKey" />.</summary>
     public string? NextPage { get; set; }
 
-    /// <summary>Whether Asana did not share the item with <see cref="Round" />, or Hasana refused to download it.</summary>
+    /// <summary>Whether <see cref="Round" /> left the item out, which Asana did not share or Hasana did not download.</summary>
     public bool IsRefused { get; set; }
 
     /// <summary>The latest round that came across the item.</summary>

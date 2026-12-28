@@ -135,6 +135,8 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             foreach (AsanaProject project in await db.AsanaProjects.Where(project => project.IsUnavailable).ToListAsync(cancellationToken))
                 project.IsUnavailable = false;
 
+            await db.RawItems.Where(item => item.Kind == RawItemKind.Photo && item.IsRefused)
+                .ExecuteUpdateAsync(set => set.SetProperty(item => item.IsFetched, false).SetProperty(item => item.IsRefused, false), cancellationToken);
             await jobs.EnqueueAsync(new CrawlSlice(import.Run, import.Slice), cancellationToken);
         });
         return await ViewAsync(cancellationToken);

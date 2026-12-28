@@ -49,7 +49,7 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs, ILiveRea
             row.Round = found.Round;
             row.IsRefused = false;
             row.NextPage = null;
-            row.IsFetched = row is { Kind: RawItemKind.File, IsStored: true };
+            row.IsFetched = row.IsStored && (row.Kind == RawItemKind.File || (item.Version is not null && row.Version == item.Version));
         }
     }
 

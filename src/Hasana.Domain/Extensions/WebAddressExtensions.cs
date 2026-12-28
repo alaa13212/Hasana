@@ -18,6 +18,10 @@ public static class WebAddressExtensions
     public static bool IsWebAddress(this string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
+    /// <summary>The whole https address <paramref name="text" /> is; null when it is none.</summary>
+    public static Uri? AsHttpsAddress(this string? text) =>
+        Uri.TryCreate(text, UriKind.Absolute, out Uri? address) && address.Scheme == Uri.UriSchemeHttps ? address : null;
+
     /// <summary>
     ///     The scheme, host and port of <paramref name="text" />, trimmed, without a slash at the end; null when it is no http or https address or
     ///     has a path, query, fragment or user info.

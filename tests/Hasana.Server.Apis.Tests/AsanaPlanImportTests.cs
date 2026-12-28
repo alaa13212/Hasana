@@ -147,6 +147,24 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task An_Asana_AI_teammate_who_owns_a_private_project_or_is_its_member_becomes_no_person()
+    {
+        _crawl.Staff([("600", "Lina Haddad", _lead.Email)]);
+        _crawl.Describe("1001", """
+            {"privacy_setting":"private","owner":{"gid":"700","resource_type":"agent","name":"Brief writer"},
+             "members":[{"gid":"600","resource_type":"user","name":"Lina Haddad"},{"gid":"700","resource_type":"agent","name":"Brief writer"}]}
+            """);
+
+        await ImportAsync();
+
+        Assert.Null(await OwnerIdAsync());
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal([_lead.Id], await db.ProjectMembers.Select(member => member.PersonId).ToListAsync(Ct));
+        Assert.False(await db.People.AnyAsync(person => person.Name == "Brief writer", Ct));
+        Assert.Empty((await ReportAsync()).Entries);
+    }
+
+    [Fact]
     public async Task The_Asana_owner_becomes_Project_owner_when_they_work_on_the_teams_projects()
     {
         _crawl.Staff([("600", "Lina H.", _lead.Email)]);

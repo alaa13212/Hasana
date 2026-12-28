@@ -107,7 +107,7 @@ public sealed class ImportPageTests : LocalisedContextBase
         Assert.Equal("7", page.Find("#crawl-refused bdi[dir=ltr]:last-of-type").TextContent);
         Assert.Equal("Asana", page.Find("#crawl-refused bdi").TextContent);
         Assert.Equal("Asana", page.Find("#crawl-unavailable span > bdi[dir=ltr]").TextContent);
-        Assert.Equal(code == "ar" ? "عناصر لم يشاركها Asana أو رفض Hasana تنزيلها: 7" : "Items Asana did not share or Hasana refused to download: 7", Plain(page.Find("#crawl-refused").TextContent));
+        Assert.Equal(code == "ar" ? "عناصر لم يشاركها Asana أو لم ينزّلها Hasana: 7" : "Items Asana did not share or Hasana did not download: 7", Plain(page.Find("#crawl-refused").TextContent));
         Assert.StartsWith(code == "ar" ? "مشاريع لم يشاركها Asana:" : "Projects Asana did not share:", Plain(page.Find("#crawl-unavailable").TextContent).Trim());
         Assert.Contains("Hidden plans", page.Find("#crawl-unavailable").TextContent);
         Assert.NotNull(page.Find("#download-3"));
@@ -124,6 +124,18 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         Assert.Equal(said, page.Find("#crawl-refused-goals").TextContent);
         Assert.Empty(page.FindAll("#crawl-refused-portfolios"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Asana did not share the list of portfolios shared with the token's owner. An import may miss some of them.", "Asana did not share the list of portfolios the token's owner starred. An import may miss some of them.")]
+    [InlineData("ar", "لم تشارك Asana قائمة المحافظ المشتركة مع صاحب الرمز. قد يغيب بعضها عن الاستيراد.", "لم تشارك Asana قائمة المحافظ التي ميّزها صاحب الرمز بنجمة. قد يغيب بعضها عن الاستيراد.")]
+    public void Refused_lists_of_shared_and_starred_portfolios_are_named_beside_the_count(string code, string shared, string starred)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Crawl = READY.Crawl with { RefusedItems = 2, RefusedLists = [RawItemKind.SharedPortfolios, RawItemKind.StarredPortfolios] } });
+
+        Assert.Equal(shared, page.Find("#crawl-refused-sharedportfolios").TextContent);
+        Assert.Equal(starred, page.Find("#crawl-refused-starredportfolios").TextContent);
         AssertFitsAPhone(page);
     }
 

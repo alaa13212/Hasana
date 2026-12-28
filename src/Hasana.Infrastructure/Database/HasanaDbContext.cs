@@ -119,6 +119,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Person> People => Set<Person>();
 
+    public DbSet<PersonPicture> PersonPictures => Set<PersonPicture>();
+
     public DbSet<Invite> Invites => Set<Invite>();
 
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();

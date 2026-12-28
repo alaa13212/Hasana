@@ -18,6 +18,6 @@ internal interface IRawCrawlItems
     /// <summary>As <see cref="RemoveAsync" />, everything, once the crawl takes no project and no project's data is stored.</summary>
     Task RemoveUnusedSharedAsync(CancellationToken cancellationToken);
 
-    /// <summary>The items Asana did not share with the crawl of <paramref name="round" /> or Hasana refused to download, in the workspace and the projects it takes.</summary>
+    /// <summary>The items Asana did not share with the crawl of <paramref name="round" /> or Hasana did not download, in the workspace and the projects it takes.</summary>
     IQueryable<RawItem> Refused(int round);
 }

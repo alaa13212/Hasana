@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported, IImportStatusUpdates statusUpdates, IJobQueue jobs, INoticeProducer notices, TimeProvider clock) : IImportProgress
+internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported, IImportStatusUpdates statusUpdates, IImportPhotos photos, IJobQueue jobs, INoticeProducer notices, TimeProvider clock) : IImportProgress
 {
     public async Task<ImportStep?> NextAsync(ImportSlice job, CancellationToken cancellationToken)
     {
@@ -84,6 +84,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             await notices.ProduceImportEndedAsync(new ImportEnding(state == ImportLoadState.Finished ? NoticeKind.ImportFinished : NoticeKind.ImportFailed, load.StartedById), cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
+        await photos.BringInAsync(cancellationToken);
     });
 
     public async Task<bool> FailAsync(ImportStep step, CancellationToken cancellationToken)
@@ -108,7 +109,12 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            if (hasEnded && step.Kind != ImportStepKind.Link)
+            if (!hasEnded)
+                return;
+
+            if (step.Kind == ImportStepKind.Link)
+                await photos.BringInAsync(cancellationToken);
+            else
                 await EndAsync(step.LoadId, ImportLoadState.Failed, cancellationToken);
         });
         return hasEnded;

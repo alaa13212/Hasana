@@ -4054,7 +4054,7 @@
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>Items {0} did not share or Hasana refused to download: {1}</value>
+    <value>Items {0} did not share or Hasana did not download: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>Projects {0} did not share:</value>
@@ -12766,7 +12766,13 @@
     <value>Asana did not share the list of goals. An import uses the goals an earlier crawl read, or brings none.</value>
   </data>
   <data name="AsanaRefusedListPortfolios" xml:space="preserve">
-    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, or brings none.</value>
+    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, and those shared with the token's owner or starred by them, if any.</value>
+  </data>
+  <data name="AsanaRefusedListSharedPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios shared with the token's owner. An import may miss some of them.</value>
+  </data>
+  <data name="AsanaRefusedListStarredPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios the token's owner starred. An import may miss some of them.</value>
   </data>
   <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
     <value>Arrived with no measure: Asana worked it out from its projects' tasks and gave no usable start and target</value>
@@ -12989,6 +12995,9 @@
   </data>
   <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
     <value>Closed on the day of the import: Asana did not give its closing day</value>
+  </data>
+  <data name="ImportReportKindGoalTeamMissing" xml:space="preserve">
+    <value>Had no team in Asana, so it became an Organisation goal</value>
   </data>
   <data name="StatusUpdateMadeByImport" xml:space="preserve">
     <value>Made by the import</value>
@@ -14395,7 +14404,7 @@
     <value>See every shortcut, and turn those of a single letter on or off.</value>
   </data>
   <data name="SettingsAboutPreferences" xml:space="preserve">
-    <value>The language and look of Hasana for you.</value>
+    <value>Your picture, and the language and look of Hasana for you.</value>
   </data>
   <data name="SettingsAboutNoticeChannels" xml:space="preserve">
     <value>Where notices reach you outside Hasana.</value>
@@ -14939,5 +14948,65 @@
   </data>
   <data name="RefusalTooManyTemplateFields" xml:space="preserve">
     <value>A template can have at most 100 custom fields.</value>
+  </data>
+  <data name="RefusalInvalidPersonPicture" xml:space="preserve">
+    <value>Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP, GIF or BMP.</value>
+  </data>
+  <data name="RefusalSvgPersonPicture" xml:space="preserve">
+    <value>An SVG cannot be your picture. Choose a JPEG, PNG, WebP, GIF or BMP.</value>
+  </data>
+  <data name="RefusalPersonPictureTooLarge" xml:space="preserve">
+    <value>This file is too large. A picture is at most 15 MB.</value>
+  </data>
+  <data name="PersonPicture" xml:space="preserve">
+    <value>Your picture</value>
+  </data>
+  <data name="UploadPicture" xml:space="preserve">
+    <value>Upload a picture</value>
+  </data>
+  <data name="ChangePicture" xml:space="preserve">
+    <value>Change picture</value>
+  </data>
+  <data name="RemovePicture" xml:space="preserve">
+    <value>Remove picture</value>
+  </data>
+  <data name="RemovePictureTitle" xml:space="preserve">
+    <value>Remove your picture?</value>
+  </data>
+  <data name="RemoveOwnPictureNote" xml:space="preserve">
+    <value>Your initials show in its place.</value>
+  </data>
+  <data name="RemovePictureOfTitle" xml:space="preserve">
+    <value>Remove the picture of {0}?</value>
+  </data>
+  <data name="RemovePictureOfNote" xml:space="preserve">
+    <value>Their initials show in its place. Only they can choose another one.</value>
+  </data>
+  <data name="PictureHint" xml:space="preserve">
+    <value>JPEG, PNG, WebP, GIF or BMP, up to 15 MB. Everyone in the workspace sees it.</value>
+  </data>
+  <data name="PositionPicture" xml:space="preserve">
+    <value>Position your picture</value>
+  </data>
+  <data name="PictureStage" xml:space="preserve">
+    <value>Your picture in its circle</value>
+  </data>
+  <data name="PictureStageHint" xml:space="preserve">
+    <value>Drag to move, and scroll or pinch to zoom. On a keyboard, use the arrow keys to move and + and − to zoom.</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="PersonPictureSourceUpload" xml:space="preserve">
+    <value>Use the picture you uploaded</value>
+  </data>
+  <data name="PersonPictureSourceProvider" xml:space="preserve">
+    <value>Use the picture from your sign-in account</value>
+  </data>
+  <data name="PersonPictureSourceAsana" xml:space="preserve">
+    <value>Use your Asana photo</value>
+  </data>
+  <data name="RefusalUnknownPersonPicture" xml:space="preserve">
+    <value>This picture is no longer here. Choose another one.</value>
   </data>
 </root>

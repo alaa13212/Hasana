@@ -249,6 +249,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();
+        services.AddScoped<IPersonPictures, PersonPictures>();
+        services.AddScoped<IPersonPictureService, PersonPictureService>();
+        services.AddScoped<IPersonPictureContentService, PersonPictureContentService>();
+        services.AddJob<ReleasePersonPicture, ReleasePersonPictureHandler>();
+        services.AddScoped<IProviderPictures, ProviderPictures>();
+        services.AddHttpClient(KeepProviderPictureHandler.HTTP_CLIENT_NAME)
+            .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
+        services.AddJob<KeepProviderPicture, KeepProviderPictureHandler>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ISearchSuggester, SearchSuggester>();
         services.AddScoped<ISearchNamer, SearchNamer>();
@@ -494,6 +502,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddSingleton<ISmallCopyMaker, SmallCopyMaker>();
+        services.AddSingleton<ISquareCopyMaker, SquareCopyMaker>();
         services.AddJob<MakeSmallCopy, MakeSmallCopyHandler>();
         services.AddScoped<IDeletionRights, DeletionRights>();
         services.AddScoped<IDeletedContainers, DeletedContainers>();
@@ -639,7 +648,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
         services.AddScoped<IImportProjectLinks, ImportProjectLinks>();
+        services.AddScoped<IImportPhotos, ImportPhotos>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
+        services.AddJob<KeepAsanaPhoto, KeepAsanaPhotoHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }
 

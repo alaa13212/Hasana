@@ -118,6 +118,7 @@ internal static class EntityReach
         OnChange<Team>(AddTeam),
         On<TeamMembership>(AddTeamMembership),
         OnChange<Person>(AddPerson),
+        On<PersonPicture>((_, reach) => reach.Items.Add(LiveItem.PersonPictures)),
         OnChange<Organisation>(AddOrganisation),
     ]);
 
@@ -629,6 +630,9 @@ internal static class EntityReach
     {
         if (change.HasChanged(nameof(Person.DeactivatedAt)))
             reach.DeactivationIds.Add(((Person)change.Entity).Id);
+
+        if (change.HasChanged(nameof(Person.HasRemovedPicture)) || change.HasChanged(nameof(Person.PickedPictureSource)))
+            reach.Items.Add(LiveItem.PersonPictures);
     }
 
     private static void AddOrganisation(PendingChange change, SaveReach reach)
