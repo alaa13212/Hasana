@@ -301,9 +301,17 @@ internal sealed class HasanaSession : IAsyncDisposable
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, cancellationToken);
     }
 
-    /// <summary>How many of <paramref name="connections" /> wait for a lock.</summary>
+    /// <summary>How many of <paramref name="connections" />, those of one test, wait for a lock, but for a wait for a table that no connection of the test keeps up, itself or through others.</summary>
     private static IQueryable<int> BlockedAmong(HasanaDbContext db, int[] connections) =>
-        db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE pid = ANY({connections}) AND wait_event_type = 'Lock'");
+        db.Database.SqlQuery<int>(
+            $"""
+             WITH RECURSIVE waits (pid, is_for_table, blocker) AS (
+                 SELECT pid, wait_event = 'relation', unnest(pg_blocking_pids(pid)) FROM pg_stat_activity WHERE pid = ANY({connections}) AND wait_event_type = 'Lock'
+                 UNION
+                 SELECT pid, is_for_table, unnest(pg_blocking_pids(blocker)) FROM waits WHERE blocker <> ALL({connections})
+             )
+             SELECT count(DISTINCT pid)::int AS "Value" FROM waits WHERE NOT is_for_table OR blocker = ANY({connections})
+             """);
 
     private DelegatingHandler[] ForTest() => [new CallingTest.Handler(_test)];
 

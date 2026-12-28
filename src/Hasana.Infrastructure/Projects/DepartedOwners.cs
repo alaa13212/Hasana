@@ -3,6 +3,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,7 @@ internal sealed class DepartedOwners(HasanaDbContext db, IWorkChanges changes, I
     public async Task ClearAsync(IReadOnlyList<Departure> departures, IReadOnlyList<long> deactivatedIds, CancellationToken cancellationToken)
     {
         long[] personIds = departures.Select(departure => departure.PersonId).Concat(deactivatedIds).Distinct().ToArray();
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE owner_id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        await db.HoldProjectsOwnedByAsync(personIds, cancellationToken);
         List<OwnedProject> owned = await db.Projects.IgnoreQueryFilters().AsNoTracking()
             .Where(project => project.OwnerId != null && personIds.Contains(project.OwnerId.Value))
             .Select(project => new OwnedProject(project.Id, project.TeamId, project.OwnerId!.Value))

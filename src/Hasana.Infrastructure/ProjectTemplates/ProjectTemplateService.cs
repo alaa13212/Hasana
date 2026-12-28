@@ -192,8 +192,7 @@ internal sealed class ProjectTemplateService(
 
             await db.Entry(template).Collection(item => item.RequiredReviewers).LoadAsync(cancellationToken);
             long[] added = rules.RequiredReviewerIds.Except(template.RequiredReviewers.Select(rule => rule.PersonId)).ToArray();
-            if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Length)
-                throw new RefusedException(Refusal.UnknownPerson);
+            await db.RequireActivePeopleAsync(added, cancellationToken);
 
             template.ReviewBy(rules.ToRules());
             template.RequiredReviewers.RemoveAll(rule => !rules.RequiredReviewerIds.Contains(rule.PersonId));

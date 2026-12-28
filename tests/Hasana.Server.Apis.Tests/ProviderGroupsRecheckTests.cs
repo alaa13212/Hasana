@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.TeamSources;
@@ -231,6 +232,26 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
 
         Assert.Equal(["Sara Al-Qahtani"], await MembersOfArtAsync());
         Assert.Equal(2, Server.Provider.RefreshCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Groups_that_take_an_owners_team_away_do_not_hold_them_while_they_wait_for_the_project(bool isSigningIn)
+    {
+        CookieContainer sara = await SignInAsync(SARA);
+        long id = (await StateAsync(sara)).Person!.Id;
+        long owned = await Server.Api<IProjectService>(sara).CreateProjectAsync(new NewProjectForm { Name = "Atlas", TeamId = _art }, Ct);
+        ProviderAccount moved = SARA with { Email = "sara.q@alnoor.example", Groups = [] };
+        Server.Provider.RefreshedAccount = moved;
+        Server.Clock.Advance(RECHECK);
+        RivalChange adding = new($"SELECT 1 FROM projects WHERE id = {owned} FOR NO KEY UPDATE",
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {id} FOR SHARE NOWAIT", Ct));
+
+        await adding.GoFirstAsync(Server, isSigningIn ? () => SignInAsync(moved) : async () => Assert.True(await IsLiveAsync(sara)));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Null((await db.Projects.SingleAsync(project => project.Id == owned, Ct)).OwnerId);
     }
 
     [Fact]

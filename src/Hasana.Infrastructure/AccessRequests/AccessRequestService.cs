@@ -46,9 +46,8 @@ internal sealed class AccessRequestService(
         RefusalRules.Enforce(form);
         AccessItem item = form.Item;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        await HoldingAsync(item, async () =>
+        await HoldingAsync(new AccessAsk(item, scope.PersonId), async () =>
         {
-            await db.HoldPersonSharedAsync(scope.PersonId, cancellationToken);
             await RequireActiveAsync(scope.PersonId, cancellationToken);
             ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(UnknownOf(item));
             if ((await visibility.ReadableAmongAsync(scope, [item], cancellationToken)).Contains(item))
@@ -142,9 +141,8 @@ internal sealed class AccessRequestService(
         AccessRequest found = await db.AccessRequests.AsNoTracking().SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownAccessRequest);
         await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
-        await HoldingAsync(found.Item, async () =>
+        await HoldingAsync(new AccessAsk(found.Item, found.RequesterId), async () =>
         {
-            await db.HoldPersonSharedAsync(found.RequesterId, cancellationToken);
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM access_requests WHERE id = {requestId} FOR NO KEY UPDATE", cancellationToken);
             await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
             AccessRequest request = await db.AccessRequests.SingleAsync(candidate => candidate.Id == requestId, cancellationToken);
@@ -175,16 +173,26 @@ internal sealed class AccessRequestService(
             throw new RefusedException(Refusal.UnknownAccessRequest);
     }
 
-    /// <summary>Runs <paramref name="decide" /> while holding <paramref name="item" />, then saves; projects, portfolios and goals each have their own change path.</summary>
-    private Task HoldingAsync(AccessItem item, Func<Task> decide, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Runs <paramref name="decide" /> while holding the item and the requester of <paramref name="ask" />, the requester before a goal and after a project or portfolio, then
+    ///     saves; projects, portfolios and goals each have their own change path.
+    /// </summary>
+    private Task HoldingAsync(AccessAsk ask, Func<Task> decide, CancellationToken cancellationToken)
     {
+        AccessItem item = ask.Item;
         return item.Kind switch
         {
-            AccessItemKind.Project => changes.ChangeOnProjectAsync(item.Id, decide, cancellationToken),
-            AccessItemKind.Portfolio => db.ChangeHoldingPortfolioAsync(item.Id, DecideAsync),
-            AccessItemKind.Goal => db.ChangeHoldingGoalAsync(item.Id, DecideAsync),
-            _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
+            AccessItemKind.Project => changes.ChangeOnProjectAsync(item.Id, () => HoldingRequesterAsync(DecideAsync), cancellationToken),
+            AccessItemKind.Portfolio => db.ChangeHoldingPortfolioAsync(item.Id, () => HoldingRequesterAsync(DecideAsync)),
+            AccessItemKind.Goal => db.ChangeTogetherAsync(() => HoldingRequesterAsync(() => db.ChangeHoldingGoalAsync(item.Id, DecideAsync))),
+            _ => throw new ArgumentOutOfRangeException(nameof(ask), item.Kind, null),
         };
+
+        async Task HoldingRequesterAsync(Func<Task> next)
+        {
+            await db.HoldPersonSharedAsync(ask.RequesterId, cancellationToken);
+            await next();
+        }
 
         async Task DecideAsync()
         {
@@ -193,6 +201,9 @@ internal sealed class AccessRequestService(
             await changes.SaveSoFarAsync(cancellationToken);
         }
     }
+
+    /// <summary>Who asks for an item: the person with <paramref name="RequesterId" />.</summary>
+    private readonly record struct AccessAsk(AccessItem Item, long RequesterId);
 
     /// <summary>What an item belongs to: the team with <paramref name="TeamId" />, or the Organisation when it is null.</summary>
     private sealed record ItemOwner(long? TeamId);

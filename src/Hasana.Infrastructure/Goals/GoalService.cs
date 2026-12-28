@@ -50,18 +50,19 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         long makerId = session.RequirePersonId();
         List<long> memberIds = form.MemberIds.Distinct().ToList();
         Goal? made = null;
-        await db.ChangeHoldingPersonAsync(makerId, async () =>
+        await db.ChangeTogetherAsync(async () =>
         {
-            await db.HoldTeamTreeAsync(cancellationToken);
-            await RequireActiveAsync(makerId, cancellationToken);
             if (form.TeamId is { } teamId)
                 await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
+            await db.HoldPeopleSharedAsync([makerId, .. memberIds], cancellationToken);
+            await db.HoldTeamTreeAsync(cancellationToken);
+            await RequireActiveAsync(makerId, cancellationToken);
             if (!(await access.ReadRightsAsync(makerId, cancellationToken)).CanMake(form.TeamId))
                 throw new RefusedException(Refusal.GoalCreationNotAllowed);
 
             await RequireInGoalYearAsync(form.Period!, cancellationToken);
-            await RequireAllActiveAsync(memberIds, cancellationToken);
+            await db.RequireActivePeopleAsync(memberIds, cancellationToken);
             made = new Goal { Name = form.Name.Trim(), TeamId = form.TeamId, Visibility = form.Visibility, OwnerId = makerId, Period = form.Period!, CreatedAt = clock.GetUtcNow() };
             made.StartReminders(made.CreatedAt);
             made.Members.AddRange(memberIds.Select(personId => new GoalMember { PersonId = personId }));
@@ -217,12 +218,12 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
     {
         RefusalRules.Enforce(form);
         long personId = form.PersonId!.Value;
-        await access.ChangeAsync(form.GoalId, async goal =>
+        await db.ChangeHoldingPersonAsync(personId, () => access.ChangeAsync(form.GoalId, async goal =>
         {
             await RequireActiveAsync(personId, cancellationToken);
             if (await members.AddToGoalAsync(goal.Id, personId, cancellationToken))
                 await notices.ProduceAddedToGoalAsync(goal.Id, [personId], cancellationToken);
-        }, cancellationToken);
+        }, cancellationToken));
     }
 
     public async Task RemoveMemberAsync(GoalMemberForm form, CancellationToken cancellationToken)
@@ -273,14 +274,7 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
     }
 
     /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless an active person has <paramref name="personId" />.</summary>
-    private Task RequireActiveAsync(long personId, CancellationToken cancellationToken) => RequireAllActiveAsync([personId], cancellationToken);
-
-    /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless each of <paramref name="personIds" />, no two alike, is the id of an active person.</summary>
-    private async Task RequireAllActiveAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
-    {
-        if (await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Count)
-            throw new RefusedException(Refusal.UnknownPerson);
-    }
+    private Task RequireActiveAsync(long personId, CancellationToken cancellationToken) => db.RequireActivePeopleAsync([personId], cancellationToken);
 
     private async Task RequireInGoalYearAsync(GoalPeriod period, CancellationToken cancellationToken)
     {
