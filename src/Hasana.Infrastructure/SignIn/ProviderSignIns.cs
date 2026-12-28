@@ -103,7 +103,7 @@ internal sealed class ProviderSignIns(
 
     /// <summary>
     ///     Opens the connected provider; refuses with <see cref="Refusal.ProviderSignInFailed" />, asking nobody, when
-    ///     <paramref name="ticket" /> began with another issuer.
+    ///     <paramref name="ticket" /> began with another issuer, and with <see cref="Refusal.NoSignInProvider" /> when none is connected.
     /// </summary>
     private async Task<OpenedProvider> OpenAsync(ProviderSignInTicket ticket, CancellationToken cancellationToken)
     {
