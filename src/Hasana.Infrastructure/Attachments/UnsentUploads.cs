@@ -56,22 +56,33 @@ internal sealed class UnsentUploads(HasanaDbContext db, IVisibility visibility, 
     }
 
     /// <summary>
-    ///     Refuses unless the files of <paramref name="batch" /> fit beside the unsent files of the person with <paramref name="personId" />, whose row is held. Those of a draft they can no longer read do not count,
-    ///     as they cannot remove them. A Text picture no text has shown has the time it was added in <see cref="Attachment.LeftTextAt" />.
+    ///     Refuses unless the files of <paramref name="batch" /> fit beside the unsent files of the person with <paramref name="personId" />, whose row is held. The uploads under way are read before the stored files,
+    ///     so that one ending in between is met at least once, and is counted once by its key.
     /// </summary>
     private async Task RequireRoomAsync(long personId, UploadBatch batch, CancellationToken cancellationToken)
     {
         IReadOnlyList<FileIntake> files = batch.Files;
-        IQueryable<Attachment> readable = db.ReadableAttachments(await visibility.GetScopeAsync(cancellationToken));
-        DateTimeOffset since = clock.GetUtcNow() - UNSENT_LIFETIME;
-        IQueryable<Attachment> stored = db.Attachments;
-        IQueryable<long> waiting = stored.Where(file => file.AddedById == personId && (file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)) || file.IsTextPicture && file.LeftTextAt == file.AddedAt && file.AddedAt > since)).Select(file => file.Size);
-        IQueryable<long> beingReceived = db.UploadsInProgress.Where(upload => upload.PersonId == personId && !stored.Any(file => file.StorageKey == upload.StorageKey)).Select(upload => upload.Size);
-        UnsentTotal unsent = await (batch.IsSentAtOnce ? beingReceived : waiting.Concat(beingReceived)).GroupBy(_ => 1).Select(sizes => new UnsentTotal(sizes.Count(), sizes.Sum())).SingleOrDefaultAsync(cancellationToken);
-        if (unsent.Count + files.Count > Attachment.MAX_UNSENT || unsent.Size + files.Sum(SizeOf) > files.Max(file => file.Limit) * Attachment.MAX_UNSENT_SIZE_LIMITS)
+        Dictionary<string, long> sizes = await db.UploadsInProgress.Where(upload => upload.PersonId == personId).ToDictionaryAsync(upload => upload.StorageKey, upload => upload.Size, cancellationToken);
+        if (!batch.IsSentAtOnce)
+        {
+            foreach (KeptFile file in await ReadWaitingAsync(personId, cancellationToken))
+                sizes[file.Key] = file.Size;
+        }
+
+        if (sizes.Count + files.Count > Attachment.MAX_UNSENT || sizes.Values.Sum() + files.Sum(SizeOf) > files.Max(file => file.Limit) * Attachment.MAX_UNSENT_SIZE_LIMITS)
             throw new RefusedException(Refusal.TooManyUnsentFiles);
     }
 
-    /// <summary>How many unsent files a person has, and their size together in bytes.</summary>
-    private readonly record struct UnsentTotal(int Count, long Size);
+    /// <summary>The stored files of the person with <paramref name="personId" /> that wait to be sent. Those of a draft they can no longer read are left out, as they cannot remove them.</summary>
+    private async Task<List<KeptFile>> ReadWaitingAsync(long personId, CancellationToken cancellationToken)
+    {
+        IQueryable<Attachment> readable = db.ReadableAttachments(await visibility.GetScopeAsync(cancellationToken));
+        DateTimeOffset since = clock.GetUtcNow() - UNSENT_LIFETIME;
+        return await db.Attachments
+            .Where(file => file.AddedById == personId && file.StorageKey != null && (file.IsDraft && (file.DraftId == null || readable.Any(own => own.Id == file.Id)) || file.IsTextPicture && file.LeftTextAt == file.AddedAt && file.AddedAt > since))
+            .Select(file => new KeptFile(file.StorageKey!, file.Size)).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>A stored file: the key it is stored under, and its size in bytes.</summary>
+    private readonly record struct KeptFile(string Key, long Size);
 }
