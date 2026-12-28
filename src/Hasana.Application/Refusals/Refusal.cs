@@ -1683,4 +1683,13 @@ public enum Refusal
 
     /// <summary>The task moved to another place while it was being duplicated.</summary>
     TaskChangedMeanwhile,
+
+    /// <summary>A comment, or a draft of one, holds more files and links than one may.</summary>
+    TooManyCommentAttachments,
+
+    /// <summary>The project, or project template, has as many Custom fields as one may, those off its list counted.</summary>
+    TooManyCustomFields,
+
+    /// <summary>A Dropdown has more options than one may.</summary>
+    TooManyFieldOptions,
 }

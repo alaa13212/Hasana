@@ -142,6 +142,24 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.Equal(9, sent.Views[0].Settings.WindowDays);
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_template_with_the_most_fields_it_may_have_takes_another_only_once_one_is_removed(string code)
+    {
+        UseLanguage(code);
+        _template = _template with { Fields = Enumerable.Range(1, 99).Select(id => new TemplateFieldForm { Id = id, Name = $"Field {id}" }).ToList() };
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+
+        page.Find("#new-field-name").Change("The last");
+        page.Find("#new-field-form").Submit();
+
+        Assert.Contains("100", page.Find("#template-fields-full").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#new-field-open"));
+        AssertFitsAPhone(page);
+        page.Find("[id^=remove-field-]").Click();
+        Assert.NotEmpty(page.FindAll("#new-field-open"));
+    }
+
     [Fact]
     public void Fields_are_added_changed_moved_and_removed()
     {

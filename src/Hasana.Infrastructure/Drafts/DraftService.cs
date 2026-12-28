@@ -108,6 +108,7 @@ internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDra
         DraftItem item = await places.RequireReadAsync(form.Place, cancellationToken);
         Draft? draft = await db.Drafts.Include(kept => kept.Attachments).Of(me, form.Place).SingleOrDefaultAsync(cancellationToken);
         Save save = new(written, form.Update ?? new DraftUpdateForm(), await FindFilesAsync(form, draft?.Id, cancellationToken), LinksOf(form));
+        ListLimit.OF_COMMENT_ATTACHMENTS.RequireRoom(draft is null ? 0 : draft.Attachments.Count + draft.Links.Count, save.AttachmentCount);
         if (save.IsBlank)
         {
             if (draft is not null)
@@ -162,7 +163,9 @@ internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDra
     /// <summary>A save of a draft: its texts, the rest of a Status update, and the files and links that stand.</summary>
     private readonly record struct Save(Written Written, DraftUpdateForm Update, List<Attachment> Files, List<DraftLink> Links)
     {
-        public bool IsBlank => Written.IsBlank && string.IsNullOrWhiteSpace(Update.Title) && Update.Value is null && Update.GoalStatus is null && Files.Count + Links.Count == 0;
+        public int AttachmentCount => Files.Count + Links.Count;
+
+        public bool IsBlank => Written.IsBlank && string.IsNullOrWhiteSpace(Update.Title) && Update.Value is null && Update.GoalStatus is null && AttachmentCount == 0;
     }
 
     /// <summary>The texts of a draft as stored.</summary>

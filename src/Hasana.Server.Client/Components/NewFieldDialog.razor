@@ -1,5 +1,6 @@
 @typeparam TForm where TForm : NewFieldFormBase, new()
 @using Hasana.Application.Tasks
+@using Hasana.Application.Validation
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
@@ -14,7 +15,7 @@
     @if (_form.Kind == CustomFieldKind.Dropdown)
     {
         <NameListField TItem="string" Id="new-field-options" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
-                       MaxLength="DisplayName.MAX_LENGTH" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" @bind-Value="_form.OptionNames"/>
+                       MaxLength="DisplayName.MAX_LENGTH" Limit="ListLimit.OF_FIELD_OPTIONS" NameOf="name => name" Rename="(_, name) => name" NewItem="() => string.Empty" @bind-Value="_form.OptionNames"/>
     }
 </FormDialog>
 

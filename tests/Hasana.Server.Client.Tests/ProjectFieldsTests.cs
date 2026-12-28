@@ -139,6 +139,43 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         Assert.Equal(["Low", "High"], sent.OptionNames);
     }
 
+    [Theory]
+    [InlineData("en", "A project can have at most 100 custom fields, including those off its list.")]
+    [InlineData("ar", "لا يزيد المشروع على 100 حقل مخصص، ومنها ما هو خارج القائمة.")]
+    public void A_project_with_the_most_fields_it_may_have_says_so_in_place_of_the_buttons_that_add_one(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<ICustomFieldService, IReadOnlyList<CloneableField>>(service => service.GetCloneableFieldsAsync(0, default),
+            [new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas")]);
+        _fields.AddRange(Enumerable.Range(5, 96).Select(id => new CustomFieldSummary(id, $"Field {id}", CustomFieldKind.Text, [])));
+        Assert.Empty(Show().FindAll("#project-fields-full"));
+        _fields.Add(new CustomFieldSummary(101, "The last", CustomFieldKind.Text, []));
+
+        IRenderedComponent<ProjectFields> list = Show();
+
+        Assert.Equal(words, list.Find("#project-fields-full").TextContent);
+        Assert.Empty(list.FindAll("#new-field-open, #copy-field-open"));
+        Assert.NotEmpty(list.FindAll("#edit-field-1-open"));
+        AssertFitsAPhone(list);
+    }
+
+    [Theory]
+    [InlineData("en", "A dropdown can have at most 500 options.")]
+    [InlineData("ar", "لا تزيد القائمة المنسدلة على 500 خيار.")]
+    public void A_Dropdown_with_the_most_options_it_may_have_says_so_in_place_of_the_button_that_adds_one(string code, string words)
+    {
+        UseLanguage(code);
+        _fields[1] = _fields[1] with { Options = Enumerable.Range(1, 499).Select(id => new CustomFieldOptionSummary(id, $"Option {id}")).ToList() };
+        IRenderedComponent<ProjectFields> list = Show();
+
+        list.Find("#edit-field-3-options-add").Click();
+
+        Assert.Equal(words, list.Find("#edit-field-3-options-full").TextContent);
+        Assert.Empty(list.FindAll("#edit-field-3-options-add"));
+        list.Find("#edit-field-3-options-499-remove").Click();
+        Assert.NotEmpty(list.FindAll("#edit-field-3-options-add"));
+    }
+
     [Fact]
     public void A_field_without_a_name_is_not_sent()
     {

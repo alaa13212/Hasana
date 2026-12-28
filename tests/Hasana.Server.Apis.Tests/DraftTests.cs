@@ -84,6 +84,35 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_draft_takes_a_hundred_files_and_links_together_and_one_that_has_more_can_be_edited_but_not_grow()
+    {
+        SaveDraftForm form = CommentWith("Look", await UploadAsync(_mona, "hero.png"));
+        form.Links.AddRange(LinksTo(100));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCommentAttachments, () => SaveAsync(_mona, form));
+        Assert.Null(await ReadAsync(_mona));
+
+        form.Links.RemoveAt(0);
+        form.BaseVersion = await SaveAsync(_mona, form);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            Draft draft = await db.Drafts.SingleAsync(Ct);
+            draft.Links.AddRange(LinksTo(5).Select(link => new DraftLink { Url = link.Url }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        form.Links.AddRange(LinksTo(5));
+        form.Text = "Look again";
+        await SaveAsync(_mona, form);
+        DraftView kept = (await ReadAsync(_mona))!;
+        Assert.Equal(("Look again", 104), (kept.Text, kept.Links.Count));
+
+        form.Links.AddRange(LinksTo(1));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCommentAttachments, () => SaveAsync(_mona, form));
+
+        static IEnumerable<NewLinkForm> LinksTo(int count) => Enumerable.Range(1, count).Select(number => new NewLinkForm { Url = $"https://example.com/{number}" });
+    }
+
+    [Fact]
     public async Task A_draft_holds_only_its_authors_unposted_uploads_on_that_task()
     {
         long theirs = await UploadAsync(_huda, "theirs.png");

@@ -1,13 +1,18 @@
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Application.Validation
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="template-fields-section" Heading="@Localizer["CustomFields"]">
     <Actions>
-        <NewFieldDialog TForm="TemplateFieldForm" Title="@Localizer["NewCustomField"]" Send="AddAsync"/>
+        @if (!IsFull)
+        {
+            <NewFieldDialog TForm="TemplateFieldForm" Title="@Localizer["NewCustomField"]" Send="AddAsync"/>
+        }
     </Actions>
     <ChildContent>
         <FieldList TField="TemplateFieldDraft" TEdit="EditTemplateFieldForm" Id="template-fields" Fields="_drafts" CanEdit="true" CanRemoveOptions="true" EmptyText="@Localizer["NoTemplateFields"]"
@@ -17,6 +22,10 @@
                               AriaLabel="@Localizer["RemoveMember", field.Name.Isolated()]" OnClick="() => ChangeAsync(_drafts.Where(draft => draft.Id != field.Id))"/>
             </RowAction>
         </FieldList>
+        @if (IsFull)
+        {
+            <p id="template-fields-full" class="field-hint">@Localizer.Name(ListLimit.OF_PROJECT_FIELDS.TooMany)</p>
+        }
     </ChildContent>
 </PageSection>
 
@@ -24,6 +33,8 @@
     private IReadOnlyList<TemplateFieldDraft> _drafts = [];
     private IReadOnlyList<TemplateFieldForm>? _shown;
     private long _lastId;
+
+    private bool IsFull => _drafts.Count >= ListLimit.OF_PROJECT_FIELDS.MaxCount;
 
     /// <summary>The template's Custom fields, in the order they are offered.</summary>
     [Parameter, EditorRequired]

@@ -7,6 +7,7 @@ namespace Hasana.Domain.Search;
 /// <summary>Folds text into the words search stores and looks for: lowercase, Western digits, split at every character that is not a letter or a digit, with each Arabic word beside its stems.</summary>
 public static class SearchFolding
 {
+    private const int MAX_TERMS = 20;
     private const int MIN_ARTICLE_STEM_LENGTH = 2;
     private const int MIN_STEM_LENGTH = 3;
     private const char ARABIC_BLOCK_START = '؀';
@@ -29,9 +30,9 @@ public static class SearchFolding
         return string.Join(' ', words.Concat(stems));
     }
 
-    /// <summary>The words a person typed, folded, each with the spellings that count as it.</summary>
+    /// <summary>The first different words a person typed, 20 at most, folded, each with the spellings that count as it.</summary>
     public static IReadOnlyList<SearchTerm> Terms(string? query) =>
-        Words(Fold(query ?? string.Empty)).Distinct().Select(word => new SearchTerm([word, .. Stems(word, false)])).ToList();
+        Words(Fold(query ?? string.Empty)).Distinct().Take(MAX_TERMS).Select(word => new SearchTerm([word, .. Stems(word, false)])).ToList();
 
     /// <summary>
     ///     Where the written <paramref name="text" /> has <paramref name="term" />: the first word that starts with it, else the first that holds it,

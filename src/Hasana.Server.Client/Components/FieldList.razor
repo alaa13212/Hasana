@@ -2,6 +2,7 @@
 @typeparam TEdit where TEdit : EditFieldFormBase, new()
 @using System.Text.Json
 @using Hasana.Application.Tasks
+@using Hasana.Application.Validation
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
@@ -32,7 +33,7 @@
                         @if (field.Kind == CustomFieldKind.Dropdown)
                         {
                             <NameListField TItem="FieldOptionAnswer" Id="@($"edit-field-{field.Id}-options")" Legend="@Localizer["FieldOptions"]"
-                                           AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name"
+                                           AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel" MaxLength="DisplayName.MAX_LENGTH" Limit="ListLimit.OF_FIELD_OPTIONS" NameOf="option => option.Name"
                                            Rename="(option, name) => option with { Name = name }" NewItem="() => new FieldOptionAnswer(null, string.Empty)"
                                            CanRemove="option => CanRemoveOptions || option.Id is null" @bind-Value="edit.Options"/>
                         }

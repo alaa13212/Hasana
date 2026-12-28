@@ -5,6 +5,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -111,6 +112,71 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         }
 
         Assert.Equal(10, (await FieldsOf(_spring)).Count);
+    }
+
+    [Fact]
+    public async Task A_project_has_a_hundred_fields_at_most_those_off_its_list_counted_and_two_people_adding_the_last_add_one()
+    {
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        long risk = await CreateAsync((ideas, "Risk"), CustomFieldKind.Text);
+        await FillAsync(_spring, 98);
+        long off = await CreateAsync((_spring, "Retired"), CustomFieldKind.Text);
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = off }, Ct);
+
+        List<Refusal?> outcomes = new();
+        await _workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {_spring} FOR UPDATE", AddAsync("One"), AddAsync("Other"));
+
+        Assert.Equal([null, Refusal.TooManyCustomFields], outcomes.Order());
+        Assert.Equal(100, (await FieldsOf(_spring)).Count);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCustomFields, () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = _spring, FieldId = risk }, Ct));
+
+        Func<Task> AddAsync(string name) => async () =>
+        {
+            Refusal? outcome = await TestWorkspace.OutcomeAsync(() => CreateAsync((_spring, name), CustomFieldKind.Text));
+            lock (outcomes)
+                outcomes.Add(outcome);
+        };
+    }
+
+    [Fact]
+    public async Task A_project_with_more_fields_than_one_may_have_keeps_them_and_changes_them_but_gets_no_more()
+    {
+        await FillAsync(_spring, 101);
+        CustomFieldSummary first = (await FieldsOf(_spring))[0];
+
+        await _mona.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = first.Id, Name = "Renamed" }, Ct);
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = first.Id }, Ct);
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = first.Id, IsListed = true }, Ct);
+
+        Assert.Equal((101, "Renamed"), ((await FieldsOf(_spring)).Count, (await FieldsOf(_spring))[^1].Name));
+        await AssertRefusedAsync(Refusal.TooManyCustomFields, new NewCustomFieldForm { Name = "One more" });
+    }
+
+    [Fact]
+    public async Task A_Dropdown_has_five_hundred_options_at_most_however_it_gets_them()
+    {
+        await AssertRefusedAsync(Refusal.TooManyFieldOptions, new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = Names(501) });
+        long size = await CreateDropdownAsync((_spring, "Size"), Names(500));
+        EditCustomFieldForm form = new() { FieldId = size, Name = "Size", Options = await AnswersAsync() };
+        await RefusedEditAsync(Refusal.TooManyFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [.. form.Options, new FieldOptionAnswer(null, "One more")] });
+
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.Add(new CustomFieldOption { CustomFieldId = size, Name = "Imported", Position = 501 });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        form.Options = (await AnswersAsync()).Reverse().ToList();
+        await _mona.Fields.EditCustomFieldAsync(form, Ct);
+        Assert.Equal((501, "Imported"), ((await AnswersAsync()).Count, (await AnswersAsync())[0].Name));
+        await RefusedEditAsync(Refusal.TooManyFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [.. await AnswersAsync(), new FieldOptionAnswer(null, "One more")] });
+        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyFieldOptions, () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = size }, Ct));
+
+        static string[] Names(int count) => Enumerable.Range(1, count).Select(number => $"Option {number}").ToArray();
+
+        async Task<IReadOnlyList<FieldOptionAnswer>> AnswersAsync() =>
+            (await FieldsOf(_spring)).Single(field => field.Id == size).Options.Select(option => new FieldOptionAnswer(option.Id, option.Name)).ToList();
     }
 
     [Fact]
@@ -385,6 +451,14 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField,
             () => omar.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = hidden, FieldId = size, OptionId = falcon }, Ct));
         Assert.Contains(await ActivityOf(_mona).GetActivityAsync(hidden, Ct), entry => entry is { Kind: ActivityKind.FieldSet, From: "Codename", To: "Falcon" });
+    }
+
+    /// <summary>Gives a project <paramref name="count" /> fields as the import from Asana does, past any limit.</summary>
+    private async Task FillAsync(long projectId, int count)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        db.CustomFields.AddRange(Enumerable.Range(1, count).Select(number => new CustomField { ProjectId = projectId, Name = $"Field {number}", Position = number }));
+        await db.SaveChangesAsync(Ct);
     }
 
     private ITaskActivityService ActivityOf(TestWorkspace.Member member) => _workspace.Server.Api<ITaskActivityService>(member.Browser);

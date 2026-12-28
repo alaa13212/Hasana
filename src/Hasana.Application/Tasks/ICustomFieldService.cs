@@ -16,13 +16,22 @@ public interface ICustomFieldService
     /// <summary>The fields on the lists of every other project the caller may read, for copying into the project.</summary>
     Task<IReadOnlyList<CloneableField>> GetCloneableFieldsAsync(long projectId, CancellationToken cancellationToken);
 
-    /// <summary>Creates a field at the end of a project's list and answers its id.</summary>
+    /// <summary>
+    ///     Creates a field at the end of a project's list and answers its id; refuses with <see cref="Refusal.TooManyCustomFields" /> and with
+    ///     <see cref="Refusal.TooManyFieldOptions" />.
+    /// </summary>
     Task<long> CreateCustomFieldAsync(NewCustomFieldForm form, CancellationToken cancellationToken);
 
-    /// <summary>Copies a listed field's name, kind and options to the end of another project's list, without any task's value, and answers the copy's id.</summary>
+    /// <summary>
+    ///     Copies a listed field's name, kind and options to the end of another project's list, without any task's value, and answers the copy's id; refuses as
+    ///     <see cref="CreateCustomFieldAsync" /> does.
+    /// </summary>
     Task<long> CloneCustomFieldAsync(CloneFieldForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a field and renames, reorders and adds to a Dropdown's options; refuses with <see cref="Refusal.FieldOptionRemoved" />.</summary>
+    /// <summary>
+    ///     Renames a field and renames, reorders and adds to a Dropdown's options; refuses with <see cref="Refusal.FieldOptionRemoved" /> and, when it adds
+    ///     options past the limit, with <see cref="Refusal.TooManyFieldOptions" />.
+    /// </summary>
     Task EditCustomFieldAsync(EditCustomFieldForm form, CancellationToken cancellationToken);
 
     /// <summary>Moves a field up or down its project's list.</summary>

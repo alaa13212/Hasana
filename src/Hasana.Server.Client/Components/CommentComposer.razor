@@ -3,7 +3,9 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Comments
 @using Hasana.Domain.Drafts
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
@@ -42,6 +44,10 @@
                 }
             </ul>
         }
+        @if (_form.AttachmentCount >= Comment.MAX_ATTACHMENTS)
+        {
+            <p id="comment-files-full" class="px-3 pt-1 @(_form.AttachmentCount > Comment.MAX_ATTACHMENTS ? "text-error text-sm" : "field-hint")" role="status">@Localizer.Name(Refusal.TooManyCommentAttachments)</p>
+        }
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" IsMarkedOnSend="true" OnAccepted="AddedAsync">
             <FormSection>
                 <RichTextField @ref="_editor" Id="@FIELD_ID" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
@@ -49,7 +55,10 @@
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
-            <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
+            @if (_form.AttachmentCount < Comment.MAX_ATTACHMENTS)
+            {
+                <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
+            }
             @if (_keeper.IsKeptOrRefused)
             {
                 <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" IsCompact="true" OnDiscard="_keeper.DiscardAsync"/>
@@ -292,6 +301,7 @@
     private Task KeepLinkAsync(NewLinkForm link)
     {
         _form.Links.Add(link);
+        StateHasChanged();
         return Task.CompletedTask;
     }
 

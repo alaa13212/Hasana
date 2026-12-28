@@ -59,12 +59,12 @@ public sealed class SearchFoldingTests
     }
 
     [Fact]
-    public void The_words_of_a_query_are_folded_each_with_its_spellings_and_none_is_dropped()
+    public void The_words_of_a_query_are_folded_each_with_its_spellings_and_none_of_the_first_twenty_is_dropped()
     {
         IReadOnlyList<SearchTerm> terms = SearchFolding.Terms("  Login،  للكتاب ٣  login ");
 
         Assert.Equal([["login"], ["للكتاب", "كتاب", "لكتاب"], ["3"]], terms.Select(term => term.Variants));
-        Assert.Equal(26, SearchFolding.Terms("a b c d e f g h i j k l m n o p q r s t u v w x y z").Count);
+        Assert.Equal("abcdefghijklmnopqrst".Select(letter => letter.ToString()), SearchFolding.Terms("a A b c d e f g h i j k l m n o p q r s t u v w x y z").Select(term => term.Variants[0]));
         Assert.Equal(new string('x', 100), Assert.Single(SearchFolding.Terms(new string('x', 100))).Variants[0]);
         Assert.Empty(SearchFolding.Terms("  ,, ؟ "));
         Assert.Empty(SearchFolding.Terms(null));
