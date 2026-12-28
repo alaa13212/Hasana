@@ -21,6 +21,9 @@ public sealed class AsanaProject
     /// <summary>Whether Asana would not show it to the token in the latest crawl.</summary>
     public bool IsUnavailable { get; set; }
 
+    /// <summary>The Asana id of the project template it was made from, as the latest crawl read it; null for none.</summary>
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? TemplateGid { get; set; }
+
     public List<RawItem> Items { get; set; } = new();
 
     /// <summary>The project's row of the mapping; null until a crawl that took the project finishes.</summary>

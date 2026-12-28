@@ -137,4 +137,55 @@ public enum ImportReportKind
 
     /// <summary>The goal arrived as an Organisation goal: Asana gave it no team, though it was no company goal there.</summary>
     GoalTeamMissing,
+
+    /// <summary>Asana did not share the list of the project's task templates; they were left out.</summary>
+    TaskTemplatesUnavailable,
+
+    /// <summary>Asana did not share a task template of the project; it was left out.</summary>
+    TaskTemplateUnavailable,
+
+    /// <summary>The project has more task templates in Asana than a project keeps here, and this one was left out.</summary>
+    TaskTemplatePastLimit,
+
+    /// <summary>The Task template gives its tasks to nobody: Asana tells no assignee.</summary>
+    TaskTemplateAssignsNobody,
+
+    /// <summary>A follower of the task template in Asana who is no active person was left off.</summary>
+    TaskTemplateFollowerDropped,
+
+    /// <summary>A project that lists the task template's task in Asana was left off: it is not imported.</summary>
+    TaskTemplateProjectDropped,
+
+    /// <summary>A file or link of the task template that Asana did not give was left off.</summary>
+    TaskTemplateFileDropped,
+
+    /// <summary>A value of the task template for a custom field the project does not have was left off.</summary>
+    TaskTemplateFieldDropped,
+
+    /// <summary>A Backlog made a milestone of the task template an ordinary task.</summary>
+    TaskTemplateMilestoneDropped,
+
+    /// <summary>An approval of the task template arrived as an ordinary task.</summary>
+    TaskTemplateApprovalDropped,
+
+    /// <summary>A task of the template arrived without its start date, which Hasana's rules for a Start date refuse.</summary>
+    TaskTemplateStartDateDropped,
+
+    /// <summary>A task of the template arrived without its dependencies: Asana does not tell which subtasks they join.</summary>
+    TaskTemplateDependenciesDropped,
+
+    /// <summary>A subtask of the task template was left out: it is a heading, or is past the most subtasks a template holds.</summary>
+    TaskTemplateSubtaskDropped,
+
+    /// <summary>The load brought in Task templates without their tags and comments in Asana; one entry about the whole load says it.</summary>
+    TaskTemplateDetailsLeftOut,
+
+    /// <summary>The project template was left out; the entry holds its team, its roles and the newest imported project made from it.</summary>
+    ProjectTemplateLeftOut,
+
+    /// <summary>Asana did not share the project templates of a team, which the entry names.</summary>
+    ProjectTemplatesUnavailable,
+
+    /// <summary>The load brought in no forms or rules, which Asana lets no program read; one entry about the whole load says it.</summary>
+    FormsAndRulesLeftOut,
 }

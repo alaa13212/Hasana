@@ -663,7 +663,7 @@ An Asana approval subtask whose approver arrives as a person, turned into a Deli
 The import after a workspace admin closed it for good: it can never be opened again, only read and its Raw crawl downloaded or deleted.
 
 **Import report**:
-The list each Load leaves for workspace admins of what Asana held of its projects, portfolios and goals that did not arrive as it was.
+The list each Load leaves for workspace admins of what Asana held of its projects, Task templates, portfolios and goals that did not arrive as it was. It names every Asana project template, with the newest imported project made from it, and says once that Forms and Rules are not brought in.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -691,8 +691,8 @@ A signer approving a Project row, or sending it back with a note. The signer is 
 The Asana users of the crawl, each joining the Hasana person with the same email or arriving as a new person, who awaits sign-in or an invite, or is deactivated.
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, its portfolios and goals among them, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
+The copy of Asana's data and files exactly as fetched, its portfolios, goals, Task templates and the names of its project templates among them, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
 
 **Crawl**:
-The fetching of one Asana workspace, its projects, portfolios and goals, into the Raw crawl; a plan without portfolios or goals counts as having none. One runs at a time, and never beside a Load, which brings it into Hasana.
+The fetching of one Asana workspace, its projects with their Task templates, portfolios, goals and list of project templates, into the Raw crawl; a plan without one of these counts as having none. One runs at a time, and never beside a Load, which brings it into Hasana.
 _Avoid_: Sync, scrape

@@ -92,6 +92,10 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
         if (await db.Goals.IgnoreQueryFilters().AnyAsync(goal => goal.ImportLoadId == loadId, cancellationToken))
             report.Add(new ReportedLoss(ImportReportKind.GoalCommentsLeftOut));
 
+        if (await db.TaskTemplates.IgnoreQueryFilters().AnyAsync(template => template.ImportLoadId == loadId, cancellationToken))
+            report.Add(new ReportedLoss(ImportReportKind.TaskTemplateDetailsLeftOut));
+
+        report.Add(new ReportedLoss(ImportReportKind.FormsAndRulesLeftOut));
         db.ImportReportEntries.AddRange(report.Entries);
     }
 }

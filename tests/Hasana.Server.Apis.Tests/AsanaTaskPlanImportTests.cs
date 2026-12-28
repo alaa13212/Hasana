@@ -44,7 +44,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal((new DateOnly(2027, 1, 11), new DateOnly(2027, 1, 12)), (tasks["2101"].StartDate, tasks["2101"].DueDate));
         Assert.Null(tasks["2102"].StartDate);
         Assert.Equal(new DateOnly(2027, 1, 8), tasks["2103"].StartDate);
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         await Crawl.LoadEverythingAsync();
 
         Assert.Null((await TasksAsync())["2100"].StartDate);
-        Assert.Equal([(ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4))], (await Crawl.ReportAsync()).Entries.Select(entry => (entry.Kind, entry.Subject!, entry.Date!.Value)));
+        Assert.Equal([(ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4))], (await Crawl.LossesAsync()).Select(entry => (entry.Kind, entry.Subject!, entry.Date!.Value)));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal((null, null, null), (tasks["2101"].DueDate, tasks["2101"].AssigneeId, tasks["2101"].IntakeEnteredAt));
         Assert.True(tasks["2102"].IsReachedMilestone);
         Assert.Equal(new DateOnly(2027, 1, 20), tasks["2103"].DueDate);
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Theory]
@@ -143,7 +143,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal(await ProjectIdAsync(OLD), tasks["2200"].ProjectId);
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Assert.Equal(4, await db.TaskHomes.CountAsync(Ct));
-        Assert.DoesNotContain((await Crawl.ReportAsync()).Entries, entry => entry.Kind == ImportReportKind.MilestoneMadeTask);
+        Assert.DoesNotContain(await Crawl.LossesAsync(), entry => entry.Kind == ImportReportKind.MilestoneMadeTask);
     }
 
     [Theory]
@@ -164,7 +164,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
 
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Assert.True(await db.Tasks.AnyAsync(task => task.AsanaGid == "2101" && task.IsMilestone && task.ParentId == null, Ct));
-        Assert.Equal(["Beta"], (await Crawl.ReportAsync()).Entries.Where(entry => entry.Kind == ImportReportKind.MilestoneMadeTask).Select(entry => entry.Subject));
+        Assert.Equal(["Beta"], (await Crawl.LossesAsync()).Where(entry => entry.Kind == ImportReportKind.MilestoneMadeTask).Select(entry => entry.Subject));
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
 
         TaskItem launch = (await TasksAsync())["2100"];
         Assert.Equal((false, await ProjectIdAsync(SPRING), new DateOnly(2027, 2, 1)), (launch.IsMilestone, launch.ProjectId, launch.OriginalDueDate));
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Theory]
@@ -201,7 +201,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
 
         TaskItem launch = Assert.Single((await TasksAsync()).Values);
         Assert.Equal((true, null, new DateOnly(2027, 2, 1)), (launch.IsMilestone, launch.StartDate, launch.DueDate));
-        ImportReportRow entry = Assert.Single((await Crawl.ReportAsync()).Entries);
+        ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.TaskStartDateDropped, delivery, "Launch", new DateOnly(2027, 1, 25)), (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
     }
 
@@ -224,7 +224,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal((true, await ProjectIdAsync(owner)), (milestone.IsMilestone, milestone.ProjectId));
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Assert.Equal(3, await db.TaskHomes.CountAsync(home => home.TaskId == milestone.Id, Ct));
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Dictionary<string, TaskItem> tasks = await TasksAsync();
         Assert.Equal(count, tasks.Count);
         Assert.All(tasks.Values, task => Assert.Equal((true, delivery), (task.IsMilestone, task.ProjectId)));
-        Assert.Empty((await Crawl.ReportAsync()).Entries);
+        Assert.Empty(await Crawl.LossesAsync());
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Dictionary<string, TaskItem> tasks = await TasksAsync();
         Assert.Equal((false, await ProjectIdAsync(OLD)), (tasks["2100"].IsMilestone, tasks["2100"].ProjectId));
         Assert.Equal((true, delivery), (tasks["2101"].IsMilestone, tasks["2101"].ProjectId));
-        Assert.Equal(["Launch"], (await Crawl.ReportAsync()).Entries.Select(entry => entry.Subject));
+        Assert.Equal(["Launch"], (await Crawl.LossesAsync()).Select(entry => entry.Subject));
     }
 
     /// <summary>Crawls the two <paramref name="projects" />, each to arrive as its kind, both listing <paramref name="tasks" />.</summary>

@@ -637,6 +637,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportTags, ImportTags>();
         services.AddScoped<IImportFiles, ImportFiles>();
         services.AddScoped<IImportTasks, ImportTasks>();
+        services.AddScoped<IImportTaskTemplates, ImportTaskTemplates>();
+        services.AddScoped<IImportProjectTemplates, ImportProjectTemplates>();
         services.AddScoped<IImportStatusUpdates, ImportStatusUpdates>();
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();

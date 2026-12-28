@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IImportStatusUpdates statusUpdates, IWorkingCalendarService calendars, ITeamRights teamRights, TimeProvider clock) : IProjectLoader
+internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IImportTaskTemplates taskTemplates, IImportStatusUpdates statusUpdates, IWorkingCalendarService calendars, ITeamRights teamRights, TimeProvider clock) : IProjectLoader
 {
     /// <summary>How many listed tasks, with their subtasks, are added at once.</summary>
     private const int TASKS_PER_BATCH = 100;
@@ -47,6 +47,8 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
         JsonArray listed = await items.ReadListAsync(RawItemKind.Tasks, asana.Gid, cancellationToken) ?? [];
         foreach (JsonObject[] chunk in listed.OfType<JsonObject>().Chunk(TASKS_PER_BATCH))
             await tasks.AddAsync(new ImportBatch(scope, items, chunk), cancellationToken);
+
+        await taskTemplates.AddAsync(scope, items, cancellationToken);
     }
 
     private async Task<ProjectStructure> AddStructureAsync(ProjectFacts facts, CancellationToken cancellationToken)

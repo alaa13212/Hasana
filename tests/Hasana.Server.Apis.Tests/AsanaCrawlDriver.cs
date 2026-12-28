@@ -147,8 +147,27 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     /// <summary>The report of the latest load.</summary>
     public Task<ImportReportView> ReportAsync() => Load.GetReportAsync(new ImportReportQuery(), Ct);
 
+    /// <summary>What the report of the latest load lists, but for the entry on forms and rules that every report holds.</summary>
+    public async Task<IReadOnlyList<ImportReportRow>> LossesAsync() => (await ReportAsync()).Entries.Where(entry => entry.Kind != ImportReportKind.FormsAndRulesLeftOut).ToList();
+
     /// <summary>Has Asana list <paramref name="tasks" />, a JSON array, as the tasks of the project <paramref name="gid" />.</summary>
     public void Fill(string gid, string tasks) => Asana.Changed[$"projects/{gid}/tasks"] = $$"""{"data":{{tasks}}}""";
+
+    /// <summary>Has Asana list exactly <paramref name="templates" /> as the task templates of the project <paramref name="gid" />, each making the task the JSON object given describes.</summary>
+    public void OfferTaskTemplates(string gid, params (string Gid, string Name, string Task)[] templates)
+    {
+        Asana.Changed[$"task_templates/of/{gid}"] = Data(templates.Select(template => new JsonObject { ["gid"] = template.Gid, ["name"] = template.Name }));
+        foreach ((string template, string name, string task) in templates)
+            Asana.Changed[$"task_templates/{template}"] = new JsonObject { ["data"] = new JsonObject { ["gid"] = template, ["name"] = name, ["template"] = JsonNode.Parse(task) } }.ToJsonString();
+    }
+
+    /// <summary>Has Asana list exactly <paramref name="teams" /> as its teams, each with the project templates the JSON array given describes.</summary>
+    public void OfferProjectTemplates(params (string Gid, string Name, string Templates)[] teams)
+    {
+        Asana.Changed["workspaces/100/teams"] = Data(teams.Select(team => new JsonObject { ["gid"] = team.Gid, ["name"] = team.Name }));
+        foreach ((string gid, string _, string templates) in teams)
+            Asana.Changed[$"project_templates/of/{gid}"] = $$"""{"data":{{templates}}}""";
+    }
 
     /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered project.</summary>
     public void Describe(string gid, string facts)

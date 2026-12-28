@@ -74,7 +74,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
 
         IQueryable<ImportReportEntry> entries = db.ImportReportEntries.AsNoTracking().Where(entry => entry.LoadId == shown.Id);
         ImportReportEntry? last = await entries.SingleOrDefaultAsync(entry => entry.Id == query.AfterId, cancellationToken);
-        List<ImportReportEntry> page = await (last is null ? entries : entries.After(last)).InReportOrder().Take(ImportReportQuery.PAGE_SIZE).ToListAsync(cancellationToken);
+        List<ImportReportEntry> page = await (last is null ? entries : entries.After(last)).Include(entry => entry.Project).InReportOrder().Take(ImportReportQuery.PAGE_SIZE).ToListAsync(cancellationToken);
         return ImportReportView.From(new ImportReportReadout(loads, shown, page, await entries.CountAsync(cancellationToken)));
     }
 

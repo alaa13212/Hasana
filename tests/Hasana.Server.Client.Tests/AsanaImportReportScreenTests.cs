@@ -104,7 +104,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
 
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
 
-        Assert.Equal(told.Split('|'), report.FindAll("#import-report-6001 li").Select(entry => string.Join(' ', entry.QuerySelectorAll(".list-col-grow > span").Select(part => Flat(part.TextContent.Replace("\u2068", "").Replace("\u2069", "")).Trim()))));
+        Assert.Equal(told.Split('|'), PartsOf(report, "#import-report-6001 li"));
         Assert.Contains(leftOut, report.Markup);
         AssertFitsAPhone(report);
     }
@@ -150,6 +150,45 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         Assert.Equal(kinds.Split('|'), report.FindAll("li .text-muted:first-child").Select(kind => kind.TextContent));
         Assert.DoesNotContain(waitsOn, report.FindAll("li")[0].TextContent);
         Assert.Matches($@"Write copy\s+{waitsOn} Build the hero", report.FindAll("li")[1].TextContent);
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
+    [InlineData("en", "Assigns nobody: Asana does not tell the assignee Task template: Poster|Not made a Follower: no active person here Omar Said Task template: Poster")]
+    [InlineData("ar", "لا يُسند إلى أحد لأن Asana لا تذكر المكلف قالب المهمة: Poster|لم يُضف متابعًا لأنه ليس شخصًا نشطًا هنا Omar Said قالب المهمة: Poster")]
+    public void What_a_Task_template_lost_is_listed_with_the_name_of_the_template(string code, string told)
+    {
+        ImportReportRow[] lost =
+        [
+            new(1, ImportReportKind.TaskTemplateAssignsNobody, "1001", "Spring release", null, null) { Template = "Poster" },
+            new(2, ImportReportKind.TaskTemplateFollowerDropped, "1001", "Spring release", "Omar Said", null) { Template = "Poster" },
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, lost, lost.Length));
+
+        Assert.Equal(told.Split('|'), PartsOf(report, "#import-report-1001 li"));
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
+    [InlineData("en", "Project template not brought in Team: Art Roles: Designer, Writer Newest project made from it: Old site", "Project template not brought in No imported project was made from it", "Forms and rules are not brought in: Asana lets no program read them")]
+    [InlineData("ar", "قالب مشروع لم يُستورد الفريق: Art الأدوار: Designer، Writer أحدث مشروع أُنشئ منه: Old site", "قالب مشروع لم يُستورد لم يُنشأ منه أي مشروع مستورد", "لا تُستورد النماذج والقواعد لأن Asana لا تتيح لأي برنامج قراءتها")]
+    public void A_project_template_is_listed_with_its_team_roles_and_newest_project_and_forms_and_rules_once(string code, string campaign, string fair, string whole)
+    {
+        ImportReportRow[] entries =
+        [
+            new(3, ImportReportKind.FormsAndRulesLeftOut, string.Empty, string.Empty, null, null),
+            new(1, ImportReportKind.ProjectTemplateLeftOut, "9001", "Campaign", null, null) { ProjectTemplate = new ImportReportProjectTemplate("Art", ["Designer", "Writer"], 12, "Old site") },
+            new(2, ImportReportKind.ProjectTemplateLeftOut, "9002", "Fair", null, null) { ProjectTemplate = new ImportReportProjectTemplate(null, [], null, null) },
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Length));
+
+        Assert.Equal(["Campaign", "Fair"], report.FindAll("h3").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([campaign], PartsOf(report, "#import-report-9001 li"));
+        Assert.Equal([fair], PartsOf(report, "#import-report-9002 li"));
+        Assert.Equal([whole], PartsOf(report, "#import-report-whole-load li"));
+        Assert.EndsWith("/projects/12", report.Find("#import-report-9001 li a").GetAttribute("href"));
         AssertFitsAPhone(report);
     }
 
@@ -244,6 +283,10 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
 
         report.WaitForAssertion(() => Assert.Empty(report.FindAll("#import-report")));
     }
+
+    /// <summary>The words of each entry <paramref name="selector" /> finds, without the marks around names.</summary>
+    private static IEnumerable<string> PartsOf(IRenderedComponent<AsanaImportReport> report, string selector) => report.FindAll(selector)
+        .Select(entry => string.Join(' ', entry.QuerySelectorAll(".list-col-grow > span").Select(part => Flat(part.TextContent.Replace("\u2068", "").Replace("\u2069", "")).Trim())));
 
     private IReadOnlyList<ImportReportQuery> Asked() => Server.Sent<IImportLoadService, ImportReportQuery>(service => service.GetReportAsync(default!, default));
 

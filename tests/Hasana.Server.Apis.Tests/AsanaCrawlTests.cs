@@ -209,8 +209,8 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         [
             "files/3001/hero.png", "project.json", "sections.json", "shared/goals.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
             "shared/portfolios/4001/members.json", "shared/portfolios/4002/items.json", "shared/portfolios/4002/members.json",
-            "shared/portfolios/4002/portfolio.json", "shared/shared_portfolios.json", "shared/starred_portfolios.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
-            "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
+            "shared/portfolios/4002/portfolio.json", "shared/project_templates/500.json", "shared/shared_portfolios.json", "shared/starred_portfolios.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
+            "shared/workspace_memberships.json", "status_updates.json", "task_templates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
             "tasks/2002/attachments.json", "tasks/2002/dependencies.json", "tasks/2002/stories.json", "tasks/2003/attachments.json", "tasks/2003/stories.json",
         ], spring.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("a picture", spring["files/3001/hero.png"]);

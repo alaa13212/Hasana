@@ -18,8 +18,6 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 {
     private const string SECTION_SUBTYPE = "section";
 
-    private const string KEPT_BY_ASANA = "asana";
-
     /// <summary>How many tasks a subtask may have above it; one that lies deeper in Asana is made at this depth.</summary>
     private const int MAX_SUBTASK_DEPTH = 50;
 
@@ -247,40 +245,16 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         List<Attachment> built = new();
         foreach (JsonObject listed in node.Attachments.RecordsOf())
         {
-            if (AttachmentOf(listed, task) is not { } attachment)
+            if (scope.AttachmentOf(listed) is not { } attachment)
                 continue;
 
-            attachment.Id = scope.AttachmentIds.Dequeue();
+            attachment.Task = task;
             built.Add(attachment);
             if (listed.GidOf() is { } gid)
                 node.ArrivedAttachments.TryAdd(gid, attachment);
         }
 
         return built;
-    }
-
-    private Attachment? AttachmentOf(JsonObject listed, TaskItem task)
-    {
-        string? gid = listed.GidOf();
-        string name = AttachmentName.Clean(listed["name"].AsText() ?? gid ?? string.Empty);
-        Attachment attachment = new() { Task = task, Name = name, AddedById = scope.StarterId, AddedAt = listed["created_at"].AsMoment() ?? scope.Now };
-        if (listed["host"].AsText() == KEPT_BY_ASANA)
-        {
-            if (gid is null || !scope.Files.TryGetValue(gid, out StoredFile file))
-                return null;
-
-            attachment.StorageKey = file.Key;
-            attachment.Size = file.Size;
-            attachment.Scan = file.Scan;
-            return attachment;
-        }
-
-        string? address = (listed["view_url"].AsText() ?? listed["permanent_url"].AsText() ?? listed["download_url"].AsText())?.Trim();
-        if (address is null || address.Length > Attachment.MAX_URL_LENGTH || !address.IsWebAddress())
-            return null;
-
-        attachment.Url = address;
-        return attachment;
     }
 
     private static DateOnly? DueDayOf(JsonObject task) => DayOf(task["due_on"], task["due_at"]);
