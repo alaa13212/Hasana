@@ -14,7 +14,7 @@ public sealed record FeedNews(FeedEntry? First, FeedEntry? FirstUnreached, int U
             return NONE;
 
         List<FeedEntry> news = shown.Where(entry => entry.At > seenUntil && !entry.IsBy(sight.PersonId)).ToList();
-        List<FeedEntry> unreached = news.Where(entry => sight.ReachedUntil is not { } reached || entry.At > reached).ToList();
+        List<FeedEntry> unreached = news.Where(entry => !sight.HasReached(entry)).ToList();
         return new FeedNews(news.FirstOrDefault(), unreached.FirstOrDefault(), unreached.Count);
     }
 }

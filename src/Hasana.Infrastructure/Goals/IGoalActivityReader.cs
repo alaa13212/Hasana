@@ -1,3 +1,4 @@
+using Hasana.Application.Activity;
 using Hasana.Application.Goals;
 
 namespace Hasana.Infrastructure.Goals;
@@ -6,8 +7,8 @@ namespace Hasana.Infrastructure.Goals;
 internal interface IGoalActivityReader
 {
     /// <summary>
-    ///     The activity of the goal with <paramref name="goalId" />, newest first, the latest <paramref name="count" /> entries or every one when it is null; a connected
-    ///     item the caller may not read, or that is gone, goes without its name.
+    ///     The page of entries that <paramref name="query" /> asks for, newest first, of at most <paramref name="size" /> unless it is to reach back to a time; a connected item the caller may not read, or that is gone, goes without its
+    ///     name.
     /// </summary>
-    Task<IReadOnlyList<GoalActivityView>> ReadAsync(long goalId, int? count, CancellationToken cancellationToken);
+    Task<ActivityPage<GoalActivityView>> ReadAsync(ActivityQuery query, int size, CancellationToken cancellationToken);
 }

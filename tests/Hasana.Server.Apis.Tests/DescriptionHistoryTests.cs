@@ -9,6 +9,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;

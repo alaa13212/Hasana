@@ -328,7 +328,7 @@ internal static class DefaultServerAnswers
         });
 
     /// <summary>What a device stores of a task that shows nothing but itself.</summary>
-    public static CopiedTask CopyOf(long taskId) => new() { Task = BARE_TASK_DETAIL with { Id = taskId }, Comments = [], Activity = [], RecordedDecisions = [] };
+    public static CopiedTask CopyOf(long taskId) => new() { Task = BARE_TASK_DETAIL with { Id = taskId }, Comments = [], Activity = TaskActivityAnswers.LatestOf([]), RecordedDecisions = [] };
 
     public static void AnswerInbox(FakeRemoteServer server, IReadOnlyList<InboxItemView> items)
     {
@@ -709,7 +709,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAppreciationService, IReadOnlyList<AppreciationView>>(service => service.SeeAppreciationsAsync(default, default), Array.Empty<AppreciationView>());
 
         server.Answer<ITaskVisitService, TaskVisitView>(service => service.VisitAsync(default!, default), new TaskVisitView(null));
-        server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
+        server.AnswerActivity(ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
 
         server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);

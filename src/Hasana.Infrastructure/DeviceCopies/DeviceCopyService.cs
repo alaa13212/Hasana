@@ -72,7 +72,7 @@ internal sealed class DeviceCopyService(
             {
                 Task = await tasks.GetTaskAsync(taskId, cancellationToken),
                 Comments = await comments.GetCommentsAsync(taskId, cancellationToken),
-                Activity = await activity.GetActivityAsync(taskId, cancellationToken),
+                Activity = await activity.GetLatestActivityAsync(taskId, cancellationToken),
                 RecordedDecisions = await decisions.GetForTaskAsync(taskId, cancellationToken),
             };
         }

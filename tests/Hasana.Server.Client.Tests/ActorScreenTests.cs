@@ -15,6 +15,7 @@ using Hasana.Server.Client.ActivityGrids;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -106,8 +107,7 @@ public sealed class ActorScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-        [
+        Server.AnswerActivity([
             new ActivityView(UNKNOWN_RULE, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null),
             new ActivityView(RULE, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { Id = 7, SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
         ]);

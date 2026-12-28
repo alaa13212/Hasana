@@ -68,7 +68,7 @@ internal static class StoredReads
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetAssignableAsync))] = Task,
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync))] = Task,
         [RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync))] = Task,
-        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync))] = Task,
+        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync))] = Task,
         [RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync))] = Task,
     };
 

@@ -8,6 +8,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -61,6 +62,22 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingGoalName, () => Goals(_lina).CreateGoalAsync(New(" ", _art), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Goals(_lina).CreateGoalAsync(New("Lost", TestWorkspace.UNKNOWN_ID), Ct));
+    }
+
+    [Fact]
+    public async Task A_goals_activity_comes_in_pages_of_twenty_that_together_hold_every_entry_once_newest_first()
+    {
+        long goal = await Goals(_lina).CreateGoalAsync(New("Name 0", _art), Ct);
+        for (int index = 1; index <= 40; index++)
+            await Goals(_lina).RenameAsync(new GoalNameForm { GoalId = goal, Name = $"Name {index}" }, Ct);
+
+        ActivityPage<GoalActivityView> first = await Goals(_omar).GetActivityAsync(new ActivityQuery { ItemId = goal }, Ct);
+        ActivityPage<GoalActivityView> second = await Goals(_omar).GetActivityAsync(new ActivityQuery { ItemId = goal, Before = ActivityPlace.Of(first.Items[^1]) }, Ct);
+        ActivityPage<GoalActivityView> last = await Goals(_omar).GetActivityAsync(new ActivityQuery { ItemId = goal, Before = ActivityPlace.Of(second.Items[^1]) }, Ct);
+
+        Assert.Equal([(20, true), (20, true), (1, false)], new[] { first, second, last }.Select(page => (page.Items.Count, page.HasMore)));
+        Assert.Equal([.. Enumerable.Range(1, 40).Reverse().Select(index => $"Name {index}"), null],
+            new[] { first, second, last }.SelectMany(page => page.Items).Select(entry => entry.ToName));
     }
 
     [Fact]

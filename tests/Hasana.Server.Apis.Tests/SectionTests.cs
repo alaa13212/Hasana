@@ -7,6 +7,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Teams;
+using Hasana.Server.Apis.Tests.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;

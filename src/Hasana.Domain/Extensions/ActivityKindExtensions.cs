@@ -19,6 +19,21 @@ public static class ActivityKindExtensions
         .. GIVING_KINDS, .. ARRIVAL_KINDS, ActivityKind.AssignedToTeam, ActivityKind.Forwarded, ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApprovalToIntake,
     ];
 
+    /// <summary>The kinds of entry that say where a task stands and that no step of a review or decision says already, a change of its status aside.</summary>
+    public static readonly IReadOnlyList<ActivityKind> MAIN_KINDS =
+    [
+        ActivityKind.Created, ActivityKind.CreatedByRepeat, ActivityKind.CreatedThroughForm, ActivityKind.FormFilledIn, ActivityKind.Assigned, ActivityKind.AssignedToTeam, ActivityKind.Forwarded,
+        ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApproval, ActivityKind.ReturnedOnApprovalToIntake, ActivityKind.Declined, ActivityKind.TaskDeleted,
+        ActivityKind.TaskRestored, ActivityKind.MergedInto, ActivityKind.ReviewCancelled, ActivityKind.DecisionWithdrawn,
+    ];
+
+    /// <summary>The kinds of entry that are part of a review's back-and-forth.</summary>
+    public static readonly IReadOnlyList<ActivityKind> REVIEW_KINDS =
+    [
+        ActivityKind.ReviewChanged, ActivityKind.ReviewCancelled, ActivityKind.ReviewRouted, ActivityKind.DecisionRouted, ActivityKind.ReviewHanded, ActivityKind.ReviewDeclined,
+        ActivityKind.DecisionChanged, ActivityKind.DecisionWithdrawn, ActivityKind.ReviewAttachmentAdded, ActivityKind.ReviewAttachmentRemoved, ActivityKind.ReviewAttachmentRestored,
+    ];
+
     /// <summary>What item an activity entry of this kind names.</summary>
     public static ActivityTarget Target(this ActivityKind kind) => kind switch
     {

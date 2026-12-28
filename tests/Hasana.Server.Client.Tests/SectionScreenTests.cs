@@ -411,8 +411,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-        [
+        Server.AnswerActivity([
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectionRemoved, "Inking", null, null),
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", null, null),
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.SubtaskSectioned, "Outline", "Inking", null),

@@ -17858,6 +17858,10 @@
         position: relative;
     }
 
+    #task-feed > .feed-earlier {
+        padding-block: 0.125rem;
+    }
+
     /* Everything below this line came after the reader was here last. */
     #task-feed > .list-heading {
         display: flex;
