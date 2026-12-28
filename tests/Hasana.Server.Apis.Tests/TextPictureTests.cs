@@ -2,6 +2,7 @@ using Hasana.Application.Settings;
 using System.Net;
 using System.Text.Json;
 using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
@@ -158,7 +159,31 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
 
         await drafts.DiscardDraftAsync(place, Ct);
         await PassAsync(0);
+        Assert.Equal([picture], await StoredAsync());
+        await PassAsync(1);
         Assert.Empty(await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_that_only_a_task_or_a_comment_showed_for_a_moment_keeps_its_30_days()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long described = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long commented = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Cast.Mona.DescribeAsync(task, Showing(described));
+        await Cast.Mona.DescribeAsync(task, "Cut");
+        ICommentService comments = Of<ICommentService>(Cast.Mona);
+        long comment = await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = Showing(commented) }, Ct);
+        await comments.EditCommentAsync(new EditCommentForm { CommentId = comment, Body = "Cut" }, Ct);
+
+        await PassAsync(1);
+        Assert.Equal([described, commented], await StoredAsync());
+        await PassAsync(DeletionRetention.DAYS - 2);
+        await Cast.Mona.DescribeAsync(task, Showing(described));
+        await PassAsync(1);
+        Assert.Equal([described], await StoredAsync());
     }
 
     [Fact]

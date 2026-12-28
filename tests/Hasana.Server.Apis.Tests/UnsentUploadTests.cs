@@ -13,6 +13,7 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -164,8 +165,7 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
     public async Task A_picture_no_text_shows_yet_counts_for_a_day()
     {
         await PrepareAsync();
-        long goal = await Server.Api<IGoalService>(Cast.Sami.Browser).CreateGoalAsync(
-            new NewGoalForm { Name = "Ship", TeamId = Cast.ArtId, Visibility = ItemVisibility.Private, Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) }, Ct);
+        long goal = await MakeGoalAsync();
         await SeedUnsentAsync(99);
         await UploadAsync(new AttachmentPlace { GoalId = goal });
 
@@ -173,6 +173,48 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
 
         Server.Clock.Advance(TimeSpan.FromDays(1));
         await UploadAsync(new AttachmentPlace { GoalId = goal });
+    }
+
+    [Fact]
+    public async Task A_picture_only_a_draft_shows_counts_after_a_day_until_the_draft_lets_go_or_is_out_of_reach()
+    {
+        await PrepareAsync();
+        AttachmentPlace inGoal = new() { GoalId = await MakeGoalAsync() };
+        await SeedUnsentAsync(99);
+        await KeepInDraftAsync(Cast.Mona, await UploadAsync(inGoal));
+        await PassDayAsync();
+        await PassDayAsync();
+
+        await AssertFullAsync(inGoal);
+
+        await Server.Api<IDraftService>(Cast.Mona.Browser).DiscardDraftAsync(DraftPlace.OfComment(_task), Ct);
+        await KeepInDraftAsync(Cast.Mona, await UploadAsync(inGoal));
+        await PassDayAsync();
+        await AssertFullAsync(inGoal);
+
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        long elsewhere = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Elsewhere");
+        await db.Attachments.Where(file => file.IsDraft).ExecuteUpdateAsync(setters => setters.SetProperty(file => file.TaskId, elsewhere), Ct);
+        await Server.Api<IDeletionService>(Cast.Mona.Browser).DeleteTaskAsync(_task, Ct);
+        await UploadAsync(inGoal);
+        await AssertFullAsync(inGoal);
+    }
+
+    [Fact]
+    public async Task A_picture_only_someone_elses_draft_shows_counts_for_a_day()
+    {
+        await PrepareAsync();
+        AttachmentPlace inGoal = new() { GoalId = await MakeGoalAsync() };
+        await SeedUnsentAsync(99);
+        long picture = await UploadAsync(inGoal);
+        await KeepInDraftAsync(Cast.Sami, picture);
+        await AssertFullAsync(inGoal);
+
+        await PassDayAsync();
+
+        await UploadAsync(inGoal);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.True(await db.Attachments.AnyAsync(file => file.Id == picture, Ct));
     }
 
     [Fact]
@@ -215,6 +257,20 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
     private static object[] FilesOf(int count) => Enumerable.Range(0, count).Select(object (index) => new { name = $"{index}.txt", contentBase64 = Convert.ToBase64String("clean"u8) }).ToArray();
 
     private async Task PrepareAsync() => _task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch the hero");
+
+    private Task<long> MakeGoalAsync() => Server.Api<IGoalService>(Cast.Sami.Browser).CreateGoalAsync(
+        new NewGoalForm { Name = "Ship", TeamId = Cast.ArtId, Visibility = ItemVisibility.Private, Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) }, Ct);
+
+    /// <summary>Has <paramref name="author" /> save a draft of a comment on the task that shows <paramref name="picture" />.</summary>
+    private Task KeepInDraftAsync(TestWorkspace.Member author, long picture) =>
+        Server.Api<IDraftService>(author.Browser).SaveDraftAsync(new SaveDraftForm { Place = DraftPlace.OfComment(_task), Text = $"![hero.png](hasana:attachment/{picture})" }, Ct);
+
+    /// <summary>Lets a day go by and runs the clean-up of Text pictures.</summary>
+    private Task PassDayAsync()
+    {
+        Server.Clock.Advance(TimeSpan.FromDays(1));
+        return Server.RunCheckAsync<LeftTextPictureWorker>();
+    }
 
     private Task<long> UploadAsync(AttachmentPlace place) => Files.UploadAsync(place, "hero.png");
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
@@ -60,7 +59,11 @@ internal sealed class TextPictures(
         HashSet<long> shown = (await ReadTextsAsync(owner, cancellationToken)).SelectMany(text => text.ParseMarkdown(cancellationToken).AttachmentIds()).ToHashSet();
         DateTimeOffset now = clock.GetUtcNow();
         foreach (Attachment picture in await db.Attachments.Where(picture => ids.Contains(picture.Id)).ToListAsync(cancellationToken))
-            picture.LeftTextAt = shown.Contains(picture.Id) ? null : picture.LeftTextAt ?? now;
+        {
+            bool isShown = shown.Contains(picture.Id);
+            picture.LeftTextAt = isShown ? null : picture.LeftTextAt ?? now;
+            picture.HasBeenShown |= isShown;
+        }
     }
 
     public async Task<IReadOnlyList<StoredText>> OwnAsync(TextOwner owner, IReadOnlyList<StoredText> texts, CancellationToken cancellationToken)
@@ -86,9 +89,8 @@ internal sealed class TextPictures(
         }
 
         long[] copiedIds = foreign.Where(picture => readableIds.Contains(picture.Id)).Select(picture => picture.Id).ToArray();
-        DateTimeOffset now = clock.GetUtcNow();
         IQueryable<Attachment> firstShown = db.Attachments.IgnoreQueryFilters().Where(Attachment.IS_PICTURE_NEVER_SHOWN).Where(picture => copiedIds.Contains(picture.Id));
-        await changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(firstShown, setters => setters.SetProperty(picture => picture.LeftTextAt, now), []), cancellationToken);
+        await changes.UpdateInBulkAsync(new BulkUpdate<Attachment>(firstShown, setters => setters.SetProperty(picture => picture.HasBeenShown, true), []), cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long?> replacements = foreign.Where(picture => owned.ContainsKey(picture.StorageKey!)).ToDictionary(picture => picture.Id, picture => (long?)owned[picture.StorageKey!].Id);
         return texts.Select(text => text.WithAttachments(replacements, markdownText, cancellationToken)).ToList();
@@ -116,14 +118,14 @@ internal sealed class TextPictures(
     public async Task<ShownPictures> HoldAndFindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
     {
         if (pictureIds.Length == 0)
-            return new ShownPictures([], []);
+            return ShownPictures.None;
 
         await HoldAsync(pictureIds, cancellationToken);
         List<string> ids = pictureIds.Select(id => id.ToInvariantString()).ToList();
-        List<ShownPicture> shown = await db.Database.SqlQuery<ShownPicture>($"""
-            SELECT DISTINCT found[1] AS id, is_draft
+        return ShownPictures.From(await db.Database.SqlQuery<FoundInText>($"""
+            SELECT DISTINCT found[1] AS id, is_in_draft
             FROM (
-                SELECT description AS body, false AS is_draft FROM tasks
+                SELECT description AS body, false AS is_in_draft FROM tasks
                 UNION ALL SELECT body, false FROM comments
                 UNION ALL SELECT text, true FROM drafts
                 UNION ALL SELECT next_steps, true FROM drafts
@@ -146,9 +148,7 @@ internal sealed class TextPictures(
                 UNION ALL SELECT description, false FROM task_template_tasks
             ) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
             WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({ids})
-            """).ToListAsync(cancellationToken);
-        ILookup<bool, long> idsByDraft = shown.ToLookup(picture => picture.IsDraft, picture => long.Parse(picture.Id, CultureInfo.InvariantCulture));
-        return new ShownPictures([.. idsByDraft[false]], [.. idsByDraft[true]]);
+            """).ToListAsync(cancellationToken));
     }
 
     /// <summary>A copy of <paramref name="picture" />, added to <paramref name="owner" /> by the caller now.</summary>
@@ -185,7 +185,4 @@ internal sealed class TextPictures(
         string description = await db.ProjectTemplates.Where(template => template.Id == templateId).Select(template => template.Description).SingleAsync(cancellationToken);
         return [description, .. formParts.Select(part => part.Read<FormContentForm>().Introduction)];
     }
-
-    /// <summary>A picture found in a text.</summary>
-    private sealed record ShownPicture(string Id, bool IsDraft);
 }
