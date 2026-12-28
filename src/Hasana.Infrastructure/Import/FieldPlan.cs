@@ -19,7 +19,7 @@ internal sealed class FieldPlan<TField, TOption> where TField : class, IValueFie
 
     private const string UNNAMED_FIELD = "Field";
 
-    /// <summary>The room a copy number, such as " (12)", is given at the end of a field's name.</summary>
+    /// <summary>The room a copy number, such as " (12)", is given in a field's name.</summary>
     private const int COPY_SUFFIX_LENGTH = 6;
 
     private readonly List<PlannedField> _planned = new();
