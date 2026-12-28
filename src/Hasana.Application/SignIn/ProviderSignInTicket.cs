@@ -8,6 +8,9 @@ public sealed record ProviderSignInTicket
     /// <summary>How long a browser has to come back from the provider.</summary>
     public static readonly TimeSpan LIFETIME = TimeSpan.FromMinutes(10);
 
+    /// <summary>The issuer of the provider the browser was sent to.</summary>
+    public required string Issuer { get; init; }
+
     /// <summary>The state sent with the browser, which the provider sends back unchanged.</summary>
     public required string State { get; init; }
 

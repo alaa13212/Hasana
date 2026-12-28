@@ -1,12 +1,15 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Secrets;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -183,6 +186,47 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.FinishProviderSignInAsync(answer, Ct));
         Assert.Equal(Refusal.ProviderSignInFailed, refusal.Reason);
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_sign_in_begun_with_another_provider_is_refused_and_the_new_one_is_sent_nothing()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(server, admin);
+
+        await AssertRefusedAskingNobodyAsync(server, () => signIn.FinishProviderSignInAsync(answer, Ct));
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_sign_in_with_no_record_of_its_provider_is_refused_and_nothing_is_sent()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        CookieContainer browser = new();
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+        ForgetIssuer(server, browser);
+
+        await AssertRefusedAskingNobodyAsync(server, () => signIn.FinishProviderSignInAsync(answer, Ct));
+    }
+
+    [Fact]
+    public async Task A_sign_in_under_way_finishes_after_the_same_provider_is_connected_again()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
+
+        await ConnectAsync(server, admin);
+        await signIn.FinishProviderSignInAsync(answer, Ct);
+
+        Assert.Equal(SARA.Name, (await signIn.GetStateAsync(Ct)).Person?.Name);
     }
 
     [Fact]
@@ -440,6 +484,27 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     {
         await server.SignInThroughProviderAsync(admin, HUDA);
         await server.Api<ISignInProviderService>(admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+    }
+
+    /// <summary>Fails unless <paramref name="finish" /> is refused as a failed provider sign-in with nothing sent to the provider.</summary>
+    private static async Task AssertRefusedAskingNobodyAsync(HasanaSession server, Func<Task> finish)
+    {
+        int requestCount = server.Provider.RequestCount;
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(finish);
+
+        Assert.Equal(Refusal.ProviderSignInFailed, refusal.Reason);
+        Assert.Equal(requestCount, server.Provider.RequestCount);
+    }
+
+    /// <summary>Removes the issuer from the sealed provider sign-in that <paramref name="browser" /> has under way.</summary>
+    private static void ForgetIssuer(HasanaSession server, CookieContainer browser)
+    {
+        IDataProtector protector = server.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Hasana.ProviderSignIn");
+        Cookie cookie = browser.GetAllCookies().Single(candidate => candidate.Name == "hasana.provider-sign-in");
+        JsonObject ticket = JsonNode.Parse(protector.Unprotect(cookie.Value))!.AsObject();
+        Assert.True(ticket.Remove("Issuer"));
+        cookie.Value = protector.Protect(ticket.ToJsonString());
     }
 
     private static PasswordSignIn AdminPassword() => new() { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD };

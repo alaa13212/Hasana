@@ -32,6 +32,7 @@ internal sealed class ProviderSignIns(
         string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
         ProviderSignInTicket ticket = new()
         {
+            Issuer = opened.Provider.Issuer,
             State = RandomTokens.Create(),
             Nonce = RandomTokens.Create(),
             CodeVerifier = RandomTokens.Create(),
@@ -46,7 +47,7 @@ internal sealed class ProviderSignIns(
     public async Task<FinishedProviderSignIn> FinishAsync(ProviderSignInFinish finish, CancellationToken cancellationToken)
     {
         ProviderSignInTicket ticket = TakeTicket(finish);
-        OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        OpenedProvider opened = await OpenAsync(ticket, cancellationToken);
         DateTimeOffset askedAt = clock.GetUtcNow();
         ProviderIdentity identity = await client.RedeemAsync(opened, new ProviderAnswer(ticket, finish.Code!), cancellationToken);
         if (!identity.HasVerifiedEmail)
@@ -97,6 +98,20 @@ internal sealed class ProviderSignIns(
             return ticket;
 
         logger.LogWarning("Provider sign-in came back unusable: HasTicket={HasTicket} ProviderError={ProviderError}", ticket is not null, finish.Error);
+        throw new RefusedException(Refusal.ProviderSignInFailed);
+    }
+
+    /// <summary>
+    ///     Opens the connected provider; refuses with <see cref="Refusal.ProviderSignInFailed" />, asking nobody, when
+    ///     <paramref name="ticket" /> began with another issuer, and with <see cref="Refusal.NoSignInProvider" /> when none is connected.
+    /// </summary>
+    private async Task<OpenedProvider> OpenAsync(ProviderSignInTicket ticket, CancellationToken cancellationToken)
+    {
+        SignInProvider connected = await connections.FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
+        if (ticket.Issuer == connected.Issuer)
+            return await connections.OpenAsync(connected, cancellationToken);
+
+        logger.LogWarning("Provider sign-in refused, it began with another provider than the connected one: Issuer={Issuer} ConnectedIssuer={ConnectedIssuer}", ticket.Issuer, connected.Issuer);
         throw new RefusedException(Refusal.ProviderSignInFailed);
     }
 
