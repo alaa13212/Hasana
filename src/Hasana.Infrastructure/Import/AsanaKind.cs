@@ -12,6 +12,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>What a list of this kind shows there is to read next.</summary>
     public Func<IEnumerable<JsonObject>, IEnumerable<FoundItem>> Find { get; init; } = _ => [];
 
+    /// <summary>The file that the record Asana answers for an item of this kind names; null when it names none.</summary>
+    public Func<JsonObject, AsanaFile?> NamedFile { get; init; } = _ => null;
+
     /// <summary>Whether what Asana answers shows it planned the project: dates of the project, a milestone or a status update.</summary>
     public Func<JsonNode, bool> HasPlan { get; init; } = _ => false;
 

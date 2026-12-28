@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -38,11 +39,14 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
+    /// <summary>The status of the reply for each path or download address answered with an error, or for one page of a path after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
     /// <summary>Where each download address that has moved redirects to.</summary>
     public ConcurrentDictionary<string, string> Moved { get; } = new();
+
+    /// <summary>The download addresses answered with headers whose content never comes.</summary>
+    public ConcurrentBag<string> Stalled { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
@@ -95,6 +99,12 @@ internal sealed class FakeAsana : HttpMessageHandler
             _asked.Enqueue(address.AbsoluteUri);
             if (Moved.TryGetValue(address.AbsoluteUri, out string? next))
                 return new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(next, UriKind.RelativeOrAbsolute) } };
+
+            if (Errors.TryGetValue(address.AbsoluteUri, out HttpStatusCode refused))
+                return Reply(refused, """{"errors":[]}""");
+
+            if (Stalled.Contains(address.AbsoluteUri))
+                return new HttpResponseMessage { Content = new StreamContent(new Pipe().Reader.AsStream()) };
 
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null

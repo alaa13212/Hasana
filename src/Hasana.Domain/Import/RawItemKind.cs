@@ -68,4 +68,7 @@ public enum RawItemKind
 
     /// <summary>The portfolios the token's owner starred.</summary>
     StarredPortfolios,
+
+    /// <summary>The photo of a user.</summary>
+    Photo = 40,
 }

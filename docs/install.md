@@ -71,7 +71,7 @@ Every setting is an environment variable on the `hasana` service. The [README](.
 
 Workspace admins can make the server call internal addresses. The sign-in provider and the GitHub server they enter may be on your own network, so Hasana calls whatever address they give, and the token and user info addresses the provider names. If a workspace admin should not reach a service this way, block it from the container with your firewall.
 
-Files attached in Asana are downloaded straight from their public address, never through an outbound proxy such as one set in `HTTPS_PROXY`. An install that reaches the internet only through such a proxy cannot crawl them, and the crawl fails at the first one. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, itself while you [move from Asana](moving-from-asana.md).
+Files attached in Asana and the photos of its users are downloaded straight from their public addresses, never through an outbound proxy such as one set in `HTTPS_PROXY`. An install that reaches the internet only through such a proxy cannot crawl them: the crawl fails at the first attached file or, when there is none, finishes without the photos. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, itself while you [move from Asana](moving-from-asana.md).
 
 The pictures people have at the sign-in provider are downloaded the same way: only over HTTPS from a public address, and never through such a proxy. A picture that cannot be reached is left out, and signing in goes on without it.
 

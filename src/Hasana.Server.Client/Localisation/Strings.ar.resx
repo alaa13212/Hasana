@@ -4048,7 +4048,7 @@
     <value>جُلب {0} من {1} عنصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>عناصر لم يشاركها {0} أو رفض Hasana تنزيلها: {1}</value>
+    <value>عناصر لم يشاركها {0} أو لم ينزّلها Hasana: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>مشاريع لم يشاركها {0}:</value>
@@ -14996,6 +14996,9 @@
   </data>
   <data name="PersonPictureSourceProvider" xml:space="preserve">
     <value>استخدم الصورة من حساب تسجيل الدخول</value>
+  </data>
+  <data name="PersonPictureSourceAsana" xml:space="preserve">
+    <value>استخدم صورتك من Asana</value>
   </data>
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>لم تعد هذه الصورة موجودة. اختر صورة أخرى.</value>

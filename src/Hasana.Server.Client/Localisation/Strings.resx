@@ -4048,7 +4048,7 @@
     <value>{0} of {1} items fetched</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>Items {0} did not share or Hasana refused to download: {1}</value>
+    <value>Items {0} did not share or Hasana did not download: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>Projects {0} did not share:</value>
@@ -14996,6 +14996,9 @@
   </data>
   <data name="PersonPictureSourceProvider" xml:space="preserve">
     <value>Use the picture from your sign-in account</value>
+  </data>
+  <data name="PersonPictureSourceAsana" xml:space="preserve">
+    <value>Use your Asana photo</value>
   </data>
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>This picture is no longer here. Choose another one.</value>

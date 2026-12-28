@@ -63,7 +63,7 @@ On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a co
 
 A background job makes a small copy of each PNG, JPG, GIF, WebP and BMP picture for the lists of attachments, once it is scanned when scanning is on. Pictures over 50 MB or 64 megapixels keep an icon, as do SVG and AVIF. The job works on one picture at a time and can take some 600 MB of memory for the largest, so leave the container that runs jobs that much room.
 
-Person pictures may have at most 4,096 pixels on each side. Each container reads one of them at a time, during the upload or, for one from the sign-in provider, in a background job. That can take some 150 MB of memory, so leave every container that much room.
+Person pictures may have at most 4,096 pixels on each side. Each container reads one of them at a time, during the upload or, for one from the sign-in provider or Asana, in a background job. That can take some 150 MB of memory, so leave every container that much room.
 
 ### Malware scanning
 

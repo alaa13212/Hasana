@@ -8,4 +8,7 @@ public enum PersonPictureSource
 
     /// <summary>The person's account at the connected sign-in provider has it.</summary>
     Provider = 1,
+
+    /// <summary>The person's photo in Asana, which an import brought in.</summary>
+    Asana = 2,
 }

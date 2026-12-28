@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.People;
@@ -7,5 +7,5 @@ namespace Hasana.Infrastructure.People;
 internal sealed record NewPersonPicture(long PersonId, PersonPictureSource Source, byte[] Content)
 {
     /// <summary>The <see cref="PersonPicture.FileHash" /> of the picture.</summary>
-    public string FileHash { get; } = Convert.ToHexStringLower(SHA256.HashData(Content));
+    public string FileHash { get; } = TokenHashes.OfContent(Content);
 }

@@ -59,14 +59,14 @@ internal sealed class AsanaClient(IHttpClientFactory clients, IHostResolver reso
         }
         catch (AddressNotPublicException exception)
         {
-            throw new AsanaException(AsanaFault.Unavailable, $"An attached file on {address.Host} is at no public https address.", exception);
+            throw new AsanaException(AsanaFault.Unavailable, $"A file on {address.Host} is at no public https address.", exception);
         }
         catch (SocketException exception)
         {
-            throw new AsanaException(AsanaFault.Unreachable, $"The host of an attached file on {address.Host} cannot be found.", exception);
+            throw new AsanaException(AsanaFault.Unreachable, $"The host of a file on {address.Host} cannot be found.", exception);
         }
 
-        ThrowUnlessAnswered(response, "an attached file");
+        ThrowUnlessAnswered(response, "a file");
         return await response.Content.ReadAsStreamAsync(cancellationToken);
     }
 

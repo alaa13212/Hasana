@@ -5,11 +5,18 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 /// <inheritdoc />
-internal partial class AddPersonPictureFileHash : Migration
+internal partial class AddOtherPersonPictures : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<string>(
+            name: "version",
+            table: "raw_items",
+            type: "character varying(64)",
+            maxLength: 64,
+            nullable: true);
+
         migrationBuilder.AddColumn<string>(
             name: "file_hash",
             table: "person_pictures",
@@ -22,6 +29,10 @@ internal partial class AddPersonPictureFileHash : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropColumn(
+            name: "version",
+            table: "raw_items");
+
         migrationBuilder.DropColumn(
             name: "file_hash",
             table: "person_pictures");

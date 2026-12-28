@@ -22,11 +22,11 @@ Hasana reads Asana and never writes to it.
 
 ## 1. Crawl while people still work
 
-1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The count also holds files Hasana refused to download, because their address is not https, is not public or redirects too many times; the server's log gives the reason for each item left out. The crawl also reads portfolios, with their items and members, and each project's status updates, without the comments on them. For each task with dependencies it reads their types as well. **A personal access token brings in the portfolios its owner owns, is a member of or has starred**, and those inside them; a service account token brings in all of them. To add a portfolio that is open to the whole Asana workspace but not shared with the token's owner, star it in Asana as that person before you crawl. The count above also holds the list of shared or of starred portfolios when Asana refuses it, and the page names that list: the crawl goes on with the portfolios of the other lists. A plan without portfolios crawls and imports as usual, with none.
+1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The count also holds files Hasana refused to download, because their address is not https, is not public or redirects too many times; the server's log gives the reason for each item left out. The crawl also downloads the photo of each user who has one; a photo that does not download, or is larger than 15 MB, is left out and counted too, does not stop the crawl, and is tried again by the next one. The crawl also reads portfolios, with their items and members, and each project's status updates, without the comments on them. For each task with dependencies it reads their types as well. **A personal access token brings in the portfolios its owner owns, is a member of or has starred**, and those inside them; a service account token brings in all of them. To add a portfolio that is open to the whole Asana workspace but not shared with the token's owner, star it in Asana as that person before you crawl. The count above also holds the list of shared or of starred portfolios when Asana refuses it, and the page names that list: the crawl goes on with the portfolios of the other lists. A plan without portfolios crawls and imports as usual, with none.
 2. **Skip projects by unticking them** in the Projects list **before the crawl**. A skipped project is neither crawled nor imported. Tick it and crawl again to bring it in later (see [Later projects](#later-projects)).
 3. **Start crawl.** It runs on the server at the pace Asana's rate limit allows and shows how many minutes are left; when Asana asks it to wait, it says until when. One crawl runs at a time, and any workspace admin may stop it. If it stops or fails, crawling again skips what is stored.
 
-The first crawl is the long one. It lets you do everything below while Asana is still in use, and it lets you see what is left out. The Raw crawl can be downloaded project by project; keep it as your record.
+The first crawl is the long one. It lets you do everything below while Asana is still in use, and it lets you see what is left out. The Raw crawl can be downloaded project by project; keep it as your record. Each zip also holds what all projects share, such as the list of users and their photos.
 
 ## 2. Map, check and run a Trial import
 
@@ -48,6 +48,7 @@ Run the Trial import, and have each lead open a sample of their team's projects 
 
 Things to expect in the result:
 
+- **Photos** from Asana become Person pictures shortly after a load ends, also when it was stopped or failed. They go to everyone from Asana's list of users who is a person in Hasana by then, those who were in Hasana before and those outside the trial's projects included. A picture the person uploaded, or one from the sign-in provider, shows instead of the Asana photo, and a person whose picture was removed keeps their initials until they pick a picture again. A file Hasana cannot read as a picture, larger than 15 MB or over 4,096 pixels on a side is not used; the server's log names the user. The photos come from the Raw crawl, so an import needs nothing from Asana for them. **A crawl made before Hasana downloaded photos holds none**: crawl again before the import. A crawl that stopped or failed before then and goes on now finishes without them too, so it needs one more crawl after it.
 - Each imported task has one Activity entry, **Imported from Asana**, dated the import; Asana's change log is not replayed. Tasks keep Asana's created and completed times, and comments keep their Asana author and time. A comment whose author Asana does not name shows as **Former Asana user**; the Import report lists its task.
 - **Mentions** arrive in task descriptions, comments, the words of an approval's verdict, goal descriptions and status updates. A person someone mentioned becomes a mention of the Hasana person they arrive as, a deactivated one too; someone Asana no longer lists among its users becomes `@` and their name as plain text. A link to an Asana project becomes a mention of the project it became, when that came in with the same import or an earlier one; any other stays an Asana address, as does a link to a project view Hasana does not know. Links to Asana tasks become mentions in task descriptions and comments only. A mention an import brings in tells nobody and makes nobody a Follower.
 - **Pictures** in task descriptions, comments and the words of an approval's verdict show where Asana had them. Any other file there becomes a link to the attachment. Each file is listed once among the task's attachments. A file that did not arrive leaves its Asana address in the text, which stops working when the Asana workspace is gone. Goal descriptions and status updates keep such addresses too, because the crawl does not read their files.
@@ -74,7 +75,7 @@ Things to expect in the result:
 - An Asana AI teammate who owns a project, portfolio or goal, or is a member of one, becomes no person, owner or member, and the Import report does not list them.
 - A task that is in several projects is imported once and gains each project as a home.
 
-Fix what the trial shows (teams, kinds, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people ([Imported people](#imported-people)).
+Fix what the trial shows (teams, kinds, team names, the People table), remove the trial and run another if you want. **Stopping a load or removing a trial removes everything it added**, except people and their photos ([Imported people](#imported-people)).
 
 ## 3. Announce the freeze
 
@@ -88,7 +89,7 @@ All teams switch at once, because the Bulk import loads every crawled project in
 
 ## 4. The weekend load
 
-1. At the freeze, **crawl again** so the Raw crawl matches Asana as it now stands, then check the People table again: who left or became a guest since, and who is marked Membership unknown. Crawling after a finished crawl reads Asana afresh and keeps the files already held, so it is faster than the first.
+1. At the freeze, **crawl again** so the Raw crawl matches Asana as it now stands, then check the People table again: who left or became a guest since, and who is marked Membership unknown. Crawling after a finished crawl reads Asana afresh and keeps the files already held, and the photos whose address did not change, so it is faster than the first.
 2. Check that the Trial import is removed, every Project row and Portfolio row has a team, the leads have signed off, and the workspace has no tasks.
 3. **Start bulk import.** It runs once. While it runs you can see progress; you may stop it, and a stopped or failed load removes everything it added.
 4. When it finishes, read its Import report, open a few projects in each team and check.
@@ -109,6 +110,7 @@ A project you skipped, or created in Asana later, can be imported on its own aft
 ## Imported people
 
 - They are never removed by Stop, Remove trial or a failed load: they stay, deactivated or awaiting an invite. Deactivate one if you do not want them.
+- Their Asana photos stay with them, also after the Raw crawl is deleted. A later import replaces a photo that changed in Asana since; one taken off in Asana stays in Hasana.
 - They cannot sign in until they have a way: a sign-in provider, or an invite from **Invite people**.
 
 ## Close the import

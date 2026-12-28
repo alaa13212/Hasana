@@ -11,6 +11,12 @@ internal interface IPersonPictures
     /// </summary>
     Task KeepAsync(NewPersonPicture picture, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     As <see cref="KeepAsync" />, giving the copies to the person only if <paramref name="decide" /> answers true, and answers the same. It runs in the transaction that gives them, which holds the
+    ///     person, and again when that transaction does.
+    /// </summary>
+    Task<bool> KeepIfAsync(NewPersonPicture picture, Func<Task<bool>> decide, CancellationToken cancellationToken);
+
     /// <summary>Has no picture show of the person with <paramref name="personId" />, whose row the open transaction holds, and drops the one they uploaded.</summary>
     Task RemoveAsync(long personId, CancellationToken cancellationToken);
 }

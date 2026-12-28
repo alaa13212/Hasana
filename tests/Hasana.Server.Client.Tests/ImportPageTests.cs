@@ -107,7 +107,7 @@ public sealed class ImportPageTests : LocalisedContextBase
         Assert.Equal("7", page.Find("#crawl-refused bdi[dir=ltr]:last-of-type").TextContent);
         Assert.Equal("Asana", page.Find("#crawl-refused bdi").TextContent);
         Assert.Equal("Asana", page.Find("#crawl-unavailable span > bdi[dir=ltr]").TextContent);
-        Assert.Equal(code == "ar" ? "عناصر لم يشاركها Asana أو رفض Hasana تنزيلها: 7" : "Items Asana did not share or Hasana refused to download: 7", Plain(page.Find("#crawl-refused").TextContent));
+        Assert.Equal(code == "ar" ? "عناصر لم يشاركها Asana أو لم ينزّلها Hasana: 7" : "Items Asana did not share or Hasana did not download: 7", Plain(page.Find("#crawl-refused").TextContent));
         Assert.StartsWith(code == "ar" ? "مشاريع لم يشاركها Asana:" : "Projects Asana did not share:", Plain(page.Find("#crawl-unavailable").TextContent).Trim());
         Assert.Contains("Hidden plans", page.Find("#crawl-unavailable").TextContent);
         Assert.NotNull(page.Find("#download-3"));

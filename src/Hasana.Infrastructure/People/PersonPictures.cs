@@ -19,8 +19,11 @@ internal sealed class PersonPictures(HasanaDbContext db, IAttachmentStorage stor
     /// <summary>The one place there is to read a file in.</summary>
     private static readonly SemaphoreSlim READING = new(1, 1);
 
-    public async Task KeepAsync(NewPersonPicture picture, CancellationToken cancellationToken)
+    public Task KeepAsync(NewPersonPicture picture, CancellationToken cancellationToken) => KeepIfAsync(picture, () => Task.FromResult(true), cancellationToken);
+
+    public async Task<bool> KeepIfAsync(NewPersonPicture picture, Func<Task<bool>> decide, CancellationToken cancellationToken)
     {
+        bool isKept = false;
         SquareCopies copies = await MakeCopiesAsync(picture, cancellationToken);
         string key = StorageKeyExtensions.NewStorageKey();
         await jobs.EnqueueAtAsync(new ReleasePersonPicture(key), clock.GetUtcNow() + UPLOAD_LIFETIME, cancellationToken);
@@ -28,6 +31,10 @@ internal sealed class PersonPictures(HasanaDbContext db, IAttachmentStorage stor
         await StoreAsync(key.ToSmallCopyKey(), copies.Small, cancellationToken);
         await db.ChangeHoldingPersonAsync(picture.PersonId, async () =>
         {
+            isKept = await decide();
+            if (!isKept)
+                return;
+
             await DropAsync(picture.PersonId, picture.Source, cancellationToken);
             db.PersonPictures.Add(new PersonPicture { PersonId = picture.PersonId, Source = picture.Source, Key = key, FileHash = picture.FileHash });
             if (picture.Source == PersonPictureSource.Upload)
@@ -35,6 +42,7 @@ internal sealed class PersonPictures(HasanaDbContext db, IAttachmentStorage stor
 
             await db.SaveChangesAsync(cancellationToken);
         });
+        return isKept;
     }
 
     public async Task RemoveAsync(long personId, CancellationToken cancellationToken)

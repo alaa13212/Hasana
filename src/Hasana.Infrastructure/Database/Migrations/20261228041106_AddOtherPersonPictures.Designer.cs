@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261228035017_AddPersonPictureFileHash")]
-partial class AddPersonPictureFileHash
+[Migration("20261228041106_AddOtherPersonPictures")]
+partial class AddOtherPersonPictures
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -3254,6 +3254,11 @@ partial class AddPersonPictureFileHash
                     .HasMaxLength(38)
                     .HasColumnType("character varying(38)")
                     .HasColumnName("storage_key");
+
+                b.Property<string>("Version")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("version");
 
                 b.HasKey("Id")
                     .HasName("pk_raw_items");
