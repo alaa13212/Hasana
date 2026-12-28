@@ -74,7 +74,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_link_to_an_Asana_task_the_load_did_not_bring_in_stays_as_it_was_written()
     {
         _crawl.Asana.Changed["projects/1001/tasks"] = """
-            {"data":[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"See https://app.asana.com/0/1002/2004 and https://app.asana.com/0/1001/list"}]}
+            {"data":[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"See https://app.asana.com/0/1002/2004 and https://app.asana.com/0/inbox"}]}
             """;
         await _crawl.CrawlAsync();
         long project = (await _crawl.Import.GetAsync(Ct)).Projects.Single(row => row.Name == "Spring release").Id;
@@ -83,7 +83,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         await _crawl.UntilLoadedAsync();
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        Assert.Equal("See https://app.asana.com/0/1002/2004 and https://app.asana.com/0/1001/list", (await db.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct)).Description);
+        Assert.Equal("See https://app.asana.com/0/1002/2004 and https://app.asana.com/0/inbox", (await db.Tasks.SingleAsync(task => task.AsanaGid == "2001", Ct)).Description);
         Assert.Empty(await db.RelatedTasks.ToListAsync(Ct));
     }
 

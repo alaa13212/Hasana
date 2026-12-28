@@ -32,6 +32,9 @@ internal sealed class BuildScope
     /// <summary>The ids of the people by the Asana ids of their users.</summary>
     public IReadOnlyDictionary<string, long> People { get; set; } = new Dictionary<string, long>();
 
+    /// <summary>The ids of the people the texts of the tasks about to be built mention and the crawl lists, by the Asana ids of their users.</summary>
+    public IReadOnlyDictionary<string, long> Mentioned { get; set; } = new Dictionary<string, long>();
+
     /// <summary>The ids of the people among those of the approvals of the tasks about to be built who are not deactivated.</summary>
     public IReadOnlySet<long> ActiveApprovers { get; set; } = new HashSet<long>();
 
@@ -41,8 +44,14 @@ internal sealed class BuildScope
     /// <summary>The files copied for the attachments about to be built, by the Asana ids of the attachments.</summary>
     public IReadOnlyDictionary<string, StoredFile> Files { get; set; } = new Dictionary<string, StoredFile>();
 
+    /// <summary>Ids kept for the attachments about to be built, at least one for each.</summary>
+    public Queue<long> AttachmentIds { get; set; } = new();
+
     /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
+
+    /// <summary>The <paramref name="writing" /> of <paramref name="node" /> as Markdown, with the people it mentions and the attachments of the node built so far.</summary>
+    public string MarkdownOf(TaskNode node, AsanaWriting writing) => AsanaAttachmentLinks.ToHasana(AsanaText.ToMarkdown(writing, Mentioned), node.ArrivedAttachments);
 
     /// <summary>Places the subtask <paramref name="gid" /> under the made task <paramref name="parentGid" />, both Asana ids; false when the project has it under another task.</summary>
     public bool TryPlaceUnder(string gid, string parentGid) => _parentGids.TryAdd(gid, parentGid) || _parentGids[gid] == parentGid;

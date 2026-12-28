@@ -26,6 +26,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
         if (facts.Visibility == ItemVisibility.Private)
             await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
+        facts = facts with { Mentioned = await people.EnsureListedAsync(facts.Notes.Mentioned.ToList(), cancellationToken) };
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IReadOnlyList<PostedStatusUpdate> posted = PostedStatusUpdate.ListOf(facts.StatusUpdates, clock.GetUtcNow());
         PostedGoalUpdates updates = new(posted, await statusUpdates.EnsurePeopleAsync(posted, cancellationToken), calendar);
@@ -49,7 +50,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
                 AsanaGid = facts.Gid,
             };
             goal.ReportEvery(facts.Result is null && facts.StatusUpdates.Count > 0 ? StatusCadence.Monthly : StatusCadence.Off, goal.CreatedAt);
-            goal.Describe(StoredText.Of(facts.Description, markdown, cancellationToken));
+            goal.Describe(StoredText.Of(facts.DescriptionIn(calendar), markdown, cancellationToken));
             if (isPeriodGiven)
                 report.Add(new ReportedLoss(ImportReportKind.GoalPeriodGiven));
 

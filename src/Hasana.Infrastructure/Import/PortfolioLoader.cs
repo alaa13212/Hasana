@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Hasana.Application.Calendar;
 using Hasana.Application.Teams;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Portfolios;
@@ -13,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IImportShares shares, IRawCrawl crawl, ITeamRights teamRights, TimeProvider clock) : IPortfolioLoader
+internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IImportShares shares, IRawCrawl crawl, ITeamRights teamRights, IWorkingCalendarService calendars, TimeProvider clock) : IPortfolioLoader
 {
     public async Task LoadAsync(PortfolioLoad load, CancellationToken cancellationToken)
     {
@@ -26,6 +28,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
             await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
         IReadOnlyDictionary<string, JsonObject> definitions = await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken);
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
         {
             db.ChangeTracker.Clear();
@@ -46,7 +49,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
                     ImportLoadId = load.LoadId,
                     AsanaGid = planned.Portfolio.Gid,
                 };
-                await AddAsync(new Arrival(facts, portfolio, report), definitions, cancellationToken);
+                await AddAsync(new Arrival(facts, portfolio, report, calendar), definitions, cancellationToken);
             }
 
             db.ImportReportEntries.AddRange(report.Entries);
@@ -108,7 +111,8 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
     /// <summary>Lists what the load brought in of the portfolio's items, in Asana's order, and reports the others.</summary>
     private async Task AddItemsAsync(Arrival arrival, IReadOnlyDictionary<string, FieldMap> fields, CancellationToken cancellationToken)
     {
-        (PortfolioFacts facts, Portfolio portfolio, ImportReport report) = arrival;
+        (PortfolioFacts facts, Portfolio portfolio, ImportReport report, WorkingCalendar calendar) = arrival;
+        FieldReader reader = new(fields, calendar);
         string[] gids = facts.Items.Select(item => item.GidOf()!).ToArray();
         Dictionary<string, long> projects = await db.Projects.Where(project => project.ImportLoadId == portfolio.ImportLoadId).ReadIdsByGidAsync(gids, cancellationToken);
         Dictionary<string, long> portfolios = await db.Portfolios.Where(other => other.ImportLoadId == portfolio.ImportLoadId && other.Id != portfolio.Id).ReadIdsByGidAsync(gids, cancellationToken);
@@ -128,7 +132,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
 
             if (facts.ItemRecords.TryGetValue(gid, out JsonObject? record))
             {
-                foreach ((long fieldId, FieldAnswer answer) in FieldMap.AnswersIn(record, fields))
+                foreach ((long fieldId, FieldAnswer answer) in reader.AnswersIn(record))
                 {
                     PortfolioFieldValue value = new() { PortfolioFieldId = fieldId };
                     value.Set(answer);
@@ -140,6 +144,6 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         }
     }
 
-    /// <summary>A portfolio being made, from what, and the report of what it loses.</summary>
-    private readonly record struct Arrival(PortfolioFacts Facts, Portfolio Portfolio, ImportReport Report);
+    /// <summary>A portfolio being made, from what, the report of what it loses, and the calendar its times are read in.</summary>
+    private readonly record struct Arrival(PortfolioFacts Facts, Portfolio Portfolio, ImportReport Report, WorkingCalendar Calendar);
 }
