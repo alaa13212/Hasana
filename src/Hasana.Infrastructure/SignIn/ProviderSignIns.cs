@@ -23,6 +23,7 @@ internal sealed class ProviderSignIns(
     ICurrentSession session,
     IGroupMemberships groupMemberships,
     IAgentApprovals approvals,
+    IProviderPictures pictures,
     TimeProvider clock,
     ILogger<ProviderSignIns> logger) : IProviderSignIns
 {
@@ -79,13 +80,17 @@ internal sealed class ProviderSignIns(
 
         await db.People.Where(candidate => candidate.Id == person.Id && candidate.ProviderSubject == identity.Subject)
             .NoteRefreshTokenAsync(identity.RefreshToken is not null, cancellationToken);
+        ProviderSignedIn signedIn = new(person.Id, opened, identity);
         if (ticket.Approval is not { } approval)
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);
+            await pictures.FollowAsync(signedIn);
             return new FinishedProviderSignIn(null);
         }
 
-        return new FinishedProviderSignIn(await approvals.IssueAsync(approval, signIn, cancellationToken));
+        FinishedProviderSignIn finished = new(await approvals.IssueAsync(approval, signIn, cancellationToken));
+        await pictures.FollowAsync(signedIn);
+        return finished;
     }
 
     /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>

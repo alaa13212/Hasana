@@ -69,9 +69,11 @@ Hasana keeps the address of a connection that sent such a form for one day, for 
 
 Every setting is an environment variable on the `hasana` service. The [README](../README.md#run-it) lists them all with their defaults: the role of the container, email, Redis, ClamAV malware scanning, upload limits and [file storage](../README.md#file-storage) (local disk, S3-compatible or Azure Blob).
 
-Workspace admins can make the server call internal addresses. The sign-in provider and the GitHub server they enter may be on your own network, so Hasana calls whatever address they give, and the token address the provider names. If a workspace admin should not reach a service this way, block it from the container with your firewall.
+Workspace admins can make the server call internal addresses. The sign-in provider and the GitHub server they enter may be on your own network, so Hasana calls whatever address they give, and the token and user info addresses the provider names. If a workspace admin should not reach a service this way, block it from the container with your firewall.
 
 Files attached in Asana are downloaded straight from their public address, never through an outbound proxy such as one set in `HTTPS_PROXY`. An install that reaches the internet only through such a proxy cannot crawl them, and the crawl fails at the first one. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, itself while you [move from Asana](moving-from-asana.md).
+
+The pictures people have at the sign-in provider are downloaded the same way: only over HTTPS from a public address, and never through such a proxy. A picture that cannot be reached is left out, and signing in goes on without it.
 
 Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email. A person who thinks someone else is in their account resets their password: it signs their other browsers out within 30 minutes, and disconnects their agents and stops push messages in those browsers at once. Adding or removing an authenticator code does the same.
 

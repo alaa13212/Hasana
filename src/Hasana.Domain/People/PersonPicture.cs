@@ -10,6 +10,7 @@ namespace Hasana.Domain.People;
 public sealed class PersonPicture
 {
     private const int KEY_LENGTH = 32;
+    private const int HASH_LENGTH = 64;
 
     /// <summary>
     ///     Whether a picture is the one Hasana shows of its person: none after a removal, else the one from the source the person picked, else the one from the first source that
@@ -28,6 +29,9 @@ public sealed class PersonPicture
 
     /// <summary>The storage key of the large copy, beside which the small one lies.</summary>
     [StringLength(KEY_LENGTH)] public string Key { get; set; } = string.Empty;
+
+    /// <summary>The SHA-256 of the file the copies were made from, in lower-case hexadecimal.</summary>
+    [StringLength(HASH_LENGTH)] public string FileHash { get; set; } = string.Empty;
 
     public Person Person { get; set; } = null!;
 }

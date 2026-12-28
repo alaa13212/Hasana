@@ -14974,7 +14974,7 @@
     <value>Remove the picture of {0}?</value>
   </data>
   <data name="RemovePictureOfNote" xml:space="preserve">
-    <value>Their initials show in its place. Only they can upload another one.</value>
+    <value>Their initials show in its place. Only they can choose another one.</value>
   </data>
   <data name="PictureHint" xml:space="preserve">
     <value>JPEG, PNG, WebP, GIF or BMP, up to 15 MB. Everyone in the workspace sees it.</value>
@@ -14990,5 +14990,14 @@
   </data>
   <data name="Zoom" xml:space="preserve">
     <value>Zoom</value>
+  </data>
+  <data name="PersonPictureSourceUpload" xml:space="preserve">
+    <value>Use the picture you uploaded</value>
+  </data>
+  <data name="PersonPictureSourceProvider" xml:space="preserve">
+    <value>Use the picture from your sign-in account</value>
+  </data>
+  <data name="RefusalUnknownPersonPicture" xml:space="preserve">
+    <value>This picture is no longer here. Choose another one.</value>
   </data>
 </root>

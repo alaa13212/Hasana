@@ -1710,4 +1710,7 @@ public enum Refusal
 
     /// <summary>The file is larger than one for a Person picture may be.</summary>
     PersonPictureTooLarge,
+
+    /// <summary>The person has no Person picture from the source they picked.</summary>
+    UnknownPersonPicture,
 }

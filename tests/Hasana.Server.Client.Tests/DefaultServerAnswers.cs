@@ -445,6 +445,7 @@ internal static class DefaultServerAnswers
         server.Answer<IWeeklyCapacityService>(service => service.SetOverrideAsync(default!, default));
 
         server.Answer<IPersonPictureService, IReadOnlyList<ShownPersonPicture>>(service => service.GetPicturesAsync(default), []);
+        server.Answer<IPersonPictureService, IReadOnlyList<PickablePersonPicture>>(service => service.GetPickableAsync(default), []);
         server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
 
         server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default), new OwnAgentConnections(MCP_ADDRESS, [CONNECTION]));

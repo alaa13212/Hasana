@@ -22,7 +22,7 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
     private const string LOCATION = "24.7136N 46.6753E";
 
     /// <summary>A source after <see cref="PersonPictureSource.Upload" /> in the order of precedence.</summary>
-    private const PersonPictureSource SECOND = PersonPictureSource.Upload + 1;
+    private const PersonPictureSource SECOND = PersonPictureSource.Provider;
 
     /// <summary>A source after <see cref="SECOND" /> in the order of precedence.</summary>
     private const PersonPictureSource THIRD = SECOND + 1;
@@ -199,12 +199,59 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task A_picked_source_without_a_picture_leaves_the_first_source_shown()
+    public async Task A_source_without_a_picture_is_not_picked()
+    {
+        await KeepAsync(THIRD);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPersonPicture, () => PickAsync(SECOND));
+
+        await KeepAsync(SECOND);
+        Assert.Equal(SECOND, await ShownSourceAsync());
+    }
+
+    [Fact]
+    public async Task Someone_is_offered_their_pictures_that_do_not_show()
+    {
+        Assert.Empty(await PickableAsync());
+        await KeepAsync(SECOND);
+        Assert.Empty(await PickableAsync());
+        await KeepAsync(THIRD);
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        Assert.Equal([SECOND, THIRD], await PickableAsync());
+
+        await PickAsync(THIRD);
+        Assert.Equal([PersonPictureSource.Upload, SECOND], await PickableAsync());
+
+        await Pictures(_mona).RemoveOwnAsync(Ct);
+        Assert.Equal([SECOND, THIRD], await PickableAsync());
+        Assert.Empty(await Pictures(_omar).GetPickableAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Only_its_person_reads_a_picture_that_does_not_show()
     {
         await KeepAsync(SECOND);
-        await KeepAsync(THIRD);
-        await PickAsync(PersonPictureSource.Upload);
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
 
+        long hidden = Assert.Single(await Pictures(_mona).GetPickableAsync(Ct)).PictureId;
+
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(_mona, hidden));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_omar, hidden));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_workspace.Admin, hidden));
+    }
+
+    [Fact]
+    public async Task A_picked_picture_reaches_everyone_at_once()
+    {
+        await KeepAsync(SECOND);
+        await UploadAsync(_mona, TestPictures.Png(300, 300));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.PersonPictures, signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await PickAsync(SECOND);
+
+        await signal.WaitAsync();
         Assert.Equal(SECOND, await ShownSourceAsync());
     }
 
@@ -333,12 +380,9 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     /// <summary>Has Mona pick the picture from <paramref name="source" />.</summary>
-    private async Task PickAsync(PersonPictureSource source)
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        (await db.People.SingleAsync(person => person.Id == _mona.Id, Ct)).PickPicture(source);
-        await db.SaveChangesAsync(Ct);
-    }
+    private Task PickAsync(PersonPictureSource source) => Pictures(_mona).PickAsync(source, Ct);
+
+    private async Task<PersonPictureSource[]> PickableAsync() => (await Pictures(_mona).GetPickableAsync(Ct)).Select(pickable => pickable.Source).ToArray();
 
     /// <summary>The source of the picture everyone sees of Mona; null while they see none.</summary>
     private async Task<PersonPictureSource?> ShownSourceAsync()

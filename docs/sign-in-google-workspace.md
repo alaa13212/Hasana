@@ -58,6 +58,13 @@ Google shows its consent screen at every sign-in to Hasana, also to someone who 
 - When Google gives another email for someone who already signed in with it, their next Google sign-in makes it their Hasana email, also for password sign-in. Invites and password reset links sent to the earlier email stop working. If another person in Hasana already has the new email, the earlier one stays and the server log says so.
 - If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
 
+## Pictures
+
+- Hasana shows the picture a person has at the sign-in provider when they uploaded none of their own. Shortly after each sign-in it downloads the picture that the ID token, or else the provider's user info, names as `picture`, and keeps its own copies when it changed. Browsers never ask the provider for it.
+- The picture must be at an `https` address on the public internet, and pass the checks of an uploaded one. Otherwise Hasana leaves it out, and the sign-in is not affected.
+- A provider whose picture can only be read with a further permission counts as giving none. Microsoft Entra ID is one: its user info names an address in Microsoft Graph that refuses anyone without such a permission.
+- After a person or a workspace admin removed the picture, signing in does not bring it back. The person can choose it again under **Preferences**.
+
 ## Leavers and teams
 
 - Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes.

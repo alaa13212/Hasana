@@ -321,6 +321,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddScoped<IProjectListReader>(provider => new OwnProjectLists.Reader(ActivatorUtilities.CreateInstance<ProjectListReader>(provider)));
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Provider));
+            services.AddHttpClient(KeepProviderPictureHandler.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.ProviderPictures));
             services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.GitHub));
             services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Asana));
             services.AddHttpClient(AsanaClient.FILE_HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Asana));
