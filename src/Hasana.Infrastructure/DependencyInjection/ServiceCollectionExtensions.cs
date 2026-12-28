@@ -489,6 +489,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(MalwareScanSettings.Read(configuration));
         services.AddScoped<IUnsentUploads, UnsentUploads>();
         services.AddScoped<IUploadIntake, UploadIntake>();
+        services.AddScoped<IPlannedDeletes, PlannedDeletes>();
         services.AddScoped<ITextPictures, TextPictures>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();

@@ -1,14 +1,17 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Attachments;
+using Hasana.Application.Jobs;
 using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Extensions;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSettings scanning, ILogger<ImportFiles> logger) : IImportFiles
+internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSettings scanning, IJobQueue jobs, IPlannedDeletes deletes, TimeProvider clock) : IImportFiles
 {
+    /// <summary>How long a copied file waits for the attachment that holds it.</summary>
+    private static readonly TimeSpan COPY_LIFETIME = TimeSpan.FromDays(1);
+
     public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken)
     {
         Dictionary<string, StoredFile> files = new();
@@ -22,6 +25,7 @@ internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSetting
                 continue;
 
             string key = StorageKeyExtensions.NewStorageKey();
+            await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), clock.GetUtcNow() + COPY_LIFETIME, cancellationToken);
             await storage.SaveAsync(key, content, cancellationToken);
             files[gid] = new StoredFile(key, content.Length, scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready);
         }
@@ -29,18 +33,5 @@ internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSetting
         return files;
     }
 
-    public async Task DiscardAsync(IEnumerable<StoredFile> files)
-    {
-        foreach (StoredFile file in files)
-        {
-            try
-            {
-                await storage.DeleteAsync(file.Key, CancellationToken.None);
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(exception, "Asana import: a file copied for an import that did not go on could not be deleted. Key={Key}", file.Key);
-            }
-        }
-    }
+    public Task DiscardAsync(IEnumerable<StoredFile> files) => deletes.DeleteAsync(files.Select(file => file.Key));
 }
