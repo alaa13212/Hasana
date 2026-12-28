@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -279,7 +280,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         HttpResponseMessage answer = await PostAsync(new Delivery("pull_request_review.submitted", pull, "another secret"));
 
-        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, answer.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
         Assert.Equal(queries, GitHub.Queries);
         Assert.Equal(ReviewOutcome.Pending, (await OnlyAsync()).Outcome);
     }
@@ -775,6 +776,29 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
 
         Assert.Equal(WorkStatus.Approved, await OnlyRowStatusAsync());
+    }
+
+    [Fact]
+    public async Task Pull_requests_GitHub_left_unanswered_while_it_answered_others_are_asked_for_again_at_the_next_check()
+    {
+        await ConnectAsync();
+        FakePullRequest answered = GitHub.Pull(7);
+        FakePullRequest left = GitHub.Pull(8, "Shop");
+        await RequestAsync(Linked(answered), Linked(left));
+        (answered.Title, left.Title) = ("Draw the footer", "Draw the basket");
+        await AgeReadsAsync();
+        PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
+        GitHub.Barred["alnoor/shop"] = HttpStatusCode.BadGateway;
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+        Assert.Equal(["Draw the footer", "Draw the new hero"], await TitlesAsync());
+
+        GitHub.Barred.Clear();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+
+        Assert.Equal(["Draw the footer", "Draw the basket"], await TitlesAsync());
+
+        async Task<IEnumerable<string>> TitlesAsync() => (await DetailAsync()).Review!.Deliverables.Select(deliverable => deliverable.PullRequest!.Title);
     }
 
     [Theory]

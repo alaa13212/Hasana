@@ -4,14 +4,14 @@ using System.Text.Json.Nodes;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A pull request as GitHub holds it, changed by a test and answered in the GraphQL shape.</summary>
-internal sealed class FakePullRequest(int number)
+internal sealed class FakePullRequest(int number, string repository)
 {
     private readonly List<Given> _reviews = new();
     private int _nextReview;
 
     public int Number => number;
 
-    public string Url => $"https://github.com/Alnoor/Site/pull/{number.ToString(CultureInfo.InvariantCulture)}";
+    public string Url => $"https://github.com/Alnoor/{repository}/pull/{number.ToString(CultureInfo.InvariantCulture)}";
 
     public string Title { get; set; } = "Draw the new hero";
 

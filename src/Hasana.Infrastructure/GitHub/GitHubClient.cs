@@ -135,7 +135,6 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         if (isLimited || !answer.RootElement.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
             throw Unanswered("GitHub did not answer the query.");
 
-        HashSet<int> undecided = Enumerable.Range(0, query.Batch.Count).Where(index => HasErrorAt(answer.RootElement, [AliasOf(index), PULL_REQUEST_FIELD, DECISION_FIELD])).ToHashSet();
         for (int index = 0; index < query.Batch.Count; index++)
         {
             PullRequestAddress address = query.Batch[index];
@@ -144,17 +143,17 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
                 JsonElement repository = data.GetProperty(AliasOf(index));
                 if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty(PULL_REQUEST_FIELD) is { ValueKind: JsonValueKind.Object } pull)
                 {
-                    reads[address] = new PullRequestRead(SnapshotOf(new PullAnswer(pull, askedAt, undecided.Contains(index)))) { IsQueryAnswered = true };
+                    reads[address] = new PullRequestRead(SnapshotOf(new PullAnswer(pull, askedAt, HasErrorAt(answer.RootElement, [AliasOf(index), PULL_REQUEST_FIELD, DECISION_FIELD]))));
                     continue;
                 }
 
                 logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
-                reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest) { IsQueryAnswered = true };
+                reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
             }
             catch (Exception exception) when (exception is InvalidOperationException or KeyNotFoundException or FormatException)
             {
                 logger.LogWarning(exception, "GitHub's answer about pull request {Number} in {Owner}/{Repository} could not be read.", address.Number, address.Owner, address.Repository);
-                reads[address] = new PullRequestRead(null, Refusal.GitHubUnreachable) { IsQueryAnswered = true };
+                reads[address] = new PullRequestRead(null, Refusal.GitHubUnreachable);
             }
         }
     }
@@ -291,7 +290,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
     private static void Fill(Dictionary<PullRequestAddress, PullRequestRead> reads, Failure failure)
     {
         foreach (PullRequestAddress address in failure.Addresses)
-            reads[address] = new PullRequestRead(null, failure.Problem);
+            reads[address] = PullRequestRead.OfFailedRequest(failure.Problem);
     }
 
     /// <summary>What a failed read says of the pull requests asked about: GitHub did not answer, or Hasana cannot read them.</summary>

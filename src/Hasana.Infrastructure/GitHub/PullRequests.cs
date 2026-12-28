@@ -94,10 +94,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
                 await changes.ChangeTasksAsync([task.Key], () => TakeOverAsync(new Answers(task.Key, asked, answered), cancellationToken), cancellationToken);
         }
 
-        if (reads.Values.Any(read => read.IsQueryAnswered))
-            return [];
-
-        return tracked.Where(pull => reads.TryGetValue(pull.Address, out PullRequestRead? read) && read.IsUnanswered).Select(pull => pull.Id).ToList();
+        return tracked.Where(pull => reads.TryGetValue(pull.Address, out PullRequestRead? read) && read.IsFromOutage).Select(pull => pull.Id).ToList();
     }
 
     public async Task RequestRefreshAsync(long taskId, CancellationToken cancellationToken)

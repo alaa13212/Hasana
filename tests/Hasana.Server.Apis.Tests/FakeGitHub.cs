@@ -71,8 +71,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
         return hold;
     }
 
-    /// <summary>The pull request of <c>alnoor/site</c> with <paramref name="number" />, created open with nobody asked when new.</summary>
-    public FakePullRequest Pull(int number) => _pulls.GetOrAdd($"alnoor/site#{number.ToString(CultureInfo.InvariantCulture)}", _ => new FakePullRequest(number));
+    /// <summary>The pull request of <paramref name="repository" /> of <c>Alnoor</c> with <paramref name="number" />, created open with nobody asked when new.</summary>
+    public FakePullRequest Pull(int number, string repository = "Site") =>
+        _pulls.GetOrAdd($"alnoor/{repository.ToLowerInvariant()}#{number.ToString(CultureInfo.InvariantCulture)}", _ => new FakePullRequest(number, repository));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

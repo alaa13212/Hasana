@@ -26,8 +26,8 @@ internal interface IPullRequests
     Task<PullRequestReading> ReadingOfAsync(PullRequestSnapshot snapshot, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Reads pull requests of open tasks again and takes over what GitHub says. Gives the ids of those it did not answer about when
-    ///     it answered no query at all, else none.
+    ///     Reads pull requests of open tasks again and takes over what GitHub says. Gives the ids of those it was
+    ///     down for.
     /// </summary>
     Task<IReadOnlyList<long>> RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken);
 
