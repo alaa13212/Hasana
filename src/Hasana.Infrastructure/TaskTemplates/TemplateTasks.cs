@@ -92,6 +92,7 @@ internal sealed class TemplateTasks(
     /// <summary>Those of <paramref name="made" />, given to their assignees, that did not go as planned.</summary>
     private async Task<IReadOnlyList<DivertedTask>> ReadDivertedAsync(IReadOnlyList<PlannedTask> made, CancellationToken cancellationToken)
     {
+        db.ChangeTracker.DetectChanges();
         long[] teamIds = made.Select(planned => planned.Task.AssigneeTeamId).OfType<long>().Distinct().ToArray();
         await db.Teams.Where(team => teamIds.Contains(team.Id)).LoadAsync(cancellationToken);
         return made.Select(planned => DivertedTask.From(planned.Task, planned.Plan)).OfType<DivertedTask>().ToList();

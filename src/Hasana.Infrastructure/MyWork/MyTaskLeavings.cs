@@ -31,14 +31,13 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
 
         MyTaskHolderChange change = _change;
         _change = new MyTaskHolderChange();
-        await NoteAsync(change, cancellationToken);
-        return true;
+        return await NoteAsync(change, cancellationToken);
     }
 
     public void Forget() => _change = new MyTaskHolderChange();
 
-    /// <summary>Notes what <paramref name="change" /> did to people's My Tasks.</summary>
-    private async Task NoteAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    /// <summary>Notes what <paramref name="change" /> did to people's My Tasks, and answers whether that changed a place.</summary>
+    private async Task<bool> NoteAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
     {
         long[] taskIds = change.AllTaskIds;
         long[] teamIds = change.RoutersBefore.Keys.Union(change.Asked.Select(asked => asked.TeamId).OfType<long>()).ToArray();
@@ -47,7 +46,7 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
         List<long> keepers = await db.MyTaskPlaces.Where(place => place.SectionId != null && taskIds.Contains(place.TaskId)).Select(place => place.PersonId).Distinct().ToListAsync(cancellationToken);
         long[] touched = [.. keepers.Union(rerouting.PersonIds).Union(change.Asked.SelectMany(asked => asked.PeopleIn(routers)))];
         if (change.PersonIds.Count == 0 && touched.Length == 0 && change.NewAsks.Count == 0)
-            return;
+            return false;
 
         await db.HoldPeopleSharedAsync(change.PersonIds.Union(touched).ToArray(), cancellationToken);
 
@@ -57,14 +56,18 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
             routers[teamId] = ofTeam;
 
         WaitingAnswers waiting = new(answers, routers);
-        await NotePlacesAsync(change, new Readings(rerouting, waiting), cancellationToken);
+        bool hasChanged = await NotePlacesAsync(change, new Readings(rerouting, waiting), cancellationToken);
         List<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId)).ToList();
         IEnumerable<(long PersonId, long TaskId)> asked = change.Asked.SelectMany(asked => asked.PeopleIn(routers), (asked, personId) => (personId, change.TaskOf(asked) ?? 0));
         foreach (IGrouping<long, long> arrived in rerouted.Concat(asked).Distinct().Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).GroupBy(arrival => arrival.PersonId, arrival => arrival.TaskId))
+        {
             await places.PutAskedOnTopAsync(arrived.Key, waiting.LastAskedFirst(arrived), cancellationToken);
+            hasChanged = true;
+        }
 
         rules.NoteAsked(rerouted.Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).Select(arrival => new NewlyAsked(arrival.PersonId, arrival.TaskId))
             .Concat(waiting.NewlyAskedBy(change.NewAsks)).Where(arrival => !change.UndoneTaskIds.Contains(arrival.TaskId)).ToHashSet());
+        return hasChanged;
     }
 
     /// <summary>Fills in the task of each item in <paramref name="taskOf" /> that has none yet, as <paramref name="read" /> reads them.</summary>
@@ -97,8 +100,8 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
         return led.SelectMany(tree.SelfAndBelow).Union(dispatched).ToArray();
     }
 
-    /// <summary>Notes on the section places of the tasks <paramref name="change" /> names, and on those of the people it reroutes, whether the task is on that person's My Tasks.</summary>
-    private async Task NotePlacesAsync(MyTaskHolderChange change, Readings read, CancellationToken cancellationToken)
+    /// <summary>Notes on the section places of the tasks <paramref name="change" /> names, and on those of the people it reroutes, whether the task is on that person's My Tasks. Answers whether that changed any.</summary>
+    private async Task<bool> NotePlacesAsync(MyTaskHolderChange change, Readings read, CancellationToken cancellationToken)
     {
         long[] taskIds = change.AllTaskIds;
         long[] waitingIds = read.Waiting.All.Select(answer => answer.TaskId).Distinct().ToArray();
@@ -114,6 +117,8 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
             else
                 place.NoteLeft(change.UndoTokens.TryGetValue(place.TaskId, out Guid token) ? token : null);
         }
+
+        return touched.Exists(place => db.Entry(place).State == EntityState.Modified);
     }
 
     /// <summary>What was read once the saves were written.</summary>

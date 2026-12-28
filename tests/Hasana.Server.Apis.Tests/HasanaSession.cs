@@ -201,6 +201,14 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
     public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count, TestContext.Current.CancellationToken);
 
+    /// <summary>Waits until a call waits for a lock that the open transaction of <paramref name="holder" /> holds.</summary>
+    public async Task WaitForBlockedByAsync(HasanaDbContext holder)
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        while (!await holder.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS \"Value\"").SingleAsync(cancellationToken))
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, cancellationToken);
+    }
+
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock, for a second at most, as some may end or wait for another before they reach one.</summary>
     public async Task LetQueueAsync(int count)
     {

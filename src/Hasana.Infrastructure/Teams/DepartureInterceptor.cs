@@ -65,11 +65,9 @@ internal sealed class DepartureInterceptor : SaveChangesInterceptor
             TeamTree tree = await db.ReadChangedTeamTreeAsync(cancellationToken);
             long[] movedAlong = moved.SelectMany(tree.SelfAndBelow).Distinct().ToArray();
             await eventData.Scoped<IStandingEntries>().DropLostAsync(entry => reached.Contains(entry.PersonId) || (entry.Visibility == ItemVisibility.Private && movedAlong.Contains(entry.TeamId)), cancellationToken);
-            await eventData.Scoped<IDepartedGoalOwners>().ClearAsync(reached, moved, cancellationToken);
+            if (await eventData.Scoped<IDepartedGoalOwners>().ClearAsync(reached, moved, cancellationToken))
+                db.ChangeTracker.DetectChanges();
         }
-
-        if (departures.Count > 0 || deactivated.Length > 0 || reached.Length > 0 || moved.Length > 0)
-            db.ChangeTracker.DetectChanges();
 
         return result;
     }

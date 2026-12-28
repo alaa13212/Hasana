@@ -25,17 +25,14 @@ internal sealed class SearchTextInterceptor : SaveChangesInterceptor
     {
         MarkdownText markdown = new() { Stop = cancellationToken };
         db.ChangeTracker.DetectChanges();
-        bool hasSearchable = false;
         foreach (EntityEntry entry in db.ChangeTracker.TrackedEntries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
         {
-            if (entry.Entity is ISearchable searchable)
-            {
-                searchable.UpdateSearchText(markdown);
-                hasSearchable = true;
-            }
-        }
+            if (entry.Entity is not ISearchable searchable)
+                continue;
 
-        if (hasSearchable)
-            db.ChangeTracker.DetectChanges();
+            searchable.UpdateSearchText(markdown);
+            if (entry.State == EntityState.Modified)
+                entry.DetectChanges();
+        }
     }
 }
