@@ -83,6 +83,21 @@ People without an account can add files to a form only while scanning is on; see
 
 Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the settings. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit how often clients register; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
 
+## Use the command line
+
+The `hasana` CLI does everything an AI agent can do through the MCP server, as you. Download it for Windows, Linux or macOS from the [latest release](https://github.com/alaa13212/Hasana/releases/latest), or run it from the source with `dotnet run --project src/Hasana.Cli --`.
+
+```sh
+hasana login https://your-hasana     # allow it in your browser; add --no-browser on a computer without one
+hasana help                          # every command
+hasana help create-task              # its options
+hasana create-task 12 "Book the studio" --due-date 2027-01-15 --files brief.pdf
+hasana list-my-tasks | jq '.items[].name'
+hasana logout                        # ends the connection in Hasana too
+```
+
+Answers are JSON on the standard output; refusals go to the standard error with exit code 1, and a command written wrong ends with 2. What you do with it is marked "[bot]", as an agent's work is, and it is listed under **Connected agents** as Hasana CLI. The sign-in is kept in `%LOCALAPPDATA%\hasana` or `~/.local/share/hasana`, in a file only your account may read; set `HASANA_CONFIG_DIR` to another folder to be signed in to a second Hasana.
+
 ## Develop
 
 Needs the .NET 11 SDK, Node.js 22 or later (the build joins the rich text editor's script with it) and Docker (tests run PostgreSQL 16, Redis, an S3 store and an Azure Blob emulator in Testcontainers).
@@ -99,7 +114,7 @@ On a pull request, CI checks only the projects the changes can break: the change
 
 ## Releases
 
-Pull requests merge to `development`. A release happens when `development` is merged into `master` by a pull request: a `vX.Y.Z` tag, the `ghcr.io/alaa13212/hasana` image tagged `X.Y.Z`, `X.Y` and `X`, and a GitHub release with generated notes. It bumps the patch; label that pull request `semver:minor` or `semver:major` to bump more. Until `v1.0.0` is tagged by hand, a major bump becomes a minor one.
+Pull requests merge to `development`. A release happens when `development` is merged into `master` by a pull request: a `vX.Y.Z` tag, the `ghcr.io/alaa13212/hasana` image tagged `X.Y.Z`, `X.Y` and `X`, and a GitHub release with generated notes and the CLI for each system. It bumps the patch; label that pull request `semver:minor` or `semver:major` to bump more. Until `v1.0.0` is tagged by hand, a major bump becomes a minor one.
 
 The images a release is built from are pinned by digest, so their security updates do not arrive by themselves. Before a release, raise the base images in `Dockerfile` and BuildKit in `.github/workflows/release.yml`; a comment in each file gives the command that prints the new digest.
 

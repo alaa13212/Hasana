@@ -32,6 +32,7 @@ internal static class AnalyzerRun
         new DateCultureAnalyzer(),
         new GenericStaticAnalyzer(),
         new RazorUsingAnalyzer(),
+        new AgentToolAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

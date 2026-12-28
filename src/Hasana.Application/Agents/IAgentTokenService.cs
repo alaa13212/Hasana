@@ -1,7 +1,7 @@
 namespace Hasana.Application.Agents;
 
 /// <summary>
-///     The authorization server's calls a client makes without a person: registration, tokens, and the check of a token at
+///     The authorization server's calls a client makes without a person: registration, tokens, revocation, and the check of a token at
 ///     the MCP endpoint; on the server only, never called over the HTTP API.
 /// </summary>
 public interface IAgentTokenService
@@ -20,6 +20,12 @@ public interface IAgentTokenService
     ///     the connection. Throws <see cref="OAuthException" />.
     /// </summary>
     Task<IssuedTokens> RefreshAsync(TokenRefresh refresh, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Ends the connection that holds a token, for its own client; a token good for nothing is no fault. Throws
+    ///     <see cref="OAuthException" /> without a token or client.
+    /// </summary>
+    Task RevokeAsync(TokenRevocation revocation, CancellationToken cancellationToken);
 
     /// <summary>Whom an access token acts for, noting the use of its connection; null when the token is good for nothing.</summary>
     Task<AgentIdentity?> AuthenticateAsync(string accessToken, CancellationToken cancellationToken);

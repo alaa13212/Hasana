@@ -85,6 +85,18 @@ internal sealed class AgentTokenService(
         return issued ?? throw InvalidGrant();
     }
 
+    public Task RevokeAsync(TokenRevocation revocation, CancellationToken cancellationToken)
+    {
+        if (revocation is not { Token: { } token, ClientId: { } clientId })
+            throw new OAuthException(OAuthException.INVALID_REQUEST, "Send token and client_id.");
+
+        string familyHash = TokenHashes.Of(token.Split(FAMILY_SEPARATOR)[0]);
+        string accessHash = TokenHashes.Of(token);
+        return db.AgentConnections
+            .Where(connection => connection.AgentClient.ClientId == clientId && (connection.RefreshFamilyHash == familyHash || connection.AccessTokenHash == accessHash))
+            .EndAsync(clock.GetUtcNow(), cancellationToken);
+    }
+
     public async Task<AgentIdentity?> AuthenticateAsync(string accessToken, CancellationToken cancellationToken)
     {
         string hash = TokenHashes.Of(accessToken);
