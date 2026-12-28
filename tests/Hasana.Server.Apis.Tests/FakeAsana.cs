@@ -9,7 +9,8 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
 ///     Asana answering Hasana's HTTP calls in-process with recorded replies, among them its rate-limit reply: the workspace, its
-///     two projects, their tasks and the files attached to them. A record holds only the fields a call asks for.
+///     two projects, their tasks and the files attached to them. A record holds only the fields
+///     a call asks for, and one inside it its type only when that is asked for.
 /// </summary>
 internal sealed class FakeAsana : HttpMessageHandler
 {
@@ -149,7 +150,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (JsonNode.Parse(reply) is not JsonObject answer)
             return reply;
 
-        Keep(answer["data"], fields);
+        Keep(answer["data"], [.. fields, "resource_type"]);
         return answer.ToJsonString();
     }
 
@@ -162,7 +163,7 @@ internal sealed class FakeAsana : HttpMessageHandler
         if (node is not JsonObject record)
             return;
 
-        foreach (string name in record.Select(property => property.Key).Where(key => key is not ("gid" or "resource_type")).ToList())
+        foreach (string name in record.Select(property => property.Key).Where(key => key != "gid").ToList())
         {
             if (!fields.Any(field => field == name || field.StartsWith($"{name}.", StringComparison.Ordinal)))
                 record.Remove(name);

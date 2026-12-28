@@ -52,7 +52,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
     private async Task<ProjectStructure> AddStructureAsync(ProjectFacts facts, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, long> members = ProjectStructure.IsPrivate(facts.Record)
-            ? await people.EnsureAsync(facts.Record["members"].RecordsOf().Select(AsanaPerson.Of).OfType<AsanaPerson>().ToList(), cancellationToken)
+            ? await people.EnsureAsync(facts.Record["members"].RecordsOf().Select(AsanaPerson.OfUser).OfType<AsanaPerson>().ToList(), cancellationToken)
             : new Dictionary<string, long>();
         ProjectStructure structure = null!;
         await db.ChangeHoldingImportAsync(async () =>
@@ -60,7 +60,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
             ProjectMapping mapping = await db.ProjectMappings.AsNoTracking().SingleAsync(row => row.ProjectId == facts.Asana.Id, cancellationToken);
             structure = new ProjectStructure(facts, mapping);
             structure.Project.Members.AddRange(members.Values.Distinct().Select(personId => new ProjectMember { PersonId = personId }));
-            await NameOwnerAsync(structure, AsanaPerson.Of(facts.Record["owner"]), cancellationToken);
+            await NameOwnerAsync(structure, AsanaPerson.OfUser(facts.Record["owner"]), cancellationToken);
             await imported.AddAsync(new ImportAddition(facts.LoadId, structure.Rows()) { Report = structure.Report.Entries }, cancellationToken);
         });
         structure.ReadIds();
