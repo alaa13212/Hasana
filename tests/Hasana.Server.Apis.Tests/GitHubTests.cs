@@ -733,8 +733,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         reply["latestOpinionatedReviews"] = null;
         garbled.Recorded = reply;
         other.Title = "Draw the footer";
-        await using (HasanaDbContext db = _workspace.OpenDatabase())
-            await db.PullRequests.ExecuteUpdateAsync(update => update.SetProperty(pull => pull.ReadAt, pull => pull.ReadAt.AddMinutes(-30)), Ct);
+        await AgeReadsAsync();
 
         PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
         await CheckAsync();
@@ -756,6 +755,50 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(PullRequestState.Merged, await after.PullRequests.Where(pull => pull.Number == 7).Select(pull => pull.State).SingleAsync(Ct));
 
         Task CheckAsync() => _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Pull_requests_GitHub_did_not_answer_about_while_it_was_down_are_asked_for_again_at_the_next_check()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.Decision = "APPROVED";
+        await AgeReadsAsync();
+        PullRequestPollWorker worker = ActivatorUtilities.CreateInstance<PullRequestPollWorker>(_workspace.Server.Services);
+        GitHub.IsDown = true;
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+        Assert.Equal(WorkStatus.InReview, await OnlyRowStatusAsync());
+
+        GitHub.IsDown = false;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(15));
+        await _workspace.Server.RunAsync(() => worker.CheckOnceAsync(Ct));
+
+        Assert.Equal(WorkStatus.Approved, await OnlyRowStatusAsync());
+    }
+
+    [Theory]
+    [InlineData("OPEN", "Draw the new hero", PullRequestState.Open, ReviewOutcome.Pending)]
+    [InlineData("MERGED", "Draw the hero again", PullRequestState.Merged, ReviewOutcome.Approved)]
+    public async Task A_pull_request_whose_review_decision_failed_stays_as_it_was_unless_its_state_decides_while_the_others_are_read(string state, string title, PullRequestState read, ReviewOutcome outcome)
+    {
+        await ConnectAsync();
+        FakePullRequest failing = GitHub.Pull(7);
+        FakePullRequest other = GitHub.Pull(8);
+        await RequestAsync(Linked(failing), Linked(other));
+        failing.Title = "Draw the hero again";
+        failing.State = state;
+        failing.Decision = "REVIEW_REQUIRED";
+        failing.IsDecisionFailing = true;
+        failing.Review("octocat", "APPROVED");
+        other.Review("octocat", "APPROVED");
+
+        await AgeReadsAsync();
+        await PollAsync();
+
+        IReadOnlyList<DeliverableView> deliverables = (await DetailAsync()).Review!.Deliverables;
+        Assert.Equal((title, read, outcome), (deliverables[0].PullRequest!.Title, deliverables[0].PullRequest!.State, deliverables[0].Outcome));
+        Assert.Equal(ReviewOutcome.Approved, deliverables[1].Outcome);
     }
 
     [Fact]
@@ -886,6 +929,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Single(await db.InboxItems.Where(item => item.RecipientId == member.Id && item.Kind == expected.Kind && item.TaskId == expected.TaskId && item.ActorKind == ActorKind.GitHub).ToListAsync(Ct));
+    }
+
+    /// <summary>Makes every read of a pull request half an hour older.</summary>
+    private async Task AgeReadsAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.PullRequests.ExecuteUpdateAsync(update => update.SetProperty(pull => pull.ReadAt, pull => pull.ReadAt.AddMinutes(-30)), Ct);
     }
 
     private Task PollAsync() => _workspace.Server.RunCheckAsync<PullRequestPollWorker>();

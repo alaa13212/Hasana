@@ -125,6 +125,8 @@ internal sealed class FakeGitHub : HttpMessageHandler
             data[$"p{index}"] = new JsonObject { ["pullRequest"] = found };
             if (found is null)
                 errors.Add((JsonNode)new JsonObject { ["type"] = "NOT_FOUND", ["path"] = new JsonArray($"p{index}", "pullRequest") });
+            else if (pull!.IsDecisionFailing)
+                errors.Add((JsonNode)new JsonObject { ["message"] = "Something went wrong.", ["path"] = new JsonArray($"p{index}", "pullRequest", "reviewDecision") });
         }
 
         JsonObject answer = new() { ["data"] = data };

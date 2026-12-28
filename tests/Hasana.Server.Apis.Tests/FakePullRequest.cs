@@ -26,6 +26,9 @@ internal sealed class FakePullRequest(int number)
     /// <summary><c>APPROVED</c>, <c>CHANGES_REQUESTED</c>, <c>REVIEW_REQUIRED</c> or null when no review is required.</summary>
     public string? Decision { get; set; }
 
+    /// <summary>Whether GitHub answers <see cref="Decision" /> with an error, and so as null.</summary>
+    public bool IsDecisionFailing { get; set; }
+
     /// <summary>A recorded reply about a pull request, answered as it is instead of what the test set.</summary>
     public JsonObject? Recorded { get; set; }
 
@@ -43,7 +46,7 @@ internal sealed class FakePullRequest(int number)
         ["title"] = Title,
         ["state"] = State,
         ["isDraft"] = IsDraft,
-        ["reviewDecision"] = Decision,
+        ["reviewDecision"] = IsDecisionFailing ? null : Decision,
         ["latestOpinionatedReviews"] = new JsonObject
         {
             ["nodes"] = new JsonArray(_reviews.Select(JsonNode (review) => new JsonObject

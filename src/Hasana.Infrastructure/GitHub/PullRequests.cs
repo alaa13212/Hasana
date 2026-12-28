@@ -68,14 +68,14 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     public async Task<PullRequestReading> ReadingOfAsync(PullRequestSnapshot snapshot, CancellationToken cancellationToken) =>
         new(snapshot, (await FindConnectionAsync(cancellationToken))?.ShouldCountBotReviews ?? false, await calendars.ReadCalendarAsync(clock, cancellationToken));
 
-    public async Task RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<long>> RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken)
     {
         List<TrackedPull> tracked = await db.PullRequests.AsNoTracking()
             .Where(pull => pullRequestIds.Contains(pull.Id) && pull.Deliverable.Review.Task.ClosedAt == null)
             .Select(pull => new TrackedPull(pull.Id, pull.Deliverable.Review.TaskId, pull.Owner, pull.Repository, pull.Number, pull.Url))
             .ToListAsync(cancellationToken);
         if (tracked.Count == 0)
-            return;
+            return [];
 
         DateTimeOffset asked = clock.GetUtcNow();
         GitHubConnection? connection = await FindConnectionAsync(cancellationToken);
@@ -93,6 +93,11 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             if (answered.Count > 0)
                 await changes.ChangeTasksAsync([task.Key], () => TakeOverAsync(new Answers(task.Key, asked, answered), cancellationToken), cancellationToken);
         }
+
+        if (reads.Values.Any(read => read.IsQueryAnswered))
+            return [];
+
+        return tracked.Where(pull => reads.TryGetValue(pull.Address, out PullRequestRead? read) && read.IsUnanswered).Select(pull => pull.Id).ToList();
     }
 
     public async Task RequestRefreshAsync(long taskId, CancellationToken cancellationToken)
