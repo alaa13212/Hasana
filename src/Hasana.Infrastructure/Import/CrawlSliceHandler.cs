@@ -248,7 +248,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         await StoreAsync(item, content, cancellationToken);
     }
 
-    /// <summary>Stores the content under the item's pending key, which the item holds before anything is stored there.</summary>
+    /// <summary>Stores the content under the item's pending key, which the item holds before anything is stored there, in place of what an earlier try stored.</summary>
     private async Task StoreAsync(RawItem item, Stream content, CancellationToken cancellationToken)
     {
         if (item.PendingKey is null)
@@ -259,7 +259,6 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             item.PendingKey = key;
         }
 
-        await clock.AskStorageAsync(token => storage.DeleteAsync(item.PendingKey, token), cancellationToken);
         await storage.SaveAsync(item.PendingKey, content, cancellationToken);
         if (!await db.RawItems.AnyAsync(row => row.Id == item.Id, cancellationToken))
             await jobs.EnqueueAsync(new ReleaseRawCrawlContent([item.PendingKey]), cancellationToken);

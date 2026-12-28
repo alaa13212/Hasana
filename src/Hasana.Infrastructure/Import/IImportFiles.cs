@@ -10,6 +10,6 @@ internal interface IImportFiles
     /// </summary>
     Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken);
 
-    /// <summary>Deletes <paramref name="files" /> from storage, logging one that cannot be deleted, which is deleted a day after it was copied.</summary>
+    /// <summary>Deletes <paramref name="files" /> from storage, logging a failure to do so. Once the storage does not answer in time, it leaves the rest. A file left is deleted a day after it was copied.</summary>
     Task DiscardAsync(IEnumerable<StoredFile> files);
 }

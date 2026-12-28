@@ -6,8 +6,8 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -52,16 +52,6 @@ public sealed class SilentStorageTests(PostgresContainer postgres) : AsanaImport
     }
 
     [Fact]
-    public async Task A_crawl_goes_on_after_a_delete_without_an_answer()
-    {
-        Files.SilentDeletes = 1;
-
-        await PassingTimeAsync(Workspace.Server.Clock, Crawl.CrawlAsync());
-
-        Assert.Equal(0, Files.SilentDeletes);
-    }
-
-    [Fact]
     public async Task A_file_copied_for_an_import_step_that_failed_is_deleted_a_day_later()
     {
         Crawl.Fill("1001", TASKS);
@@ -75,7 +65,7 @@ public sealed class SilentStorageTests(PostgresContainer postgres) : AsanaImport
         FailingCommits commits = new("INSERT INTO tasks");
         Workspace.Server.Intercept(commits);
         Files.SilentDeletes = 1;
-        await PassingTimeAsync(Workspace.Server.Clock, Crawl.RunSliceAsync(load));
+        await Workspace.Server.Clock.PassTimeUntilAsync(Crawl.RunSliceAsync(load));
         Assert.Equal((1, 0), (commits.Count, Files.SilentDeletes));
         Assert.Single(Kept);
 
@@ -112,21 +102,9 @@ public sealed class SilentStorageTests(PostgresContainer postgres) : AsanaImport
         other.Files.SilentDeletes = 1;
         await other.StartWorkersAsync();
 
-        await PassingTimeAsync(other.Clock, other.Log.WaitForAsync("Attachment storage cannot be used", Ct));
+        await other.Clock.PassTimeUntilAsync(other.Log.WaitForAsync("Attachment storage cannot be used", Ct));
 
         Assert.Equal(0, other.Files.SilentDeletes);
-    }
-
-    /// <summary>Waits for <paramref name="work" /> while <paramref name="clock" /> moves on.</summary>
-    private static async Task PassingTimeAsync(FakeTimeProvider clock, Task work)
-    {
-        while (!work.IsCompleted)
-        {
-            clock.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        await work;
     }
 
     private async Task RunReleasesADayLaterAsync()

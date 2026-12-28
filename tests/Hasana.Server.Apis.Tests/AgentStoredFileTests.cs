@@ -118,14 +118,8 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
         _workspace.Server.Intercept(new FailingCommits("INSERT INTO comments"));
         Files.SilentDeletes = 1;
 
-        Task failing = FailAsync("add_comment");
-        while (!failing.IsCompleted)
-        {
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
+        await _workspace.Server.Clock.PassTimeUntilAsync(FailAsync("add_comment"));
 
-        await failing;
         Assert.Equal((0, 2), (Files.SilentDeletes, Files.Keys.Count));
         Files.SilentDeletes = 1;
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
