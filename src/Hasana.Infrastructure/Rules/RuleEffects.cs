@@ -8,6 +8,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.MyWork;
@@ -130,7 +131,7 @@ internal sealed class RuleEffects(
             WrittenComment written = text;
             if (mentionedIds.Length > 0)
             {
-                string mentions = string.Join(' ', mentionedIds.Select(personId => $"[]({new MentionLink(MentionKind.Person, personId).ToAddress()})"));
+                string mentions = string.Join(' ', mentionedIds.Select(personId => new MentionLink(MentionKind.Person, personId).ToMarkdown()));
                 written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = $"{mentions}\n\n{effect.Comment}" }, cancellationToken);
             }
             else if (effect.Roles != RuleRoles.None && !text.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))

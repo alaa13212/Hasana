@@ -4831,7 +4831,10 @@
     <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}، و{5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
-    <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
+    <value>بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.</value>
+  </data>
+  <data name="AsanaImportUnmadeLinksLead" xml:space="preserve">
+    <value>وما زالت هذه المهام تحمل روابط Asana إلى مهام أخرى:</value>
   </data>
   <data name="AsanaImportUnmadeLinks" xml:space="preserve">
     <value>روابط لم تُنشأ</value>

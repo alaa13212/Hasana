@@ -23,12 +23,14 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         List<TaskNode> nodes = trees.SelectMany(tree => tree.Nodes).ToList();
         List<TaskNode> fresh = trees.Where(tree => !existing.ContainsKey(tree.Root.Gid)).SelectMany(tree => tree.Nodes).ToList();
         scope.People = await people.EnsureAsync(fresh.SelectMany(node => node.People()).ToList(), cancellationToken);
+        scope.Mentioned = await people.EnsureListedAsync(fresh.SelectMany(node => node.Mentioned()).ToList(), cancellationToken);
         scope.ActiveApprovers = await ActiveApproversAsync(fresh, scope, cancellationToken);
         if (scope.ProjectKind == ProjectKind.Backlog)
             scope.ReportedMilestones.UnionWith(await ReportedMilestonesAsync(fresh, scope.Source.LoadId, cancellationToken));
 
         await tags.EnsureAsync(scope.Source.LoadId, nodes, cancellationToken);
         scope.Tags = tags.TagIds;
+        scope.AttachmentIds = await TakeAttachmentIdsAsync(fresh.Sum(node => node.Attachments.Count), cancellationToken);
         IReadOnlyDictionary<string, StoredFile> copied = await files.CopyAsync(fresh, batch.Items, cancellationToken);
         scope.Files = copied;
         TaskBuilder builder = new(scope, markdown);
@@ -136,6 +138,11 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
 
         return changed.ToList();
     }
+
+    /// <summary>The next <paramref name="count" /> ids of attachments, which no other attachment gets.</summary>
+    private async Task<Queue<long>> TakeAttachmentIdsAsync(int count, CancellationToken cancellationToken) => count == 0
+        ? new Queue<long>()
+        : new Queue<long>(await db.Database.SqlQuery<long>($"""SELECT nextval('attachments_id_seq') AS "Value" FROM generate_series(1, {count})""").ToListAsync(cancellationToken));
 
     private async Task<Dictionary<string, long>> ExistingAsync(IReadOnlyList<JsonObject> listed, CancellationToken cancellationToken)
     {
