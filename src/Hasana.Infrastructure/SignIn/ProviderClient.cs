@@ -283,7 +283,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             TokenError? error = JsonSerializer.Deserialize<TokenError>(await response.Content.ReadAsByteArrayAsync(cancellationToken));
             return new TokenRefusal(response.StatusCode, error?.Error, error?.EntraCodes);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return new TokenRefusal(response.StatusCode, null, null);
         }
@@ -332,7 +332,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
             logger.LogWarning("Sign-in provider refused the token request with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
         }
-        catch (Exception exception) when (exception is JsonException || IsNoAnswer(exception, cancellationToken))
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException || IsNoAnswer(exception, cancellationToken))
         {
             logger.LogWarning("Sign-in provider token endpoint unreachable for Issuer={Issuer} Reason={Reason}", provider.Configuration.Issuer, exception.AsLogText());
         }

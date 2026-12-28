@@ -213,6 +213,21 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_token_answer_in_an_unknown_charset_is_refused_and_logged_clean_and_short()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        StringContent content = new("{}");
+        content.Headers.Remove("Content-Type");
+        content.Headers.TryAddWithoutValidation("Content-Type", $"application/json; charset={new string('x', 3_000)}");
+        server.Provider.AnswerTokens = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => server.SignInThroughProviderAsync(new CookieContainer(), SARA));
+
+        AssertCleanAndShort(server.Log.Single("token endpoint unreachable"));
+    }
+
+    [Fact]
     public async Task An_answer_more_than_10_minutes_after_the_start_is_refused()
     {
         await using HasanaSession server = HasanaServer.Start(postgres);
