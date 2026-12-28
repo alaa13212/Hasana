@@ -14389,7 +14389,7 @@
     <value>اطّلع على كل الاختصارات، وشغّل اختصارات الحرف الواحد أو أوقفها.</value>
   </data>
   <data name="SettingsAboutPreferences" xml:space="preserve">
-    <value>لغة Hasana ومظهره لديك.</value>
+    <value>صورتك، ولغة Hasana ومظهره لديك.</value>
   </data>
   <data name="SettingsAboutNoticeChannels" xml:space="preserve">
     <value>أين تصلك الإشعارات خارج Hasana.</value>
@@ -14933,5 +14933,53 @@
   </data>
   <data name="RefusalTooManyTemplateFields" xml:space="preserve">
     <value>لا يزيد القالب على 100 حقل مخصص.</value>
+  </data>
+  <data name="RefusalInvalidPersonPicture" xml:space="preserve">
+    <value>لا يستطيع Hasana قراءة هذا الملف كصورة. اختر صورة JPEG أو PNG أو WebP أو GIF.</value>
+  </data>
+  <data name="RefusalSvgPersonPicture" xml:space="preserve">
+    <value>لا يمكن أن تكون صورتك ملف SVG. اختر صورة JPEG أو PNG أو WebP أو GIF.</value>
+  </data>
+  <data name="RefusalPersonPictureTooLarge" xml:space="preserve">
+    <value>هذا الملف كبير جدًا. حجم الصورة 15 ميغابايت على الأكثر.</value>
+  </data>
+  <data name="PersonPicture" xml:space="preserve">
+    <value>صورتك</value>
+  </data>
+  <data name="UploadPicture" xml:space="preserve">
+    <value>ارفع صورة</value>
+  </data>
+  <data name="ChangePicture" xml:space="preserve">
+    <value>تغيير الصورة</value>
+  </data>
+  <data name="RemovePicture" xml:space="preserve">
+    <value>إزالة الصورة</value>
+  </data>
+  <data name="RemovePictureTitle" xml:space="preserve">
+    <value>هل تريد إزالة صورتك؟</value>
+  </data>
+  <data name="RemoveOwnPictureNote" xml:space="preserve">
+    <value>تظهر الأحرف الأولى من اسمك مكانها.</value>
+  </data>
+  <data name="RemovePictureOfTitle" xml:space="preserve">
+    <value>هل تريد إزالة صورة {0}؟</value>
+  </data>
+  <data name="RemovePictureOfNote" xml:space="preserve">
+    <value>تظهر الأحرف الأولى من الاسم مكانها، ولا يمكن لغير صاحب الصورة رفع صورة أخرى.</value>
+  </data>
+  <data name="PictureHint" xml:space="preserve">
+    <value>صورة JPEG أو PNG أو WebP أو GIF لا تتجاوز 15 ميغابايت. يراها كل من في مساحة العمل.</value>
+  </data>
+  <data name="PositionPicture" xml:space="preserve">
+    <value>اضبط موضع صورتك</value>
+  </data>
+  <data name="PictureStage" xml:space="preserve">
+    <value>صورتك داخل الدائرة</value>
+  </data>
+  <data name="PictureStageHint" xml:space="preserve">
+    <value>اسحب لتحريك الصورة، ومرّر أو باعد بين إصبعيك لتكبيرها. ومن لوحة المفاتيح، استخدم الأسهم للتحريك و+ و− للتكبير والتصغير.</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>التكبير</value>
   </data>
 </root>

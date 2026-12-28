@@ -87,6 +87,12 @@ public sealed class Person : INamed, ISearchable
 
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 
+    /// <summary>Whether the person or a workspace admin removed the person's picture, after which none shows until the person chooses one.</summary>
+    public bool HasRemovedPicture { get; set; }
+
+    /// <summary>The person's pictures, at most one from each source.</summary>
+    public List<PersonPicture> Pictures { get; set; } = [];
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

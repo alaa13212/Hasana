@@ -29,6 +29,9 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>The mapping of the crawled Asana projects and portfolios to teams and of the Asana users to people.</summary>
     public static LiveItem ImportMapping => new(LiveItemKind.ImportMapping, 0);
 
+    /// <summary>The pictures of the workspace's people.</summary>
+    public static LiveItem PersonPictures => new(LiveItemKind.PersonPictures, 0);
+
     /// <summary>What names a change to the Rules of <paramref name="holder" />.</summary>
     public static LiveItem RulesOf(RuleHolder holder) => RulesOf(holder, LiveItemKind.Project);
 

@@ -1480,6 +1480,7 @@
     }
 
     .attach-file:focus-within,
+    .picture-pick:focus-within,
     .logo-pick:focus-within {
         outline: 2px solid var(--color-primary);
     }
@@ -1756,12 +1757,98 @@
         padding-inline: 1.5rem;
     }
 
-    .logo-pick input {
+    :is(.logo-pick, .picture-pick) input {
         position: absolute;
         inset: 0;
         inline-size: 100%;
         opacity: 0;
         cursor: pointer;
+    }
+
+    .picture-pick {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .own-picture {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+    }
+
+    .own-picture > .avatar-initials {
+        inline-size: 6rem;
+        block-size: 6rem;
+        font-size: 2rem;
+    }
+
+    .own-picture-tools {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-inline-size: 0;
+    }
+
+    .own-picture-tools > .field-hint {
+        flex-basis: 100%;
+    }
+
+    .picture-crop-box {
+        max-inline-size: 26rem;
+    }
+
+    /* The picture is placed from the same corner in every language. */
+    .picture-stage {
+        position: relative;
+        direction: ltr;
+        inline-size: min(100%, 50vb);
+        aspect-ratio: 1;
+        margin-inline: auto;
+        overflow: hidden;
+        border-radius: var(--radius-box);
+        background: var(--color-base-300);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+    }
+
+    .picture-stage:active {
+        cursor: grabbing;
+    }
+
+    .picture-stage:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .picture-stage > img {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        max-inline-size: none;
+        transform-origin: 0 0;
+    }
+
+    .picture-stage-circle {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        box-shadow: 0 0 0 50vmax rgb(0 0 0 / 0.55);
+        pointer-events: none;
+    }
+
+    .picture-zoom {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block: 1rem 0.5rem;
+    }
+
+    .picture-zoom > input {
+        flex: 1;
+        inline-size: auto;
     }
 
     .logo-preview {
@@ -2296,7 +2383,9 @@
     }
 
     .avatar-initials {
+        position: relative;
         display: grid;
+        overflow: hidden;
         place-items: center;
         inline-size: 2rem;
         block-size: 2rem;
@@ -2310,6 +2399,15 @@
 
     .avatar-initials[data-initials]::before {
         content: attr(data-initials);
+    }
+
+    /* The picture lies over the initials, which show while it loads or when it does not. */
+    .avatar-initials > img {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: cover;
     }
 
     .avatar-initials-sm {

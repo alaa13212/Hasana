@@ -49,14 +49,8 @@ internal static class LogoFiles
             throw new RefusedException(Refusal.InvalidLogo);
     }
 
-    private static bool IsPng(byte[] content) =>
-        content.Length >= PNG_MIN_LENGTH && BinaryPrimitives.ReadUInt64BigEndian(content) == PNG_SIGNATURE &&
-        NumberAt(content, PNG_HEADER_LENGTH_AT) == PNG_HEADER_LENGTH && NumberAt(content, PNG_HEADER_TYPE_AT) == PNG_HEADER_TYPE &&
-        NumberAt(content, PNG_WIDTH_AT) is > 0 and <= PNG_MAX_SIDE && NumberAt(content, PNG_HEIGHT_AT) is > 0 and <= PNG_MAX_SIDE;
-
-    private static uint NumberAt(byte[] content, int offset) => BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(offset));
-
-    private static bool IsSvg(byte[] content)
+    /// <summary>Whether <paramref name="content" /> is a whole SVG picture.</summary>
+    public static bool IsSvg(byte[] content)
     {
         XmlReaderSettings settings = new() { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = SVG_ENTITY_LIMIT };
         try
@@ -76,4 +70,11 @@ internal static class LogoFiles
             return false;
         }
     }
+
+    private static bool IsPng(byte[] content) =>
+        content.Length >= PNG_MIN_LENGTH && BinaryPrimitives.ReadUInt64BigEndian(content) == PNG_SIGNATURE &&
+        NumberAt(content, PNG_HEADER_LENGTH_AT) == PNG_HEADER_LENGTH && NumberAt(content, PNG_HEADER_TYPE_AT) == PNG_HEADER_TYPE &&
+        NumberAt(content, PNG_WIDTH_AT) is > 0 and <= PNG_MAX_SIDE && NumberAt(content, PNG_HEIGHT_AT) is > 0 and <= PNG_MAX_SIDE;
+
+    private static uint NumberAt(byte[] content, int offset) => BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(offset));
 }

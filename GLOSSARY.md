@@ -48,6 +48,10 @@ _Avoid_: Admin user, superuser, owner
 A person a workspace admin turned off: they can no longer sign in; their work and history stay.
 _Avoid_: Disabled, suspended, deleted, offboarded
 
+**Person picture**:
+The picture everyone in the workspace sees of a person in place of their initials. Only the person sets it; they or a workspace admin remove it, and then the initials show until the person chooses a picture again.
+_Avoid_: Avatar, profile picture, photo
+
 ## Teams
 
 **Team**:
@@ -463,7 +467,7 @@ A member's own list of notices, split into Inbox queues, which nobody else reads
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
 
 **Person page**:
-A page for each person of the workspace, open to everyone in it: their name, avatar and teams, and the tasks assigned to them that the reader may read. It shows nothing the person arranges for themselves, unlike their My Tasks.
+A page for each person of the workspace, open to everyone in it: their name, picture and teams, and the tasks assigned to them that the reader may read. It shows nothing the person arranges for themselves, unlike their My Tasks.
 _Avoid_: Profile, user page
 
 **My Tasks section**:

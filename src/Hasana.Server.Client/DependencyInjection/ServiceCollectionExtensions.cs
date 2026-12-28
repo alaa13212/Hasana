@@ -13,6 +13,7 @@ using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Palette;
+using Hasana.Server.Client.Pictures;
 using Hasana.Server.Client.Reading;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
@@ -90,6 +91,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
         services.AddSingleton<IInboxCount, InboxCount>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
+        services.AddSingleton<IBrowserPictureCrop, BrowserPictureCrop>();
+        services.AddScoped<IPersonPictureAddresses, PersonPictureAddresses>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();
         services.AddCascadingValue(provider => provider.GetRequiredService<IOrganisationCalendar>().Cascade);
