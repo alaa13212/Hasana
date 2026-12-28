@@ -69,7 +69,8 @@ internal sealed partial class SharedReads(HasanaDbContext db) : ISharedReads
 
         bool isInChange = _changeId is not null;
         bool isLock = Lock().IsMatch(command.CommandText);
-        if (isLock && isInChange && _rows.WereHeld(command))
+        bool isHeldAlready = isLock && isInChange && _rows.WereHeld(command);
+        if (isHeldAlready && _isSharing)
             return;
 
         if (isLock || RightsWrite().IsMatch(command.CommandText))

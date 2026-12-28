@@ -36,7 +36,6 @@ internal sealed class RuleService(
     IRuleFaults faults,
     ISearchNamer namer,
     ICurrentSession session,
-    ISharedReads reads,
     TimeProvider clock) : IRuleService
 {
     public Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken) => ReadRulesAsync(RuleHolder.OfProject(projectId), cancellationToken);
@@ -113,11 +112,11 @@ internal sealed class RuleService(
         return SavedRule.From(saved!);
     }
 
-    public Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
+    public async Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken)
     {
         await access.RequireChangeAsync(form.Holder, cancellationToken);
         return new RuleMatches(await conditions.CountOpenAsync(new ConditionsWanted(form.Holder, form.Conditions, form.CanRunOnSubtasks), cancellationToken));
-    });
+    }
 
     public async Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken)
     {

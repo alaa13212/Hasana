@@ -18,14 +18,17 @@ public sealed class ReadRoutesTests
         "InviteService/List",
         "MentionService/Find",
         "MentionService/Suggest",
+        "OrganisationSettingsService/CountFormsOpenToAnyone",
         "PaletteService/Find",
         "PersonService/List",
         "RelatedTaskService/FindRelatable",
         "ReportListService/Find",
+        "RuleService/CountMatches",
         "RuleUseService/FindRulesUsing",
         "SearchService/Name",
         "SearchService/Search",
         "SearchService/Suggest",
+        "TeamRemovalService/Check",
     ];
 
     [Fact]

@@ -2,6 +2,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.DeviceCopies;
+using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -12,7 +13,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.DeviceCopies;

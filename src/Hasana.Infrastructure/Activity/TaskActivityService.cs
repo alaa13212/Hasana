@@ -1,4 +1,5 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;

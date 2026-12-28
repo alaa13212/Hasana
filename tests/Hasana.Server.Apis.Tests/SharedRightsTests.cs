@@ -88,8 +88,8 @@ public sealed class SharedRightsTests(PostgresContainer postgres) : IAsyncLifeti
         });
 
     [Fact]
-    public async Task A_change_reads_rights_again_after_a_lock_unless_it_holds_every_row_as_firmly_already() =>
-        await InScopeAsync(async (db, _) => await db.ChangeHoldingAsync($"SELECT 1 FROM teams WHERE id = {_art} FOR KEY SHARE", async () =>
+    public async Task Steps_that_share_in_a_change_read_rights_again_after_a_lock_unless_it_holds_every_row_as_firmly_already() =>
+        await InScopeAsync(async (db, reads) => await db.ChangeHoldingAsync($"SELECT 1 FROM teams WHERE id = {_art} FOR KEY SHARE", () => reads.ShareAsync(async () =>
         {
             Assert.False(await IsReadAgainAfterAsync($"SELECT 1 FROM teams WHERE id = ANY({new[] { _art }}) ORDER BY id FOR KEY SHARE"));
             Assert.True(await IsReadAgainAfterAsync($"SELECT 1 FROM teams WHERE id = ANY({new[] { _art, _studio }}) ORDER BY id FOR KEY SHARE"));
@@ -109,6 +109,15 @@ public sealed class SharedRightsTests(PostgresContainer postgres) : IAsyncLifeti
                 await db.HoldDependenciesAsync(Ct);
                 return isReadAgain;
             }
+        })));
+
+    [Fact]
+    public async Task A_change_that_was_not_asked_to_share_reads_rights_again_after_locking_a_row_it_holds() =>
+        await InScopeAsync(async (db, _) => await db.ChangeHoldingTeamAsync(_art, async () =>
+        {
+            Assert.True(await LeadsArtAsync(db));
+            await SeatLinaElsewhereAsync(TeamRole.Member);
+            await db.ChangeHoldingTeamAsync(_art, async () => Assert.False(await LeadsArtAsync(db)));
         }));
 
     [Fact]

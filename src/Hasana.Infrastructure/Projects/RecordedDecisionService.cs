@@ -1,6 +1,7 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
+using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;

@@ -8,7 +8,7 @@ namespace Hasana.Application.Reading;
 public static class ReadRoutes
 {
     /// <summary>What the names of calls that change nothing start with.</summary>
-    private static readonly string[] PREFIXES = ["Get", "Has", "Find", "List", "Search", "Suggest"];
+    private static readonly string[] PREFIXES = ["Get", "Has", "Find", "List", "Search", "Suggest", "Check", "Count"];
 
     private static readonly string VISIT = RemoteRoutes.RouteOf(nameof(ITaskVisitService), nameof(ITaskVisitService.VisitAsync));
 
