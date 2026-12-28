@@ -12,8 +12,10 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
     public async Task FollowAsync(Person person, IReadOnlyList<string> groups, CancellationToken cancellationToken)
     {
         long personId = person.Id;
-        await db.ChangeHoldingPersonAsync(personId, async () =>
+        await db.ChangeTogetherAsync(async () =>
         {
+            await db.HoldProjectsOwnedByAsync([personId], cancellationToken);
+            await db.HoldPersonAsync(personId, cancellationToken);
             if (!await db.People.AnyAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken))
                 throw new RefusedException(Refusal.PersonDeactivated);
 

@@ -53,12 +53,10 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long teamId = form.TeamId!.Value;
         await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
-        if (memberIds.Count > 0 && await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
-            throw new RefusedException(Refusal.UnknownPerson);
-
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
+            await db.HoldActivePeopleAsync(memberIds, cancellationToken);
             Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow(), StatusCadenceSetAt = clock.GetUtcNow(), OwnerId = session.RequirePersonId(), ShiftMode = Project.DefaultShiftModeOf(form.Kind) };
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
@@ -174,9 +172,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long personId = form.PersonId!.Value;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
-                throw new RefusedException(Refusal.UnknownPerson);
-
+            await db.HoldActivePeopleAsync([personId], cancellationToken);
             if (await members.AddToProjectAsync(form.ProjectId, personId, cancellationToken))
                 await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
         }, cancellationToken);

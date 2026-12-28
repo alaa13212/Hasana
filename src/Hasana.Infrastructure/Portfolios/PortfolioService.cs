@@ -41,21 +41,20 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         long teamId = form.TeamId!.Value;
         await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
-        if (await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
-            throw new RefusedException(Refusal.UnknownPerson);
-
-        Portfolio portfolio = new() { Name = form.Name.Trim(), TeamId = teamId, Visibility = form.Visibility, CreatedAt = clock.GetUtcNow() };
-        portfolio.Members.AddRange(memberIds.Select(personId => new PortfolioMember { PersonId = personId }));
+        Portfolio? made = null;
         await db.ChangeTogetherAsync(async () =>
         {
-            db.Portfolios.Add(portfolio);
+            await db.HoldActivePeopleAsync(memberIds, cancellationToken);
+            made = new Portfolio { Name = form.Name.Trim(), TeamId = teamId, Visibility = form.Visibility, CreatedAt = clock.GetUtcNow() };
+            made.Members.AddRange(memberIds.Select(personId => new PortfolioMember { PersonId = personId }));
+            db.Portfolios.Add(made);
             await db.SaveChangesAsync(cancellationToken);
             if (memberIds.Count > 0)
-                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, memberIds, cancellationToken);
+                await notices.ProduceAddedToPortfolioAsync(made.Id, memberIds, cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
         });
-        return portfolio.Id;
+        return made!.Id;
     }
 
     public async Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken)
@@ -180,9 +179,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         long personId = form.PersonId!.Value;
         await access.ChangeAsync(form.PortfolioId, async portfolio =>
         {
-            if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
-                throw new RefusedException(Refusal.UnknownPerson);
-
+            await db.HoldActivePeopleAsync([personId], cancellationToken);
             if (await members.AddToPortfolioAsync(portfolio.Id, personId, cancellationToken))
                 await notices.ProduceAddedToPortfolioAsync(portfolio.Id, [personId], cancellationToken);
         }, cancellationToken);

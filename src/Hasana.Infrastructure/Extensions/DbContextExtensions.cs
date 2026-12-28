@@ -163,6 +163,10 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>Holds the projects the people with <paramref name="personIds" /> own until the open transaction ends. Hold them before the people.</summary>
+    public static Task HoldProjectsOwnedByAsync(this DbContext db, long[] personIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE owner_id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>
     ///     Holds the rows of the person linked to <paramref name="subject" /> at the sign-in provider and of the one with the normalised
     ///     <paramref name="email" /> until the open transaction ends, as <see cref="HoldPeopleAsync" /> does.

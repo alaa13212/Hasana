@@ -124,6 +124,18 @@ public sealed class DeactivatedRequesterTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task Granting_a_request_for_a_goal_does_not_hold_the_goal_while_it_waits_for_the_requester()
+    {
+        await RequestAsync(AccessItemKind.Goal);
+        long requestId = await RequestIdAsync();
+        RivalChange deactivating = new(OmarHeld(), db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = {_items[AccessItemKind.Goal]} FOR NO KEY UPDATE NOWAIT", Ct));
+
+        await deactivating.GoFirstAsync(_workspace.Server, () => GrantAsync(requestId));
+
+        Assert.Equal((AccessRequestState.Granted, false), (await StateAsync(), await IsHiddenAsync(AccessItemKind.Goal)));
+    }
+
+    [Fact]
     public async Task A_request_declined_just_before_its_requester_is_deactivated_stays_declined()
     {
         await RequestAsync(AccessItemKind.Project);
