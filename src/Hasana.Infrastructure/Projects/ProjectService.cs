@@ -324,8 +324,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
             await db.Entry(project).Collection(item => item.RequiredReviewers).LoadAsync(cancellationToken);
             List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
-            if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
-                throw new RefusedException(Refusal.UnknownPerson);
+            await db.RequireActivePeopleAsync(added, cancellationToken);
 
             bool isChanged = project.ReviewRules != form.ToRules() || project.RequiredReviewers.Any(rule => !wanted.Contains(rule.PersonId)) || added.Count > 0;
             if (isChanged)
