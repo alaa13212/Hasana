@@ -24,6 +24,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>What was put in the text for each file offered, in order.</summary>
     public List<FileInText> Files { get; } = new();
 
+    /// <summary>What the editor waits for before it answers that a file was put in the text.</summary>
+    public Task Putting { get; set; } = Task.CompletedTask;
+
     /// <summary>The addresses of the files taken out of a text, in order.</summary>
     public List<string> Removed { get; } = new();
 
@@ -155,13 +158,14 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
 
     public Task OfferFilesAsync(ElementReference textArea, ElementReference source) => Started[0].FilesOffered(Picked);
 
-    public Task<string?> PutFileAsync(ElementReference textArea, FileInText file)
+    public async Task<string?> PutFileAsync(ElementReference textArea, FileInText file)
     {
         Files.Add(file);
+        await Putting;
         if (IsGone)
-            return Task.FromResult<string?>(null);
+            return null;
 
-        return Task.FromResult(Answer ?? (file.Markdown is null ? null : string.Concat(Files.Select(put => put.Markdown))));
+        return Answer ?? (file.Markdown is null ? null : string.Concat(Files.Select(put => put.Markdown)));
     }
 
     public Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size)

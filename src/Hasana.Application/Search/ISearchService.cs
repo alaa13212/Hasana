@@ -15,8 +15,8 @@ public interface ISearchService
     Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     What the typed value of an operator may mean: at most <see cref="SearchSuggestForm.MAX_COUNT" /> of the people, teams, projects,
-    ///     sections, tags or Forms whose name has the typed words, counted as <see cref="SearchAsync" /> does, that the caller may read, in name order. Empty for an operator whose values need no lookup.
+    ///     What the typed value of an operator may mean: at most <see cref="SearchSuggestForm.MAX_COUNT" /> of the people, teams, projects, sections, tags, tasks or Forms the caller may read whose name matches, in name order; empty for an operator whose values need no lookup.
+    ///     The name of a section or tag matches when it holds the whole typed text, any other when it has every typed word, counted as <see cref="SearchAsync" /> does.
     ///     Refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
     Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken);

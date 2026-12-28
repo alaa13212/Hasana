@@ -39,7 +39,7 @@
 <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
 
 @code {
-    /// <summary>How long the size limit, and what follows a file that was sent, may take before the next file goes on without it.</summary>
+    /// <summary>How long the size limit, putting a file in the text, and what follows a file that was sent may each take before the files go on without it.</summary>
     public static readonly TimeSpan ANSWER_LIMIT = TimeSpan.FromSeconds(5);
 
     private readonly List<OfferedFile> _waiting = new();
@@ -64,13 +64,21 @@
     [Parameter]
     public ListLimit? Limit { get; set; }
 
-    /// <summary>How many files, with whatever counts as one, stand with the text, those on their way not counted.</summary>
+    /// <summary>How many files, with whatever counts as one, stand with the text, those under way not counted.</summary>
     [Parameter]
     public int Count { get; set; }
 
-    /// <summary>Runs with each file offered and what became of it.</summary>
+    /// <summary>Shows in the text what became of each file offered.</summary>
     [Parameter, EditorRequired]
-    public Func<OfferedFile, SentFile, Task> OnSent { get; set; } = null!;
+    public Func<OfferedFile, SentFile, Task> Put { get; set; } = null!;
+
+    /// <summary>Runs with each file that became an attachment, after <see cref="Put" />; it stands with the text from the moment this is called.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnSent { get; set; }
+
+    /// <summary>Runs with how many files are under way whenever that changes: those offered that neither stand with the text nor failed.</summary>
+    [Parameter]
+    public EventCallback<int> OnUnderWay { get; set; }
 
     /// <summary>Runs after something about the pictures the signed-in person added changed, such as the end of a Malware scan, in a text that takes pictures only.</summary>
     [Parameter]
@@ -101,7 +109,6 @@
             int room = Limit?.RoomAfter(Count + _underWay) ?? offered.Count;
             Offer offer = new(offered.Take(room).ToList(), offered.Skip(room).ToList(), place);
             _waiting.AddRange(offer.Files);
-            _underWay += offer.Files.Count;
             _sending = SendAfterAsync(_sending, offer);
             FormUploads.Of(EditContext).Add(_sending);
         }
@@ -148,9 +155,10 @@
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
     {
+        await CountAsync(offer.Files.Count);
         SentFile[] refused = offer.LeftOver.Select(file => new SentFile(file.Name, file.Size, Refusal: Limit?.TooMany)).ToArray();
         _failed.AddRange(refused);
-        await Task.WhenAll(offer.LeftOver.Zip(refused, HandOnAsync));
+        await Task.WhenAll(offer.LeftOver.Zip(refused, PutAsync));
         await Task.WhenAny(earlier);
         bool isAllSent = refused.Length == 0;
         if (offer.Files.Count == 0)
@@ -160,16 +168,21 @@
         foreach (OfferedFile file in offer.Files)
         {
             SentFile sent = await SendAsync(file, offer.Place, sizeLimit);
+            _waiting.Remove(file);
+            ShowProgress(0);
             if (sent.Id is null)
             {
                 isAllSent = false;
                 _failed.Add(sent);
+                await CountAsync(-1);
+                await PutAsync(file, sent);
+                continue;
             }
 
-            _waiting.Remove(file);
-            ShowProgress(0);
-            await HandOnAsync(file, sent);
-            _underWay--;
+            await PutAsync(file, sent);
+            Task handingOn = OnSent.InvokeAsync(sent);
+            await CountAsync(-1);
+            await FollowAsync(handingOn, sent);
         }
 
         StateHasChanged();
@@ -202,12 +215,22 @@
         }
     }
 
-    /// <summary>Runs <see cref="OnSent" />, whose failure or delay holds back no other file.</summary>
-    private async Task HandOnAsync(OfferedFile file, SentFile sent)
+    /// <summary>Changes how many files are under way by <paramref name="change" />, and tells it.</summary>
+    private Task CountAsync(int change)
+    {
+        _underWay += change;
+        return OnUnderWay.InvokeAsync(_underWay);
+    }
+
+    /// <summary>Runs <see cref="Put" />, whose failure or delay holds back no file.</summary>
+    private Task PutAsync(OfferedFile file, SentFile sent) => FollowAsync(Put(file, sent), sent);
+
+    /// <summary>Waits for <paramref name="step" />, which follows the sending of <paramref name="sent" /> and whose failure or delay holds back no file.</summary>
+    private async Task FollowAsync(Task step, SentFile sent)
     {
         try
         {
-            await OnSent(file, sent).WaitAsync(ANSWER_LIMIT, Clock);
+            await step.WaitAsync(ANSWER_LIMIT, Clock);
         }
         catch (Exception exception)
         {

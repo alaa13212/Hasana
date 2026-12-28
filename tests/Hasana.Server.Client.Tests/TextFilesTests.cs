@@ -135,8 +135,7 @@ public sealed class TextFilesTests : LocalisedContextBase
     public void A_comment_takes_as_many_files_as_it_has_room_for_and_names_those_it_does_not_send(string code, string words)
     {
         UseLanguage(code);
-        DraftView draft = new("Look", 1, false, [], Enumerable.Range(1, 98).Select(number => new DraftLinkView($"https://example.com/{number}", $"Link {number}")).ToList());
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(draft));
+        KeepDraftWithLinks(98);
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
         IRenderedComponent<TaskPane> pane = Show();
@@ -160,6 +159,76 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.WaitForAssertion(() => Assert.Empty(Refused()));
 
         IEnumerable<string> Refused() => pane.FindAll($"{COMMENT}-field [role=alert]").Where(alert => alert.TextContent.Contains(words, StringComparison.Ordinal)).Select(alert => alert.QuerySelector("bdi, [dir=auto]")!.TextContent);
+    }
+
+    [Fact]
+    public void A_file_that_stands_with_a_comment_takes_the_room_of_one_while_its_scan_is_read()
+    {
+        KeepDraftWithLinks(98);
+        IRenderedComponent<TaskPane> pane = Show();
+        Server.Hold<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default));
+        _ = _textArea.Started[0].FilesOffered([HERO]);
+        pane.WaitForAssertion(() => Assert.Single(pane.FindAll("#comment-file-31")));
+        Assert.Single(pane.FindAll("#comment-attach"));
+
+        _ = _textArea.Started[0].FilesOffered([SONG, PLAN]);
+
+        Assert.Equal([SONG.Name], pane.FindAll($"{COMMENT}-uploads li bdi, {COMMENT}-uploads li [dir=auto]").Select(name => name.TextContent));
+        Assert.Contains(PLAN.Name, Assert.Single(pane.FindAll($"{COMMENT}-field [role=alert]")).TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("en", false)]
+    [InlineData("ar", true)]
+    [InlineData("ar", false)]
+    public void A_comment_takes_no_link_while_the_file_that_fills_it_is_on_its_way(string code, bool isTaken)
+    {
+        UseLanguage(code);
+        KeepDraftWithLinks(99);
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        if (!isTaken)
+            _files.Answer.Clear();
+
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Single(pane.FindAll("#comment-attach-link-form"));
+
+        _ = _textArea.Started[0].FilesOffered([HERO]);
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#comment-attach")));
+        Assert.Single(pane.FindAll("#comment-files-full.field-hint"));
+        AssertFitsAPhone(pane);
+
+        gate.SetResult();
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll($"{COMMENT}-uploads")));
+        pane.WaitForAssertion(() => Assert.Equal(isTaken ? 0 : 1, pane.FindAll("#comment-attach-link-form").Count));
+        Assert.Equal(isTaken ? 100 : 99, pane.FindAll("#comment-files li").Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_picture_joins_a_comment_when_the_editor_fails_or_never_answers(bool isFailing)
+    {
+        FakeTimeProvider clock = UseClock();
+        KeepDraftWithLinks(99);
+        _textArea.Putting = isFailing ? Task.FromException(new InvalidOperationException()) : new TaskCompletionSource().Task;
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Task sending = _textArea.Started[0].FilesOffered([HERO]);
+        if (!isFailing)
+        {
+            pane.WaitForAssertion(() => Assert.Single(_textArea.Files));
+            Assert.Empty(pane.FindAll("#comment-attach"));
+            clock.Advance(EditorFiles.ANSWER_LIMIT);
+        }
+
+        await sending.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Single(pane.FindAll("#comment-file-31"));
+        Assert.Empty(pane.FindAll("#comment-attach"));
     }
 
     [Fact]
@@ -434,6 +503,13 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal("Look", pane.Find(COMMENT).GetAttribute("value"));
         Assert.Equal(shown, _textArea.ShownCount);
         Assert.Empty(pane.FindAll("#comment-files li"));
+    }
+
+    /// <summary>Has the server keep a draft of the comment with <paramref name="count" /> links.</summary>
+    private void KeepDraftWithLinks(int count)
+    {
+        DraftView draft = new("Look", 1, false, [], Enumerable.Range(1, count).Select(number => new DraftLinkView($"https://example.com/{number}", $"Link {number}")).ToList());
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(draft));
     }
 
     private FakeTimeProvider UseClock()
