@@ -121,16 +121,8 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task While_a_link_is_on_its_way_no_other_is_sent()
     {
-        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Outbox.WhileSending = _ =>
-        {
-            sending.TrySetResult();
-            return answered.Task;
-        };
-        await QueueAsync();
-        Task<bool> first = RunNextAsync();
-        await sending.Task.WaitAsync(LIMIT, Ct);
+        Task<bool> first = await StartSendingUntilAsync(answered.Task);
         await QueueAsync();
 
         Assert.True(await RunNextAsync());
@@ -145,16 +137,8 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task A_request_that_waits_for_a_link_on_its_way_is_sent_at_once_when_that_link_fails()
     {
-        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Outbox.WhileSending = _ =>
-        {
-            sending.TrySetResult();
-            return answered.Task;
-        };
-        await QueueAsync();
-        Task<bool> first = RunNextAsync();
-        await sending.Task.WaitAsync(LIMIT, Ct);
+        Task<bool> first = await StartSendingUntilAsync(answered.Task);
         await QueueAsync();
         Assert.True(await RunNextAsync());
 
@@ -403,6 +387,21 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal(1, SentCount);
         await RunAllUntilAfterTheWaitAsync();
         Assert.Equal(1, SentCount);
+    }
+
+    /// <summary>Starts to send a link that the email server answers when <paramref name="answer" /> ends, and returns the running job once the email is on its way.</summary>
+    private async Task<Task<bool>> StartSendingUntilAsync(Task answer)
+    {
+        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileSending = _ =>
+        {
+            sending.TrySetResult();
+            return answer;
+        };
+        await QueueAsync();
+        Task<bool> run = RunNextAsync();
+        await sending.Task.WaitAsync(LIMIT, Ct);
+        return run;
     }
 
     /// <summary>Runs the next job on a worker that is killed before it makes a link.</summary>
