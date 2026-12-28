@@ -12483,6 +12483,9 @@
   <data name="RefusalFormFullToday" xml:space="preserve">
     <value>This form takes no more requests today. Try again tomorrow.</value>
   </data>
+  <data name="RefusalFormSentTooOften" xml:space="preserve">
+    <value>You have sent this form too many times in the last hour. Try again later.</value>
+  </data>
   <data name="RefusalFormNeedsSignIn" xml:space="preserve">
     <value>Sign in to fill in this form.</value>
   </data>

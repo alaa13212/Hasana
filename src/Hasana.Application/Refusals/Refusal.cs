@@ -1492,6 +1492,9 @@ public enum Refusal
     /// <summary>The Form took as many requests from outside today as it takes in a day.</summary>
     FormFullToday,
 
+    /// <summary>The person, or their agents, sent the same Form as many times within an hour as one person may.</summary>
+    FormSentTooOften,
+
     /// <summary>There is no such celebration to give as an Appreciation.</summary>
     UnknownCelebration,
 

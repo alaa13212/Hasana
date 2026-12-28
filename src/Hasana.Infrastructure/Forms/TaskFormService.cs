@@ -18,6 +18,7 @@ internal sealed class TaskFormService(
     ITaskHands hands,
     IFormRequirement requirement,
     ITaskFillings fillings,
+    ISenderLimit senderLimit,
     IDescriptionMentions mentions,
     IRichText richText) : ITaskFormService
 {
@@ -50,6 +51,7 @@ internal sealed class TaskFormService(
             {
                 TaskFilling filled = await fillings.AcceptAsync(task, submission, cancellationToken);
                 Form form = filled.Form;
+                await senderLimit.CountAsync(form, cancellationToken);
                 await formTasks.FillInAsync(filled, cancellationToken);
                 await hands.SendToIntakeAsync(task, new AssignTaskForm { TaskId = task.Id, PersonId = submission.PersonId, TeamId = form.Project.TeamId }, cancellationToken);
                 sent = new SentForm(task.Id, form.AfterSending);

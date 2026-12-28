@@ -189,6 +189,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFillings, TaskFillings>();
         services.AddScoped<ISendingSums, SendingSums>();
         services.AddScoped<IOutsideLimits, OutsideLimits>();
+        services.AddScoped<ISenderLimit, SenderLimit>();
         services.AddScoped<IOutsideFiles, OutsideFiles>();
         services.AddScoped<IPublicFormFileService>(provider => provider.GetRequiredService<IOutsideFiles>());
         services.TryAddScoped<IVisitorConnection, NoVisitorConnection>();
