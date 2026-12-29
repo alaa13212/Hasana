@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
@@ -229,8 +230,10 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
 
         Assert.True(refused.IsError);
         string told = Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text;
-        Assert.StartsWith("Refused: TooManyUnsentFiles. Nothing was changed. Your person and their agents can upload at most 100 files at the same time", told);
-        Assert.Contains("at most 20 times the size limit for one file", told);
+        Assert.StartsWith("Refused: TooManyUnsentFiles. You can have at most 100 files", told);
+        Assert.EndsWith("Nothing was changed. From agents only the files being uploaded now count, those of this call included, so fewer at once can go through.", told);
+        Assert.Single(Regex.Matches(told, "at most 100 files"));
+        Assert.Single(Regex.Matches(told, "20 times the size limit"));
         Assert.Empty(Server.Files.Keys);
         await agent.CallOkAsync("add_attachments", new { attachments = new { taskId = _task, files = FilesOf(2) } });
         await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = "See", files = FilesOf(2) } });

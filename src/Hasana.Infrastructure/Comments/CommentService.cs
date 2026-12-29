@@ -34,9 +34,12 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         long[] theirRules = await RequireOwnRulesAsync(taskId, cancellationToken);
         IQueryable<Comment> shown = ShownOf(taskId, theirRules);
         int total = await shown.CountAsync(cancellationToken);
-        List<Comment> comments = await WithParts(shown).OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id)
-            .Skip(slice.Offset).Take(slice.Count).ToListAsync(cancellationToken);
-        return new CommentPage(await ShowAsync(comments, theirRules, cancellationToken), total);
+        if (slice.Before is { } before)
+            shown = shown.Where(comment => comment.CreatedAt < before.PostedAt || (comment.CreatedAt == before.PostedAt && comment.Id < before.Id));
+
+        List<Comment> read = await WithParts(shown).OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id).Take(slice.Count + 1).ToListAsync(cancellationToken);
+        List<Comment> comments = read.Take(slice.Count).ToList();
+        return new CommentPage(await ShowAsync(comments, theirRules, cancellationToken), read.Count > comments.Count ? CommentPosition.Of(comments[^1]) : null, total);
     }
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)

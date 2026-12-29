@@ -38,8 +38,7 @@ internal sealed class CommandOption
         Description = described?.GetCustomAttributes(typeof(DescriptionAttribute), inherit: true).OfType<DescriptionAttribute>().FirstOrDefault()?.Description ?? string.Empty;
         _value = new OptionValue(property?.PropertyType ?? argument.ParameterType);
         Name = JsonNamingPolicy.KebabCaseLower.ConvertName(_property ?? _argument);
-        IsRequired = described?.IsDefined(typeof(NeededAttribute), inherit: true) == true
-                     || (property is null ? !argument.HasDefaultValue : property.IsRequired || property.AssociatedParameter is { HasDefaultValue: false, IsNullable: false });
+        IsRequired = property is null ? AgentToolArguments.IsRequired(argument) : AgentToolArguments.IsRequired(property);
     }
 
     public static CommandOption Of(ParameterInfo argument) => new(argument, null);

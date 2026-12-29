@@ -149,7 +149,12 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         TaskDetail task = await TaskAsync(waiting);
         Assert.Equal((WorkStatus.ToDo, Cast.ArtId, null), (task.Status, task.AssigneeTeam!.Id, task.Assignee));
 
-        object Call(long[] taskIds) => new { taskIds, reason = "No", teamId = Cast.StudioId, dueDate = "2026-12-18" };
+        object Call(long[] taskIds) => tool switch
+        {
+            "decline_intake" => new { taskIds, reason = "No" },
+            "forward_intake" => new { taskIds, teamId = Cast.StudioId },
+            _ => new { taskIds, dueDate = "2026-12-18" },
+        };
     }
 
     [Fact]

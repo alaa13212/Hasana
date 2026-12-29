@@ -728,7 +728,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult both = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, taskId = _task, body = "Both" } }), cancellationToken: Ct);
         CallToolResult neither = await agent.CallToolAsync("add_comment", Args(new { comment = new { body = "Nowhere" } }), cancellationToken: Ct);
         CallToolResult withFile = await agent.CallToolAsync("add_comment",
-            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", content = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
+            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", contentBase64 = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
         JsonElement place = (await agent.ListToolsAsync(cancellationToken: Ct)).Single(tool => tool.Name == "add_comment").JsonSchema.GetProperty("properties").GetProperty("comment");
 
         CommentView added = Assert.Single((await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync([update], Ct))[update]);

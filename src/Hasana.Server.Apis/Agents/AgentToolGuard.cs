@@ -27,6 +27,8 @@ internal static class AgentToolGuard
             AgentRefusalWriter writer = new(context.Services!.GetRequiredService<IRefusalTexts>(), context.Services!.GetRequiredService<IHasanaAddress>());
             if (access < needed)
                 return Refused(writer.TextOf(new RefusedException(access == AgentAccess.ReadOnly ? Refusal.AgentIsReadOnly : Refusal.AgentMayNotReview)));
+            if (AgentArguments.FindWrong(context.Params) is { } wrong)
+                return Refused(wrong);
 
             try
             {
@@ -35,10 +37,6 @@ internal static class AgentToolGuard
             catch (RefusedException refused)
             {
                 return Refused(writer.TextOf(refused));
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException && AgentArguments.FindWrong(context.Params) is { } wrong)
-            {
-                return Refused(wrong);
             }
         };
 

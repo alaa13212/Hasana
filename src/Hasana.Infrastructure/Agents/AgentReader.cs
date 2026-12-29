@@ -31,7 +31,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     public async Task<AgentTask> GetTaskAsync(AgentTaskRequest request, CancellationToken cancellationToken)
     {
         long taskId = request.TaskId;
-        int commentOffset = AgentCursor.Read(request.CommentsCursor);
+        CommentPosition? commentsBefore = AgentCommentCursor.Read(request.CommentsCursor);
         int subtaskOffset = AgentCursor.Read(request.SubtasksCursor);
         TaskDetail detail = await tasks.GetTaskAsync(taskId, cancellationToken);
         AgentSubtaskSlice subtasks = new(detail.SubtaskSections, subtaskOffset);
@@ -59,7 +59,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             AgentSubtasks.From(subtasks, given),
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             await ReadDeliverablesAsync(detail, cancellationToken),
-            await ReadCommentsAsync(detail, commentOffset, cancellationToken),
+            await ReadCommentsAsync(detail, commentsBefore, cancellationToken),
             AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
             AgentRepeat.From(detail.Repeat),
             detail.IsMilestone,
@@ -200,15 +200,15 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         return requests.Select((request, index) => AgentDecisionRequest.From(request, new AgentDecisionTexts(texts[index], texts[requests.Count + index]))).ToList();
     }
 
-    private async Task<AgentPage<AgentComment>> ReadCommentsAsync(TaskDetail task, int offset, CancellationToken cancellationToken)
+    private async Task<AgentPage<AgentComment>> ReadCommentsAsync(TaskDetail task, CommentPosition? before, CancellationToken cancellationToken)
     {
-        CommentPage page = await comments.ReadNewestAsync(task.Id, new CommentSlice(offset, AgentPage<AgentComment>.SIZE), cancellationToken);
+        CommentPage page = await comments.ReadNewestAsync(task.Id, new CommentSlice(before, AgentPage<AgentComment>.SIZE), cancellationToken);
         IReadOnlyList<CommentView> views = page.Comments;
         long[] ids = views.Select(view => view.Id).ToArray();
         Dictionary<long, string> bodies = await db.Comments.AsNoTracking().Where(comment => ids.Contains(comment.Id)).ToDictionaryAsync(comment => comment.Id, comment => comment.Body, cancellationToken);
         IReadOnlyList<string> named = await richText.NameAllForAgentAsync(views.Select(view => view.IsDeleted ? string.Empty : bodies[view.Id]).ToList(), task.CanEdit, cancellationToken);
         List<AgentComment> shown = views.Zip(named, (view, body) =>
             new AgentComment(view.Id, AgentComment.NameOf(view.Author), body, view.CreatedAt, view.IsDeleted, (view.Attachments ?? []).Select(AgentAttachment.From).ToList(), AgentLikes.From(view.Likes))).ToList();
-        return AgentPage<AgentComment>.At(shown, new AgentSlice(offset, page.Total));
+        return new AgentPage<AgentComment>(shown, page.Next is { } next ? AgentCommentCursor.Write(next) : null, page.Total);
     }
 }

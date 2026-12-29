@@ -66,7 +66,7 @@ internal sealed class ToolCommand
 
     private static IEnumerable<CommandOption> OptionsOf(ParameterInfo parameter) => IsSpread(parameter)
         ? McpJsonUtilities.DefaultOptions.GetTypeInfo(parameter.ParameterType).Properties
-            .Where(property => property.Set is not null || property.AssociatedParameter is not null)
+            .Where(AgentToolArguments.IsTaken)
             .Select(property => CommandOption.Of(parameter, property))
         : [CommandOption.Of(parameter)];
 

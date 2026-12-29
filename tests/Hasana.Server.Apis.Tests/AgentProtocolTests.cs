@@ -4,9 +4,12 @@ using Hasana.Application.Agents.Tools;
 using Hasana.Application.Comments;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Workload;
 using Hasana.Domain.Agents;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
@@ -94,6 +97,15 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
     [InlineData("decline_intake", """{"taskIds":5,"reason":"No"}""", "taskIds: takes a list, each a whole number.")]
     [InlineData("set_completed", """{"isCompleted":"maybe","taskId":1}""", "isCompleted: takes true or false.")]
     [InlineData("create_task", """{"task":"Water"}""", "task: takes an object with projectId, name")]
+    [InlineData("create_task", """{"task":null}""", "task: required, an object with projectId, name")]
+    [InlineData("create_task", """{"task":{"name":"x"}}""", "task.projectId: required, a whole number.")]
+    [InlineData("move_subtask", """{"move":{"sectionId":1}}""", "move.subtaskId: required, a whole number.")]
+    [InlineData("create_subtasks", """{"subtasks":{"names":["x"]}}""", "subtasks.parentId: required, a whole number.")]
+    [InlineData("get_workload", """{"query":{"weeks":2}}""", "query.scope: required, an object with")]
+    [InlineData("get_task", """{"taskId":5,"commentCursor":"50"}""", "commentCursor: no such argument; the tool takes taskId, commentsCursor, subtasksCursor.")]
+    [InlineData("create_task", """{"task":{"projectId":1,"name":"x","due":"2026-01-01"}}""", "task.due: no such argument; task takes projectId, name, sectionId")]
+    [InlineData("create_task", """{"task":{"projectId":1,"name":"x","links":[{"url":"https://a.example","title":"A"}]}}""", "task.links[0].title: no such argument; task.links[0] takes url, name.")]
+    [InlineData("whoami", """{"id":1,"name":"x"}""", "id: no such argument; the tool takes none. The tool has no argument name.")]
     public async Task A_wrong_argument_is_named_with_what_it_takes_and_logs_no_error(string tool, string arguments, string expected)
     {
         CallToolResult answer = await CallAsync(tool, arguments);
@@ -115,6 +127,48 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
         Assert.True(answer.IsError);
         Assert.Equal("An error occurred invoking 'whoami'.", McpClientCalls.TextOf(answer));
         Assert.True(_log.Has(BROKEN));
+    }
+
+    [Fact]
+    public async Task A_failure_beside_a_null_the_tool_takes_is_no_wrong_argument()
+    {
+        await using ArtTeamCast broken = await ArtTeamCast.StartAsync(postgres, builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ILoggerProvider>(_log).AddScoped<IWorkloadService, BrokenWorkload>()));
+        await using McpClient agent = await broken.Workspace.Server.Agents.OpenMcpAsync((await broken.Workspace.Server.Agents.ConnectAsync(broken.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
+
+        CallToolResult answer = await agent.CallToolAsync("get_workload", McpClientCalls.Args(new { query = new { scope = new { kind = "Team", id = 1 }, fieldName = (string?)null } }), cancellationToken: Ct);
+
+        Assert.Equal("An error occurred invoking 'get_workload'.", McpClientCalls.TextOf(answer));
+        Assert.True(_log.Has(BROKEN));
+    }
+
+    [Fact]
+    public async Task Comments_added_or_removed_between_two_pages_neither_repeat_nor_hide_one()
+    {
+        long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
+        ICommentService comments = _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser);
+        ICommentService others = _cast.Workspace.Server.Api<ICommentService>(_cast.Sami.Browser);
+        List<long> ids = [];
+        for (int number = 1; number <= 60; number++)
+            ids.Add(await (number > 57 ? others : comments).AddCommentAsync(new NewCommentForm { TaskId = task, Body = $"Comment {number}" }, Ct));
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+        {
+            DateTimeOffset together = await db.Comments.Where(comment => comment.Id == ids[0]).Select(comment => comment.CreatedAt).SingleAsync(Ct);
+            await db.Comments.Where(comment => comment.TaskId == task).ExecuteUpdateAsync(set => set.SetProperty(comment => comment.CreatedAt, together), Ct);
+        }
+
+        string? cursor = (await _agent.ReadAsync<AgentTask>("get_task", new { taskId = task })).Comments.NextCursor;
+        await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "One more" }, Ct);
+        AgentPage<AgentComment> afterOneMore = (await _agent.ReadAsync<AgentTask>("get_task", new { taskId = task, commentsCursor = cursor })).Comments;
+        foreach (long id in ids.Skip(57))
+            await others.DeleteCommentAsync(id, Ct);
+        AgentPage<AgentComment> afterThreeLess = (await _agent.ReadAsync<AgentTask>("get_task", new { taskId = task, commentsCursor = cursor })).Comments;
+
+        string[] oldest = [.. Enumerable.Range(1, 10).Reverse().Select(number => $"Comment {number}")];
+        Assert.Equal((61, 58), (afterOneMore.Total, afterThreeLess.Total));
+        Assert.Equal(oldest, afterOneMore.Items.Select(comment => comment.Body));
+        Assert.Equal(oldest, afterThreeLess.Items.Select(comment => comment.Body));
+        Assert.Null(afterOneMore.NextCursor);
     }
 
     [Fact]
@@ -141,18 +195,17 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
         await _agent.CallOkAsync("create_subtasks", new { subtasks = new { parentId = task, sectionId = section, names = Enumerable.Range(71, 50).Select(number => $"Subtask {number}") } });
 
         List<AgentTask> pages = [];
-        for (string? cursor = null; pages.Count == 0 || cursor is not null; cursor = pages[^1].Comments.NextCursor)
-        {
-            pages.Add(await _agent.ReadAsync<AgentTask>("get_task", new { taskId = task, commentsCursor = cursor, subtasksCursor = cursor }));
-            Assert.Equal(pages[^1].Comments.NextCursor, pages[^1].Subtasks.NextCursor);
-        }
+        for (AgentTask? last = null; last is null || last.Comments.NextCursor is not null; last = pages[^1])
+            pages.Add(await _agent.ReadAsync<AgentTask>("get_task", new { taskId = task, commentsCursor = last?.Comments.NextCursor, subtasksCursor = last?.Subtasks.NextCursor }));
 
         Assert.Equal([50, 50, 20], pages.Select(page => page.Comments.Items.Count));
         Assert.All(pages, page => Assert.Equal((count, count), (page.Comments.Total, page.Subtasks.Total)));
         Assert.Equal(Enumerable.Range(1, count).Reverse().Select(number => $"Comment {number}"), pages.SelectMany(page => page.Comments.Items).Select(comment => comment.Body));
         Assert.Equal(Enumerable.Range(1, count).Select(number => $"Subtask {number}"), pages.SelectMany(page => page.Subtasks.Sections).SelectMany(part => part.Tasks).Select(row => row.Name));
         Assert.All(pages, page => Assert.Equal([(null, 70), ("Later", 50)], page.Subtasks.Sections.Select(part => (part.Name, part.Total))));
-        await _agent.AssertRefusedAsync(Refusal.InvalidAgentPage, ("get_task", McpClientCalls.Args(new { taskId = task, commentsCursor = "last" })));
+        Assert.Null(pages[^1].Subtasks.NextCursor);
+        foreach (string wrong in new[] { "last", "50", "1-a", "9223372036854775807-1", "1-2-3" })
+            await _agent.AssertRefusedAsync(Refusal.InvalidAgentPage, ("get_task", McpClientCalls.Args(new { taskId = task, commentsCursor = wrong })));
     }
 
     private async Task<(long, string)> PersonAsync()
@@ -170,5 +223,10 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
     private sealed class BrokenProfile : IAgentProfileService
     {
         public Task<AgentProfile> GetAsync(CancellationToken cancellationToken) => throw new JsonException(BROKEN);
+    }
+
+    private sealed class BrokenWorkload : IWorkloadService
+    {
+        public Task<WorkloadDetail> GetAsync(WorkloadQuery query, CancellationToken cancellationToken) => throw new InvalidOperationException(BROKEN);
     }
 }
