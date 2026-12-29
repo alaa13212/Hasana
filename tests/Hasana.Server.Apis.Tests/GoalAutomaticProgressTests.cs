@@ -133,6 +133,24 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     }
 
     [Fact]
+    public async Task A_reopened_project_tells_its_goal_no_status_until_the_next_update()
+    {
+        long project = await MakeProjectAsync("Reopened", (Reached: 1, Open: 1));
+        await ConnectAsync(_growth, Project(project));
+        await MeasureAsync(_growth, Automatic(GoalMeasureKind.Milestones));
+        await ReportAsync(project, StatusUpdateValue.Complete);
+        Assert.Equal(StatusUpdateValue.Complete, await ReportedAsync());
+
+        await Projects(_lina).SetCompletedAsync(new ProjectCompletionForm { ProjectId = project, IsCompleted = false }, Ct);
+        Assert.Null(await ReportedAsync());
+
+        await ReportAsync(project, StatusUpdateValue.OnTrack);
+        Assert.Equal(StatusUpdateValue.OnTrack, await ReportedAsync());
+
+        async Task<StatusUpdateValue?> ReportedAsync() => Assert.Single((await Connections(_omar).GetConnectionsAsync(_growth, Ct)).Work).Milestones!.Value.LastReported;
+    }
+
+    [Fact]
     public async Task Every_reader_sees_the_same_figure_with_private_items_and_goals_below_counted()
     {
         long open = await MakeSubgoalAsync("Open", (Percentage(), 0));

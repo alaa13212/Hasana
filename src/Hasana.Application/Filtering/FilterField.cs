@@ -126,7 +126,7 @@ public enum FilterField
     /// <summary>Whether a project is completed; asked not to be, whether it is open.</summary>
     ProjectCompleted,
 
-    /// <summary>The value of a project's latest Status update; empty while it has none.</summary>
+    /// <summary>A project's status, from its latest Status update; empty while it has none.</summary>
     ProjectStatus,
 
     /// <summary>A project's Project owner.</summary>

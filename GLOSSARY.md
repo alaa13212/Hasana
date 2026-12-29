@@ -250,7 +250,7 @@ _Avoid_: Goal log, goal history
 A person added to a Private goal so that they may read it; a goal member may not change it, and reads nothing connected to it by that alone.
 
 **Project headline**:
-The one line that sums up a project in a portfolio's row and heads its Overview: a Delivery project's task progress, latest Status update and Target finish, or a Backlog's Backlog health.
+The one line that sums up a project in a portfolio's row and heads its Overview: a Delivery project's task progress, status and Target finish, or a Backlog's Backlog health.
 _Avoid_: Project summary, project card
 
 **Project owner**:

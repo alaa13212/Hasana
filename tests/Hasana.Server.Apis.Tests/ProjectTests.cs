@@ -48,7 +48,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         IReadOnlyList<ProjectSummary> listed = await mona.Projects.GetProjectsAsync(Ct);
 
         ProjectSummary seen = listed.Single(project => project.Id == shop);
-        Assert.Equal((new ProjectTally(2, 1, null), omar.Id, false), (seen.Tally, seen.Owner?.Id, seen.IsYours));
+        Assert.Equal((new ProjectTally(2, 1), omar.Id, false), (seen.Tally, seen.Owner?.Id, seen.IsYours));
         Assert.True(listed.Single(project => project.Id == release).IsYours);
         await mona.Pins.PinAsync(NewPinForm.OfProject(shop), Ct);
         Assert.True((await mona.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == shop).IsYours);

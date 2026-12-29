@@ -25,7 +25,7 @@
         <span class="sr-only"><WrittenDates Range="Bar.Dates"/></span>
         @if (Bar.Project is { } project)
         {
-            <span class="sr-only">@(project.Headline.Status is { } status ? Localizer.Name(status) : Localizer["NoStatusYet"])</span>
+            <span class="sr-only">@(project.Headline.Status is { } status ? Localizer.Name(status) : Localizer.NoProjectStatus(project.Headline.HasNoStatusSinceReopening))</span>
             @if (project.Facts.Owner is { } owner)
             {
                 <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true" IsNamed="true"/>

@@ -39,14 +39,14 @@ internal sealed class GoalTrees(HasanaDbContext db) : IGoalTrees
     {
         IQueryable<TaskItem> milestones = db.Tasks.WhereStandingMilestone();
         IQueryable<TaskItem> reached = milestones.WhereReached();
-        IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.NewestFirst();
+        IQueryable<StatusUpdate> givingStatus = db.StatusUpdates.GivingStatus();
         IQueryable<long?> connectedIds = db.GoalConnections.Where(connection => goalIds.Contains(connection.GoalId) && connection.Goal.Measure.Kind == GoalMeasureKind.Milestones)
             .Select(connection => connection.ProjectId);
         return await db.Projects.AsNoTracking().Where(project => project.Kind == ProjectKind.Delivery && connectedIds.Contains(project.Id)).Select(project => new
         {
             project.Id,
             Standing = new ProjectMilestoneStanding(milestones.Count(task => task.ProjectId == project.Id), reached.Count(task => task.ProjectId == project.Id),
-                newestFirst.Where(update => update.ProjectId == project.Id).Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault()),
+                givingStatus.Where(update => update.ProjectId == project.Id).Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault()),
         }).ToDictionaryAsync(project => project.Id, project => project.Standing, cancellationToken);
     }
 

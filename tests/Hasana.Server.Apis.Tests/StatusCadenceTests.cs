@@ -3,6 +3,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
@@ -64,6 +65,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await CheckOnAsync(FIRST_DUE.AddDays(1));
         await CheckOnAsync(FIRST_DUE.AddDays(15));
 
+        Assert.True(await IsLateWhereverItsStatusShowsAsync());
         Assert.True((await Updates(_cast.Omar).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
         Assert.Equal([new TodayStatusUpdate(_cast.ProjectId, "Spring release", new DateOnly(2027, 1, 14), IsLate: true)], (await TodayAsync(_cast.Mona)).StatusUpdates);
         foreach (TestWorkspace.Member leader in new[] { _cast.Sami, _cast.Dina })
@@ -93,6 +95,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         Assert.True((await Updates(_cast.Mona).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
         await PostAsync(StatusUpdateValue.OnTrack);
 
+        Assert.False(await IsLateWhereverItsStatusShowsAsync());
         Assert.False((await Updates(_cast.Mona).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
         Assert.Empty((await TodayAsync(_cast.Mona)).StatusUpdates);
     }
@@ -393,6 +396,20 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     /// <summary>Asserts the project owes nothing: no late mark, Today strip item, reminder or late notice.</summary>
+    /// <summary>Whether the project is Status late in the project lists, a search and its Overview, which all have to agree.</summary>
+    private async Task<bool> IsLateWhereverItsStatusShowsAsync()
+    {
+        IProjectService projects = Projects(_cast.Omar);
+        SearchResults found = await _cast.Workspace.Server.Api<ISearchService>(BrowserOf(_cast.Omar)).SearchAsync(new SearchForm { Text = "find:projects Spring release" }, Ct);
+        ProjectOverview overview = await _cast.Workspace.Server.Api<IProjectOverviewService>(BrowserOf(_cast.Omar)).GetOverviewAsync(_cast.ProjectId, Ct);
+        bool[] marks =
+        [
+            .. new[] { await projects.GetProjectsAsync(Ct), await projects.GetActiveProjectsAsync(Ct), found.Projects.Items }.Select(listed => listed.Single(project => project.Id == _cast.ProjectId).IsStatusLate),
+            overview.Headline!.IsStatusLate,
+        ];
+        return Assert.Single(marks.Distinct());
+    }
+
     private async Task AssertOwesNothingAsync()
     {
         Assert.False((await Updates(_cast.Omar).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);

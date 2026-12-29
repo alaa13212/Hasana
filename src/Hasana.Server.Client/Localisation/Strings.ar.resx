@@ -6535,7 +6535,7 @@
     <value>مالك المشروع</value>
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
-    <value>لا يوجد بعد</value>
+    <value>بلا حالة</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>لا توجد مشاريع تطابق عامل التصفية.</value>
@@ -6772,7 +6772,7 @@
     <value>منتهٍ</value>
   </data>
   <data name="PortfolioStandingUnsaid" xml:space="preserve">
-    <value>لا حالة بعد</value>
+    <value>بلا حالة</value>
   </data>
   <data name="PortfolioStandingLate" xml:space="preserve">
     <value>متأخر</value>
@@ -7313,6 +7313,27 @@
   </data>
   <data name="NoStatusYet" xml:space="preserve">
     <value>لا حالة بعد</value>
+  </data>
+  <data name="NoStatusSinceReopening" xml:space="preserve">
+    <value>لا حالة منذ إعادة الفتح</value>
+  </data>
+  <data name="CompletingLeavesOpenZero" xml:space="preserve">
+    <value>ليس في المشروع مهام مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenOne" xml:space="preserve">
+    <value>تبقى مهمة واحدة مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenTwo" xml:space="preserve">
+    <value>تبقى مهمتان مفتوحتين.</value>
+  </data>
+  <data name="CompletingLeavesOpenFew" xml:space="preserve">
+    <value>تبقى {0} مهام مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة.</value>
   </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>النتيجة</value>

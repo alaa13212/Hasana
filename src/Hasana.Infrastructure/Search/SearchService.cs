@@ -12,6 +12,7 @@ using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -24,13 +25,14 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reports;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, ITaskAccess access, IReportNumberReader reportNumbers, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, ITaskAccess access, IReportNumberReader reportNumbers, IStatusOwings owings, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     /// <summary>How many of the tasks behind a number of a Report are looked up at once.</summary>
     private const int REPORTED_PER_BATCH = 500;
@@ -203,11 +205,11 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     private async Task<SearchGroup<ProjectSummary>> FindProjectsAsync(SearchRequest request, Expression<Func<Project, bool>>? passing, CancellationToken cancellationToken)
     {
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(request.Scope, cancellationToken);
-        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IQueryable<Project> readable = db.Projects.Include(project => project.Team).Where(request.Scope.Projects).Where(passing ?? (_ => true));
         SearchGroup<Project> found = await FindAsync(new SearchSource<Project, Project>(SearchKind.Project, readable, project => project), request, cancellationToken);
-        Dictionary<long, StatusUpdateValue> statuses = await db.LatestStatusesAsync(found.Items.Select(project => project.Id).ToList(), cancellationToken);
-        return new SearchGroup<ProjectSummary>(found.Items.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today, statuses.StatusOf(project.Id)))).ToList(), found.Total);
+        IReadOnlyDictionary<long, ProjectStatusReadout> statuses = await owings.ReadStatusesAsync(found.Items.Select(project => project.Id).ToList(), calendar, cancellationToken);
+        return new SearchGroup<ProjectSummary>(found.Items.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), calendar.Today, statuses.GetValueOrDefault(project.Id)))).ToList(), found.Total);
     }
 
     /// <summary>

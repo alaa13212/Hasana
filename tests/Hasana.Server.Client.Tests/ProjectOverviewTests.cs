@@ -59,12 +59,13 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
-            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsStatusLate = true }, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
 
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Contains(progress, page.Find("#overview-headline .headline-progress").TextContent, StringComparison.Ordinal);
         Assert.Equal(status, page.Find("#overview-headline .status-badge").TextContent);
+        Assert.Equal(code == "en" ? "Status late" : "تحديث الحالة متأخر", page.Find("#overview-headline .status-late").TextContent);
         page.Find(".page-head #project-dates-toggle").Click();
         Assert.Single(page.FindAll("#project-dates"));
         Assert.NotNull(page.Find(".page-head #project-dates #project-target-finish"));

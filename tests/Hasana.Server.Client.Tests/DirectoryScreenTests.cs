@@ -104,6 +104,45 @@ public sealed class DirectoryScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Equal("No status yet", page.Find(status).TextContent.Trim()));
     }
 
+    [Fact]
+    public void Picking_Complete_in_the_list_opens_the_composer_with_it_chosen_and_posts_nothing()
+    {
+        UseLanguage("en");
+        ProjectSummary project = DefaultServerAnswers.PROJECTS[1] with { CanEdit = true };
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [project]);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        page.Find($"#project-status-{project.Id}").Click();
+        page.Find($"#project-status-{project.Id}-option-{(int)StatusUpdateValue.Complete}").Click();
+
+        Assert.EndsWith(ProjectLink.NewStatusUpdatePathOf(project.Id, StatusUpdateValue.Complete), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Empty(Server.Sent<IStatusUpdateService, NewStatusUpdateForm>(service => service.PostAsync(default!, default)));
+        Assert.Equal("No status yet", page.Find($"#project-status-{project.Id}").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "At risk", "No status yet", "No status since reopening", "Status late")]
+    [InlineData("ar", "معرّض للخطر", "لا حالة بعد", "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
+    public void A_late_Status_update_is_marked_beside_the_status_or_the_lack_of_one(string code, string atRisk, string none, string reopened, string late)
+    {
+        UseLanguage(code);
+        ProjectSummary project = DefaultServerAnswers.PROJECTS[1] with { CanEdit = true, IsStatusLate = true };
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
+            [project with { Id = 11, Status = StatusUpdateValue.AtRisk }, project with { Id = 12 }, project with { Id = 13, HasNoStatusSinceReopening = true }, project with { Id = 14, IsStatusLate = false }]);
+        Server.Hold<IStatusUpdateService, long>(service => service.PostAsync(default!, default));
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal([atRisk, none, reopened, none], new[] { 11, 12, 13, 14 }.Select(id => page.Find($"#project-status-{id} :is(.status-badge, .text-muted)").TextContent));
+        Assert.Equal([late, late, late], page.FindAll("#projects .status-late").Select(mark => mark.TextContent));
+        Assert.Contains($"{reopened} · {late}", page.Find("#project-status-13").GetAttribute("aria-label"), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+
+        page.Find("#project-status-11").Click();
+        page.Find("#project-status-11-option-0").Click();
+        Assert.Equal(2, page.FindAll("#projects .status-late").Count);
+    }
+
     private static IReadOnlyList<string> Headings<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent =>
         page.FindAll("section h2").Select(heading => heading.TextContent.Trim().Trim('\u2068', '\u2069')).ToList();
 

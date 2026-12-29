@@ -2,13 +2,14 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Projects;
 
-/// <summary>What the Status cadence of a Delivery project needs of it: its own columns and its latest Status update.</summary>
+/// <summary>What a project's status and Status cadence are read from: its own columns and its latest Status update.</summary>
 internal sealed class StatusRow
 {
     public long Id { get; init; }
 
     public string Name { get; init; } = string.Empty;
 
+    /// <summary>The Status cadence the project owes updates by; off for one that is a Backlog, completed or archived.</summary>
     public StatusCadence Cadence { get; init; }
 
     public DateTimeOffset CadenceSetAt { get; init; }
@@ -27,6 +28,9 @@ internal sealed class StatusRow
 
     /// <summary>The status the latest Status update gave; null for none.</summary>
     public StatusUpdateValue? LatestValue { get; init; }
+
+    /// <summary>Whether the latest Status update gives the project a status; false for none.</summary>
+    public bool IsGivenStatus { get; init; }
 
     /// <summary>Whether the latest Status update came from Asana; false for none.</summary>
     public bool IsLatestImported { get; init; }

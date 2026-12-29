@@ -10,6 +10,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Organisations;
@@ -31,7 +32,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -42,8 +43,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
         HashSet<long> yours = await CallersProjectIdsAsync(cancellationToken);
         IReadOnlySet<long> worked = await access.WorkedAmongAsync(readable.Select(project => project.TeamId).Distinct(), cancellationToken);
-        DateOnly today = await TodayAsync(cancellationToken);
-        return readable.Select(project => ProjectSummary.From(project, new ProjectDirectoryEntry(pinned.Contains(project.Id), yours.Contains(project.Id), tallies[project.Id], today) { CanEdit = worked.Contains(project.TeamId) })).ToList();
+        WorkingCalendar days = await calendar.ReadCalendarAsync(clock, cancellationToken);
+        IReadOnlyDictionary<long, ProjectStatusReadout> statuses = await owings.ReadStatusesAsync(tallies.Keys.ToList(), days, cancellationToken);
+        return readable.Select(project => ProjectSummary.From(project, new ProjectDirectoryEntry(pinned.Contains(project.Id), yours.Contains(project.Id), tallies[project.Id], days.Today, statuses.GetValueOrDefault(project.Id)) { CanEdit = worked.Contains(project.TeamId) })).ToList();
     }
 
     public Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects.Where(Project.IsActive), cancellationToken);
@@ -437,9 +439,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Project> readable = await projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects).OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
-        DateOnly today = await TodayAsync(cancellationToken);
-        Dictionary<long, StatusUpdateValue> statuses = await db.LatestStatusesAsync(readable.Select(project => project.Id).ToList(), cancellationToken);
-        return readable.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), today, statuses.StatusOf(project.Id)))).ToList();
+        WorkingCalendar days = await calendar.ReadCalendarAsync(clock, cancellationToken);
+        IReadOnlyDictionary<long, ProjectStatusReadout> statuses = await owings.ReadStatusesAsync(readable.Select(project => project.Id).ToList(), days, cancellationToken);
+        return readable.Select(project => ProjectSummary.From(project, new ProjectListing(pinned.Contains(project.Id), days.Today, statuses.GetValueOrDefault(project.Id)))).ToList();
     }
 
     private async Task<bool> IsLatestUpdateCompleteAsync(long projectId, CancellationToken cancellationToken) =>

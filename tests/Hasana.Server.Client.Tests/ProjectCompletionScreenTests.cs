@@ -87,6 +87,50 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
     }
 
     [Theory]
+    [InlineData("en", 3, "3 open tasks stay open.")]
+    [InlineData("en", 1, "1 open task stays open.")]
+    [InlineData("en", 0, "The project has no open tasks.")]
+    [InlineData("ar", 3, "تبقى 3 مهام مفتوحة.")]
+    [InlineData("ar", 0, "ليس في المشروع مهام مفتوحة.")]
+    public void The_composer_tells_how_many_open_tasks_stay_open_while_Complete_is_chosen(string code, int open, string told)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), DefaultServerAnswers.NO_STATUS_UPDATES);
+        Server.Answer<IStatusUpdateService, ProgressSnapshot>(service => service.GetProgressAsync(0, default), new ProgressSnapshot(open + 2, 2, 0, 0, 0));
+
+        IRenderedComponent<StatusUpdateComposerPage> page = WaitUntilEditable(Render<StatusUpdateComposerPage>(parameters => parameters.Add(composer => composer.ProjectId, DefaultServerAnswers.LAUNCH)));
+        Assert.Empty(page.FindAll("#status-update-open-tasks"));
+
+        page.Find("#status-update-value-Complete").Change(true);
+        Assert.Equal(told, page.Find("#status-update-open-tasks").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#status-update-value-OnTrack").Change(true);
+        Assert.Empty(page.FindAll("#status-update-open-tasks"));
+    }
+
+    [Theory]
+    [InlineData("en", "No status since reopening")]
+    [InlineData("ar", "لا حالة منذ إعادة الفتح")]
+    public void Reopening_from_the_menu_takes_Complete_off_the_Overview_at_once(string code, string none)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { IsCompleted = true });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, Status = StatusUpdateValue.Complete } });
+        Server.Hold<IProjectService>(service => service.SetCompletedAsync(default!, default));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.NotNull(page.Find("#overview-status .headline-completed"));
+
+        page.Find("#project-actions-button").Click();
+        page.Find("#project-reopen").Click();
+
+        Assert.Equal(none, page.Find("#overview-status").TextContent.Trim());
+        Assert.Empty(page.FindAll("#project-completed"));
+    }
+
+    [Theory]
     [InlineData("en", "Active", "Archived", "No archived projects.")]
     [InlineData("ar", "النشطة", "المؤرشفة", "لا توجد مشاريع مؤرشفة.")]
     public void The_project_list_leaves_archived_projects_to_its_Archived_view(string code, string active, string archived, string none)

@@ -37,6 +37,12 @@ public sealed record AgentProject(long Id, string Name, string TeamName, ItemVis
     /// <summary>How often a Delivery project owes a Status update, which agents only read; null for a Backlog.</summary>
     public StatusCadence? StatusCadence { get; init; }
 
+    /// <summary>How a Delivery project is going; null before its first Status update, while <see cref="HasNoStatusSinceReopening" /> and for a Backlog.</summary>
+    public StatusUpdateValue? Status { get; init; }
+
+    /// <summary>Whether the project is open though its latest Status update is a Complete one, which leaves it without a status until the next.</summary>
+    public bool HasNoStatusSinceReopening { get; init; }
+
     /// <summary>Whether a Status update is past its due day.</summary>
     public bool IsStatusLate { get; init; }
 

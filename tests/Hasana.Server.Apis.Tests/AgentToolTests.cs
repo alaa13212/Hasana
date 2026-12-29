@@ -240,6 +240,21 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_reads_a_reopened_project_as_one_without_a_status_beside_the_Complete_update_it_posted()
+    {
+        await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject completed = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        await _mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = _project, IsCompleted = false }, Ct);
+        AgentProject reopened = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal((StatusUpdateValue.Complete, false), (completed.Status, completed.HasNoStatusSinceReopening));
+        Assert.Equal((null, true), (reopened.Status, reopened.HasNoStatusSinceReopening));
+        Assert.Equal(StatusUpdateValue.Complete, reopened.LatestStatusUpdate!.Summary.Value);
+    }
+
+    [Fact]
     public async Task An_agent_reads_and_names_the_Project_owner_and_leaves_the_text_as_it_was()
     {
         await using McpClient agent = await OpenAsync(_mona);

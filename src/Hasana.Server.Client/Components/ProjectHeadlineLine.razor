@@ -42,6 +42,14 @@
         {
             <StatusUpdateValueBadge Value="status"/>
         }
+        else if (Headline.HasNoStatusSinceReopening)
+        {
+            <span class="text-muted">@Localizer.NoProjectStatus(isSinceReopening: true)</span>
+        }
+        @if (Headline.IsStatusLate)
+        {
+            <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
+        }
         @if (Headline.IsCompleted)
         {
             <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>

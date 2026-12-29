@@ -57,12 +57,12 @@ public sealed class WidgetProjectsTests(PostgresContainer postgres) : IAsyncLife
 
         WidgetProjectRow row = Assert.Single((await ReadAsync(_cast.Mona)).Rows);
 
-        Assert.Equal((_cast.ProjectId, "Art", StatusUpdateValue.OnTrack, "Week 1", false), (row.ProjectId, row.TeamName, row.Headline.Status, row.LatestUpdate!.Title, row.IsStatusLate));
+        Assert.Equal((_cast.ProjectId, "Art", StatusUpdateValue.OnTrack, "Week 1", false), (row.ProjectId, row.TeamName, row.Headline.Status, row.LatestUpdate!.Title, row.Headline.IsStatusLate));
         Assert.Equal((2, 1, "Launch", _cast.Mona.Id), (row.Headline.TaskCount, row.Headline.CompletedTaskCount, row.Facts.Milestones!.Next!.Name, row.Facts.Owner!.Id));
 
         _cast.MoveTo(MONDAY.AddDays(14));
 
-        Assert.True(Assert.Single((await ReadAsync(_cast.Mona)).Rows).IsStatusLate);
+        Assert.True(Assert.Single((await ReadAsync(_cast.Mona)).Rows).Headline.IsStatusLate);
     }
 
     [Fact]

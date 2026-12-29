@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
@@ -9,6 +10,9 @@ namespace Hasana.Infrastructure.Projects;
 internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
 {
     private const int PAGE_SIZE = 500;
+
+    public async Task<IReadOnlyDictionary<long, ProjectStatusReadout>> ReadStatusesAsync(IReadOnlyCollection<long> projectIds, WorkingCalendar calendar, CancellationToken cancellationToken) =>
+        await RowsOf(db.Projects.Where(project => projectIds.Contains(project.Id))).ToDictionaryAsync(row => row.Id, row => StatusOf(row, calendar), cancellationToken);
 
     public async Task<IReadOnlyList<ProjectOwing>> ReadAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken) =>
         OwingOf(await RowsOf(WithCadence(projects)).ToListAsync(cancellationToken), calendar);
@@ -41,6 +45,9 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
         return owing;
     }
 
+    private static ProjectStatusReadout StatusOf(StatusRow row, WorkingCalendar calendar) =>
+        new(row.IsGivenStatus ? row.LatestValue : null, row.LatestValue is not null && !row.IsGivenStatus, ScheduleOf(row, calendar).OwingAfter(LatestOf(row)) is { IsLate: true });
+
     private static StatusSchedule ScheduleOf(StatusRow row, WorkingCalendar calendar) =>
         new(row.Cadence, row.CadenceSetAt, calendar) { LateCarriedFor = row.LateCarriedFor, IsReopened = row.IsReopened };
 
@@ -50,6 +57,8 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
     private IQueryable<StatusRow> RowsOf(IQueryable<Project> projects)
     {
         IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.NewestFirst();
+        IQueryable<StatusUpdate> givingStatus = db.StatusUpdates.Where(StatusUpdate.GIVES_STATUS);
+        IQueryable<Project> owing = WithCadence(db.Projects);
         return from project in projects
                let latestId = newestFirst.Where(update => update.ProjectId == project.Id)
                    .Select(update => (long?)update.Id)
@@ -60,13 +69,14 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
                {
                    Id = project.Id,
                    Name = project.Name,
-                   Cadence = project.StatusCadence,
+                   Cadence = owing.Any(other => other.Id == project.Id) ? project.StatusCadence : StatusCadence.Off,
                    CadenceSetAt = project.StatusCadenceSetAt,
                    LateCarriedFor = project.StatusLateCarriedFor,
                    RemindedFor = project.StatusRemindedFor,
                    LateToldFor = project.StatusLateToldFor,
                    LatestPostedAt = latest == null ? null : latest.PostedAt,
                    LatestValue = latest == null ? null : latest.Value,
+                   IsGivenStatus = latest != null && givingStatus.Any(update => update.Id == latest.Id),
                    IsLatestImported = latest != null && latest.IsImported,
                    IsReopened = project.IsReopened,
                };

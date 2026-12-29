@@ -26,7 +26,7 @@
         <span class="item-cell">
             @if (project.Kind == ProjectKind.Delivery)
             {
-                <ProjectStatusField Id="@($"project-status-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Status="project.Status" IsCompleted="project.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
+                <ProjectStatusField Id="@($"project-status-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Status="project.Status" HasNoStatusSinceReopening="project.HasNoStatusSinceReopening" IsStatusLate="project.IsStatusLate" IsCompleted="project.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
             }
         </span>
         <span class="item-cell">

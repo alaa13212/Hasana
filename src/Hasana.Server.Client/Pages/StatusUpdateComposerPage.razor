@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Drafts
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStatusUpdateService StatusUpdates
 @inject IProjectService ProjectService
 @inject NavigationManager Navigation
@@ -22,7 +23,15 @@ else if (_project is not { } project)
 else
 {
     <StatusUpdateComposer TValue="StatusUpdateValue" Form="Form" Values="VALUES" IsEditing="IsEditing" Place="@(IsEditing ? null : DraftPlace.OfStatusUpdate(ProjectId))" Crumbs="Crumbs(project)" BackHref="@ProjectLink.OverviewPathOf(ProjectId)" Refusal="Refusal" NotAllowed="NotAllowed"
-                          MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync"/>
+                          MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync">
+        <AfterValue>
+            @if (!IsEditing && Form.Value == StatusUpdateValue.Complete && _progress is { } counted)
+            {
+                int openCount = counted.TaskCount - counted.CompletedTaskCount;
+                <p id="status-update-open-tasks" class="field-hint" role="status">@Localizer["CompletingLeavesOpen".PluralKey(openCount), openCount]</p>
+            }
+        </AfterValue>
+    </StatusUpdateComposer>
 }
 
 @code {

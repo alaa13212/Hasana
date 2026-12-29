@@ -17,7 +17,7 @@
 <td class="portfolio-fact" data-fact="status">
     <span class="portfolio-label">@Localizer["Status"]</span>
     <div class="portfolio-cell">
-        <ProjectStatusField Id="@($"{IdPrefix}-status-{Row.ProjectId}")" ProjectId="Row.ProjectId" ProjectName="@Row.Name" Status="Row.Headline.Status" IsCompleted="Row.Headline.IsCompleted" CanEdit="Row.CanEdit" OnEdit="OnEdit"/>
+        <ProjectStatusField Id="@($"{IdPrefix}-status-{Row.ProjectId}")" ProjectId="Row.ProjectId" ProjectName="@Row.Name" Status="Row.Headline.Status" HasNoStatusSinceReopening="Row.Headline.HasNoStatusSinceReopening" IsStatusLate="Row.Headline.IsStatusLate" IsCompleted="Row.Headline.IsCompleted" CanEdit="Row.CanEdit" OnEdit="OnEdit"/>
     </div>
 </td>
 <td class="portfolio-fact" data-fact="progress">

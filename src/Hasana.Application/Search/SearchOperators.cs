@@ -30,7 +30,7 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for late projects.</summary>
     public const string LATE = "late";
 
-    /// <summary>The value of <see cref="SearchOperator.Status" /> for projects with no Status update yet.</summary>
+    /// <summary>The value of <see cref="SearchOperator.Status" /> for projects without a status.</summary>
     public const string NONE = "none";
 
     private const char SEPARATOR = ':';

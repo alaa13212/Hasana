@@ -1,17 +1,28 @@
 @using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Project.IsCompleted)
-{
-    <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
-}
-else if (Project.Status is { } status)
-{
-    <StatusUpdateValueBadge Value="status"/>
-}
+<span class="project-standing">
+    @if (Project.IsCompleted)
+    {
+        <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
+    }
+    else if (Project.Status is { } status)
+    {
+        <StatusUpdateValueBadge Value="status"/>
+    }
+    else if (Project.HasNoStatusSinceReopening)
+    {
+        <span class="text-muted">@Localizer.NoProjectStatus(isSinceReopening: true)</span>
+    }
+    @if (Project.IsStatusLate)
+    {
+        <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
+    }
+</span>
 
 @code {
-    /// <summary>The project shown as completed, else as its latest Status update says it is going; nothing shows before the first.</summary>
+    /// <summary>The project shown as completed, else by its status, with a mark when a Status update is late; no status shows before the first.</summary>
     [Parameter, EditorRequired]
     public ProjectSummary Project { get; set; } = null!;
 }
