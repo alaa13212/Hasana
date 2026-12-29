@@ -396,7 +396,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
             server.Api<IInviteService>(new CookieContainer()).AcceptAsync(InviteTests.Accept(sent.Token), Ct));
 
-        Assert.Equal(Refusal.PersonDeactivated, refusal.Reason);
+        Assert.Equal(Refusal.InvalidInviteLink, refusal.Reason);
     }
 
     /// <summary>Fails unless the session in <paramref name="browser" /> ends at its next re-check with nothing sent to the provider.</summary>

@@ -3,6 +3,7 @@
 @using Hasana.Application.Invites
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject IInviteService InviteService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -17,6 +18,7 @@
     else if (_refusal is not null)
     {
         <RefusalAlert Refusal="_refusal"/>
+        <p><a id="already-joined" class="link" href="@(state.Person is null ? SignInPage.ROUTE : Home.ROUTE)">@Localizer[state.Person is null ? "AlreadyJoinedSignIn" : "AlreadyJoinedHome"]</a></p>
     }
     else if (_details is null)
     {
@@ -32,6 +34,10 @@
             <dt>@Localizer["Email"]</dt>
             <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
         </dl>
+        @if (state.Person is { } other && !_details.IsForCaller)
+        {
+            <p id="signed-in-as" class="notice-block"><span>@Localizer.WithUserText("InviteSignedInAs", other.Name)</span></p>
+        }
         <p>@Localizer[state.IsPasswordForAdminsOnly ? "AcceptInviteIntroProvider" : "AcceptInviteIntro"]</p>
 
         <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer[state.IsPasswordForAdminsOnly ? "SavePassword" : "AcceptInvite"]" OnAccepted="GoOn">

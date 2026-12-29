@@ -148,6 +148,18 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>
+    ///     As <see cref="HoldPeopleForAsync" /> with one person, also waiting for the changes under way that refer to that person and keeping new ones from doing so.
+    /// </summary>
+    public static Task HoldPersonAloneForAsync(this DbContext db, long callerId, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE id = {personId} AND id <= {callerId} FOR UPDATE;
+             SELECT 1 FROM people WHERE id = {callerId} FOR SHARE;
+             SELECT 1 FROM people WHERE id = {personId} AND id > {callerId} FOR UPDATE
+             """,
+            cancellationToken);
+
     /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
     public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);

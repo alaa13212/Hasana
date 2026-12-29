@@ -270,7 +270,7 @@ public enum Refusal
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
 
-    /// <summary>A workspace admin deactivated this person, so they cannot sign in, be invited, give a verdict, decide, or ask for or be given access.</summary>
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict, decide, or ask for or be given access.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
@@ -1725,4 +1725,7 @@ public enum Refusal
 
     /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
     InboxItemWaitsForAnswer,
+
+    /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
+    InvitedPersonDeactivated,
 }

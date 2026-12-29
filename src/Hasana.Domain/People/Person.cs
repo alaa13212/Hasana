@@ -67,7 +67,7 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
 
-    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset and by adding or removing an authenticator code.</summary>
+    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset, by adding or removing an authenticator code and by reactivating the person.</summary>
     public int SessionVersion { get; set; }
 
     /// <summary>How many pull requests the person had GitHub read since <see cref="PullRequestReadsSince" />, to link them or submit them again.</summary>
@@ -84,6 +84,9 @@ public sealed class Person : INamed, ISearchable
     public bool IsDeactivated => DeactivatedAt is not null;
 
     public bool HasPasswordAccount => PasswordHash is not null;
+
+    /// <summary>Whether the person has a password account or an account at the sign-in provider.</summary>
+    public bool HasJoined => HasPasswordAccount || ProviderSubject is not null;
 
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 

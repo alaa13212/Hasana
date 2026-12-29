@@ -72,7 +72,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
     public void With_email_the_admin_is_told_it_was_emailed_and_can_still_copy_the_link()
     {
         UseLanguage("en");
-        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, DefaultServerAnswers.TOKEN, true));
+        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Haddad", DefaultServerAnswers.TOKEN, true));
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
         page.Find("#invite-name").Change("Omar Haddad");
@@ -106,7 +106,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#sent-invite"));
         AssertFitsAPhone(page);
 
-        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, DefaultServerAnswers.TOKEN, false));
+        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Sara Al-Qahtani", DefaultServerAnswers.TOKEN, false));
         page.Find("#confirm-invite-send").Click();
 
         InviteForm confirmed = SentForms()[^1];
@@ -183,7 +183,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
 
         Assert.Equal("true", page.Find("#invite-7 button").GetAttribute("aria-busy"));
         Assert.Equal([7L], Server.Sent<IInviteService, long>(service => service.ResendAsync(0, default)));
-        sending.SetResult(new SentInvite(7, DefaultServerAnswers.TOKEN, false));
+        sending.SetResult(new SentInvite(7, "Sara", DefaultServerAnswers.TOKEN, false));
         page.WaitForAssertion(() => Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent));
         Assert.NotEqual("true", page.Find("#invite-7 button").GetAttribute("aria-busy"));
     }
@@ -201,7 +201,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Assert.Single(page.FindAll("[role=alert]"));
 
         Server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default),
-            inviteId => new SentInvite(inviteId, DefaultServerAnswers.TOKEN, false));
+            inviteId => new SentInvite(inviteId, "Sara", DefaultServerAnswers.TOKEN, false));
         page.Find("#invite-7 button").Click();
         Assert.Empty(page.FindAll("[role=alert]"));
         Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
@@ -234,8 +234,8 @@ public sealed class InvitesPageTests : LocalisedContextBase
 
         Assert.StartsWith(intro, page.Find(".settings-intro").TextContent);
         Assert.Contains("Sara", page.Find("#invite-7").TextContent);
-        Assert.Empty(page.FindAll("#invite-7 button"));
-        Assert.Empty(page.FindAll("form"));
+        Assert.Equal("cancel-invite-7", Assert.Single(page.FindAll("#invite-7 button")).Id);
+        Assert.Empty(page.FindAll("#invite-email"));
         AssertFitsAPhone(page);
     }
 
@@ -249,6 +249,79 @@ public sealed class InvitesPageTests : LocalisedContextBase
             new SignInState(true, DefaultServerAnswers.ADMIN, false, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
 
         Assert.EndsWith(end, Render<InvitesPage>().Find(".settings-intro").TextContent);
+    }
+
+    [Fact]
+    public void The_message_names_the_person_as_hasana_has_them()
+    {
+        UseLanguage("en");
+        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Stored", DefaultServerAnswers.TOKEN, false));
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-name").Change("Omar Typed");
+        page.Find("#invite-email").Change("omar@alnoor.example");
+        page.Find("form").Submit();
+
+        Assert.Equal("Omar Stored", page.Find("#sent-invite bdi").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Cancel invite", "Cancel the invite to \u2068Sara\u2069?", "Keep invite")]
+    [InlineData("ar", "إلغاء الدعوة", "إلغاء دعوة \u2068Sara\u2069؟", "إبقاء الدعوة")]
+    public void Cancelling_an_invite_asks_first_and_takes_its_link_and_row_away(string code, string cancel, string title, string keep)
+    {
+        UseLanguage(code);
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+        page.Find("#invite-7 button").Click();
+        Assert.Single(page.FindAll("#sent-invite"));
+
+        Assert.Equal(cancel, page.Find("#cancel-invite-7").TextContent.Trim());
+        page.Find("#cancel-invite-7").Click();
+
+        Assert.Equal(["cancel-invite"], _elements.OpenedDialogs);
+        Assert.Equal(title, page.Find("#cancel-invite-title").TextContent);
+        Assert.Contains(keep, page.Find("#cancel-invite .dialog-actions").TextContent);
+        Assert.Empty(Server.Sent<IInviteService, long>(service => service.CancelAsync(0, default)));
+
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), []);
+        page.Find("#cancel-invite-confirm").Click();
+
+        Assert.Equal([7L], Server.Sent<IInviteService, long>(service => service.CancelAsync(0, default)));
+        Assert.Empty(page.FindAll("#invite-7"));
+        Assert.Empty(page.FindAll("#sent-invite"));
+    }
+
+    [Theory]
+    [InlineData("en", "This invite is no longer waiting.")]
+    [InlineData("ar", "لم تعد هذه الدعوة منتظرة")]
+    public void Cancelling_an_invite_that_was_accepted_meanwhile_says_so(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
+        Server.Refuse<IInviteService>(service => service.CancelAsync(0, default), Refusal.UnknownInvite);
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#cancel-invite-7").Click();
+        page.Find("#cancel-invite-confirm").Click();
+
+        Assert.StartsWith(words, page.Find("[role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Reactivate them on the People page")]
+    [InlineData("ar", "أعد تفعيله من صفحة الأشخاص")]
+    public void Inviting_someone_deactivated_says_to_reactivate_them(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Refuse<IInviteService>(service => service.InviteAsync(default!, default), Refusal.InvitedPersonDeactivated);
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-name").Change("Omar Haddad");
+        page.Find("#invite-email").Change("omar@alnoor.example");
+        page.Find("form").Submit();
+
+        Assert.Contains(words, page.Find("#invite").TextContent);
     }
 
     [Theory]

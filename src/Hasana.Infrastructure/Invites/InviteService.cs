@@ -21,6 +21,7 @@ internal sealed class InviteService(
     HasanaDbContext db,
     IPasswordLinkCompletion completion,
     ICurrentPerson currentPerson,
+    ICurrentSession session,
     IEmailSender sender,
     IEmailWriter writer,
     IEmailBranding branding,
@@ -55,6 +56,8 @@ internal sealed class InviteService(
             person = new Person { Name = form.Name.Trim(), Email = email, Language = organisation.DefaultLanguage, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
+        else if (!person.HasJoined)
+            person.Name = form.Name.Trim();
 
         Invite invite = await db.Invites.SingleOrDefaultAsync(candidate => candidate.PersonId == person.Id, cancellationToken)
                         ?? db.Invites.Add(new Invite { Person = person }).Entity;
@@ -71,11 +74,26 @@ internal sealed class InviteService(
         return invite;
     }, cancellationToken);
 
+    public Task CancelAsync(long inviteId, CancellationToken cancellationToken) => db.ChangeTogetherAsync(async () =>
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        long personId = await db.Invites.Where(candidate => candidate.Id == inviteId).Select(candidate => (long?)candidate.PersonId).SingleOrDefaultAsync(cancellationToken)
+                        ?? throw new RefusedException(Refusal.UnknownInvite);
+        await db.HoldPersonAloneForAsync(admin.Id, personId, cancellationToken);
+        Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
+                        ?? throw new RefusedException(Refusal.UnknownInvite);
+        db.Invites.Remove(invite);
+        if (!invite.Person.HasJoined && !await db.IsReferredToAsync(personId, cancellationToken))
+            db.People.Remove(invite.Person);
+
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+    });
+
     public async Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken)
     {
         Invite invite = await FindUsableAsync(token, cancellationToken);
         Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
-        return new InviteDetails(organisation.Name, invite.Person.Name, invite.Person.Email);
+        return InviteDetails.From(invite, new InviteOpening(organisation.Name, session.PersonId));
     }
 
     public async Task<SavedPassword> AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken)
@@ -107,7 +125,7 @@ internal sealed class InviteService(
     private static void RequireActive(Person? person)
     {
         if (person is { IsDeactivated: true })
-            throw new RefusedException(Refusal.PersonDeactivated);
+            throw new RefusedException(Refusal.InvitedPersonDeactivated);
     }
 
     /// <summary>

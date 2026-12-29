@@ -115,7 +115,7 @@ internal static class DefaultServerAnswers
     private static readonly PersonSummary HUDA_KARIM = new(7, "Huda Karim", "huda@alnoor.example");
     private static readonly PersonSummary MONA_AL_SAUD = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
-    public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example");
+    public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example", false);
     public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", new QrCode(2, "M0 0h1v1h-1zM1 1h1v1h-1z"));
     public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
 
@@ -421,10 +421,12 @@ internal static class DefaultServerAnswers
 
         server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Array.Empty<ListedPerson>());
         server.Answer<IPersonService>(service => service.DeactivateAsync(0, default));
+        server.Answer<IPersonService>(service => service.ReactivateAsync(0, default));
 
         server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), Array.Empty<WaitingInvite>());
-        server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, TOKEN, false));
-        server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, TOKEN, false));
+        server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Haddad", TOKEN, false));
+        server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, "Sara", TOKEN, false));
+        server.Answer<IInviteService>(service => service.CancelAsync(0, default));
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
         server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
 

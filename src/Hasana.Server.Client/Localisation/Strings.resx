@@ -414,6 +414,21 @@
   <data name="InviteLinkStoppedHint" xml:space="preserve">
     <value>An invite link stops working when the person who sent it is no longer an active workspace admin. Resend the invite to make a new link.</value>
   </data>
+  <data name="CancelInvite" xml:space="preserve">
+    <value>Cancel invite</value>
+  </data>
+  <data name="CancelInviteOf" xml:space="preserve">
+    <value>Cancel the invite to {0}</value>
+  </data>
+  <data name="CancelInviteTitle" xml:space="preserve">
+    <value>Cancel the invite to {0}?</value>
+  </data>
+  <data name="CancelInviteNote" xml:space="preserve">
+    <value>The invite link stops working at once. If they never joined and nothing refers to them, such as a task, they are removed too. Otherwise they stay on People.</value>
+  </data>
+  <data name="KeepInvite" xml:space="preserve">
+    <value>Keep invite</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
   </data>
@@ -428,6 +443,15 @@
   </data>
   <data name="AcceptInvite" xml:space="preserve">
     <value>Set password and sign in</value>
+  </data>
+  <data name="AlreadyJoinedSignIn" xml:space="preserve">
+    <value>If you already joined, sign in</value>
+  </data>
+  <data name="AlreadyJoinedHome" xml:space="preserve">
+    <value>If you already joined, go to Home</value>
+  </data>
+  <data name="InviteSignedInAs" xml:space="preserve">
+    <value>You are signed in as {0}. Joining with this invite signs {0} out in this browser.</value>
   </data>
   <data name="ForgotPassword" xml:space="preserve">
     <value>Forgot your password?</value>
@@ -493,13 +517,16 @@
     <value>This person already has a password account.</value>
   </data>
   <data name="RefusalUnknownInvite" xml:space="preserve">
-    <value>This invite was already accepted.</value>
+    <value>This invite is no longer waiting. It was accepted or cancelled.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
     <value>This invite link no longer works. Ask a workspace admin to send it again.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>This invite expired. Ask a workspace admin to send it again.</value>
+  </data>
+  <data name="RefusalInvitedPersonDeactivated" xml:space="preserve">
+    <value>This person is deactivated. Reactivate them on the People page instead of inviting them.</value>
   </data>
   <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
     <value>This reset link does not work. It was used or expired, so ask for a new one.</value>
@@ -1199,6 +1226,36 @@
   </data>
   <data name="Deactivate" xml:space="preserve">
     <value>Deactivate</value>
+  </data>
+  <data name="Reactivate" xml:space="preserve">
+    <value>Reactivate</value>
+  </data>
+  <data name="NotJoined" xml:space="preserve">
+    <value>Not joined</value>
+  </data>
+  <data name="DeactivateTitle" xml:space="preserve">
+    <value>Deactivate {0}?</value>
+  </data>
+  <data name="DeactivateNote" xml:space="preserve">
+    <value>They can no longer sign in, and their sessions end within 30 minutes. Projects and goals they own are left without an owner, and an invite still waiting for them is removed.</value>
+  </data>
+  <data name="DeactivateReturnNote" xml:space="preserve">
+    <value>You can reactivate them later, with the same account and teams. Their agents, push devices and Slack link are disconnected now and have to be connected again.</value>
+  </data>
+  <data name="DeactivateOpenTasksOne" xml:space="preserve">
+    <value>{0} open task stays assigned to them until someone reassigns it.</value>
+  </data>
+  <data name="DeactivateOpenTasksTwo" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksFew" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksMany" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksOther" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
   </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>Name</value>
