@@ -61,6 +61,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     start = await LinkAsync(deliverable, new Linking(link, read[link.Address], task, start), cancellationToken);
 
                 added.Add(deliverable, start);
+                await AttachAsync(deliverable, new FileAsking(task, deliverableForm), cancellationToken);
                 created.Add(deliverable);
             }
 
@@ -124,6 +125,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     review.Add(additions[deliverableForm], linking[deliverableForm]);
                 }
             }, now);
+            foreach ((DeliverableForm deliverableForm, Deliverable added) in additions)
+                await AttachAsync(added, new FileAsking(task, deliverableForm), cancellationToken);
+
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
@@ -409,9 +413,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             }
         }
 
+        await AttachAsync(deliverable, new FileAsking(task, asked), cancellationToken);
         await followUp.ApplyAsync(task, transition, cancellationToken);
         await TellAskedAsync(task, [deliverable], cancellationToken);
     }
+
+    /// <summary>Puts the files the caller uploaded for <paramref name="deliverable" /> on its current round.</summary>
+    private async Task AttachAsync(Deliverable deliverable, FileAsking asking, CancellationToken cancellationToken) =>
+        deliverable.CurrentRound.Attachments.AddRange(await db.TakeUnsentAsync(new UnsentFileHolder(asking.Task.Id, session.RequirePersonId()), asking.Form.Files.Select(file => file.AttachmentId), cancellationToken));
 
     /// <summary>Refuses an optional deliverable asked with a type where it would leave the review with less to hold it up than a change may.</summary>
     private static void RequireOptionalLetsNothingGo(OptionalAsking asking)
@@ -737,6 +746,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyDictionary<DeliverableForm, DeliverableKind> KindOf,
         IReadOnlyDictionary<DeliverableForm, PullRequestLink> Links,
         IReadOnlyList<DeliverableTerms> Asked);
+
+    /// <summary>A deliverable asked about a task, with the files uploaded for it.</summary>
+    private readonly record struct FileAsking(TaskItem Task, DeliverableForm Form);
 
     /// <summary>How many new pull requests a request about a task links.</summary>
     private readonly record struct LinkAsking(long TaskId, int Count);

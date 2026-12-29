@@ -8115,10 +8115,6 @@
         background: color-mix(in oklab, var(--color-base-content) 7%, var(--color-base-100));
     }
 
-    .asked-part-band > .btn:disabled {
-        opacity: 0.35;
-    }
-
     .asked-part-band > h4 {
         min-inline-size: 0;
         overflow-wrap: anywhere;

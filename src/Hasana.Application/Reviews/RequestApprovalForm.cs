@@ -13,8 +13,12 @@ public sealed class RequestApprovalForm : ICompositeForm
 
     public long TaskId { get; set; }
 
-    [NotEmpty(Refusal.NoRequiredDeliverable)]
     public List<DeliverableForm> Deliverables { get; set; } = new();
+
+    /// <summary>Whether a deliverable holds the review up; one asked with a Review type may join others that do.</summary>
+    [JsonIgnore]
+    [Complete(Refusal.NoRequiredDeliverable)]
+    public bool HasRequiredDeliverable => Deliverables.Any(deliverable => !deliverable.IsOptional || deliverable.TypeId is not null);
 
     /// <summary>The Author's words to the reviewers, such as what to look at; empty for none, and not read when the request is changed.</summary>
     [MaxTextLength(Refusal.VerdictCommentTooLong, ReviewRound.MAX_NOTE_LENGTH)]

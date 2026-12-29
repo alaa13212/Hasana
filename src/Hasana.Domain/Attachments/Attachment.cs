@@ -40,7 +40,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public const int MAX_URL_LENGTH = 2000;
 
-    /// <summary>How many unsent files one person has at most: uploads for a comment not posted, answers not sent or a Task template not saved, Text pictures no text has shown yet, and files being received.</summary>
+    /// <summary>How many unsent files one person has at most: uploads for a comment not posted, a review request not sent, answers not sent or a Task template not saved, Text pictures no text has shown yet, and files being received.</summary>
     public const int MAX_UNSENT = 100;
 
     /// <summary>How many times the size limit for one file the unsent files of one person come to at most.</summary>
@@ -102,7 +102,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The round of a Decision request it is on; null otherwise.</summary>
     public long? DecisionRoundId { get; set; }
 
-    /// <summary>Whether it was uploaded for a comment not posted, answers to a Form not sent or a Task template not saved yet. Only whoever uploaded it reads it; nobody reads that of someone without an account.</summary>
+    /// <summary>Whether it was uploaded for a comment not posted, a review request not sent, answers to a Form not sent or a Task template not saved yet. Only whoever uploaded it reads it; nobody reads that of someone without an account.</summary>
     public bool IsDraft { get; set; }
 
     /// <summary>The draft holding the upload, safe from the clean-up of those not posted or sent; null while no draft holds it.</summary>

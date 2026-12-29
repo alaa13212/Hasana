@@ -1,0 +1,97 @@
+@typeparam TFile
+@implements IAsyncDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
+@using Hasana.Server.Client.LiveUpdates
+@inject IAttachmentService Attachments
+@inject IChangeFeed LiveFeed
+
+@if (Read() is { Count: > 0 } files)
+{
+    <ul id="@($"{Id}-files")" class="flex flex-wrap gap-2">
+        @foreach (TFile file in files)
+        {
+            <AttachmentChip Id="@(UploadIdOf(file) is { } id ? $"{Id}-file-{id.ToInvariantString()}" : null)" Name="@NameOf(file)" AttachmentId="UploadIdOf(file)"
+                            Blocked="@(UploadIdOf(file) is { } uploadedId ? _uploads.BlockOf(uploadedId) : null)" OnRemove="() => DropAsync(file)"/>
+        }
+    </ul>
+}
+<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" Offer="Offer" Destination="Destination" DialogSection="@Id" SendLink="SendLink" OnSending="OnSending" OnSent="OnAdded" OnChanged="ReadScansAsync"/>
+
+@code {
+    private LiveWatches _watches = null!;
+    private UnsentFiles _uploads = null!;
+
+    /// <summary>The id the parts of the field start with, which also names the section outlet its dialog stands in.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the files go.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentPlace Place { get; set; } = null!;
+
+    /// <summary>Reads the files and links added so far.</summary>
+    [Parameter, EditorRequired]
+    public Func<IReadOnlyList<TFile>> Read { get; set; } = null!;
+
+    /// <summary>What a file or link is shown by.</summary>
+    [Parameter, EditorRequired]
+    public Func<TFile, string> NameOf { get; set; } = null!;
+
+    /// <summary>The id of an uploaded file; null for a link, or a file of someone without an account.</summary>
+    [Parameter, EditorRequired]
+    public Func<TFile, long?> UploadIdOf { get; set; } = null!;
+
+    /// <summary>What is taken.</summary>
+    [Parameter]
+    public AttachmentOffer Offer { get; set; }
+
+    /// <summary>Where the files of someone without an account are sent; null for someone signed in.</summary>
+    [Parameter]
+    public FileDestination? Destination { get; set; }
+
+    /// <summary>Adds a link that passes its rules; null where none is taken.</summary>
+    [Parameter]
+    public Func<NewLinkForm, Task>? SendLink { get; set; }
+
+    /// <summary>Runs with whether files are on their way.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSending { get; set; }
+
+    /// <summary>Runs with each file the server took.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnAdded { get; set; }
+
+    /// <summary>Runs with a file or link the person takes off.</summary>
+    [Parameter]
+    public EventCallback<TFile> OnDropped { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    public ValueTask DisposeAsync() => _watches.DisposeAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _watches = new LiveWatches(LiveFeed);
+        _uploads = new UnsentFiles(Attachments);
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, ReadScansAsync));
+
+        await ReadScansAsync();
+    }
+
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(Read().Select(UploadIdOf).OfType<long>());
+
+    /// <summary>Takes a file or link off, and forgets an uploaded file.</summary>
+    private async Task DropAsync(TFile file)
+    {
+        await OnDropped.InvokeAsync(file);
+        if (UploadIdOf(file) is { } id)
+            await _uploads.ForgetAsync(id);
+    }
+}

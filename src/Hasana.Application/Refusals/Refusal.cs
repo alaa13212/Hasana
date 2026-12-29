@@ -450,6 +450,9 @@ public enum Refusal
     /// <summary>Every option has a name.</summary>
     MissingOptionName,
 
+    /// <summary>A question has no options or at least two.</summary>
+    SingleOption,
+
     /// <summary>An option's name is longer than the limit.</summary>
     OptionNameTooLong,
 

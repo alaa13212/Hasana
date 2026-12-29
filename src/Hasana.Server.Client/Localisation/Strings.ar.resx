@@ -1890,6 +1890,9 @@
   <data name="SendRequest" xml:space="preserve">
     <value>إرسال الطلب</value>
   </data>
+  <data name="ReviewRequestedMeanwhile" xml:space="preserve">
+    <value>سبق أن طُلبت مراجعة، فلا يمكن إرسال هذا الطلب. انسخ ملاحظتك أو اختر نوعًا آخر.</value>
+  </data>
   <data name="AskApproval" xml:space="preserve">
     <value>موافقة</value>
   </data>
@@ -1919,6 +1922,9 @@
   </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>طلب الموافقة</value>
+  </data>
+  <data name="AskForDecision" xml:space="preserve">
+    <value>طلب قرار</value>
   </data>
   <data name="ResubmitReview" xml:space="preserve">
     <value>طلب الموافقة من جديد</value>
@@ -2543,6 +2549,9 @@
   </data>
   <data name="RefusalMissingOptionName" xml:space="preserve">
     <value>سمِّ كل خيار.</value>
+  </data>
+  <data name="RefusalSingleOption" xml:space="preserve">
+    <value>أضف خيارًا آخر، أو أزِل هذا الخيار.</value>
   </data>
   <data name="RefusalOptionNameTooLong" xml:space="preserve">
     <value>اسم الخيار طويل جدًا.</value>
@@ -3579,8 +3588,11 @@
   <data name="DeliverableLinkOnHost" xml:space="preserve">
     <value>رابط على {0}</value>
   </data>
-  <data name="DeliverableFileHint" xml:space="preserve">
-    <value>أرفق الملف بالمُخرَج بعد الطلب.</value>
+  <data name="DeliverableFileMissing" xml:space="preserve">
+    <value>لا يوجد ملف بعد. سيصل الطلب إلى المراجعين الآن، ولن يجدوا ما يراجعونه حتى ترفقه.</value>
+  </data>
+  <data name="DeliverableFiles" xml:space="preserve">
+    <value>الملفات</value>
   </data>
   <data name="OpenDeliverableLink" xml:space="preserve">
     <value>فتح الرابط في تبويب جديد</value>

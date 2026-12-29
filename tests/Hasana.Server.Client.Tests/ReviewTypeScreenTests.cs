@@ -121,7 +121,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_Decision_type_asks_with_its_defaults_and_its_name_as_the_question(string code)
+    public void A_Decision_type_asks_with_its_defaults_under_its_name_and_starts_without_a_question(string code)
     {
         UseLanguage(code);
         OfferedReviewType budget = new(9, ReviewKind.DecisionRequest, "Budget call", "Art", 2, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, true, false);
@@ -130,10 +130,14 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         ask.Find("#ask-type-9").Click();
+        Assert.StartsWith("Budget call", ask.Find("#request-type-name").TextContent, StringComparison.Ordinal);
+        ask.Find("#request-approval-form").Submit();
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default)));
+        ask.Find("#decision-question").Change("May we spend it?");
         ask.Find("#request-approval-form").Submit();
 
         DecisionRequestForm sent = Assert.Single(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default))).Argument<DecisionRequestForm>();
-        Assert.Equal((9L, "Budget call", 2L, true, budget.DueDate), (sent.TypeId, sent.Question, sent.DeciderId, sent.IsRequired, sent.AnswerBy));
+        Assert.Equal((9L, "May we spend it?", 2L, true, budget.DueDate), (sent.TypeId, sent.Question, sent.DeciderId, sent.IsRequired, sent.AnswerBy));
     }
 
     [Theory]

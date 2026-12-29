@@ -35,7 +35,7 @@ internal sealed class TextPictures(
     public async Task RequirePlaceAsync(AttachmentPlace place, CancellationToken cancellationToken)
     {
         if (place.TaskId != 0 || new[] { place.GoalId, place.FormId, place.ProjectTemplateId, place.TaskTemplateId }.Count(id => id is not null) != 1
-                              || (place.ProjectId ?? place.RecordedDecisionId ?? place.PrivateNoteId ?? place.DeliverableId ?? place.DecisionRequestId) is not null || place.IsForComment)
+                              || (place.ProjectId ?? place.RecordedDecisionId ?? place.PrivateNoteId ?? place.DeliverableId ?? place.DecisionRequestId) is not null || place.IsUnsentOnTask)
             throw new RefusedException(Refusal.UnknownAttachment);
 
         if (place.GoalId is { } goalId)

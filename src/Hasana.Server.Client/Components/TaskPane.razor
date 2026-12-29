@@ -99,7 +99,7 @@
                 }
                 @if (IsAttentionAwaited(menued) && RequestApproval.IsOfferedFor(menued))
                 {
-                    <ActionButton Id="@(InlineForm<object>.OpenIdOf(RequestApproval.ID))" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Checks" Text="@Localizer["RequestApproval"]" OnClick="AskFromMenuAsync"/>
+                    <ActionButton Id="@(InlineForm<object>.OpenIdOf(RequestApproval.ID))" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Checks" Text="@Localizer[RequestApproval.NameKeyOf(menued)]" OnClick="AskFromMenuAsync"/>
                 }
                 @if (standing.CanHandOff)
                 {

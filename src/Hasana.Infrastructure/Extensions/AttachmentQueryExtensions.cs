@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
@@ -12,7 +13,7 @@ internal static class AttachmentQueryExtensions
     /// <summary>
     ///     The attachments the person of <paramref name="scope" /> may read: the Key resources of projects they may read, those on tasks
     ///     they may read, those of the Task templates of projects and project templates they may read, the Text pictures of goals and project templates they may read, those of Forms that take answers and, but for an agent, of the other Forms they may change, those uploaded for a Form and, but for an agent, those on their own Private notes, apart from those of a deleted comment and another person's
-    ///     upload for a comment, answers or a template not saved yet.
+    ///     upload for a comment, review request, answers or a template not saved yet.
     /// </summary>
     public static IQueryable<Attachment> ReadableAttachments(this HasanaDbContext db, ReadScope scope)
     {
@@ -36,6 +37,25 @@ internal static class AttachmentQueryExtensions
                                                   && (!attachment.IsDraft || attachment.AddedById == personId));
     }
 
+    /// <summary>The files with <paramref name="ids" /> that the person of <paramref name="holder" /> uploaded for something of its task they had not sent yet, waiting no longer; refuses when one is missing.</summary>
+    public static async Task<List<Attachment>> TakeUnsentAsync(this HasanaDbContext db, UnsentFileHolder holder, IEnumerable<long> ids, CancellationToken cancellationToken)
+    {
+        long[] wanted = ids.Distinct().ToArray();
+        if (wanted.Length == 0)
+            return [];
+
+        List<Attachment> uploads = await db.Attachments
+            .Where(upload => wanted.Contains(upload.Id) && upload.IsDraft && upload.TaskId == holder.TaskId && upload.AddedById == holder.PersonId)
+            .ToListAsync(cancellationToken);
+        if (uploads.Count != wanted.Length)
+            throw new RefusedException(Refusal.UnknownAttachment);
+
+        foreach (Attachment upload in uploads)
+            (upload.IsDraft, upload.DraftId) = (false, null);
+
+        return uploads;
+    }
+
     /// <summary>Those of <paramref name="attachments" /> that are on a task and not on a comment or round of it.</summary>
     public static IQueryable<Attachment> OnTasksThemselves(this IQueryable<Attachment> attachments) => attachments.Where(attachment =>
         attachment.TaskId != null && attachment.CommentId == null && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null && !attachment.IsDraft);
@@ -49,3 +69,6 @@ internal static class AttachmentQueryExtensions
         db.ReadableAttachments(scope).AsNoTracking()
             .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
 }
+
+/// <summary>Whose unsent files, and for what task.</summary>
+internal readonly record struct UnsentFileHolder(long TaskId, long? PersonId);

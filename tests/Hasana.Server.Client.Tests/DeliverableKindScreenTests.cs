@@ -4,9 +4,11 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -146,6 +148,57 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         ask.Find("#request-approval-form").Submit();
         DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
         Assert.Equal((DECK.Id, string.Empty), (sent.KindId, sent.Link));
+    }
+
+    [Theory]
+    [InlineData("en", "Files", "No file yet.")]
+    [InlineData("ar", "الملفات", "لا يوجد ملف بعد.")]
+    public void A_file_kind_takes_its_files_with_the_request_and_warns_while_there_are_none(string code, string label, string warning)
+    {
+        UseLanguage(code);
+        StubBrowserFiles files = new();
+        Services.AddSingleton<IBrowserFiles>(files);
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, DECK);
+        ask.Find("#review-kind-0").Change("2");
+        Assert.Equal(label, ask.Find("#review-files-0").GetAttribute("aria-label"));
+        Assert.StartsWith(warning, ask.Find("#review-file-hint-0").TextContent, StringComparison.Ordinal);
+        ask.Pick("review-reviewers-0", 0);
+        TaskCompletionSource gate = new();
+        files.Gate = gate.Task;
+        files.Answer.AddRange([new SentFile("deck.pdf", 3, 71), new SentFile("notes.pdf", 3, 72), new SentFile("cover.pdf", 3, 73)]);
+
+        ask.Find("#review-file-0-attach-file").Change("deck.pdf");
+        ask.Find("#request-approval-form").Submit();
+        Assert.NotEmpty(ask.FindAll("#review-files-0-refusal"));
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default)));
+        gate.SetResult();
+        ask.WaitForAssertion(() => Assert.Equal(3, ask.FindAll("#review-file-0-files > li").Count));
+        Assert.Contains("isForReviewRequest=true", Assert.Single(files.Sent).Address, StringComparison.Ordinal);
+        Assert.Empty(ask.FindAll("#review-file-hint-0, #review-files-0-refusal"));
+        AssertFitsAPhone(ask);
+        ask.Find("#drop-review-file-0-file-72").Click();
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal([71, 73], sent.Files.Select(file => file.AttachmentId));
+    }
+
+    [Fact]
+    public void Files_of_a_deliverable_go_with_its_kind()
+    {
+        StubBrowserFiles files = new();
+        Services.AddSingleton<IBrowserFiles>(files);
+        files.Answer.Add(new SentFile("deck.pdf", 3, 71));
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, DECK);
+        ask.Find("#review-kind-0").Change("2");
+        ask.Find("#review-file-0-attach-file").Change("deck.pdf");
+        Assert.Single(ask.FindAll("#review-file-0-files > li"));
+
+        ask.Find("#review-kind-0").Change("0");
+        ask.Pick("review-reviewers-0", 0);
+        ask.Find("#request-approval-form").Submit();
+
+        Assert.Empty(Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables).Files);
     }
 
     [Fact]

@@ -70,6 +70,65 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_request_brings_its_files_to_the_first_round_where_its_reviewers_open_them_and_only_there()
+    {
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        DeliverableForm video = _cast.ThroughTariqToOmar(string.Empty);
+        video.Name = "Video";
+        long id = await DraftAsync(_cast.Mona, _cast.TaskId);
+        Assert.Equal(HttpStatusCode.NotFound, await Files(_cast.Sara).DownloadStatusAsync(id));
+        video.Files = [new DeliverableFile(id, "ignored.png")];
+
+        await _cast.RequestApprovalAsync(code, video);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Empty(detail.Review!.Deliverables[0].Rounds[^1].Attachments!);
+        ReviewRoundView round = Assert.Single(detail.Review.Deliverables[1].Rounds);
+        Assert.Equal((id, "hero.png", 0), (Assert.Single(round.Attachments!).Id, round.Attachments![0].Name, round.Revision));
+        Assert.Empty(detail.Attachments!);
+        Assert.Equal(HttpStatusCode.OK, await Files(_cast.Omar).DownloadStatusAsync(id));
+        Assert.Single(await RequestsAsync(_cast.Sara));
+    }
+
+    [Fact]
+    public async Task A_request_takes_only_files_its_Author_uploaded_for_the_task_and_did_not_send_yet()
+    {
+        long other = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
+        long elsewhere = await DraftAsync(_cast.Mona, other);
+        long someone = await DraftAsync(_cast.Sara, _cast.TaskId);
+        long sent = await Files(_cast.Mona).UploadAsync(new AttachmentPlace { TaskId = _cast.TaskId }, "sent.png");
+        DeliverableForm form = _cast.ThroughTariqToOmar(string.Empty);
+
+        foreach (long id in new[] { elsewhere, someone, sent })
+        {
+            form.Files = [new DeliverableFile(id)];
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [form] }, Ct));
+        }
+
+        Assert.Null((await DetailAsync()).Review);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => DraftAsync(_cast.Omar, _cast.TaskId));
+    }
+
+    [Fact]
+    public async Task A_deliverable_added_to_a_request_brings_its_files()
+    {
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        await _cast.RequestApprovalAsync(code);
+        code.Id = (await DeliverableAsync()).Id;
+        DeliverableForm video = Asked(_cast.Lina);
+        video.Name = "Video";
+        long id = await DraftAsync(_cast.Mona, _cast.TaskId);
+        video.Files = [new DeliverableFile(id)];
+
+        await _cast.Mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [code, video] }, Ct);
+
+        Assert.Equal(id, Assert.Single((await DetailAsync()).Review!.Deliverables[1].Rounds[^1].Attachments!).Id);
+        Assert.Equal(HttpStatusCode.OK, await Files(_cast.Lina).DownloadStatusAsync(id));
+    }
+
+    [Fact]
     public async Task A_round_takes_links()
     {
         await _cast.RequestApprovalAsync(_cast.ThroughTariqToOmar(string.Empty));
@@ -362,6 +421,9 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
             Assert.Equal(Refusal.ReviewedWorkChanged, refused.Reason);
         }
     }
+
+    /// <summary>Uploads a file for a review request on the task with <paramref name="taskId" /> that is not sent yet.</summary>
+    private Task<long> DraftAsync(TestWorkspace.Member member, long taskId) => Files(member).UploadAsync(new AttachmentPlace { TaskId = taskId, IsForReviewRequest = true }, "hero.png");
 
     private AttachmentCalls Files(TestWorkspace.Member member) => new(_cast.Workspace, member);
 

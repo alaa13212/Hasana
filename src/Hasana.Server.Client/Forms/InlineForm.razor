@@ -30,7 +30,7 @@
                     </FormSection>
                 </ChildContent>
                 <Buttons Context="isSending">
-                    <SubmitButton Id="@SubmitId" Class="btn-primary btn-sm" Text="@(SubmitText ?? Title)" IsSending="isSending"/>
+                    <SubmitButton Id="@SubmitId" Class="btn-primary btn-sm" Text="@(SubmitText ?? Title)" IsSending="isSending" IsDisabled="!CanSend"/>
                     <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="CloseAsync"/>
                 </Buttons>
             </RefusalForm>
@@ -74,6 +74,10 @@
     /// <summary>The words on the submit button; null for the title.</summary>
     [Parameter]
     public string? SubmitText { get; set; }
+
+    /// <summary>Whether the answers can be sent as things stand.</summary>
+    [Parameter]
+    public bool CanSend { get; set; } = true;
 
     /// <summary>The icon on the button that opens the form.</summary>
     [Parameter]

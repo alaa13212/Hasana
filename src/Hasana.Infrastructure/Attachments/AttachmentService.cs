@@ -100,7 +100,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     public async Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        if (form.Place.IsForComment || form.Place.IsTextPicture || form.Place.FormId is not null || form.Place.TaskTemplateId is not null || form.Place.PrivateNoteId is not null)
+        if (form.Place.IsUnsentOnTask || form.Place.IsTextPicture || form.Place.FormId is not null || form.Place.TaskTemplateId is not null || form.Place.PrivateNoteId is not null)
             throw new RefusedException(Refusal.UnknownAttachment);
 
         return await AttachAsync(form.Place, new Upload(form.ToLink()), cancellationToken);
@@ -130,8 +130,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>Whether taking <paramref name="attachment" /> off deletes it, with nothing to restore: an upload not posted yet, or a file of a Private note.</summary>
     private static bool IsRemovedForGood(Attachment attachment) => attachment.IsDraft || attachment.PrivateNoteId is not null;
 
-    /// <summary>Whether a file added in <paramref name="place" /> waits there for its comment, answers, Task template or text.</summary>
-    private static bool IsUnsentIn(AttachmentPlace place) => place.IsForComment || place.IsTextPicture || (place.FormId ?? place.TaskTemplateId) is not null;
+    /// <summary>Whether a file added in <paramref name="place" /> waits there for its comment, review request, answers, Task template or text.</summary>
+    private static bool IsUnsentIn(AttachmentPlace place) => place.IsUnsentOnTask || place.IsTextPicture || (place.FormId ?? place.TaskTemplateId) is not null;
 
     /// <summary>Stores <paramref name="file" /> and attaches it with what <paramref name="follow" /> changes; the content is deleted when either fails.</summary>
     private async Task<long> StoreAsync(NewAttachment file, Func<Attachment, Task>? follow, CancellationToken cancellationToken)
@@ -244,7 +244,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
                 Scan = attachment.StorageKey is null ? ScanState.Ready : intake.FirstScanState,
-                IsDraft = place.IsForComment || !place.IsTextPicture && (place.FormId ?? place.TaskTemplateId) is not null,
+                IsDraft = place.IsUnsentOnTask || !place.IsTextPicture && (place.FormId ?? place.TaskTemplateId) is not null,
                 AddedById = session.RequirePersonId(),
                 AddedAt = now,
             };
@@ -323,7 +323,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if ((place.FormId ?? place.TaskTemplateId ?? place.PrivateNoteId) is not null)
         {
             if (new[] { place.FormId, place.TaskTemplateId, place.PrivateNoteId }.Count(id => id is not null) > 1
-                || place.TaskId != 0 || place.ProjectId is not null || place.RecordedDecisionId is not null || place.IsForComment || place.DeliverableId is not null || place.DecisionRequestId is not null)
+                || place.TaskId != 0 || place.ProjectId is not null || place.RecordedDecisionId is not null || place.IsUnsentOnTask || place.DeliverableId is not null || place.DecisionRequestId is not null)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             if (place.FormId is { } formId)
@@ -338,7 +338,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         if (place.ProjectId is { } projectId)
         {
-            if (place.TaskId != 0 || place.IsForComment || place.DeliverableId is not null || place.DecisionRequestId is not null)
+            if (place.TaskId != 0 || place.IsUnsentOnTask || place.DeliverableId is not null || place.DecisionRequestId is not null)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
@@ -355,7 +355,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return new Spot(await tasks.RequireReadAsync(place.TaskId, cancellationToken));
 
         TaskItem task = await tasks.FindForChangeAsync(place.TaskId, cancellationToken);
-        if (place.DeliverableId is null && place.DecisionRequestId is null)
+        if (place.IsForReviewRequest || place.DeliverableId is null && place.DecisionRequestId is null)
             return new Spot(task);
 
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
