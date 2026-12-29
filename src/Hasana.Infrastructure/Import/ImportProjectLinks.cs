@@ -18,7 +18,7 @@ internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork impor
     /// <summary>How many tasks, projects or goals with links are changed at once.</summary>
     private const int ITEMS_PER_PAGE = 100;
 
-    /// <summary>The <see cref="Goal.DescriptionVersion" /> of a goal, or of a task of a Task template, whose description is still the one its load wrote.</summary>
+    /// <summary>The <see cref="Goal.DescriptionVersion" /> of a goal, a project or a task of a Task template, whose description is still the one its load wrote.</summary>
     private const int IMPORTED_DESCRIPTION_VERSION = 1;
 
     /// <summary>The Status updates of projects that an import wrote, nobody changed since and may hold links.</summary>
@@ -28,6 +28,9 @@ internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork impor
     /// <summary>The Status updates of goals that an import wrote, nobody changed since and may hold links.</summary>
     private IQueryable<GoalStatusUpdate> GoalUpdates => db.GoalStatusUpdates.IgnoreQueryFilters()
         .Where(update => update.IsImported && !update.IsEdited && (update.CurrentProgress.Contains(LINK_MARK) || update.NextSteps.Contains(LINK_MARK)));
+
+    /// <summary>The projects whose Project description an import wrote, nobody changed since and may hold links.</summary>
+    private IQueryable<Project> DescribedProjects => db.Projects.IgnoreQueryFilters().Where(project => project.DescriptionVersion == IMPORTED_DESCRIPTION_VERSION && project.Description.Contains(LINK_MARK));
 
     /// <summary>The goals whose description an import wrote, nobody changed since and may hold links.</summary>
     private IQueryable<Goal> DescribedGoals => db.Goals.IgnoreQueryFilters().Where(goal => goal.DescriptionVersion == IMPORTED_DESCRIPTION_VERSION && goal.Description.Contains(LINK_MARK));
@@ -44,7 +47,7 @@ internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork impor
         await EachPageAsync(tasks, page => imported.ChangeTasksAsync(new ImportedTasks(loadId, page), () => LinkVerdictsAsync(new ImportedTasks(loadId, page), cancellationToken), cancellationToken), cancellationToken);
 
         IQueryable<long> projects = db.Projects.IgnoreQueryFilters()
-            .Where(project => project.ImportLoadId == loadId && (ProjectUpdates.Any(update => update.ProjectId == project.Id) || TemplateTasks.Any(task => task.TaskTemplate.ProjectId == project.Id))).Select(project => project.Id);
+            .Where(project => project.ImportLoadId == loadId && (DescribedProjects.Any(described => described.Id == project.Id) || ProjectUpdates.Any(update => update.ProjectId == project.Id) || TemplateTasks.Any(task => task.TaskTemplate.ProjectId == project.Id))).Select(project => project.Id);
         await EachPageAsync(projects, page => imported.ChangeProjectsAsync(new ImportedProjects(loadId, page), () => LinkProjectsAsync(page, cancellationToken), cancellationToken), cancellationToken);
 
         IQueryable<long> goals = db.Goals.IgnoreQueryFilters()
@@ -80,27 +83,25 @@ internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork impor
 
     private async Task LinkProjectsAsync(long[] projectIds, CancellationToken cancellationToken)
     {
+        await LinkDescriptionsAsync(await DescribedProjects.Where(project => projectIds.Contains(project.Id)).ToListAsync(cancellationToken), cancellationToken);
         await LinkUpdatesAsync(await ProjectUpdates.Where(update => projectIds.Contains(update.ProjectId)).ToListAsync(cancellationToken), cancellationToken);
-        List<TaskTemplateTask> tasks = await TemplateTasks.Where(task => projectIds.Contains(task.TaskTemplate.ProjectId!.Value)).ToListAsync(cancellationToken);
-        Dictionary<string, long> linkedIds = await db.ReadAsanaProjectIdsAsync(tasks.Select(task => task.Description), cancellationToken);
-        foreach (TaskTemplateTask task in tasks)
-        {
-            if (Linked(task.Description, linkedIds) is { } description)
-                task.Describe(description);
-        }
+        await LinkDescriptionsAsync(await TemplateTasks.Where(task => projectIds.Contains(task.TaskTemplate.ProjectId!.Value)).ToListAsync(cancellationToken), cancellationToken);
     }
 
     private async Task LinkGoalsAsync(long[] goalIds, CancellationToken cancellationToken)
     {
-        List<Goal> goals = await DescribedGoals.Where(goal => goalIds.Contains(goal.Id)).ToListAsync(cancellationToken);
-        Dictionary<string, long> projectIds = await db.ReadAsanaProjectIdsAsync(goals.Select(goal => goal.Description), cancellationToken);
-        foreach (Goal goal in goals)
-        {
-            if (Linked(goal.Description, projectIds) is { } description)
-                goal.Describe(description);
-        }
-
+        await LinkDescriptionsAsync(await DescribedGoals.Where(goal => goalIds.Contains(goal.Id)).ToListAsync(cancellationToken), cancellationToken);
         await LinkUpdatesAsync(await GoalUpdates.Where(update => goalIds.Contains(update.GoalId)).ToListAsync(cancellationToken), cancellationToken);
+    }
+
+    private async Task LinkDescriptionsAsync(IReadOnlyList<IDescribed> items, CancellationToken cancellationToken)
+    {
+        Dictionary<string, long> projectIds = await db.ReadAsanaProjectIdsAsync(items.Select(item => item.Description), cancellationToken);
+        foreach (IDescribed item in items)
+        {
+            if (Linked(item.Description, projectIds) is { } description)
+                item.Describe(description);
+        }
     }
 
     private async Task LinkUpdatesAsync<TValue>(IReadOnlyList<StatusUpdateBase<TValue>> updates, CancellationToken cancellationToken) where TValue : struct, Enum

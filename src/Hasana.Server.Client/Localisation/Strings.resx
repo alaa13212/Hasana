@@ -7149,6 +7149,9 @@
   <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
     <value>Status update shortened</value>
   </data>
+  <data name="ImportReportKindProjectDescriptionShortened" xml:space="preserve">
+    <value>Description shortened</value>
+  </data>
   <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
     <value>Status update author shown as Former Asana user</value>
   </data>

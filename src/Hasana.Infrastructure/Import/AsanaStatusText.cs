@@ -12,7 +12,7 @@ internal sealed partial record AsanaStatusText(string CurrentProgress, string Ne
     private static readonly HashSet<string> HEADINGS = ["summary", "what we've accomplished", "what's blocked", NEXT_STEPS];
 
     /// <summary>
-    ///     The parts of <paramref name="writing" />, its mentions of people as <see cref="AsanaText.ToMarkdown(AsanaWriting, IReadOnlyDictionary{string, long})" /> writes them. Each section
+    ///     The parts of <paramref name="writing" />, its mentions of people as <see cref="MarkedMentions.Write" /> writes them and its other formatting left out. Each section
     ///     follows its heading, a line that holds one of Asana's headings alone or is wholly bold: what stands under Next steps is what is next, and all else is the current progress, each other
     ///     section with its heading in bold. One of Asana's headings with nothing under it and the lines of dashes between sections are left out.
     /// </summary>
