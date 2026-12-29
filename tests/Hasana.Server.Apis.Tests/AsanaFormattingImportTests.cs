@@ -35,7 +35,11 @@ public sealed class AsanaFormattingImportTests(PostgresContainer postgres) : Asa
         ("See!<a href=\"https://a.example/x_(y)?a=1&amp;b=2\">the <strong>plan</strong></a>, <a href=\"https://a.example/x_y\">https://a.example/x_y</a>",
             "See\\![the **plan**](https://a.example/x\\_%28y%29?a=1&b=2), <https://a.example/x_y>"),
         ("<a href=\"mailto:a@b.example\">a@b.example</a> <a href=\"javascript:x\">run</a> <a href=\"hasana:task/1\">task</a>", "[a@b.example](mailto:a@b.example) run task"),
-        ("<a href=\"https://app.asana.com/0/1009/2999\" data-asana-gid=\"2999\" data-asana-type=\"task\">Old [plan]</a>", "[Old \\[plan\\]](<https://app.asana.com/0/1009/2999>)"),
+        ("<a href=\"https://app.asana.com/0/1009/2999\" data-asana-gid=\"2999\" data-asana-type=\"task\">Old [plan] of app.asana.com/x</a>s", "<https://app.asana.com/0/1009/2999>s"),
+        ("<a href=\"https://app.asana.com/0/1009/2999\" data-asana-gid=\"2999\" data-asana-type=\"task\" data-asana-dynamic=\"false\">my words</a>", "[my words](https://app.asana.com/0/1009/2999)"),
+        ("<a href=\"https://a.example/x\">Read app.asana.com/0/1 first</a>", "Read app.asana.com/0/1 first <https://a.example/x>"),
+        ("<strong><em>x</em></strong>", "***x***"),
+        ("<em>a</em> <strong><em>b c</em></strong> <strong>d <em>e</em></strong>, <em><strong><s>f</s></strong></em>", "*a* ***b c*** **d *e***, ***~~f~~***"),
         ("Unclosed <strong>bold & <br>2 < 3", "Unclosed **bold &**\\\n**2 \\< 3**"),
     ];
 
@@ -115,7 +119,7 @@ public sealed class AsanaFormattingImportTests(PostgresContainer postgres) : Asa
     }
 
     [Fact]
-    public async Task A_text_cut_to_its_longest_leaves_no_half_of_its_formatting()
+    public async Task A_text_cut_to_its_longest_closes_its_formatting()
     {
         string filler = new('x', Comment.MAX_BODY_LENGTH - 10);
         Fill(("Plain", "<body>Plain</body>"));
@@ -124,7 +128,49 @@ public sealed class AsanaFormattingImportTests(PostgresContainer postgres) : Asa
         await LoadAsync();
 
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        Assert.Equal([filler, filler, $"```\n{filler}xx\n```"], await db.Comments.OrderBy(comment => comment.CreatedAt).Select(comment => comment.Body).ToListAsync(Ct));
+        Assert.Equal([$"{filler} **impor**", filler, $"```\n{filler}xx\n```"], await db.Comments.OrderBy(comment => comment.CreatedAt).Select(comment => comment.Body).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_comment_that_is_one_long_piece_keeps_the_words_that_fit()
+    {
+        const int max = Comment.MAX_BODY_LENGTH;
+        string words = new('x', max);
+        string stars = new('*', max);
+        Fill(("Plain", "<body>Plain</body>"));
+        Say("2001", $"<strong>{words}</strong>", $"<code>{words}</code>", $"<a href=\"https://a.example/\">{words}</a>", $"<strong>a <em><s>{words}</s></em></strong>", $"<code>`{words}</code>",
+            $"<a href=\"https://a.example/{words}\">short words</a>", $"<strong>x{stars}</strong>", $"<ul><li><a href=\"https://a.example/{words}\">an item</a></li></ul>", $"<strong>{words[30..]} <a href=\"https://a.example/\">the words</a></strong>");
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal([$"**{words[4..]}**", $"`{words[2..]}`", $"[{words[22..]}](https://a.example/)", $"**a *~~{words[12..]}~~***", $"`` `{words[7..]} ``", "short words", $"**x{string.Concat(Enumerable.Repeat("\\*", (max - 5) / 2))}**", "an item", $"**{words[30..]} [the](https://a.example/)**"],
+            await db.Comments.OrderBy(comment => comment.CreatedAt).Select(comment => comment.Body).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_name_of_an_item_that_no_Mention_stands_for_is_left_out_of_a_projects_description()
+    {
+        const string named = "<a href=\"https://app.asana.com/0/1002/2002\" data-asana-gid=\"2002\" data-asana-type=\"task\" data-asana-dynamic=\"true\">Secret plan</a>";
+        Fill(("Plain", "<body>Plain</body>"));
+        Crawl.Describe("1001", $$"""{"html_notes":{{Json($"<body>See {named}, ask</body>")}}}""");
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal("See <https://app.asana.com/0/1002/2002>, ask", await db.Projects.Where(project => project.AsanaGid == "1001").Select(project => project.Description).SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_named_file_right_after_an_exclamation_mark_arrives_as_a_link()
+    {
+        Fill(("Plain", $"<body>Look!<a href=\"{ASSET}3001\" data-asana-gid=\"3001\" data-asana-type=\"attachment\">hero.png</a></body>"));
+        Crawl.Attach("2001", ("3001", "hero.png"));
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal($"Look\\![](hasana:attachment/{await db.Attachments.Select(file => file.Id).SingleAsync(Ct)})", await DescriptionAsync());
     }
 
     private static string Json(string? text) => JsonSerializer.Serialize(text);

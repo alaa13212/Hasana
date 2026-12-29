@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Hasana.Application.Extensions;
+using Hasana.Infrastructure.Import;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -25,31 +26,8 @@ internal static partial class AsanaMarkdownExtensions
         return pattern.Replace(markdown, match => code.Any(span => span.Holds(match)) ? match.Value : replacementOf(match));
     }
 
-    /// <summary>
-    ///     <paramref name="markdown" /> as <see cref="TextExtensions.Cut" /> leaves it, without the Mention, attachment, link, code, emphasis or Asana address that would be cut in two, a block of
-    ///     code closed where it is cut, and whether it was cut.
-    /// </summary>
-    public static (string Text, bool IsCut) CutMarkdown(this string markdown, int maxLength)
-    {
-        if (markdown.Length <= maxLength)
-            return (markdown, false);
-
-        Match? halved = Whole().Matches(markdown).TakeWhile(whole => whole.Index < maxLength).LastOrDefault(whole => whole.Index + whole.Length > maxLength);
-        int end = halved?.Index ?? maxLength;
-        MarkdownDocument document = markdown.ParseMarkdown();
-        foreach (Inline inline in document.Descendants<Inline>().Where(inline => inline is LinkInline or AutolinkInline or CodeInline or EmphasisInline))
-        {
-            if (inline.Span.Start < end && inline.Span.End >= end)
-                end = inline.Span.Start;
-        }
-
-        if (document.OfType<FencedCodeBlock>().FirstOrDefault(block => block.Span.Start < end && block.Span.End >= end) is not { } code)
-            return markdown.Cut(end);
-
-        string close = "\n" + new string(code.FencedChar, code.OpeningFencedCharCount);
-        int kept = end - close.Length;
-        return kept > code.Span.Start + close.Length ? (markdown.CutTo(kept) + close, true) : markdown.Cut(code.Span.Start);
-    }
+    /// <summary><paramref name="markdown" /> as <see cref="MarkdownCut" /> cuts it when it is longer than <paramref name="maxLength" />, and whether it was cut.</summary>
+    public static (string Text, bool IsCut) CutMarkdown(this string markdown, int maxLength) => markdown.Length <= maxLength ? (markdown, false) : (MarkdownCut.Of(markdown, maxLength), true);
 
     /// <summary><paramref name="markdown" /> as <see cref="CutMarkdown" /> leaves it.</summary>
     public static string CutMarkdownTo(this string markdown, int maxLength) => markdown.CutMarkdown(maxLength).Text;
@@ -69,8 +47,4 @@ internal static partial class AsanaMarkdownExtensions
     /// <summary>An exclamation mark, not escaped, that makes a picture of the Mention after it.</summary>
     [GeneratedRegex(@"(?<=(?<!\\)(?:\\\\)*)!(?=\[\]\(hasana:(?!attachment/))")]
     private static partial Regex PictureMark();
-
-    /// <summary>A Mention, an attachment shown or linked to, or an address of Asana.</summary>
-    [GeneratedRegex(@"(?:(?<=(?<!\\)(?:\\\\)*)!)?\[\]\(hasana:[^)]*\)|https?://app\.asana\.com/(?:(?!!\[)[^\s\[])*")]
-    private static partial Regex Whole();
 }

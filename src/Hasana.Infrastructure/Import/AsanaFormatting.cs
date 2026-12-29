@@ -1,14 +1,12 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
-using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>
 ///     Writes the rich text Asana keeps as Markdown: bold, italics, strikethrough, headings, lists, quotes, lines, code and links; other formatting is dropped and its words stay. An address of
-///     an Asana item stays one, for <see cref="AsanaLinks" /> and <see cref="AsanaAttachmentLinks" /> to read.
+///     an Asana item stays one.
 /// </summary>
 internal sealed partial class AsanaFormatting
 {
@@ -212,30 +210,36 @@ internal sealed partial class AsanaFormatting
     {
         if (link.Mentioned is { } person)
         {
-            _lines[^1].AddLink(_people.TryGetValue(person.Gid, out long id) ? new MentionLink(MentionKind.Person, id).ToMarkdown() : $"@{person.Name.AsPlainName()}".ToMarkdownLine(), emphasis);
+            _lines[^1].AddLink(person.ToMarkdown(_people), emphasis);
             return;
         }
 
         string words = link.Words.Trim();
         bool isOfAsana = link.Address is { } linked && AsanaAddress().IsMatch(linked);
         bool hasAddress = words.Contains(AsanaLinks.LINK_MARK, StringComparison.Ordinal);
-        bool isBare = words.Length == 0 || words == link.Address || (isOfAsana && hasAddress && !words.Any(char.IsWhiteSpace));
+        bool isBare = words.Length == 0 || words == link.Address || link.IsNamedByAsana || (isOfAsana && hasAddress && !words.Any(char.IsWhiteSpace));
         bool hasPicture = link.WithDescendants().Any(node => node.Tag == PICTURE);
-        if (link.Address is not { } address || !OpenedAddress().IsMatch(address) || (!isBare && hasAddress))
+        if (link.Address is not { } address || !OpenedAddress().IsMatch(address))
         {
             ReadAll(link.Children, emphasis);
             return;
         }
 
-        if (hasPicture)
+        if (hasPicture || (!isBare && hasAddress))
         {
             ReadAll(link.Children, emphasis);
-            if (!isOfAsana)
+            if (!words.Contains(address, StringComparison.Ordinal) && !(hasPicture && isOfAsana))
             {
                 _lines[^1].AddWords(" ", emphasis);
                 AddAddress(address, emphasis);
             }
 
+            return;
+        }
+
+        if (link.IsNamedByAsana)
+        {
+            _lines[^1].AddLink(ToLink(address), emphasis);
             return;
         }
 
@@ -245,9 +249,8 @@ internal sealed partial class AsanaFormatting
             return;
         }
 
-        string destination = Escape(address);
         AddSpaceWhen(char.IsWhiteSpace(link.Words[0]));
-        _lines[^1].AddLink($"[{OnOneLine(link)}]({(isOfAsana && link.IsNamedByAsana ? $"<{destination}>" : destination)})", emphasis);
+        _lines[^1].AddLink($"[{OnOneLine(link)}]({Escape(address)})", emphasis);
         AddSpaceWhen(char.IsWhiteSpace(link.Words[^1]));
 
         void AddSpaceWhen(bool isApart)
@@ -258,7 +261,10 @@ internal sealed partial class AsanaFormatting
     }
 
     /// <summary>Adds <paramref name="address" /> without other words: one of Asana as words, any other as a link.</summary>
-    private void AddAddress(string address, Emphasis emphasis) => _lines[^1].AddLink(AsanaAddress().IsMatch(address) ? Escape(address) : $"<{WithoutBreakingMarks(address)}>", emphasis);
+    private void AddAddress(string address, Emphasis emphasis) => _lines[^1].AddLink(AsanaAddress().IsMatch(address) ? Escape(address) : ToLink(address), emphasis);
+
+    /// <summary><paramref name="address" /> as a link that shows it.</summary>
+    private static string ToLink(string address) => $"<{WithoutBreakingMarks(address)}>";
 
     /// <summary><paramref name="address" /> as it may stand in a link of Markdown.</summary>
     private static string Escape(string address) => WithoutBreakingMarks(address).EscapeMarkdown();

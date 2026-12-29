@@ -19,13 +19,19 @@ internal sealed class AsanaLinks(MentionKind kind, Regex links)
     public const string QUERY = @"(?:\?(?:[^\s()\[\]*\\~<>]|\\[_*#~|])*(?<![.,;:!?'""\u060C\u061B\u061F]))?";
 
     /// <summary>
-    ///     The pattern of what stands before an address of Asana: nothing, or the words of the link the address is of, in the group <c>words</c>, with the group <c>named</c> when they are the
-    ///     name of the item. An address that ends otherwise than <see cref="LINK_END" /> reads stays the link it is.
+    ///     The pattern of what stands before an address of Asana: nothing, or, in the group <see cref="LINK_GROUP" />, the start of the link the address is of, with the words it shows, if any,
+    ///     in the group <see cref="WORDS_GROUP" />. An address that ends otherwise than <see cref="LINK_END" /> reads stays the link it is.
     /// </summary>
-    public const string LINK_START = @"(?:(?<=(?<!\\)(?:\\\\)*)\[(?<words>(?:\\.|[^\[\]\\])*)\]\((?<named><)?|(?<!(?<!\\)(?:\\\\)*\]\(<?))";
+    public const string LINK_START = @"(?:(?<=(?<!\\)(?:\\\\)*)(?<" + LINK_GROUP + @">\[(?<" + WORDS_GROUP + @">(?:\\.|[^\[\]\\])*)\]\(|<)|(?<!(?<!\\)(?:\\\\)*(?:\]\(|<)))";
 
     /// <summary>The pattern of what ends the link that <see cref="LINK_START" /> starts.</summary>
-    public const string LINK_END = @"(?(words)>?\))";
+    public const string LINK_END = "(?(" + LINK_GROUP + ")[)>])";
+
+    /// <summary>The group of the start of the link an address is of.</summary>
+    public const string LINK_GROUP = "link";
+
+    /// <summary>The group of the words a link shows.</summary>
+    private const string WORDS_GROUP = "words";
 
     private const string GID_GROUP = "gid";
 
@@ -33,12 +39,12 @@ internal sealed class AsanaLinks(MentionKind kind, Regex links)
     public IReadOnlyList<string> GidsIn(string text) => text.MatchesOutsideCode(links).Select(link => link.Groups[GID_GROUP].Value).Distinct().ToList();
 
     /// <summary>
-    ///     <paramref name="text" /> with each link to an item among <paramref name="ids" />, by Asana id, written as a Mention of what it is in Hasana, after the words of the link when they are not
-    ///     the item's name.
+    ///     <paramref name="text" /> with each link to an item among <paramref name="ids" />, by Asana id, written as a Mention of what it is in Hasana, after the words the link
+    ///     shows, if any.
     /// </summary>
     public string ToMentions(string text, IReadOnlyDictionary<string, long> ids) =>
         text.ReplaceOutsideCode(links, link => ids.TryGetValue(link.Groups[GID_GROUP].Value, out long id) ? BesideWordsOf(link, new MentionLink(kind, id).ToMarkdown()) : link.Value).KeepExclamationMarks();
 
-    /// <summary><paramref name="mention" /> after the words that <paramref name="link" />, read with <see cref="LINK_START" />, shows; alone when it shows none or the item's name.</summary>
-    public static string BesideWordsOf(Match link, string mention) => link.Groups["words"].Success && !link.Groups["named"].Success ? $"{link.Groups["words"].Value} ({mention})" : mention;
+    /// <summary><paramref name="mention" /> after the words that <paramref name="link" />, read with <see cref="LINK_START" />, shows; alone when it shows none.</summary>
+    public static string BesideWordsOf(Match link, string mention) => link.Groups[WORDS_GROUP].Success ? $"{link.Groups[WORDS_GROUP].Value} ({mention})" : mention;
 }

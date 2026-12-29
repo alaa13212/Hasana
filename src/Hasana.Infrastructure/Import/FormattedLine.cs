@@ -71,7 +71,7 @@ internal sealed partial class FormattedLine
     private static HashSet<(int Start, int End)> EmphasisIn(string markdown) => markdown.ParseMarkdown().Descendants<EmphasisInline>().Where(emphasis => !emphasis.IsInLink())
         .Select(emphasis => (emphasis.Span.Start, emphasis.Span.End)).ToHashSet();
 
-    /// <summary><paramref name="parts" /> as Markdown with only the emphasis <paramref name="kept" />, and where each emphasis in it starts and ends; null for where when the marks of two run together, which Markdown readers read differently.</summary>
+    /// <summary><paramref name="parts" /> as Markdown with only the emphasis <paramref name="kept" />, and where each emphasis in it starts and ends; null for where when the marks of two run together.</summary>
     private static (string Markdown, List<(int Start, int End)>? Emphasised) Write(FormattedPart[] parts, Emphasis kept)
     {
         FormattedPart[] settled = parts.Select(part => part with { Emphasis = part.Emphasis & kept }).ToArray();
@@ -116,7 +116,15 @@ internal sealed partial class FormattedLine
                 markdown.Append(isEmphasised ? mark : null);
                 if (isEmphasised)
                 {
-                    emphasised.Add((start, markdown.Length - 1));
+                    (int Start, int End) whole = (start, markdown.Length - 1);
+                    int same = emphasis == Emphasis.Bold ? emphasised.IndexOf((start + mark.Length, whole.End - mark.Length)) : -1;
+                    if (same >= 0 && markdown[emphasised[same].Start] == mark[0])
+                    {
+                        emphasised[same] = whole;
+                        whole = (whole.Start + 1, whole.End - 1);
+                    }
+
+                    emphasised.Add(whole);
                     closed = markdown.Length;
                 }
 

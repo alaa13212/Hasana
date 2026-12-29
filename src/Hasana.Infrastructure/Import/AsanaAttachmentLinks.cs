@@ -12,26 +12,25 @@ internal static partial class AsanaAttachmentLinks
 
     private const string MARK_GROUP = "mark";
 
-    private const string WORDS_GROUP = "words";
-
     /// <summary>
     ///     <paramref name="markdown" /> with the address of each attachment among <paramref name="arrived" />, by Asana id, written as the attachment it became: a stored picture in place, any other
-    ///     attachment, and one that a link with words leads to, as a link to it.
+    ///     attachment, and one that a link leads to, as a link to it.
     /// </summary>
     public static string ToHasana(string markdown, IReadOnlyDictionary<string, Attachment> arrived) => arrived.Count == 0 ? markdown : markdown.ReplaceOutsideCode(Addresses(), address =>
     {
         string digits = address.Groups[GID_GROUP].Value;
-        bool isLinked = address.Groups[WORDS_GROUP].Success;
+        bool isLinked = address.Groups[AsanaLinks.LINK_GROUP].Success;
         if (GidAtStartOf(digits, arrived) is not { } gid || (isLinked && gid != digits))
             return address.Value;
 
         string link = new MentionLink(MentionKind.Attachment, arrived[gid].Id).ToMarkdown();
         string mark = address.Groups[MARK_GROUP].Value;
+        string keptMark = mark.Length > 0 ? $@"\{mark}" : mark;
         if (isLinked)
-            return mark + AsanaLinks.BesideWordsOf(address, link);
+            return keptMark + AsanaLinks.BesideWordsOf(address, link);
 
         bool isPicture = arrived[gid] is { Url: null } file && AttachmentMedia.Of(file.Name).IsPicture;
-        string shown = isPicture ? $"{mark}!{link}" : mark.Length > 0 ? $@"\{mark}{link}" : link;
+        string shown = isPicture ? $"{mark}!{link}" : keptMark + link;
         return shown + digits[gid.Length..];
     });
 
@@ -40,7 +39,7 @@ internal static partial class AsanaAttachmentLinks
         arrived.Keys.Where(gid => digits.StartsWith(gid, StringComparison.Ordinal)).MaxBy(gid => gid.Length);
 
     /// <summary>The address of an attachment with the link it is of, and the exclamation mark right before it.</summary>
-    [GeneratedRegex(@"(?:(?<=(?<!\\)(?:\\\\)*)(?<mark>!))?" + AsanaLinks.LINK_START + @"https?://app\.asana\.com/app/asana/-/get\\_asset\?asset\\_id=(?<gid>[0-9]+)(?(words)[^\s()<>]*)" + AsanaLinks.LINK_END,
+    [GeneratedRegex(@"(?:(?<=(?<!\\)(?:\\\\)*)(?<mark>!))?" + AsanaLinks.LINK_START + @"https?://app\.asana\.com/app/asana/-/get\\?_asset\?asset\\?_id=(?<gid>[0-9]+)(?(" + AsanaLinks.LINK_GROUP + @")[^\s()<>]*)" + AsanaLinks.LINK_END,
         RegexOptions.CultureInvariant)]
     private static partial Regex Addresses();
 }
