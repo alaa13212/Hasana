@@ -33,6 +33,10 @@ internal static class PersonQueryExtensions
         await db.RequireActivePeopleAsync(personIds, cancellationToken);
     }
 
+    /// <summary>Which of <paramref name="personIds" /> are the ids of deactivated people.</summary>
+    public static Task<List<long>> ReadDeactivatedAsync(this HasanaDbContext db, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken) =>
+        db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt != null).Select(person => person.Id).ToListAsync(cancellationToken);
+
     /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless each of <paramref name="personIds" />, no two alike, is the id of an active person.</summary>
     public static async Task RequireActivePeopleAsync(this HasanaDbContext db, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {

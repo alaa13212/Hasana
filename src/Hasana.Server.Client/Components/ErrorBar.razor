@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
-@* Blazor shows the element around this after an unhandled error, and runs what the classes "reload" and "dismiss" name. *@
+@* What the reader sees after an unhandled error. *@
 <div role="alert" class="alert alert-error">
     <span>@Localizer["UnhandledError"]</span>
     <a href="." class="reload link">@Localizer["Reload"]</a>

@@ -121,7 +121,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_list_picked_while_Goals_finds_its_own_stays_open()
+    public async Task A_list_picked_while_Goals_finds_its_own_stays_open()
     {
         TaskCompletionSource<string?> last = new();
         _storage.Held[LAST_LIST] = last.Task;
@@ -129,7 +129,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         Navigation.NavigateTo(GoalLink.MINE);
 
         page.Render(parameters => parameters.Add(goals => goals.List, "mine"));
-        last.SetResult(GoalLink.ORGANISATION);
+        await page.InvokeAsync(() => last.SetResult(GoalLink.ORGANISATION));
 
         page.WaitForAssertion(() => Assert.Contains(Sent(), query => query.Scope == GoalScope.Mine));
         Assert.EndsWith(GoalLink.MINE, Navigation.Uri, StringComparison.Ordinal);

@@ -63,7 +63,7 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
 
             await RequireInGoalYearAsync(form.Period!, cancellationToken);
             if (form.ParentId is not null)
-                memberIds = memberIds.Except(await ReadDeactivatedAsync(memberIds, cancellationToken)).ToList();
+                memberIds = memberIds.Except(await db.ReadDeactivatedAsync(memberIds, cancellationToken)).ToList();
 
             await db.RequireActivePeopleAsync(memberIds, cancellationToken);
             made = new Goal { Name = form.Name.Trim(), TeamId = form.TeamId, Visibility = form.Visibility, OwnerId = makerId, Period = form.Period!, CreatedAt = clock.GetUtcNow() };
@@ -275,10 +275,6 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         if (!(await access.ReadRightsAsync(personId, cancellationToken)).CanOwn(goal.TeamId))
             throw new RefusedException(Refusal.GoalOwnerNotEligible);
     }
-
-    /// <summary>Which of <paramref name="personIds" /> are the ids of deactivated people.</summary>
-    private Task<List<long>> ReadDeactivatedAsync(List<long> personIds, CancellationToken cancellationToken) =>
-        db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt != null).Select(person => person.Id).ToListAsync(cancellationToken);
 
     /// <summary>Refuses with <see cref="Refusal.UnknownPerson" /> unless an active person has <paramref name="personId" />.</summary>
     private Task RequireActiveAsync(long personId, CancellationToken cancellationToken) => db.RequireActivePeopleAsync([personId], cancellationToken);

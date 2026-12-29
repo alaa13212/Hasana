@@ -300,7 +300,7 @@ else
 
     private Task EditAsync(GoalEditBase edit) => ActAsync(() => _view.MakeAsync(view => view.With(edit), () => Editor.SendAsync(edit)));
 
-    /// <summary>Makes a goal of the same team, period and readers under this one, showing it at once; whether it was accepted.</summary>
+    /// <summary>Makes a goal of the same team, period, visibility and Goal members under this one, showing it at once; whether it was accepted.</summary>
     private async Task<bool> AddSubgoalAsync(string name)
     {
         GoalDetail goal = _view.Shown!.Goal;
