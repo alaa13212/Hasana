@@ -34,7 +34,7 @@
             <dt>@Localizer["Email"]</dt>
             <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
         </dl>
-        @if (state.Person is { } other && !_details.IsForCaller)
+        @if (state is { Person: { } other, IsPasswordForAdminsOnly: false } && !_details.IsForCaller)
         {
             <p id="signed-in-as" class="notice-block"><span>@Localizer.WithUserText("InviteSignedInAs", other.Name)</span></p>
         }

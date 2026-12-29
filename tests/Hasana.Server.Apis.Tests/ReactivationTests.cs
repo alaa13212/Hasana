@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.Invites;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -65,6 +66,31 @@ public sealed class ReactivationTests(PostgresContainer postgres) : IAsyncLifeti
         _workspace.Server.Clock.Advance(RECHECK);
 
         Assert.Null((await before.GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_password_reset_link_from_before_does_not_come_back()
+    {
+        string token = await _workspace.CreateResetLinkAsync(_omar);
+        await People.DeactivateAsync(_omar.Id, Ct);
+        await People.ReactivateAsync(_omar.Id, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink,
+            () => _workspace.Server.Api<IPasswordResetService>(new CookieContainer()).ResetAsync(new PasswordResetForm { Token = token, Password = SetupTests.PASSWORD }, Ct));
+    }
+
+    [Fact]
+    public async Task An_admin_sign_in_link_from_before_does_not_come_back_and_none_is_issued_meanwhile()
+    {
+        TestWorkspace.Member noor = await _workspace.AddAdminAsync("Noor Al-Saud");
+        (_, string token) = await AdminSignInLinkTests.IssueAsync(_workspace.Server, noor.Email);
+        await People.DeactivateAsync(noor.Id, Ct);
+
+        Assert.Equal(ExitCodes.FAILURE, await _workspace.Server.RunAdminLinkAsync(new StringWriter(), noor.Email));
+
+        await People.ReactivateAsync(noor.Id, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidAdminSignInLink,
+            () => _workspace.Server.Api<ISignInService>(new CookieContainer()).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct));
     }
 
     [Fact]

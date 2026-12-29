@@ -4,6 +4,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -44,7 +45,7 @@ internal sealed class TeamUseReader(
             .. await forms.Where(form => projects.Any(project => project.Id == form.ProjectId)).Select(TeamUse.FROM_FORM).ToListAsync(cancellationToken),
             .. await templateForms.Where(part => templates.Any(template => template.Id == part.ProjectTemplateId)).Select(TeamUse.FROM_TEMPLATE_FORM).ToListAsync(cancellationToken),
         ];
-        var candidates = await db.TemplateRulesThatMayName(teamId).AsNoTracking().Include(part => part.ProjectTemplate).OrderBy(part => part.ProjectTemplate.Name).ThenBy(part => part.Position)
+        var candidates = await db.TemplateRulesThatMayName(new MentionLink(MentionKind.Team, teamId)).AsNoTracking().Include(part => part.ProjectTemplate).OrderBy(part => part.ProjectTemplate.Name).ThenBy(part => part.Position)
             .Select(part => new { Rule = part, IsReadable = templates.Any(template => template.Id == part.ProjectTemplateId) }).ToListAsync(cancellationToken);
         var naming = candidates.Where(found => templateRules.IsNamingTeam(found.Rule, teamId, cancellationToken)).ToList();
         RulesInUse inUse = await rules.FindRulesUsingAsync(new RuleUseQuery { Thing = RuleThing.Team, Ids = [teamId] }, cancellationToken);

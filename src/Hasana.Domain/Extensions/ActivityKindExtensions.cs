@@ -10,6 +10,9 @@ public static class ActivityKindExtensions
     /// <summary>The kinds of entry that give a task to the person who is their target.</summary>
     public static readonly IReadOnlyList<ActivityKind> GIVING_KINDS = [ActivityKind.Assigned, ActivityKind.ReturnedOnApproval];
 
+    /// <summary>The kinds of entry whose <see cref="Target" /> is a person.</summary>
+    public static readonly IReadOnlyList<ActivityKind> PERSON_KINDS = Enum.GetValues<ActivityKind>().Where(kind => kind.Target() == ActivityTarget.Person).ToArray();
+
     /// <summary>The kinds of entry that brought a task to Hasana with the assignee and team it already had.</summary>
     public static readonly IReadOnlyList<ActivityKind> ARRIVAL_KINDS = [ActivityKind.CreatedByRepeat, ActivityKind.ImportedFromAsana];
 

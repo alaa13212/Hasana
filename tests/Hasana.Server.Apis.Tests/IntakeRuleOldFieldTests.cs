@@ -132,8 +132,9 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         await MakeSecretAsync("First");
         long made = isCopied ? await MakeAskingAsync(_codename) : 0;
         (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
+        long saverId = isCopied ? Cast.Dina.Id : Cast.Lina.Id;
 
-        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {Cast.Dina.Id} FOR UPDATE",
+        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {saverId} FOR UPDATE",
             (() => isCopied ? CopyAsync(made) : MakeAskingAsync(_codename), () => RenameAsync(later, "Alias")));
 
         Assert.Equal((null, null), refused);

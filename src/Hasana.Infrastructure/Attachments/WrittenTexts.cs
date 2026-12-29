@@ -1,9 +1,9 @@
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Every text people write that may show pictures and mention people.</summary>
+/// <summary>The texts people write that may show pictures and mention people.</summary>
 internal static class WrittenTexts
 {
-    /// <summary>The query that reads each text as <c>body</c>, and whether it is unposted as <c>is_in_draft</c>.</summary>
+    /// <summary>The query that reads each text as it stands, without what it said before, as <c>body</c>, and whether it is unposted as <c>is_in_draft</c>.</summary>
     public const string QUERY =
         """
         SELECT description AS body, false AS is_in_draft FROM tasks
@@ -27,5 +27,18 @@ internal static class WrittenTexts
         UNION ALL SELECT description, false FROM project_templates
         UNION ALL SELECT content::text, false FROM project_template_parts
         UNION ALL SELECT description, false FROM task_template_tasks
+        """;
+
+    /// <summary>As <see cref="QUERY" />, with what the descriptions of tasks, projects and goals and the reasons of Recorded decisions said before too.</summary>
+    public const string QUERY_WITH_HISTORY =
+        $"""
+        {QUERY}
+        UNION ALL SELECT before, false FROM description_revisions
+        UNION ALL SELECT after, false FROM description_revisions
+        UNION ALL SELECT before, false FROM project_description_revisions
+        UNION ALL SELECT after, false FROM project_description_revisions
+        UNION ALL SELECT before, false FROM goal_description_revisions
+        UNION ALL SELECT after, false FROM goal_description_revisions
+        UNION ALL SELECT from_why, false FROM recorded_decision_changes
         """;
 }

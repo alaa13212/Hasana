@@ -69,7 +69,6 @@ internal sealed class InviteService(
     {
         Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownInvite);
-        RequireActive(invite.Person);
         invite.InvitedBy = admin;
         return invite;
     }, cancellationToken);

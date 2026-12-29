@@ -117,6 +117,18 @@ public sealed class InvitePageTests : LocalisedContextBase
         Assert.Empty(Open().FindAll("#signed-in-as"));
     }
 
+    [Fact]
+    public void Nobody_is_warned_when_only_admins_sign_in_with_a_password()
+    {
+        UseLanguage("en");
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Empty(page.FindAll("#signed-in-as"));
+        Assert.Single(page.FindAll("form"));
+    }
+
     [Theory]
     [InlineData("en", "Password sign-in is off. Sign in with your organisation account.")]
     [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.")]

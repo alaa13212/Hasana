@@ -6,14 +6,14 @@ namespace Hasana.Application.SignIn;
 public interface IAdminSignInLinkService
 {
     /// <summary>
-    ///     Issues a link that signs in the workspace admin with <paramref name="email" />, or the first workspace admin
-    ///     when it is null; throws <see cref="InvalidOperationException" /> when no workspace admin matches.
+    ///     Issues a link that signs in the active workspace admin with <paramref name="email" />, or the first of them
+    ///     when it is null; throws <see cref="InvalidOperationException" /> when none matches.
     /// </summary>
     Task<IssuedAdminSignInLink> IssueAsync(string? email, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Uses the link with <paramref name="token" /> and starts a session for its workspace admin; refuses with
-    ///     <see cref="Refusal.InvalidAdminSignInLink" /> when it is unknown, used, expired or its person is no longer an admin.
+    ///     <see cref="Refusal.InvalidAdminSignInLink" /> when it is unknown, used, removed, expired or its person is no longer an active admin.
     /// </summary>
     Task SignInAsync(string token, CancellationToken cancellationToken);
 }

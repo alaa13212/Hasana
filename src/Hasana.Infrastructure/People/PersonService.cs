@@ -54,7 +54,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
     private async Task<Person> FindAsync(long personId, CancellationToken cancellationToken) =>
         await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownPerson);
 
-    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" />, ends their agents' connections, closes their open Access requests and removes their invite.</summary>
+    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" />, ends their agents' connections, closes their open Access requests and removes their invite and their unused links to reset a password or sign in as an admin.</summary>
     private async Task DeactivateAsync(long adminId, long personId, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
@@ -68,6 +68,8 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
 
         await db.PushDevices.Where(device => device.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await db.Invites.Where(invite => invite.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        await db.PasswordResets.Where(reset => reset.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        await db.AdminSignInLinks.Where(link => link.PersonId == personId && link.UsedAt == null).ExecuteDeleteAsync(cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);

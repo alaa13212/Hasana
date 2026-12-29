@@ -517,7 +517,7 @@
     <value>This person already has a password account.</value>
   </data>
   <data name="RefusalUnknownInvite" xml:space="preserve">
-    <value>This invite is no longer waiting. It was accepted or cancelled.</value>
+    <value>This invite is no longer waiting. It was accepted, cancelled or removed.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
     <value>This invite link no longer works. Ask a workspace admin to send it again.</value>

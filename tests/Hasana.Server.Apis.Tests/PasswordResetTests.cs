@@ -5,6 +5,7 @@ using Hasana.Application.Invites;
 using Hasana.Application.Jobs;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Jobs;
@@ -122,6 +123,21 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         Assert.Empty(outbox.SentTo(nobodyEmail));
         Assert.DoesNotContain(outbox.SentTo(invitedEmail), email => email.Subject.Contains("Reset", StringComparison.Ordinal));
         Assert.Single(outbox.SentTo(invitedEmail));
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_gets_no_email_and_the_asker_is_not_told()
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
+        int sentBefore = server.Outbox.SentTo(email).Count;
+        await using HasanaDbContext db = server.OpenDatabase();
+        await server.Api<IPersonService>(postgres.NewAdminBrowser()).DeactivateAsync(await db.People.Where(person => person.Email == email).Select(person => person.Id).SingleAsync(Ct), Ct);
+
+        await server.RequestPasswordResetAsync(email);
+
+        Assert.Equal(sentBefore, server.Outbox.SentTo(email).Count);
+        Assert.False(await db.PasswordResets.AnyAsync(reset => reset.Person.Email == email, Ct));
     }
 
     [Fact]

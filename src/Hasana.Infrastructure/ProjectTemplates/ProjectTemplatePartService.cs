@@ -151,6 +151,7 @@ internal sealed class ProjectTemplatePartService(
         ProjectTemplatePart? saved = null;
         await access.ChangePartsAsync(form.TemplateId, async _ =>
         {
+            await db.HoldNamedPeopleAsync(rule.NamedPersonIds(), cancellationToken);
             ProjectTemplate template = await access.ReadSetupAsync(form.TemplateId, cancellationToken);
             List<ProjectTemplatePart> held = await InOrder(template.Id, ProjectTemplatePartKind.Rule).ToListAsync(cancellationToken);
             if (rule.RuleId is { } partId)
