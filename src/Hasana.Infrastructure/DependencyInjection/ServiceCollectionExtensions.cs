@@ -419,6 +419,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFollowerService, FollowerService>();
         services.AddScoped<ITaskTagging, TaskTagging>();
         services.AddScoped<ITaskFieldAnswers, TaskFieldAnswers>();
+        services.AddScoped<ITaskNameLabels, TaskNameLabels>();
         services.AddScoped<ITaskFollowing, TaskFollowing>();
         services.AddScoped<ISelectionReader, SelectionReader>();
         services.AddScoped<ISelectedDates, SelectedDates>();

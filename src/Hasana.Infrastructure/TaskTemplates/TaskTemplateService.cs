@@ -33,6 +33,7 @@ internal sealed class TaskTemplateService(
     ITasksAsTemplates tasksAsTemplates,
     INewTaskMentions mentions,
     ITaskHands hands,
+    ITaskNameLabels nameLabels,
     IRichText richText,
     ISelfSavedTexts texts,
     ITextPictures pictures,
@@ -151,6 +152,8 @@ internal sealed class TaskTemplateService(
                     throw new RefusedException(Refusal.TaskTemplateSavedMeanwhile);
 
                 made = await templateTasks.MakeAsync(template, new TemplateUse(form.Name.Trim(), form.SectionId), cancellationToken);
+                long taskId = made.TaskIds[0];
+                await nameLabels.TakeFromNamesAsync([await db.Tasks.SingleAsync(task => task.Id == taskId, cancellationToken)], cancellationToken);
             }, cancellationToken);
             await mentions.SettleAsync(made!.TaskIds, cancellationToken);
         }, cancellationToken);
