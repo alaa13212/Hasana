@@ -18,7 +18,7 @@ public interface ITaskService
     /// <summary>Adds a To do task named in one step after the last task of the section, for whoever works on the owning team's projects, and answers its id.</summary>
     /// <remarks>
     ///     Refuses others with <see cref="Refusal.ProjectChangeNotAllowed" />, its assignee, the caller when it has an <see cref="QuickAddForm.OwnDueDate" />, as assigning a task
-    ///     does, and a <see cref="QuickAddForm.DueDate" /> with <see cref="Refusal.DueDateNotAllowed" /> unless the task is the caller's or they lead or dispatch for the team.
+    ///     does, and a <see cref="QuickAddForm.DueDate" /> with <see cref="Refusal.DueDateNotAllowed" /> unless the task is the caller's or they lead or dispatch for the team. Square brackets in the name that hold a Tag or Dropdown option of its Homes become that.
     /// </remarks>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 
@@ -38,7 +38,7 @@ public interface ITaskService
     Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
-    /// <remarks>Refuses its assignee and its Due date as <see cref="QuickAddAsync" /> does.</remarks>
+    /// <remarks>Refuses its assignee and its Due date and reads the brackets in its name as <see cref="QuickAddAsync" /> does.</remarks>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
@@ -47,7 +47,7 @@ public interface ITaskService
     /// </summary>
     Task<IReadOnlyList<long>> AddSubtasksAsync(NewSubtasksForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
+    /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays, its brackets read as <see cref="QuickAddAsync" /> does.</summary>
     Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
 
     /// <summary>Sets a task's description as Markdown, kept as written but for the names in its mentions, the boxes of its checklists and unknown picture sizes, under the same rule as <see cref="AddSubtaskAsync" />, over whatever it says now.</summary>

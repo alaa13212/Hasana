@@ -10,6 +10,7 @@ public interface IAgentWriteTools
     [AgentTool("create_task", "Create a task")]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
                  AgentToolText.WRITTEN_MARKDOWN +
+                 AgentToolText.BRACKETED_NAME +
                  "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. A team that takes work only through its forms refuses with FormRequired and names each form: read one with get_form and send it with send_form instead. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. isMilestone marks it a Milestone, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise): its dueDate is then a plain date with no Start date. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, at most 100 of each, " +
                  "under the size limit and the malware scan of the app. " +
                  "With templateId, a Task template of the project from list_task_templates, the task and its subtasks are made as the template says, its dates counted in Working days from today and a task for whoever uses it given to the person you act for. " +
@@ -18,7 +19,8 @@ public interface IAgentWriteTools
     Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken);
 
     [AgentTool("create_subtasks", "Create subtasks")]
-    [Description("Creates subtasks, at most 100 in one call, under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
+    [Description("Creates subtasks, at most 100 in one call, under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId. " +
+                 AgentToolText.BRACKETED_NAME)]
     Task<CreatedSubtasks> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken);
 
     [AgentTool("move_subtask", "Move a subtask")]
@@ -28,6 +30,7 @@ public interface IAgentWriteTools
     [AgentTool("update_task", "Update tasks")]
     [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. Each list takes at most 100 entries in one call. " +
                  AgentToolText.WRITTEN_MARKDOWN +
+                 AgentToolText.BRACKETED_NAME +
                  "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date, but not while it is assigned to a team, with no person, that takes work only through its forms (FormRequiredForMilestone). " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description replaces whatever it says now, so read it with get_task first; what it replaces stays in the task's Activity history. " +

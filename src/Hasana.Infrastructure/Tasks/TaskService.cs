@@ -63,6 +63,7 @@ internal sealed class TaskService(
     ITaskHands hands,
     IFormRequirement requirement,
     INewTasks newTasks,
+    ITaskNameLabels nameLabels,
     ITriageGate triage,
     ITaskReviews reviews,
     IPullRequests pullRequests,
@@ -197,14 +198,17 @@ internal sealed class TaskService(
     public async Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTaskAsync(form.TaskId, task =>
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
+            string previous = task.Name;
             string name = form.Name.Trim();
-            if (name != task.Name)
-                activity.Record(task, new ActivityChange(ActivityKind.Renamed, task.Name, name));
+            if (name == previous)
+                return;
 
             task.Name = name;
-            return Task.CompletedTask;
+            await nameLabels.TakeFromNamesAsync([task], cancellationToken);
+            if (task.Name != previous)
+                activity.Record(task, new ActivityChange(ActivityKind.Renamed, previous, task.Name));
         }, cancellationToken);
     }
 
@@ -472,6 +476,7 @@ internal sealed class TaskService(
             await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
             added = form.Names.Select((name, index) => newTasks.AddSubtask(new NewSubtask(parent, name.Trim(), position + index) { SectionId = form.SectionId })).ToList();
             await changes.SaveSoFarAsync(cancellationToken);
+            await nameLabels.TakeFromNamesAsync(added, cancellationToken);
             foreach (TaskItem subtask in added)
                 activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));
 
@@ -487,6 +492,7 @@ internal sealed class TaskService(
         await changes.ChangeProjectAsync(wanted[0].ProjectId, async () =>
         {
             added = await newTasks.AddAllAsync(wanted, cancellationToken);
+            await nameLabels.TakeFromNamesAsync(added, cancellationToken);
             await complete(added);
         }, cancellationToken);
         return added.Select(task => task.Id).ToList();
