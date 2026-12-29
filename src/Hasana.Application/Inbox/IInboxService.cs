@@ -38,7 +38,7 @@ public interface IInboxService
     /// </summary>
     Task SnoozeRowsAsync(SnoozeInboxRowsForm form, CancellationToken cancellationToken);
 
-    /// <summary>Archives the caller's rows, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>
+    /// <summary>Archives the caller's rows, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does, and an agent's call with <see cref="Refusal.InboxItemWaitsForAnswer" /> while one waits for the caller's own answer.</summary>
     Task ArchiveRowsAsync(InboxRowsForm form, CancellationToken cancellationToken);
 
     /// <summary>Puts the caller's snoozed or archived rows back in their queues, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>

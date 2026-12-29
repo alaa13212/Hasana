@@ -15084,4 +15084,13 @@
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>لم تعد هذه الصورة موجودة. اختر صورة أخرى.</value>
   </data>
+  <data name="RefusalIntakeAssignmentNeedsDueDate" xml:space="preserve">
+    <value>حدّد تاريخ استحقاق لإسناد هذه المهمة من الوارد.</value>
+  </data>
+  <data name="RefusalAgentDueDateOnlyFromIntake" xml:space="preserve">
+    <value>لا يحدد الوكيل تاريخ الاستحقاق بهذه الطريقة إلا عند إسناد مهمة من طلبات الفريق.</value>
+  </data>
+  <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
+    <value>ينتظر هذا العنصر ردك، فلا يستطيع الوكيل أرشفته. يمكنه تأجيله بدلًا من ذلك.</value>
+  </data>
 </root>

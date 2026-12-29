@@ -48,6 +48,28 @@ public sealed class CliTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_person_tidies_their_Inbox_and_triages_from_the_terminal()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        long team = await workspace.CreateTeamAsync("Design");
+        Member sara = await workspace.AddPersonToAsync("Sara Qahtani", (team, TeamRole.Lead));
+        Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (team, TeamRole.Member));
+        long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Garden", team), "Water");
+        await mona.AssignTeamAsync(task, team);
+        using TerminalOfPerson terminal = new(workspace.Server, sara.Browser);
+        await terminal.RunAsync("login", ROOT);
+
+        AgentInboxRow row = Assert.Single((await terminal.ReadAsync<AgentInboxList>("list-inbox", "TeamIntake")).Rows.Items);
+        AgentIntakeList intake = await terminal.ReadAsync<AgentIntakeList>("list-intake", team.ToString());
+        await terminal.AnswerAsync("update-task", "--task-id", task.ToString(), "--assignee-id", mona.Id.ToString(), "--due-date", "2026-12-21");
+        await terminal.AnswerAsync("archive-inbox", "--rows", $$"""{"itemId":{{row.ItemId}},"isGroup":false}""");
+
+        Assert.Equal(task, Assert.Single(intake.Teams[0].Tasks).TaskId);
+        Assert.Equal((mona.Id, new DateOnly(2026, 12, 21)), ((await sara.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id, (await sara.Tasks.GetTaskAsync(task, Ct)).DueDate));
+        Assert.Equal(row.ItemId, Assert.Single((await terminal.ReadAsync<AgentInboxList>("list-inbox", "Archived")).Rows.Items).ItemId);
+    }
+
+    [Fact]
     public async Task A_sign_in_that_may_only_read_changes_nothing()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);

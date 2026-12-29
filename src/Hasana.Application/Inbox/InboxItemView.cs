@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.People;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 
@@ -32,6 +33,10 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
 
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
+
+    /// <summary>Whether it still waits for the reader's own verdict, decision, Wizard round answers or answer to an Access request.</summary>
+    [JsonIgnore]
+    public bool IsWaitingForAnswer => Kind == NoticeKind.AccessRequested ? AccessRequest is { State: AccessRequestState.Open } : NoticeFacts.Of(Kind).IsAskingForAnswer && !Standing.IsSettled;
 
     /// <summary>The view once its reader has seen the item.</summary>
     public InboxItemView AsSeen() => this with { IsNew = false };

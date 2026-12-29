@@ -363,13 +363,13 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     private async Task<AssignTaskForm?> AssignmentOfAsync(TaskDetail task, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if (update.AssigneeId is not { } personId || task.Assignee?.Id == personId)
-            return null;
+            return update.DueDate is null ? null : throw new RefusedException(Refusal.AgentDueDateOnlyFromIntake);
 
         if (!task.CanAssign)
             throw new RefusedException(Refusal.AssignmentNotAllowed);
 
         IReadOnlyList<PersonSummary> assignable = await tasks.GetAssignableAsync(task.Id, cancellationToken);
-        return assignable.Any(person => person.Id == personId) ? new AssignTaskForm { TaskId = task.Id, PersonId = personId } : throw new RefusedException(Refusal.AssigneeNotInTeam);
+        return assignable.Any(person => person.Id == personId) ? new AssignTaskForm { TaskId = task.Id, PersonId = personId, DueDate = update.DueDate } : throw new RefusedException(Refusal.AssigneeNotInTeam);
     }
 
     private async Task<IReadOnlyList<TaskRow>> SectionOfAsync(long parentId, long? sectionId, CancellationToken cancellationToken)

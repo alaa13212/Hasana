@@ -77,8 +77,8 @@ public interface ISelectionService
     /// <summary>Moves Intake items the caller triages to another team's Intake.</summary>
     Task ForwardAsync(SelectionTeamForm form, CancellationToken cancellationToken);
 
-    /// <summary>Assigns Intake items to the caller, whose teams allow claiming.</summary>
-    Task ClaimAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+    /// <summary>Assigns Intake items to the caller, whose teams allow claiming, all with the same Due date when one is named; an agent's call that names none refuses each with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.</summary>
+    Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken);
 
     /// <summary>Declines Intake items the caller triages, with no offer to undo it.</summary>
     Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken);

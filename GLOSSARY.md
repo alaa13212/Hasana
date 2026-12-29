@@ -419,7 +419,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant, or the Hasana CLI, that a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict, answers no Decision request and only reads Goals and Rules.
+An AI assistant, or the Hasana CLI, that a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may triage, tidy the Inbox and send Forms, but builds none, and answer and finish a Wizard round, but gives no verdict, answers no Decision request and only reads Goals and Rules.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
@@ -461,7 +461,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
+A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.

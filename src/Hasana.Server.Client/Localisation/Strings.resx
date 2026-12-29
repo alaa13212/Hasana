@@ -15084,4 +15084,13 @@
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>This picture is no longer here. Choose another one.</value>
   </data>
+  <data name="RefusalIntakeAssignmentNeedsDueDate" xml:space="preserve">
+    <value>Set a Due date to assign this task from the Intake.</value>
+  </data>
+  <data name="RefusalAgentDueDateOnlyFromIntake" xml:space="preserve">
+    <value>An agent can set a Due date this way only while it assigns a task from an Intake.</value>
+  </data>
+  <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
+    <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
+  </data>
 </root>
