@@ -202,6 +202,71 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_upload_for_an_earlier_kind_neither_holds_the_request_up_nor_ends_the_wait_for_a_later_one()
+    {
+        StubBrowserFiles files = new();
+        Services.AddSingleton<IBrowserFiles>(files);
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, DECK);
+        ask.Pick("review-reviewers-0", 0);
+        TaskCompletionSource earlier = SendDeck();
+        ask.Find("#review-kind-0").Change("0");
+        TaskCompletionSource later = SendDeck();
+        files.Answer.Add(new SentFile("old.pdf", 3, 71));
+
+        earlier.SetResult();
+        ask.Find("#request-approval-form").Submit();
+        Assert.NotEmpty(ask.FindAll("#review-files-0-refusal"));
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default)));
+
+        files.Answer[0] = new SentFile("deck.pdf", 3, 72);
+        later.SetResult();
+        ask.WaitForElement("#review-file-0-file-72");
+        ask.Find("#request-approval-form").Submit();
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal([72L], sent.Files.Select(file => file.AttachmentId));
+
+        TaskCompletionSource SendDeck()
+        {
+            TaskCompletionSource gate = new();
+            files.Gate = gate.Task;
+            ask.Find("#review-kind-0").Change("2");
+            ask.Find("#review-file-0-attach-file").Change("deck.pdf");
+            return gate;
+        }
+    }
+
+    [Fact]
+    public void Uploads_that_set_off_before_and_after_a_look_at_another_request_are_both_waited_for()
+    {
+        StubBrowserFiles files = new();
+        Services.AddSingleton<IBrowserFiles>(files);
+        IRenderedComponent<RequestApproval> ask = Ask(LINK, DECK);
+        ask.Pick("review-reviewers-0", 0);
+        ask.Find("#review-kind-0").Change("2");
+        TaskCompletionSource first = new();
+        files.Gate = first.Task;
+        ask.Find("#review-file-0-attach-file").Change("first.pdf");
+        ask.Find("#review-kind-DecisionRequest").Change(true);
+        ask.Find("#review-kind-WorkReview").Change(true);
+        TaskCompletionSource second = new();
+        files.Gate = second.Task;
+        ask.Find("#review-file-0-attach-file").Change("second.pdf");
+        files.Answer.Add(new SentFile("first.pdf", 3, 71));
+
+        first.SetResult();
+        ask.WaitForElement("#review-file-0-file-71");
+        ask.Find("#request-approval-form").Submit();
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default)));
+
+        files.Answer[0] = new SentFile("second.pdf", 3, 72);
+        second.SetResult();
+        ask.WaitForElement("#review-file-0-file-72");
+        ask.Find("#request-approval-form").Submit();
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
+        Assert.Equal([71L, 72L], sent.Files.Select(file => file.AttachmentId));
+    }
+
+    [Fact]
     public void A_request_without_kinds_offers_no_kind_picker()
     {
         UseLanguage("en");

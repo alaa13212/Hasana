@@ -5100,9 +5100,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>No start date</value>
   </data>
-  <data name="DeliverableType" xml:space="preserve">
-    <value>Type</value>
-  </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>Other work</value>
   </data>

@@ -6,6 +6,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
@@ -16,6 +17,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
@@ -61,9 +63,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     start = await LinkAsync(deliverable, new Linking(link, read[link.Address], task, start), cancellationToken);
 
                 added.Add(deliverable, start);
-                await AttachAsync(deliverable, new FileAsking(task, deliverableForm), cancellationToken);
                 created.Add(deliverable);
             }
+
+            await AttachAsync(task, created.Zip(form.Deliverables).ToList(), cancellationToken);
 
             ReviewTransition transition = new ReviewedTask(task, asking.Reviews).RequestWork(added, now);
             await followUp.ApplyAsync(task, transition, cancellationToken);
@@ -125,9 +128,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     review.Add(additions[deliverableForm], linking[deliverableForm]);
                 }
             }, now);
-            foreach ((DeliverableForm deliverableForm, Deliverable added) in additions)
-                await AttachAsync(added, new FileAsking(task, deliverableForm), cancellationToken);
-
+            await AttachAsync(task, additions.Select(addition => (addition.Value, addition.Key)).ToList(), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
@@ -413,14 +414,18 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             }
         }
 
-        await AttachAsync(deliverable, new FileAsking(task, asked), cancellationToken);
+        await AttachAsync(task, [(deliverable, asked)], cancellationToken);
         await followUp.ApplyAsync(task, transition, cancellationToken);
         await TellAskedAsync(task, [deliverable], cancellationToken);
     }
 
-    /// <summary>Puts the files the caller uploaded for <paramref name="deliverable" /> on its current round.</summary>
-    private async Task AttachAsync(Deliverable deliverable, FileAsking asking, CancellationToken cancellationToken) =>
-        deliverable.CurrentRound.Attachments.AddRange(await db.TakeUnsentAsync(new UnsentFileHolder(asking.Task.Id, session.RequirePersonId()), asking.Form.Files.Select(file => file.AttachmentId), cancellationToken));
+    /// <summary>Puts the files the caller uploaded for each of the <paramref name="asked" /> deliverables of <paramref name="task" /> on its current round.</summary>
+    private async Task AttachAsync(TaskItem task, IReadOnlyList<(Deliverable Deliverable, DeliverableForm Form)> asked, CancellationToken cancellationToken)
+    {
+        List<Attachment> uploads = await db.TakeUnsentAsync(new UnsentFileHolder(task.Id, session.RequirePersonId()), asked.SelectMany(pair => pair.Form.Files).Select(file => file.AttachmentId), cancellationToken);
+        foreach ((Deliverable deliverable, DeliverableForm form) in asked)
+            deliverable.CurrentRound.Attachments.AddRange(uploads.Where(upload => form.Files.Any(file => file.AttachmentId == upload.Id)));
+    }
 
     /// <summary>Refuses an optional deliverable asked with a type where it would leave the review with less to hold it up than a change may.</summary>
     private static void RequireOptionalLetsNothingGo(OptionalAsking asking)
@@ -746,9 +751,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyDictionary<DeliverableForm, DeliverableKind> KindOf,
         IReadOnlyDictionary<DeliverableForm, PullRequestLink> Links,
         IReadOnlyList<DeliverableTerms> Asked);
-
-    /// <summary>A deliverable asked about a task, with the files uploaded for it.</summary>
-    private readonly record struct FileAsking(TaskItem Task, DeliverableForm Form);
 
     /// <summary>How many new pull requests a request about a task links.</summary>
     private readonly record struct LinkAsking(long TaskId, int Count);

@@ -192,6 +192,23 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         Assert.NotNull(ask.Find($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Changing_a_request_names_a_waiting_deliverable_by_its_type_and_offers_an_added_one_none(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK with { IsPending = true }, ART_CHECK with { Id = 9, Name = "Sound check" }], []));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(DefaultServerAnswers.SAAD)));
+
+        review.Find("#change-review-open").Click();
+        review.Find("#add-deliverable").Click();
+
+        Assert.Contains("Art check", review.Find("#deliverable-fields-0").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(review.Find("#review-name-1"));
+        Assert.Empty(review.FindAll("select[id^=review-type-]"));
+    }
+
     private static TaskDetail Asked(params PersonSummary[] reviewers) => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {
         CanEdit = true,

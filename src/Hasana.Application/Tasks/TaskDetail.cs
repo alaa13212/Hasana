@@ -83,6 +83,13 @@ public sealed record TaskDetail(
     /// <summary>Whether the reader may make a copy of the task beside it.</summary>
     public bool CanDuplicate { get; init; }
 
+    /// <summary>Whether the task offers the reader a Review type of a Work review that does not wait already; told only of a task that has a review.</summary>
+    public bool HasReviewTypeLeft { get; init; }
+
+    /// <summary>Whether a decision is all that is left to ask for, and no approval.</summary>
+    [JsonIgnore]
+    public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft;
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
@@ -144,6 +151,7 @@ public sealed record TaskDetail(
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
             CanDuplicate = readout.CanDuplicate,
+            HasReviewTypeLeft = readout.HasReviewTypeLeft,
             Appreciations = readout.Appreciations,
         };
     }

@@ -3,6 +3,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +70,3 @@ internal static class AttachmentQueryExtensions
         db.ReadableAttachments(scope).AsNoTracking()
             .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
 }
-
-/// <summary>Whose unsent files, and for what task.</summary>
-internal readonly record struct UnsentFileHolder(long TaskId, long? PersonId);

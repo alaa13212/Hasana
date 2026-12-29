@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
@@ -6,9 +7,13 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -16,6 +21,8 @@ namespace Hasana.Server.Client.Tests;
 public sealed class RequestApprovalFormTests : LocalisedContextBase
 {
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
+
+    private static readonly OfferedReviewType ART_CHECK = new(8, ReviewKind.WorkReview, "Art check", null, 2, null, new DateOnly(2026, 12, 18), ApprovalRule.AnyOne, null, false, false);
 
     private static TaskDetail Reviewed => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {
@@ -140,6 +147,92 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
 
         Assert.Equal("Ask for a decision", pane.Find("#request-approval-open").TextContent.Trim());
     }
+
+    [Theory]
+    [InlineData("en", "Request approval", "Ask for a decision")]
+    [InlineData("ar", "طلب الموافقة", "طلب قرار")]
+    public void The_button_form_menu_and_palette_ask_for_an_approval_while_a_Review_type_is_left(string code, string approval, string decision)
+    {
+        UseLanguage(code);
+        TaskDetail waiting = Reviewed with { Status = WorkStatus.InReview, Review = Reviewed.Review! with { Deliverables = [Reviewed.Review.Deliverables[0] with { CanAnswer = true, IsPending = true }] } };
+        TaskAction action = TaskAction.ALL.Single(own => own.ControlId == InlineForm<object>.OpenIdOf(RequestApproval.ID));
+        OfferTypes(ART_CHECK);
+
+        foreach ((bool isLeft, string words) in new[] { (true, approval), (false, decision) })
+        {
+            Answer(Reviewed with { HasReviewTypeLeft = isLeft });
+            IRenderedComponent<TaskPane> pane = Open();
+            Assert.Equal(words, pane.Find("#request-approval-open").TextContent.Trim());
+            Assert.Equal(words, pane.Find("#request-approval").GetAttribute("aria-label"));
+
+            Answer(waiting with { HasReviewTypeLeft = isLeft });
+            IRenderedComponent<TaskPane> menu = Show();
+            menu.Find($"#{MoreActionsMenu.ButtonIdOf(TaskPane.MENU_ID)}").Click();
+            Assert.Equal(words, menu.Find("#request-approval-open").TextContent.Trim());
+
+            TaskStanding standing = new(Reviewed with { HasReviewTypeLeft = isLeft }, AssigneeCandidates.NONE, null);
+            Assert.Equal(words, Services.GetRequiredService<IStringLocalizer<Strings>>()[action.NameKeyOf(standing)]);
+        }
+    }
+
+    [Fact]
+    public void Several_deliverables_offer_no_Review_type()
+    {
+        OfferTypes(ART_CHECK, ART_CHECK with { Id = 9, Name = "Sound check" });
+
+        IRenderedComponent<TaskPane> pane = OpenWithTwo();
+
+        Assert.NotEmpty(pane.FindAll("#ask-type-8"));
+        Assert.Empty(pane.FindAll("select[id^=review-type-]"));
+        pane.Find("#request-approval-form").Submit();
+        Assert.All(Assert.Single(Requested).Deliverables, part => Assert.Null(part.TypeId));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_taken_approval_with_a_note_stays_within_reach_and_opens_again_once_a_decision_was_sent(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Open();
+        pane.Find("#review-note").Change("Look at the colours");
+        Answer(Reviewed);
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForElement("#request-taken");
+
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#review-kind-WorkReview").Change(true);
+        Assert.Equal("Look at the colours", pane.Find("#review-note").GetAttribute("value"));
+        Assert.True(pane.Find("#request-approval-submit").HasAttribute("disabled"));
+
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#decision-question").Change("Which colours?");
+        pane.Pick("decision-decider", 0);
+        pane.Find("#request-approval-form").Submit();
+
+        pane.WaitForAssertion(() => Assert.Equal("Look at the colours", pane.Find("#review-note").GetAttribute("value")));
+        Assert.Equal("Which colours?", Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.AskAsync(default!, default))).Question);
+        pane.WaitForAssertion(() => Assert.Equal("review-note", _elements.Focused[^1]));
+        Assert.NotEmpty(pane.FindAll("#request-taken"));
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        Assert.True(string.IsNullOrEmpty(pane.Find("#decision-question").GetAttribute("value")));
+        Assert.Empty(Requested);
+    }
+
+    [Fact]
+    public async Task A_taken_approval_nothing_was_typed_in_goes_once_another_kind_is_picked()
+    {
+        IRenderedComponent<TaskPane> pane = Open();
+        Answer(Reviewed);
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForElement("#request-taken");
+
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+
+        Assert.Empty(pane.FindAll("#review-kind-WorkReview"));
+    }
+
+    private void OfferTypes(params OfferedReviewType[] types) => Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+        new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [], [], types, []));
 
     private void Answer(TaskDetail detail) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);
 

@@ -5,6 +5,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;

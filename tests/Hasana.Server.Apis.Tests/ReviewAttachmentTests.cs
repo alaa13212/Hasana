@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
@@ -17,7 +18,7 @@ using Hasana.Server.Apis.Tests.Extensions;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Files and links on the rounds of a task's reviews, and what changing them does to the approvals given.</summary>
-public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLifetime
+public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -126,6 +127,40 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
 
         Assert.Equal(id, Assert.Single((await DetailAsync()).Review!.Deliverables[1].Rounds[^1].Attachments!).Id);
         Assert.Equal(HttpStatusCode.OK, await Files(_cast.Lina).DownloadStatusAsync(id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_files_of_every_deliverable_are_read_in_one_and_each_goes_to_its_own(bool isAdding)
+    {
+        QueryCount queries = new();
+        _cast.Workspace.Server.Intercept(queries);
+        List<DeliverableForm> parts = [];
+        if (isAdding)
+        {
+            DeliverableForm code = Asked(_cast.Sara);
+            code.Name = "Code";
+            await _cast.RequestApprovalAsync(code);
+            code.Id = (await DeliverableAsync()).Id;
+            parts.Add(code);
+        }
+
+        List<long> ids = [];
+        foreach (string name in new[] { "Video", "Poster", "Banner" })
+        {
+            DeliverableForm part = Asked(_cast.Lina);
+            part.Name = name;
+            ids.Add(await DraftAsync(_cast.Mona, _cast.TaskId));
+            part.Files = [new DeliverableFile(ids[^1])];
+            parts.Add(part);
+        }
+
+        RequestApprovalForm form = new() { TaskId = _cast.TaskId, Deliverables = parts };
+        await queries.OfAsync(() => isAdding ? _cast.Mona.Reviews.ChangeRequestAsync(form, Ct) : _cast.Mona.Reviews.RequestApprovalAsync(form, Ct));
+
+        Assert.Equal(1, queries.OfPattern(UnsentFilesRead()));
+        Assert.Equal(ids, (await DetailAsync()).Review!.Deliverables.TakeLast(ids.Count).Select(deliverable => Assert.Single(deliverable.Rounds[^1].Attachments!).Id));
     }
 
     [Fact]
@@ -424,6 +459,9 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
 
     /// <summary>Uploads a file for a review request on the task with <paramref name="taskId" /> that is not sent yet.</summary>
     private Task<long> DraftAsync(TestWorkspace.Member member, long taskId) => Files(member).UploadAsync(new AttachmentPlace { TaskId = taskId, IsForReviewRequest = true }, "hero.png");
+
+    [GeneratedRegex(@"FROM attachments AS (\w+)\s+WHERE .*\1\.is_draft AND \1\.task_id = ", RegexOptions.Singleline)]
+    private static partial Regex UnsentFilesRead();
 
     private AttachmentCalls Files(TestWorkspace.Member member) => new(_cast.Workspace, member);
 

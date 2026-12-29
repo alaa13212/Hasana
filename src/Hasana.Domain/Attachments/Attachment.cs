@@ -49,7 +49,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The length of a <see cref="StorageKey" />.</summary>
     public const int STORAGE_KEY_LENGTH = 32;
 
-    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, and a Text picture for a text to show it, unless a draft holds it.</summary>
+    /// <summary>How long an upload for a comment, a review request, a Form or a Task template waits to be sent or saved, and a Text picture for a text to show it, unless a draft holds it.</summary>
     public static readonly TimeSpan UNSENT_LIFETIME = TimeSpan.FromDays(1);
 
     /// <summary>Whether it is a Text picture no saved text is known to have shown, a draft aside.</summary>

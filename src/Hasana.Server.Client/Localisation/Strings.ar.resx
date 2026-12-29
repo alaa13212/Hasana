@@ -5100,9 +5100,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>لا يوجد تاريخ بدء</value>
   </data>
-  <data name="DeliverableType" xml:space="preserve">
-    <value>النوع</value>
-  </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>عمل آخر</value>
   </data>

@@ -34,7 +34,11 @@ public sealed class DeliverableForm
 
     /// <summary>Whether files for the deliverable are on their way.</summary>
     [JsonIgnore]
-    public bool IsUploading { get; set; }
+    public bool IsUploading => Uploads.IsAny;
+
+    /// <summary>The uploads for the kind the deliverable has now.</summary>
+    [JsonIgnore]
+    public DeliverableUploads Uploads { get; set; } = new();
 
     /// <summary>
     ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.
