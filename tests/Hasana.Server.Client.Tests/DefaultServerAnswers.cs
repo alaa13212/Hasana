@@ -99,6 +99,9 @@ internal static class DefaultServerAnswers
     public const string TOKEN = "secret-token";
     public const string PROVIDER_ADDRESS = "https://login.alnoor.example/authorize?state=abc";
 
+    /// <summary>What the link of the search saved last names it by.</summary>
+    public static readonly Guid MADE_SEARCH_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a60");
+
     public static readonly DateTimeOffset POSTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
     public static readonly DateTimeOffset CONNECTED = POSTED;
 
@@ -604,7 +607,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), []);
         server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), []);
         server.Answer<ISavedSearchService, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), new FoundSavedSearch(null));
-        server.Answer<ISavedSearchService, long>(service => service.SaveSearchAsync(default!, default), 60L);
+        server.Answer<ISavedSearchService, SavedSearchListing>(service => service.SaveSearchAsync(default!, default), new SavedSearchListing(60, "logo", MADE_SEARCH_KEY));
         server.Answer<ISavedSearchService>(service => service.ChangeSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));

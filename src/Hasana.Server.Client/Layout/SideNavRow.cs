@@ -30,7 +30,7 @@ public sealed record SideNavRow(long Id, string Key, string Name, string Href)
     };
 
     /// <summary>The row of <paramref name="search" />.</summary>
-    public static SideNavRow From(SavedSearchListing search, bool isCurrent) => new(search.Id, $"saved-search-{search.Id}", search.Name, RelativeOf(SearchAddress.WriteSaved(search.Id))) { IsCurrent = isCurrent };
+    public static SideNavRow From(SavedSearchListing search, bool isCurrent) => new(search.Id, $"saved-search-{search.Id}", search.Name, RelativeOf(SearchAddress.WriteSaved(search.LinkKey))) { IsCurrent = isCurrent };
 
     /// <summary>The id of the row of a Pin on <paramref name="subject" />, which no other Pin of any kind has.</summary>
     public static long IdOf(PinSubject subject) => (subject.Id * KIND_COUNT) + (long)subject.Kind;

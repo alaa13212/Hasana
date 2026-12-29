@@ -153,4 +153,5 @@ public enum IconName
     LetterCase,
     CloudOff,
     ExternalLink,
+    Appearance,
 }

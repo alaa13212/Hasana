@@ -8,6 +8,8 @@ internal sealed class BrowserAppearance(IJSRuntime js) : IBrowserAppearance
     private const string READ = "hasanaAppearance.read";
     private const string CHOOSE = "hasanaAppearance.choose";
 
+    public event EventHandler? Changed;
+
     public async Task<Appearance> ReadAsync()
     {
         try
@@ -29,5 +31,7 @@ internal sealed class BrowserAppearance(IJSRuntime js) : IBrowserAppearance
         catch (JSException)
         {
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -38,24 +38,24 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_saved_search_keeps_its_words_filter_and_scope_and_lists_in_the_order_it_was_saved()
     {
         FilterGroup where = new() { Conditions = [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [FilterValues.ME] }] };
-        long first = await SaveAsync(_mona, New("  Mine  ", new SavedSearchContent { Text = "logo", Where = where, Scope = new SearchScope(SearchScopeKind.Project, 5) }));
-        long second = await SaveAsync(_mona, New("Words", new SavedSearchContent { Text = "poster" }));
+        SavedSearchListing first = await SaveAsync(_mona, New("  Mine  ", new SavedSearchContent { Text = "logo", Where = where, Scope = new SearchScope(SearchScopeKind.Project, 5) }));
+        SavedSearchListing second = await SaveAsync(_mona, New("Words", new SavedSearchContent { Text = "poster" }));
 
-        SavedSearchSummary seen = (await Searches(_mona).GetSavedSearchAsync(first, Ct)).Search!;
+        SavedSearchSummary seen = (await Searches(_mona).GetSavedSearchAsync(first.LinkKey, Ct)).Search!;
 
         Assert.Equal(("Mine", "logo", true), (seen.Name, seen.Search.Text, seen.IsOwn));
         Assert.Equal(FilterAddress.Write(where), FilterAddress.Write(seen.Search.Where));
         Assert.Equal(new SearchScope(SearchScopeKind.Project, 5), seen.Search.Scope);
-        Assert.Equal([first, second], (await Searches(_mona).GetSavedSearchesAsync(Ct)).Select(search => search.Id).ToArray());
+        Assert.Equal([first, second], await Searches(_mona).GetSavedSearchesAsync(Ct));
     }
 
     [Fact]
     public async Task A_saved_list_from_a_Report_keeps_its_exact_dates_and_a_broken_one_is_not_saved()
     {
         ReportCondition late = new() { PersonId = _mona.Id, Dates = new ReportDates(new DateOnly(2026, 9, 9), new DateOnly(2026, 12, 8)), Number = ReportNumber.Late };
-        long id = await SaveAsync(_mona, New("Late", new SavedSearchContent { Report = late }));
+        SavedSearchListing saved = await SaveAsync(_mona, New("Late", new SavedSearchContent { Report = late }));
 
-        Assert.Equal(late, (await Searches(_mona).GetSavedSearchAsync(id, Ct)).Search!.Search.Report);
+        Assert.Equal(late, (await Searches(_mona).GetSavedSearchAsync(saved.LinkKey, Ct)).Search!.Search.Report);
         await TestWorkspace.AssertRefusedAsync(Refusal.ReportNumberNotShown, () => SaveAsync(_mona, New("Late", new SavedSearchContent { Report = late with { Dates = null } })));
     }
 
@@ -70,27 +70,27 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Anyone_opens_a_saved_search_by_its_id_in_its_latest_version_and_only_its_owner_may_change_it()
+    public async Task Anyone_opens_a_saved_search_by_its_key_in_its_latest_version_and_only_its_owner_may_change_it()
     {
-        long id = await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }));
+        (long id, _, Guid key) = await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }));
         await Searches(_mona).ChangeSavedSearchAsync(new ChangeSavedSearchForm { SavedSearchId = id, Content = new SavedSearchContent { Text = "poster" } }, Ct);
 
-        SavedSearchSummary seen = (await Searches(_sara).GetSavedSearchAsync(id, Ct)).Search!;
+        SavedSearchSummary seen = (await Searches(_sara).GetSavedSearchAsync(key, Ct)).Search!;
 
         Assert.Equal(("poster", false), (seen.Search.Text, seen.IsOwn));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedSearch, () => Searches(_sara).ChangeSavedSearchAsync(new ChangeSavedSearchForm { SavedSearchId = id, Content = new SavedSearchContent { Text = "x" } }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedSearch, () => Searches(_sara).RenameSavedSearchAsync(new RenameSavedSearchForm { SavedSearchId = id, Name = "Mine" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedSearch, () => Searches(_sara).MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = id, Places = 1 }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSavedSearch, () => Searches(_sara).DeleteSavedSearchAsync(id, Ct));
-        Assert.Equal("poster", (await Searches(_mona).GetSavedSearchAsync(id, Ct)).Search!.Search.Text);
+        Assert.Equal("poster", (await Searches(_mona).GetSavedSearchAsync(key, Ct)).Search!.Search.Text);
     }
 
     [Fact]
     public async Task Renaming_moving_and_deleting_keep_the_order_the_owner_dragged()
     {
-        long a = await SaveAsync(_mona, New("A", new SavedSearchContent { Text = "a" }));
-        long b = await SaveAsync(_mona, New("B", new SavedSearchContent { Text = "b" }));
-        long c = await SaveAsync(_mona, New("C", new SavedSearchContent { Text = "c" }));
+        long a = (await SaveAsync(_mona, New("A", new SavedSearchContent { Text = "a" }))).Id;
+        (long b, _, Guid key) = await SaveAsync(_mona, New("B", new SavedSearchContent { Text = "b" }));
+        long c = (await SaveAsync(_mona, New("C", new SavedSearchContent { Text = "c" }))).Id;
 
         await Searches(_mona).MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = c, Places = -2 }, Ct);
         await Searches(_mona).MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = a, Places = 9 }, Ct);
@@ -101,7 +101,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         await Searches(_mona).DeleteSavedSearchAsync(b, Ct);
 
         Assert.Equal([c, a], (await Searches(_mona).GetSavedSearchesAsync(Ct)).Select(search => search.Id).ToArray());
-        Assert.Null((await Searches(_sara).GetSavedSearchAsync(b, Ct)).Search);
+        Assert.Null((await Searches(_sara).GetSavedSearchAsync(key, Ct)).Search);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         ChangeSignal other = new();
         await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.SavedSearches, _sara.Id), other.SignalAsync);
 
-        long id = await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }));
+        long id = (await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }))).Id;
         await signal.WaitAsync();
         await Searches(_mona).RenameSavedSearchAsync(new RenameSavedSearchForm { SavedSearchId = id, Name = "Poster" }, Ct);
         await signal.WaitAsync();
@@ -150,7 +150,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
     {
         List<long> ids = new();
         foreach (string name in (string[])["A", "B", "C", "D"])
-            ids.Add(await SaveAsync(_mona, New(name, new SavedSearchContent { Text = name })));
+            ids.Add((await SaveAsync(_mona, New(name, new SavedSearchContent { Text = name }))).Id);
 
         for (int race = 0; race < RACES; race++)
         {
@@ -168,8 +168,8 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Renaming_and_deleting_at_once_end_with_it_gone_and_never_a_half_change()
     {
-        long id = await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }));
-        long kept = await SaveAsync(_mona, New("Kept", new SavedSearchContent { Text = "kept" }));
+        long id = (await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }))).Id;
+        long kept = (await SaveAsync(_mona, New("Kept", new SavedSearchContent { Text = "kept" }))).Id;
 
         Task rename = Searches(_mona).RenameSavedSearchAsync(new RenameSavedSearchForm { SavedSearchId = id, Name = "Poster" }, Ct);
         Task delete = Searches(_mona).DeleteSavedSearchAsync(id, Ct);
@@ -224,7 +224,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
 
     private static NewSavedSearchForm New(string name, SavedSearchContent content) => new() { Name = name, Content = content };
 
-    private Task<long> SaveAsync(TestWorkspace.Member member, NewSavedSearchForm form) => Searches(member).SaveSearchAsync(form, Ct);
+    private Task<SavedSearchListing> SaveAsync(TestWorkspace.Member member, NewSavedSearchForm form) => Searches(member).SaveSearchAsync(form, Ct);
 
     private ISavedSearchService Searches(TestWorkspace.Member member) => _workspace.Server.Api<ISavedSearchService>(member.Browser);
 }

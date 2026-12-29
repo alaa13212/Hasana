@@ -42,7 +42,7 @@
             <div class="search-start-links">
                 @foreach (SavedSearchListing saved in _saved)
                 {
-                    <a @key="saved.Id" id="@($"search-saved-{saved.Id}")" class="search-find" href="@SearchAddress.WriteSaved(saved.Id)">
+                    <a @key="saved.Id" id="@($"search-saved-{saved.Id}")" class="search-find" href="@SearchAddress.WriteSaved(saved.LinkKey)">
                         <Icon Name="IconName.Search" Class="size-4 shrink-0 opacity-60"/>
                         <span class="search-find-name"><UserText Text="@saved.Name"/></span>
                     </a>

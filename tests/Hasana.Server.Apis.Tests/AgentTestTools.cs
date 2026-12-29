@@ -54,7 +54,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
 
     [McpServerTool(Name = "test_save_search", ReadOnly = false)]
     [Description("Saves a search under a name.")]
-    public Task<long> SaveSearchAsync(string name, string text, CancellationToken cancellationToken) =>
+    public Task<SavedSearchListing> SaveSearchAsync(string name, string text, CancellationToken cancellationToken) =>
         savedSearches.SaveSearchAsync(new NewSavedSearchForm { Name = name, Content = new SavedSearchContent { Text = text } }, cancellationToken);
 
     [McpServerTool(Name = "test_make_form", ReadOnly = false)]

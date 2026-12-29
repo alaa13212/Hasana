@@ -44,10 +44,10 @@ public sealed class ProjectOperatorTests
     public void Operators_the_kind_lacks_stay_in_the_words()
     {
         SearchTyped onProjects = TypedConditions.Projects.Extract("assignee:me due:today is:blocked", NAMES);
-        SearchTyped onTasks = TypedConditions.Tasks.Extract("kind:backlog finish:today status:none is:late owner:me", NAMES);
+        SearchTyped onTasks = TypedConditions.Tasks.Extract("kind:backlog finish:today status:none is:sometime owner:me", NAMES);
 
         Assert.Equal(("assignee:me due:today is:blocked", 0), (onProjects.Words, onProjects.Conditions.Count));
-        Assert.Equal(("kind:backlog finish:today status:none is:late owner:me", 0), (onTasks.Words, onTasks.Conditions.Count));
+        Assert.Equal(("kind:backlog finish:today status:none is:sometime owner:me", 0), (onTasks.Words, onTasks.Conditions.Count));
     }
 
     [Fact]

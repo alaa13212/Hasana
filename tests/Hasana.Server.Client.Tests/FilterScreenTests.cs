@@ -297,16 +297,33 @@ public sealed class FilterScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
-    [Fact]
-    public void An_address_that_holds_no_filter_says_so_and_filters_nothing()
+    [Theory]
+    [InlineData("en", "This filter can't be read. Clear it, or start a new search.")]
+    [InlineData("ar", "تعذّرت قراءة عامل التصفية. امسحه أو ابدأ بحثًا جديدًا.")]
+    public void An_unreadable_filter_on_Search_says_to_clear_it_and_finds_nothing(string code, string message)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter("{nonsense"));
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        Assert.Single(page.FindAll("#filter-unreadable"));
+        Assert.Equal(message, page.Find("#filter-unreadable").TextContent);
         Assert.Empty(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
+        AssertFitsAPhone(page);
+        page.Find("#filter-clear").Click();
+        Assert.Empty(page.FindAll("#filter-unreadable"));
+    }
+
+    [Theory]
+    [InlineData("en", "This filter can't be read, so everything is shown.")]
+    [InlineData("ar", "تعذّرت قراءة عامل التصفية، لذا يُعرض كل شيء.")]
+    public void An_unreadable_filter_on_a_page_that_ignores_it_says_everything_is_shown(string code, string message)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<FilterBar> bar = Render<FilterBar>(parameters => parameters.Add(shown => shown.Text, "{nonsense"));
+
+        Assert.Equal(message, bar.Find("#filter-unreadable").TextContent);
     }
 
     [Theory]

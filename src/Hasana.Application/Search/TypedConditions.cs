@@ -41,6 +41,7 @@ public sealed class TypedConditions
             new TypedValue(SearchOperators.BLOCKING, FilterField.Blocking, () => new FilterCondition { Field = FilterField.Blocking, Operator = FilterOperator.Is }),
             new TypedValue(SearchOperators.MILESTONE, FilterField.Milestone, () => new FilterCondition { Field = FilterField.Milestone, Operator = FilterOperator.Is }),
             new TypedValue(SearchOperators.OUTSIDE, FilterField.Outside, () => new FilterCondition { Field = FilterField.Outside, Operator = FilterOperator.Is }),
+            new TypedValue(SearchOperators.LATE, FilterField.Late, () => new FilterCondition { Field = FilterField.Late, Operator = FilterOperator.Is }),
         ]),
         [SearchOperator.Due] = Dated(FilterField.DueDate),
         [SearchOperator.Start] = Dated(FilterField.StartDate),

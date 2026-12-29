@@ -2,6 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IBrowserAppearance Browser
 @inject IStringLocalizer<Strings> Localizer
+@implements IDisposable
 
 <div class="appearance-picker">
     <span id="appearance-label" class="@(IsLabelHidden ? "sr-only" : "appearance-label")">@Localizer["Appearance"]</span>
@@ -21,7 +22,21 @@
     [Parameter]
     public bool IsLabelHidden { get; set; }
 
-    protected override async Task OnInitializedAsync() => _picked = await Browser.ReadAsync();
+    public void Dispose() => Browser.Changed -= Refresh;
+
+    protected override Task OnInitializedAsync()
+    {
+        Browser.Changed += Refresh;
+        return ReadAsync();
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(async () =>
+    {
+        await ReadAsync();
+        StateHasChanged();
+    });
+
+    private async Task ReadAsync() => _picked = await Browser.ReadAsync();
 
     private Task PickAsync(Appearance appearance)
     {

@@ -4269,6 +4269,9 @@
   <data name="FilterClear" xml:space="preserve">
     <value>مسح التصفية</value>
   </data>
+  <data name="SearchFilterUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة عامل التصفية. امسحه أو ابدأ بحثًا جديدًا.</value>
+  </data>
   <data name="FilterUnreadable" xml:space="preserve">
     <value>تعذّرت قراءة عامل التصفية، لذا يُعرض كل شيء.</value>
   </data>
@@ -14183,6 +14186,15 @@
   </data>
   <data name="PickerMoreOther" xml:space="preserve">
     <value>عرض {0} خيار آخر</value>
+  </data>
+  <data name="ThemeDevice" xml:space="preserve">
+    <value>مظهر الجهاز</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>المظهر الفاتح</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>المظهر الداكن</value>
   </data>
   <data name="Appearance" xml:space="preserve">
     <value>المظهر</value>

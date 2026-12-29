@@ -42,6 +42,30 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
         Assert.Empty(await FindAsync(Omar, "#"));
     }
 
+    [Theory]
+    [InlineData("{0}")]
+    [InlineData("#{0}")]
+    [InlineData(" #{0} ")]
+    public async Task A_tasks_number_finds_it_before_the_tasks_that_name_the_number_though_it_is_closed(string typed)
+    {
+        long task = await Mona.QuickAddAsync(Public, "Fix the sign-in");
+        long follow = await Mona.QuickAddAsync(Public, $"Follow up on {task}");
+        await Workspace.SetStatusDirectlyAsync(task, WorkStatus.Done);
+
+        IReadOnlyList<PaletteItem> found = await FindAsync(Omar, string.Format(typed, task));
+
+        Assert.Equal([(task, true), (follow, false)], found.Where(item => item.Kind == PaletteKind.Task).Select(item => (item.Id, item.IsNumbered)));
+    }
+
+    [Fact]
+    public async Task The_number_of_a_task_the_person_may_not_read_finds_nothing()
+    {
+        long secret = await Mona.QuickAddAsync(Private, "Hidden");
+
+        Assert.Empty(await FindAsync(Omar, $"#{secret}"));
+        Assert.Equal(secret, Assert.Single(await FindAsync(Mona, $"#{secret}")).Id);
+    }
+
     [Fact]
     public async Task The_best_match_comes_first_a_pinned_project_before_its_equals_and_closed_work_last()
     {
@@ -94,12 +118,12 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
             await db.SaveChangesAsync(Ct);
         }
 
-        long saved = await Workspace.Server.Api<ISavedSearchService>(Omar.Browser).SaveSearchAsync(new NewSavedSearchForm { Name = "Posters", Content = new SavedSearchContent { Text = "poster" } }, Ct);
+        SavedSearchListing saved = await Workspace.Server.Api<ISavedSearchService>(Omar.Browser).SaveSearchAsync(new NewSavedSearchForm { Name = "Posters", Content = new SavedSearchContent { Text = "poster" } }, Ct);
 
         Assert.Equal(
         [
             new PaletteItem { Kind = PaletteKind.Intake, Id = Engineering, Name = "Engineering" },
-            new PaletteItem { Kind = PaletteKind.SavedSearch, Id = saved, Name = "Posters" },
+            new PaletteItem { Kind = PaletteKind.SavedSearch, Id = saved.Id, Name = "Posters", LinkKey = saved.LinkKey },
         ], await FindAsync(Omar, string.Empty));
         Assert.Equal([(PaletteKind.Intake, Art)], (await FindAsync(Mona, " ")).Select(item => (item.Kind, item.Id)));
     }

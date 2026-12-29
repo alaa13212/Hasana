@@ -14,7 +14,7 @@ public sealed record PaletteItem
 
     /// <summary>A saved search, as the database reads it.</summary>
     public static readonly Expression<Func<SavedSearch, PaletteItem>> FROM_SAVED_SEARCH = search =>
-        new PaletteItem { Kind = PaletteKind.SavedSearch, Id = search.Id, Name = search.Name };
+        new PaletteItem { Kind = PaletteKind.SavedSearch, Id = search.Id, Name = search.Name, LinkKey = search.LinkKey };
 
     public required PaletteKind Kind { get; init; }
 
@@ -28,13 +28,26 @@ public sealed record PaletteItem
     /// <summary>The id of the project whose page shows the task; null for another kind and when the person may read no project the task is in.</summary>
     public long? ProjectId { get; init; }
 
-    /// <summary>What the link of a Form names it by; null for another kind.</summary>
+    /// <summary>What the link of a Form or a saved search names it by; null for another kind.</summary>
     public Guid? LinkKey { get; init; }
 
     /// <summary>Whether the item is a closed task or goal or an archived project.</summary>
     public bool IsClosed { get; init; }
 
+    /// <summary>Whether the item is the task whose number was typed.</summary>
+    public bool IsNumbered { get; init; }
+
     /// <summary><paramref name="item" />, with what <paramref name="readout" /> holds.</summary>
     public static PaletteItem From(INamed item, PaletteItemReadout readout) =>
-        new() { Kind = readout.Kind, Id = item.Id, Name = item.Name, Place = readout.Place, ProjectId = readout.ProjectId, LinkKey = readout.LinkKey, IsClosed = readout.IsClosed };
+        new()
+        {
+            Kind = readout.Kind,
+            Id = item.Id,
+            Name = item.Name,
+            Place = readout.Place,
+            ProjectId = readout.ProjectId,
+            LinkKey = readout.LinkKey,
+            IsClosed = readout.IsClosed,
+            IsNumbered = readout.IsNumbered,
+        };
 }

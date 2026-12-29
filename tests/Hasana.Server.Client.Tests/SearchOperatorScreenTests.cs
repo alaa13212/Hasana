@@ -3,6 +3,7 @@ using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Search;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -61,16 +62,16 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Status: Open", "Open", "Done", "Blocked", "Blocking", "Milestone", "Outside")]
-    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "علم", "خارجي")]
-    public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done, string blocked, string blocking, string milestone, string outside)
+    [InlineData("en", "Status: Open", "Open", "Done", "Blocked", "Blocking", "Milestone", "Outside", "Late (excluding review wait)")]
+    [InlineData("ar", "الحالة: مفتوحة", "مفتوحة", "مكتملة", "بانتظار مهمة أخرى", "تعترض مهام", "علم", "خارجي", "متأخرة (دون انتظار المراجعة)")]
+    public void The_open_and_done_values_show_as_a_chip_that_says_so(string code, string chip, string open, string done, string blocked, string blocking, string milestone, string outside, string late)
     {
         UseLanguage(code);
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Input("is:");
 
-        box.WaitForAssertion(() => Assert.Equal([open, done, blocked, blocking, milestone, outside], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
+        box.WaitForAssertion(() => Assert.Equal([open, done, blocked, blocking, milestone, outside, late], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
         Assert.Empty(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default)));
         box.Find("#search-suggestion-0").Click();
         AssertChips(box, chip);
@@ -85,6 +86,8 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     [InlineData("ar", "الحالة:milestone", FilterField.Milestone, "علم")]
     [InlineData("en", "is:outside", FilterField.Outside, "Outside")]
     [InlineData("ar", "الحالة:outside", FilterField.Outside, "خارجي")]
+    [InlineData("en", "is:late", FilterField.Late, "Late (excluding review wait)")]
+    [InlineData("ar", "الحالة:late", FilterField.Late, "متأخرة (دون انتظار المراجعة)")]
     public void Blocked_and_blocking_are_typed_and_show_as_chips_with_their_label_alone(string code, string typed, FilterField field, string chip)
     {
         UseLanguage(code);
@@ -150,6 +153,26 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
             Assert.Equal([MONA.ToString()], Address.Where!.Conditions[0].Values);
         });
         box.WaitForAssertion(() => Assert.Empty(box.FindAll("#search-suggestions")));
+    }
+
+    [Theory]
+    [InlineData("project:")]
+    [InlineData("assignee:", "Me")]
+    [InlineData("assignee:mon")]
+    public void A_suggestion_call_that_fails_leaves_only_the_values_that_need_none_and_no_error(string typed, params string[] left)
+    {
+        UseLanguage("en");
+        Server.Hold<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default)).SetException(new RemoteServiceException("Down", 500));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input(typed);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        box.WaitForAssertion(() => Assert.Single(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default))));
+        box.WaitForAssertion(() => Assert.Equal(left, box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
+        Assert.Empty(box.FindAll("#search-no-match"));
+        box.Find("#search-box").Input("is:late");
+        box.WaitForAssertion(() => Assert.Single(box.FindAll("#search-suggestions button")));
     }
 
     [Theory]
