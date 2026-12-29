@@ -25,13 +25,12 @@ using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
-using Hasana.Infrastructure.Sections;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -146,15 +145,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             sections.Move(sections.Require(form.SectionId), form.Places);
         }, cancellationToken);
 
-    public async Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
-        await changes.ChangeProjectAsync(form.OwnerId, async () =>
-        {
-            OrderedSections<Section, TaskHome> ordered = db.SectionsOfProject(form.OwnerId);
-            List<Section> sections = await ordered.ReadAsync(cancellationToken);
-            Section section = sections.Require(form.SectionId);
-            await ordered.RemoveAsync(sections, section, cancellationToken);
-            db.Sections.Remove(section);
-        }, cancellationToken);
+    public Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
+        changes.ChangeProjectAsync(form.OwnerId, () => removedSections.RemoveAsync(form, cancellationToken), cancellationToken);
+
+    public Task RestoreSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken) =>
+        changes.ChangeProjectAsync(form.OwnerId, () => removedSections.RestoreAsync(form, cancellationToken), cancellationToken);
 
     public async Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken)
     {

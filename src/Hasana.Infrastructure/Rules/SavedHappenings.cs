@@ -1,5 +1,6 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
@@ -8,13 +9,14 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Hasana.Infrastructure.Rules;
 
-/// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out. A new subtask is told as added with no project, which is every project that lists a task above it.</summary>
+/// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out, and so is the return of a task with a removed section. A new subtask is told as added with no project, which is every project that lists a task above it.</summary>
 internal static class SavedHappenings
 {
     public static IEnumerable<NotedHappening> Read(ChangeTracker tracker)
     {
         HashSet<long> undone = UndoneIn(tracker);
-        return tracker.TrackedEntries<TaskHome>().SelectMany(OfHome)
+        HashSet<long> restoredIds = tracker.TrackedEntries<RemovedSection>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.Id).ToHashSet();
+        return tracker.TrackedEntries<TaskHome>().Where(home => home.Entity.SectionId is not { } sectionId || !restoredIds.Contains(sectionId)).SelectMany(OfHome)
             .Concat(OfTasks(tracker, undone))
             .Concat(OfFields(tracker))
             .Concat(OfTags(tracker))

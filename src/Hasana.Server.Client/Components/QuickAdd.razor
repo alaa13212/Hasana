@@ -16,6 +16,13 @@
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" Words="@Localizer["UseTemplate"]" ButtonClass="btn-ghost quick-add-template" OnPick="template => _dialog?.Open(template)"/>
     }
 </RefusalForm>
+@if (Hidden is { } hidden)
+{
+    <p id="@($"quick-add-hidden-{Key}")" class="task-table-note quick-add-hidden" role="status">
+        @Localizer["AddedHiddenByFilter"]
+        <button id="@($"quick-add-open-{Key}")" type="button" class="link" @onclick="() => OnOpenHidden.InvokeAsync(hidden.Id)"><UserText Text="@hidden.Name"/></button>
+    </p>
+}
 <PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>
 @if (OwnDueDate is null)
 {
@@ -54,6 +61,14 @@
     /// <summary>Runs with the id of a task made from a template, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>The task added here last, while the filter hides it; null for none.</summary>
+    [Parameter]
+    public HiddenTask? Hidden { get; set; }
+
+    /// <summary>Runs with the id of <see cref="Hidden" />, to open it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpenHidden { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }

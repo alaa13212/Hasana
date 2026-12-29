@@ -308,6 +308,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Section> Sections => Set<Section>();
 
+    public DbSet<RemovedSection> RemovedSections => Set<RemovedSection>();
+
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();

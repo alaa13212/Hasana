@@ -15102,4 +15102,10 @@
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>ينتظر هذا العنصر ردك، فلا يستطيع الوكيل أرشفته. يمكنه تأجيله بدلًا من ذلك.</value>
   </data>
+  <data name="SectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. أي مهام كانت فيه أصبحت بلا قسم.</value>
+  </data>
+  <data name="AddedHiddenByFilter" xml:space="preserve">
+    <value>أُضيفت، ويخفيها عامل التصفية:</value>
+  </data>
 </root>

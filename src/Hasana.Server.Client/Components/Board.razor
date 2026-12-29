@@ -94,7 +94,8 @@
             </div>
             @if (column is { CanDrop: true, IsBeingAdded: false } && Detail.CanEdit)
             {
-                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
+                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"
+                          Hidden="HiddenIn(column.SectionId)" OnOpenHidden="OpenHiddenAsync"/>
             }
         </section>
     };

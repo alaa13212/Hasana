@@ -9,7 +9,11 @@ const LISTS = `${LIST}, ${SECTION_LIST}`;
 
 /** What is pressed or held for its own ends and drags no item: a like button or an open menu. */
 const UNDRAGGED = ".like, [popover]";
+/** How a drag ends that drops nothing: a native drag's own end comes only after a drop. */
+const CANCELLED = ["dragend", "pointercancel", "touchcancel"];
 const ANIMATION_MS = 120;
+/** How far beside a list its handles reach. */
+const HANDLE_GUTTER_PX = 24;
 const DROPPED_CALLBACK = "OnDropped";
 const SLOT_LIST = "[data-slot-list]";
 const SLOT_ITEM = "[data-slot-item]";
@@ -21,6 +25,11 @@ const SLOT_DROPPED_CALLBACK = "OnSlotDropped";
 export function enableDragging(root, receiver) {
     const ownLists = [...root.querySelectorAll(LISTS)].filter(list => list.closest("dialog") === root.closest("dialog"));
     let follower = null;
+    let held = null;
+    const takeDrop = event => {
+        if (isOverTaker(event, held, root, ownLists))
+            event.preventDefault();
+    };
     const sortables = ownLists.map(list => {
         const holdsSections = list.matches(SECTION_LIST);
         return Sortable.create(list, {
@@ -33,14 +42,31 @@ export function enableDragging(root, receiver) {
             delay: TOUCH_HOLD_MS,
             delayOnTouchOnly: true,
             touchStartThreshold: DRAG_THRESHOLD_PX,
-            onStart: event => follower = event.item.nextSibling,
-            onEnd: event => report(event, follower, receiver),
+            onStart: event => {
+                held = event.item;
+                follower = held.nextSibling;
+                document.addEventListener("dragover", takeDrop);
+                document.addEventListener("touchcancel", cancelDrag);
+            },
+            onEnd: event => {
+                stopFollowing();
+                const isTaken = isDropped(event) && isOverTaker(event.originalEvent, held, root, ownLists);
+                putBack(event, follower);
+                if (isTaken)
+                    report(event, receiver);
+            },
         });
     });
     const key = event => keepPageStill(event, MOVE_KEYS);
     root.addEventListener("keydown", key);
 
+    function stopFollowing() {
+        document.removeEventListener("dragover", takeDrop);
+        document.removeEventListener("touchcancel", cancelDrag);
+    }
+
     function remove() {
+        stopFollowing();
         sortables.forEach(sortable => sortable.destroy());
         root.removeEventListener("keydown", key);
     }
@@ -48,11 +74,38 @@ export function enableDragging(root, receiver) {
     return { remove };
 }
 
-/** Puts the dropped item back before what followed it, which may be a row that is not dragged, and tells the receiver where it was dropped. */
-function report(event, follower, receiver) {
-    const { item, from, to, oldDraggableIndex, newDraggableIndex } = event;
+/** Puts the dragged item back before what followed it, which may be a row that is not dragged. */
+function putBack({ item, from, oldDraggableIndex }, follower) {
     item.remove();
     from.insertBefore(item, follower?.parentNode === from ? follower : from.querySelectorAll(`:scope > ${ITEM}`)[oldDraggableIndex] ?? null);
+}
+
+/** Ends the drag under way as a cancelled one. */
+function cancelDrag() {
+    Sortable.active?.handleEvent(new Event("dragend"));
+}
+
+/** Whether a drag ended with the item let go, and not with Escape or a touch the system took away. */
+function isDropped({ originalEvent }) {
+    return Boolean(originalEvent) && !CANCELLED.includes(originalEvent.type);
+}
+
+/** Whether an event is over one of root's lists that takes the held item, beside it where its handles are, or over the rest of the section that shows the item. */
+function isOverTaker(event, held, root, lists) {
+    const { x, y } = pointOf(event);
+    const shownIn = held.closest(LISTS);
+    const areas = lists.filter(list => list.matches(SECTION_LIST) === shownIn.matches(SECTION_LIST));
+    const section = shownIn.closest("section");
+    if (section !== root && root.contains(section))
+        areas.push(section);
+    return [x, x - HANDLE_GUTTER_PX, x + HANDLE_GUTTER_PX]
+        .map(across => document.elementFromPoint(across, y))
+        .some(under => areas.some(area => area.contains(under)));
+}
+
+/** Tells the receiver where an item was dropped. */
+function report(event, receiver) {
+    const { item, from, to, oldDraggableIndex, newDraggableIndex } = event;
     if (from === to && oldDraggableIndex === newDraggableIndex)
         return;
 

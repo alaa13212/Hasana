@@ -171,6 +171,7 @@ internal static class EntityReach
         typeof(NoticeChoice),
         typeof(PushDevice),
         typeof(PushKeyPair),
+        typeof(RemovedSection),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),

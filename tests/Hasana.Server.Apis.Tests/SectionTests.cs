@@ -1,4 +1,6 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Deletion;
+using Hasana.Application.Jobs;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
@@ -10,7 +12,9 @@ using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -285,6 +289,79 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undoing_the_removal_of_a_project_s_section_puts_it_its_place_and_its_tasks_back_in_order_apart_from_those_moved_elsewhere_since()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        long colour = await AddProjectSectionAsync("Colour");
+        await AddProjectSectionAsync("Ship");
+        long outline = await AddTaskAsync("Outline", colour);
+        long left = await AddTaskAsync("Left", colour);
+        long returned = await AddTaskAsync("Returned", colour);
+        await AddTaskAsync("Shading", colour);
+        long deleted = await AddTaskAsync("Deleted", colour);
+        await _mona.Projects.FoldSectionAsync(new FoldSectionForm { ProjectId = _project, SectionId = colour, IsFolded = true }, Ct);
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
+
+        await RemoveProjectSectionAsync(colour);
+        await MoveTaskAsync(new MoveTaskForm { TaskId = left, SectionId = ink });
+        await MoveTaskAsync(new MoveTaskForm { TaskId = returned, SectionId = ink });
+        await MoveTaskAsync(new MoveTaskForm { TaskId = returned });
+        await MoveTaskAsync(new MoveTaskForm { TaskId = outline, NeighbourId = returned, IsAfterNeighbour = true });
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(deleted, Ct);
+        await omar.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = colour }, Ct);
+        await RestoreProjectSectionAsync(colour);
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = deleted }, Ct);
+
+        Assert.Equal(["-: Sketch the hero, Returned", "Ink: Left", "Colour: Outline, Shading, Deleted", "Ship: "], await ProjectLayoutAsync());
+        Assert.Equal([colour], (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).FoldedSectionIds);
+
+        await RemoveProjectSectionAsync(colour);
+        await RestoreProjectSectionAsync(colour);
+        Assert.Equal(["-: Sketch the hero, Returned", "Ink: Left", "Colour: Outline, Shading, Deleted", "Ship: "], await ProjectLayoutAsync());
+    }
+
+    [Fact]
+    public async Task The_removal_of_a_project_s_section_can_be_undone_for_5_minutes_by_whoever_may_change_the_project()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        await AddTaskAsync("Outline", ink);
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+
+        await RemoveProjectSectionAsync(ink);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => omar.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = ink }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoExpired, () => _mona.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = other, SectionId = ink }, Ct));
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(4));
+        await RestoreProjectSectionAsync(ink);
+        await RemoveProjectSectionAsync(ink);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoExpired, () => RestoreProjectSectionAsync(ink));
+        Assert.Equal(["-: Sketch the hero, Outline"], await ProjectLayoutAsync());
+    }
+
+    [Fact]
+    public async Task A_removed_section_is_forgotten_only_once_it_can_no_longer_be_put_back()
+    {
+        long ink = await AddProjectSectionAsync("Ink");
+        long outline = await AddTaskAsync("Outline", ink);
+        await RemoveProjectSectionAsync(ink);
+
+        await ExpireAsync(ink);
+        await RestoreProjectSectionAsync(ink);
+        Assert.Equal(["-: Sketch the hero", "Ink: Outline"], await ProjectLayoutAsync());
+
+        await RemoveProjectSectionAsync(ink);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+        await ExpireAsync(ink);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.RemovedSections.AnyAsync(Ct));
+        Assert.Null(await db.TaskHomes.Where(home => home.TaskId == outline).Select(home => home.RemovedSectionId).SingleAsync(Ct));
+        Assert.Equal(["-: Sketch the hero, Outline"], await ProjectLayoutAsync());
+    }
+
+    [Fact]
     public async Task Only_whoever_works_on_a_project_changes_its_sections()
     {
         long section = await AddProjectSectionAsync("Ink");
@@ -371,6 +448,22 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<long> AddTaskAsync(string name, long sectionId) =>
         _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = sectionId, Name = name });
+
+    private Task RemoveProjectSectionAsync(long sectionId) => _mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = sectionId }, Ct);
+
+    private Task RestoreProjectSectionAsync(long sectionId) => _mona.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = _project, SectionId = sectionId }, Ct);
+
+    private Task MoveTaskAsync(MoveTaskForm form)
+    {
+        form.ProjectId = _project;
+        return _mona.Homes.MoveTaskAsync(form, Ct);
+    }
+
+    private async Task ExpireAsync(long sectionId)
+    {
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IJobHandler<RemovedSectionExpiry>>().HandleAsync(new RemovedSectionExpiry(sectionId), Ct);
+    }
 
     private Task MoveSubtaskAsync(MoveSubtaskForm form) => _mona.Tasks.MoveSubtaskAsync(form, Ct);
 

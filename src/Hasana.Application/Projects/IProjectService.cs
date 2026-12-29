@@ -48,6 +48,12 @@ public interface IProjectService
     /// <summary>Removes a section, moving its tasks to no section, after those already there and in the same order, under the same rule as <see cref="RenameSectionAsync" />.</summary>
     Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Puts a removed section back in its place with its tasks in their order, apart from those moved to another section or out of the project since, under the same rule as
+    ///     <see cref="RenameSectionAsync" />; one that is there already stays as it is. Refuses with <see cref="Refusal.UndoExpired" /> a while after it was removed.
+    /// </summary>
+    Task RestoreSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken);
+
     /// <summary>The people added to a project, ordered by name; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken);
 

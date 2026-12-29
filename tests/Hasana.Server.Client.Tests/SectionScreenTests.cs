@@ -7,11 +7,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,6 +90,85 @@ public sealed class SectionScreenTests : LocalisedContextBase
             view.Find("#section-rules-confirm").Click();
             Assert.Single(Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default)));
         }
+    }
+
+    [Theory]
+    [InlineData("en", "Section \u2068Polish\u2069 removed. Any tasks it held are now in No section.")]
+    [InlineData("ar", "أُزيل القسم \u2068Polish\u2069. أي مهام كانت فيه أصبحت بلا قسم.")]
+    public async Task Removing_a_section_of_a_project_asks_nothing_and_offers_to_put_it_back(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
+        {
+            Server.ClearCalls();
+            int reads = 0;
+            view.Render(parameters => parameters.Add(shown => shown.OnChanged, () => reads++));
+            view.Find("#section-remove-31").Click();
+            Assert.Contains(words, message.Markup, StringComparison.Ordinal);
+            reads = 0;
+
+            await message.Find("#undo-button").ClickAsync(new MouseEventArgs());
+
+            Assert.Equal([(DefaultServerAnswers.LAUNCH, 31L)],
+                Server.Sent<IProjectService, RemoveSectionForm>(service => service.RestoreSectionAsync(default!, default)).Select(sent => (sent.OwnerId, sent.SectionId)));
+            view.WaitForAssertion(() => Assert.Equal(1, reads));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Sort by section order to move tasks.")]
+    [InlineData("ar", "رتّب حسب ترتيب القسم لنقل المهام.")]
+    public async Task While_the_tasks_are_sorted_a_drop_within_a_section_says_why_not_and_one_into_another_moves_the_task(string code, string words)
+    {
+        UseLanguage(code);
+        _launch = _launch with { Sort = TaskSort.DueDate, Sections = [.. DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS.Sections, new SectionView(SHIP, "Ship", [])] };
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Keep;
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
+        {
+            Server.ClearCalls();
+            said.Clear();
+            SectionView from = _launch.Sections[0];
+
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(from.Tasks[0].Id, from.Id, 2)));
+
+            Assert.Equal([words], said);
+            Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.MoveTaskAsync(default!, default)));
+
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(from.Tasks[0].Id, SHIP, 1)));
+
+            Assert.Single(said);
+            MoveTaskForm sent = Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default)));
+            Assert.Equal((from.Tasks[0].Id, (long?)SHIP), (sent.TaskId, sent.SectionId));
+        }
+
+        void Keep(object? sender, string text) => said.Add(text);
+    }
+
+    [Fact]
+    public void While_the_tasks_are_sorted_an_arrow_key_on_a_handle_moves_a_task_only_into_the_next_section()
+    {
+        UseLanguage("en");
+        _launch = _launch with { Sort = TaskSort.PushCount, Sections = DefaultServerAnswers.LAUNCH_WITH_CLOSED_TASKS.Sections };
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Keep;
+        SectionView from = _launch.Sections[0];
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Showing(_launch));
+
+        list.Find($"#task-handle-{from.Tasks[0].Id}").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        Assert.Equal(["Sort by section order to move tasks."], said);
+        Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.MoveTaskAsync(default!, default)));
+
+        list.Find($"#task-handle-{from.Tasks[^1].Id}").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        Assert.Single(said);
+        Assert.NotEqual(from.Id, Assert.Single(Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default))).SectionId);
+
+        void Keep(object? sender, string text) => said.Add(text);
     }
 
     [Fact]

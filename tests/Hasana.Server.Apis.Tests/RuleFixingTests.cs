@@ -5,6 +5,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Comments;
@@ -39,6 +40,25 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         Assert.Equal([Fault(RuleStepKind.Trigger).About(RuleThing.Section, doing)], stops.Faults.Select(fault => fault.Part));
         Assert.Equal(["Doing", "Doing"], skips.Faults.Concat(stops.Faults).Select(fault => fault.Name));
         Assert.Equal((RuleHealth.SkipsActions, RuleHealth.Stops, true), (skips.Health, stops.Health, stops.IsOn));
+    }
+
+    [Fact]
+    public async Task A_section_put_back_mends_the_rules_that_name_it_and_starts_none_for_the_tasks_that_return()
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        long sketch = await Cast.Mona.QuickAddAsync(new QuickAddForm { ProjectId = Cast.ProjectId, SectionId = doing, Name = "Sketch" });
+        long onMove = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
+        await RemoveSectionAsync(doing);
+        await Rules.RunAsync();
+        Assert.Equal(RuleHealth.Stops, (await ReadAsync(onMove)).Health);
+
+        await Cast.Mona.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = doing }, Ct);
+
+        Assert.Equal((WorkStatus.ToDo, "Doing"), await Rules.OutcomeAsync(sketch));
+        RuleView mended = await ReadAsync(onMove);
+        Assert.Equal((RuleHealth.Works, 0), (mended.Health, mended.Faults.Count));
+        await RemoveSectionAsync(doing);
+        Assert.Equal(["Doing"], (await ReadAsync(onMove)).Faults.Select(fault => fault.Name));
     }
 
     [Fact]

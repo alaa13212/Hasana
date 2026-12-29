@@ -308,6 +308,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IRemovedSections, RemovedSections>();
+        services.AddJob<RemovedSectionExpiry, RemovedSectionExpiryHandler>();
         services.AddScoped<IProjectOwners, ProjectOwners>();
         services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
         services.AddScoped<ITemplateProjects, TemplateProjects>();

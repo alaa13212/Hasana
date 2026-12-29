@@ -15102,4 +15102,10 @@
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
   </data>
+  <data name="SectionRemoved" xml:space="preserve">
+    <value>Section {0} removed. Any tasks it held are now in No section.</value>
+  </data>
+  <data name="AddedHiddenByFilter" xml:space="preserve">
+    <value>Added, hidden by the filter:</value>
+  </data>
 </root>
