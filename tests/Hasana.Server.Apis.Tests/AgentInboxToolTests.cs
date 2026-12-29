@@ -184,17 +184,26 @@ public sealed class AgentInboxToolTests(PostgresContainer postgres) : AgentToolT
     [Fact]
     public async Task An_Access_request_is_archived_only_once_it_is_answered()
     {
-        long secret = await Cast.Mona.CreateProjectAsync("Zeppelin", (Cast.ArtId, ItemVisibility.Private));
-        IPortfolioService portfolios = Cast.Workspace.Server.Api<IPortfolioService>(Cast.Sami.Browser);
-        long launches = await portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Launches", TeamId = Cast.ArtId }, Ct);
-        await Cast.Workspace.Server.Api<IPortfolioService>(Cast.Mona.Browser).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = launches, AddedProjectIds = [secret] }, Ct);
-        await Cast.Workspace.Server.Api<IAccessRequestService>(Cast.Omar.Browser).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = secret }, Ct);
-        InboxItemView item = Assert.Single(await Inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+        InboxItemView item = await AskSamiForAccessAsync();
 
         await AssertHeldAsync(item.Id, AgentInboxPart.TeamIntake);
         await Cast.Workspace.Server.Api<IAccessRequestService>(Cast.Sami.Browser).GrantAsync(item.AccessRequest!.Id, Ct);
 
         await AssertArchivedAsync(item.Id);
+    }
+
+    [Fact]
+    public async Task An_Access_request_the_person_may_answer_no_longer_is_archived_while_it_is_open()
+    {
+        InboxItemView item = await AskSamiForAccessAsync();
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.ArtId, Cast.Sami.Id, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAccessRequest, () => Cast.Workspace.Server.Api<IAccessRequestService>(Cast.Sami.Browser).GrantAsync(item.AccessRequest!.Id, Ct));
+
+        AgentInboxItem listed = Assert.Single(Assert.Single((await ListAsync(AgentInboxPart.TeamIntake)).Rows.Items).Items);
+        await Agent.CallOkAsync("archive_inbox", new { rows = new[] { Row(item.Id) } });
+
+        Assert.Equal((item.Id, false, false), (listed.Id, listed.IsWaitingForAnswer, listed.IsSettled));
+        Assert.Equal(item.Id, Assert.Single(await Inbox.GetArchivedAsync(Ct)).Id);
     }
 
     [Fact]
@@ -244,20 +253,32 @@ public sealed class AgentInboxToolTests(PostgresContainer postgres) : AgentToolT
         return Assert.Single(await Inbox.GetItemsAsync(InboxQueue.ReviewsForMe, Ct)).Id;
     }
 
+    /// <summary>Has Omar ask for a project that Sami answers for, and answers the Inbox item that tells Sami.</summary>
+    private async Task<InboxItemView> AskSamiForAccessAsync()
+    {
+        long secret = await Cast.Mona.CreateProjectAsync("Zeppelin", (Cast.ArtId, ItemVisibility.Private));
+        IPortfolioService portfolios = Cast.Workspace.Server.Api<IPortfolioService>(Cast.Sami.Browser);
+        long launches = await portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Launches", TeamId = Cast.ArtId }, Ct);
+        await Cast.Workspace.Server.Api<IPortfolioService>(Cast.Mona.Browser).ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = launches, AddedProjectIds = [secret] }, Ct);
+        await Cast.Workspace.Server.Api<IAccessRequestService>(Cast.Omar.Browser).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = secret }, Ct);
+        return Assert.Single(await Inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+    }
+
     /// <summary>Fails unless the item, listed in <paramref name="part" />, waits for an answer, cannot be archived and can be snoozed.</summary>
     private async Task AssertHeldAsync(long itemId, AgentInboxPart part)
     {
-        Assert.True((await ListAsync(part)).Rows.Items.Single(row => row.ItemId == itemId).IsWaitingForAnswer);
+        AgentInboxRow held = (await ListAsync(part)).Rows.Items.Single(row => row.ItemId == itemId);
+        Assert.Equal((true, false), (held.IsWaitingForAnswer, held.Items[0].IsSettled));
         await Agent.AssertRefusedAsync(Refusal.InboxItemWaitsForAnswer, ("archive_inbox", McpClientCalls.Args(new { rows = new[] { Row(itemId) } })));
         await Agent.CallOkAsync("snooze_inbox", new { rows = new[] { Row(itemId) }, period = "OneDay" });
         Assert.True(Assert.Single((await ListAsync(AgentInboxPart.Snoozed)).Rows.Items).IsWaitingForAnswer);
     }
 
-    /// <summary>Archives the item and fails unless that works and it waits no longer.</summary>
+    /// <summary>Archives the item and fails unless that works and it is settled.</summary>
     private async Task AssertArchivedAsync(long itemId)
     {
         await Agent.CallOkAsync("archive_inbox", new { rows = new[] { Row(itemId) } });
         AgentInboxRow archived = (await ListAsync(AgentInboxPart.Archived)).Rows.Items.Single(row => row.ItemId == itemId);
-        Assert.False(archived.IsWaitingForAnswer);
+        Assert.Equal((false, true), (archived.IsWaitingForAnswer, archived.Items[0].IsSettled));
     }
 }

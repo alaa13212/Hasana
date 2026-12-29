@@ -427,7 +427,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         int moved = await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged);
         await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_lina.Browser)).AccessToken);
 
-        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _omar.Id } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _omar.Id, dueDate = REQUESTED } });
 
         TaskDetail accepted = await _lina.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal((REQUESTED, REQUESTED, 0), (accepted.DueDate, accepted.OriginalDueDate, accepted.PushCount));

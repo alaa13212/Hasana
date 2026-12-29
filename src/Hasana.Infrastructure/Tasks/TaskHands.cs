@@ -258,8 +258,8 @@ internal sealed class TaskHands(
             if (request.IsInSelection && form.PersonId is not null && placement.AssigneeId is null)
                 throw new RefusedException(Refusal.AssigneeOnlySuggested);
 
-            if (placement.AssigneeId is not null)
-                RequireDueDateOfAgent(isInIntake, form.DueDate);
+            if (actor.IsAgent && placement.AssigneeId is not null)
+                AgentDueDate.Require(isInIntake, form.DueDate);
 
             if (await requirement.FindRequiredFormsAsync(task, placement, cancellationToken) is { Count: > 0 } forms)
                 throw request.IsInSelection ? new RefusedException(Refusal.FormRequiredOneByOne) : new FormRequiredException(forms);
@@ -282,15 +282,6 @@ internal sealed class TaskHands(
 
     /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team, unless that is retired.</summary>
     private static bool MayMoveTo(TaskItem task, long teamId) => !task.IsClosed || teamId == task.AssigningTeamId;
-
-    /// <summary>Refuses an agent that gives a task out of an Intake to a person without naming its Due date, or names one for a task that waits in none.</summary>
-    private void RequireDueDateOfAgent(bool isInIntake, DateOnly? due)
-    {
-        if (!actor.IsAgent || isInIntake == due is not null)
-            return;
-
-        throw new RefusedException(isInIntake ? Refusal.IntakeAssignmentNeedsDueDate : Refusal.AgentDueDateOnlyFromIntake);
-    }
 
     /// <summary>The Due date <paramref name="task" /> gets when it is accepted from Intake with none named; null for none.</summary>
     private static DateOnly? DueWhenAccepted(TaskItem task, bool isRepeatCopy) => new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;
@@ -469,7 +460,9 @@ internal sealed class TaskHands(
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);
 
-            RequireDueDateOfAgent(isInIntake: true, claim.DueDate);
+            if (actor.IsAgent)
+                AgentDueDate.Require(isTakenFromIntake: true, claim.DueDate);
+
             await ApplyDirectAssignmentAsync(task, new DirectAssignment(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId), claim.DueDate, true), cancellationToken);
         }, cancellationToken);
     }

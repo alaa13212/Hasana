@@ -8,9 +8,6 @@ namespace Hasana.Application.Agents;
 public sealed record AgentIntakeTeam(long TeamId, string TeamName, IReadOnlyList<AgentIntakeItem> Tasks, IReadOnlyList<ReassignmentRow> ToReassign, IReadOnlyList<MemberLoad>? Members, int? MemberCapacity)
 {
     /// <summary>The part <paramref name="group" /> shows, as it stands at <paramref name="now" />.</summary>
-    public static AgentIntakeTeam From(IntakeGroup group, DateTimeOffset now)
-    {
-        bool isTriaged = group.Members is { Count: > 0 };
-        return new AgentIntakeTeam(group.TeamId, group.TeamName, group.Tasks.Select(row => AgentIntakeItem.From(row, now)).ToList(), group.ToReassign, isTriaged ? group.Members : null, isTriaged ? group.MemberCapacity : null);
-    }
+    public static AgentIntakeTeam From(IntakeGroup group, DateTimeOffset now) =>
+        new AgentIntakeTeam(group.TeamId, group.TeamName, group.Tasks.Select(row => AgentIntakeItem.From(row, now)).ToList(), group.ToReassign, group.IsTriagedByReader ? group.Members : null, group.IsTriagedByReader ? group.MemberCapacity : null);
 }

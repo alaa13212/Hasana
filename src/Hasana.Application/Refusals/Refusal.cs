@@ -1714,7 +1714,7 @@ public enum Refusal
     /// <summary>The person has no Person picture from the source they picked.</summary>
     UnknownPersonPicture,
 
-    /// <summary>A task leaves an Intake for a person only with a Due date, which an agent always has to name.</summary>
+    /// <summary>An agent gives a task that waits in an Intake to a person without naming its Due date.</summary>
     IntakeAssignmentNeedsDueDate,
 
     /// <summary>An agent names a Due date for a task it does not assign out of an Intake.</summary>

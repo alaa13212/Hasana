@@ -41,9 +41,9 @@ public interface ISelectionService
     Task<IReadOnlyList<TeamChoice>> GetAssigneesAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Assigns the tasks to a person, a team or nobody, each as when it is assigned alone and with no offer to undo it. A person must be given every task at once:
-    ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />, and one that a team takes from the
-    ///     caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />. With nobody, each task goes back to its own team.
+    ///     Assigns the tasks to a person, a team or, each in its own team, nobody, as when each is assigned alone and with no offer to undo it. A task the person could only be suggested for
+    ///     refuses with <see cref="Refusal.AssigneeOnlySuggested" />, one that a team takes from the caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />, and one that an
+    ///     agent gives a person out of an Intake with no Due date named with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.
     /// </summary>
     Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken);
 

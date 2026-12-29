@@ -1,12 +1,15 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 
@@ -51,6 +54,40 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         Assert.Equal((Cast.ArtId, null, null), (seen.Teams[0].TeamId, seen.Teams[0].Members, seen.Teams[0].MemberCapacity));
         Assert.DoesNotContain(read.Teams.SelectMany(team => team.Tasks), task => task.TaskId == banner);
         await sami.AssertRefusedAsync(Refusal.UnknownTeam, ("list_intake", McpClientCalls.Args(new { teamId = TestWorkspace.UNKNOWN_ID })));
+    }
+
+    [Fact]
+    public async Task An_Intake_is_listed_with_who_is_suggested_what_is_past_the_Triage_target_and_what_to_reassign()
+    {
+        long sound = await Cast.Workspace.CreateTeamAsync("Sound");
+        TestWorkspace.Member rana = await Cast.Workspace.AddPersonToAsync("Rana Aziz", (sound, TeamRole.Member));
+        long score = await rana.QuickAddAsync(await rana.CreateProjectAsync("Album", sound), "Score");
+        await rana.AssignAsync(score, Cast.Mona.Id);
+        TestWorkspace.Member hadi = await Cast.Workspace.AddPersonToAsync("Hadi Karam", (Cast.ArtId, TeamRole.Member));
+        long left = await hadi.QuickAddOwnAsync(Cast.ProjectId, "Ink");
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.ArtId, hadi.Id, Ct);
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
+        long poster = await RequestAsync("Poster");
+        await using McpClient sami = await OpenAsync(Cast.Sami);
+
+        AgentIntakeTeam art = Assert.Single((await sami.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams);
+
+        Assert.Equal([(score, "Mona Al-Saud", true), (poster, null, false)], art.Tasks.Select(task => (task.TaskId, task.SuggestedAssignee?.Name, task.IsPastTriageTarget)));
+        ReassignmentRow row = Assert.Single(art.ToReassign);
+        Assert.Equal((left, "Ink", "Hadi Karam"), (row.Id, row.Name, row.Assignee.Name));
+    }
+
+    [Fact]
+    public async Task A_team_with_no_members_lists_none_to_who_triages_it_and_null_to_others()
+    {
+        long props = await Cast.Workspace.CreateTeamAsync("Props", Cast.ArtId);
+        await using McpClient mona = await OpenAsync(Cast.Mona);
+
+        AgentIntakeTeam triaged = Assert.Single((await _agent.ReadAsync<AgentIntakeList>("list_intake", new { teamId = props })).Teams);
+        AgentIntakeTeam seen = Assert.Single((await mona.ReadAsync<AgentIntakeList>("list_intake", new { teamId = props })).Teams);
+
+        Assert.Empty(triaged.Members!);
+        Assert.Equal((Organisation.DEFAULT_MEMBER_CAPACITY, null, null), (triaged.MemberCapacity, seen.Members, seen.MemberCapacity));
     }
 
     [Fact]
@@ -174,6 +211,53 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         await UpdateRefusedAsync(Refusal.AgentDueDateOnlyFromIntake, new { taskId = poster, assigneeId = Cast.Dina.Id, dueDate = "2026-12-18" });
         await _agent.CallOkAsync("update_task", new { update = new { taskId = poster, assigneeId = Cast.Dina.Id } });
         Assert.Equal((Cast.Dina.Id, MONDAY), ((await TaskAsync(poster)).Assignee!.Id, (await TaskAsync(poster)).DueDate));
+    }
+
+    [Fact]
+    public async Task Update_task_makes_an_Intake_item_an_assigned_Milestone_only_with_its_date_named()
+    {
+        long own = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Opening");
+        await Cast.Mona.AssignTeamAsync(own, Cast.ArtId);
+
+        foreach (long task in new[] { await RequestAsync("Poster"), own })
+        {
+            await UpdateRefusedAsync(Refusal.IntakeAssignmentNeedsDueDate, new { taskId = task, isMilestone = true, assigneeId = Cast.Mona.Id });
+            await UpdateRefusedAsync(Refusal.AgentDueDateOnlyFromIntake, new { taskId = task, isMilestone = true, dueDate = "2026-12-21" });
+            TaskDetail waiting = await TaskAsync(task);
+            Assert.Equal((false, null, Cast.ArtId), (waiting.IsMilestone, waiting.Assignee, waiting.AssigneeTeam!.Id));
+
+            await _agent.CallOkAsync("update_task", new { update = new { taskId = task, isMilestone = true, assigneeId = Cast.Mona.Id, dueDate = "2026-12-21" } });
+
+            TaskDetail given = await TaskAsync(task);
+            Assert.Equal((true, Cast.Mona.Id, MONDAY), (given.IsMilestone, given.Assignee!.Id, given.DueDate));
+        }
+    }
+
+    [Fact]
+    public async Task Update_task_assigns_a_Milestone_it_makes_an_ordinary_task_with_no_Due_date()
+    {
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Opening");
+        await Cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task, IsMilestone = true }, Ct);
+        await Cast.Mona.AssignTeamAsync(task, Cast.ArtId);
+
+        await UpdateRefusedAsync(Refusal.AgentDueDateOnlyFromIntake, new { taskId = task, isMilestone = false, assigneeId = Cast.Mona.Id, dueDate = "2026-12-21" });
+        await _agent.CallOkAsync("update_task", new { update = new { taskId = task, isMilestone = false, assigneeId = Cast.Mona.Id } });
+
+        TaskDetail given = await TaskAsync(task);
+        Assert.Equal((false, Cast.Mona.Id, null), (given.IsMilestone, given.Assignee!.Id, given.DueDate));
+    }
+
+    [Fact]
+    public async Task An_assignee_makes_their_task_a_Milestone_while_passing_it_to_another()
+    {
+        long task = await RequestAsync("Poster");
+        await Cast.Sami.AssignAsync(task, Cast.Mona.Id);
+        await using McpClient mona = await OpenAsync(Cast.Mona);
+
+        await mona.CallOkAsync("update_task", new { update = new { taskId = task, isMilestone = true, assigneeId = Cast.Dina.Id } });
+
+        TaskDetail given = await TaskAsync(task);
+        Assert.Equal((true, Cast.Dina.Id), (given.IsMilestone, given.Assignee!.Id));
     }
 
     [Fact]

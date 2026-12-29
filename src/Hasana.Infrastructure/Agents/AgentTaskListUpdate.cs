@@ -96,7 +96,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
             SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => task.AssigneeTeamId == teamId ? null : Refusal.AgentHandOffNotAllowed));
 
         if (update.DueDate is not null)
-            SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => update.AssigneeId is not null && task.IsInIntake ? null : Refusal.AgentDueDateOnlyFromIntake));
+            SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => AgentDueDate.RefusalOf(update.AssigneeId is not null && task.IsInIntake, update.DueDate)));
 
         if (update.AssigneeId is not { } personId)
             return;

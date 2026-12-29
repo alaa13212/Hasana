@@ -19,22 +19,19 @@ internal sealed class AgentIntake(IIntakeService intake, ISelectionService selec
 
     public Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken)
     {
-        RequireTasks(form);
+        AgentList.RequireSeveralTasks(form.TaskIds);
         return selections.DeclineAsync(form, cancellationToken);
     }
 
     public Task ForwardAsync(SelectionTeamForm form, CancellationToken cancellationToken)
     {
-        RequireTasks(form);
+        AgentList.RequireSeveralTasks(form.TaskIds);
         return selections.ForwardAsync(form, cancellationToken);
     }
 
     public Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken)
     {
-        RequireTasks(form);
+        AgentList.RequireSeveralTasks(form.TaskIds);
         return selections.ClaimAsync(form, cancellationToken);
     }
-
-    /// <summary>Refuses a call that names no task, or more than one call takes.</summary>
-    private static void RequireTasks(ISelectionForm form) => AgentList.HasSeveralTasks(null, form.TaskIds);
 }

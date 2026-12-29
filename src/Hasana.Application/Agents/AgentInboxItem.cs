@@ -57,7 +57,7 @@ public sealed record AgentInboxItem
         At = item.At,
         IsNew = item.IsNew,
         IsWaitingForAnswer = item.IsWaitingForAnswer,
-        IsSettled = item.Standing.IsSettled,
+        IsSettled = item.IsDealtWith,
         Asked = item.Asked,
         WantedBy = item.Standing.DueDate,
         TaskId = item.TaskId,
