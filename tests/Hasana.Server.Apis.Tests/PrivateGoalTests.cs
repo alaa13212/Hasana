@@ -1,6 +1,7 @@
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
@@ -128,6 +129,26 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         form.MemberIds = [TestWorkspace.UNKNOWN_ID];
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Goals(_lina).CreateGoalAsync(form, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Goals(_lina).AddMemberAsync(new GoalMemberForm { GoalId = _runway, PersonId = TestWorkspace.UNKNOWN_ID }, Ct));
+    }
+
+    [Fact]
+    public async Task A_sub_goal_shared_with_its_parents_members_leaves_out_who_was_deactivated_since()
+    {
+        await AddAsync(_lina, _omar);
+        await AddAsync(_lina, _huda);
+        IReadOnlyList<long> memberIds = (await Goals(_lina).GetGoalAsync(_runway, Ct)).Members.Select(member => member.Id).ToList();
+        await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_omar.Id, Ct);
+        NewGoalForm form = NewPrivate("Hiring", _art);
+        (form.ParentId, form.MemberIds) = (_runway, memberIds);
+
+        long hiring = await Goals(_lina).CreateGoalAsync(form, Ct);
+
+        GoalDetail made = await Goals(_huda).GetGoalAsync(hiring, Ct);
+        Assert.Equal((ItemVisibility.Private, "Huda Karim"), (made.Visibility, Assert.Single(made.Members).Name));
+        Assert.Equal([hiring], (await Connections(_lina).GetConnectionsAsync(_runway, Ct)).Subgoals.Select(row => row.Goal.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Goals(_gina).GetGoalAsync(hiring, Ct));
+        form.MemberIds = [TestWorkspace.UNKNOWN_ID];
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Goals(_lina).CreateGoalAsync(form, Ct));
     }
 
     [Fact]

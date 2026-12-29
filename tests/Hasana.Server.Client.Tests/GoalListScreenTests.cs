@@ -3,7 +3,9 @@ using Bunit;
 using Hasana.Application.Goals;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -79,6 +81,58 @@ public sealed class GoalListScreenTests : LocalisedContextBase
 
         Assert.Equal((GoalScope.Team, (long?)DefaultServerAnswers.ART), (Assert.Single(Sent()).Scope, Sent()[0].TeamId));
         Assert.Equal(GoalLink.TeamPathOf(DefaultServerAnswers.ART), _storage.Values[LAST_LIST]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Goals_opened_again_offer_the_dialog_that_makes_one_before_the_server_answers_and_keep_what_is_picked_there(bool canMakeOrganisationGoals)
+    {
+        GoalChoices choices = new(canMakeOrganisationGoals, DefaultServerAnswers.GOAL_CALENDAR);
+        Server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), choices);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead)));
+        Show().WaitForElement("#create-goal-open");
+        TaskCompletionSource<GoalChoices> reading = Server.Hold<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default));
+
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.NotEmpty(page.FindAll("#create-goal-open"));
+        page.Pick("goal-team", canMakeOrganisationGoals ? 3 : 2);
+        reading.SetResult(choices);
+        page.WaitForElement("#goals");
+        page.Find("#goal-name").Change("Grow");
+        page.Find("#create-goal-form").Submit();
+        NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
+        Assert.Equal(DefaultServerAnswers.ENGINEERING, sent.TeamId);
+    }
+
+    [Fact]
+    public async Task Leaving_Goals_while_it_finds_its_list_does_not_bring_the_reader_back()
+    {
+        TaskCompletionSource<string?> last = new();
+        _storage.Held[LAST_LIST] = last.Task;
+        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        Navigation.NavigateTo(ProjectLink.ROOT);
+
+        await page.InvokeAsync(() => page.Instance.DisposeAsync().AsTask());
+        await page.InvokeAsync(() => last.SetResult(GoalLink.ORGANISATION));
+
+        Assert.EndsWith(ProjectLink.ROOT, Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_list_picked_while_Goals_finds_its_own_stays_open()
+    {
+        TaskCompletionSource<string?> last = new();
+        _storage.Held[LAST_LIST] = last.Task;
+        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        Navigation.NavigateTo(GoalLink.MINE);
+
+        page.Render(parameters => parameters.Add(goals => goals.List, "mine"));
+        last.SetResult(GoalLink.ORGANISATION);
+
+        page.WaitForAssertion(() => Assert.Contains(Sent(), query => query.Scope == GoalScope.Mine));
+        Assert.EndsWith(GoalLink.MINE, Navigation.Uri, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -13698,6 +13698,9 @@
   <data name="VersionReady" xml:space="preserve">
     <value>A new version of Hasana is ready.</value>
   </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>Something went wrong. Reload the page to go on.</value>
+  </data>
   <data name="Reload" xml:space="preserve">
     <value>Reload</value>
   </data>

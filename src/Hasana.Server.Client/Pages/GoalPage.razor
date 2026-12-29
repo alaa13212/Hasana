@@ -300,11 +300,19 @@ else
 
     private Task EditAsync(GoalEditBase edit) => ActAsync(() => _view.MakeAsync(view => view.With(edit), () => Editor.SendAsync(edit)));
 
-    /// <summary>Makes a goal of the same team and period under this one, showing it at once; whether it was accepted.</summary>
+    /// <summary>Makes a goal of the same team, period and readers under this one, showing it at once; whether it was accepted.</summary>
     private async Task<bool> AddSubgoalAsync(string name)
     {
         GoalDetail goal = _view.Shown!.Goal;
-        NewGoalForm form = new() { Name = name, TeamId = goal.TeamId, Period = goal.Period, ParentId = goal.Id };
+        NewGoalForm form = new()
+        {
+            Name = name,
+            TeamId = goal.TeamId,
+            Period = goal.Period,
+            ParentId = goal.Id,
+            Visibility = goal.Visibility,
+            MemberIds = goal.Visibility == ItemVisibility.Private ? goal.Members.Select(member => member.Id).ToList() : [],
+        };
         GoalSummary subgoal = GoalSummary.From(form, new UnsavedGoal(--_unsavedId, goal.TeamName, Me is { } me ? PersonSummary.From(me) : null, goal.Calendar.Today));
         await ActAsync(() => _view.MakeAsync(view => view.WithSubgoal(subgoal), () => GoalService.CreateGoalAsync(form, CancellationToken.None)));
         return Refusal is null;

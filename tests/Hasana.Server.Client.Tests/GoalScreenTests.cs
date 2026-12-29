@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Hasana.Server.Client.Browser;
 using Bunit;
 using Hasana.Application.Activity;
@@ -406,6 +407,27 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Contains("Open in Doha", page.Find("#sub-goals").TextContent, StringComparison.Ordinal);
         NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
         Assert.Equal(("Open in Doha", (long?)DefaultServerAnswers.GROWTH, DefaultServerAnswers.THIRD_QUARTER), (sent.Name, sent.ParentId, sent.Period));
+    }
+
+    [Theory]
+    [InlineData("en", ItemVisibility.Private, "Private")]
+    [InlineData("ar", ItemVisibility.Private, "خاص")]
+    [InlineData("en", ItemVisibility.Public, null)]
+    public void A_sub_goal_added_in_place_is_read_by_the_same_people_as_the_goal(string code, ItemVisibility visibility, string? badge)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanAddSubgoals = true, Visibility = visibility, Members = [DefaultServerAnswers.HUDA, DefaultServerAnswers.SAAD] });
+        Server.Hold<IGoalService, long>(service => service.CreateGoalAsync(default!, default));
+        IRenderedComponent<GoalPage> page = Show();
+
+        page.Find("#add-subgoal").Input("Open in Doha");
+        page.Find("#add-subgoal").KeyDown("Enter");
+
+        NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
+        Assert.Equal(visibility, sent.Visibility);
+        Assert.Equal(visibility == ItemVisibility.Private ? [DefaultServerAnswers.HUDA.Id, DefaultServerAnswers.SAAD.Id] : [], sent.MemberIds);
+        IElement row = page.FindAll("#sub-goals li").Single(item => item.TextContent.Contains("Open in Doha", StringComparison.Ordinal));
+        Assert.Equal(badge, row.QuerySelector(".badge.badge-ghost")?.TextContent.Trim());
     }
 
     [Fact]
