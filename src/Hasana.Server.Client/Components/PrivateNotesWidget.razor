@@ -3,11 +3,13 @@
 @using Hasana.Application.PrivateNotes
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.HomePages
 @using Hasana.Domain.PrivateNotes
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IPrivateNoteService Notes
 @inject IBrowserElements Elements
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <WidgetFrame Id="private-notes" Count="_notes.Shown?.Count ?? 0" IsQuiet="_notes.Shown is []">
@@ -55,11 +57,19 @@
 
 @code {
     private const string ADD_ID = "add-private-note";
+    private static readonly string WIDGET_ID = WidgetGrid.IdOf(WidgetKind.PrivateNotes);
+
+    /// <summary>The address of the home page with the Private notes in view.</summary>
+    public static readonly string PATH = $"{Home.ROUTE}#{WIDGET_ID}";
 
     private readonly ShownWithChanges<IReadOnlyList<PrivateNoteSummary>> _notes;
     private PrivateNoteEditor? _editor;
     private long? _openId;
     private long? _addedId;
+
+    /// <summary>Whether the notes were brought into view for an address that asks for them.</summary>
+    private bool _isBroughtIntoView;
+
     private string? _typedTitle;
 
     /// <summary>What was typed as the title of the note added last before it had an id.</summary>
@@ -91,6 +101,16 @@
             _openId = _notes.Shown!.FirstOrDefault(note => note.Id > 0)?.Id;
 
         return LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_isBroughtIntoView || _notes.Shown is null)
+            return;
+
+        _isBroughtIntoView = true;
+        if (Navigation.Uri.EndsWith($"#{WIDGET_ID}", StringComparison.Ordinal))
+            await Elements.ScrollIntoViewAsync(WIDGET_ID);
     }
 
     /// <summary>Reads the notes, and opens the one now in the place of an open one that is gone.</summary>

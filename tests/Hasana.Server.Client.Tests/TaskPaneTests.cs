@@ -8,8 +8,10 @@ using Hasana.Application.Sections;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -30,6 +32,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_changes);
+        TemplateAnswers.LetWorkOnProjects(Server);
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
     }
 
@@ -142,6 +145,17 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         AddHomeForm sent = Assert.Single(Server.Sent<ITaskHomeService, AddHomeForm>(service => service.AddHomeAsync(default!, default)));
         Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH, (long?)null), (sent.TaskId, sent.ProjectId, sent.SectionId));
+    }
+
+    [Fact]
+    public void A_project_of_a_team_whose_projects_the_person_does_not_work_on_is_not_offered()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [] });
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE));
+
+        Assert.Equal(["Launch"], Show(21).OptionsOf("add-home"));
     }
 
     [Fact]

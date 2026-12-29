@@ -6,6 +6,7 @@
 @using Hasana.Application.Views
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
+@using Hasana.Domain.Teams
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
@@ -52,7 +53,7 @@
             {
                 @Messages
             }
-            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(team.Rights.Has(TeamRight.WorkOnProjects) ? MyCalendarAdd.FORM : null)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                           OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
         }
     </ChildContent>

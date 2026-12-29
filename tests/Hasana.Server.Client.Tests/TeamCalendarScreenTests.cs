@@ -37,6 +37,19 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData(TeamRole.Guest, TeamRight.None, false)]
+    [InlineData(TeamRole.Member, TeamRight.WorkOnProjects, true)]
+    [InlineData(null, TeamRight.Lead | TeamRight.WorkOnProjects, true)]
+    [InlineData(null, TeamRight.Dispatch | TeamRight.WorkOnProjects, true)]
+    public void Only_someone_who_works_on_the_teams_projects_is_offered_to_add_a_task(TeamRole? role, TeamRight rights, bool isOffered)
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(role, rights)));
+
+        Assert.Equal(isOffered, Show().FindAll(".calendar-add").Count > 0);
+    }
+
     [Fact]
     public async Task On_a_phone_what_picks_the_tasks_leaves_the_line_of_the_tabs_for_that_of_the_common_filters()
     {

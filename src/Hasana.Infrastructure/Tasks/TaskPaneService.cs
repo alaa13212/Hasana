@@ -7,6 +7,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Changes;
@@ -18,6 +19,7 @@ internal sealed class TaskPaneService(
     IReviewService reviews,
     ITagService tags,
     IProjectService projects,
+    ITeamService teams,
     IRecordedDecisionService recordedDecisions,
     ICommentService comments,
     ITaskActivityService activity,
@@ -40,6 +42,7 @@ internal sealed class TaskPaneService(
             RequestOptions = await ReadAsync(IsAskingOffered(task), () => reviews.GetRequestOptionsAsync(taskId, cancellationToken)),
             TagChoices = await ReadAsync(task.CanEdit, () => tags.GetTaskTagChoicesAsync(tagQuery, cancellationToken)),
             Projects = await ReadAsync(task.CanAddToProject, () => projects.GetActiveProjectsAsync(cancellationToken)),
+            Teams = await ReadAsync(task.CanAddToProject, () => teams.GetTeamsAsync(cancellationToken)),
             RecordedDecisions = await ReadAsync(true, () => recordedDecisions.GetForTaskAsync(taskId, cancellationToken)),
             Comments = await ReadAsync(true, () => comments.GetCommentsAsync(taskId, cancellationToken)),
             Activity = await ReadAsync(true, () => activity.GetLatestActivityAsync(taskId, cancellationToken)),

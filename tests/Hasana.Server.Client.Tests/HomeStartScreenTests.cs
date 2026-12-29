@@ -57,6 +57,21 @@ public sealed class HomeStartScreenTests : LocalisedContextBase
         AssertFitsAPhone(admin);
     }
 
+    [Theory]
+    [InlineData("en", "You are a guest: you can read and comment, and request work from a team.", "You are in no team yet.")]
+    [InlineData("ar", "أنت ضيف: يمكنك القراءة والتعليق وطلب عمل من فريق.", "لست في أي فريق بعد.")]
+    public void Only_a_person_without_a_team_role_reads_that_they_are_in_no_team(string code, string guestWords, string noTeamWords)
+    {
+        UseLanguage(code);
+        IRenderedComponent<Home> alone = RenderSignedIn<Home>(MEMBER);
+        AnswerRights(new TeamRights(TeamRole.Guest, TeamRight.None));
+        IRenderedComponent<Home> guest = RenderSignedIn<Home>(MEMBER);
+
+        alone.WaitForAssertion(() => Assert.StartsWith(noTeamWords, alone.Find("#home-start > p").TextContent, StringComparison.Ordinal));
+        guest.WaitForAssertion(() => Assert.Equal(guestWords, guest.Find("#home-start > p").TextContent));
+        AssertFitsAPhone(guest);
+    }
+
     [Fact]
     public async Task Requesting_work_is_offered_as_soon_as_a_team_is_known_to_offer_a_Form()
     {

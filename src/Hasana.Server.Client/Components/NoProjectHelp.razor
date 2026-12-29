@@ -1,0 +1,41 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Teams
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_canCreate is { } canCreate)
+{
+    <div id="no-project-help" class="alert alert-soft flex flex-col items-start gap-2 text-sm" role="note">
+        <p>@Localizer[canCreate ? "NoProjectCreateOne" : "NoProjectAskLead"]</p>
+        @if (canCreate || !IsOfNote)
+        {
+            <div class="flex flex-wrap gap-2">
+                @if (canCreate)
+                {
+                    <a id="no-project-create" class="btn btn-sm" href="@DialogByAddress.PathOf(ProjectsPage.ROUTE)">@Localizer["CreateProject"]</a>
+                }
+                @if (!IsOfNote)
+                {
+                    <a id="no-project-notes" class="btn btn-sm" href="@PrivateNotesWidget.PATH" @onclick="OnLeave">@Localizer["GoToPrivateNotes"]</a>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Whether the person may create a project; null until it is read.</summary>
+    private bool? _canCreate;
+
+    /// <summary>Whether the task is being made of a Private note.</summary>
+    [Parameter]
+    public bool IsOfNote { get; set; }
+
+    /// <summary>Runs when the person goes to their Private notes instead.</summary>
+    [Parameter]
+    public EventCallback OnLeave { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _canCreate = (await Teams.GetTeamsAsync(cancellationToken)).ListWorked().Count > 0;
+}

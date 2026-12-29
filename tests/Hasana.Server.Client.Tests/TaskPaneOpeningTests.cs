@@ -244,6 +244,7 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         RequestOptions = new ReviewRequestOptions([], [], [], [], []),
         TagChoices = DefaultServerAnswers.TAG_CHOICES,
         Projects = Array.Empty<ProjectSummary>(),
+        Teams = DefaultServerAnswers.TEAM_LIST,
         RecordedDecisions = Array.Empty<RecordedDecisionSummary>(),
         Comments = DefaultServerAnswers.COMMENTS,
         Activity = TaskActivityAnswers.LatestOf([]),

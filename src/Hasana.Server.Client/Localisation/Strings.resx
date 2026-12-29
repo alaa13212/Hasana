@@ -12168,6 +12168,9 @@
   <data name="HomeStartNoTeam" xml:space="preserve">
     <value>You are in no team yet. A team lead or a workspace admin adds you. Until then, look around.</value>
   </data>
+  <data name="HomeStartGuest" xml:space="preserve">
+    <value>You are a guest: you can read and comment, and request work from a team.</value>
+  </data>
   <data name="HomeStartNoTeamAdmin" xml:space="preserve">
     <value>You are in no team yet. Set up the teams and bring in the people first.</value>
   </data>
@@ -12653,6 +12656,15 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>No project here takes your tasks.</value>
+  </data>
+  <data name="NoProjectCreateOne" xml:space="preserve">
+    <value>There is no project you can add tasks to yet. Create one, ask a team lead to make you a member of a team that has one, or keep this as a private note for now.</value>
+  </data>
+  <data name="NoProjectAskLead" xml:space="preserve">
+    <value>There is no project you can add tasks to. Ask a team lead to make you a member of their team, or keep this as a private note for now.</value>
+  </data>
+  <data name="GoToPrivateNotes" xml:space="preserve">
+    <value>Go to your private notes</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>The task has changed since, so nothing was done.</value>

@@ -12168,6 +12168,9 @@
   <data name="HomeStartNoTeam" xml:space="preserve">
     <value>لست في أي فريق بعد. يضيفك قائد فريق أو مشرف مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
   </data>
+  <data name="HomeStartGuest" xml:space="preserve">
+    <value>أنت ضيف: يمكنك القراءة والتعليق وطلب عمل من فريق.</value>
+  </data>
   <data name="HomeStartNoTeamAdmin" xml:space="preserve">
     <value>لست في أي فريق بعد. أنشئ الفرق وادعُ الأشخاص أولًا.</value>
   </data>
@@ -12653,6 +12656,15 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>لا يوجد هنا مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
+  <data name="NoProjectCreateOne" xml:space="preserve">
+    <value>لا يوجد بعد مشروع يمكنك إضافة مهام إليه. أنشئ مشروعًا، أو اطلب من قائد فريق لديه مشروع أن يضيفك عضوًا في فريقه، أو احتفظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+  </data>
+  <data name="NoProjectAskLead" xml:space="preserve">
+    <value>لا يوجد مشروع يمكنك إضافة مهام إليه. اطلب من قائد فريق أن يضيفك عضوًا في فريقه، أو احتفظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+  </data>
+  <data name="GoToPrivateNotes" xml:space="preserve">
+    <value>الانتقال إلى ملاحظاتك الخاصة</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.</value>

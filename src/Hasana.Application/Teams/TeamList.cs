@@ -8,6 +8,9 @@ public sealed record TeamList(bool CanCreateTopTeam, IReadOnlyList<TeamSummary> 
     /// <summary>The teams that take work.</summary>
     public IReadOnlyList<TeamSummary> ListInUse() => Teams.Where(team => !team.IsRetired).ToList();
 
+    /// <summary>The teams that take work and whose projects the person asking works on.</summary>
+    public IReadOnlyList<TeamSummary> ListWorked() => ListInUse().Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).ToList();
+
     /// <summary>The list with <paramref name="team" /> among the others by its name.</summary>
     public TeamList With(TeamSummary team) => this with { Teams = Teams.Append(team).OrderBy(other => other.Name, StringComparer.CurrentCultureIgnoreCase).ToList() };
 

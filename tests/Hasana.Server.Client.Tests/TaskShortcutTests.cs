@@ -30,6 +30,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     public TaskShortcutTests()
     {
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [MYSELF, OTHER]);
+        TemplateAnswers.LetWorkOnProjects(Server);
         Answer(MINE_TO_CHANGE);
     }
 

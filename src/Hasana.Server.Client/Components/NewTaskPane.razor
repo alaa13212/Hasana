@@ -24,6 +24,10 @@
                                ReadReach="ReadReach" ReachOf="_form.ProjectId" NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
                 <FormSection>
                     <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId" @bind-Value:after="CheckReachAsync"/>
+                    @if (_isWithoutProject)
+                    {
+                        <NoProjectHelp IsOfNote="Start is not null" OnLeave="OnClose"/>
+                    }
                     @if (Hand is { Person: var person })
                     {
                         <div id="new-task-assignee" class="assignee-field">
@@ -49,6 +53,9 @@
     private IReadOnlyList<ProjectChoice>? _projects;
     private Task _reading = Task.CompletedTask;
     private TaskNameField _name = null!;
+
+    /// <summary>Whether there is no project at all that the reader may add tasks to.</summary>
+    private bool _isWithoutProject;
 
     /// <summary>Whether the reader may not give <see cref="Hand" /> a task of the picked project.</summary>
     private bool _isBeyondReach;
@@ -99,7 +106,9 @@
     /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
     private async Task ReadProjectsAsync()
     {
-        _projects = (await Projects.GetWorkedProjectsAsync(Teams)).Where(project => Hand is null || Hand.TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
+        IReadOnlyList<ProjectSummary> worked = await Projects.GetWorkedProjectsAsync(Teams);
+        _isWithoutProject = worked.Count == 0;
+        _projects = worked.Where(project => Hand is null || Hand.TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
         if (_projects.All(project => project.Id != _form.ProjectId))
             _form.ProjectId = null;
         if (Hand is null || _projects.Count != 1)

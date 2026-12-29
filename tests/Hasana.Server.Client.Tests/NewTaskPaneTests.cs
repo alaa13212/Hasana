@@ -158,6 +158,42 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
         Assert.Contains("No project here takes your tasks.", page.Find(PANE).TextContent, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("en", "Ask a team lead", "Create one", "Create project", "Go to your private notes")]
+    [InlineData("ar", "اطلب من قائد فريق", "أنشئ مشروعًا", "إنشاء مشروع", "الانتقال إلى ملاحظاتك الخاصة")]
+    public async Task Without_a_project_to_add_to_it_says_what_to_do_next(string code, string ask, string create, string createProject, string notes)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), Array.Empty<ProjectSummary>());
+        IRenderedComponent<MyTasksPage> worker = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(worker);
+
+        Assert.Contains(create, worker.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Equal([createProject, notes], worker.FindAll("#no-project-help a").Select(link => link.TextContent));
+        Assert.Equal("/projects?create=true", worker.Find("#no-project-create").GetAttribute("href"));
+        AssertFitsAPhone(worker);
+
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        IRenderedComponent<MyTasksPage> guest = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(guest);
+
+        Assert.Contains(ask, guest.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Equal([notes], guest.FindAll("#no-project-help a").Select(link => link.TextContent));
+
+        guest.Find("#no-project-notes").Click();
+        Assert.Empty(guest.FindAll(PANE));
+    }
+
+    [Fact]
+    public async Task With_a_project_to_add_to_it_says_nothing_of_having_none()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        await BeginAsync(page);
+
+        Assert.Empty(page.FindAll("#no-project-help"));
+    }
+
     [Fact]
     public async Task It_takes_the_place_of_the_open_task_and_opening_another_takes_its_place()
     {

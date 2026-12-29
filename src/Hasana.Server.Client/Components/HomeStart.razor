@@ -1,10 +1,13 @@
 @inherits ActingComponentBase
 @using Hasana.Application.SignIn
+@using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Teams
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Palette
 @inject IPaletteActions Actions
+@inject ITeamService Teams
 @inject IOfferedForms Offered
 @inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
@@ -16,7 +19,7 @@
             <h2 id="home-start-heading" class="section-title">@Localizer["HomeStart"]</h2>
             <ActionButton Id="home-start-dismiss" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["HomeStartDismiss"]" AriaLabel="@Localizer["HomeStartDismiss"]" OnClick="DismissAsync"/>
         </div>
-        <p class="text-muted text-sm">@Localizer[creates.Count > 0 ? "HomeStartInTeam" : IsAdmin ? "HomeStartNoTeamAdmin" : "HomeStartNoTeam"]</p>
+        <p class="text-muted text-sm">@Localizer[StandingKey(creates)]</p>
         <div class="home-start-steps">
             @foreach (HomeStep step in HomeStep.ListOf(new HomeStartFacts(creates, IsAdmin, Offered.HasAny), Localizer))
             {
@@ -40,6 +43,9 @@
     /// <summary>What the person may create; null while it is read and once they dismissed the card.</summary>
     private IReadOnlyList<PaletteEntry>? _creates;
 
+    /// <summary>Whether the person is a Guest of a team.</summary>
+    private bool _isGuest;
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -60,7 +66,24 @@
         return base.DisposeAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _creates = await Actions.ReadCreatesAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PaletteEntry> creates = await Actions.ReadCreatesAsync(cancellationToken);
+        _isGuest = creates.Count == 0 && (await Teams.GetTeamsAsync(cancellationToken)).Teams.Any(team => team.Rights.Role == TeamRole.Guest);
+        _creates = creates;
+    }
+
+    /// <summary>The key of the words on where the person, who may create <paramref name="creates" />, stands.</summary>
+    private string StandingKey(IReadOnlyList<PaletteEntry> creates)
+    {
+        if (creates.Count > 0)
+            return "HomeStartInTeam";
+
+        if (_isGuest)
+            return "HomeStartGuest";
+
+        return IsAdmin ? "HomeStartNoTeamAdmin" : "HomeStartNoTeam";
+    }
 
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 

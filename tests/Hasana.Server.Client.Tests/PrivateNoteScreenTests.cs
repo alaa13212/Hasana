@@ -11,6 +11,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -237,6 +238,31 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value")));
         Assert.Equal($"private-note-{IDEAS}-open", _elements.Focused[^1]);
         Assert.Empty(_elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public void The_address_of_the_notes_brings_them_into_view()
+    {
+        Show();
+        Assert.Empty(_elements.ScrolledInto);
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(PrivateNotesWidget.PATH);
+        IRenderedComponent<Home> home = Show();
+
+        home.WaitForAssertion(() => Assert.Equal(["widget-privatenotes"], _elements.ScrolledInto));
+    }
+
+    [Fact]
+    public void Turning_a_note_into_a_task_without_a_project_to_add_to_does_not_send_the_person_to_their_notes()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        IRenderedComponent<Home> home = Show();
+
+        home.Find("#turn-private-note").Click();
+
+        Assert.Contains("keep this as a private note", home.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Empty(home.FindAll("#no-project-help a"));
     }
 
     [Theory]
