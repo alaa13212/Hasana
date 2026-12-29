@@ -45,6 +45,8 @@ public abstract class NamedViewPageBase : DefaultedPageBase
 
     protected override bool IsAddressNaming => Where is not null || SortText is not null;
 
+    protected sealed override bool IsViewNamed => NamedView is not null || ActiveView is not null;
+
     protected sealed override object Named => (Target, NamedView);
 
     protected override object Asked => (FilterAddress.Write(Filter), Sort, IsSortDescending, AskedBesides);

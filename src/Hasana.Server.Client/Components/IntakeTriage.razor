@@ -44,7 +44,7 @@
                 <ItemTable TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Class="reassign-table" Columns="[]" Items="group.ToReassign" ItemKey="row => row.Id"
                            ItemId="row => ReassignRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
                     <ItemTemplate Context="row">
-                        <span class="item-name"><a class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a></span>
+                        <span class="item-name"><a class="row-link" href="@LinkOf(row.Id)" data-replaces-step="@ReplacesStep" title="@row.Name"><UserText Text="@row.Name"/></a></span>
                         <span class="item-cell reassign-assignee"><span class="truncate">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span></span>
                         <span class="item-cell"><StatusBadge Status="row.Status" TypeName="@row.StatusName"/></span>
                     </ItemTemplate>
@@ -210,6 +210,13 @@
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
+
+    /// <summary>Whether opening another task takes the place of the open one in the browser's history.</summary>
+    [Parameter]
+    public bool IsStepReplaced { get; set; }
+
+    /// <summary>What marks a link that takes the place of the open task in the browser's history; null for one that adds a step.</summary>
+    private string? ReplacesStep => IsStepReplaced && OpenTaskId is not null ? "true" : null;
 
     /// <summary>Whether each Intake's team is named above it, with the menu that selects its tasks; otherwise the page shows that menu.</summary>
     [Parameter]

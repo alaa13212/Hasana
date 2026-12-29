@@ -12,6 +12,10 @@ public sealed record SavedViewSummary(long Id, string Name, bool IsDefault, Save
     [JsonIgnore]
     public bool IsBeingSaved => Id < 0;
 
+    /// <summary>Whether a person gave the view its name, which nobody does for a page's default as it is first saved.</summary>
+    [JsonIgnore]
+    public bool IsNamed => !SavedView.IsDefaultName(Name);
+
     /// <summary>A view of <paramref name="settings" /> that is still being saved under <paramref name="name" />, with an id below zero.</summary>
     public static SavedViewSummary BeingSaved(string name, SavedViewSettings settings) => new(-1, name, false, settings);
 

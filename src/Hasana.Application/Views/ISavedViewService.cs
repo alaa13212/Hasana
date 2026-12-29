@@ -14,7 +14,7 @@ public interface ISavedViewService
     Task<PageDefault> GetDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Saves what a page holds as its default in place of the one there, telling nobody. A project's is saved by whoever may change it
+    ///     Saves what a page holds as its default in place of the one there, telling nobody. A default that a person named stays as a view, and a new one is made. A project's is saved by whoever may change it
     ///     and a team's Intake by those who triage it, others refused with <see cref="Refusal.SavedDefaultNotAllowed" />; My Tasks and
     ///     Inbox are the caller's own. Refuses as <see cref="GetDefaultAsync" /> does, or with <see cref="Refusal.InvalidSavedViewSettings" /> or <see cref="Refusal.InvalidFilter" />.
     /// </summary>

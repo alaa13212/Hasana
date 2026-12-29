@@ -36,6 +36,21 @@ public static class ProjectLink
     /// <summary>The query name that picks which tasks a view shows by whether they are completed; one that starts as the page itself does has none.</summary>
     public const string SHOW_QUERY = "show";
 
+    /// <summary>The query name that holds how many days back count as recently completed.</summary>
+    public const string WINDOW_QUERY = "days";
+
+    /// <summary>The query name that holds the day since which completed tasks show, as an ISO date.</summary>
+    public const string SINCE_QUERY = "since";
+
+    /// <summary>The query name that holds whether the closed tasks gather into one Done group.</summary>
+    public const string GROUP_QUERY = "group";
+
+    /// <summary>The value of <see cref="GROUP_QUERY" /> that gathers the closed tasks into one Done group.</summary>
+    public const string DONE_GROUP = "done";
+
+    /// <summary>The value of <see cref="GROUP_QUERY" /> that leaves the closed tasks in their sections, as an address without one does.</summary>
+    public const string NO_GROUP = "none";
+
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
 

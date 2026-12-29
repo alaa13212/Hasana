@@ -102,7 +102,7 @@
 
             @if (Shown == InboxView.Intake)
             {
-                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="OpenTaskId" IsStepReplaced="true" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
             }
             else if (contents.ListOf(Shown) is null)
             {
@@ -137,7 +137,7 @@
                                 }
                                 else
                                 {
-                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
+                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" data-replaces-step="@(OpenTaskId is null ? null : "true")" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
                                         @if (row.IsWithin && row.Item.Subject is { } name)
                                         {
                                             <span class="inbox-which"><UserText Text="@name"/></span>
@@ -208,16 +208,16 @@
                         </ItemTemplate>
                     </ItemList>
                 </ListWindow>
-                <RowHighlight @key="_listedView" Rows="Rows" PutAway="PutAway" OnReach="Reach" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
+                <RowHighlight @key="_listedView" Rows="Rows" PutAway="PutAway" OnReach="Reach" IsPaneOpen="OpenTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="_openTaskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="PaneChangedAsync">
+        <OpenTaskPane TaskId="OpenTaskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="ShowTask" OnChanged="PaneChangedAsync">
             <Steps>
                 @if (NextId is { } nextId)
                 {
-                    <a id="@NEXT_ID" class="btn btn-ghost btn-sm" href="@StepPath(nextId)" @onclick="() => _isStepping = true">@Localizer["NextItem"]</a>
+                    <a id="@NEXT_ID" class="btn btn-ghost btn-sm" href="@StepPath(nextId)" data-replaces-step="true" @onclick="() => _isStepping = true">@Localizer["NextItem"]</a>
                 }
             </Steps>
         </OpenTaskPane>
@@ -272,7 +272,9 @@
 
     /// <summary>The first item the address named when its Inbox group was last unfolded; null for none.</summary>
     private long? _unfoldedFor;
-    private long? _openTaskId;
+
+    /// <summary>The id of the Intake task, or of the task of the item, that the address opens; null for none.</summary>
+    private long? _openedTaskId;
     private long? _openProjectId;
     private bool _isQueueMenuOpen;
     private WorkingCalendar? _calendar;
@@ -300,9 +302,12 @@
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.GROUP_QUERY)]
     public long[]? Group { get; set; }
 
-    /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
+    /// <summary>The id of the task the address opens: beside the Intake view the request, beside an item one opened in place of the item's own; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
-    public long? IntakeTask { get; set; }
+    public long? NamedTask { get; set; }
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    private long? OpenTaskId => NamedTask ?? _openedTaskId;
 
     private InboxView Shown => Enum.TryParse(View, true, out InboxView view) && Enum.IsDefined(view) ? view : OpensOn;
 
@@ -352,14 +357,14 @@
     private IReadOnlyList<InboxItemView> Listed => _contents.Shown?.ListOf(Shown) ?? [];
 
     /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
-    private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;
+    private long? OpenedId => Shown == InboxView.Intake ? NamedTask : Item;
 
     /// <summary>What comes after the opened one, by the order it was opened in, and is still listed; null for none.</summary>
     private long? NextId => NextBeside([]);
 
     /// <summary>Whether what the opened item asks of the person is done, by them or another.</summary>
     private bool IsOpenedSettled => Shown == InboxView.Intake
-        ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
+        ? NamedTask is { } taskId && !StepIds.Contains(taskId)
         : Listed.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
 
     /// <summary>The item the address opens or whose Inbox group it unfolds; null for none.</summary>
@@ -422,7 +427,7 @@
 
     private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
         ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsItem = !IsUnfolded(row), IsOpenedBeside = false, Actions = ActionsOf(row) }
-        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => StepTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
 
     /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
     private long? NextBeside(IReadOnlyList<InboxItemView> leaving)
@@ -671,7 +676,7 @@
             return;
 
         InboxItemView? opened = asked.View == InboxView.Intake ? null : Listed.FirstOrDefault(item => item.Id == Item);
-        _openTaskId = asked.View == InboxView.Intake ? asked.Id : opened?.TaskId;
+        _openedTaskId = asked.View == InboxView.Intake ? asked.Id : opened?.TaskId;
         _openProjectId = opened?.ProjectId;
         if (opened is not null)
         {
@@ -708,12 +713,12 @@
     {
         if (taskId is not { } next)
         {
-            Navigation.NavigateTo(InboxLink.PathOf(InboxView.Intake));
+            StepTo(InboxLink.PathOf(InboxView.Intake));
             return;
         }
 
         _isStepping = true;
-        Navigation.NavigateTo(IntakeTaskPath(next));
+        StepTo(IntakeTaskPath(next));
     }
 
     /// <summary>Unfolds the Inbox group of the first item the address names that is listed and moves focus to its row, marking nothing seen; an item left alone is focused itself.</summary>
@@ -758,13 +763,19 @@
         _ => null,
     };
 
+    /// <summary>Opens the task with <paramref name="taskId" /> beside the list, keeping what else the address holds.</summary>
+    private void ShowTask(long taskId) => StepTo(Navigation.GetUriWithQueryParameter(TASK_QUERY, taskId));
+
+    /// <summary>Goes to <paramref name="address" />, as a step in the browser's history from a closed pane, else in place of the task open before.</summary>
+    private void StepTo(string address) => Navigation.NavigateTo(address, replace: OpenTaskId is not null);
+
     private void Close()
     {
         if (OpenedId is { } id)
             _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : RowToReturnTo(id)?.LinkId;
 
-        _openTaskId = null;
-        Navigation.NavigateTo(InboxLink.PathOf(Shown));
+        _openedTaskId = null;
+        Navigation.NavigateTo(InboxLink.PathOf(Shown), replace: true);
     }
 
     /// <summary>The row of the item with <paramref name="id" />, or the first row when that one is too far down to be drawn; null when the item is not listed.</summary>
@@ -840,7 +851,7 @@
         if (wasOpenId is not null)
         {
             if (NextBeside(leaving) is { } opening)
-                Navigation.NavigateTo(StepPath(opening));
+                StepTo(StepPath(opening));
             else
                 Close();
         }

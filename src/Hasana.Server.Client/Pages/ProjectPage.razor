@@ -11,6 +11,7 @@
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.CalendarViews
@@ -194,27 +195,27 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
-                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
+                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)"
+                <Board @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)"
+                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
         </ChildContent>
         <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id)"
+            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectId" Opening="_opening" NewTaskProjectId="ProjectId" OnClose="Close" OnOpen="id => Open(id)"
                           OnMade="made => _changes.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync">
                 <Otherwise>
                     <LinkedFile/>
@@ -242,8 +243,6 @@ else
     private int? _ownWindowDays;
     private DateOnly? _since;
     private bool _isDoneGrouped;
-    private long? _openTaskId;
-    private long? _namedTaskId;
     private int _opening;
 
     /// <summary>The id told to the last task added in the Calendar view, until the server gave it one of its own.</summary>
@@ -252,7 +251,6 @@ else
     private bool _isMenuOpen;
     private bool _isRenaming;
     private long? _keptProjectId;
-    private string? _takenShow;
 
     /// <summary>The id of the project the page shows.</summary>
     [Parameter]
@@ -266,6 +264,18 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
     public long? OpenTask { get; set; }
 
+    /// <summary>The days back that count as recently completed, as the address writes them; anything unknown for the project's own.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.WINDOW_QUERY)]
+    public string? WindowText { get; set; }
+
+    /// <summary>The day since which the address has completed tasks show, as an ISO date; anything else for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.SINCE_QUERY)]
+    public string? SinceText { get; set; }
+
+    /// <summary>Whether the address has the closed tasks grouped: <see cref="ProjectLink.DONE_GROUP" />, anything else for not.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.GROUP_QUERY)]
+    public string? GroupText { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -276,15 +286,15 @@ else
 
     public IReadOnlyList<ProjectTab> Tabs =>
     [
-        new("view-overview", "ViewOverview", IconName.Overview, ProjectLink.OverviewPathOf(ProjectId)) { IsSelected = IsOverview },
-        new("view-list", "ViewList", IconName.LayoutList, WithPageState(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
-        new("view-board", "ViewBoard", IconName.LayoutBoard, WithPageState(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
-        new("view-calendar", "ViewCalendar", IconName.Calendar, WithPageState(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan)).WithShow(PickedCompletionFilter)) { IsSelected = IsCalendar },
+        new("view-overview", "ViewOverview", IconName.Overview, WithOpenTask(ProjectLink.OverviewPathOf(ProjectId))) { IsSelected = IsOverview },
+        new("view-list", "ViewList", IconName.LayoutList, WithTasksShown(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
+        new("view-board", "ViewBoard", IconName.LayoutBoard, WithTasksShown(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
+        new("view-calendar", "ViewCalendar", IconName.Calendar, WithTasksShown(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan))) { IsSelected = IsCalendar },
         .. Loaded?.Kind == ProjectKind.Delivery
-            ? [new ProjectTab("view-timeline", "ViewTimeline", IconName.Timeline, WithPageState(ProjectLink.TimelinePathOf(ProjectId))) { IsSelected = IsTimeline }]
+            ? [new ProjectTab("view-timeline", "ViewTimeline", IconName.Timeline, WithTasksShown(ProjectLink.TimelinePathOf(ProjectId))) { IsSelected = IsTimeline }]
             : Array.Empty<ProjectTab>(),
-        new("view-decisions", "ViewDecisions", IconName.Decision, ProjectLink.DecisionsPathOf(ProjectId)) { IsSelected = IsDecisions },
-        new("view-report", "ViewReport", IconName.Report, ProjectLink.ReportPathOf(ProjectId)) { IsSelected = IsReport },
+        new("view-decisions", "ViewDecisions", IconName.Decision, WithOpenTask(ProjectLink.DecisionsPathOf(ProjectId))) { IsSelected = IsDecisions },
+        new("view-report", "ViewReport", IconName.Report, WithOpenTask(ProjectLink.ReportPathOf(ProjectId))) { IsSelected = IsReport },
     ];
 
     public ProjectPage()
@@ -329,26 +339,20 @@ else
     protected override void TakeUpAddress()
     {
         base.TakeUpAddress();
-        if (OpenTask != _namedTaskId && OpenTask is { } taskId)
-            Open(taskId);
+        if (!IsHeaderOnly)
+            TakeUpCompletion();
 
-        _namedTaskId = OpenTask;
-        TakeUpShow();
         if (!IsTimeline)
             ForgetExpandedHere();
     }
 
-    /// <summary>Shows a list whose address newly names a completion filter by it, over its own completion window.</summary>
-    private void TakeUpShow()
+    /// <summary>Shows the tasks by their completion, and grouped, as the address says.</summary>
+    private void TakeUpCompletion()
     {
-        bool isNew = _takenShow is null;
-        _takenShow = IsCalendar ? null : ShowText;
-        if (!isNew || _takenShow is null)
-            return;
-
         PickCompletionFilterOfAddress();
-        _windowDays = null;
-        _since = null;
+        _windowDays = LayoutAddress.ReadWindow(WindowText);
+        _since = LayoutAddress.ReadSince(SinceText);
+        _isDoneGrouped = GroupText == ProjectLink.DONE_GROUP;
     }
 
     protected override void ShowKept()
@@ -423,9 +427,6 @@ else
         base.ShowAfresh();
         _changes.Clear();
         _overview.Clear();
-        _openTaskId = null;
-        _namedTaskId = null;
-        _takenShow = null;
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;
@@ -449,7 +450,7 @@ else
     {
         Layout = Layout,
         CalendarSpan = IsCalendar ? CalendarSpan : null,
-        CompletionFilter = PickedCompletionFilter,
+        CompletionFilter = PickedCompletionFilter == OwnCompletionFilter ? null : PickedCompletionFilter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
@@ -460,7 +461,7 @@ else
 
     protected override object AskedBesides => (PickedCompletionFilter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
 
-    protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
+    protected override bool IsAddressNaming => (View ?? ShowText ?? WindowText ?? SinceText ?? GroupText) is not null || base.IsAddressNaming;
 
     protected override void Show(SavedViewSettings settings)
     {
@@ -475,8 +476,39 @@ else
     {
         Dictionary<string, object?> query = base.QueryOf(settings);
         query[ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout);
+        foreach ((string name, object? value) in LayoutAddress.WriteCompletion(settings))
+            query[name] = value;
+
         return query;
     }
+
+    /// <summary>As the base has it, naming what the page shows anyway too where the view it goes by holds something else.</summary>
+    protected override Dictionary<string, object?> CompletionQuery
+    {
+        get
+        {
+            SavedViewSettings shown = Current;
+            SavedViewSettings held = ActiveView?.Settings ?? Default?.View?.Settings ?? new SavedViewSettings();
+            if (held.CompletionFilter is not null)
+                shown.CompletionFilter ??= OwnCompletionFilter;
+
+            if (shown.Since is null && (held.Since is not null || held.WindowDays is not null))
+                shown.WindowDays ??= _windowDays ?? Loaded?.WindowDays;
+
+            Dictionary<string, object?> query = LayoutAddress.WriteCompletion(shown);
+            if (held.IsDoneGrouped)
+                query[ProjectLink.GROUP_QUERY] ??= ProjectLink.NO_GROUP;
+
+            return query;
+        }
+    }
+
+    /// <summary><paramref name="address" /> of another layout showing the same tasks, sorted alike, with the open task still open.</summary>
+    private string WithTasksShown(string address) =>
+        CompletionQuery.Aggregate(WithOpenTask(WithPageState(address)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
+
+    /// <summary><paramref name="address" /> of another tab with the open task still open.</summary>
+    private string WithOpenTask(string address) => address.WithQuery(ProjectLink.TASK_QUERY, OpenTask?.ToInvariantString());
 
     /// <summary>Keeps the project among those opened last.</summary>
     protected override async Task OnLoadedAsync()
@@ -557,10 +589,17 @@ else
     private Task LoadFilteredAsync()
     {
         Selection.Clear();
-        return LoadAsync();
+        return WriteCompletionAsync();
     }
 
-    private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
+    private Task GroupDoneAsync(bool isGrouped)
+    {
+        _isDoneGrouped = isGrouped;
+        return WriteCompletionAsync();
+    }
+
+    /// <summary>Names in the address which tasks the page shows by their completion, and how grouped.</summary>
+    private Task WriteCompletionAsync() => MoveToAsync(Navigation.GetUriWithQueryParameters(CompletionQuery));
 
     /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>
     private Task OpenFromPageAsync(long taskId)
@@ -575,20 +614,16 @@ else
         }
     }
 
+    /// <summary>Opens a task beside the page and names it in the address: as a step in the browser's history from a closed pane, else in place of the one open before. The task that is open starts anew.</summary>
     private void Open(long taskId)
     {
-        _openTaskId = taskId;
-        _opening++;
+        if (taskId == OpenTask)
+            _opening++;
+        else
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, taskId), replace: OpenTask is not null);
     }
 
-    private Task CloseAsync()
-    {
-        _openTaskId = null;
-        if (OpenTask is not null)
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (long?)null), replace: true);
-
-        return Task.CompletedTask;
-    }
+    private void Close() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (long?)null), replace: true);
 
     private RenderFragment Guard => @<StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>;
 
@@ -621,7 +656,7 @@ else
                 }
                 else
                 {
-                    <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+                    <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDoneAsync"/>
                 }
             </ShowTasksMenu>
             <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>

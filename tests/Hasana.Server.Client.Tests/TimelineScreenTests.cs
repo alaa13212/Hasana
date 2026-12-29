@@ -8,7 +8,10 @@ using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -17,6 +20,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
     private const long DROPPED = 33;
     private const long POLISH = 5;
     private const long EMPTY = 6;
+    private const long OTHER = 2;
     private const int MOST_DAYS = 2400;
 
     private static readonly DateOnly START = new(2026, 11, 2);
@@ -166,6 +170,24 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         Assert.Equal("--x: 350px; --w: 25px", page.Find("#timeline-task-20").GetAttribute("style"));
         Assert.Equal("--x: 180px", page.Find("#timeline-start").GetAttribute("style"));
         Assert.Contains("2026", page.FindAll(".timeline-upper").Select(mark => mark.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task The_browser_remembers_the_zoom_last_chosen_for_each_project()
+    {
+        UseLanguage("en");
+        StubBrowserStorage storage = new();
+        Services.AddSingleton<IBrowserStorage>(storage);
+        ShowTimeline().Find("#timeline-zoom-Months").Change(true);
+        await DisposeComponentsAsync();
+
+        Assert.True(ShowTimeline().Find("#timeline-zoom-Months").HasAttribute("checked"));
+        await DisposeComponentsAsync();
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query => LAUNCH with { Id = query.ProjectId });
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TimelinePathOf(OTHER));
+
+        IRenderedComponent<ProjectPage> other = Render<ProjectPage>(parameters => parameters.Add(page => page.ProjectId, OTHER));
+        Assert.True(other.Find("#timeline-zoom-Days").HasAttribute("checked"));
     }
 
     [Fact]

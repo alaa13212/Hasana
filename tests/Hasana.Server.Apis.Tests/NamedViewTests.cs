@@ -151,6 +151,33 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Saving_the_default_leaves_a_default_that_a_person_named_as_it_was_and_makes_a_new_one()
+    {
+        long mine = await Views(_mona).CreateViewAsync(On(Project(_project), New("Mine", Of(ViewLayout.Board))), Ct);
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), mine), Ct);
+
+        await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = Of(ViewLayout.List) }, Ct);
+        await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = Of(ViewLayout.Calendar) }, Ct);
+
+        PageViews views = await Views(_reader).GetViewsAsync(Project(_project), Ct);
+        Assert.Equal([("Default", true), ("Mine", false)], views.Views.Select(view => (view.Name, view.IsDefault)));
+        Assert.Equal(ViewLayout.Calendar, (await Views(_reader).GetDefaultAsync(Project(_project), Ct)).View!.Settings.Layout);
+        Assert.Equal(ViewLayout.Board, (await Views(_reader).GetViewAsync(Ref(Project(_project), mine), Ct)).View!.Settings.Layout);
+    }
+
+    [Fact]
+    public async Task Two_saves_of_the_default_at_once_over_a_named_one_leave_one_new_default()
+    {
+        long mine = await Views(_mona).CreateViewAsync(On(Project(_project), New("Mine", Of(ViewLayout.Board))), Ct);
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), mine), Ct);
+
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = Of(ViewLayout.List) }, Ct)));
+
+        PageViews views = await Views(_reader).GetViewsAsync(Project(_project), Ct);
+        Assert.Equal([("Default", true), ("Mine", false)], views.Views.Select(view => (view.Name, view.IsDefault)));
+    }
+
+    [Fact]
     public async Task Deleting_the_default_leaves_the_page_without_one_and_saving_a_default_again_avoids_a_taken_name()
     {
         await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = new SavedViewSettings { Layout = ViewLayout.Board } }, Ct);

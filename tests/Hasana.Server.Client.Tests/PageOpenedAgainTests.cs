@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Bunit;
 using Hasana.Application.MyWork;
 using Hasana.Application.Tasks;
@@ -8,6 +7,7 @@ using Hasana.Domain.Views;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Reading;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -39,37 +39,20 @@ public sealed class PageOpenedAgainTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_default_changed_meanwhile_leaves_the_view_that_is_shown()
+    public void A_default_changed_meanwhile_is_shown_on_a_page_left_as_it_opened()
     {
         AssertShows(Render<MyTasksPage>(), "Rig the cape");
         TaskCompletionSource<PageDefault> read = Server.Hold<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
         IRenderedComponent<MyTasksPage> again = Render<MyTasksPage>();
         AssertShows(again, "Rig the cape");
-        int renderCount = again.RenderCount;
 
         read.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Calendar }), true));
 
-        again.WaitForState(() => again.RenderCount > renderCount);
-        AssertShows(again, "Rig the cape");
+        again.WaitForAssertion(() => Assert.EndsWith("view=calendar", Services.GetRequiredService<NavigationManager>().Uri.Split('&')[0]));
     }
 
     private static MyTasks Mine(string name) => new([MyTaskLists.Group(new MyTaskRow(new TaskRow(11, name, WorkStatus.ToDo, 0), null, true))]);
 
     private static void AssertShows(IRenderedComponent<MyTasksPage> page, string name) =>
         page.WaitForAssertion(() => Assert.Equal(name, page.Find(TASK).TextContent.Trim()));
-
-    /// <summary>Answers as <paramref name="server" /> does, with the text Hasana would send.</summary>
-    private sealed class TextSending(IRemoteServiceInvoker server) : IRemoteServiceInvoker
-    {
-        public Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) => server.InvokeAsync<TResult>(route, arguments, cancellationToken);
-
-        public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
-        {
-            object? answer = await server.InvokeAsync<object?>(route, arguments, cancellationToken);
-            byte[] json = JsonSerializer.SerializeToUtf8Bytes(answer, RemoteJson.OPTIONS);
-            return new RemoteAnswer<TResult>(JsonSerializer.Deserialize<TResult>(json, RemoteJson.OPTIONS)!, json);
-        }
-
-        public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) => server.InvokeAsync(route, arguments, cancellationToken);
-    }
 }

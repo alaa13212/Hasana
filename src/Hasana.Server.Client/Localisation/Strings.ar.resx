@@ -5031,6 +5031,18 @@
   <data name="MakeDefaultView" xml:space="preserve">
     <value>جعله الافتراضي</value>
   </data>
+  <data name="MakeDefaultViewForAll" xml:space="preserve">
+    <value>جعله الافتراضي للجميع</value>
+  </data>
+  <data name="SaveAsNewViewForAll" xml:space="preserve">
+    <value>حفظ كعرض جديد للجميع</value>
+  </data>
+  <data name="SaveAsDefaultForAll" xml:space="preserve">
+    <value>حفظ كافتراضي للجميع</value>
+  </data>
+  <data name="UpdateDefaultView" xml:space="preserve">
+    <value>تحديث «{0}»</value>
+  </data>
   <data name="DeleteView" xml:space="preserve">
     <value>حذف العرض</value>
   </data>

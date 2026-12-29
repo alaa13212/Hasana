@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -76,4 +78,11 @@ public sealed class SavedView
     public Team? Team { get; set; }
 
     public Person? Owner { get; set; }
+
+    /// <summary>The name of the <paramref name="number" />th default of a page that nobody named: <see cref="DEFAULT_NAME" />, with the number from the second on.</summary>
+    public static string DefaultNameOf(int number) => number == 1 ? DEFAULT_NAME : $"{DEFAULT_NAME} {number.ToInvariantString()}";
+
+    /// <summary>Whether <paramref name="name" /> is one that <see cref="DefaultNameOf" /> gives.</summary>
+    public static bool IsDefaultName(string name) =>
+        name == DEFAULT_NAME || (name.StartsWith($"{DEFAULT_NAME} ", StringComparison.Ordinal) && int.TryParse(name[DEFAULT_NAME.Length..], NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture, out int number) && name == DefaultNameOf(number));
 }

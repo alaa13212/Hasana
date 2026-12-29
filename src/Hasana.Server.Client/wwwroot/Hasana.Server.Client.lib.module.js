@@ -4,4 +4,15 @@ export function afterStarted(blazor) {
         browserEventName: "toggle",
         createEventArgs: event => ({ isOpen: event.newState === "open" }),
     });
+    document.addEventListener("click", click => followReplacing(blazor, click), true);
+}
+
+/** Has a plain click on a link that replaces a step go to its page in place of the one shown in the history, once the click has been heard. */
+export function followReplacing(blazor, click) {
+    const link = click.target.closest?.("a[data-replaces-step]");
+    if (!link || click.button !== 0 || click.ctrlKey || click.metaKey || click.shiftKey || click.altKey)
+        return;
+
+    click.preventDefault();
+    setTimeout(() => blazor.navigateTo(link.href, { replaceHistoryEntry: true }));
 }
