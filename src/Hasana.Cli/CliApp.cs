@@ -52,14 +52,14 @@ internal sealed class CliApp(CliHost host)
     private Task RunCommandAsync(string[] args, CancellationToken cancellationToken)
     {
         if (args is [] or ["--version"])
-            return host.Output.WriteLineAsync(args.Length == 0 ? CliHelp.Overview(COMMANDS) : CliHelp.Version);
+            return args.Length == 0 ? HelpAsync(CliHelp.Overview(COMMANDS)) : host.Output.WriteLineAsync(CliHelp.Version);
 
         string[] rest = args[1..];
         if (HELP.Contains(args[0]))
-            return host.Output.WriteLineAsync(rest is [{ } name, ..] ? HelpOn(name) : CliHelp.Overview(COMMANDS));
+            return HelpAsync(rest is [{ } name, ..] ? HelpOn(name) : CliHelp.Overview(COMMANDS));
 
         if (rest.Any(argument => argument is "--help" or "-h"))
-            return host.Output.WriteLineAsync(HelpOn(args[0]));
+            return HelpAsync(HelpOn(args[0]));
 
         return args[0] switch
         {
@@ -69,6 +69,8 @@ internal sealed class CliApp(CliHost host)
             _ => CallAsync(CommandNamed(args[0]), rest, cancellationToken),
         };
     }
+
+    private Task HelpAsync(string help) => host.Output.WriteLineAsync(help.WrappedAt(host.Width));
 
     private static string HelpOn(string name) => name switch
     {

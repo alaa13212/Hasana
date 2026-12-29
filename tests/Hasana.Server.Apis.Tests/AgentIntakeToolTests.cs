@@ -308,7 +308,7 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         await Cast.Workspace.Server.Agents.OpenMcpAsync((await Cast.Workspace.Server.Agents.ConnectAsync(person.Browser, access)).AccessToken);
 
     private static async Task<string> RefusedAsync(McpClient agent, (string Tool, object Arguments) call) =>
-        McpClientCalls.TextOf(await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct));
+        McpClientCalls.CodesOf(await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct));
 
     private Task UpdateRefusedAsync(Refusal expected, object update) => _agent.AssertRefusedAsync(expected, ("update_task", McpClientCalls.Args(new { update })));
 

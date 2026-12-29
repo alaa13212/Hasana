@@ -28,7 +28,7 @@ internal sealed class ToolCommand
             if (_options.Count > 0)
                 text.Append("\nOptions:\n");
             foreach (CommandOption option in _options)
-                text.Append("  ").Append(option.Help).Append('\n');
+                text.Append("  ").Append(option.Usage).Append("\n      ").Append(option.Description).Append('\n');
 
             if (_options.Count > 0)
                 text.Append("\nAn argument the text names, such as taskId, is the option --task-id. Write @<path> for a text or JSON value to read it from a file, @- to read it from the input, and @@ for a text that starts with @.");
@@ -70,7 +70,7 @@ internal sealed class ToolCommand
             .Select(property => CommandOption.Of(parameter, property))
         : [CommandOption.Of(parameter)];
 
-    /// <summary>The values given, each to its option; values without an option go to the required ones, in order.</summary>
+    /// <summary>The values given, each to its option; values without an option go to the required ones, in order, and those left over to the last of these when it is repeatable.</summary>
     private List<(CommandOption Option, string Text)> Collect(string[] args)
     {
         List<(CommandOption Option, string Text)> given = [];
@@ -96,9 +96,12 @@ internal sealed class ToolCommand
                 given.Add((option, args[++index]));
         }
 
-        Queue<CommandOption> open = new(_options.Where(option => option.IsRequired && given.All(value => value.Option != option)));
-        foreach (string text in bare)
-            given.Add((open.TryDequeue(out CommandOption? option) ? option : throw Misused($"'{text}' belongs to no option."), text));
+        CommandOption[] open = [.. _options.Where(option => option.IsRequired && given.All(value => value.Option != option))];
+        for (int index = 0; index < bare.Count; index++)
+        {
+            CommandOption? option = index < open.Length ? open[index] : open is [.., { IsList: true } last] ? last : null;
+            given.Add((option ?? throw Misused($"'{bare[index]}' belongs to no option."), bare[index]));
+        }
 
         return given;
     }

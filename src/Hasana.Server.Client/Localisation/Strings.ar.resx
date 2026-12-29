@@ -15102,4 +15102,7 @@
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>ينتظر هذا العنصر ردك، فلا يستطيع الوكيل أرشفته. يمكنه تأجيله بدلًا من ذلك.</value>
   </data>
+  <data name="RefusalNoWizardAnswers" xml:space="preserve">
+    <value>على الوكيل أن يرسل إجابة واحدة على الأقل، أو أن ينهي الإجابات باستخدام shouldFinish.</value>
+  </data>
 </root>

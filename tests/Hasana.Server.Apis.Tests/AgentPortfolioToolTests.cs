@@ -76,7 +76,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         CallToolResult readOnly = await reader.CallToolAsync("update_portfolio", change, cancellationToken: Ct);
         CallToolResult notAllowed = await outsider.CallToolAsync("update_portfolio", change, cancellationToken: Ct);
 
-        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (McpClientCalls.TextOf(readOnly), McpClientCalls.TextOf(notAllowed)));
+        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (McpClientCalls.CodesOf(readOnly), McpClientCalls.CodesOf(notAllowed)));
         IList<McpClientTool> tools = await outsider.ListToolsAsync(cancellationToken: Ct);
         Assert.Equal(["get_portfolio", "list_portfolios", "update_portfolio"], tools.Select(tool => tool.Name).Where(name => name.Contains("portfolio")).Order());
         Assert.DoesNotContain(tools, tool => tool.Name.Contains("access") || tool.Name.Contains("grant"));
@@ -132,7 +132,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         CallToolResult readOnly = await reader.CallToolAsync("update_portfolio", onlyValue, cancellationToken: Ct);
         CallToolResult notAllowed = await outsider.CallToolAsync("update_portfolio", onlyValue, cancellationToken: Ct);
 
-        Assert.Equal(("Refused: InvalidFieldValue.", "Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (McpClientCalls.TextOf(refused), McpClientCalls.TextOf(readOnly), McpClientCalls.TextOf(notAllowed)));
+        Assert.Equal(("Refused: InvalidFieldValue.", "Refused: AgentIsReadOnly.", "Refused: PortfolioChangeNotAllowed."), (McpClientCalls.CodesOf(refused), McpClientCalls.CodesOf(readOnly), McpClientCalls.CodesOf(notAllowed)));
         await agent.CallOkAsync("update_portfolio", new { change = new { portfolioId = _portfolio }, fieldValues = new[] { new { itemId = item, fieldId = note } } });
         Assert.Equal([budget, risk], Assert.Single((await ReadAsync(agent)).Projects).Values.Select(value => value.FieldId).Order());
         Assert.Equal(12.5m, (await ReadAsync(agent)).Projects[0].Values.Single(value => value.FieldId == budget).Number);

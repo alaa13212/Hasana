@@ -161,7 +161,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult deleted = await agent.CallToolAsync("test_delete_goal", new Dictionary<string, object?> { ["goalId"] = goal }, cancellationToken: Ct);
 
         foreach (CallToolResult refused in new[] { made, renamed, deleted })
-            Assert.Equal("Refused: GoalChangeNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+            Assert.Equal("Refused: GoalChangeNotForAgents.", McpClientCalls.CodesOf(refused));
 
         GoalDetail detail = await goals.GetGoalAsync(goal, Ct);
         Assert.Equal(("Enter Egypt", GoalActivityKind.Made), (detail.Name, Assert.Single(detail.LatestActivity).Kind));

@@ -17,8 +17,8 @@ public interface IAgentWizardRounds
     Task<AgentWizardRound> GetAsync(long attachmentId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Saves the answers for the person, all or none, and finishes when asked to. Refuses as <see cref="IWizardRoundService.AnswerAsync" /> does, or with
-    ///     <see cref="Refusal.WizardAnswerNotOpen" /> or <see cref="Refusal.WizardFollowUpAnswered" />.
+    ///     Saves the answers for the person, all or none, and finishes when asked to. Refuses with <see cref="Refusal.NoWizardAnswers" /> when asked for neither, as
+    ///     <see cref="IWizardRoundService.AnswerAsync" /> does, or with <see cref="Refusal.WizardAnswerNotOpen" /> or <see cref="Refusal.WizardFollowUpAnswered" />.
     /// </summary>
     Task AnswerAsync(AgentWizardAnswers answers, CancellationToken cancellationToken);
 }

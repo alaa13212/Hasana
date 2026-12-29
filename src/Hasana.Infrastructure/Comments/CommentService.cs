@@ -20,29 +20,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, ISharedReads reads, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, ISharedReads reads, TimeProvider clock) : ICommentService, ICommentPages
 {
     public Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync<IReadOnlyList<CommentView>>(async () =>
     {
-        await tasks.RequireReadAsync(taskId, cancellationToken);
-        long me = session.RequirePersonId();
-        long[] theirRules = await ReadOwnRulesAsync(db.Comments.Where(comment => comment.TaskId == taskId), cancellationToken);
-        List<Comment> comments = await db.Comments.AsNoTrackingWithIdentityResolution().Include(comment => comment.Author).Include(comment => comment.Rule)
-            .Include(comment => comment.Attachments).ThenInclude(attachment => attachment.AddedBy)
-            .Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me || theirRules.Contains(comment.RuleId!.Value)))
-            .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
-            .ToListAsync(cancellationToken);
-        IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
-        IReadOnlyList<ShownText> bodies = await richText.ShowAllAsync(comments.Select(comment => comment.Body).ToList(), canEdit: true, cancellationToken);
-        IReadOnlySet<long> known = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), comments.Select(comment => comment.RuleId), cancellationToken);
-        return comments.Zip(bodies, (comment, body) => CommentView.OnTask(comment, new CommentReading(body.Html, me)
-        {
-            Markdown = body.Markdown,
-            Likes = given[comment.Id],
-            IsRuleKnown = comment.RuleId is { } ruleId && known.Contains(ruleId),
-            IsOfTheirRule = comment.RuleId is { } theirs && theirRules.Contains(theirs),
-        })).ToList();
+        long[] theirRules = await RequireOwnRulesAsync(taskId, cancellationToken);
+        List<Comment> comments = await WithParts(ShownOf(taskId, theirRules)).OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id).ToListAsync(cancellationToken);
+        return await ShowAsync(comments, theirRules, cancellationToken);
     });
+
+    public async Task<CommentPage> ReadNewestAsync(long taskId, CommentSlice slice, CancellationToken cancellationToken)
+    {
+        long[] theirRules = await RequireOwnRulesAsync(taskId, cancellationToken);
+        IQueryable<Comment> shown = ShownOf(taskId, theirRules);
+        int total = await shown.CountAsync(cancellationToken);
+        List<Comment> comments = await WithParts(shown).OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id)
+            .Skip(slice.Offset).Take(slice.Count).ToListAsync(cancellationToken);
+        return new CommentPage(await ShowAsync(comments, theirRules, cancellationToken), total);
+    }
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
@@ -84,6 +79,38 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             if (comment.IsDeleted)
                 comment.Restore();
         }, cancellationToken);
+
+    /// <summary>What <see cref="ReadOwnRulesAsync" /> finds for the comments of a task; refuses with <see cref="Refusal.UnknownTask" /> unless the caller may read it.</summary>
+    private async Task<long[]> RequireOwnRulesAsync(long taskId, CancellationToken cancellationToken)
+    {
+        await tasks.RequireReadAsync(taskId, cancellationToken);
+        return await ReadOwnRulesAsync(db.Comments.Where(comment => comment.TaskId == taskId), cancellationToken);
+    }
+
+    /// <summary>The comments of a task the caller is shown: those that stand, and the deleted ones they may restore, their own and those of <paramref name="theirRules" />.</summary>
+    private IQueryable<Comment> ShownOf(long taskId, long[] theirRules)
+    {
+        long me = session.RequirePersonId();
+        return db.Comments.Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me || theirRules.Contains(comment.RuleId!.Value)));
+    }
+
+    private static IQueryable<Comment> WithParts(IQueryable<Comment> comments) => comments.AsNoTrackingWithIdentityResolution().Include(comment => comment.Author).Include(comment => comment.Rule)
+        .Include(comment => comment.Attachments).ThenInclude(attachment => attachment.AddedBy);
+
+    private async Task<IReadOnlyList<CommentView>> ShowAsync(List<Comment> comments, long[] theirRules, CancellationToken cancellationToken)
+    {
+        long me = session.RequirePersonId();
+        IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
+        IReadOnlyList<ShownText> bodies = await richText.ShowAllAsync(comments.Select(comment => comment.Body).ToList(), canEdit: true, cancellationToken);
+        IReadOnlySet<long> known = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), comments.Select(comment => comment.RuleId), cancellationToken);
+        return comments.Zip(bodies, (comment, body) => CommentView.OnTask(comment, new CommentReading(body.Html, me)
+        {
+            Markdown = body.Markdown,
+            Likes = given[comment.Id],
+            IsRuleKnown = comment.RuleId is { } ruleId && known.Contains(ruleId),
+            IsOfTheirRule = comment.RuleId is { } theirs && theirRules.Contains(theirs),
+        })).ToList();
+    }
 
     /// <summary>Takes a comment of the Requester as the answer to an open question, which brings the task back to its assignee.</summary>
     private async Task AnswerAsync(TaskItem task, Comment comment, CancellationToken cancellationToken)

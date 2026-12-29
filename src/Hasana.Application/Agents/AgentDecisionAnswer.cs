@@ -9,6 +9,7 @@ namespace Hasana.Application.Agents;
 /// <summary>The answer an agent gives for its person to a Decision request.</summary>
 public sealed record AgentDecisionAnswer
 {
+    [Description("The task the request is on.")]
     public required long TaskId { get; init; }
 
     [Description("The id of the Decision request, as get_task lists it.")]
@@ -17,6 +18,7 @@ public sealed record AgentDecisionAnswer
     [Description("The version of the request you read, as get_task gives it.")]
     public required int Version { get; init; }
 
+    [Description("How it is answered.")]
     public required DecisionOutcome Outcome { get; init; }
 
     [Description("The id of the option picked, with OptionPicked only.")]

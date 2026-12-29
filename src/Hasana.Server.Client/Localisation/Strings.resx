@@ -15102,4 +15102,7 @@
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
   </data>
+  <data name="RefusalNoWizardAnswers" xml:space="preserve">
+    <value>An agent's call must give at least one answer, or finish the answers with shouldFinish.</value>
+  </data>
 </root>

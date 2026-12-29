@@ -194,7 +194,7 @@ public sealed class GoalStatusUpdateTests(PostgresContainer postgres) : GoalStat
         foreach (string tool in new[] { "test_post_goal_update", "test_close_goal", "test_reopen_goal" })
         {
             CallToolResult refused = await agent.CallToolAsync(tool, new Dictionary<string, object?> { ["goalId"] = goal }, cancellationToken: Ct);
-            Assert.Equal("Refused: GoalChangeNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+            Assert.Equal("Refused: GoalChangeNotForAgents.", McpClientCalls.CodesOf(refused));
         }
     }
 }

@@ -330,6 +330,16 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_call_that_neither_answers_nor_finishes_is_refused()
+    {
+        long round = await AddAsync(_mona);
+
+        await _agent.AssertRefusedAsync(Refusal.NoWizardAnswers, ("answer_wizard_round", Answers(round)));
+        await _agent.AssertRefusedAsync(Refusal.NoWizardAnswers, ("answer_wizard_round", McpClientCalls.Args(new { answers = new { attachmentId = 999999 } })));
+        await _agent.CallOkAsync("answer_wizard_round", new { answers = new { attachmentId = round, shouldFinish = true } });
+    }
+
+    [Fact]
     public async Task A_closed_round_takes_no_answers_from_an_agent_and_a_closed_task_no_round()
     {
         long round = await AddAsync(_mona);
@@ -368,7 +378,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     {
         CallToolResult refused = await _agent.CallToolAsync("add_wizard_round", McpClientCalls.Args(NewRound(content, _mona.Id)), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        return string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(refused);
     }
 
     private static Dictionary<string, object?> Answers(long round, params object[] answers) => McpClientCalls.Args(new { answers = new { attachmentId = round, answers } });
@@ -379,7 +389,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     {
         CallToolResult refused = await _agent.CallToolAsync("answer_wizard_round", Answers(round, answers), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        return string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(refused);
     }
 
     /// <summary>What <paramref name="read" /> gives of each of Mona's answers, by question.</summary>

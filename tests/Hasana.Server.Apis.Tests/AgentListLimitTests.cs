@@ -220,7 +220,7 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
     private static async Task<string> AnswerAsync(McpClient agent, (string Tool, object Arguments) call)
     {
         CallToolResult result = await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct).AsTask().WaitAsync(ANSWER_LIMIT, Ct);
-        return string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(result);
     }
 
     private static T[] Many<T>(int count, Func<int, T> entry) => Enumerable.Range(1, count).Select(entry).ToArray();

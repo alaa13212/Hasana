@@ -433,6 +433,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDescriptionMentions, DescriptionMentions>();
         services.AddJob<WritingEnd, WritingEndHandler>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ICommentPages, CommentService>();
         services.AddScoped<ILikeService, LikeService>();
         services.AddScoped<IGivenLikes, GivenLikes>();
         services.AddScoped<IAppreciationService, AppreciationService>();

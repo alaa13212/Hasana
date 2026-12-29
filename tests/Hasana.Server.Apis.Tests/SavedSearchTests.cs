@@ -6,6 +6,7 @@ using Hasana.Application.Search;
 using Hasana.Application.SavedSearches;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -201,7 +202,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         CallToolResult refused = await agent.CallToolAsync("test_save_search", new Dictionary<string, object?> { ["name"] = "Logo", ["text"] = "logo" }, cancellationToken: Ct);
 
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: SavedSearchNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        Assert.Equal("Refused: SavedSearchNotForAgents.", McpClientCalls.CodesOf(refused));
         Assert.Empty(await workspace.Server.Api<ISavedSearchService>(person.Browser).GetSavedSearchesAsync(Ct));
     }
 

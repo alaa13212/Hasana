@@ -6,6 +6,9 @@ internal sealed class CliHost
     /// <summary>The environment variable that names another folder for the sign-in.</summary>
     public const string DIRECTORY_VARIABLE = "HASANA_CONFIG_DIR";
 
+    /// <summary>The width of a line where there is no terminal to say it.</summary>
+    public const int DEFAULT_WIDTH = 100;
+
     /// <summary>Where answers go.</summary>
     public required TextWriter Output { get; init; }
 
@@ -13,6 +16,9 @@ internal sealed class CliHost
     public required TextWriter Errors { get; init; }
 
     public required TextReader Input { get; init; }
+
+    /// <summary>How many characters fit on a line of <see cref="Output" />.</summary>
+    public int Width { get; init; } = DEFAULT_WIDTH;
 
     /// <summary>The folder that keeps the sign-in.</summary>
     public required string Directory { get; init; }
