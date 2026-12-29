@@ -531,8 +531,8 @@ public enum Refusal
     /// <summary>A Deliverable with attachments is removed only once they are taken off.</summary>
     DeliverableHasAttachments,
 
-    /// <summary>The attachments of the round changed after the reviewer read them.</summary>
-    ReviewAttachmentsChanged,
+    /// <summary>The work under review, its attachments, name or link, changed after the reviewer read it.</summary>
+    ReviewedWorkChanged,
 
     /// <summary>The last attachment of a comment without words stays until the comment is deleted.</summary>
     LastInComment,

@@ -1,3 +1,5 @@
+using Hasana.Domain.Agents;
+
 namespace Hasana.Application.Agents.Tools;
 
 /// <summary>Marks a method of an interface of <see cref="IAgentToolSets" /> as one tool: a tool of the MCP server and a command of the CLI.</summary>
@@ -10,9 +12,6 @@ public sealed class AgentToolAttribute(string name, string title) : Attribute
 
     public string Title { get; } = title;
 
-    /// <summary>Whether a connection that may only read gets the tool.</summary>
-    public bool IsReadOnly { get; init; }
-
-    /// <summary>Whether only a connection that may also review gets the tool.</summary>
-    public bool IsReview { get; init; }
+    /// <summary>The least access a connection needs to call the tool.</summary>
+    public AgentAccess Access { get; init; } = AgentAccess.ReadAndChange;
 }

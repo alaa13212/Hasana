@@ -18,7 +18,7 @@
         @foreach (VerdictView objection in objections)
         {
             <div @key="objection.Reviewer.Id">
-                <PersonName PersonId="objection.Reviewer.Id" Name="@objection.Reviewer.Name"/>
+                <PersonName PersonId="objection.Reviewer.Id" Name="@objection.GivenBy.Name"/>
                 <RichTextView Html="@objection.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
             </div>
         }

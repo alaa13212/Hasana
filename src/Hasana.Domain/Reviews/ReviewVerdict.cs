@@ -31,7 +31,7 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
 
     public DateTimeOffset At { get; set; }
 
-    /// <summary>The revision of the round when the verdict was given.</summary>
+    /// <summary>The last revision of the round the verdict stands for: the one it was given on, or a later one that only <see cref="ReviewRound.Revise" /> made.</summary>
     public int Revision { get; set; }
 
     /// <summary>Whether it is an Approve the task had already returned on, which no other round counts.</summary>

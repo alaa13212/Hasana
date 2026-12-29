@@ -248,7 +248,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         if (attempt.Verdict != Verdict.Comment && HasAnswered(attempt.ReviewerId))
             return VerdictDenial.AlreadyAnswered;
 
-        return attempt.Verdict == Verdict.Approve && attempt.Revision != CurrentRound.Revision ? VerdictDenial.AttachmentsChanged : null;
+        return (attempt.IsByAgent || attempt.Verdict == Verdict.Approve) && attempt.Revision != CurrentRound.Revision ? VerdictDenial.WorkChanged : null;
     }
 
     /// <summary>Why the deliverable may not change its link to <paramref name="link" />; null when it may.</summary>

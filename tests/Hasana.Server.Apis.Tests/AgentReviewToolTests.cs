@@ -1,7 +1,9 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Agents.Tools;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
@@ -60,7 +62,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
 
         DeliverableView deliverable = Assert.Single((await DetailAsync()).Review!.Deliverables);
         VerdictView given = Assert.Single(deliverable.Rounds[^1].Verdicts);
-        Assert.Equal((outcome, verdict, _cast.Sami.Id, SAMI_BY_AGENT, true), (deliverable.Outcome, given.Verdict, given.Reviewer.Id, given.Reviewer.Name, given.IsByAgent));
+        Assert.Equal((outcome, verdict, _cast.Sami.Id, SAMI_BY_AGENT, true), (deliverable.Outcome, given.Verdict, given.Reviewer.Id, given.GivenBy.Name, given.IsByAgent));
         Assert.Equal(verdict != Verdict.Comment, Assert.Single(deliverable.Reviewers).IsByAgent);
         AgentDeliverable read = await ReadDeliverableAsync();
         Assert.Equal((verdict == Verdict.Comment, SAMI_BY_AGENT, comment), (read.CanAnswer, Assert.Single(read.Verdicts).Reviewer, read.Verdicts[0].Comment));
@@ -107,7 +109,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
 
         TaskDetail detail = await DetailAsync();
         VerdictView given = Assert.Single(detail.Review!.Deliverables[0].Rounds[^1].Verdicts);
-        Assert.Equal(("Sami Nasser", false, false), (given.Reviewer.Name, given.IsByAgent, detail.Review.Deliverables[0].Reviewers[0].IsByAgent));
+        Assert.Equal(("Sami Nasser", false, false), (given.GivenBy.Name, given.IsByAgent, detail.Review.Deliverables[0].Reviewers[0].IsByAgent));
         Assert.Equal("Sami Nasser", detail.DecisionRequests![0].Rounds[^1].Decider!.Name);
         Assert.Empty(await ActivityAsync());
     }
@@ -124,7 +126,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         await other.AssertRefusedAsync(refusal, (GIVE_VERDICT, McpClientCalls.Args(VerdictOn(await ReadDeliverableAsync(), new Said(Verdict.Approve)))));
         await other.AssertRefusedAsync(refusal, (ANSWER_DECISION, McpClientCalls.Args(AnswerTo(await ReadDecisionAsync(), new Decided(DecisionOutcome.Answered, "Flat")))));
 
-        Assert.Empty(await ReviewToolsOfAsync(other));
+        Assert.Equal(AgentTool.All.Where(tool => tool.Access != AgentAccess.ReadChangeAndReview).Select(tool => tool.Name).Order(), (await other.ListToolsAsync(cancellationToken: Ct)).Select(tool => tool.Name).Order());
         Assert.Equal(scope, (await other.ReadAsync<WhoamiResult>("whoami", new { })).Access);
         TaskDetail detail = await DetailAsync();
         Assert.Empty(detail.Review!.Deliverables[0].Rounds[^1].Verdicts);
@@ -151,7 +153,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         AgentDeliverable first = await ReadDeliverableAsync();
         await AttachToAsync(first);
 
-        await AssertVerdictRefusedAsync(Refusal.ReviewAttachmentsChanged, VerdictOn(first, new Said(Verdict.Approve)));
+        await AssertVerdictRefusedAsync(Refusal.ReviewedWorkChanged, VerdictOn(first, new Said(Verdict.Approve)));
         AgentDeliverable changed = await ReadDeliverableAsync();
         Assert.True(changed.Revision > first.Revision);
         await _agent.CallOkAsync(GIVE_VERDICT, VerdictOn(changed, new Said(Verdict.RequestChanges, "Darker")));
@@ -160,6 +162,45 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
 
         await AssertVerdictRefusedAsync(Refusal.ReviewRoundOver, VerdictOn(changed, new Said(Verdict.Approve)));
         await _agent.CallOkAsync(GIVE_VERDICT, VerdictOn(await ReadDeliverableAsync(), new Said(Verdict.Approve)));
+    }
+
+    [Theory]
+    [InlineData(Verdict.Approve)]
+    [InlineData(Verdict.RequestChanges)]
+    [InlineData(Verdict.Reject)]
+    [InlineData(Verdict.Comment)]
+    public async Task No_verdict_of_an_agent_lands_on_work_changed_since_it_was_read(Verdict verdict)
+    {
+        await AskLinkAsync();
+        IAttachmentService files = _cast.Workspace.Server.Api<IAttachmentService>(_cast.Mona.Browser);
+        Func<Task>[] changes =
+        [
+            async () => await AttachToAsync(await ReadDeliverableAsync()),
+            async () => await files.RemoveAsync((await ReadDeliverableAsync()).Attachments[0].Id, Ct),
+            RestoreFileAsync,
+            () => ChangeLinkAsync(form => form.Link = "https://drive.example/second"),
+            () => ChangeLinkAsync(form => form.Name = "Villain"),
+        ];
+
+        foreach (Func<Task> change in changes)
+        {
+            AgentDeliverable read = await ReadDeliverableAsync();
+            await change();
+            await AssertVerdictRefusedAsync(Refusal.ReviewedWorkChanged, VerdictOn(read, new Said(verdict, "Looked")));
+        }
+
+        await _agent.CallOkAsync(GIVE_VERDICT, VerdictOn(await ReadDeliverableAsync(), new Said(verdict, "Looked")));
+    }
+
+    [Fact]
+    public async Task A_change_of_who_reviews_leaves_what_the_agent_read_as_it_was()
+    {
+        await AskLinkAsync();
+        AgentDeliverable read = await ReadDeliverableAsync();
+
+        await ChangeLinkAsync(form => (form.ReviewerIds, form.Rule) = ([_cast.Sami.Id, _cast.Dina.Id], ApprovalRule.AnyOne));
+
+        await _agent.CallOkAsync(GIVE_VERDICT, VerdictOn(read, new Said(Verdict.Approve)));
     }
 
     [Theory]
@@ -199,6 +240,32 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         await AssertAnswerRefusedAsync(Refusal.MissingDecisionComment, AnswerTo(changed, new Decided(DecisionOutcome.Declined)));
         await _agent.CallOkAsync(ANSWER_DECISION, AnswerTo(changed, new Decided(DecisionOutcome.Answered, "Flat")));
         await AssertAnswerRefusedAsync(Refusal.DecisionNotWaiting, AnswerTo(changed, new Decided(DecisionOutcome.Answered, "Painted")));
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_request_whose_deleted_file_came_back_is_refused()
+    {
+        await AskDecisionAsync();
+        IAttachmentService files = _cast.Workspace.Server.Api<IAttachmentService>(_cast.Mona.Browser);
+        AgentDecisionRequest asked = await ReadDecisionAsync();
+        await files.AddLinkAsync(new NewLinkForm { Place = new AttachmentPlace { TaskId = _task, DecisionRequestId = asked.Id, Round = asked.Round }, Url = "https://drive.example/styles" }, Ct);
+        await files.RemoveAsync((await DetailAsync()).DecisionRequests![0].Rounds[^1].Attachments![0].Id, Ct);
+        AgentDecisionRequest read = await ReadDecisionAsync();
+
+        await RestoreFileAsync();
+
+        await AssertAnswerRefusedAsync(Refusal.DecisionChanged, AnswerTo(read, new Decided(DecisionOutcome.Answered, "Flat")));
+    }
+
+    [Fact]
+    public async Task An_agent_reads_the_Authors_note_and_that_every_answer_is_offered()
+    {
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Note = "Look at the hand", Deliverables = [new DeliverableForm { ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+        await AskDecisionAsync();
+
+        AgentTask read = await ReadAsync();
+
+        Assert.Equal(("Look at the hand", true, true), (read.Review[0].Note, read.Review[0].IsRejectOffered, read.DecisionRequests![0].IsDeclineOffered));
     }
 
     [Fact]
@@ -282,6 +349,30 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
 
     private Task AskReviewAsync(TestWorkspace.Member reviewer) =>
         _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [reviewer.Id] }] }, Ct);
+
+    /// <summary>Mona asks Sami to review the link of a design.</summary>
+    private async Task AskLinkAsync()
+    {
+        long kind = (await _cast.Mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.First(offered => offered.Carries == DeliverableCarries.Link).Id;
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { KindId = kind, Name = "Hero", Link = "https://drive.example/first", ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+    }
+
+    /// <summary>Mona changes the review with <paramref name="change" /> made to what it asks.</summary>
+    private async Task ChangeLinkAsync(Action<DeliverableForm> change)
+    {
+        DeliverableView standing = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        DeliverableForm form = new() { Id = standing.Id, Name = standing.Name, Link = standing.Link, ReviewerIds = [_cast.Sami.Id] };
+        change(form);
+        await _cast.Mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [form] }, Ct);
+    }
+
+    /// <summary>The workspace's admin brings the one deleted file back.</summary>
+    private async Task RestoreFileAsync()
+    {
+        IDeletionService deletions = _cast.Workspace.Server.Api<IDeletionService>(_cast.Workspace.Admin.Browser);
+        long id = Assert.Single(await deletions.GetDeletedAsync(Ct), item => item.Kind == DeletedKind.Attachment).Id;
+        await deletions.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = id }, Ct);
+    }
 
     private Task AttachToAsync(AgentDeliverable read) => _cast.Workspace.Server.Api<IAttachmentService>(_cast.Mona.Browser).AddLinkAsync(
         new NewLinkForm { Place = new AttachmentPlace { TaskId = _task, DeliverableId = read.Id, Round = read.Round }, Url = "https://drive.example/hero" }, Ct);

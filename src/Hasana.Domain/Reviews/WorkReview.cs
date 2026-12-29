@@ -139,7 +139,11 @@ public sealed class WorkReview : ITaskScoped
         if (deliverable.TeamId != terms.TeamId)
             deliverable.CurrentRound.ForgetTeamReminders();
 
+        (string, string) before = (deliverable.Name, deliverable.Link);
         deliverable.Apply(terms);
+        if ((deliverable.Name, deliverable.Link) != before)
+            deliverable.CurrentRound.Revise();
+
         NoteChange();
     }
 
@@ -178,6 +182,13 @@ public sealed class WorkReview : ITaskScoped
     public void ChangeAttachments(Deliverable deliverable)
     {
         deliverable.CurrentRound.Revision++;
+        NoteChange();
+    }
+
+    /// <summary>Notes that a deleted attachment of the deliverable's current round is back, which leaves the Approves given on it standing.</summary>
+    public void RestoreAttachment(Deliverable deliverable)
+    {
+        deliverable.CurrentRound.Revise();
         NoteChange();
     }
 

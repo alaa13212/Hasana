@@ -21,22 +21,19 @@ namespace Hasana.Server.Apis.Agents;
 /// </summary>
 internal static class AgentToolGuard
 {
-    private static readonly HashSet<string?> REVIEW_TOOLS = [.. AgentTool.All.Where(tool => tool.Access == AgentAccess.ReadChangeAndReview).Select(tool => tool.Name)];
+    private static readonly Dictionary<string, AgentAccess> NEEDED = AgentTool.All.ToDictionary(tool => tool.Name, tool => tool.Access);
 
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Guard(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         async (context, cancellationToken) =>
         {
             AgentAccess access = AccessOf(context.User);
-            bool isRead = context.MatchedPrimitive is McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true };
-            if (access == AgentAccess.ReadOnly && !isRead)
-                return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
-
-            if (IsReviewOutOfReach(context.Params?.Name, access))
-                return Refused(TextOf(new RefusedException(Refusal.AgentMayNotReview)));
+            AgentAccess needed = NeededFor(context.Params?.Name);
+            if (access < needed)
+                return Refused(TextOf(new RefusedException(access == AgentAccess.ReadOnly ? Refusal.AgentIsReadOnly : Refusal.AgentMayNotReview)));
 
             try
             {
-                return isRead ? await context.Services!.GetRequiredService<IReadSharing>().ReadTogetherAsync(() => next(context, cancellationToken).AsTask()) : await next(context, cancellationToken);
+                return needed == AgentAccess.ReadOnly ? await context.Services!.GetRequiredService<IReadSharing>().ReadTogetherAsync(() => next(context, cancellationToken).AsTask()) : await next(context, cancellationToken);
             }
             catch (FormRequiredException required)
             {
@@ -48,21 +45,22 @@ internal static class AgentToolGuard
             }
         };
 
-    /// <summary>Lists the tools that answer reviews only to a connection that may review.</summary>
+    /// <summary>Lists the tools that read or change to every connection, and those that need more access only to one that has it.</summary>
     public static McpRequestHandler<ListToolsRequestParams, ListToolsResult> Narrow(McpRequestHandler<ListToolsRequestParams, ListToolsResult> next) =>
         async (context, cancellationToken) =>
         {
             ListToolsResult listed = await next(context, cancellationToken);
             AgentAccess access = AccessOf(context.User);
-            listed.Tools = listed.Tools.Where(tool => !IsReviewOutOfReach(tool.Name, access)).ToList();
+            listed.Tools = listed.Tools.Where(tool => NeededFor(tool.Name) is var needed && (needed <= AgentAccess.ReadAndChange || needed <= access)).ToList();
             return listed;
         };
 
     private static AgentAccess AccessOf(ClaimsPrincipal? agent) =>
         Enum.TryParse(agent?.FindFirstValue(AgentClaims.ACCESS), out AgentAccess access) ? access : AgentAccess.ReadOnly;
 
-    private static bool IsReviewOutOfReach(string? toolName, AgentAccess access) =>
-        access < AgentAccess.ReadChangeAndReview && REVIEW_TOOLS.Contains(toolName);
+    /// <summary>The least access the tool named <paramref name="toolName" /> needs; that of a change for a name no tool has.</summary>
+    private static AgentAccess NeededFor(string? toolName) =>
+        toolName is not null && NEEDED.TryGetValue(toolName, out AgentAccess needed) ? needed : AgentAccess.ReadAndChange;
 
     private static CallToolResult Refused(string text) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = text }] };

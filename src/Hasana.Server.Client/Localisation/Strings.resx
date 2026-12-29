@@ -2709,8 +2709,8 @@
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
     <value>A deliverable with files or links, including removed ones that can still be restored, cannot be removed.</value>
   </data>
-  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
-    <value>The attachments changed. Look at them again before approving.</value>
+  <data name="RefusalReviewedWorkChanged" xml:space="preserve">
+    <value>What you are reviewing changed. Look at it again before you answer.</value>
   </data>
   <data name="RefusalLastInComment" xml:space="preserve">
     <value>This is all the comment holds. Delete the comment instead.</value>

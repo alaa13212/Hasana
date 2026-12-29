@@ -197,7 +197,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long personId = session.RequirePersonId();
-            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision)) is { } denial)
+            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision) { IsByAgent = session.IsAgent }) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
             await db.HoldPersonSharedAsync(personId, cancellationToken);
@@ -680,7 +680,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         VerdictDenial.NotAReviewer => Refusal.NotAReviewer,
         VerdictDenial.RoundOver => Refusal.ReviewRoundOver,
         VerdictDenial.AlreadyAnswered => Refusal.VerdictAlreadyGiven,
-        VerdictDenial.AttachmentsChanged => Refusal.ReviewAttachmentsChanged,
+        VerdictDenial.WorkChanged => Refusal.ReviewedWorkChanged,
         VerdictDenial.RequiredReviewerCannotDecline => Refusal.RequiredReviewerCannotDecline,
         VerdictDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
         VerdictDenial.AuthorCannotReview => Refusal.AuthorCannotReview,

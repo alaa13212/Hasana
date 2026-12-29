@@ -2709,8 +2709,8 @@
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
     <value>لا يمكن إزالة مُخرَج فيه ملفات أو روابط، حتى لو كانت محذوفة ويمكن استعادتها.</value>
   </data>
-  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
-    <value>تغيّرت المرفقات. اطّلع عليها من جديد قبل الموافقة.</value>
+  <data name="RefusalReviewedWorkChanged" xml:space="preserve">
+    <value>تغيّر ما تراجعه. اطّلع عليه من جديد قبل أن تجيب.</value>
   </data>
   <data name="RefusalLastInComment" xml:space="preserve">
     <value>هذا كل ما في التعليق. احذف التعليق بدلًا من ذلك.</value>

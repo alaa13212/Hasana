@@ -72,12 +72,13 @@ public sealed class CliTests(PostgresContainer postgres)
         long deliverable = await cast.Mona.FirstDeliverableIdAsync(task);
         using TerminalOfPerson terminal = new(cast.Workspace.Server, cast.Sami.Browser) { Access = AgentAccess.ReadChangeAndReview };
 
+        Assert.Contains("to read, to read and change, or to read, change and review, as you.", (await terminal.AnswerAsync("help", "login")).ReplaceLineEndings(" "));
         Assert.Equal(0, await terminal.RunAsync("login", ROOT));
         await terminal.AnswerAsync("give-verdict", "--task-id", $"{task}", "--deliverable-id", $"{deliverable}", "--round", "1", "--revision", "0", "--verdict", "Reject", "--comment", "Start over");
 
         Assert.Contains("The CLI may read, change and review as you.", terminal.Errors);
         VerdictView given = Assert.Single((await cast.Mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables[0].Rounds[^1].Verdicts);
-        Assert.Equal((Verdict.Reject, "Sami Nasser[bot]"), (given.Verdict, given.Reviewer.Name));
+        Assert.Equal((Verdict.Reject, "Sami Nasser[bot]"), (given.Verdict, given.GivenBy.Name));
     }
 
     [Fact]

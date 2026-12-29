@@ -32,4 +32,7 @@ public sealed record PersonSummary(long Id, string Name, string Email) : INamed
 
     /// <summary>The summary of a person as the author of what they, or their agent, did.</summary>
     public static PersonSummary Of(Person actor, bool isByAgent) => new(actor.Id, actor.NameAs(isByAgent), actor.Email);
+
+    /// <summary>The person as the author of what their agent did.</summary>
+    public PersonSummary AsAgent() => this with { Name = Person.NameByAgent(Name) };
 }

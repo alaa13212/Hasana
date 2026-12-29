@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Hasana.Domain.Agents;
 
 namespace Hasana.Application.Agents.Tools;
 
@@ -14,7 +15,7 @@ public interface IAgentWizardTools
                  "A round is never corrected or closed by a tool: send a new one, and ask a person to close the wrong one. Read the answers with get_wizard_round when you like; the id is the round's attachment.")]
     Task<CreatedItem> AddRoundAsync(NewAgentWizardRound round, CancellationToken cancellationToken);
 
-    [AgentTool("get_wizard_round", "Read a Wizard round", IsReadOnly = true)]
+    [AgentTool("get_wizard_round", "Read a Wizard round", Access = AgentAccess.ReadOnly)]
     [Description("A Wizard round, by the id of its attachment as get_task lists it: its questions, whether it is closed, and in people everyone asked or who has begun, with their state (NotStarted, Answering, Finished) and how many questions they answered. " +
                  "answers has what a person finished, by questionId and lineId (a row of a question): a choice, typed words, a number, an order or the winners of a bracket, with a note; a question left open is not among them. Answers nobody finished stay hidden, except those of the person you act for, which are in mine as they stand. " +
                  "isByAgent marks an answer an agent gave. A picture that the file itself holds is left out; get the file with get_attachment_link to see it. NotWizardRound says that the attachment is no round, such as an answers file.")]

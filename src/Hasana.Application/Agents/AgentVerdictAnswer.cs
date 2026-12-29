@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 
+// ReSharper disable UnusedAutoPropertyAccessor.Global -- an agent sends these fields, not this code.
+
 namespace Hasana.Application.Agents;
 
 /// <summary>The verdict an agent gives for its person on one round of a deliverable.</summary>
