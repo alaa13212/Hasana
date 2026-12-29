@@ -5,7 +5,6 @@ using Hasana.Application.Drafts;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
-using Hasana.Application.Teams;
 
 namespace Hasana.Application.Tasks;
 
@@ -32,11 +31,8 @@ public sealed record TaskPaneReading
 
     public required TaskTagChoices? TagChoices { get; init; }
 
-    /// <summary>The projects that are not archived, among them those the task can be added to.</summary>
+    /// <summary>The projects the person may add tasks to, among them those the task can be added to.</summary>
     public required IReadOnlyList<ProjectSummary>? Projects { get; init; }
-
-    /// <summary>The teams, among them those whose projects the person may add the task to.</summary>
-    public required TeamList? Teams { get; init; }
 
     public required IReadOnlyList<RecordedDecisionSummary>? RecordedDecisions { get; init; }
 

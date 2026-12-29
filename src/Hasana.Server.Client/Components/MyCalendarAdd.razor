@@ -19,6 +19,10 @@
                        NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
         <FormSection>
             <ProjectPickField Id="calendar-own-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
+            @if (_projects is [])
+            {
+                <NoProjectHelp Typed="@_form.Name" IsForOwn="true"/>
+            }
         </FormSection>
     </RefusalForm>
 </CalendarAddCard>

@@ -12657,14 +12657,32 @@
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>لا يوجد هنا مشروع يمكنك إضافة مهام إليه.</value>
   </data>
+  <data name="NoProjectToAddTo" xml:space="preserve">
+    <value>لا يوجد مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
   <data name="NoProjectCreateOne" xml:space="preserve">
-    <value>لا يوجد بعد مشروع يمكنك إضافة مهام إليه. أنشئ مشروعًا، أو اطلب من قائد فريق لديه مشروع أن يضيفك عضوًا في فريقه، أو احتفظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+    <value>يمكنك إنشاء مشروع.</value>
   </data>
   <data name="NoProjectAskLead" xml:space="preserve">
-    <value>لا يوجد مشروع يمكنك إضافة مهام إليه. اطلب من قائد فريق أن يضيفك عضوًا في فريقه، أو احتفظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+    <value>اطلب من قائد فريق لديه مشروع أن يضيفك عضوًا في فريقه.</value>
   </data>
-  <data name="GoToPrivateNotes" xml:space="preserve">
-    <value>الانتقال إلى ملاحظاتك الخاصة</value>
+  <data name="NoProjectAddYourself" xml:space="preserve">
+    <value>بصفتك مشرف مساحة العمل، يمكنك إضافة نفسك إلى فريق لديه مشروع.</value>
+  </data>
+  <data name="NoProjectAskAdmin" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا اسأل مشرف مساحة العمل عن المجموعة التي تنضم إليها.</value>
+  </data>
+  <data name="NoProjectJoinGroup" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا انضم هناك إلى مجموعة يتبعها فريق.</value>
+  </data>
+  <data name="NoProjectTakesOwn" xml:space="preserve">
+    <value>لا يوجد مشروع يقبل مهمة خاصة بك. يمكنك إنشاء مهمة ليست لك في مشروع تعمل عليه.</value>
+  </data>
+  <data name="NoProjectKeepNote" xml:space="preserve">
+    <value>ويمكنك أيضًا الاحتفاظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+  </data>
+  <data name="KeepAsPrivateNote" xml:space="preserve">
+    <value>الاحتفاظ به كملاحظة خاصة</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.</value>

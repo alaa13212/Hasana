@@ -3,12 +3,10 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
-@using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
-@inject ITeamService TeamService
 @inject ITaskHomeService HomeService
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
@@ -120,7 +118,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _projects = Detail.CanAddToProject ? await ProjectService.GetWorkedProjectsAsync(TeamService).OrIfRefusedAsync([]) : [];
+        _projects = Detail.CanAddToProject ? await ProjectService.GetWorkedProjectsAsync(cancellationToken).OrIfRefusedAsync([]) : [];
 
     /// <summary>
     ///     The sections the task may be moved between in <paramref name="home" />, no section first, and always the one it is in; null where the

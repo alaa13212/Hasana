@@ -1,41 +1,129 @@
 @inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@using Hasana.Application.PrivateNotes
+@using Hasana.Application.Projects
+@using Hasana.Application.SignIn
 @using Hasana.Application.Teams
+@using Hasana.Domain.HomePages
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Navigation
 @inject ITeamService Teams
+@inject IProjectService Projects
+@inject IPrivateNoteService Notes
+@inject IHomePageService HomePages
+@inject IPageInView Page
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_canCreate is { } canCreate)
+@if (_teams is { } teams)
 {
     <div id="no-project-help" class="alert alert-soft flex flex-col items-start gap-2 text-sm" role="note">
-        <p>@Localizer[canCreate ? "NoProjectCreateOne" : "NoProjectAskLead"]</p>
-        @if (canCreate || !IsOfNote)
-        {
-            <div class="flex flex-wrap gap-2">
-                @if (canCreate)
+        <p>@string.Join(' ', SentenceKeys(teams).Select(key => Localizer[key].Value))</p>
+        <RefusalAlert Refusal="Refusal"/>
+        <div class="flex flex-wrap gap-2">
+            @if (_worksElsewhere)
+            {
+                <ActionButton Id="no-project-task" Class="btn-sm" Text="@Localizer["CreateTask"]" OnClick="Page.BeginTaskAsync"/>
+            }
+            else
+            {
+                @if (CanCreate(teams))
                 {
                     <a id="no-project-create" class="btn btn-sm" href="@DialogByAddress.PathOf(ProjectsPage.ROUTE)">@Localizer["CreateProject"]</a>
                 }
-                @if (!IsOfNote)
+                @if (IsAdmin)
                 {
-                    <a id="no-project-notes" class="btn btn-sm" href="@PrivateNotesWidget.PATH" @onclick="OnLeave">@Localizer["GoToPrivateNotes"]</a>
+                    <a id="no-project-join" class="btn btn-sm" href="@(IsByProvider(teams) ? TeamSourcePage.ROUTE : TeamsPage.ROUTE)">@Localizer[IsByProvider(teams) ? "TeamSource" : "Teams"]</a>
                 }
-            </div>
-        }
+            }
+            @if (!IsOfNote)
+            {
+                <ActionButton Id="no-project-note" Class="btn-sm" Text="@Localizer["KeepAsPrivateNote"]" OnClick="KeepAsNoteAsync"/>
+            }
+        </div>
     </div>
+    <LeaveUnsaved Id="no-project-leave" IsUnsaved="() => !IsOfNote && !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
 }
 
 @code {
-    /// <summary>Whether the person may create a project; null until it is read.</summary>
-    private bool? _canCreate;
+    /// <summary>The teams with what the person may do in each; null until they are read.</summary>
+    private TeamList? _teams;
+
+    /// <summary>Whether the person works on projects, none of which takes a task of their own.</summary>
+    private bool _worksElsewhere;
+
+    /// <summary>The id of the note added for what was typed; null for none.</summary>
+    private long? _noteId;
+
+    /// <summary>Whether what was typed is kept in a note.</summary>
+    private bool _isKept;
+
+    /// <summary>The name typed for the task, which the note takes.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
 
     /// <summary>Whether the task is being made of a Private note.</summary>
     [Parameter]
     public bool IsOfNote { get; set; }
 
-    /// <summary>Runs when the person goes to their Private notes instead.</summary>
+    /// <summary>Whether only projects that take a task of the person's own would do.</summary>
+    [Parameter]
+    public bool IsForOwn { get; set; }
+
+    /// <summary>Runs once what was typed is kept in a Private note instead.</summary>
     [Parameter]
     public EventCallback OnLeave { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private bool IsAdmin => Me is { IsWorkspaceAdmin: true };
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _canCreate = (await Teams.GetTeamsAsync(cancellationToken)).ListWorked().Count > 0;
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<TeamList> teams = Teams.GetTeamsAsync(cancellationToken);
+        _worksElsewhere = IsForOwn && (await Projects.GetWorkedProjectsAsync(cancellationToken)).Count > 0;
+        _teams = await teams;
+    }
+
+    private static bool CanCreate(TeamList teams) => teams.ListWorked().Count > 0;
+
+    private static bool IsByProvider(TeamList teams) => teams.Source == TeamSource.ProviderGroups;
+
+    /// <summary>The keys of the sentences that say what the person can do next.</summary>
+    private IEnumerable<string> SentenceKeys(TeamList teams)
+    {
+        if (_worksElsewhere)
+            return ["NoProjectTakesOwn", "NoProjectKeepNote"];
+
+        string joining = (IsByProvider(teams), IsAdmin) switch
+        {
+            (true, true) => "NoProjectJoinGroup",
+            (true, false) => "NoProjectAskAdmin",
+            (false, true) => "NoProjectAddYourself",
+            _ => "NoProjectAskLead",
+        };
+        return CanCreate(teams) ? ["NoProjectToAddTo", "NoProjectCreateOne", joining, "NoProjectKeepNote"] : ["NoProjectToAddTo", joining, "NoProjectKeepNote"];
+    }
+
+    /// <summary>Adds a Private note titled with what was typed, has the Home page show the notes and goes there.</summary>
+    private async Task KeepAsNoteAsync()
+    {
+        await ActAsync(async () =>
+        {
+            _noteId ??= await Notes.AddNoteAsync(CancellationToken.None);
+            if (!string.IsNullOrWhiteSpace(Typed))
+                await Notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = _noteId.Value, Title = Typed.Trim() }, CancellationToken.None);
+
+            await HomePages.AddWidgetAsync(new WidgetForm { Kind = WidgetKind.PrivateNotes }, CancellationToken.None);
+            _isKept = true;
+        }, shouldReload: false);
+        if (!_isKept || _noteId is not { } noteId)
+            return;
+
+        await OnLeave.InvokeAsync();
+        Navigation.NavigateTo(Home.PathOfNote(noteId));
+    }
 }

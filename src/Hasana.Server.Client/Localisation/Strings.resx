@@ -12657,14 +12657,32 @@
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>No project here takes your tasks.</value>
   </data>
+  <data name="NoProjectToAddTo" xml:space="preserve">
+    <value>There is no project you can add tasks to.</value>
+  </data>
   <data name="NoProjectCreateOne" xml:space="preserve">
-    <value>There is no project you can add tasks to yet. Create one, ask a team lead to make you a member of a team that has one, or keep this as a private note for now.</value>
+    <value>You can create one.</value>
   </data>
   <data name="NoProjectAskLead" xml:space="preserve">
-    <value>There is no project you can add tasks to. Ask a team lead to make you a member of their team, or keep this as a private note for now.</value>
+    <value>Ask a team lead to make you a member of a team that has one.</value>
   </data>
-  <data name="GoToPrivateNotes" xml:space="preserve">
-    <value>Go to your private notes</value>
+  <data name="NoProjectAddYourself" xml:space="preserve">
+    <value>As a workspace admin, you can add yourself to a team that has one.</value>
+  </data>
+  <data name="NoProjectAskAdmin" xml:space="preserve">
+    <value>Team memberships follow the provider's groups, so ask a workspace admin which group to join.</value>
+  </data>
+  <data name="NoProjectJoinGroup" xml:space="preserve">
+    <value>Team memberships follow the provider's groups, so join a group there that a team follows.</value>
+  </data>
+  <data name="NoProjectTakesOwn" xml:space="preserve">
+    <value>No project takes a task of your own. You can create one that is not yours in a project you work on.</value>
+  </data>
+  <data name="NoProjectKeepNote" xml:space="preserve">
+    <value>You can also keep this as a private note for now.</value>
+  </data>
+  <data name="KeepAsPrivateNote" xml:space="preserve">
+    <value>Keep as a private note</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>The task has changed since, so nothing was done.</value>

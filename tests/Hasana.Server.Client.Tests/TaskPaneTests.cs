@@ -8,7 +8,6 @@ using Hasana.Application.Sections;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -152,8 +151,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [] });
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE));
+        DefaultServerAnswers.AnswerRights(Server, team => team.Id == DefaultServerAnswers.CHARACTERS ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE);
 
         Assert.Equal(["Launch"], Show(21).OptionsOf("add-home"));
     }

@@ -9,7 +9,6 @@
 @using Hasana.Server.Client.Extensions
 @inject IPrivateNoteService Notes
 @inject IBrowserElements Elements
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <WidgetFrame Id="private-notes" Count="_notes.Shown?.Count ?? 0" IsQuiet="_notes.Shown is []">
@@ -59,16 +58,19 @@
     private const string ADD_ID = "add-private-note";
     private static readonly string WIDGET_ID = WidgetGrid.IdOf(WidgetKind.PrivateNotes);
 
-    /// <summary>The address of the home page with the Private notes in view.</summary>
-    public static readonly string PATH = $"{Home.ROUTE}#{WIDGET_ID}";
-
     private readonly ShownWithChanges<IReadOnlyList<PrivateNoteSummary>> _notes;
     private PrivateNoteEditor? _editor;
     private long? _openId;
     private long? _addedId;
 
-    /// <summary>Whether the notes were brought into view for an address that asks for them.</summary>
-    private bool _isBroughtIntoView;
+    /// <summary>The <see cref="AskedNoteId" /> taken up last.</summary>
+    private long? _takenNoteId;
+
+    /// <summary>The id of the note to open and bring into view once it is read; null for none.</summary>
+    private long? _awaitedNoteId;
+
+    /// <summary>Whether the notes are to be brought into view.</summary>
+    private bool _isViewOwed;
 
     private string? _typedTitle;
 
@@ -81,6 +83,10 @@
     /// <summary>Runs with what the pane of a new task starts with, when the person makes a task of a note.</summary>
     [Parameter]
     public EventCallback<NewTaskStart> OnTurn { get; set; }
+
+    /// <summary>The id of the note to open and bring into view; null for none.</summary>
+    [Parameter]
+    public long? AskedNoteId { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -97,20 +103,38 @@
 
     protected override Task OnInitializedAsync()
     {
+        _takenNoteId = AskedNoteId;
+        _awaitedNoteId = AskedNoteId;
         if (_notes.Resume(Before, ADD_ID))
             _openId = _notes.Shown!.FirstOrDefault(note => note.Id > 0)?.Id;
 
         return LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnParametersSetAsync()
     {
-        if (_isBroughtIntoView || _notes.Shown is null)
+        await base.OnParametersSetAsync();
+        if (AskedNoteId == _takenNoteId)
             return;
 
-        _isBroughtIntoView = true;
-        if (Navigation.Uri.EndsWith($"#{WIDGET_ID}", StringComparison.Ordinal))
-            await Elements.ScrollIntoViewAsync(WIDGET_ID);
+        _takenNoteId = AskedNoteId;
+        if (AskedNoteId is null)
+            return;
+
+        await AskBeforeAsync(() =>
+        {
+            _awaitedNoteId = AskedNoteId;
+            return ReloadAsync();
+        });
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isViewOwed)
+            return;
+
+        _isViewOwed = false;
+        await Elements.ScrollIntoViewAsync(WIDGET_ID);
     }
 
     /// <summary>Reads the notes, and opens the one now in the place of an open one that is gone.</summary>
@@ -118,7 +142,13 @@
     {
         IReadOnlyList<PrivateNoteSummary> before = _notes.Shown ?? [];
         await _notes.ReadAsync(() => Notes.GetNotesAsync(cancellationToken));
-        if (_notes.Shown!.All(note => note.Id != _openId))
+        if (_awaitedNoteId is { } awaitedId && _notes.Shown!.Any(note => note.Id == awaitedId))
+        {
+            _awaitedNoteId = null;
+            _isViewOwed = true;
+            Show(awaitedId);
+        }
+        else if (_notes.Shown!.All(note => note.Id != _openId))
             Show(InPlaceOf(_openId, before));
     }
 
@@ -155,6 +185,7 @@
     private async Task ShowAsync(long noteId)
     {
         _addedId = null;
+        _awaitedNoteId = null;
         Show(noteId);
         await ReloadAsync();
     }

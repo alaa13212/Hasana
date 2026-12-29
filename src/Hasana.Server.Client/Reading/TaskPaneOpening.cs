@@ -6,7 +6,6 @@ using Hasana.Application.Drafts;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Drafts;
 using Hasana.RemoteService;
 
@@ -49,8 +48,7 @@ internal sealed class TaskPaneOpening(ITaskPaneService panes, IEarlyAnswers earl
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetRecentAssigneesAsync)), [.. task, RemoteJson.ToElement(false)]), pane => pane.RecentAssignees);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IReviewService), nameof(IReviewService.GetRequestOptionsAsync)), task), pane => pane.RequestOptions);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITagService), nameof(ITagService.GetTaskTagChoicesAsync)), RemoteJson.ToElement(tags)), pane => pane.TagChoices);
-        Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))), pane => pane.Projects);
-        Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITeamService), nameof(ITeamService.GetTeamsAsync))), pane => pane.Teams);
+        Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetWorkedProjectsAsync))), pane => pane.Projects);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync)), task), pane => pane.RecordedDecisions);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync)), task), pane => pane.Comments);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync)), task), pane => pane.Activity);

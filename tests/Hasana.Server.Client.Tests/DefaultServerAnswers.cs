@@ -341,6 +341,15 @@ internal static class DefaultServerAnswers
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
         new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList(), TEAM_LIST.Source);
 
+    /// <summary>Has the reader hold <paramref name="rights" /> in each team, and work on the <see cref="PROJECTS" /> of those that let them.</summary>
+    public static void AnswerRights(FakeRemoteServer server, Func<TeamSummary, TeamRights> rights)
+    {
+        TeamList teams = TeamListWithRights(rights);
+        HashSet<long> workedIds = teams.ListWorked().Select(team => team.Id).ToHashSet();
+        server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), teams);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), PROJECTS.Where(project => workedIds.Contains(project.TeamId)).ToList());
+    }
+
     /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
     public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
 
@@ -487,6 +496,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), []);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
         server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), GoalsAtTop([.. GOALS]));
@@ -618,6 +628,7 @@ internal static class DefaultServerAnswers
         server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
         server.Answer<IDeviceCopyService, CopiedTasksQuery, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), query => query.TaskIds.Select(CopyOf).ToList());
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
+        server.Answer<IHomePageService>(service => service.AddWidgetAsync(default!, default));
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
         server.Answer<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default));

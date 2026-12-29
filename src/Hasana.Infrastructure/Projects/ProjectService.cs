@@ -48,6 +48,12 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
     public Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects.Where(Project.IsActive), cancellationToken);
 
+    public async Task<IReadOnlyList<ProjectSummary>> GetWorkedProjectsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlySet<long> teamIds = await access.WorkedAmongAsync(await db.Teams.InUse().Select(team => team.Id).ToListAsync(cancellationToken), cancellationToken);
+        return await SummariesAsync(db.Projects.Where(Project.IsActive).Where(project => teamIds.Contains(project.TeamId)), cancellationToken);
+    }
+
     public async Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

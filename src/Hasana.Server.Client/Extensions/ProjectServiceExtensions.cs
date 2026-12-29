@@ -22,9 +22,6 @@ public static class ProjectServiceExtensions
         }
     }
 
-    /// <summary>The projects, by name, that are not archived and that the person may add tasks to, as the rights <paramref name="teams" /> answers say.</summary>
-    public static Task<IReadOnlyList<ProjectSummary>> GetWorkedProjectsAsync(this IProjectService projects, ITeamService teams) => projects.GetProjectsWithAsync(teams, TeamRight.WorkOnProjects);
-
     /// <summary>The projects, by name, that are not archived and over whose team the person has <paramref name="right" />, as <paramref name="teams" /> answers.</summary>
     public static async Task<IReadOnlyList<ProjectSummary>> GetProjectsWithAsync(this IProjectService projects, ITeamService teams, TeamRight right)
     {
