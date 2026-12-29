@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Inbox;
+using Hasana.Domain.Agents;
 using Hasana.Domain.Inbox;
 
 namespace Hasana.Application.Agents.Tools;
@@ -7,7 +8,7 @@ namespace Hasana.Application.Agents.Tools;
 /// <summary>The tools for the Inbox of the agent's person: reading it, and putting rows away and back. None marks anything seen, which is left to the person.</summary>
 public interface IAgentInboxTools
 {
-    [AgentTool("list_inbox", "List the Inbox", IsReadOnly = true)]
+    [AgentTool("list_inbox", "List the Inbox", Access = AgentAccess.ReadOnly)]
     [Description("The Inbox of the person you act for, one part at a time: a queue (AssignedToMe, TeamIntake, ReviewsForMe, WaitingOnOthers or Activity), the newest first, or what is Snoozed, the first to come back first, or Archived, the last archived first. 50 rows at a time, with a cursor for the next page; queues always says how many rows are New in each queue. " +
                  "A row is one item, or an Inbox group (isGroup) with its count and its items, the newest first. Name a row by its itemId and isGroup in snooze_inbox, archive_inbox and restore_inbox. " +
                  "isWaitingForAnswer means it still waits for the person's own verdict, decision, Wizard round answers or answer to an Access request; isSettled means what it asked is dealt with. wantedBy is the date it is wanted by, for a task in an Intake its Requested date. " +

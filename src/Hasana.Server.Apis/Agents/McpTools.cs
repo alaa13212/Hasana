@@ -1,4 +1,5 @@
 using Hasana.Application.Agents.Tools;
+using Hasana.Domain.Agents;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 
@@ -17,7 +18,7 @@ internal static class McpTools
             Name = tool.Name,
             Title = tool.Title,
             Description = tool.Description,
-            ReadOnly = tool.IsReadOnly ? true : null,
+            ReadOnly = tool.Access == AgentAccess.ReadOnly ? true : null,
             UseStructuredContent = tool.HasAnswer,
         });
 }

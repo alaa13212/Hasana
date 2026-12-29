@@ -171,6 +171,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         round.Outcome = attempt.Outcome;
         round.Answer = attempt.Answer;
         round.DecidedAt = now;
+        round.IsAnsweredByAgent = attempt.IsByAgent;
         foreach (DecisionOption option in round.Options)
             option.IsChosen = attempt.Outcome == DecisionOutcome.OptionPicked && option.Id == attempt.OptionId;
 

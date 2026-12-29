@@ -188,11 +188,11 @@
         }
     }
 
-    /// <summary>Brings the form back in sight, with the attachments as they are now when those changed, keeping what was chosen and written.</summary>
+    /// <summary>Brings the form back in sight, with the work as it is now when that changed, keeping what was chosen and written.</summary>
     private async Task RefusedAsync(Refusal refusal)
     {
         await Elements.RevealAsync(FormIdOf(DeliverableId));
-        if (refusal == Refusal.ReviewAttachmentsChanged)
+        if (refusal == Refusal.ReviewedWorkChanged)
             await OnAccepted.InvokeAsync();
     }
 

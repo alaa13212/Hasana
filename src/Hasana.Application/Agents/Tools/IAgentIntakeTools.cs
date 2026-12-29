@@ -1,11 +1,12 @@
 using System.ComponentModel;
+using Hasana.Domain.Agents;
 
 namespace Hasana.Application.Agents.Tools;
 
 /// <summary>The tools for triage in the Intakes of teams, each exactly as the agent's person could; returning a task to an Intake and Hand-off are left to people.</summary>
 public interface IAgentIntakeTools
 {
-    [AgentTool("list_intake", "List an Intake", IsReadOnly = true)]
+    [AgentTool("list_intake", "List an Intake", Access = AgentAccess.ReadOnly)]
     [Description("The Intake of a team and of every team below it, the team itself first. tasks holds those waiting with no person, the oldest first, each with its Requester, Suggested assignee, Requested date, how long it has waited (waitingSince, waitingHours), whether the team's Triage target has passed and whether it is an Outside request; toReassign holds the open tasks whose assignee left the team or is deactivated. " +
                  "members gives each member's load (open tasks, those due this week, those in review and the reviews waiting on them) beside memberCapacity, how many open tasks a member is meant to have, and only for a team the person triages. " +
                  "Triage with update_task (assigneeId and dueDate), ask_requester, decline_intake, merge_duplicate or forward_intake; claim_intake takes tasks for the person. " +

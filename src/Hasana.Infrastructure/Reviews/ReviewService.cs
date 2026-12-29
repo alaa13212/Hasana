@@ -197,14 +197,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long personId = session.RequirePersonId();
-            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision)) is { } denial)
+            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision) { IsByAgent = session.IsAgent }) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
             await db.HoldPersonSharedAsync(personId, cancellationToken);
             if (await reviewers.FindBarAsync(task, personId, cancellationToken) is { } bar)
                 throw new RefusedException(bar == ReviewerBar.Guest ? Refusal.GuestCannotReview : Refusal.PersonDeactivated);
 
-            ReviewVerdict verdict = new() { ReviewerId = personId, Kind = form.Verdict, Comment = words.Value, At = clock.GetUtcNow() };
+            ReviewVerdict verdict = new() { ReviewerId = personId, IsByAgent = session.IsAgent, Kind = form.Verdict, Comment = words.Value, At = clock.GetUtcNow() };
             ReviewTransition transition = new ReviewedTask(task, state).GiveVerdict(deliverable, verdict);
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
             await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions), cancellationToken);
@@ -680,7 +680,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         VerdictDenial.NotAReviewer => Refusal.NotAReviewer,
         VerdictDenial.RoundOver => Refusal.ReviewRoundOver,
         VerdictDenial.AlreadyAnswered => Refusal.VerdictAlreadyGiven,
-        VerdictDenial.AttachmentsChanged => Refusal.ReviewAttachmentsChanged,
+        VerdictDenial.WorkChanged => Refusal.ReviewedWorkChanged,
         VerdictDenial.RequiredReviewerCannotDecline => Refusal.RequiredReviewerCannotDecline,
         VerdictDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
         VerdictDenial.AuthorCannotReview => Refusal.AuthorCannotReview,

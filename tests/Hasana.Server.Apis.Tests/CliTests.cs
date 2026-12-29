@@ -2,8 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Application.Agents.Tools;
+using Hasana.Application.Reviews;
 using Hasana.Cli;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -21,7 +23,7 @@ public sealed class CliTests(PostgresContainer postgres)
     public async Task The_mcp_server_has_the_tools_the_cli_has_commands_for_and_no_other()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
-        Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
+        Connected agent = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser, AgentAccess.ReadChangeAndReview);
         await using McpClient client = await workspace.Server.Agents.OpenMcpAsync(agent.AccessToken);
 
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: Ct);
@@ -81,6 +83,24 @@ public sealed class CliTests(PostgresContainer postgres)
         Assert.Equal(CliException.FAILED, exitCode);
         Assert.Contains("AgentIsReadOnly", terminal.Errors);
         Assert.Equal(string.Empty, terminal.Output);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_may_review_gives_the_persons_verdict()
+    {
+        await using ArtTeamCast cast = await ArtTeamCast.StartAsync(postgres);
+        long task = await cast.Mona.QuickAddAsync(cast.ProjectId, "Sketch the hero");
+        await cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { ReviewerIds = [cast.Sami.Id] }] }, Ct);
+        long deliverable = await cast.Mona.FirstDeliverableIdAsync(task);
+        using TerminalOfPerson terminal = new(cast.Workspace.Server, cast.Sami.Browser) { Access = AgentAccess.ReadChangeAndReview };
+
+        Assert.Contains("to read, to read and change, or to read, change and review, as you.", (await terminal.AnswerAsync("help", "login")).ReplaceLineEndings(" "));
+        Assert.Equal(0, await terminal.RunAsync("login", ROOT));
+        await terminal.AnswerAsync("give-verdict", "--task-id", $"{task}", "--deliverable-id", $"{deliverable}", "--round", "1", "--revision", "0", "--verdict", "Reject", "--comment", "Start over");
+
+        Assert.Contains("The CLI may read, change and review as you.", terminal.Errors);
+        VerdictView given = Assert.Single((await cast.Mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables[0].Rounds[^1].Verdicts);
+        Assert.Equal((Verdict.Reject, "Sami Nasser[bot]"), (given.Verdict, given.GivenBy.Name));
     }
 
     [Fact]
