@@ -103,14 +103,14 @@ internal sealed class TaskHands(
             .ToList();
     }
 
-    public async Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken)
+    public async Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, DateOnly? due, CancellationToken cancellationToken)
     {
         List<TaskItem> waiting = given.Where(task => task.IsInIntake).ToList();
         if (waiting.Count == 0)
             return [];
 
         IReadOnlySet<long> copies = await db.FindRepeatCopiesAsync(waiting.Select(task => task.Id).ToList(), cancellationToken);
-        return waiting.Where(task => SpanMove.Of(new DueDateMove(task, DueDateMoveKind.Accepting) { Due = new DateUpdate(DueWhenAccepted(task, copies.Contains(task.Id))) }).IsLater)
+        return waiting.Where(task => SpanMove.Of(new DueDateMove(task, DueDateMoveKind.Accepting) { Due = new DateUpdate(due ?? DueWhenAccepted(task, copies.Contains(task.Id))) }).IsLater)
             .Select(task => task.Id)
             .ToArray();
     }
@@ -234,7 +234,7 @@ internal sealed class TaskHands(
             TaskHandIntentionBase.HandOff handOff => HandOffAsync(handOff.Form, cancellationToken),
             TaskHandIntentionBase.Return returned => ReturnAsync(returned.Form, cancellationToken),
             TaskHandIntentionBase.Forward forward => ForwardAsync(forward.Form, null, cancellationToken),
-            TaskHandIntentionBase.Claim claim => ClaimAsync(claim.TaskId, cancellationToken),
+            TaskHandIntentionBase.Claim claim => ClaimAsync(claim, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(intention)),
         };
 
@@ -257,6 +257,9 @@ internal sealed class TaskHands(
             AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
             if (request.IsInSelection && form.PersonId is not null && placement.AssigneeId is null)
                 throw new RefusedException(Refusal.AssigneeOnlySuggested);
+
+            if (actor.IsAgent && placement.AssigneeId is not null)
+                AgentDueDate.Require(isInIntake, form.DueDate);
 
             if (await requirement.FindRequiredFormsAsync(task, placement, cancellationToken) is { Count: > 0 } forms)
                 throw request.IsInSelection ? new RefusedException(Refusal.FormRequiredOneByOne) : new FormRequiredException(forms);
@@ -443,9 +446,9 @@ internal sealed class TaskHands(
         return result;
     }
 
-    private async Task ClaimAsync(long taskId, CancellationToken cancellationToken)
+    private async Task ClaimAsync(TaskHandIntentionBase.Claim claim, CancellationToken cancellationToken)
     {
-        await changes.ChangeTaskAsReaderAsync(taskId, async task =>
+        await changes.ChangeTaskAsReaderAsync(claim.TaskId, async task =>
         {
             if (actor.PersonId is not { } claimerId)
                 throw new RefusedException(Refusal.ClaimNotAllowed);
@@ -457,7 +460,10 @@ internal sealed class TaskHands(
             if (!await triage.MayClaimAsync(task, cancellationToken))
                 throw new RefusedException(Refusal.ClaimNotAllowed);
 
-            await ApplyDirectAssignmentAsync(task, new DirectAssignment(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId), null, true), cancellationToken);
+            if (actor.IsAgent)
+                AgentDueDate.Require(isTakenFromIntake: true, claim.DueDate);
+
+            await ApplyDirectAssignmentAsync(task, new DirectAssignment(new AssignmentPlacement(task.AssigneeTeamId!.Value, claimerId), claim.DueDate, true), cancellationToken);
         }, cancellationToken);
     }
 

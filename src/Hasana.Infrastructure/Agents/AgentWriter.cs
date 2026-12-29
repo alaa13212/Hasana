@@ -107,6 +107,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         await tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = move.SubtaskId, SectionId = move.SectionId, NeighbourId = neighbour?.Id, IsAfterNeighbour = neighbour?.IsAfter ?? false }, cancellationToken);
     }
 
+    /// <remarks>Assigns a task that is with nobody before it changes its Milestone mark, and any other after.</remarks>
     public async Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         bool isForSeveral = AgentList.HasSeveralTasks(update.TaskId, update.TaskIds);
@@ -131,8 +132,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         AssignTaskForm? assign = await AssignmentOfAsync(task, update, cancellationToken);
         MoveTaskForm? move = HomeMoveOf(task, update);
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
+        bool isAssignedFirst = task.Assignee is null;
         await changes.ChangeTogetherAsync(async () =>
         {
+            if (assign is not null && isAssignedFirst)
+                await tasks.AssignTaskAsync(assign, cancellationToken);
+
             if (update.IsMilestone is { } isMilestone)
                 await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = isMilestone }, cancellationToken);
 
@@ -142,7 +147,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             if (update.Description is { } description)
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task.Id, Description = description }, cancellationToken);
 
-            if (assign is not null)
+            if (assign is not null && !isAssignedFirst)
                 await tasks.AssignTaskAsync(assign, cancellationToken);
 
             if (move is not null)
@@ -363,13 +368,16 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     private async Task<AssignTaskForm?> AssignmentOfAsync(TaskDetail task, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if (update.AssigneeId is not { } personId || task.Assignee?.Id == personId)
+        {
+            AgentDueDate.Require(isTakenFromIntake: false, update.DueDate);
             return null;
+        }
 
         if (!task.CanAssign)
             throw new RefusedException(Refusal.AssignmentNotAllowed);
 
         IReadOnlyList<PersonSummary> assignable = await tasks.GetAssignableAsync(task.Id, cancellationToken);
-        return assignable.Any(person => person.Id == personId) ? new AssignTaskForm { TaskId = task.Id, PersonId = personId } : throw new RefusedException(Refusal.AssigneeNotInTeam);
+        return assignable.Any(person => person.Id == personId) ? new AssignTaskForm { TaskId = task.Id, PersonId = personId, DueDate = update.DueDate } : throw new RefusedException(Refusal.AssigneeNotInTeam);
     }
 
     private async Task<IReadOnlyList<TaskRow>> SectionOfAsync(long parentId, long? sectionId, CancellationToken cancellationToken)

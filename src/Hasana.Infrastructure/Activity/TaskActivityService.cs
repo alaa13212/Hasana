@@ -7,6 +7,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -61,11 +62,22 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .Where(comment => comment.AuthorId == personId && comment.AuthorKind == ActorKind.Agent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
             .OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id).Take(MAX_AGENT_ACTIONS)
             .ToListAsync(cancellationToken);
-        long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId)).Distinct().ToArray();
+        List<ReviewVerdict> verdicts = await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review)
+            .Where(verdict => verdict.ReviewerId == personId && verdict.IsByAgent && verdict.At >= since && readable.Contains(verdict.Round.Deliverable.Review.TaskId))
+            .OrderByDescending(verdict => verdict.At).ThenByDescending(verdict => verdict.Id).Take(MAX_AGENT_ACTIONS)
+            .ToListAsync(cancellationToken);
+        List<DecisionRound> decisions = await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request)
+            .Where(round => round.DeciderId == personId && round.IsAnsweredByAgent && round.DecidedAt >= since && readable.Contains(round.Request.TaskId))
+            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id).Take(MAX_AGENT_ACTIONS)
+            .ToListAsync(cancellationToken);
+        long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId))
+            .Concat(verdicts.Select(verdict => verdict.Round.Deliverable.Review.TaskId)).Concat(decisions.Select(round => round.Request.TaskId)).Distinct().ToArray();
         Dictionary<long, AgentActionTask> acted = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
             .ToDictionary(page => page.Id, page => new AgentActionTask(page.Id, page.Name, page.PageProjectId));
 
         List<AgentActionView> actions = comments.Select(comment => AgentActionView.From(acted[comment.TaskId], comment)).ToList();
+        actions.AddRange(verdicts.Select(verdict => AgentActionView.From(acted[verdict.Round.Deliverable.Review.TaskId], verdict)));
+        actions.AddRange(decisions.Select(round => AgentActionView.From(acted[round.Request.TaskId], round)));
         IReadOnlyDictionary<long, ActivityView> views = await ViewsOfAsync(entries, scope, cancellationToken);
         actions.AddRange(entries.Select(entry => AgentActionView.From(acted[entry.TaskId], views[entry.Id])));
         return actions.OrderByDescending(action => action.At).Take(MAX_AGENT_ACTIONS).ToList();

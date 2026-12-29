@@ -40,6 +40,11 @@ public sealed class ToolCommandTests : IDisposable
     [InlineData("create_project", "--team-id 1 --name=--x --kind backlog", """{"project":{"teamId":1,"name":"--x","kind":"Backlog"}}""")]
     [InlineData("change_dates", """--task-id 1 --due {"date":"2027-01-15"}""", """{"dates":{"taskId":1,"due":{"date":"2027-01-15"}}}""")]
     [InlineData("update_portfolio", """--portfolio-id 1 --field-values [{"itemId":2,"fieldId":3,"number":1.5}]""", """{"change":{"portfolioId":1},"fieldValues":[{"itemId":2,"fieldId":3,"number":1.5}]}""")]
+    [InlineData("list_inbox", "snoozed --cursor 50", """{"part":"Snoozed","cursor":"50"}""")]
+    [InlineData("snooze_inbox", """--rows {"itemId":4,"isGroup":true} --period oneday""", """{"rows":[{"itemId":4,"isGroup":true}],"period":"OneDay"}""")]
+    [InlineData("archive_inbox", """--rows {"itemId":4,"isGroup":true} --rows {"itemId":5,"isGroup":false}""", """{"rows":[{"itemId":4,"isGroup":true},{"itemId":5,"isGroup":false}]}""")]
+    [InlineData("claim_intake", "--task-ids 1 --task-ids 2 --due-date 2027-01-15", """{"taskIds":[1,2],"dueDate":"2027-01-15"}""")]
+    [InlineData("decline_intake", "--task-ids 1 --reason Later", """{"taskIds":[1],"reason":"Later"}""")]
     [InlineData("create_task", "5 @@huda", """{"task":{"projectId":5,"name":"@huda"}}""")]
     [InlineData("create_task", "5 @-", """{"task":{"projectId":5,"name":"from the input"}}""")]
     public void Options_become_the_arguments_of_the_tool(string name, string line, string expected)

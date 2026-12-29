@@ -226,6 +226,32 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
     }
 
     [Fact]
+    public async Task A_changed_link_or_name_keeps_the_Approves_given_and_refuses_one_of_what_was_seen_before()
+    {
+        long figma = await DefineAsync(HostForm("Figma file", "figma.com"));
+        DeliverableForm asked = Linked(figma, FIGMA);
+        asked.ReviewerIds = [Cast.Huda.Id, Cast.Lina.Id];
+        await AskAsync(asked);
+        DeliverableView seen = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        VerdictForm approval = new() { TaskId = Cast.TaskId, DeliverableId = seen.Id, Round = 1, Revision = seen.Rounds[^1].Revision, Verdict = Verdict.Approve };
+        await Cast.Huda.Reviews.GiveVerdictAsync(approval, Ct);
+
+        foreach ((string name, string link) in new[] { (string.Empty, "https://www.figma.com/file/second"), ("Hero", "https://www.figma.com/file/second") })
+        {
+            DeliverableForm change = new() { Id = seen.Id, Name = name, Link = link, ReviewerIds = asked.ReviewerIds };
+            await Cast.Mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [change] }, Ct);
+
+            await TestWorkspace.AssertRefusedAsync(Refusal.ReviewedWorkChanged, () => Cast.Lina.Reviews.GiveVerdictAsync(approval, Ct));
+            DeliverableView standing = Assert.Single((await DetailAsync()).Review!.Deliverables);
+            Assert.Equal((1, false, false), (standing.Approvals, standing.Rounds[^1].Verdicts[0].IsStale, standing.Reviewers.Any(reviewer => reviewer.IsApprovedBeforeChange)));
+            approval.Revision = standing.Rounds[^1].Revision;
+        }
+
+        await Cast.Lina.Reviews.GiveVerdictAsync(approval, Ct);
+        Assert.Equal(ReviewOutcome.Approved, Assert.Single((await DetailAsync()).Review!.Deliverables).Outcome);
+    }
+
+    [Fact]
     public async Task A_next_round_keeps_the_link_when_none_is_sent_and_takes_none_for_a_deliverable_without_one()
     {
         long figma = await DefineAsync(Form("Figma file"));

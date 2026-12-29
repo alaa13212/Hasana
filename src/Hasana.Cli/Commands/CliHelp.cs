@@ -12,8 +12,9 @@ internal static class CliHelp
                                 Usage: hasana login <address> [{NO_BROWSER}]
 
                                 Signs in to the Hasana at <address>, such as https://hasana.example.com. Your browser opens Hasana, where you allow
-                                the CLI to read, or to read and change, as you. With {NO_BROWSER} it only prints the address to open, on this
-                                computer or another; when the browser then cannot open the page it is sent back to, paste that page's address here.
+                                the CLI to read, to read and change, or to read, change and review, as you. With {NO_BROWSER} it only prints the
+                                address to open, on this computer or another; when the browser then cannot open the page it is sent back to,
+                                paste that page's address here.
                                 """;
 
     public const string LOGOUT = """

@@ -45,13 +45,23 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         KnownNames known = await db.ReadKnownNamesAsync(reading, read, cancellationToken);
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(known, language));
         IReadOnlyDictionary<long, NamesAndOthers> givers = await appreciations.ReadGiversAsync(read, cancellationToken);
+        IReadOnlySet<long> answerable = await FindAnswerableAsync(read, scope.PersonId, cancellationToken);
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
         {
             IsRuleKnown = item.RuleId is { } ruleId && known.RuleIds.Contains(ruleId),
             IsPrivate = hidden.ItemIds.Contains(item.Id),
             Group = groups.GetValueOrDefault(item.Id),
             Givers = givers.GetValueOrDefault(item.Id),
+            IsAccessAnswerable = item.AccessRequestId is { } requestId && answerable.Contains(requestId),
         }, language)).ToList();
+    }
+
+    /// <summary>The ids of the open Access requests <paramref name="read" /> tells of that the person with <paramref name="personId" /> may answer.</summary>
+    private async Task<IReadOnlySet<long>> FindAnswerableAsync(IReadOnlyList<InboxItem> read, long personId, CancellationToken cancellationToken)
+    {
+        List<AccessRequest> open = read.Select(item => item.AccessRequest).OfType<AccessRequest>().Where(request => request.IsOpen).ToList();
+        IReadOnlySet<long?> routed = await db.FindRoutedToAsync(open.Select(request => request.ItemTeam?.Id).Distinct().ToArray(), personId, cancellationToken);
+        return open.Where(request => routed.Contains(request.ItemTeam?.Id)).Select(request => request.Id).ToHashSet();
     }
 
     /// <summary>The Inbox groups that two or more of <paramref name="read" /> form, by the id of each of their items, as <paramref name="reader" /> reads them.</summary>
@@ -89,6 +99,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             PageProjectName = placed.Page?.PageProjectName,
             Group = placed.Group,
             Note = placed.Standing.Note,
+            IsAccessAnswerable = placed.IsAccessAnswerable,
         });
     }
 
@@ -116,5 +127,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
         /// <summary>Who gave the Appreciations the item tells of; null for one of any other kind.</summary>
         public NamesAndOthers? Givers { get; init; }
+
+        /// <summary>Whether the item is about an open Access request the reader may answer.</summary>
+        public bool IsAccessAnswerable { get; init; }
     }
 }

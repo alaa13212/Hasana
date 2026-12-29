@@ -1,15 +1,19 @@
+using Hasana.Application.Agents;
 using Hasana.Application.Decisions;
 using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Agents;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -91,6 +95,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((WorkStatus.InReview, "Art check"), (pending.Status, pending.StatusName));
         DeliverableView deliverable = Assert.Single(pending.Review!.Deliverables);
         Assert.Equal(("Art check", "Ship it"), (deliverable.Name, deliverable.Verdicts!.Approve));
+        Assert.False((await ReadAsAgentAsync()).Review[0].IsRejectOffered);
         await TestWorkspace.AssertRefusedAsync(Refusal.RejectNotOffered, () => VerdictAsync(_cast.Mona, Verdict.Reject));
 
         await VerdictAsync(_cast.Mona, Verdict.Approve);
@@ -239,6 +244,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         DecisionRequestView request = Assert.Single((await DetailAsync()).DecisionRequests!);
         DecisionNames names = request.Rounds[^1].Names!;
         Assert.Equal(("Rework the budget", string.Empty, true), (names.RevisionAsked, names.Declined, names.IsDeclineHidden));
+        Assert.False((await ReadAsAgentAsync()).DecisionRequests![0].IsDeclineOffered);
         await TestWorkspace.AssertRefusedAsync(Refusal.DeclineNotOffered, () => _cast.Mona.DecisionRequests.DecideAsync(
             new DecideForm { TaskId = _cast.TaskId, DecisionRequestId = request.Id, Version = request.Version, Outcome = DecisionOutcome.Declined, Answer = "No" }, Ct));
     }
@@ -577,6 +583,14 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         asker.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [new DeliverableForm { ReviewerIds = [reviewerId] }] }, Ct);
 
     private Task<TaskDetail> DetailAsync() => _cast.Omar.Tasks.GetTaskAsync(_cast.TaskId, Ct);
+
+    /// <summary>The task as Mona's agent reads it.</summary>
+    private async Task<AgentTask> ReadAsAgentAsync()
+    {
+        AgentClientCalls agents = _cast.Workspace.Server.Agents;
+        await using McpClient agent = await agents.OpenMcpAsync((await agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
+        return await agent.ReadAsync<AgentTask>("get_task", new { taskId = _cast.TaskId });
+    }
 
     private async Task VerdictAsync(TestWorkspace.Member reviewer, Verdict verdict)
     {

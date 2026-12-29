@@ -85,8 +85,16 @@ internal sealed class BrowserSignIn(CliHost host, SignInKeeper keeper)
 
         SavedSignIn signIn = await _requests.ExchangeAsync(client, new ReturnedCode(code, attempt.ReturnAddress, attempt.Verifier), cancellationToken);
         await keeper.ReplaceAsync(signIn, cancellationToken);
-        await host.Errors.WriteLineAsync($"Signed in to {address}. The CLI may {(signIn.Scope == AgentScopes.READ_WRITE ? "read and change" : "read")} as you.");
+        await host.Errors.WriteLineAsync($"Signed in to {address}. The CLI may {RightsOf(signIn.Scope)} as you.");
     }
+
+    /// <summary>What a sign-in with <paramref name="scope" /> lets the CLI do, in words.</summary>
+    private static string RightsOf(string? scope) => scope switch
+    {
+        AgentScopes.READ_WRITE_REVIEW => "read, change and review",
+        AgentScopes.READ_WRITE => "read and change",
+        _ => "read",
+    };
 
     /// <summary>The query the browser came back with, or the one of the address the person pasted.</summary>
     private async Task<Dictionary<string, string>> WaitAsync(CallbackListener listener, bool canPaste, CancellationToken cancellationToken)

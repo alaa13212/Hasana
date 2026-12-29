@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Hasana.Application.Agents;
+using Hasana.Application.Agents.Tools;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Reading;
@@ -14,23 +15,25 @@ using ModelContextProtocol.Server;
 namespace Hasana.Server.Apis.Agents;
 
 /// <summary>
-///     What every tool call passes: a connection that may only read gets no tool that is not marked read only, and a
+///     What every tool call passes: a connection gets no tool that needs more access than its person gave it, and a
 ///     refusal reaches the agent as its reason, one of several tasks with each task in the way, one of a Form's answers with each question in the
 ///     way, one of too many unsent files with the limit, and one for want of a Form with the id of each Form of the team and a link to it.
 /// </summary>
 internal static class AgentToolGuard
 {
+    private static readonly Dictionary<string, AgentAccess> NEEDED = AgentTool.All.ToDictionary(tool => tool.Name, tool => tool.Access);
+
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Guard(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         async (context, cancellationToken) =>
         {
-            bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
-            bool isRead = context.MatchedPrimitive is McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true };
-            if (!canChange && !isRead)
-                return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
+            AgentAccess access = AccessOf(context.User);
+            AgentAccess needed = NeededFor(context.Params?.Name);
+            if (access < needed)
+                return Refused(TextOf(new RefusedException(access == AgentAccess.ReadOnly ? Refusal.AgentIsReadOnly : Refusal.AgentMayNotReview)));
 
             try
             {
-                return isRead ? await context.Services!.GetRequiredService<IReadSharing>().ReadTogetherAsync(() => next(context, cancellationToken).AsTask()) : await next(context, cancellationToken);
+                return needed == AgentAccess.ReadOnly ? await context.Services!.GetRequiredService<IReadSharing>().ReadTogetherAsync(() => next(context, cancellationToken).AsTask()) : await next(context, cancellationToken);
             }
             catch (FormRequiredException required)
             {
@@ -41,6 +44,23 @@ internal static class AgentToolGuard
                 return Refused(TextOf(refused));
             }
         };
+
+    /// <summary>Lists the tools that read or change to every connection, and those that need more access only to one that has it.</summary>
+    public static McpRequestHandler<ListToolsRequestParams, ListToolsResult> Narrow(McpRequestHandler<ListToolsRequestParams, ListToolsResult> next) =>
+        async (context, cancellationToken) =>
+        {
+            ListToolsResult listed = await next(context, cancellationToken);
+            AgentAccess access = AccessOf(context.User);
+            listed.Tools = listed.Tools.Where(tool => NeededFor(tool.Name) is var needed && (needed <= AgentAccess.ReadAndChange || needed <= access)).ToList();
+            return listed;
+        };
+
+    private static AgentAccess AccessOf(ClaimsPrincipal? agent) =>
+        Enum.TryParse(agent?.FindFirstValue(AgentClaims.ACCESS), out AgentAccess access) ? access : AgentAccess.ReadOnly;
+
+    /// <summary>The least access the tool named <paramref name="toolName" /> needs; that of a change for a name no tool has.</summary>
+    private static AgentAccess NeededFor(string? toolName) =>
+        toolName is not null && NEEDED.TryGetValue(toolName, out AgentAccess needed) ? needed : AgentAccess.ReadAndChange;
 
     private static CallToolResult Refused(string text) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = text }] };

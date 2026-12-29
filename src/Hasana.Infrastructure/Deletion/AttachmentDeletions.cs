@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Attachments;
@@ -10,6 +11,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IWizardAnswerKeeper wizardAnswers, IWizardAsks wizardAsks, IRichText richText) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IWizardAnswerKeeper wizardAnswers, IWizardAsks wizardAsks, ITaskReviews reviews, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -60,7 +62,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             long taskId = holder.TaskId!.Value;
             Attachment attachment = await db.Attachments.IgnoreQueryFilters().Include(item => item.Comment).Include(item => item.Answers).SingleOrDefaultAsync(item => item.Id == id && item.DeletedAt != null, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownDeletedItem);
-            TaskItem task = await db.Tasks.SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken) ?? throw new RefusedException(Refusal.DeletedWithin);
+            TaskItem task = await db.Tasks.Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken) ?? throw new RefusedException(Refusal.DeletedWithin);
             if (attachment.Comment is { IsDeleted: true })
                 throw new RefusedException(Refusal.DeletedWithin);
 
@@ -72,6 +74,9 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             }
             else
                 await wizardAnswers.RestoreAsync(attachment, cancellationToken);
+
+            if (attachment.IsOnRound)
+                await NoteOnRoundAsync(task, attachment, cancellationToken);
 
             if (attachment.CommentId is null)
                 activity.Record(task, new ActivityChange(attachment.IsOnRound ? ActivityKind.ReviewAttachmentRestored : ActivityKind.AttachmentRestored, To: attachment.Name));
@@ -105,6 +110,16 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
 
     public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
         await db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.DeletedAt <= cutOff).Select(attachment => attachment.Id).ToListAsync(cancellationToken);
+
+    /// <summary>Counts the return of <paramref name="attachment" /> as a change of the current round it is on, if any.</summary>
+    private async Task NoteOnRoundAsync(TaskItem task, Attachment attachment, CancellationToken cancellationToken)
+    {
+        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
+        if (state.Work is { } review && review.Deliverables.FirstOrDefault(item => item.CurrentRound.Id == attachment.ReviewRoundId) is { } deliverable)
+            review.RestoreAttachment(deliverable);
+
+        state.DecisionRequests.FirstOrDefault(item => item.CurrentRound.Id == attachment.DecisionRoundId)?.ChangeAttachments();
+    }
 
     /// <summary>Restores a Key resource to its project, or an attachment to its Recorded decision; the project's row is held.</summary>
     private async Task RestoreProjectAttachmentAsync(long id, CancellationToken cancellationToken)

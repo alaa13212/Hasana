@@ -135,11 +135,11 @@ internal sealed class SelectionService(
 
     public Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken)
     {
-        return form.PersonId is null ? ChangeAsync(form.TaskIds, AssignEachAsync, cancellationToken) : ChangeAcceptingAsync(form.TaskIds, AssignEachAsync, cancellationToken);
+        return form.PersonId is null ? ChangeAsync(form.TaskIds, AssignEachAsync, cancellationToken) : ChangeAcceptingAsync(new Accepting(form.TaskIds, form.DueDate), AssignEachAsync, cancellationToken);
 
         Task AssignEachAsync(SelectedTasks tasks) => tasks.ChangeEachAsync(
             task => IsAssignedAs(task, form),
-            task => hands.AssignInSelectionAsync(new AssignTaskForm { TaskId = task.Id, PersonId = form.PersonId, TeamId = form.PersonId is null ? form.TeamId ?? task.AssigningTeamId : form.TeamId }, cancellationToken));
+            task => hands.AssignInSelectionAsync(new AssignTaskForm { TaskId = task.Id, PersonId = form.PersonId, TeamId = form.PersonId is null ? form.TeamId ?? task.AssigningTeamId : form.TeamId, DueDate = task.IsInIntake ? form.DueDate : null }, cancellationToken));
     }
 
     public Task<SelectionDatesResult> ChangeDatesAsync(SelectionDatesForm form, CancellationToken cancellationToken) => dates.ChangeAsync(form, cancellationToken);
@@ -212,8 +212,8 @@ internal sealed class SelectionService(
         }, cancellationToken);
     }
 
-    public Task ClaimAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
-        ChangeAcceptingAsync(taskIds, tasks => tasks.ChangeEachAsync(_ => false, task => hands.ChangeAsync(new TaskHandIntentionBase.Claim(task.Id), cancellationToken)), cancellationToken);
+    public Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken) =>
+        ChangeAcceptingAsync(new Accepting(form.TaskIds, form.DueDate), tasks => tasks.ChangeEachAsync(_ => false, task => hands.ChangeAsync(new TaskHandIntentionBase.Claim(task.Id) { DueDate = form.DueDate }, cancellationToken)), cancellationToken);
 
     public Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken)
     {
@@ -252,10 +252,10 @@ internal sealed class SelectionService(
     }
 
     /// <summary>As <see cref="ChangeAsync" />, for a change that accepts those waiting in an Intake, holding the tasks downstream of those it pushes later before it.</summary>
-    private Task ChangeAcceptingAsync(IReadOnlyList<long> taskIds, Func<SelectedTasks, Task> change, CancellationToken cancellationToken)
+    private Task ChangeAcceptingAsync(Accepting accepting, Func<SelectedTasks, Task> change, CancellationToken cancellationToken)
     {
-        long[] ids = SelectedTasks.IdsOf(taskIds);
-        ShiftRoots roots = new(ids, async () => await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken));
+        long[] ids = SelectedTasks.IdsOf(accepting.TaskIds);
+        ShiftRoots roots = new(ids, async () => await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), accepting.DueDate, cancellationToken));
         return shifts.ChangeWithDependentsAsync(roots, _ => ReadAndChangeAsync(ids, change, cancellationToken), cancellationToken);
     }
 
@@ -286,6 +286,9 @@ internal sealed class SelectionService(
         if (task.IsClosed != isClosedBefore)
             await changes.SaveSoFarAsync(cancellationToken);
     }
+
+    /// <summary>The tasks to give to a person, and the Due date for those that wait in an Intake; null when none is named.</summary>
+    private readonly record struct Accepting(IReadOnlyList<long> TaskIds, DateOnly? DueDate);
 
     /// <summary>What passes the tasks with <paramref name="TaskIds" /> to other hands, one intention for each.</summary>
     private sealed record Passing(IReadOnlyList<long> TaskIds, Func<TaskItem, TaskHandIntentionBase> IntentionFor)

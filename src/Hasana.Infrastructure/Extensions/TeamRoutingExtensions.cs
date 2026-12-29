@@ -24,6 +24,17 @@ internal static class TeamRoutingExtensions
         : await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Where(person => exceptPersonId == null || person.Id != exceptPersonId.Value)
             .Select(person => person.Id).ToArrayAsync(cancellationToken);
 
+    /// <summary>Those of <paramref name="teamIds" />, where null stands for the Organisation, that <see cref="ReadRoutersOrAdminsAsync" /> names the person with <paramref name="personId" /> for.</summary>
+    public static async Task<IReadOnlySet<long?>> FindRoutedToAsync(this HasanaDbContext db, IReadOnlyCollection<long?> teamIds, long personId, CancellationToken cancellationToken)
+    {
+        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(teamIds.OfType<long>().ToArray(), exceptPersonId: null, cancellationToken);
+        HashSet<long?> found = routers.Where(team => team.Value.Contains(personId)).Select(team => (long?)team.Key).ToHashSet();
+        if (teamIds.Contains(null) && await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == personId, cancellationToken))
+            found.Add(null);
+
+        return found;
+    }
+
     /// <summary>The ids of the active leads of each of <paramref name="teamIds" />, or while one has none of the nearest team above with one; empty when none has.</summary>
     public static Task<Dictionary<long, long[]>> ReadNearestLeadsAsync(this HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
         db.ReadAlongChainsAsync(teamIds, NearestLeadsOf, cancellationToken);

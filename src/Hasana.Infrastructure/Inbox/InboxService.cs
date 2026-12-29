@@ -1,6 +1,7 @@
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IInboxItemReader items, IJobQueue jobs, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IInboxItemReader items, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -79,11 +80,23 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
 
     private async Task ArchiveAsync(IReadOnlyList<InboxItem> together, CancellationToken cancellationToken)
     {
+        if (session.IsAgent)
+            await RequireAnsweredAsync(together, cancellationToken);
+
         DateTimeOffset now = clock.GetUtcNow();
         foreach (InboxItem item in together)
             item.Archive(now);
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Refuses while one of <paramref name="together" /> waits for the caller's own verdict, decision, Wizard round answers or answer to an Access request.</summary>
+    private async Task RequireAnsweredAsync(IReadOnlyList<InboxItem> together, CancellationToken cancellationToken)
+    {
+        long[] itemIds = together.Select(item => item.Id).ToArray();
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if ((await items.ReadAsync(InboxReading.OfInbox(scope), items.ReadableBy(scope).Where(item => itemIds.Contains(item.Id)), cancellationToken)).Any(item => item.IsWaitingForAnswer))
+            throw new RefusedException(Refusal.InboxItemWaitsForAnswer);
     }
 
     private async Task RestoreAsync(IReadOnlyList<InboxItem> together, CancellationToken cancellationToken)

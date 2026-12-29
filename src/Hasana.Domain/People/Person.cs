@@ -100,7 +100,10 @@ public sealed class Person : INamed, ISearchable
     public string SearchText { get; set; } = string.Empty;
 
     /// <summary>The person's name on what they did, marked "[bot]" when their agent did it.</summary>
-    public string NameAs(bool isByAgent) => isByAgent ? $"{Name}[bot]" : Name;
+    public string NameAs(bool isByAgent) => isByAgent ? NameByAgent(Name) : Name;
+
+    /// <summary>The name <paramref name="name" /> on what that person's agent did.</summary>
+    public static string NameByAgent(string name) => $"{name}[bot]";
 
     /// <summary>
     ///     Whether the person is held back until they add an authenticator code: codes are required, password sign-in is

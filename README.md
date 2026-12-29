@@ -81,7 +81,7 @@ People without an account can add files to a form only while scanning is on; see
 
 ## Connect an AI agent
 
-Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the settings. The client opens Hasana in your browser, where you allow it to read, or to read and change, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit how often clients register; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
+Give an MCP client the address `https://your-hasana/mcp`, also shown under **Connected agents** in the settings. The client opens Hasana in your browser, where you allow it to read, to read and change, or to read, change and review, as you. A reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/` through to Hasana along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. Registering a client is open, as MCP clients expect, and Hasana does not limit how often clients register; limit `/oauth/register` at the proxy if Hasana is reachable from the internet.
 
 ## Use the command line
 

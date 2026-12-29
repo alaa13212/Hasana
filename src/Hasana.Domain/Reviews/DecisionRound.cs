@@ -80,6 +80,9 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
 
     public DateTimeOffset? DecidedAt { get; set; }
 
+    /// <summary>Whether the decider's agent answered for them.</summary>
+    public bool IsAnsweredByAgent { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

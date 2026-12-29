@@ -8,5 +8,5 @@ namespace Hasana.Application.Agents;
 public sealed record AgentVerdict(string Reviewer, int Round, Verdict Verdict, string Comment, DateTimeOffset At)
 {
     /// <summary>What <paramref name="verdict" />, read with its round and reviewer, says in <paramref name="words" />.</summary>
-    public static AgentVerdict From(ReviewVerdict verdict, string words) => new(verdict.Reviewer.Name, verdict.Round.Number, verdict.Kind, words, verdict.At);
+    public static AgentVerdict From(ReviewVerdict verdict, string words) => new(verdict.Reviewer.NameAs(verdict.IsByAgent), verdict.Round.Number, verdict.Kind, words, verdict.At);
 }

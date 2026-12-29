@@ -35,7 +35,7 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
     /// <summary>Whether an Approve given on an earlier round still counts on this one.</summary>
     public bool ShouldKeepApprovals { get; set; }
 
-    /// <summary>How many times its attachments changed; an Approve given before the last change is stale.</summary>
+    /// <summary>How many times the work it asks about changed: its attachments, or the name or link of its deliverable; an Approve of an earlier revision is stale.</summary>
     public int Revision { get; set; }
 
     /// <summary>The date a reviewer should give a verdict by.</summary>
@@ -109,6 +109,15 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
         SetDue(ReviewDue.Again(calendar, DueWorkingDays));
         DueStartedAt = calendar.Now;
         ForgetTeamReminders();
+    }
+
+    /// <summary>Counts a change of the work that leaves the Approves given on it standing.</summary>
+    public void Revise()
+    {
+        foreach (ReviewVerdict verdict in Verdicts.Where(verdict => verdict.Revision == Revision))
+            verdict.Revision++;
+
+        Revision++;
     }
 
     /// <summary>Forgets that a team was reminded of the date, for a team newly asked.</summary>

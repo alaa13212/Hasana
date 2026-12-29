@@ -306,7 +306,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         await page.Find("#selection-form-decline-form").SubmitAsync();
 
         Assert.Equal(2, Assert.Single(Server.Sent<ISelectionService, SelectionTeamForm>(service => service.ForwardAsync(default!, default))).TeamId);
-        Assert.Equal([21L], Assert.Single(Server.Sent<ISelectionService, IReadOnlyList<long>>(service => service.ClaimAsync(default!, default))));
+        Assert.Equal([21L], Assert.Single(Server.Sent<ISelectionService, SelectionClaimForm>(service => service.ClaimAsync(default!, default))).TaskIds);
         Assert.Equal("Not this year", Assert.Single(Server.Sent<ISelectionService, SelectionDeclineForm>(service => service.DeclineAsync(default!, default))).Reason);
         AssertFitsAPhone(page);
     }

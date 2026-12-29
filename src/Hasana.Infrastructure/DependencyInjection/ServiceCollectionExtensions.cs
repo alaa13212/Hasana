@@ -681,6 +681,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentAttachments, AgentAttachments>();
         services.AddScoped<IAgentForms, AgentForms>();
         services.AddScoped<IAgentGoalReader, AgentGoalReader>();
+        services.AddScoped<IAgentInbox, AgentInbox>();
+        services.AddScoped<IAgentIntake, AgentIntake>();
         services.AddScoped<IAgentRuleReader, AgentRuleReader>();
         services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }

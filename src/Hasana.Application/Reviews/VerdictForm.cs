@@ -14,7 +14,7 @@ public sealed class VerdictForm
     /// <summary>The number of the round on the reviewer's screen, so that a verdict never lands on a later one.</summary>
     public int Round { get; set; }
 
-    /// <summary>How often the round's attachments had changed on the reviewer's screen.</summary>
+    /// <summary>How often the work of the round had changed on the reviewer's screen.</summary>
     public int Revision { get; set; }
 
     [DefinedValue(Refusal.UnknownVerdict)]

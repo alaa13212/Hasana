@@ -108,7 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools(McpTools.All)
-            .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
+            .WithRequestFilters(filters => filters.AddListToolsFilter(AgentToolGuard.Narrow).AddCallToolFilter(AgentToolGuard.Guard));
     }
 
     private static void AddHubPublisher(IServiceCollection services, LiveUpdateSettings settings)

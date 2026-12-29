@@ -11,7 +11,7 @@ public sealed class AssignTaskForm
     /// <summary>The id of the team; null to leave it to the person's memberships.</summary>
     public long? TeamId { get; set; }
 
-    /// <summary>The Due date to set when accepting a task; null defaults to the Requested date when accepting from Intake, and keeps the Due date of a Repeat copy.</summary>
+    /// <summary>The Due date to set when accepting a task; null defaults to the Requested date when accepting from Intake, and keeps the Due date of a Repeat copy, except for an agent, which is refused when it names none for a task it gives a person out of an Intake.</summary>
     public DateOnly? DueDate { get; set; }
 
     /// <summary>The Start date to set beside the Due date when accepting a task; null for none, or to leave the one it has.</summary>
