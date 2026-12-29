@@ -2709,8 +2709,8 @@
   <data name="RefusalDeliverableHasAttachments" xml:space="preserve">
     <value>A deliverable with files or links, including removed ones that can still be restored, cannot be removed.</value>
   </data>
-  <data name="RefusalReviewAttachmentsChanged" xml:space="preserve">
-    <value>The attachments changed. Look at them again before approving.</value>
+  <data name="RefusalReviewedWorkChanged" xml:space="preserve">
+    <value>What you are reviewing changed. Look at it again before you answer.</value>
   </data>
   <data name="RefusalLastInComment" xml:space="preserve">
     <value>This is all the comment holds. Delete the comment instead.</value>
@@ -2750,6 +2750,12 @@
   </data>
   <data name="AgentAccessReadAndChangeRights" xml:space="preserve">
     <value>It can read what you can read, and change what you can change.</value>
+  </data>
+  <data name="AgentAccessReadChangeAndReview" xml:space="preserve">
+    <value>Read, change and review</value>
+  </data>
+  <data name="AgentAccessReadChangeAndReviewRights" xml:space="preserve">
+    <value>It can read and change what you can, and also give your verdicts on reviews and answer the decision requests that wait for you.</value>
   </data>
   <data name="AgentActsAs" xml:space="preserve">
     <value>What it does shows as {0}[bot]. You can revoke it at any time under Connected agents.</value>
@@ -2818,10 +2824,10 @@
     <value>Agent activity</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>Hasana records that an agent acted, not which one. These are the changes and comments made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
+    <value>Hasana records that an agent acted, not which one. These are the changes, comments, verdicts and answers to decision requests made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>Nothing to show. No agent has changed or commented on a task you can open since then.</value>
+    <value>Nothing to show. No agent has changed, commented on or reviewed a task you can open since then.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>commented</value>
@@ -2846,6 +2852,9 @@
   </data>
   <data name="RefusalAgentIsReadOnly" xml:space="preserve">
     <value>This connection may only read.</value>
+  </data>
+  <data name="RefusalAgentMayNotReview" xml:space="preserve">
+    <value>This connection may not give verdicts or answer decision requests. Connect the agent again and choose “Read, change and review”.</value>
   </data>
   <data name="RefusalUnknownAgentAccess" xml:space="preserve">
     <value>Choose what the agent may do.</value>
@@ -15086,5 +15095,11 @@
   </data>
   <data name="RefusalIntakeAssignmentNeedsDueDate" xml:space="preserve">
     <value>Set a Due date to assign this task from the Intake.</value>
+  </data>
+  <data name="RefusalAgentDueDateOnlyFromIntake" xml:space="preserve">
+    <value>An agent can set a Due date this way only while it assigns a task from an Intake.</value>
+  </data>
+  <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
+    <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
   </data>
 </root>

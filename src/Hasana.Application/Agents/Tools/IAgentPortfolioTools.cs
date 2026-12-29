@@ -1,16 +1,17 @@
 using System.ComponentModel;
 using Hasana.Application.Portfolios;
+using Hasana.Domain.Agents;
 
 namespace Hasana.Application.Agents.Tools;
 
 /// <summary>The tools that read portfolios, change the projects and portfolios they list and set their Portfolio field values, each as the agent's person could in the app; creating and setting up portfolios is left to people.</summary>
 public interface IAgentPortfolioTools
 {
-    [AgentTool("list_portfolios", "List portfolios", IsReadOnly = true)]
+    [AgentTool("list_portfolios", "List portfolios", Access = AgentAccess.ReadOnly)]
     [Description("The portfolios you may read, by name, each with its owning team and visibility.")]
     Task<AgentPage<PortfolioSummary>> ListPortfoliosAsync(CancellationToken cancellationToken);
 
-    [AgentTool("get_portfolio", "Get a portfolio", IsReadOnly = true)]
+    [AgentTool("get_portfolio", "Get a portfolio", Access = AgentAccess.ReadOnly)]
     [Description("A portfolio with its owning team, visibility, Portfolio members, and the nested portfolios and projects in it you may read, each in the order they were added, " +
                  "with hiddenItemCount, how many of its items you may not read. Each nested portfolio has its rollup: how many projects you may read in it and in the portfolios " +
                  "you may read below it, at any depth and each once, last said they are on track, at risk and off track, and the latest Target finish among them. " +

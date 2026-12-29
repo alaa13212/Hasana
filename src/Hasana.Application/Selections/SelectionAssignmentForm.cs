@@ -9,4 +9,7 @@ public sealed class SelectionAssignmentForm : ISelectionForm
 
     /// <summary>The id of the team; null leaves it to the person's memberships or, with no person, to the team each task is in.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The Due date for those the person gets from an Intake; null gives each the one it gets when it is assigned with none named, which an agent may not leave to it.</summary>
+    public DateOnly? DueDate { get; set; }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Application.Intake;
@@ -11,9 +12,13 @@ public sealed record IntakeGroup(
     IReadOnlyList<MemberLoad>? Members = null,
     int MemberCapacity = 0)
 {
+    /// <summary>Whether the reader triages there; known on the server only.</summary>
+    [JsonIgnore]
+    public bool IsTriagedByReader { get; init; }
+
     /// <summary>The part of <paramref name="team" />.</summary>
     public static IntakeGroup From(Team team, IntakeGroupReadout readout) =>
-        new(team.Id, team.Name, readout.Tasks, readout.ToReassign, readout.Members, readout.MemberCapacity);
+        new(team.Id, team.Name, readout.Tasks, readout.ToReassign, readout.Members, readout.MemberCapacity) { IsTriagedByReader = readout.IsTriagedByReader };
 
     /// <summary>This part without the waiting tasks with <paramref name="taskIds" />.</summary>
     public IntakeGroup Without(IReadOnlySet<long> taskIds) => this with { Tasks = Tasks.Where(task => !taskIds.Contains(task.Id)).ToList() };
@@ -32,4 +37,8 @@ public sealed record IntakeGroup(
 }
 
 /// <summary>What is read beside a team for its part of an Intake page; no members and no capacity for a reader who does not triage there.</summary>
-public readonly record struct IntakeGroupReadout(IReadOnlyList<IntakeRow> Tasks, IReadOnlyList<ReassignmentRow> ToReassign, IReadOnlyList<MemberLoad> Members, int MemberCapacity);
+public readonly record struct IntakeGroupReadout(IReadOnlyList<IntakeRow> Tasks, IReadOnlyList<ReassignmentRow> ToReassign, IReadOnlyList<MemberLoad> Members, int MemberCapacity)
+{
+    /// <summary>Whether the reader triages there.</summary>
+    public bool IsTriagedByReader { get; init; }
+}

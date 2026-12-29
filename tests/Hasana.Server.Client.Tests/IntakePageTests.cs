@@ -146,7 +146,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Assignee: Huda Karim", "Set a Due date to assign this task from the Intake.")]
-    [InlineData("ar", "المُسنَد إليه: Huda Karim", "حدّد تاريخ استحقاق لإسناد هذه المهمة من الوارد.")]
+    [InlineData("ar", "المُسنَد إليه: Huda Karim", "حدّد تاريخ استحقاق لإسناد هذه المهمة من طلبات الفريق.")]
     public void A_request_with_neither_date_asks_for_the_Due_date_before_it_is_assigned(string code, string assignee, string refused)
     {
         UseLanguage(code);

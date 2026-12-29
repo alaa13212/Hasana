@@ -199,7 +199,7 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
         await AddAsync(_cast.Mona);
 
         VerdictForm form = VerdictOn(seen, Verdict.Approve);
-        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewAttachmentsChanged, () => _cast.Sara.Reviews.GiveVerdictAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewedWorkChanged, () => _cast.Sara.Reviews.GiveVerdictAsync(form, Ct));
         await _cast.Sara.Reviews.GiveVerdictAsync(VerdictOn(seen, Verdict.Comment), Ct);
         await _cast.Sara.Reviews.GiveVerdictAsync(VerdictOn(seen, Verdict.RequestChanges), Ct);
     }
@@ -359,7 +359,7 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
         }
         catch (RefusedException refused)
         {
-            Assert.Equal(Refusal.ReviewAttachmentsChanged, refused.Reason);
+            Assert.Equal(Refusal.ReviewedWorkChanged, refused.Reason);
         }
     }
 

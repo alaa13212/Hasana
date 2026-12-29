@@ -427,7 +427,7 @@
         SelectionAction.SetRequestedDate => OpenFormAsync(action, SelectionFormKind.RequestedDate),
         SelectionAction.AddToProject => OpenFormAsync(action, SelectionFormKind.Project),
         SelectionAction.Forward => OpenFormAsync(action, SelectionFormKind.Forward),
-        SelectionAction.Claim => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.ClaimAsync(TaskIds, CancellationToken.None)),
+        SelectionAction.Claim => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.ClaimAsync(new SelectionClaimForm { TaskIds = [.. TaskIds] }, CancellationToken.None)),
         SelectionAction.Decline => OpenFormAsync(action, SelectionFormKind.Decline),
         SelectionAction.ReturnToIntake => OpenFormAsync(action, SelectionFormKind.ReturnToIntake),
         SelectionAction.HandOff => OpenFormAsync(action, SelectionFormKind.HandOff),

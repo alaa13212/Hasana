@@ -68,7 +68,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
 
     /// <summary>The ids of the tasks that giving them to a person may accept from an Intake with a later Due date.</summary>
     private async Task<long[]> FindPushedLaterAsync(long[] ids, AgentTaskUpdate update, CancellationToken cancellationToken) =>
-        update.AssigneeId is null ? [] : await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken);
+        update.AssigneeId is null ? [] : await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), update.DueDate, cancellationToken);
 
     /// <summary>The move to the section <paramref name="update" /> names, in the project it names or the only one all the tasks share; null when it names none.</summary>
     private async Task<SelectionMoveForm?> MoveOfAsync(long[] ids, AgentTaskUpdate update, CancellationToken cancellationToken)
@@ -89,11 +89,14 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         return new SelectionMoveForm { TaskIds = [.. ids], ProjectId = shared[0], SectionId = sectionId.UnlessNone() };
     }
 
-    /// <summary>Gives the tasks to the person <paramref name="update" /> names, who must be in the team of each, and refuses a team that is not theirs already.</summary>
+    /// <summary>Gives the tasks to the person <paramref name="update" /> names, who must be in the team of each, and refuses a team that is not theirs already and a Due date for a task that is not assigned out of an Intake.</summary>
     private async Task AssignAsync(SelectedTasks tasks, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if (update.TeamId is { } teamId)
             SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => task.AssigneeTeamId == teamId ? null : Refusal.AgentHandOffNotAllowed));
+
+        if (update.DueDate is not null)
+            SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => AgentDueDate.RefusalOf(update.AssigneeId is not null && task.IsInIntake, update.DueDate)));
 
         if (update.AssigneeId is not { } personId)
             return;
@@ -103,7 +106,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => task.AssigneeId == personId
             ? null
             : rights.RefusalOf(task, SelectionAction.Assign) ?? (theirTeams.Contains(task.AssigningTeamId) ? null : Refusal.AssigneeNotInTeam)));
-        await selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. tasks.Ids], PersonId = personId }, cancellationToken);
+        await selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. tasks.Ids], PersonId = personId, DueDate = update.DueDate }, cancellationToken);
     }
 
     /// <summary>One change for each tag <paramref name="update" /> takes off or puts on; that of a tag to put on is refused when no project of the tasks lists it.</summary>

@@ -531,8 +531,8 @@ public enum Refusal
     /// <summary>A Deliverable with attachments is removed only once they are taken off.</summary>
     DeliverableHasAttachments,
 
-    /// <summary>The attachments of the round changed after the reviewer read them.</summary>
-    ReviewAttachmentsChanged,
+    /// <summary>The work under review, its attachments, name or link, changed after the reviewer read it.</summary>
+    ReviewedWorkChanged,
 
     /// <summary>The last attachment of a comment without words stays until the comment is deleted.</summary>
     LastInComment,
@@ -557,6 +557,9 @@ public enum Refusal
 
     /// <summary>The agent is connected as Read only, and the call changes something.</summary>
     AgentIsReadOnly,
+
+    /// <summary>The agent is connected with less access than Read, change and review, and the call answers a review or a Decision request.</summary>
+    AgentMayNotReview,
 
     /// <summary>The access level chosen for an agent is not one Hasana offers.</summary>
     UnknownAgentAccess,
@@ -1714,6 +1717,12 @@ public enum Refusal
     /// <summary>The person has no Person picture from the source they picked.</summary>
     UnknownPersonPicture,
 
-    /// <summary>A lead or Dispatcher assigns a task out of an Intake only with a Due date.</summary>
+    /// <summary>A task that waits in an Intake is given to a person without naming a Due date, by an agent or when it has neither a Due date nor a Requested date.</summary>
     IntakeAssignmentNeedsDueDate,
+
+    /// <summary>An agent names a Due date for a task it does not assign out of an Intake.</summary>
+    AgentDueDateOnlyFromIntake,
+
+    /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
+    InboxItemWaitsForAnswer,
 }

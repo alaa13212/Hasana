@@ -18,9 +18,15 @@ public interface IAgentToolSets
 
     IAgentGoalTools Goals { get; }
 
+    IAgentInboxTools Inbox { get; }
+
+    IAgentIntakeTools Intake { get; }
+
     IAgentPortfolioTools Portfolios { get; }
 
     IAgentProjectTools Projects { get; }
+
+    IAgentReviewTools Reviews { get; }
 
     IAgentRuleTools Rules { get; }
 

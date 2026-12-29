@@ -19,4 +19,7 @@ public readonly record struct InboxItemReadout(string Text, long? PageProjectId,
 
     /// <summary>Whether the recipient may know by name the Rule whose change the item tells of.</summary>
     public bool IsRuleKnown { get; init; }
+
+    /// <summary>Whether it is about an open Access request the recipient may answer.</summary>
+    public bool IsAccessAnswerable { get; init; }
 }

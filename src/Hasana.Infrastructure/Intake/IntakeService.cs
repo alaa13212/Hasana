@@ -84,7 +84,10 @@ internal sealed class IntakeService(
             byTeam[team.Id].Select(task => IntakeRow.From(task, task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays))).ToList(),
             toReassign[team.Id].ToList(),
             loads.ByTeam.GetValueOrDefault(team.Id, []),
-            loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0))).ToList();
+            loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0)
+        {
+            IsTriagedByReader = loads.ByTeam.ContainsKey(team.Id),
+        })).ToList();
     }
 
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)

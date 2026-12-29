@@ -11,8 +11,8 @@ public enum VerdictDenial
     /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
     AlreadyAnswered,
 
-    /// <summary>An Approve of a round whose attachments changed after the reviewer read them.</summary>
-    AttachmentsChanged,
+    /// <summary>An Approve, or any verdict of an agent, on work that changed after it was read.</summary>
+    WorkChanged,
 
     /// <summary>A project rule requires this reviewer, so they cannot decline.</summary>
     RequiredReviewerCannotDecline,

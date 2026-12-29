@@ -28,6 +28,9 @@ internal readonly record struct AgentList(string Name, int? Count)
         return isList;
     }
 
+    /// <summary>Refuses a call for several tasks that names none in <paramref name="taskIds" />, or more than one call takes.</summary>
+    public static void RequireSeveralTasks(IReadOnlyList<long> taskIds) => _ = HasSeveralTasks(null, taskIds);
+
     /// <summary>Refuses with <see cref="AgentListTooLongException" />, naming the first of <paramref name="lists" /> longer than its limit, if any is.</summary>
     public static void RequireWithinLimits(params ReadOnlySpan<AgentList> lists)
     {

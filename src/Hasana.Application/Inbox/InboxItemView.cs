@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.People;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 
@@ -33,6 +34,18 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
 
+    /// <summary>Whether it is about an open Access request the reader may answer; known on the server only.</summary>
+    [JsonIgnore]
+    public bool IsAccessAnswerable { get; init; }
+
+    /// <summary>Whether it still waits for the reader's own verdict, decision, Wizard round answers or answer to an Access request; known on the server only.</summary>
+    [JsonIgnore]
+    public bool IsWaitingForAnswer => Kind == NoticeKind.AccessRequested ? IsAccessAnswerable : NoticeFacts.Of(Kind).IsAskingForAnswer && !Standing.IsSettled;
+
+    /// <summary>Whether what it asked is dealt with, by the reader or another; an Access request is once it is closed.</summary>
+    [JsonIgnore]
+    public bool IsDealtWith => Kind == NoticeKind.AccessRequested ? AccessRequest is not { State: AccessRequestState.Open } : Standing.IsSettled;
+
     /// <summary>The view once its reader has seen the item.</summary>
     public InboxItemView AsSeen() => this with { IsNew = false };
 
@@ -48,5 +61,6 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,
             Note = readout.Note,
+            IsAccessAnswerable = readout.IsAccessAnswerable,
         };
 }

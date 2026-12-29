@@ -109,7 +109,7 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
         Func<long[], Task> call = change switch
         {
             "assign" => taskIds => Selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. taskIds], PersonId = _mona.Id }, Ct),
-            "claim" => taskIds => Selections.ClaimAsync(taskIds, Ct),
+            "claim" => taskIds => Selections.ClaimAsync(new SelectionClaimForm { TaskIds = [.. taskIds] }, Ct),
             "hand off" => taskIds => Selections.HandOffAsync(new SelectionTeamForm { TaskIds = [.. taskIds], TeamId = rigging }, Ct),
             "requested date" => taskIds => Selections.SetRequestedDateAsync(new SelectionRequestedDateForm { TaskIds = [.. taskIds], Date = new DateOnly(2030, 1, 1) }, Ct),
             "field" => taskIds => Selections.SetFieldValueAsync(new SelectionFieldForm { TaskIds = [.. taskIds], FieldId = size, Number = 3 }, Ct),

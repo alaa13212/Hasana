@@ -16,4 +16,7 @@ public static class TextDirectionExtensions
     ///     words around it alone; empty when there is no name.
     /// </summary>
     public static string Isolated(this string? name) => string.IsNullOrEmpty(name) ? string.Empty : $"{ISOLATE_START}{name}{ISOLATE_END}";
+
+    /// <summary><paramref name="text" /> without the Unicode isolates <see cref="Isolated" /> put around the names in it.</summary>
+    public static string WithoutIsolates(this string text) => text.Replace(ISOLATE_START.ToString(), string.Empty, StringComparison.Ordinal).Replace(ISOLATE_END.ToString(), string.Empty, StringComparison.Ordinal);
 }

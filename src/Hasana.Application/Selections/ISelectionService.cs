@@ -41,9 +41,9 @@ public interface ISelectionService
     Task<IReadOnlyList<TeamChoice>> GetAssigneesAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Assigns the tasks to a person, a team or nobody, each as when it is assigned alone and with no offer to undo it. A person must be given every task at once:
-    ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />, and one that a team takes from the
-    ///     caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />. With nobody, each task goes back to its own team.
+    ///     Assigns the tasks to a person, a team or, each in its own team, nobody, as when each is assigned alone and with no offer to undo it. A task the person could only be suggested for
+    ///     refuses with <see cref="Refusal.AssigneeOnlySuggested" />, one that a team takes from the caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />, and one given
+    ///     to a person out of an Intake with no Due date named, by an agent or when it has neither date, with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.
     /// </summary>
     Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken);
 
@@ -77,8 +77,8 @@ public interface ISelectionService
     /// <summary>Moves Intake items the caller triages to another team's Intake.</summary>
     Task ForwardAsync(SelectionTeamForm form, CancellationToken cancellationToken);
 
-    /// <summary>Assigns Intake items to the caller, whose teams allow claiming.</summary>
-    Task ClaimAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+    /// <summary>Assigns Intake items to the caller, whose teams allow claiming, all with the same Due date when one is named; an agent's call that names none refuses each with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.</summary>
+    Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken);
 
     /// <summary>Declines Intake items the caller triages, with no offer to undo it.</summary>
     Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken);

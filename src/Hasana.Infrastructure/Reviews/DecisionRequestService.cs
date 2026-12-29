@@ -99,7 +99,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId);
-            DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, words.Value);
+            DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, words.Value) { IsByAgent = session.IsAgent };
             if (request.Check(attempt) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 

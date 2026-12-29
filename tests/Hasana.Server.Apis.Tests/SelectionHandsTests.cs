@@ -135,7 +135,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
 
         (Refusal? dated, Refusal? accepted) = await _cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM tasks WHERE id = {walk} FOR NO KEY UPDATE",
             (() => Of(Lina).ChangeDatesAsync(new SelectionDatesForm { TaskIds = [walk, run], Due = new DateUpdate(today.AddDays(30)) }, Ct),
-                () => isClaimed ? Of(_cast.Omar).ClaimAsync([rig, run], Ct) : AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, run], PersonId = _cast.Omar.Id })));
+                () => isClaimed ? Of(_cast.Omar).ClaimAsync(new SelectionClaimForm { TaskIds = [rig, run] }, Ct) : AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, run], PersonId = _cast.Omar.Id })));
 
         Assert.Equal((null, null), (dated, accepted));
         Assert.Equal(0, _deadlocks.Count);
@@ -198,11 +198,11 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         SelectionStanding standing = await Of(_cast.Omar).GetStandingAsync([_sketch, _ink], Ct);
         Assert.Equal(blocking, standing.BlockingOf(SelectionAction.Claim));
         Assert.False(standing.IsAllowedBySome(SelectionAction.Claim));
-        Assert.Equal(blocking, (await RefusedAsync(() => Of(_cast.Omar).ClaimAsync([_sketch, _ink], Ct))).Tasks);
+        Assert.Equal(blocking, (await RefusedAsync(() => Of(_cast.Omar).ClaimAsync(new SelectionClaimForm { TaskIds = [_sketch, _ink] }, Ct))).Tasks);
 
         await _cast.Workspace.AllowClaimingAsync(_cast.EngineeringId);
         Assert.Empty((await Of(_cast.Omar).GetStandingAsync([_sketch, _ink], Ct)).BlockingOf(SelectionAction.Claim));
-        await Of(_cast.Omar).ClaimAsync([_sketch, _ink], Ct);
+        await Of(_cast.Omar).ClaimAsync(new SelectionClaimForm { TaskIds = [_sketch, _ink] }, Ct);
 
         Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(_sketch));
         Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(_ink));
@@ -260,7 +260,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         Assert.Empty((await Of(_cast.Omar).GetStandingAsync([_sketch, _ink], Ct)).BlockingOf(SelectionAction.Claim));
         await Lina.AcceptAsync(_ink, Lina.Id);
 
-        SelectionRefusedException refused = await RefusedAsync(() => Of(_cast.Omar).ClaimAsync([_sketch, _ink], Ct));
+        SelectionRefusedException refused = await RefusedAsync(() => Of(_cast.Omar).ClaimAsync(new SelectionClaimForm { TaskIds = [_sketch, _ink] }, Ct));
 
         Assert.Equal([new BlockingTask(_ink, "Ink", Refusal.NotInIntake)], refused.Tasks);
         Assert.Equal((null, "Engineering"), await HandsAsync(_sketch));
