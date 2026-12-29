@@ -597,7 +597,7 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long request = await RequestedOfEngineeringAsync();
         await Intake(_cast.Lina).AskRequesterAsync(new AskRequesterForm { TaskId = request, Question = "Which aspect ratio?" }, Ct);
-        await _cast.Lina.AssignAsync(request, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(request, _cast.Omar.Id);
         return request;
     }
 

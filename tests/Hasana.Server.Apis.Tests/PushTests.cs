@@ -136,7 +136,7 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
         await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
         await Mona.AssignTeamAsync(TaskId, studio);
         Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
-        await Huda.AssignAsync(TaskId, Huda.Id);
+        await Huda.AcceptAsync(TaskId, Huda.Id);
 
         await PassAsync(MINUTE);
 

@@ -1713,4 +1713,7 @@ public enum Refusal
 
     /// <summary>The person has no Person picture from the source they picked.</summary>
     UnknownPersonPicture,
+
+    /// <summary>A lead or Dispatcher assigns a task out of an Intake only with a Due date.</summary>
+    IntakeAssignmentNeedsDueDate,
 }

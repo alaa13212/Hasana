@@ -93,6 +93,7 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : AgentToolTe
         long[] asked = [await Cast.Lina.QuickAddAsync(launch, "Poster"), await Cast.Lina.QuickAddAsync(launch, "Banner")];
         foreach (long taskId in asked)
         {
+            await Cast.Lina.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = taskId, Date = THURSDAY.AddDays(7) }, Ct);
             await Cast.Lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, TeamId = Cast.ArtId }, Ct);
             await Sami.AssignAsync(taskId, Mona.Id);
         }

@@ -116,7 +116,7 @@ public sealed class IntakeNobodyLeadsTests(PostgresContainer postgres) : IAsyncL
         await _sender.AssignTeamAsync(_task, _art);
         Assert.Equal(1, await ToldAsync(_productLead));
 
-        await _productLead.AssignAsync(_task, _artist.Id);
+        await _productLead.AcceptAsync(_task, _artist.Id);
         await _artist.ReturnAsync(_task, "I am away next week");
 
         Assert.Equal((2, 0), (await ToldAsync(_productLead), await ToldAsync(_companyLead)));

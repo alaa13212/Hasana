@@ -61,7 +61,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([_task], await InIntakeAsync());
 
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
         await _cast.Mona.AssignTeamAsync(frame, _cast.EngineeringId);
         await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = frame, Status = WorkStatus.Done }, Ct);
 
@@ -81,7 +81,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False((await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).CanAssign);
         Assert.Empty(await _cast.Mona.Tasks.GetAssignableAsync(_task, Ct));
         Assert.Empty(await _cast.Mona.Tasks.GetDestinationsAsync(_task, Ct));
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
 
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(("Omar Salem", "Mona Al-Saud"), (detail.Assignee!.Name, detail.Requester!.Name));
@@ -219,7 +219,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
             () => _cast.Lina.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _cast.ProjectId }, Ct));
 
-        await _cast.Lina.AssignAsync(task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(task, _cast.Omar.Id);
 
         Assert.Equal("Omar Salem", (await _cast.Omar.Tasks.GetTaskAsync(task, Ct)).Assignee!.Name);
     }
@@ -230,7 +230,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member sara = await _cast.Workspace.AddPersonToAsync("Sara Nasser", (_cast.EngineeringId, TeamRole.Member));
         long sibling = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ink the hero");
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
 
         long subtask = await _cast.Omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Pick colours" }, Ct);
         await _cast.Omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = subtask, Status = WorkStatus.Done }, Ct);
@@ -285,7 +285,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member requester = await _cast.Workspace.AddPersonToAsync("Huda Karim", (_cast.ArtId, TeamRole.Member));
         await follower.Followers.FollowTaskAsync(_task, Ct);
         await requester.AssignTeamAsync(_task, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
 
         await _cast.Mona.Projects.SetVisibilityAsync(new() { ProjectId = _cast.ProjectId, Visibility = ItemVisibility.Private }, Ct);
         await _cast.Workspace.Admin.Teams.RemoveMemberAsync(_cast.ArtId, requester.Id, Ct);
@@ -323,7 +323,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
         await _cast.Mona.AssignTeamAsync(task, platform);
 
-        await _cast.Lina.AssignAsync(task, sara.Id);
+        await _cast.Lina.AcceptAsync(task, sara.Id);
 
         Assert.Equal("Sara Nasser", (await _cast.Lina.Tasks.GetTaskAsync(task, Ct)).Assignee!.Name);
     }
@@ -332,7 +332,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task An_assignee_returns_their_task_to_the_Intake_with_a_note()
     {
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
         Assert.True((await _cast.Omar.Tasks.GetTaskAsync(_task, Ct)).CanReturn);
         Assert.False((await _cast.Lina.Tasks.GetTaskAsync(_task, Ct)).CanReturn);
 
@@ -361,7 +361,7 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
         await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => _cast.Omar.ReturnAsync(_task, "No"));
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => _cast.Lina.ReturnAsync(_task, "No"));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingNote, () => _cast.Omar.ReturnAsync(_task, "   "));

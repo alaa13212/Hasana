@@ -15,7 +15,7 @@ public sealed class RuleFollowerTests(PostgresContainer postgres) : RuleActionTe
     {
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
         await Cast.Mona.AssignTeamAsync(task, Cast.ArtId);
-        await Cast.Sami.AssignAsync(task, Cast.Dina.Id);
+        await Cast.Sami.AcceptAsync(task, Cast.Dina.Id);
         int before = (await Rules.InboxAsync(Cast.Dina, task)).Count;
         await Rules.MakeAsync(("Follow", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.Follow(RuleRoles.Assignee | RuleRoles.Requester, Cast.Omar, Cast.Lina));
 

@@ -10,6 +10,9 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
     /// <summary>Whether it is an Outside request.</summary>
     public bool IsOutside { get; init; }
 
+    /// <summary>Whether assigning it must name a Due date, since it has neither that nor a Requested date.</summary>
+    public bool IsDueDateNeeded { get; init; }
+
     /// <summary>The row of <paramref name="task" />, which needs its requester and suggested assignee loaded.</summary>
     public static IntakeRow From(TaskItem task, bool isPastTriageTarget) =>
         new(task.Id, task.Name, task.Status,
@@ -19,6 +22,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
             isPastTriageTarget, task.PendingTypeName, task.IntakeEnteredAt)
         {
             IsOutside = task.IsOutside,
+            IsDueDateNeeded = new AcceptDates(task.RequestedDate, task.DueDate, IsRepeatCopy: false).IsDueDateNeeded,
         };
 
     /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
@@ -27,6 +31,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
         Name = before.Name == after.Name ? Name : after.Name,
         Status = before.Status == after.Status ? Status : after.Status,
         RequestedDate = before.RequestedDate == after.RequestedDate ? RequestedDate : after.RequestedDate,
+        IsDueDateNeeded = new AcceptDates(after.RequestedDate, after.DueDate, after.IsRepeatCopyInIntake).IsDueDateNeeded,
     };
 
     /// <summary>The row with the name and status of <paramref name="row" />, the same task as another list shows it.</summary>

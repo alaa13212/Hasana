@@ -36,7 +36,7 @@ public interface IAgentWriteTools
                  "A new description replaces whatever it says now, so read it with get_task first; what it replaces stays in the task's Activity history. " +
                  AgentToolText.ONE_OR_SEVERAL_TASKS +
                  "Several tasks take only assigneeId, sectionId with projectId, addTags, removeTags and fields; anything else is refused as AgentChangeForOneTaskOnly. For several tasks addTags, removeTags and fields each take at most 10 entries in one call. They take tags one of their projects lists already, a field of a project they all are in, and a section of projectId, which may be left out when they share one project; My Tasks sections are not for agents. " +
-                 "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
+                 "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. A task waiting in an Intake with neither a Due date nor a Requested date takes an assignee only once change_dates gave it a Due date (IntakeAssignmentNeedsDueDate). sectionId 0 means no section.")]
     Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken);
 
     [AgentTool("update_project", "Update a project")]

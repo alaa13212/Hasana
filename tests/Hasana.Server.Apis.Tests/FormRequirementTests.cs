@@ -180,7 +180,7 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
     public async Task The_next_copy_of_a_Repeat_goes_through()
     {
         await _huda.AssignTeamAsync(_task, _cast.ArtId);
-        await _cast.Sami.AssignAsync(_task, _cast.Mona.Id);
+        await _cast.Sami.AcceptAsync(_task, _cast.Mona.Id);
         await _cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, new DateOnly(2026, 12, 15)), Ct);
         await _cast.Sami.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _task, Kind = RepeatKind.WorkingDays }, Ct);
         await RequireAsync(true);

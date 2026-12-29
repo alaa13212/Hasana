@@ -31,7 +31,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
         _huda = await _cast.Workspace.AddPersonToAsync("Huda Karim", (_cast.EngineeringId, TeamRole.Member));
         _task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
     }
 
     public async ValueTask DisposeAsync() => await _cast.DisposeAsync();
@@ -61,6 +61,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_start_date_needs_a_due_date_and_cannot_fall_after_it()
     {
+        await _cast.Omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, null), Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.StartDateNeedsDueDate, () => _cast.Omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_task, START), Ct));
         Assert.False((await _cast.Omar.Tasks.GetTaskAsync(_task, Ct)).CanEditStartDate);
 
@@ -153,7 +154,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, name);
         await _cast.Mona.AssignTeamAsync(task, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(task, _cast.Omar.Id);
         await _cast.Omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, span.Due), Ct);
         await _cast.Omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(task, span.Start), Ct);
         return task;

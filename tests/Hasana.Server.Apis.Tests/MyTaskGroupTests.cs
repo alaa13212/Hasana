@@ -188,7 +188,7 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
-        await _lead.AssignAsync(task, _mona.Id);
+        await _lead.AcceptAsync(task, _mona.Id);
         await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = open }, Ct);
         await _workspace.Server.Api<IDependencyService>(lina.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = secret }, Ct);
         await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { Name = "Art", ReviewerIds = [_lead.Id] }, new DeliverableForm { Name = "Terms", TeamId = legal }] }, Ct);
@@ -292,7 +292,7 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
 
         AssignmentChangeResult routed = await _lead.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = sketch, TeamId = copy, IsNoticeHeld = true }, Ct);
         await _lead.Undo.UndoAsync(routed.UndoToken!.Value, Ct);
-        await _lead.AssignAsync(sketch, _mona.Id);
+        await _lead.AcceptAsync(sketch, _mona.Id);
 
         await AssertYourMoveAsync(_mona, (null, [sketch]), ("Later", []));
     }

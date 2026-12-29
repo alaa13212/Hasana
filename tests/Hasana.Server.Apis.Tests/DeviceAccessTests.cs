@@ -270,7 +270,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     private async Task AssignToOmarAsync(long taskId)
     {
         await _cast.Mona.AssignTeamAsync(taskId, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(taskId, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(taskId, _cast.Omar.Id);
     }
 
     private Task HideAsync(long projectId) => _cast.Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = projectId, Visibility = ItemVisibility.Private }, Ct);

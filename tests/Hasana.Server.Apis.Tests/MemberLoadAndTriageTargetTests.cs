@@ -97,7 +97,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         Assert.False(await IsFlaggedAsync(workspace.Server.Api<IIntakeService>(sara.Browser), new IntakeTargetCheck(design, task)));
 
         await workspace.Server.Api<IIntakeService>(sara.Browser).ForwardAsync(new SendToTeamForm { TaskId = task, TeamId = engineering }, Ct);
-        await lina.AssignAsync(task, omar.Id);
+        await lina.AcceptAsync(task, omar.Id);
         Assert.Empty(Assert.Single(await workspace.Server.Api<IIntakeService>(lina.Browser).GetIntakeAsync(new IntakeQuery { TeamId = engineering }, Ct)).Tasks);
     }
 

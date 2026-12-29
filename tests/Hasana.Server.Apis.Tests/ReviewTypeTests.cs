@@ -387,7 +387,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         await head.Teams.SaveReviewTypeAsync(form, Ct);
         await _cast.Lina.AssignAsync(_cast.TaskId, _cast.Mona.Id);
         await _cast.Mona.HandOffAsync(_cast.TaskId, design);
-        await nadia.AssignAsync(_cast.TaskId, yara.Id);
+        await nadia.AcceptAsync(_cast.TaskId, yara.Id);
         await yara.HandOffAsync(_cast.TaskId, sound);
         await sara.AssignAsync(_cast.TaskId, sara.Id);
         await AskAsync(sara, yara.Id);
@@ -441,7 +441,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         await AskPlainAsync(_cast.Mona, _cast.Huda.Id);
         await VerdictAsync(_cast.Huda, Verdict.Approve);
         await _cast.Mona.HandOffAsync(_cast.TaskId, _cast.EngineeringId);
-        await _cast.Rami.AssignAsync(_cast.TaskId, _cast.Omar.Id);
+        await _cast.Rami.AcceptAsync(_cast.TaskId, _cast.Omar.Id);
         DeliverableView asked = Assert.Single((await DetailAsync()).Review!.Deliverables);
 
         await _cast.Omar.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _cast.TaskId, DeliverableId = asked.Id }, Ct);
@@ -456,7 +456,7 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         form.Kind = ReviewKind.DecisionRequest;
         await DefineAsync(form);
         await _cast.Lina.AssignTeamAsync(_cast.TaskId, _cast.EngineeringId);
-        await _cast.Rami.AssignAsync(_cast.TaskId, _cast.Omar.Id);
+        await _cast.Rami.AcceptAsync(_cast.TaskId, _cast.Omar.Id);
         await _cast.Omar.HandOffAsync(_cast.TaskId, _cast.ArtId);
         await _cast.Lina.AssignAsync(_cast.TaskId, _cast.Mona.Id);
         await _cast.Mona.HandOffAsync(_cast.TaskId, _cast.EngineeringId);
@@ -550,14 +550,14 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task AskForOmarAsync()
     {
         await _cast.Mona.AssignTeamAsync(_cast.TaskId, _cast.EngineeringId);
-        await _cast.Rami.AssignAsync(_cast.TaskId, _cast.Omar.Id);
+        await _cast.Rami.AcceptAsync(_cast.TaskId, _cast.Omar.Id);
     }
 
     private async Task HandToOmarAsync()
     {
         await _cast.Lina.AssignAsync(_cast.TaskId, _cast.Mona.Id);
         await _cast.Mona.HandOffAsync(_cast.TaskId, _cast.EngineeringId);
-        await _cast.Rami.AssignAsync(_cast.TaskId, _cast.Omar.Id);
+        await _cast.Rami.AcceptAsync(_cast.TaskId, _cast.Omar.Id);
     }
 
     private async Task<OfferedReviewType> OfferedAsync(TestWorkspace.Member asker) =>

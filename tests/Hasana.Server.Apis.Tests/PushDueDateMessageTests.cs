@@ -16,6 +16,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
     private static readonly DateOnly MONDAY = new(2026, 12, 14);
+    private static readonly DateOnly REQUESTED = new(2027, 3, 1);
 
     [Theory]
     [InlineData("en", "Mona Al-Saud changed the Due date on 3 tasks")]
@@ -168,7 +169,7 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
         Assert.Equal("Mona Al-Saud changed the Due date on 2 tasks", Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "title")));
     }
 
-    /// <summary>Has Huda ask Art for <paramref name="count" /> tasks, which its lead assigns to Mona.</summary>
+    /// <summary>Has Huda ask Art for <paramref name="count" /> tasks by a day after every other in these tests, which its lead assigns to Mona.</summary>
     private async Task<List<long>> RequestAsync(int count)
     {
         TestWorkspace.Member lead = await Workspace.AddPersonToAsync("Lina Farouk", (ArtId, TeamRole.Lead));
@@ -176,6 +177,7 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
         for (int task = 0; task < count; task++)
         {
             tasks.Add(await Huda.QuickAddAsync(ProjectId, $"Poster {task}"));
+            await Huda.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = tasks[^1], Date = REQUESTED }, Ct);
             await Huda.AssignTeamAsync(tasks[^1], ArtId);
             await lead.AssignAsync(tasks[^1], Mona.Id);
         }

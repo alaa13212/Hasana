@@ -61,6 +61,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Anyone_who_may_change_the_task_sets_changes_and_stops_a_Repeat_and_the_history_says_so()
     {
+        await ClearDueAsync(_task);
         TestWorkspace.Member nora = await _workspace.AddPersonAsync("Nora Aziz");
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RepeatAsync(nora, (_task, RepeatKind.WorkingDays)));
         Assert.False((await _omar.Tasks.GetTaskAsync(_task, Ct)).CanEditRepeat);
@@ -84,6 +85,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_Repeat_is_refused_without_a_Due_date_on_a_closed_task_and_with_a_bad_pattern()
     {
+        await ClearDueAsync(_task);
         await TestWorkspace.AssertRefusedAsync(Refusal.RepeatNeedsDueDate, () => RepeatAsync(_omar, (_task, RepeatKind.WorkingDays)));
         await DueAsync(_task, DUE);
         await TestWorkspace.AssertRefusedAsync(Refusal.RepeatNeedsWeekdays, () => RepeatAsync(_omar, (_task, RepeatKind.Weekly)));
@@ -464,11 +466,13 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task DueAsync(long task, DateOnly due) => _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, due), Ct);
 
+    private Task ClearDueAsync(long task) => _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, null), Ct);
+
     private async Task<long> AssignedAsync(string name, long? sectionId = null)
     {
         long task = await _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = sectionId, Name = name });
         await _mona.AssignTeamAsync(task, _engineering);
-        await _lina.AssignAsync(task, _omar.Id);
+        await _lina.AcceptAsync(task, _omar.Id);
         return task;
     }
 

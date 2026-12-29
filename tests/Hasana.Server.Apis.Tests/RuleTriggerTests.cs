@@ -54,7 +54,7 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
         await intake.ForwardAsync(new SendToTeamForm { TaskId = SketchId, TeamId = Cast.StudioId }, Ct);
         Assert.Equal(["Any Intake", "Studio Intake"], await Rules.TakeWaitingAsync());
 
-        await Cast.Lina.AssignAsync(SketchId, Cast.Lina.Id);
+        await Cast.Lina.AcceptAsync(SketchId, Cast.Lina.Id);
         Assert.Empty(await Rules.TakeWaitingAsync());
     }
 

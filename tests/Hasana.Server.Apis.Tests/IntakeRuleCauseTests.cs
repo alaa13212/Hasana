@@ -72,7 +72,7 @@ public sealed class IntakeRuleCauseTests(PostgresContainer postgres) : RuleActio
 
         long task = await BreakOffAsync(task => isDeclined
             ? Cast.Workspace.Server.Api<IIntakeService>(Cast.Dina.Browser).DeclineAsync(new DeclineForm { TaskId = task, Reason = "No" }, Ct)
-            : Cast.Dina.AssignAsync(task, Cast.Mona.Id));
+            : Cast.Dina.AcceptAsync(task, Cast.Mona.Id));
 
         Assert.Equal([null, Refusal.NotInIntake, Refusal.NotInIntake], await Rules.SkippedAsync(rule));
         TaskDetail left = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);

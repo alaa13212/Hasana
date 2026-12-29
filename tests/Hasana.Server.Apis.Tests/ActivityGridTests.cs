@@ -146,7 +146,7 @@ public sealed class ActivityGridTests(PostgresContainer postgres) : ArtTeamWorkT
         long site = await rami.CreateProjectAsync("Site", engineering);
         long lent = await rami.QuickAddAsync(site, "Draw the banner");
         await rami.AssignTeamAsync(lent, Cast.ArtId);
-        await Cast.Sami.AssignAsync(lent, Cast.Mona.Id);
+        await Cast.Sami.AcceptAsync(lent, Cast.Mona.Id);
         await SetAsync(lent, WorkStatus.Done);
         long own = await OwnAsync("Sketch the hero");
         await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = own, ProjectId = await Cast.Mona.CreateBacklogAsync("Ideas", Cast.ArtId) }, Ct);

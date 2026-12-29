@@ -145,7 +145,7 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (writing, TeamRole.Lead));
         long task = await _mona.QuickAddAsync(secret, "Plan the reorg");
         await _mona.AssignTeamAsync(task, writing);
-        await huda.AssignAsync(task, omar.Id);
+        await huda.AcceptAsync(task, omar.Id);
 
         long section = await omar.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Draft" }, Ct);
         await omar.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, SectionId = section, Name = "Outline" }, Ct);

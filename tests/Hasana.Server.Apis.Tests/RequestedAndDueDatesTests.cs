@@ -1,7 +1,9 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -100,6 +102,73 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal(0, differingDetail.PushCount);
         Assert.Contains(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct),
             item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == differing);
+    }
+
+    [Fact]
+    public async Task A_task_with_neither_date_is_assigned_out_of_an_Intake_only_with_a_Due_date()
+    {
+        TestWorkspace.Member dana = await _workspace.AddPersonToAsync("Dana Omar", (_platform, TeamRole.Dispatcher));
+        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
+        await _mona.AssignTeamAsync(task, _platform);
+
+        foreach (TestWorkspace.Member triager in new[] { _lina, dana })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.IntakeAssignmentNeedsDueDate, () => triager.AssignAsync(task, _omar.Id));
+            await TestWorkspace.AssertRefusedAsync(Refusal.IntakeAssignmentNeedsDueDate, () => triager.AssignAsync(task, triager.Id));
+        }
+
+        Assert.Null((await _mona.Tasks.GetTaskAsync(task, Ct)).Assignee);
+        await dana.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = _omar.Id, DueDate = LATER }, Ct);
+
+        TaskDetail accepted = await _mona.Tasks.GetTaskAsync(task, Ct);
+        Assert.Equal((_omar.Id, LATER, LATER), (accepted.Assignee?.Id, accepted.DueDate, accepted.OriginalDueDate));
+    }
+
+    [Fact]
+    public async Task Tasks_selected_in_an_Intake_are_assigned_together_only_once_each_has_a_date()
+    {
+        ISelectionService selections = _workspace.Server.Api<ISelectionService>(_lina.Browser);
+        long dated = await _mona.QuickAddAsync(_project, "Dated");
+        long undated = await _mona.QuickAddAsync(_project, "Undated");
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = dated, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(dated, _platform);
+        await _mona.AssignTeamAsync(undated, _platform);
+
+        SelectionRefusedException refused = await Assert.ThrowsAsync<SelectionRefusedException>(AssignBothAsync);
+        Assert.Equal([new BlockingTask(undated, "Undated", Refusal.IntakeAssignmentNeedsDueDate)], refused.Tasks);
+        Assert.Null((await _mona.Tasks.GetTaskAsync(dated, Ct)).Assignee);
+
+        await _lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(undated, LATER), Ct);
+        await AssignBothAsync();
+
+        Assert.Equal((_omar.Id, REQUESTED), await HandsAsync(dated));
+        Assert.Equal((_omar.Id, LATER), await HandsAsync(undated));
+
+        Task AssignBothAsync() => selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [dated, undated], PersonId = _omar.Id }, Ct);
+
+        async Task<(long?, DateOnly?)> HandsAsync(long task)
+        {
+            TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
+            return (detail.Assignee?.Id, detail.DueDate);
+        }
+    }
+
+    [Fact]
+    public async Task The_Intake_tells_which_requests_need_a_Due_date_to_be_assigned_and_claiming_asks_for_none()
+    {
+        long wanted = await _mona.QuickAddAsync(_project, "Wanted by a day");
+        long undated = await _mona.QuickAddAsync(_project, "Undated");
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = wanted, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(wanted, _platform);
+        await _mona.AssignTeamAsync(undated, _platform);
+
+        IntakeGroup group = Assert.Single(await _workspace.Server.Api<IIntakeService>(_lina.Browser).GetIntakeAsync(new IntakeQuery { TeamId = _platform }, Ct));
+        Assert.Equal([(wanted, false), (undated, true)], group.Tasks.Select(row => (row.Id, row.IsDueDateNeeded)));
+
+        await _workspace.AllowClaimingAsync(_platform);
+        await _workspace.Server.Api<IIntakeService>(_omar.Browser).ClaimAsync(undated, Ct);
+        TaskDetail claimed = await _mona.Tasks.GetTaskAsync(undated, Ct);
+        Assert.Equal((_omar.Id, null), (claimed.Assignee?.Id, claimed.DueDate));
     }
 
     [Fact]

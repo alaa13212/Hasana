@@ -45,8 +45,9 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         await SendAsync(_sketch, _ink);
         long frame = await Mona.QuickAddAsync(_cast.ProjectId, "Frame");
         await SendAsync(frame);
-        await Lina.AssignAsync(frame, _cast.Omar.Id);
+        await Lina.AcceptAsync(frame, _cast.Omar.Id);
         int framed = await CountEntriesAsync(frame);
+        await DateAsync(_sketch, _ink);
 
         await AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [_sketch, frame, _ink], PersonId = _cast.Omar.Id });
 
@@ -61,6 +62,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     public async Task One_task_the_person_would_only_be_suggested_for_keeps_all_as_they_are()
     {
         await SendAsync(_sketch);
+        await DateAsync(_sketch);
 
         SelectionRefusedException suggested = await RefusedAsync(() => AssignAsync(Mona, new SelectionAssignmentForm { TaskIds = [_ink], PersonId = _cast.Omar.Id }));
         Assert.Equal([new BlockingTask(_ink, "Ink", Refusal.AssigneeOnlySuggested)], suggested.Tasks);
@@ -77,6 +79,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     public async Task Only_people_every_task_can_be_given_to_are_offered_beside_each_team()
     {
         await SendAsync(_sketch);
+        await DateAsync(_sketch);
 
         Assert.Equal([("Art", "Mona Al-Saud"), ("Engineering", "")], await OfferedAsync(Mona, _ink));
         Assert.Equal([("Art", ""), ("Engineering", "Lina Haddad, Omar Salem")], await OfferedAsync(Lina, _sketch));
@@ -144,11 +147,13 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     [Fact]
     public async Task Accepting_a_task_that_moves_later_never_counts_the_dependents_of_one_that_stays()
     {
+        await SendAsync(_sketch);
+        await DateAsync(_sketch);
         await _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy }, Ct);
         await _cast.Workspace.AddLongChainAsync(_ink, (Mona, _cast.ProjectId));
         long rig = await Mona.QuickAddAsync(_cast.ProjectId, "Rig");
         await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = rig, Date = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date).AddDays(7) }, Ct);
-        await SendAsync(rig, _sketch);
+        await SendAsync(rig);
 
         await AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, _sketch], PersonId = _cast.Omar.Id });
 
@@ -227,7 +232,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     public async Task Only_the_assignee_of_every_task_returns_them_with_one_note_or_hands_them_off()
     {
         await SendAsync(_sketch, _ink);
-        await Lina.AssignAsync(_sketch, _cast.Omar.Id);
+        await Lina.AcceptAsync(_sketch, _cast.Omar.Id);
         SelectionReturnForm returned = new() { TaskIds = [_sketch, _ink], Note = "We lack the brief" };
         BlockingTask[] blocking = [new(_ink, "Ink", Refusal.NotTheAssignee)];
         Assert.Equal(blocking, (await RefusedAsync(() => Of(_cast.Omar).ReturnToIntakeAsync(returned, Ct))).Tasks);
@@ -235,7 +240,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal(blocking, standing.BlockingOf(SelectionAction.ReturnToIntake));
         Assert.Equal(blocking, standing.BlockingOf(SelectionAction.HandOff));
 
-        await Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await Lina.AcceptAsync(_ink, _cast.Omar.Id);
         await Of(_cast.Omar).ReturnToIntakeAsync(returned, Ct);
         Assert.Equal((null, "Engineering"), await HandsAsync(_sketch));
         Assert.Equal((null, "Engineering"), await HandsAsync(_ink));
@@ -253,7 +258,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         await SendAsync(_sketch, _ink);
         await _cast.Workspace.AllowClaimingAsync(_cast.EngineeringId);
         Assert.Empty((await Of(_cast.Omar).GetStandingAsync([_sketch, _ink], Ct)).BlockingOf(SelectionAction.Claim));
-        await Lina.AssignAsync(_ink, Lina.Id);
+        await Lina.AcceptAsync(_ink, Lina.Id);
 
         SelectionRefusedException refused = await RefusedAsync(() => Of(_cast.Omar).ClaimAsync([_sketch, _ink], Ct));
 
@@ -278,6 +283,13 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     {
         foreach (long taskId in taskIds)
             await Mona.AssignTeamAsync(taskId, _cast.EngineeringId);
+    }
+
+    /// <summary>Has Lina commit to a Due date for each of the tasks.</summary>
+    private async Task DateAsync(params long[] taskIds)
+    {
+        foreach (long taskId in taskIds)
+            await Lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(taskId, DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date).AddDays(7)), Ct);
     }
 
     private async Task<(long? PersonId, string? Team)> HandsAsync(long taskId)

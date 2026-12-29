@@ -615,7 +615,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task AssignToOmarAsync(long taskId)
     {
         await _mona.AssignTeamAsync(taskId, _engineering);
-        await _engLead.AssignAsync(taskId, _omar.Id);
+        await _engLead.AcceptAsync(taskId, _omar.Id);
     }
 
     private Task<SearchResults> SearchAsync(TestWorkspace.Member member, string text) => SearchAsync(member, new SearchForm { Text = text });

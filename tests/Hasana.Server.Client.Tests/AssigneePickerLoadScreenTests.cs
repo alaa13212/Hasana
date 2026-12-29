@@ -77,7 +77,7 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
         PersonSummary huda = new(7, "Huda Karim", "huda@alnoor.example");
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Triage = new TriageRights(CanTriage: true, CanClaim: false) });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { RequestedDate = new DateOnly(2026, 12, 20), Triage = new TriageRights(CanTriage: true, CanClaim: false) });
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [huda, mona]);
         TaskCompletionSource<AssigneeLoads> pending = Server.Hold<ITaskService, AssigneeLoads>(service => service.GetAssigneeLoadsAsync(0, default));
 

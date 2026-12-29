@@ -118,7 +118,7 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
             }
         });
         await SendAsync(form, filling => (filling.Answers[1].Line, filling.Answers[2].Line) = ("Print", "A3"));
-        await _cast.Dina.AssignAsync(_task, _cast.Mona.Id);
+        await _cast.Dina.AcceptAsync(_task, _cast.Mona.Id);
 
         await Of(_cast.Mona).SendAsync(await AnswerAsync((form, _cast.Mona, _task), filling => filling.Answers[1].Line = "Web"), Ct);
 

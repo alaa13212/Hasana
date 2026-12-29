@@ -930,7 +930,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = design, PersonId = _lead.Id, Role = TeamRole.Lead }, Ct);
         await _workspace.TurnOnPullRequestKindAsync(design);
         await _mona.HandOffAsync(_task, design);
-        await _lead.AssignAsync(_task, _lead.Id);
+        await _lead.AcceptAsync(_task, _lead.Id);
     }
 
     /// <summary>Has <paramref name="author" /> ask for review of a pull request, and of another deliverable that Sara approves first when asked too, that GitHub then approves.</summary>

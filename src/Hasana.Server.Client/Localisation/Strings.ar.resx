@@ -15084,4 +15084,7 @@
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>لم تعد هذه الصورة موجودة. اختر صورة أخرى.</value>
   </data>
+  <data name="RefusalIntakeAssignmentNeedsDueDate" xml:space="preserve">
+    <value>حدّد تاريخ استحقاق لإسناد هذه المهمة من الوارد.</value>
+  </data>
 </root>

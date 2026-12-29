@@ -18,7 +18,7 @@ public sealed class IntakeRuleStartTests(PostgresContainer postgres) : RuleTests
         long task = await Rules.LandAsync("Sketch");
         Assert.Equal(["Any", "Assigned"], await Rules.TakeWaitingAsync());
 
-        await Cast.Dina.AssignAsync(task, Cast.Mona.Id);
+        await Cast.Dina.AcceptAsync(task, Cast.Mona.Id);
         Assert.Empty(await Rules.TakeWaitingAsync());
 
         await Cast.Mona.ReturnAsync(task, "Too busy");

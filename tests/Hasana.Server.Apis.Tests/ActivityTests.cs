@@ -250,7 +250,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
         await _mona.AssignTeamAsync(parent, engineering);
-        await omar.AssignAsync(parent, omar.Id);
+        await omar.AcceptAsync(parent, omar.Id);
 
         IReadOnlyList<ActivityKind> seen = (await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(parent, Ct))
             .Select(entry => entry.Kind).ToList();

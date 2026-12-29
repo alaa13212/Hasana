@@ -66,7 +66,7 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
         long design = await Cast.Workspace.CreateTeamAsync("Design");
         TestWorkspace.Member huda = await Cast.Workspace.AddPersonToAsync("Huda Karim", (Cast.StudioId, TeamRole.Member));
         long task = await ReceiveAsync();
-        await Cast.Dina.AssignAsync(task, Cast.Mona.Id);
+        await Cast.Dina.AcceptAsync(task, Cast.Mona.Id);
         Assert.Null((await ReadAsync(task)).Requester);
 
         await Cast.Mona.HandOffAsync(task, Cast.StudioId);
@@ -83,7 +83,7 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
         TestWorkspace.Member huda = await Cast.Workspace.AddPersonToAsync("Huda Karim", (Cast.StudioId, TeamRole.Member));
         long task = await ReceiveAsync();
 
-        AssignmentChangeResult assigned = await Cast.Lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = huda.Id, TeamId = Cast.StudioId }, Ct);
+        AssignmentChangeResult assigned = await Cast.Lina.AcceptAsync(new AssignTaskForm { TaskId = task, PersonId = huda.Id, TeamId = Cast.StudioId });
         TaskDetail given = await ReadAsync(task);
         Assert.Equal(("Huda Karim", "Lina Farouk"), (given.Assignee?.Name, given.Requester?.Name));
 
@@ -99,7 +99,7 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
         await Cast.Mona.AssignTeamAsync(unassigned, Cast.ArtId);
 
         long returned = await ReceiveAsync();
-        await Cast.Dina.AssignAsync(returned, Cast.Mona.Id);
+        await Cast.Dina.AcceptAsync(returned, Cast.Mona.Id);
         await Cast.Mona.ReturnAsync(returned, "Too busy");
         await Cast.Dina.AssignAsync(returned, Cast.Mona.Id);
         await Cast.Dina.AssignTeamAsync(returned, Cast.ArtId);
@@ -130,7 +130,7 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
     public async Task Only_those_who_lead_or_dispatch_its_team_those_above_and_admins_delete_it_until_it_has_a_Requester()
     {
         long task = await ReceiveAsync();
-        await Cast.Dina.AssignAsync(task, Cast.Mona.Id);
+        await Cast.Dina.AcceptAsync(task, Cast.Mona.Id);
         foreach (TestWorkspace.Member member in new[] { Cast.Mona, Cast.Omar })
         {
             Assert.False((await member.Tasks.GetTaskAsync(task, Ct)).CanDelete);
@@ -162,7 +162,7 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
             assignee = Cast.Lina;
         }
 
-        await Cast.Lina.AssignAsync(task, assignee.Id);
+        await Cast.Lina.AcceptAsync(task, assignee.Id);
         await Cast.Lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, TODAY.AddDays(1)), Ct);
         await Cast.Lina.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = task, Kind = RepeatKind.WorkingDays }, Ct);
         await assignee.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);

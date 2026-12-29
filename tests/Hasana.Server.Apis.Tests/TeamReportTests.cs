@@ -41,7 +41,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         await Cast.Mona.Reviews.CancelRequestAsync(task, Ct);
         await Cast.Mona.HandOffAsync(task, EngineeringId);
         GoTo(14);
-        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.AcceptAsync(task, Omar.Id);
         GoTo(15);
         await CompleteAsync(Omar, task);
 
@@ -67,7 +67,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         GoTo(10);
         await Cast.Sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await Cast.Sara.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.RequestChanges, Comment = "Bolder" }, Ct);
         GoTo(13);
-        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.AcceptAsync(task, Omar.Id);
         await Omar.HandOffAsync(task, Cast.ArtId);
 
         Assert.Equal((0, 1), await AskedAsync());
@@ -79,7 +79,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
         GoTo(9);
         await Cast.Mona.HandOffAsync(task, EngineeringId);
-        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.AcceptAsync(task, Omar.Id);
         await Omar.RequestApprovalAsync(task, Cast.Mona);
         GoTo(10);
         await Cast.Mona.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await Cast.Mona.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);
@@ -96,7 +96,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         GoTo(9);
         await Cast.Workspace.Server.Api<IIntakeService>(Cast.Lina.Browser).ForwardAsync(new SendToTeamForm { TaskId = task, TeamId = EngineeringId }, Ct);
         GoTo(13);
-        await Omar.AssignAsync(task, Omar.Id);
+        await Omar.AcceptAsync(task, Omar.Id);
         GoTo(14);
         await CompleteAsync(Omar, task);
 
@@ -129,7 +129,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
         GoTo(9);
         await Cast.Mona.HandOffAsync(task, props);
-        await dina.AssignAsync(task, dina.Id);
+        await dina.AcceptAsync(task, dina.Id);
         GoTo(14);
         await CompleteAsync(dina, task);
 
@@ -146,7 +146,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await Omar.CreateProjectAsync("Secret", (EngineeringId, ItemVisibility.Private));
         long task = await Omar.QuickAddOwnAsync(secret, "Hush");
         await Omar.HandOffAsync(task, Cast.ArtId);
-        await Cast.Lina.AssignAsync(task, Cast.Lina.Id);
+        await Cast.Lina.AcceptAsync(task, Cast.Lina.Id);
         await Cast.Lina.RequestApprovalAsync(task, Omar);
         GoTo(9);
         await Omar.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = await Omar.FirstDeliverableIdAsync(task), Round = 1, Verdict = Verdict.Approve }, Ct);

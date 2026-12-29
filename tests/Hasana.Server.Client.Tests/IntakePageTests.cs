@@ -1,3 +1,4 @@
+using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
@@ -141,6 +142,47 @@ public sealed class IntakePageTests : LocalisedContextBase
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal((21L, (long?)7, (long?)1), (sent.TaskId, sent.PersonId, sent.TeamId));
         Assert.Equal("intake-tasks-1", _elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", "Assignee: Huda Karim", "Set a Due date to assign this task from the Intake.")]
+    [InlineData("ar", "المُسنَد إليه: Huda Karim", "حدّد تاريخ استحقاق لإسناد هذه المهمة من الوارد.")]
+    public void A_request_with_neither_date_asks_for_the_Due_date_before_it_is_assigned(string code, string assignee, string refused)
+    {
+        UseLanguage(code);
+        IntakeGroup group = TwoRequests();
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
+            [group with { Tasks = [group.Tasks[0] with { IsDueDateNeeded = true }, group.Tasks[1]] }]);
+        IRenderedComponent<IntakePage> page = Show();
+
+        page.Pick("intake-assign-21", 0);
+
+        Assert.Equal(assignee, page.Find("#intake-assignee").TextContent.Trim());
+        page.Find("#intake-accept-form").Submit();
+        Assert.Contains(refused, page.Find("#intake-accept").TextContent);
+        Assert.Empty(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        AssertFitsAPhone(page);
+
+        page.Find("#intake-due-date").Click();
+        IElement day = page.Find("#intake-due-date-menu [data-date]");
+        DateOnly picked = DateOnly.Parse(day.GetAttribute("data-date")!, CultureInfo.InvariantCulture);
+        day.Click();
+        page.Find("#intake-accept-form").Submit();
+
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal((21L, (long?)7, (long?)1, (DateOnly?)picked), (sent.TaskId, sent.PersonId, sent.TeamId, sent.DueDate));
+    }
+
+    [Fact]
+    public void Accepting_in_the_pane_without_a_Due_date_is_refused_before_it_is_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: false));
+
+        pane.Find("#accept-task-form").Submit();
+
+        Assert.Contains("Set a Due date to assign this task from the Intake.", pane.Find("#accept-task").TextContent);
+        Assert.Empty(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
     }
 
     [Fact]

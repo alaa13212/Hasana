@@ -174,7 +174,7 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         await _lina.AssignTeamAsync(waiting, _art);
         await _lina.AssignTeamAsync(waitingBelow, _sub);
         await _lina.AssignTeamAsync(taken, _art);
-        await _lina.AssignAsync(taken, _mona.Id);
+        await _lina.AcceptAsync(taken, _mona.Id);
         await _lina.AssignTeamAsync(elsewhere, _engineering);
 
         SearchResults results = await SearchAsync(_mona, new SearchForm { Scope = new SearchScope(SearchScopeKind.Intake, _art) });

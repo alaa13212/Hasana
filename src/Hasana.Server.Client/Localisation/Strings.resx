@@ -15084,4 +15084,7 @@
   <data name="RefusalUnknownPersonPicture" xml:space="preserve">
     <value>This picture is no longer here. Choose another one.</value>
   </data>
+  <data name="RefusalIntakeAssignmentNeedsDueDate" xml:space="preserve">
+    <value>Set a Due date to assign this task from the Intake.</value>
+  </data>
 </root>

@@ -327,7 +327,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     }
 
     private static TaskDetail DesignTask(PersonSummary? assignee) =>
-        DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = true, Assignee = assignee, AssigneeTeam = new AssigneeTeam(4, "Design"), Triage = new TriageRights(CanTriage: true, CanClaim: false) };
+        DefaultServerAnswers.SETUP_TASK_DETAIL with { CanAssign = true, Assignee = assignee, AssigneeTeam = new AssigneeTeam(4, "Design"), RequestedDate = new DateOnly(2026, 12, 20), Triage = new TriageRights(CanTriage: true, CanClaim: false) };
 
     /// <summary>The words of the picker's open list in order, headings in brackets, without open task counts.</summary>
     private static IReadOnlyList<string> Listed(IRenderedComponent<TaskPane> pane, string id) =>
