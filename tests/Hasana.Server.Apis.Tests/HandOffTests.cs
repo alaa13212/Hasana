@@ -43,7 +43,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
         await _mona.AssignTeamAsync(_task, _engineering);
-        await _lina.AssignAsync(_task, _omar.Id);
+        await _lina.AcceptAsync(_task, _omar.Id);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -163,7 +163,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long other = await _mona.QuickAddAsync(_project, "Ink the hero");
         await _mona.AssignTeamAsync(other, _engineering);
-        await _lina.AssignAsync(other, _omar.Id);
+        await _lina.AcceptAsync(other, _omar.Id);
 
         await _omar.AssignTeamAsync(_task, _design);
         await _omar.AssignAsync(other, _sara.Id);
@@ -199,7 +199,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(own, _mona.Id);
 
         await _mona.HandOffAsync(own, _design);
-        await _dana.AssignAsync(own, _sara.Id);
+        await _dana.AcceptAsync(own, _sara.Id);
 
         TaskDetail detail = await _mona.Tasks.GetTaskAsync(own, Ct);
         Assert.Equal("Mona Al-Saud", detail.Requester!.Name);
@@ -288,7 +288,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Ink the hero");
         await _mona.AssignTeamAsync(task, _engineering);
-        await _lina.AssignAsync(task, _omar.Id);
+        await _lina.AcceptAsync(task, _omar.Id);
 
         await _omar.HandOffAsync(task, _design);
 
@@ -306,7 +306,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
         {
             long task = await _mona.QuickAddAsync(_project, $"Frame {round}");
             await _mona.AssignTeamAsync(task, _engineering);
-            await _lina.AssignAsync(task, _omar.Id);
+            await _lina.AcceptAsync(task, _omar.Id);
 
             Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _design)), TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _art)));
 

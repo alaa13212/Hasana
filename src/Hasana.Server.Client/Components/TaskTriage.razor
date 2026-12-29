@@ -32,7 +32,7 @@
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="@ACCEPT_ID" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Shortcut="Shortcut.AssignTask" Send="_ => Task.CompletedTask" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
+                            Shortcut="Shortcut.AssignTask" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="_assignable.Select(person => (long?)person.Id).ToList()" ItemText="NameOf"
                                  @bind-Value="_accept.PersonId">
                         <Control Context="choice">

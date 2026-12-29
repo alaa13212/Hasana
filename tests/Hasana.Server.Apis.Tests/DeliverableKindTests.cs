@@ -131,7 +131,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
         await Cast.Rami.Teams.SaveDeliverableKindAsync(code, Ct);
         await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Mona.Id);
         await Cast.Mona.HandOffAsync(Cast.TaskId, Cast.EngineeringId);
-        await Cast.Rami.AssignAsync(Cast.TaskId, Cast.Omar.Id);
+        await Cast.Rami.AcceptAsync(Cast.TaskId, Cast.Omar.Id);
 
         IReadOnlyList<DeliverableKindView> offered = (await Cast.Omar.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Kinds;
 
@@ -283,7 +283,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
         await Cast.Lina.Teams.SaveReviewTypeAsync(type, Ct);
         await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Mona.Id);
         await Cast.Mona.HandOffAsync(Cast.TaskId, Cast.EngineeringId);
-        await Cast.Rami.AssignAsync(Cast.TaskId, Cast.Omar.Id);
+        await Cast.Rami.AcceptAsync(Cast.TaskId, Cast.Omar.Id);
 
         OfferedReviewType offered = Assert.Single((await Cast.Omar.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Types);
 

@@ -103,7 +103,7 @@
                         TriagedTask task = new(row.Id, row.Name);
                         <span class="item-cell intake-actions">
                             <MemberPicker Id="@AssignIdOf(row.Id)" Label="@Localizer["AssignMember"]" ButtonLabel="@Localizer["AssignMemberTo", row.Name.Isolated()]" Placeholder="@Localizer["AssignShort"]" Shortcut="Shortcut.AssignTask" Class="intake-assign"
-                                          People="PeopleOf(group)" TeamName="@group.TeamName" Loads="LoadsOf(group)" SuggestedId="row.SuggestedAssignee?.Id" ValueChanged="id => Triage.AcceptAsync(task, AssignmentTo(row, group, id))"/>
+                                          People="PeopleOf(group)" TeamName="@group.TeamName" Loads="LoadsOf(group)" SuggestedId="row.SuggestedAssignee?.Id" ValueChanged="id => AssignAsync(row, AssignmentTo(row, group, id))"/>
                             <ForwardPicker Id="@ForwardIdOf(row.Id)" ButtonLabel="@Localizer["ForwardNamed", row.Name.Isolated()]" Teams="_teams" FromTeamId="group.TeamId" OnPick="teamId => Triage.ForwardAsync(task, teamId)"/>
                             <MergePicker Id="@MergeIdOf(row.Id)" TaskId="row.Id" Label="@Localizer["MergeNamed", row.Name.Isolated()]" ButtonClass="cell-button" OnPick="original => Triage.MergeAsync(task, original)">
                                 <Face><Icon Name="IconName.Copy" Class="size-4"/></Face>
@@ -158,6 +158,15 @@
         <TextField Id="intake-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
     </ChildContent>
 </FormDialog>
+<FormDialog Id="@ASSIGN_ID" Title="@Localizer["AcceptTask"]" IsOpenedElsewhere="true" Model="_assignment" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync">
+    <Header>
+        <p class="text-muted text-sm"><UserText Text="@_assigned?.Name"/></p>
+        <p id="intake-assignee" class="text-sm">@Localizer["Assignee"]: <UserText Text="@AssigneeName"/></p>
+    </Header>
+    <ChildContent>
+        <DatePicker Id="intake-due-date" Label="@Localizer["DueDate"]" HasShortcuts="true" @bind-Value="_assignment.DueDate"/>
+    </ChildContent>
+</FormDialog>
 <FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
     <Header>
         <p class="text-muted text-sm"><UserText Text="@_declined?.Name"/></p>
@@ -172,6 +181,7 @@
     private const string EMPTY_ID = "intake-empty";
     private const string ASK_ID = "intake-ask";
     private const string DECLINE_ID = "intake-decline";
+    private const string ASSIGN_ID = "intake-accept";
     private RowHighlight _highlight = null!;
     private IReadOnlyList<TeamChoice>? _teams;
     private bool _areTeamsAsked;
@@ -184,6 +194,10 @@
     /// <summary>The request being declined, and the reason.</summary>
     private IntakeRow? _declined;
     private DeclineForm _decline = new();
+
+    /// <summary>The request being assigned that needs a Due date, and the assignment.</summary>
+    private IntakeRow? _assigned;
+    private AssignTaskForm _assignment = new();
 
     /// <summary>The Intakes shown, each with its members' load when the caller may triage it.</summary>
     [Parameter, EditorRequired]
@@ -346,12 +360,31 @@
         :
         [
             new(Shortcut.AssignTask, () => Elements.PressAsync(AssignIdOf(row.Id))),
-            .. PeopleOf(group).Any(person => person.Id == Me?.Id) ? [new RowAction(Shortcut.AssignToMe, () => InvokeAsync(() => Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), AssignmentTo(row, group, Me!.Id))))] : Array.Empty<RowAction>(),
+            .. PeopleOf(group).Any(person => person.Id == Me?.Id) ? [new RowAction(Shortcut.AssignToMe, () => InvokeAsync(() => AssignAsync(row, AssignmentTo(row, group, Me!.Id))))] : Array.Empty<RowAction>(),
             new(Shortcut.ForwardTask, () => Elements.PressAsync(ForwardIdOf(row.Id))),
             new(Shortcut.MergeTask, () => Elements.PressAsync(MergeIdOf(row.Id))),
             new(Shortcut.AskRequester, () => InvokeAsync(() => AskAboutAsync(row))),
             new(Shortcut.DeclineTask, () => InvokeAsync(() => BeginDeclineAsync(row))),
         ];
+
+    private string? AssigneeName => Groups.SelectMany(group => group.Members ?? []).FirstOrDefault(load => load.Member.Id == _assignment.PersonId)?.Member.Name;
+
+    /// <summary>Assigns <paramref name="row" /> as <paramref name="assignment" /> asks, first asking for the Due date when it needs one.</summary>
+    private Task AssignAsync(IntakeRow row, AssignTaskForm assignment)
+    {
+        if (!row.IsDueDateNeeded)
+            return Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), assignment);
+
+        (_assigned, _assignment) = (row, assignment);
+        return ShowDialogAsync(ASSIGN_ID);
+    }
+
+    private Task AcceptAsync()
+    {
+        IntakeRow row = _assigned!;
+        _assigned = null;
+        return Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), _assignment);
+    }
 
     private Task AskAboutAsync(IntakeRow row)
     {

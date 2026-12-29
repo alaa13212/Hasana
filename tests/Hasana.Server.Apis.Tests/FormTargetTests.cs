@@ -96,7 +96,7 @@ public sealed class FormTargetTests(PostgresContainer postgres) : FormTestsBase(
         if (claimed is null)
             return;
 
-        await lead.AssignAsync(task, worker.Id);
+        await lead.AcceptAsync(task, worker.Id);
         Assert.Equal(worker.Id, (await lead.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
     }
 

@@ -104,6 +104,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         {
             Name = "Rig the hero",
             AssigneeTeam = new AssigneeTeam(1, "Art"),
+            RequestedDate = new DateOnly(2026, 12, 20),
             Triage = new TriageRights(CanTriage: true, CanClaim: false),
         };
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters

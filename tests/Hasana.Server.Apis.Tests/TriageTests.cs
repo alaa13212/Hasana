@@ -64,7 +64,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long own = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ink the hero");
         await TestWorkspace.AssertRefusedAsync(Refusal.NotInIntake, () => DeclineAsync(_cast.Lina, (own, "No")));
-        await _cast.Lina.AssignAsync(_task, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
 
         Assert.False((await _cast.Lina.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
         await TestWorkspace.AssertRefusedAsync(Refusal.NotInIntake, () => DeclineAsync(_cast.Lina, (_task, "No")));

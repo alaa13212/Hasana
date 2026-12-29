@@ -155,7 +155,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
         await _mona.AssignTeamAsync(hidden, engineering);
-        await omar.AssignAsync(hidden, omar.Id);
+        await omar.AcceptAsync(hidden, omar.Id);
 
         TaskTagChoices choices = await omar.Tags.GetTaskTagChoicesAsync(new TaskTagQuery { TaskId = hidden, OpenedFromProjectId = secret }, Ct);
 
@@ -179,7 +179,7 @@ public sealed class TagTests(PostgresContainer postgres) : IAsyncLifetime
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (engineering, TeamRole.Lead));
         await _mona.AssignTeamAsync(_task, engineering);
-        await omar.AssignAsync(_task, omar.Id);
+        await omar.AcceptAsync(_task, omar.Id);
 
         await omar.Tags.AddTagAsync(new AddTagForm { TaskId = _task, TagId = urgent }, Ct);
 

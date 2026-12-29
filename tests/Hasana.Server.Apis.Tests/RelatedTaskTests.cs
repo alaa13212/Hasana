@@ -178,7 +178,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Contains(await ActivityForAsync(_cast.Omar, _hero), entry => entry is { Kind: ActivityKind.RelatedTaskAdded, To: null });
 
         await _cast.Mona.AssignTeamAsync(_hero, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_hero, _dana.Id);
+        await _cast.Lina.AcceptAsync(_hero, _dana.Id);
         RelatedTaskView forAssignee = Assert.Single((await Related(_dana, _hero)).Items);
         Assert.Equal((null, null, true, true), (forAssignee.Id, forAssignee.Name, forAssignee.IsPrivate, forAssignee.CanRemove));
 

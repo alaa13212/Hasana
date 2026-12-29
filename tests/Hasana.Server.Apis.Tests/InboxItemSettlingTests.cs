@@ -133,7 +133,7 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
         Assert.False((await StandingAsync(_nadia, NoticeKind.LandedInIntake)).Standing.IsSettled);
 
-        await _nadia.AssignAsync(_task, _sara.Id);
+        await _nadia.AcceptAsync(_task, _sara.Id);
 
         Assert.Equal((null, SETTLED), await StandingAsync(_nadia, NoticeKind.LandedInIntake));
     }

@@ -45,7 +45,7 @@ public sealed class FormConditionTests(PostgresContainer postgres) : FormTestsBa
     {
         long form = await Forms.OfferAsync("Banner request");
         long made = await Forms.SendAsync((Cast.Omar, form, "Mural"));
-        await Cast.Sami.AssignAsync(made, Cast.Mona.Id);
+        await Cast.Sami.AcceptAsync(made, Cast.Mona.Id);
         await Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(made, TODAY.AddDays(1)), Ct);
         await Cast.Sami.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = made, Kind = RepeatKind.WorkingDays }, Ct);
         await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = made, Status = WorkStatus.Done }, Ct);

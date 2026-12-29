@@ -251,7 +251,7 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
     public async Task An_assignee_makes_their_task_a_Milestone_while_passing_it_to_another()
     {
         long task = await RequestAsync("Poster");
-        await Cast.Sami.AssignAsync(task, Cast.Mona.Id);
+        await Cast.Sami.AcceptAsync(task, Cast.Mona.Id);
         await using McpClient mona = await OpenAsync(Cast.Mona);
 
         await mona.CallOkAsync("update_task", new { update = new { taskId = task, isMilestone = true, assigneeId = Cast.Dina.Id } });

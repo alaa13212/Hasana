@@ -171,7 +171,7 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
             task = await db.Tasks.Where(added => added.ImportLoadId != null && added.ParentId == null && added.ClosedAt == null).Select(added => added.Id).FirstAsync(Ct);
 
         await _lead.AssignTeamAsync(task, team);
-        await _lead.AssignAsync(task, assignee.Id);
+        await _lead.AcceptAsync(task, assignee.Id);
         await _lead.RequestApprovalAsync(task, reviewer);
 
         ChangeSignal[] signals = [new(), new(), new(), new(), new()];

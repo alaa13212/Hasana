@@ -452,7 +452,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignTeamAsync(parent, legal);
         await signal.WaitAsync();
 
-        await outsider.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = parent, PersonId = outsider.Id, TeamId = legal }, Ct);
+        await outsider.AcceptAsync(new AssignTaskForm { TaskId = parent, PersonId = outsider.Id, TeamId = legal });
         await signal.WaitAsync();
 
         await outsider.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = parent, PersonId = _omar.Id, TeamId = _art }, Ct);

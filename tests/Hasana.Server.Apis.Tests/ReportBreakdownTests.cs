@@ -68,7 +68,7 @@ public sealed class ReportBreakdownTests(PostgresContainer postgres) : IAsyncLif
         GoTo(9);
         await Cast.Mona.HandOffAsync(task, _teams.TeamId);
         GoTo(10);
-        await _teams.Omar.AssignAsync(task, _teams.Omar.Id);
+        await _teams.Omar.AcceptAsync(task, _teams.Omar.Id);
         GoTo(14);
         await CompleteAsync(_teams.Omar, task);
         ReportGroupBy byTeam = new(ReportGrouping.Team);
@@ -274,7 +274,7 @@ public sealed class ReportBreakdownTests(PostgresContainer postgres) : IAsyncLif
         long task = await _teams.Omar.QuickAddAsync(secret, "Hidden work");
         await _teams.Omar.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = task, Name = tag }, Ct);
         await _teams.Omar.AssignTeamAsync(task, Cast.ArtId);
-        await Cast.Lina.AssignAsync(task, Cast.Mona.Id);
+        await Cast.Lina.AcceptAsync(task, Cast.Mona.Id);
         await CompleteAsync(Cast.Mona, task);
     }
 

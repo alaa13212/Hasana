@@ -147,7 +147,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
-        await _lead.AssignAsync(task, _mona.Id);
+        await _lead.AcceptAsync(task, _mona.Id);
 
         Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
         Assert.Contains(await ItemsAsync(_sara, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAsked);
@@ -168,7 +168,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
-        await _lead.AssignAsync(task, _lead.Id);
+        await _lead.AcceptAsync(task, _lead.Id);
 
         await CommentAsync(_sara, (task, $"A2 [@Art](hasana:team/{_art})"));
 
@@ -405,7 +405,7 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
 
-        await _lead.AssignAsync(task, _sara.Id);
+        await _lead.AcceptAsync(task, _sara.Id);
         Assert.Equal([task], Ids((await MineAsync(_sara)).YourMove));
 
         await _lead.AssignAsync(task, _mona.Id);

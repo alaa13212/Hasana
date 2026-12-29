@@ -79,7 +79,7 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
         long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
         await _cast.Mona.AssignTeamAsync(task, _cast.ArtId);
         GoTo(9);
-        await _cast.Lina.AssignAsync(task, _cast.Mona.Id);
+        await _cast.Lina.AcceptAsync(task, _cast.Mona.Id);
         GoTo(10);
         await _cast.Mona.HandOffAsync(task, _engineering);
         GoTo(14);

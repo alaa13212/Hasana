@@ -63,7 +63,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_person_who_may_change_only_the_other_task_still_links_the_two_and_one_who_may_change_neither_is_refused()
     {
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_ink, _cast.Omar.Id);
         TestWorkspace.Member nora = await _cast.Workspace.AddPersonAsync("Nora Aziz");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Dependencies(nora).SetDependencyAsync(new DependencyForm { TaskId = _sketch, OtherTaskId = _colour }, Ct));
@@ -77,7 +77,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_person_who_may_change_only_the_other_end_sees_which_links_they_may_retype_and_remove_and_does()
     {
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_ink, _cast.Omar.Id);
         await Blocks(_cast.Mona, (_sketch, _ink));
         await Blocks(_cast.Mona, (_sketch, _colour));
 
@@ -123,7 +123,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_ink, _cast.Omar.Id);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Dependencies(_cast.Omar).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct));
         await Blocks(_cast.Mona, (secret, _ink));
 
@@ -256,7 +256,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_assignee_is_told_in_Activity_when_someone_else_adds_or_retypes_to_an_open_finish_to_start_blocking_task_and_nobody_else_is()
     {
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_ink, _cast.Omar.Id);
         long other = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Pencil the hero");
 
         await Dependencies(_cast.Omar).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch }, Ct);
@@ -399,7 +399,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
         long secret = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
         await _cast.Mona.AssignTeamAsync(_ink, _cast.EngineeringId);
-        await _cast.Lina.AssignAsync(_ink, _cast.Omar.Id);
+        await _cast.Lina.AcceptAsync(_ink, _cast.Omar.Id);
         await Blocks(_cast.Mona, (secret, _ink));
         await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Omar.Browser)).AccessToken);
 

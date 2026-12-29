@@ -261,6 +261,9 @@ internal sealed class TaskHands(
             if (actor.IsAgent && placement.AssigneeId is not null)
                 AgentDueDate.Require(isInIntake, form.DueDate);
 
+            if (isInIntake && placement.AssigneeId is not null)
+                RequireDueDate(task, form);
+
             if (await requirement.FindRequiredFormsAsync(task, placement, cancellationToken) is { Count: > 0 } forms)
                 throw request.IsInSelection ? new RefusedException(Refusal.FormRequiredOneByOne) : new FormRequiredException(forms);
 
@@ -282,6 +285,13 @@ internal sealed class TaskHands(
 
     /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team, unless that is retired.</summary>
     private static bool MayMoveTo(TaskItem task, long teamId) => !task.IsClosed || teamId == task.AssigningTeamId;
+
+    /// <summary>Refuses to assign <paramref name="task" /> out of an Intake as <paramref name="form" /> asks when that leaves it without a Due date, unless a Rule does.</summary>
+    private void RequireDueDate(TaskItem task, AssignTaskForm form)
+    {
+        if (actor.Rule is null && form.DueDate is null && new AcceptDates(task.RequestedDate, task.DueDate, IsRepeatCopy: false).IsDueDateNeeded)
+            throw new RefusedException(Refusal.IntakeAssignmentNeedsDueDate);
+    }
 
     /// <summary>The Due date <paramref name="task" /> gets when it is accepted from Intake with none named; null for none.</summary>
     private static DateOnly? DueWhenAccepted(TaskItem task, bool isRepeatCopy) => new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;

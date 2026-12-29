@@ -173,7 +173,7 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
         foreach (long taskId in new[] { _sketch, _ink })
         {
             await Mona.AssignTeamAsync(taskId, engineering);
-            await huda.AssignAsync(taskId, huda.Id);
+            await huda.AcceptAsync(taskId, huda.Id);
         }
 
         SelectionTag falcon = (await Selections.GetStandingAsync([_sketch, _ink], Ct)).Tags.Single(tag => tag.Tag.Name == "Falcon");

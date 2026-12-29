@@ -90,7 +90,7 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
         long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ItemVisibility.Public));
         long requested = await _omar.QuickAddAsync(engProject, "For Art");
         await _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = requested, TeamId = _art }, Ct);
-        await _artLead.AssignAsync(requested, _mona.Id);
+        await _artLead.AcceptAsync(requested, _mona.Id);
         Assert.Equal(_omar.Id, (await _mona.Reviews.GetRequestOptionsAsync(requested, Ct)).SuggestedId);
     }
 
@@ -100,12 +100,12 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
         long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ItemVisibility.Public));
         long requestedTask = await _omar.QuickAddAsync(engProject, "For Art");
         await _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = requestedTask, TeamId = _art }, Ct);
-        await _artLead.AssignAsync(requestedTask, _mona.Id);
+        await _artLead.AcceptAsync(requestedTask, _mona.Id);
 
         long engChained = await _engLead.QuickAddAsync(engProject, "Handed off");
         await _engLead.AssignAsync(engChained, _tariq.Id);
         await _tariq.Tasks.HandOffAsync(new SendToTeamForm { TaskId = engChained, TeamId = _art }, Ct);
-        await _artLead.AssignAsync(engChained, _mona.Id);
+        await _artLead.AcceptAsync(engChained, _mona.Id);
 
         await _artLead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, RequiredReviewerIds = [_engLead.Id] }, Ct);
         await _engLead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = engProject, RequiredReviewerIds = [_engLead.Id] }, Ct);

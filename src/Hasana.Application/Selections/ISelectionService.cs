@@ -42,8 +42,8 @@ public interface ISelectionService
 
     /// <summary>
     ///     Assigns the tasks to a person, a team or, each in its own team, nobody, as when each is assigned alone and with no offer to undo it. A task the person could only be suggested for
-    ///     refuses with <see cref="Refusal.AssigneeOnlySuggested" />, one that a team takes from the caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />, and one that an
-    ///     agent gives a person out of an Intake with no Due date named with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.
+    ///     refuses with <see cref="Refusal.AssigneeOnlySuggested" />, one that a team takes from the caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />, and one given
+    ///     to a person out of an Intake with no Due date named, by an agent or when it has neither date, with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.
     /// </summary>
     Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken);
 

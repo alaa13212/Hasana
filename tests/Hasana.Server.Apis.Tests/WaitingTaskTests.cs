@@ -50,7 +50,7 @@ public sealed class WaitingTaskTests(PostgresContainer postgres) : IAsyncLifetim
         DateTimeOffset questionAt = Step();
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = asked, Question = "Which size?" }, Ct);
         Step();
-        await _lead.AssignAsync(asked, _mona.Id);
+        await _lead.AcceptAsync(asked, _mona.Id);
         DateTimeOffset decisionAt = Step();
         await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = decided, Question = "Which?", DeciderId = _lead.Id }, Ct);
         Step();

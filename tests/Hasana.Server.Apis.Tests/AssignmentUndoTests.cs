@@ -259,7 +259,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = _art, PersonId = _tariq.Id, Role = TeamRole.Lead }, Ct);
         await _workspace.Server.Api<IIntakeService>(_tariq.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = _task, Question = "Which aspect ratio?" }, Ct);
 
-        AssignmentChangeResult accepted = await _tariq.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _mona.Id, IsNoticeHeld = true }, Ct);
+        AssignmentChangeResult accepted = await _tariq.AcceptAsync(new AssignTaskForm { TaskId = _task, PersonId = _mona.Id, IsNoticeHeld = true });
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             Assert.Null((await db.Tasks.SingleAsync(item => item.Id == _task, Ct)).QuestionAskedById);
 

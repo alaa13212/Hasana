@@ -384,7 +384,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     {
         long task = await _cast.Huda.QuickAddAsync(await _cast.Huda.CreateProjectAsync("Asks", _cast.ArtId), "Asked for");
         await _cast.Huda.AssignTeamAsync(task, _cast.ArtId);
-        await _cast.Lina.AssignAsync(task, _cast.Mona.Id);
+        await _cast.Lina.AcceptAsync(task, _cast.Mona.Id);
         _task = task;
         await RequestAsync(_cast.Sara);
         await VerdictAsync(_cast.Sara, Verdict.Reject);
@@ -407,7 +407,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     {
         long task = await _cast.Huda.QuickAddAsync(await _cast.Huda.CreateProjectAsync("Asks", _cast.ArtId), "Asked for");
         await _cast.Huda.AssignTeamAsync(task, _cast.ArtId);
-        await _cast.Lina.AssignAsync(task, _cast.Mona.Id);
+        await _cast.Lina.AcceptAsync(task, _cast.Mona.Id);
         _task = task;
         await RequestAsync(
             new DeliverableForm { Name = "Code", ReviewerIds = [_cast.Sara.Id] },

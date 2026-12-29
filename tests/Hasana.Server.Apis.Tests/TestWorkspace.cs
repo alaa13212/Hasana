@@ -36,6 +36,8 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>An entity id guaranteed not to exist in the test database.</summary>
     public const long UNKNOWN_ID = 999_999_999;
 
+    private const int DAYS_TO_ACCEPTED_DUE = 30;
+
     private static readonly string PASSWORD_HASH = CreateFastPasswordHash();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -421,6 +423,16 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
         public Task AssignAsync(long taskId, long personId) =>
             Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId }, Ct);
+
+        /// <summary>Assigns a task waiting in an Intake to the person with <paramref name="personId" />, due <see cref="DAYS_TO_ACCEPTED_DUE" /> days from today.</summary>
+        public Task AcceptAsync(long taskId, long personId) => AcceptAsync(new AssignTaskForm { TaskId = taskId, PersonId = personId });
+
+        /// <summary>Assigns a task waiting in an Intake as <paramref name="form" /> asks, due <see cref="DAYS_TO_ACCEPTED_DUE" /> days from today.</summary>
+        public Task<AssignmentChangeResult> AcceptAsync(AssignTaskForm form)
+        {
+            form.DueDate = DateOnly.FromDateTime(Server.Clock.GetUtcNow().UtcDateTime).AddDays(DAYS_TO_ACCEPTED_DUE);
+            return Tasks.AssignTaskAsync(form, Ct);
+        }
 
         public Task<long> QuickAddAsync(QuickAddForm form) => Tasks.QuickAddAsync(form, Ct);
 
