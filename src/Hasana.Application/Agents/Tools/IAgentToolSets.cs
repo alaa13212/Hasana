@@ -22,6 +22,8 @@ public interface IAgentToolSets
 
     IAgentProjectTools Projects { get; }
 
+    IAgentReviewTools Reviews { get; }
+
     IAgentRuleTools Rules { get; }
 
     IAgentTemplateTools Templates { get; }

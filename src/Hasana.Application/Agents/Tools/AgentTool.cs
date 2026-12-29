@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Hasana.Domain.Agents;
 
 namespace Hasana.Application.Agents.Tools;
 
@@ -25,6 +26,9 @@ public sealed class AgentTool
     /// <summary>Whether a connection that may only read gets the tool.</summary>
     public bool IsReadOnly { get; }
 
+    /// <summary>The least access a connection needs to get the tool.</summary>
+    public AgentAccess Access { get; }
+
     /// <summary>The name of the set that holds the tool.</summary>
     public string SetName => _set.Name;
 
@@ -43,6 +47,7 @@ public sealed class AgentTool
         Title = tool.Title;
         Description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
         IsReadOnly = tool.IsReadOnly;
+        Access = tool.IsReadOnly ? AgentAccess.ReadOnly : tool.IsReview ? AgentAccess.ReadChangeAndReview : AgentAccess.ReadAndChange;
     }
 
     /// <summary>The object of <paramref name="sets" /> that runs the tool.</summary>

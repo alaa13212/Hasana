@@ -12,4 +12,7 @@ public sealed class AgentToolAttribute(string name, string title) : Attribute
 
     /// <summary>Whether a connection that may only read gets the tool.</summary>
     public bool IsReadOnly { get; init; }
+
+    /// <summary>Whether only a connection that may also review gets the tool.</summary>
+    public bool IsReview { get; init; }
 }

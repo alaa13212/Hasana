@@ -558,6 +558,9 @@ public enum Refusal
     /// <summary>The agent is connected as Read only, and the call changes something.</summary>
     AgentIsReadOnly,
 
+    /// <summary>The agent is connected with less access than Read, change and review, and the call answers a review or a Decision request.</summary>
+    AgentMayNotReview,
+
     /// <summary>The access level chosen for an agent is not one Hasana offers.</summary>
     UnknownAgentAccess,
 

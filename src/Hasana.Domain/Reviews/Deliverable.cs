@@ -227,6 +227,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the person approved the current round before its attachments last changed, and has not answered since.</summary>
     public bool IsApprovedBeforeChange(long personId) => AnswerIn(CurrentRound, personId) is null && LastAnswerIn(CurrentRound, personId) == Verdict.Approve;
 
+    /// <summary>Whether the last Approve or objection of the person, on any round, came from their agent.</summary>
+    public bool IsLastAnswerByAgent(long personId) => LastGivenBy(personId) is { IsByAgent: true };
+
     /// <summary>Whether the person gave an Approve or objection on the current round that is not stale.</summary>
     public bool HasAnswered(long personId) => AnswerIn(CurrentRound, personId) is not null;
 
@@ -424,6 +427,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
         round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment).MaxBy(verdict => verdict.Revision);
 
+    /// <summary>The last Approve or objection the person gave on any round, stale or not.</summary>
+    private ReviewVerdict? LastGivenBy(long personId) =>
+        Rounds.OrderByDescending(round => round.Number).Select(round => LastGivenIn(round, personId)).FirstOrDefault(given => given is not null);
+
     private static Verdict? LastAnswerIn(ReviewRound round, long personId) => LastGivenIn(round, personId)?.Kind;
 
     /// <summary>The person's Approve or objection on the round that is not stale: any objection, or an Approve given since its attachments last changed.</summary>
@@ -443,7 +450,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         if (!current.ShouldKeepApprovals || AnswerIn(current, personId) is not null)
             return null;
 
-        ReviewVerdict? last = Rounds.OrderByDescending(round => round.Number).Select(round => LastGivenIn(round, personId)).FirstOrDefault(given => given is not null);
+        ReviewVerdict? last = LastGivenBy(personId);
         return last is { IsBeforeReturn: true } && !current.Verdicts.Contains(last) ? null : last?.Kind;
     }
 

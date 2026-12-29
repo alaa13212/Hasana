@@ -32,7 +32,7 @@ public sealed record DecisionRoundView(
     ///     Each round needs its author, decider, team, options and attachments with whoever added them loaded.
     /// </summary>
     public static IReadOnlyList<DecisionRoundView> ListOf(DecisionRequest decision, RoundReading reading) =>
-        decision.Rounds.Select(round => new DecisionRoundView(round.Number, PersonSummary.From(round.Author), round.Decider is null ? null : PersonSummary.From(round.Decider),
+        decision.Rounds.Select(round => new DecisionRoundView(round.Number, PersonSummary.From(round.Author), round.Decider is null ? null : PersonSummary.Of(round.Decider, round.IsAnsweredByAgent),
             round.Question, reading.Texts.HtmlOf(round.Context), round.AnswerDue,
             round.Options.Select(DecisionOptionView.From).ToList(),
             round.AskedAt, round.Outcome, reading.Texts.HtmlOf(round.Answer), round.DecidedAt,

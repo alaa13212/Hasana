@@ -21,9 +21,13 @@
                         {
                             <ActivitySentence Entry="change"/>
                         }
+                        else if (action.Verdict is { } verdict)
+                        {
+                            <UserText Text="@action.Actor.Name"/>@(" ")<VerdictBadge Verdict="verdict" Names="action.VerdictNames"/>
+                        }
                         else
                         {
-                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer["AgentCommented"]
+                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer[action.Decision is null ? "AgentCommented" : "DecisionAnswered"]
                         }
                     </p>
                     <p class="text-sm">

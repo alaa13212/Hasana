@@ -16,7 +16,7 @@ public interface ITaskActivityService
     Task<ActivityPage<ActivityView>> GetActivityAsync(TaskActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The latest changes and comments a person's agents made to tasks the caller may read, newest first, with the entries <see cref="GetActivityAsync" /> leaves out left out here too. Only workspace
+    ///     The latest changes, comments, verdicts and answers to Decision requests a person's agents made on tasks the caller may read, newest first, with the entries <see cref="GetActivityAsync" /> leaves out left out here too. Only workspace
     ///     admins ask for another person's (<see cref="Refusal.NotWorkspaceAdmin" />).
     /// </summary>
     Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);

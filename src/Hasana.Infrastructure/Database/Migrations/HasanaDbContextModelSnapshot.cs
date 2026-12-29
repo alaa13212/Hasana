@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228062841_ImportTaskTemplates";
+    public override string LastMigrationId => "20261229183112_AgentAnswers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6039,6 +6039,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsAnsweredByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_answered_by_agent");
+
                 b.Property<DateOnly?>("LateRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("late_reminded_for");
@@ -6521,6 +6525,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsBeforeReturn")
                     .HasColumnType("boolean")
                     .HasColumnName("is_before_return");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("Kind")
                     .IsRequired()

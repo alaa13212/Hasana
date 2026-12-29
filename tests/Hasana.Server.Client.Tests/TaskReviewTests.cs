@@ -305,6 +305,28 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Answered by an agent")]
+    [InlineData("ar", "أجاب عنه وكيل")]
+    public void An_answer_an_agent_gave_is_marked_and_the_persons_own_is_not(string code, string mark)
+    {
+        UseLanguage(code);
+        PersonSummary saraByAgent = DefaultServerAnswers.SARA with { Name = "Sara Nasser[bot]" };
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with
+        {
+            Reviewers = [new ReviewerView(DefaultServerAnswers.OMAR, Verdict.Approve), new ReviewerView(DefaultServerAnswers.SARA, Verdict.RequestChanges) { IsByAgent = true }],
+            Rounds = [Round(1, new VerdictView(DefaultServerAnswers.OMAR, Verdict.Approve, "Lovely", SUBMITTED), new VerdictView(saraByAgent, Verdict.Comment, "Looking", SUBMITTED, IsByAgent: true), new VerdictView(saraByAgent, Verdict.RequestChanges, "Darker", SUBMITTED, IsByAgent: true))],
+        });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(mark, pane.Find($"#reviewer-bot-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id}").GetAttribute("title"));
+        Assert.Equal([true, false], pane.FindAll($"#reviewer-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id} .verdict-words").Select(words => words.QuerySelector(".bot-mark") is not null));
+        Assert.Empty(pane.FindAll($"#reviewer-{DELIVERABLE}-{DefaultServerAnswers.OMAR.Id} .bot-mark"));
+        Assert.Contains("Sara Nasser[bot]", pane.Find("#review-pinned").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
     [InlineData("en", "Review", "Changes requested", "Waiting", "Round 1", "Rejected")]
     [InlineData("ar", "المراجعة", "طُلبت تعديلات", "بالانتظار", "الجولة 1", "مرفوض")]
     public void The_review_lists_each_reviewers_answer_and_the_activity_keeps_earlier_rounds(string code, string heading, string changes, string waiting, string round, string reject)

@@ -6,6 +6,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
@@ -27,16 +28,17 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public AgentScreenTests() => Services.AddSingleton<IBrowserStorage>(_storage);
 
     [Theory]
-    [InlineData("en", "Connect an agent", "Read only", "Read and change", "Allow", "Cancel")]
-    [InlineData("ar", "ربط وكيل", "قراءة فقط", "قراءة وتغيير", "سماح", "إلغاء")]
-    public void The_consent_page_speaks_its_language(string code, string title, string readOnly, string readAndChange, string allow, string cancel)
+    [InlineData("en", "Connect an agent", "Read only", "Read and change", "Read, change and review", "give your verdicts on reviews", "Allow", "Cancel")]
+    [InlineData("ar", "ربط وكيل", "قراءة فقط", "قراءة وتغيير", "قراءة وتغيير ومراجعة", "يقدّم قرارك في المراجعات", "سماح", "إلغاء")]
+    public void The_consent_page_speaks_its_language(string code, string title, string readOnly, string readAndChange, string review, string reviewRights, string allow, string cancel)
     {
         UseLanguage(code);
 
         IRenderedComponent<ConsentPage> page = OpenConsent();
 
         Assert.Equal(title, page.Find("h1").TextContent);
-        Assert.Equal([readOnly, readAndChange], page.FindAll("fieldset .font-medium").Select(option => option.TextContent));
+        Assert.Equal([readOnly, readAndChange, review], page.FindAll("fieldset .font-medium").Select(option => option.TextContent));
+        Assert.Contains(reviewRights, page.Find("fieldset").TextContent, StringComparison.Ordinal);
         Assert.Equal(allow, page.Find("#consent-allow").TextContent.Trim());
         Assert.Equal(cancel, page.Find("#consent-cancel").TextContent.Trim());
     }
@@ -60,17 +62,19 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Equal(("abc", "xyz"), (described.ClientId, described.State));
     }
 
-    [Fact]
-    public void Allowing_sends_the_chosen_access_and_leaves_for_the_address_answered()
+    [Theory]
+    [InlineData(AgentAccess.ReadAndChange)]
+    [InlineData(AgentAccess.ReadChangeAndReview)]
+    public void Allowing_sends_the_chosen_access_and_leaves_for_the_address_answered(AgentAccess access)
     {
         UseLanguage("en");
         IRenderedComponent<ConsentPage> page = OpenConsent();
 
-        page.Find("#access-ReadAndChange").Change("on");
+        page.Find($"#access-{access}").Change("on");
         page.Find("#consent-allow").Click();
 
         ApproveAgentForm approved = Assert.Single(Server.Sent<IAgentConsentService, ApproveAgentForm>(service => service.ApproveAsync(default!, default)));
-        Assert.Equal((AgentAccess.ReadAndChange, "abc"), (approved.Access, approved.Request.ClientId));
+        Assert.Equal((access, "abc"), (approved.Access, approved.Request.ClientId));
         Assert.Equal("http://127.0.0.1:5000/callback?code=the-code", Navigation.History.First().Uri);
         Assert.True(Navigation.History.First().Options.ForceLoad);
     }
@@ -192,6 +196,18 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Equal(revoke, page.Find("#revoke-4").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData("en", "Read, change and review")]
+    [InlineData("ar", "قراءة وتغيير ومراجعة")]
+    public void The_connected_agents_page_names_the_level_that_may_review(string code, string access)
+    {
+        UseLanguage(code);
+        Server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default),
+            new OwnAgentConnections(DefaultServerAnswers.MCP_ADDRESS, [DefaultServerAnswers.CONNECTION with { Access = AgentAccess.ReadChangeAndReview }]));
+
+        Assert.Equal(access, Render<ConnectedAgentsPage>().Find("#agent-connection-4 .badge").TextContent);
+    }
+
     [Fact]
     public void Revoking_takes_the_connection_off_the_list_at_once()
     {
@@ -298,6 +314,23 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Equal("/projects/3?task=21", page.Find("#agent-activity a").GetAttribute("href"));
         Assert.Equal(new AgentActivityQuery { PersonId = 7, Since = DefaultServerAnswers.CONNECTED },
             Assert.Single(Server.Sent<ITaskActivityService, AgentActivityQuery>(service => service.GetByAgentsAsync(default!, default))));
+    }
+
+    [Theory]
+    [InlineData("en", "Changes requested", "answered the decision request")]
+    [InlineData("ar", "طُلبت تعديلات", "ردّ على طلب القرار")]
+    public void The_activity_page_lists_the_verdicts_and_decisions_agents_gave(string code, string verdict, string decided)
+    {
+        UseLanguage(code);
+        AgentActionView action = new(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED);
+        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            [action with { Verdict = Verdict.RequestChanges }, action with { Decision = DecisionOutcome.Declined }]);
+
+        IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
+
+        Assert.Contains($"Sara[bot] {verdict}", page.FindAll("#agent-activity li")[0].TextContent.ReplaceLineEndings(string.Empty), StringComparison.Ordinal);
+        Assert.Contains($"Sara[bot] {decided}", page.FindAll("#agent-activity li")[1].TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(page);
     }
 
     [Theory]

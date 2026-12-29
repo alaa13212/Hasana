@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Hasana.Application.Agents;
+using Hasana.Application.Agents.Tools;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Reading;
@@ -14,19 +15,24 @@ using ModelContextProtocol.Server;
 namespace Hasana.Server.Apis.Agents;
 
 /// <summary>
-///     What every tool call passes: a connection that may only read gets no tool that is not marked read only, and a
+///     What every tool call passes: a connection gets no tool that needs more access than its person gave it, and a
 ///     refusal reaches the agent as its reason, one of several tasks with each task in the way, one of a Form's answers with each question in the
 ///     way, one of too many unsent files with the limit, and one for want of a Form with the id of each Form of the team and a link to it.
 /// </summary>
 internal static class AgentToolGuard
 {
+    private static readonly HashSet<string?> REVIEW_TOOLS = [.. AgentTool.All.Where(tool => tool.Access == AgentAccess.ReadChangeAndReview).Select(tool => tool.Name)];
+
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Guard(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         async (context, cancellationToken) =>
         {
-            bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
+            AgentAccess access = AccessOf(context.User);
             bool isRead = context.MatchedPrimitive is McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true };
-            if (!canChange && !isRead)
+            if (access == AgentAccess.ReadOnly && !isRead)
                 return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
+
+            if (IsReviewOutOfReach(context.Params?.Name, access))
+                return Refused(TextOf(new RefusedException(Refusal.AgentMayNotReview)));
 
             try
             {
@@ -41,6 +47,22 @@ internal static class AgentToolGuard
                 return Refused(TextOf(refused));
             }
         };
+
+    /// <summary>Lists the tools that answer reviews only to a connection that may review.</summary>
+    public static McpRequestHandler<ListToolsRequestParams, ListToolsResult> Narrow(McpRequestHandler<ListToolsRequestParams, ListToolsResult> next) =>
+        async (context, cancellationToken) =>
+        {
+            ListToolsResult listed = await next(context, cancellationToken);
+            AgentAccess access = AccessOf(context.User);
+            listed.Tools = listed.Tools.Where(tool => !IsReviewOutOfReach(tool.Name, access)).ToList();
+            return listed;
+        };
+
+    private static AgentAccess AccessOf(ClaimsPrincipal? agent) =>
+        Enum.TryParse(agent?.FindFirstValue(AgentClaims.ACCESS), out AgentAccess access) ? access : AgentAccess.ReadOnly;
+
+    private static bool IsReviewOutOfReach(string? toolName, AgentAccess access) =>
+        access < AgentAccess.ReadChangeAndReview && REVIEW_TOOLS.Contains(toolName);
 
     private static CallToolResult Refused(string text) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = text }] };

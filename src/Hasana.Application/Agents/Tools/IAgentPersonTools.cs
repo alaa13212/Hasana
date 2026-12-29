@@ -6,6 +6,6 @@ namespace Hasana.Application.Agents.Tools;
 public interface IAgentPersonTools
 {
     [AgentTool("whoami", "Who am I", IsReadOnly = true)]
-    [Description("The person you act for: name, email, organisation, teams and roles, and whether you may only read or also change.")]
+    [Description("The person you act for: name, email, organisation, teams and roles, and your access: read, read-write, or read-write-review, which may also give the person's verdicts and answer their Decision requests.")]
     Task<WhoamiResult> WhoamiAsync(CancellationToken cancellationToken);
 }
