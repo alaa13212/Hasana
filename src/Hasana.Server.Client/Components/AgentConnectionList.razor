@@ -1,7 +1,9 @@
 @using Hasana.Application.Agents
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
 @inject IStringLocalizer<Strings> Localizer
+@inject IFormatter Formatter
 
 <ItemList TItem="AgentConnectionView" Id="agent-connections" Items="Connections" EmptyText="@Localizer["NoConnectedAgents"]" IsPlain="true"
           ItemId="@(connection => $"agent-connection-{connection.Id}")">
@@ -52,10 +54,10 @@
     [Parameter]
     public RenderFragment<AgentConnectionView>? Actions { get; set; }
 
-    /// <summary>What revoking <paramref name="connection" /> is called, with its person when the rows name theirs.</summary>
+    /// <summary>What revoking <paramref name="connection" /> is called, with when it was connected, and its person when the rows name theirs.</summary>
     private string RevokingOf(AgentConnectionView connection) => ShouldShowPerson
-        ? Localizer["RevokeAgentOf", connection.ClientName.Isolated(), connection.Person.Name.Isolated()]
-        : Localizer["RevokeAgentNamed", connection.ClientName.Isolated()];
+        ? Localizer["RevokeAgentOf", connection.ClientName.Isolated(), connection.Person.Name.Isolated(), Formatter.BrowserTime(connection.ConnectedAt)]
+        : Localizer["RevokeAgentNamed", connection.ClientName.Isolated(), Formatter.BrowserTime(connection.ConnectedAt)];
 
     private static string ActivityOf(AgentConnectionView connection) => AgentActivityPage.PathOf(connection.Person.Id, connection.ConnectedAt);
 }

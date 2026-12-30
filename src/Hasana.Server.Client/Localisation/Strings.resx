@@ -2902,10 +2902,10 @@
     <value>Revoke</value>
   </data>
   <data name="RevokeAgentNamed" xml:space="preserve">
-    <value>Revoke {0}</value>
+    <value>Revoke {0}, connected {1}</value>
   </data>
   <data name="RevokeAgentOf" xml:space="preserve">
-    <value>Revoke {0} of {1}</value>
+    <value>Revoke {0} of {1}, connected {2}</value>
   </data>
   <data name="RevokeAgentIntro" xml:space="preserve">
     <value>{0} can no longer read or change anything as you. To use it again, you have to connect it again.</value>

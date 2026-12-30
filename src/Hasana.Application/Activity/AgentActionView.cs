@@ -29,9 +29,9 @@ public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentAc
     /// <summary>What the agent answered a Decision request with; null when it did anything else.</summary>
     public DecisionOutcome? Decision { get; init; }
 
-    /// <summary>The comment an agent wrote at <paramref name="place" />, which needs its author loaded, with its start in plain words.</summary>
-    public static AgentActionView From(AgentActionPlace place, (Comment Comment, string Start) written) =>
-        new(AgentActionKind.Comment, written.Comment.Id, place, ActorSummary.Of(written.Comment.Author, written.Comment.AuthorKind), written.Comment.CreatedAt) { CommentStart = written.Start };
+    /// <summary>The comment an agent wrote, which needs its author loaded.</summary>
+    public static AgentActionView From(Comment comment, AgentCommentReadout readout) =>
+        new(AgentActionKind.Comment, comment.Id, readout.Place, ActorSummary.Of(comment.Author, comment.AuthorKind), comment.CreatedAt) { CommentStart = readout.Start };
 
     /// <summary>The verdict an agent gave at <paramref name="place" />, which needs its reviewer and deliverable loaded.</summary>
     public static AgentActionView From(AgentActionPlace place, ReviewVerdict verdict) =>

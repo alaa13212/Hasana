@@ -46,6 +46,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
     [Theory]
     [InlineData("http://desk.example/callback")]
     [InlineData("desk:callback")]
+    [InlineData("ldap://desk.example/callback")]
     [InlineData("data:/text/html,hello")]
     [InlineData("file:///callback")]
     [InlineData("JavaScript://desk/%0aalert(1)")]

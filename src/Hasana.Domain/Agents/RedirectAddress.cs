@@ -12,7 +12,10 @@ public static class RedirectAddress
 
     /// <summary>The schemes that belong to no single program.</summary>
     private static readonly string[] SHARED_SCHEMES =
-        ["http", "https", "ws", "wss", "ftp", "file", "javascript", "vbscript", "data", "blob", "filesystem", "about", "view-source", "intent"];
+    [
+        "http", "https", "ws", "wss", "ftp", "ftps", "sftp", "ssh", "telnet", "ldap", "ldaps", "smb", "nfs", "dav", "davs", "webdav", "webdavs", "rtsp", "rdp", "vnc", "irc", "ircs", "git", "svn",
+        "gopher", "nntp", "news", "file", "javascript", "vbscript", "data", "blob", "filesystem", "about", "view-source", "intent",
+    ];
 
     /// <summary>Whether <paramref name="address" /> is an https address, an http loopback one or one with a scheme of a program's own, without a fragment, user info or spaces.</summary>
     public static bool IsAllowed(string address) =>

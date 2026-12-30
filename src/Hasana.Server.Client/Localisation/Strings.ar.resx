@@ -2902,10 +2902,10 @@
     <value>إلغاء الوصول</value>
   </data>
   <data name="RevokeAgentNamed" xml:space="preserve">
-    <value>إلغاء وصول {0}</value>
+    <value>إلغاء وصول {0}، المرتبط في {1}</value>
   </data>
   <data name="RevokeAgentOf" xml:space="preserve">
-    <value>إلغاء وصول {0} لدى {1}</value>
+    <value>إلغاء وصول {0} لدى {1}، المرتبط في {2}</value>
   </data>
   <data name="RevokeAgentIntro" xml:space="preserve">
     <value>لن يستطيع {0} بعد الآن قراءة شيء أو تغييره باسمك. ولاستخدامه مجددًا عليك ربطه من جديد.</value>
