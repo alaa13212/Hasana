@@ -127,7 +127,7 @@ public sealed class PageEventAnalyzer : CompilationStartAnalyzerBase
         return null;
     }
 
-    /// <summary>What a local is declared with, or the collection a loop reads it from. A local that wrongly starts from itself has none.</summary>
+    /// <summary>What a local is declared with, or the collection a loop reads it from. A local used before its start ends, as in code still being typed, has none, so that following locals always ends.</summary>
     private static IOperation? StartOf(ILocalReferenceOperation local)
     {
         if (local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not { } declaration)
@@ -139,7 +139,7 @@ public sealed class PageEventAnalyzer : CompilationStartAnalyzerBase
             IForEachLoopOperation loop => loop.Collection,
             _ => null,
         };
-        return start?.Syntax.Span.Contains(local.Syntax.Span) == true ? null : start;
+        return start?.Syntax.Span.End <= local.Syntax.SpanStart ? start : null;
     }
 
     private static bool IsOfLibrary(IMethodSymbol method) => method.ContainingNamespace is { Name: LIBRARY, ContainingNamespace.IsGlobalNamespace: true };

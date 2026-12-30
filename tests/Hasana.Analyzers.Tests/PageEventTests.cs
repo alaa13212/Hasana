@@ -138,6 +138,7 @@ public sealed class PageEventTests
     [InlineData("Task saving = page.SaveAsync(); await saving;")]
     [InlineData("RestAsync();")]
     [InlineData("IElement row = row.QuerySelector(\"a\"); row.Click();")]
+    [InlineData("IElement row = cell; IElement cell = row; row.Click();")]
     public Task Other_events_are_left_alone(string statements) => AssertRaisedAsync(statements);
 
     [Fact]
