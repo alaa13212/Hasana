@@ -8,11 +8,14 @@ import { isWordsAlone } from "./pasting.js";
 const TYPED = new PluginKey("addresses");
 /** What ends a sentence or closes a bracket after an address. */
 const ENDS = /[.,;:!?'"»\])}،؛؟…]$/u;
+/** How many characters open, and close, words that are formatted. */
+const MARK_LENGTHS = { emphasis: 1, strong: 2, delete: 2 };
 const BRACKETS = { ")": "(", "]": "[", "}": "{" };
 
 /**
  * The plugin that makes links of the addresses of linkSchemes a person pastes or types, and linkTyped(view), which does so for the one just typed
- * when they leave it, and linkPasted(slice, state), which answers slice with links of the addresses in it, as it reads where state has its cursor.
+ * when they leave it, linkPasted(slice, state), which answers slice with links of the addresses in it, as it reads where state has its cursor, and
+ * keepWhole(markdown, tree), which answers Markdown that remark read as tree with the marks inside its addresses as letters.
  * findItem answers what a mention of the item at an address of this site
  * needs, its words and address, or nothing when the address is not an item's or the person may not read it.
  */
@@ -61,7 +64,7 @@ export function addressesOf({ linkSchemes, findItem }) {
             },
         },
     }));
-    return { plugin, linkTyped, linkPasted };
+    return { plugin, linkTyped, linkPasted, keepWhole };
 
     /** Links the selected words to text, or adds text as a link of its own, when it is one address; false for any other text. */
     function paste(view, text) {
@@ -134,6 +137,12 @@ export function addressesOf({ linkSchemes, findItem }) {
         return linked.append(line.cut(end));
     }
 
+    function keepWhole(markdown, tree) {
+        const runs = [...markdown.matchAll(each)].map(({ 0: word, index }) => ({ from: index, to: index + withoutEnd(word).length }));
+        const marks = runs.length > 0 ? marksInside(tree, runs) : [];
+        return marks.sort((one, other) => other - one).reduce((text, place) => `${text.slice(0, place)}\\${text.slice(place)}`, markdown);
+    }
+
     /** Puts a mention in place of the pasted link add once it is known to name an item of this site, unless it was changed by then. */
     async function mention(view, add, href) {
         const item = new URL(href).origin === location.origin ? await findItem(href) : null;
@@ -174,6 +183,26 @@ export function addressesOf({ linkSchemes, findItem }) {
         const type = change.doc.type.schema.marks.link;
         return change.addMark(from, to, type.create({ href })).removeStoredMark(type).setMeta(LINKED, true);
     }
+}
+
+/** Where the marks stand that open bold, italic or struck words inside the addresses of runs in the plain text under node, and those that close them. */
+function marksInside(node, runs) {
+    if (node.type === "link")
+        return [];
+
+    const children = node.children ?? [];
+    return children.flatMap((child, index) => {
+        const run = runs.findLast(({ from }) => from < child.position.start.offset);
+        const isInside = run && child.position.start.offset < run.to
+            && children.slice(0, index).some(({ type, position: { start, end } }) => type === "text" && start.offset <= run.from && run.from < end.offset);
+        return isInside ? marksOf(child) : marksInside(child, runs);
+    });
+}
+
+/** Where the marks of node and of the nodes in it stand. */
+function marksOf({ type, position: { start, end }, children = [] }) {
+    const places = Array.from({ length: MARK_LENGTHS[type] ?? 0 }, (_, index) => [start.offset + index, end.offset - index - 1]).flat();
+    return [...places, ...children.flatMap(marksOf)];
 }
 
 /** The text of a line, with one letter for each piece in it. */

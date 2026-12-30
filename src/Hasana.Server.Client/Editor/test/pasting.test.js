@@ -22,6 +22,16 @@ test("addresses are linked in pasted Markdown too", async () => {
     assert.equal(await pasted("- **see** www.example.com now"), "- **see** [www.example.com](https://www.example.com) now");
 });
 
+test("marks inside a pasted address are part of it", async () => {
+    assert.equal(await pasted("See https://a.example/__main__.html now"), "See <https://a.example/__main__.html> now");
+    assert.equal(await pasted("- **see** https://a.example/_next_/*b*/~~c~~ now"), "- **see** <https://a.example/_next_/*b*/~~c~~> now");
+});
+
+test("marks around a pasted address, or after a link, format its words", async () => {
+    assert.equal(await pasted("see **www.a.com** now"), "see **[www.a.com](https://www.a.com)** now");
+    assert.equal(await pasted("[a](https://a.example)**b** c"), "[a](https://a.example)**b** c");
+});
+
 test("letters that run on from the word before the cursor are no address, as when typed", async () => {
     const text = await write("foo", "foo");
 

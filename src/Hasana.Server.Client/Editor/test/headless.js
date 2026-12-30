@@ -1,4 +1,4 @@
-import { commands, config, editorState, editorStateCtx, init, keymap, parser, parserCtx, pasteRule, remarkCtx, remarkStringifyOptionsCtx, schema, serializer, serializerCtx } from "@milkdown/kit/core";
+import { commands, config, editorState, editorStateCtx, init, keymap, parser, parserCtx, pasteRule, remarkStringifyOptionsCtx, schema, serializer, serializerCtx } from "@milkdown/kit/core";
 import { Clock, Container, Ctx } from "@milkdown/kit/ctx";
 import { history, undo } from "@milkdown/kit/prose/history";
 import { TextSelection } from "@milkdown/kit/prose/state";
@@ -11,7 +11,7 @@ globalThis.location = { origin: "https://hasana.example" };
 
 const { addressesOf } = await import("../src/addresses.js");
 const { formatsOf } = await import("../src/formats.js");
-const { hasanaMarkdown, mention, withoutBoxes } = await import("../src/markdown.js");
+const { hasanaMarkdown, mention, readPasted } = await import("../src/markdown.js");
 const { KIT } = await import("../src/kit.js");
 const { pasteText } = await import("../src/pasting.js");
 
@@ -35,7 +35,7 @@ export async function write(markdown, before = "") {
     view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, ctx.get(parserCtx)(markdown).content).setMeta("addToHistory", false));
     select(before, before);
     const formats = formatsOf(view, ctx);
-    const parse = text => withoutBoxes(ctx.get(parserCtx)(text), { tree: ctx.get(remarkCtx).parse(text), markdown: text });
+    const parse = text => readPasted(ctx, text, addresses);
     return {
         select,
         press: name => formats[name].run(),

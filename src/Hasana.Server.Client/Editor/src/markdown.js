@@ -1,3 +1,4 @@
+import { parserCtx, remarkCtx } from "@milkdown/kit/core";
 import { headingSchema, codeBlockSchema, imageSchema, linkSchema } from "@milkdown/kit/preset/commonmark";
 import { tableCellSchema, tableHeaderSchema } from "@milkdown/kit/preset/gfm";
 import { Transform } from "@milkdown/kit/prose/transform";
@@ -12,8 +13,10 @@ import { evenRows } from "./tables.js";
 const HASANA = /^hasana:/i;
 const FILE_ID = /^hasana:attachment\/(\d+)/i;
 const MENTION_KIND = /^hasana:([a-z]+)\//i;
+/** One box of a checklist. */
+const BOX = "\\[[ \\txX]\\]";
 /** The boxes that start an item of a checklist, as its Markdown has them. */
-const BOXES = /^(?:\[[ \txX]\](?:[\s>]+|$))+/;
+const BOXES = new RegExp(`^(?:${BOX}(?:[\\s>]+|$))+`);
 /** Hides the kind of a mention from all but screen readers. */
 const HIDDEN_KIND = new CSSStyleSheet();
 HIDDEN_KIND.replaceSync(".kind { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }");
@@ -247,8 +250,15 @@ export function codeView({ noLanguage }) {
     });
 }
 
+/** What pasted Markdown says in the editor of ctx, its addresses whole, as keepWhole answers them, and its checklists as plain lists. */
+export function readPasted(ctx, source, { keepWhole }) {
+    const remark = ctx.get(remarkCtx);
+    const markdown = keepWhole(source, remark.parse(source));
+    return withoutBoxes(ctx.get(parserCtx)(markdown), { tree: remark.parse(markdown), markdown });
+}
+
 /** What markdown says, read as doc and by remark as tree, without the boxes of its checklists. */
-export function withoutBoxes(doc, { tree, markdown }) {
+function withoutBoxes(doc, { tree, markdown }) {
     const counts = boxCounts(tree, markdown);
     const change = new Transform(doc);
     let index = 0;
@@ -258,7 +268,7 @@ export function withoutBoxes(doc, { tree, markdown }) {
             return;
 
         const line = node.firstChild;
-        const boxes = new RegExp(`^(?:\\[[ \\txX]\\](?:\\s+|$)){1,${count}}`).exec(line.textBetween(0, line.content.size, null, "\n"));
+        const boxes = new RegExp(`^(?:${BOX}(?:\\s+|$)){1,${count}}`).exec(line.textBetween(0, line.content.size, null, "\n"));
         const start = change.mapping.map(position + 2);
         if (boxes)
             change.delete(start, start + boxes[0].length);

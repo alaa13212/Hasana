@@ -14,7 +14,7 @@ import { directions, isBlank } from "./directions.js";
 import { formatsOf, paragraphsOf } from "./formats.js";
 import { KIT } from "./kit.js";
 import { isInCode, linkAt, linkTarget, setLink, textBefore } from "./links.js";
-import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, withoutBoxes } from "./markdown.js";
+import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, readPasted } from "./markdown.js";
 import { cleanHtml, markOwn } from "./pastedHtml.js";
 import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
 import { deletePiece, deletePieceBefore } from "./pieces.js";
@@ -43,7 +43,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             decorations: ({ doc }) => isBlank(doc) ? DecorationSet.create(doc, [Decoration.node(0, doc.content.size, { class: "is-empty", "data-placeholder": placeholder })]) : null,
             clipboardSerializer: copySerializerOf(ctx.get(schemaCtx)),
             transformPastedHTML: clean,
-            transformPasted: fitTable,
+            transformPasted: fitPasted,
             handlePaste: paste,
             handleClick: pressLink,
             handleScrollToSelection: tellScroll,
@@ -120,13 +120,8 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         return cleaned.html;
     }
 
-    /** What pasted Markdown says, its checklists as plain lists. */
-    function readPasted(markdown) {
-        return withoutBoxes(ctx.get(parserCtx)(markdown), { tree: ctx.get(remarkCtx).parse(markdown), markdown });
-    }
-
     /** What is pasted, with links of the addresses in it, in the shape that the table under the cursor takes. */
-    function fitTable(slice, view) {
+    function fitPasted(slice, view) {
         if (!arriving.isPasted)
             return slice;
 
@@ -138,7 +133,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         const text = clipboardData?.getData("text/plain") ?? "";
         const isLiteral = isWordsAlone(view);
         if (text && (isLiteral || isInCode(view.state) || !clipboardData.getData("text/html") || !arriving.isFormatted)) {
-            pasteText(view, text, { parse: readPasted, link: addresses.linkPasted, isLiteral });
+            pasteText(view, text, { parse: text => readPasted(ctx, text, addresses), link: addresses.linkPasted, isLiteral });
             return true;
         }
 
@@ -151,7 +146,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             return false;
 
         event.preventDefault();
-        pasteText(view, event.data, { parse: readPasted, link: addresses.linkPasted, isLiteral: false });
+        pasteText(view, event.data, { parse: text => readPasted(ctx, text, addresses), link: addresses.linkPasted, isLiteral: false });
         return true;
     }
 
