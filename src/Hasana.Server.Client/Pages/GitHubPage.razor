@@ -37,6 +37,38 @@
             <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.Shown.WebhookAddress</code>
         </div>
 
+        @if (_settings.Shown.App is null)
+        {
+            @Connecting
+        }
+        else
+        {
+            <FoldedSection Id="github-replace" Heading="@Localizer["GitHubReplace"]">
+                <div class="flex flex-col gap-6">@Connecting</div>
+            </FoldedSection>
+        }
+    }
+</SettingsLayout>
+
+@code {
+    private readonly GitHubManifestForm _manifestForm = new();
+    private readonly GitHubKeysForm _keysForm = new();
+    private readonly ShownWithChanges<GitHubSettings> _settings;
+    private GitHubManifest? _manifest;
+    private RefusalForm<GitHubKeysForm> _keys = null!;
+
+    /// <summary>The code GitHub sends the browser back with once it creates the app.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "code")]
+    public string? Code { get; set; }
+
+    /// <summary>What was sent to GitHub with the app's description, sent back as it was.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "state")]
+    public string? State { get; set; }
+
+    public GitHubPage() => _settings = new ShownWithChanges<GitHubSettings>(StateHasChanged);
+
+    /// <summary>The two ways to connect an app: creating it, and pasting the keys of one that exists.</summary>
+    private RenderFragment Connecting => @<text>
         <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
             <RefusalForm Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]" OnAccepted="StateHasChanged">
                 <FormSection>
@@ -53,7 +85,7 @@
         </PageSection>
 
         <PageSection Id="github-keys" Heading="@Localizer["GitHubPasteKeys"]" Hint="@Localizer["GitHubPasteKeysHint"]">
-            <RefusalForm Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]" OnAccepted="ForgetSecrets">
+            <RefusalForm @ref="_keys" Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]" Buttons="ReplaceButton" OnAccepted="ForgetSecrets">
                 <FormSection>
                     <TextField Id="github-keys-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                                @bind-Value="_keysForm.ServerAddress"/>
@@ -65,24 +97,13 @@
                 </FormSection>
             </RefusalForm>
         </PageSection>
-    }
-</SettingsLayout>
+    </text>;
 
-@code {
-    private readonly GitHubManifestForm _manifestForm = new();
-    private readonly GitHubKeysForm _keysForm = new();
-    private readonly ShownWithChanges<GitHubSettings> _settings;
-    private GitHubManifest? _manifest;
-
-    /// <summary>The code GitHub sends the browser back with once it creates the app.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = "code")]
-    public string? Code { get; set; }
-
-    /// <summary>What was sent to GitHub with the app's description, sent back as it was.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = "state")]
-    public string? State { get; set; }
-
-    public GitHubPage() => _settings = new ShownWithChanges<GitHubSettings>(StateHasChanged);
+    /// <summary>What sends the keys once the person confirms that they replace those in use; null while no app is connected.</summary>
+    private RenderFragment<bool>? ReplaceButton => _settings.Shown?.App is not { } app ? null : isSending =>
+        @<ConfirmButton Id="github-replace-keys" Class="btn-primary" Text="@Localizer["GitHubReplace"]" Title="@Localizer["GitHubReplaceTitle"]" IsDisabled="isSending" OnConfirm="() => _keys.SubmitAsync()">
+            <Message>@Localizer.WithUserText("GitHubReplaceMessage", app.Slug)</Message>
+        </ConfirmButton>;
 
     protected override async Task OnInitializedAsync()
     {

@@ -32,6 +32,9 @@ public sealed class DeliverableKind : ITeamPolicyRow
     /// <summary>Whether every team starts with it.</summary>
     public bool IsBuiltIn { get; set; }
 
+    /// <summary>Whether the team saved it itself; a built-in kind it never saved gives way to the one a team above saved.</summary>
+    public bool IsSetByTeam { get; set; }
+
     public Team Team { get; set; } = null!;
 
     /// <summary>Whether a deliverable of this kind mirrors a GitHub pull request.</summary>

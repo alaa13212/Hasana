@@ -80,6 +80,34 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(["Code check"], await OfferedNamesAsync(_cast.Huda));
     }
 
+    [Theory]
+    [InlineData(DefaultReviewer.PersonBefore, true)]
+    [InlineData(DefaultReviewer.Team, true)]
+    [InlineData(DefaultReviewer.PersonBefore, false)]
+    public async Task A_task_nobody_asked_for_offers_the_types_of_its_assignees_teams_or_the_callers_and_names_no_reviewer(DefaultReviewer reviewer, bool isAssigned)
+    {
+        ReviewTypeForm art = Form("Art check");
+        art.DefaultReviewer = reviewer;
+        await DefineAsync(art);
+        ReviewTypeForm call = Form("Budget call");
+        call.Kind = ReviewKind.DecisionRequest;
+        call.DefaultReviewer = reviewer;
+        await DefineAsync(call);
+        if (isAssigned)
+            await _cast.Lina.AssignAsync(_cast.TaskId, _cast.Mona.Id);
+
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+            await db.Tasks.Where(task => task.Id == _cast.TaskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.RequesterId, (long?)null), Ct);
+
+        IReadOnlyList<OfferedReviewType> offered = (await _cast.Mona.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types;
+
+        Assert.Equal(["Art check", "Budget call"], offered.Select(type => type.Name));
+        Assert.All(offered, type => Assert.Equal((null, null), (type.ReviewerId, type.TeamId)));
+        await _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _cast.TaskId, TypeId = offered[1].Id, Question = "Spend it?", DeciderId = _cast.Lina.Id }, Ct);
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [new DeliverableForm { TypeId = offered[0].Id, ReviewerIds = [_cast.Lina.Id] }] }, Ct);
+        Assert.Equal("Art check", Assert.Single((await _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct)).Review!.Deliverables).Name);
+    }
+
     [Fact]
     public async Task A_reviewed_task_tells_whether_a_Review_type_of_a_Work_review_is_left_to_ask()
     {

@@ -140,6 +140,33 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
     }
 
     [Fact]
+    public async Task A_built_in_kind_a_team_never_saved_follows_the_team_above_until_it_saves_its_own()
+    {
+        TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
+        long studioLink = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.Link);
+        long artLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await Cast.Lina.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.ArtId, Name = "Art check", DeliverableKindId = artLink }, Ct);
+        DeliverableKindForm above = new() { TeamId = Cast.StudioId, Id = studioLink, Name = "Web page" };
+        await head.Teams.SaveDeliverableKindAsync(above, Ct);
+
+        ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct);
+        TeamPolicies policies = await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct);
+        DeliverableKindView inherited = KindNamed(policies, "Web page");
+        Assert.Equal([studioLink], options.Kinds.Select(kind => kind.Id));
+        Assert.Equal((studioLink, studioLink), (Assert.Single(options.Types).DeliverableKindId, Assert.Single(policies.ReviewTypes).DeliverableKindId));
+        Assert.Equal((studioLink, artLink, "Studio"), (inherited.Id, inherited.OwnId, inherited.TeamName));
+
+        DeliverableKindForm off = Form(string.Empty);
+        off.Id = artLink;
+        off.IsOffered = false;
+        await Cast.Lina.Teams.SaveDeliverableKindAsync(off, Ct);
+
+        Assert.Empty((await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Kinds);
+        DeliverableKindView own = Assert.Single((await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct)).DeliverableKinds, kind => kind.Carries == DeliverableCarries.Link);
+        Assert.Equal((artLink, null, false), (own.Id, own.OwnId, own.IsOffered));
+    }
+
+    [Fact]
     public async Task A_link_is_checked_against_its_kind_and_shown_with_the_kind()
     {
         long figma = await DefineAsync(HostForm("Figma file", "figma.com"));

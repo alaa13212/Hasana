@@ -23,8 +23,8 @@ public sealed record OfferedReviewType(
 {
     /// <summary>The offer of <paramref name="type" /> with the <paramref name="defaults" /> a task makes of it.</summary>
     public static OfferedReviewType From(ReviewType type, OfferedDefaults defaults) => new(type.Id, type.Kind, type.Name, defaults.TeamName, defaults.ReviewerId, defaults.TeamId,
-        defaults.DueDate, type.Rule, type.ApprovalsAsked, type.IsRequired, defaults.IsPending, type.DeliverableKindId);
+        defaults.DueDate, type.Rule, type.ApprovalsAsked, type.IsRequired, defaults.IsPending, defaults.DeliverableKindId);
 }
 
 /// <summary>What a task makes of a Review type's defaults, each as <see cref="OfferedReviewType" /> names it.</summary>
-public readonly record struct OfferedDefaults(string? TeamName, long? ReviewerId, long? TeamId, DateOnly DueDate, bool IsPending);
+public readonly record struct OfferedDefaults(string? TeamName, long? ReviewerId, long? TeamId, DateOnly DueDate, bool IsPending, long? DeliverableKindId);

@@ -3831,6 +3831,9 @@
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>من {0}</value>
   </data>
+  <data name="DeliverableKindInheritedHint" xml:space="preserve">
+    <value>هذا النوع من {0}. ما تحفظه هنا يحل محله لهذا الفريق والفرق التي تحته.</value>
+  </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>متوقف</value>
   </data>
@@ -4004,6 +4007,15 @@
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
     <value>تبقى طلبات السحب على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
+  </data>
+  <data name="GitHubReplace" xml:space="preserve">
+    <value>استبدال الاتصال</value>
+  </data>
+  <data name="GitHubReplaceTitle" xml:space="preserve">
+    <value>هل تريد استبدال الاتصال؟</value>
+  </data>
+  <data name="GitHubReplaceMessage" xml:space="preserve">
+    <value>تتوقف Hasana عن استخدام التطبيق {0} وتستخدم التطبيق الذي تخصه هذه المفاتيح.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>تصل إشعارات Webhook إلى هذا العنوان:</value>

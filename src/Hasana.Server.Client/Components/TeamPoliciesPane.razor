@@ -198,7 +198,7 @@
 
     private Task SaveKindAsync(DeliverableKindForm form)
     {
-        DeliverableKindView kind = _policies.Shown!.DeliverableKinds.FirstOrDefault(own => own.Id == form.Id)?.With(form) ?? DeliverableKindView.From(form, --_unsavedId);
+        DeliverableKindView kind = _policies.Shown!.DeliverableKinds.FirstOrDefault(own => own.IsChangedAs(form.Id))?.With(form) ?? DeliverableKindView.From(form, --_unsavedId);
         return _policies.MakeAsync(policies => policies.With(kind), () => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None));
     }
 

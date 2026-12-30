@@ -72,6 +72,23 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void A_Decision_type_with_nobody_before_the_assignee_names_no_decider(string code)
+    {
+        UseLanguage(code);
+        OfferedReviewType budget = new(9, ReviewKind.DecisionRequest, "Budget call", null, null, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, true, false);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [budget], []) { SuggestedId = DefaultServerAnswers.SAAD.Id });
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+
+        ask.Find("#ask-type-9").Click();
+        ask.Find("#decision-question").Change("Spend it?");
+        ask.Find("#request-approval-form").Submit();
+
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_waiting_typed_review_shows_its_types_name_as_the_status(string code)
     {
         UseLanguage(code);

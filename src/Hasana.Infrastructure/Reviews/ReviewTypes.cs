@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -8,36 +9,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
+internal sealed class ReviewTypes(HasanaDbContext db, ICurrentSession session) : IReviewTypes
 {
-    public async Task<TypeOffering?> ReadOfferingAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<TypeOffering> ReadOfferingAsync(TaskItem task, CancellationToken cancellationToken)
     {
         List<HandOff> handOffs = await ReadHandOffsAsync(task.Id, cancellationToken);
-        if (task.PersonIdBeforeAssignee(handOffs) is not { } beforeId)
-            return null;
-
-        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { TeamId: { } linkTeamId } ? [linkTeamId] : await ReadTeamIdsOfAsync(beforeId, cancellationToken);
+        long? beforeId = task.PersonIdBeforeAssignee(handOffs);
+        long personId = beforeId ?? task.RequesterId ?? task.AssigneeId ?? session.RequirePersonId();
+        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { TeamId: { } linkTeamId } ? [linkTeamId] : await ReadTeamIdsOfAsync(personId, cancellationToken);
         return await OfferingOfAsync(sources, beforeId, cancellationToken);
-    }
-
-    public async Task<TypeOffering?> ReadKindOfferingAsync(TaskItem task, long callerId, CancellationToken cancellationToken)
-    {
-        if (await ReadOfferingAsync(task, cancellationToken) is { } offering)
-            return offering;
-
-        long personId = task.RequesterId ?? task.AssigneeId ?? callerId;
-        return await OfferingOfAsync(await ReadTeamIdsOfAsync(personId, cancellationToken), personId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TypeOffer>> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        if (await ReadOfferingAsync(task, cancellationToken) is not { } offering)
-            return [];
-
-        (IReadOnlyDictionary<long, long> sourceOf, long beforeId) = offering;
+        (IReadOnlyDictionary<long, long> sourceOf, long? beforeId) = await ReadOfferingAsync(task, cancellationToken);
         long[] teamIds = sourceOf.Keys.ToArray();
         List<ReviewType> types = await db.ReviewTypes.AsNoTracking()
             .Include(type => type.Team)
+            .Include(type => type.DeliverableKind)
             .Where(type => teamIds.Contains(type.TeamId))
             .OrderBy(type => type.Team.Name).ThenBy(type => type.Name).ThenBy(type => type.Id)
             .ToListAsync(cancellationToken);
@@ -46,9 +35,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
 
     public async Task<bool> HasWorkTypeLeftAsync(TaskItem task, IReadOnlyCollection<long> waitingIds, CancellationToken cancellationToken)
     {
-        if (await ReadOfferingAsync(task, cancellationToken) is not { } offering)
-            return false;
-
+        TypeOffering offering = await ReadOfferingAsync(task, cancellationToken);
         long[] teamIds = offering.SourceOf.Keys.ToArray();
         return await db.ReviewTypes.AnyAsync(type => teamIds.Contains(type.TeamId) && type.Kind == ReviewKind.WorkReview && !waitingIds.Contains(type.Id), cancellationToken);
     }
@@ -86,7 +73,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
             .Select(membership => membership.TeamId)
             .ToListAsync(cancellationToken);
 
-    private async Task<TypeOffering> OfferingOfAsync(IReadOnlyList<long> sources, long beforeId, CancellationToken cancellationToken)
+    private async Task<TypeOffering> OfferingOfAsync(IReadOnlyList<long> sources, long? beforeId, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         Dictionary<long, long> sourceOf = new();

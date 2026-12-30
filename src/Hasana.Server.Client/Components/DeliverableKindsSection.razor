@@ -28,11 +28,15 @@
                     <span class="text-muted text-sm">@Localizer.WithUserText("DeliverableKindFrom", kind.TeamName)</span>
                 }
             </div>
-            @if (CanEdit && kind.TeamId == TeamId && kind.Id > 0)
+            @if (CanEdit && kind.Id > 0 && (kind.TeamId == TeamId || kind.OwnId is not null))
             {
                 DeliverableKindForm form = _forms.For(kind);
                 <FormDialog Id="@($"edit-deliverable-kind-{kind.Id}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
                             ButtonClass="btn-ghost btn-sm" Model="form" IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(kind)">
+                    @if (kind.TeamId != TeamId)
+                    {
+                        <p id="@($"deliverable-kind-{kind.Id}-inherited")" class="field-hint">@Localizer.WithUserText("DeliverableKindInheritedHint", kind.TeamName)</p>
+                    }
                     <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form" DefaultName="@DefaultNameOf(kind)"/>
                 </FormDialog>
             }
@@ -41,7 +45,7 @@
 </PageSection>
 
 @code {
-    private readonly PolicyRowForms<DeliverableKindView, DeliverableKindForm> _forms = new(kind => kind.Id, FormFor);
+    private readonly PolicyRowForms<DeliverableKindView, DeliverableKindForm> _forms;
 
     /// <summary>The id of the team whose panel this is.</summary>
     [Parameter, EditorRequired]
@@ -63,15 +67,18 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    public DeliverableKindsSection() => _forms = new PolicyRowForms<DeliverableKindView, DeliverableKindForm>(kind => kind.Id, FormFor);
+
     private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
                                                      IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <DeliverableKindFields Id="new-deliverable-kind-fields" Form="_forms.New(Seat)"/>
     </FormDialog>;
 
-    private static DeliverableKindForm FormFor(DeliverableKindView kind) => new()
+    /// <summary>The form that changes <paramref name="kind" />, or the team's own kind that gives way to it.</summary>
+    private DeliverableKindForm FormFor(DeliverableKindView kind) => new()
     {
-        Id = kind.Id,
-        TeamId = kind.TeamId,
+        Id = kind.OwnId ?? kind.Id,
+        TeamId = TeamId,
         Name = kind.Name,
         Carries = kind.Carries,
         LinkHost = kind.LinkHost,

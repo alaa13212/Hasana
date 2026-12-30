@@ -57,6 +57,34 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "This kind comes from Studio.")]
+    [InlineData("ar", "هذا النوع من Studio.")]
+    public void A_lead_changes_an_inherited_built_in_kind_for_their_own_team(string code, string hint)
+    {
+        UseLanguage(code);
+        List<DeliverableKindForm> saved = [];
+        DeliverableKindView inherited = LINK with { TeamId = 1, TeamName = "Studio", OwnId = 21 };
+        IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Kinds, new[] { inherited })
+            .Add(component => component.Save, form =>
+            {
+                saved.Add(form);
+                return Task.CompletedTask;
+            }));
+
+        Assert.StartsWith(hint, section.Find("#deliverable-kind-11-inherited").TextContent.Replace("\u2068", "").Replace("\u2069", ""));
+        section.Find("#deliverable-kind-11-fields-offered").Change(false);
+        section.Find("#edit-deliverable-kind-11-form").Submit();
+
+        DeliverableKindForm sent = Assert.Single(saved);
+        Assert.Equal((21L, TEAM, false), (sent.Id, sent.TeamId, sent.IsOffered));
+        DeliverableKindView own = inherited.With(sent);
+        Assert.Equal((21L, TEAM, null, false), (own.Id, own.TeamId, own.OwnId, own.IsOffered));
+    }
+
+    [Theory]
     [InlineData("en", "Link", "GitHub pull request")]
     [InlineData("ar", "رابط", "طلب دمج على GitHub")]
     public void A_built_in_kind_shows_Hasanas_name_in_the_language_until_its_team_renames_it(string code, string link, string pull)

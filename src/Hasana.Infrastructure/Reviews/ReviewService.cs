@@ -311,10 +311,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<TeamSummary> teams = (await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
             .Select(TeamSummary.From)
             .ToList();
-        IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, personId, cancellationToken);
+        IReadOnlyList<DeliverableKind> offeredKinds = await kinds.ReadOfferedAsync(task, cancellationToken);
+        IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, offeredKinds, cancellationToken);
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
-        IReadOnlyList<DeliverableKindView> offeredKinds = (await kinds.ReadOfferedAsync(task, cancellationToken)).Select(DeliverableKindView.From).ToList();
         List<PersonSummary> required = eligible.Where(person => requirement.RequiredIds.Contains(person.Id)).ToList();
         IReadOnlySet<long> outsiders = await readers.FindOutsidersAsync(named.Concat(required).Select(person => person.Id).Distinct().ToArray(), taskId, cancellationToken);
         AskableReviewers askable = new(named, required, teams, offered)
@@ -324,7 +324,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             UnableRequired = await ReadUnableAsync(requirement, personId, cancellationToken),
             StandIns = await ReadStandInsAsync(task, requirement, cancellationToken),
         };
-        return ReviewRequestOptions.From(askable, offeredKinds);
+        return ReviewRequestOptions.From(askable, offeredKinds.Select(DeliverableKindView.From).ToList());
     });
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)
@@ -401,7 +401,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         DeliverableTerms terms = TermsOf(asked, new Seating(requirement.SeatsOn(existing, authorId), authorId)) with { Name = existing?.Name ?? type.Name, IsTyped = true };
         RequireOptionalLetsNothingGo(new OptionalAsking(state.Work, existing, terms));
         HashSet<long> kept = existing?.Reviewers.Select(reviewer => reviewer.PersonId).ToHashSet() ?? [];
-        kept.Add(offer.PersonBeforeId);
+        if (offer.PersonBeforeId is { } beforeId)
+            kept.Add(beforeId);
 
         await RequireReviewersAsync(task, new ReviewerSelection(asked.ReviewerIds, asked.TeamId is { } team ? [team] : [], authorId, kept), cancellationToken);
 
@@ -478,12 +479,13 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return added;
     }
 
-    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, IReadOnlyList<DeliverableKind> offeredKinds, CancellationToken cancellationToken)
     {
         IReadOnlyList<TypeOffer> offers = await types.ReadOfferedAsync(task, cancellationToken);
         if (offers.Count == 0)
             return [];
 
+        long authorId = session.RequirePersonId();
         WorkReview? review = await reviews.FindAsync(task.Id, cancellationToken);
         HashSet<long> eligible = (await reviewers.ReadEligibleAsync(task, cancellationToken)).Select(person => person.Id).ToHashSet();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
@@ -492,14 +494,15 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ReviewType type = offer.Type;
             bool isShared = offers.Count(other => string.Equals(other.Type.Name, type.Name, StringComparison.CurrentCultureIgnoreCase)) > 1;
             bool isPersonAsked = type.DefaultReviewer == DefaultReviewer.PersonBefore;
-            bool isAskable = offer.PersonBeforeId != authorId && eligible.Contains(offer.PersonBeforeId);
+            long? askableId = offer.PersonBeforeId is { } beforeId && beforeId != authorId && eligible.Contains(beforeId) ? beforeId : null;
             Deliverable? asked = review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == type.Id);
             return OfferedReviewType.From(type, new OfferedDefaults(
                 isShared ? type.Team.Name : null,
-                isPersonAsked && isAskable ? offer.PersonBeforeId : null,
-                isPersonAsked ? null : offer.SourceTeamId,
+                isPersonAsked ? askableId : null,
+                isPersonAsked || offer.PersonBeforeId is null ? null : offer.SourceTeamId,
                 DefaultDueOf(new TypedRound(type, asked), calendar).Date,
-                review?.Deliverables.Any(deliverable => deliverable.TypeId == type.Id && deliverable.IsPending) ?? false));
+                review?.Deliverables.Any(deliverable => deliverable.TypeId == type.Id && deliverable.IsPending) ?? false,
+                offeredKinds.IdStandingFor(type.DeliverableKind)));
         }).ToList();
     }
 
