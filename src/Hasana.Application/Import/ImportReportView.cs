@@ -15,5 +15,5 @@ public sealed record ImportReportView(IReadOnlyList<ImportReportLoad> Loads, Imp
 
     /// <summary>The report of what <paramref name="readout" /> read.</summary>
     public static ImportReportView From(ImportReportReadout readout) =>
-        new(readout.Loads, readout.Load, readout.Entries.Select(ImportReportRow.From).ToList(), readout.Count);
+        new(readout.Loads, readout.Load, readout.Entries.Select(entry => ImportReportRow.From(entry, readout.Tasks.GetValueOrDefault(entry.Id))).ToList(), readout.Count);
 }

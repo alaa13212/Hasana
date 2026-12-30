@@ -53,7 +53,7 @@ public sealed record TaskDetailReadout
 
     public required IReadOnlyList<AttachmentView> Attachments { get; init; }
 
-    /// <summary>Whether the open task's assignee has left its team.</summary>
+    /// <summary>Whether the open task's assignee is not in its team or is deactivated.</summary>
     public required bool IsToReassign { get; init; }
 
     public required bool IsLate { get; init; }

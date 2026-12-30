@@ -200,4 +200,58 @@ public enum ImportReportKind
 
     /// <summary>The project arrived with its description cut to the length Hasana keeps.</summary>
     ProjectDescriptionShortened,
+
+    /// <summary>A file or link of the task that Asana did not give or Hasana did not download was left off.</summary>
+    TaskFileDropped,
+
+    /// <summary>An approval still pending in Asana arrived as an ordinary task.</summary>
+    ApprovalPendingMadeTask,
+
+    /// <summary>An approval approved in Asana arrived as an ordinary task.</summary>
+    ApprovalApprovedMadeTask,
+
+    /// <summary>An approval rejected in Asana arrived as an ordinary task.</summary>
+    ApprovalRejectedMadeTask,
+
+    /// <summary>An approval Asana had changes requested on arrived as an ordinary task.</summary>
+    ApprovalChangesRequestedMadeTask,
+
+    /// <summary>An approval Asana gave no status Hasana knows arrived as an ordinary task.</summary>
+    ApprovalMadeTask,
+
+    /// <summary>Asana did not share the project's list of tasks, and no earlier crawl read it; it was left out.</summary>
+    TasksUnavailable,
+
+    /// <summary>Asana did not share the project's list of tasks with the latest crawl; the one an earlier crawl read was used.</summary>
+    TasksOutdated,
+
+    /// <summary>As <see cref="TasksUnavailable" />, of the project's list of sections.</summary>
+    SectionsUnavailable,
+
+    /// <summary>As <see cref="TasksOutdated" />, of the project's list of sections.</summary>
+    SectionsOutdated,
+
+    /// <summary>As <see cref="TasksUnavailable" />, of the project's list of status updates.</summary>
+    StatusUpdatesUnavailable,
+
+    /// <summary>As <see cref="TasksOutdated" />, of the project's list of status updates.</summary>
+    StatusUpdatesOutdated,
+
+    /// <summary>As <see cref="TasksUnavailable" />, of the task's list of subtasks.</summary>
+    SubtasksUnavailable,
+
+    /// <summary>As <see cref="TasksOutdated" />, of the task's list of subtasks.</summary>
+    SubtasksOutdated,
+
+    /// <summary>As <see cref="TasksUnavailable" />, of the task's comments.</summary>
+    CommentsUnavailable,
+
+    /// <summary>As <see cref="TasksOutdated" />, of the task's comments.</summary>
+    CommentsOutdated,
+
+    /// <summary>As <see cref="TasksUnavailable" />, of the task's list of files and links.</summary>
+    AttachmentsUnavailable,
+
+    /// <summary>As <see cref="TasksOutdated" />, of the task's list of files and links.</summary>
+    AttachmentsOutdated,
 }

@@ -13,6 +13,9 @@ internal sealed record ProjectFacts(AsanaProject Asana, JsonObject Record, IRead
 
     public JsonArray? StatusUpdates { get; init; }
 
+    /// <summary>The lists of the project that Asana refused the latest crawl.</summary>
+    public IReadOnlyList<RefusedList> RefusedLists { get; init; } = [];
+
     /// <summary>The ids of the people its notes mention and the crawl lists, by the Asana ids of their users.</summary>
     public IReadOnlyDictionary<string, long> Mentioned { get; init; } = new Dictionary<string, long>();
 

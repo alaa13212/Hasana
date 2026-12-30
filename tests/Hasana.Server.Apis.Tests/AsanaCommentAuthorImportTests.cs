@@ -81,10 +81,12 @@ public sealed class AsanaCommentAuthorImportTests(PostgresContainer postgres) : 
         return await db.Tasks.Where(task => task.AsanaGid == gid).Select(task => task.Id).SingleAsync(Ct);
     }
 
-    /// <summary>The project and the task of each entry of the report about comments without an author.</summary>
+    /// <summary>The project and the task of each entry of the report about comments without an author, each of which links to its task.</summary>
     private async Task<IEnumerable<(string Project, string? Task)>> ReportedAsync()
     {
         ImportReportView report = await Crawl.ReportAsync();
-        return report.Entries.Where(entry => entry.Kind == ImportReportKind.CommentAuthorMissing).Select(entry => (entry.SourceName, entry.Subject));
+        List<ImportReportRow> reported = report.Entries.Where(entry => entry.Kind == ImportReportKind.CommentAuthorMissing).ToList();
+        Assert.All(reported, entry => Assert.NotNull(entry.Task?.Path));
+        return reported.Select(entry => (entry.SourceName, entry.Subject));
     }
 }

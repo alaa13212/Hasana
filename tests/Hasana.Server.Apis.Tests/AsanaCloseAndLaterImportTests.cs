@@ -154,12 +154,31 @@ public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : 
             () => _crawl.Load.RemoveTrialAsync(Ct),
             () => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser).ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = art }, Ct),
             () => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser).ChangeKindAsync(new ProjectKindChoice { ProjectId = project, Kind = ProjectKind.Delivery }, Ct),
+            () => _workspace.Server.Api<IAsanaMappingService>(_lead.Browser).SignOffAsync(new ProjectSignOff { ProjectId = project }, Ct),
+            () => _workspace.Server.Api<IAsanaMappingService>(_lead.Browser).SendBackAsync(new ProjectSendBack { ProjectId = project, Note = "Wrong team" }, Ct),
         ];
         foreach (Func<Task> call in calls)
             await TestWorkspace.AssertRefusedAsync(Refusal.ImportClosed, call);
 
         AsanaImportView afterDeleting = await _crawl.Import.DeleteRawCrawlAsync(new RawCrawlDeletion { ProjectId = project }, Ct);
         Assert.True(afterDeleting.IsClosed);
+    }
+
+    [Fact]
+    public async Task Closing_the_import_reaches_the_mapping_a_lead_has_open_and_the_deleted_crawl_has_no_end()
+    {
+        await _crawl.CrawlAsync();
+        Assert.NotNull((await _crawl.Import.GetAsync(Ct)).Crawl.EndedAt);
+        ChangeSignal onLead = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_lead.Browser).WatchAsync(LiveItem.ImportMapping, onLead.SignalAsync);
+        await onLead.DrainAsync();
+
+        await _crawl.Import.CloseImportAsync(Ct);
+
+        await onLead.WaitAsync();
+        Assert.True((await _workspace.Server.Api<IAsanaMappingService>(_lead.Browser).GetAsync(new AsanaMappingQuery(), Ct)).IsClosed);
+        CrawlView deleted = (await _crawl.Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct)).Crawl;
+        Assert.Equal((CrawlState.NotStarted, null), (deleted.State, deleted.EndedAt));
     }
 
     [Fact]

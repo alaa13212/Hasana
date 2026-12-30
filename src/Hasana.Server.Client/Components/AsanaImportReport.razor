@@ -43,11 +43,17 @@
                             else if (entry.Subject is { } subject)
                             {
                                 <span class="min-w-0">
-                                    <UserText Text="@subject"/>
+                                    @NameOf(subject, entry.Task?.Name == subject ? entry.Task.Path : null)
                                     @if (entry.WaitsOn is { } blocking)
                                     {
                                         @(" ")<span class="text-muted">@Localizer["ImportReportWaitsOn"]</span>@(" ")<UserText Text="@blocking"/>
                                     }
+                                </span>
+                            }
+                            @if (entry.Task is { } task && task.Name != entry.Subject)
+                            {
+                                <span class="min-w-0">
+                                    <span class="text-muted">@Localizer["ImportReportOfTask"]</span>@(" ")@NameOf(task.Name, task.Path)
                                 </span>
                             }
                             @if (entry.Template is { } template)
@@ -130,6 +136,10 @@
     private string LoadText(ImportReportLoad load) => load.ProjectName is { } project
         ? Localizer["ImportReportLoadOfProject", Localizer.Name(load.Kind), Formatter.BrowserDate(load.EndedAt), project.Isolated()]
         : Localizer["ImportReportLoadOn", Localizer.Name(load.Kind), Formatter.BrowserDate(load.EndedAt)];
+
+    /// <summary>The <paramref name="name" /> of a task, a link when there is a <paramref name="path" /> to it.</summary>
+    private static RenderFragment NameOf(string name, string? path) =>
+        @<text>@if (path is null) { <UserText Text="@name"/> } else { <a class="link" href="@path"><UserText Text="@name"/></a> }</text>;
 
     private object FigureText(GoalAmount? figure) => figure is { } amount ? Localizer.AmountText(amount) : Localizer["ImportReportNoFigure"];
 

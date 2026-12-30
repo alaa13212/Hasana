@@ -127,7 +127,12 @@
 
             <div class="flex flex-wrap gap-2">
                 <ActionButton Id="start-trial" Class="btn-primary" Text="@Localizer["AsanaImportStartTrial"]" IsDisabled="_picked.Count == 0" OnClick="() => StartAsync(ImportLoadKind.Trial)"/>
-                <ActionButton Id="start-bulk" Class="btn-outline" Text="@Localizer["AsanaImportStartBulk"]" IsDisabled="View.HasTasks || Crawled.Count == 0" OnClick="() => StartAsync(ImportLoadKind.Bulk)"/>
+                <ConfirmButton Id="start-bulk" Class="btn-outline" Text="@Localizer["AsanaImportStartBulk"]" Title="@Localizer["AsanaImportStartBulk"]" IsDisabled="View.HasTasks || Crawled.Count == 0" OnConfirm="() => StartAsync(ImportLoadKind.Bulk)">
+                    <Message>@Localizer["AsanaImportStartBulkMessage"]</Message>
+                    <Details>
+                        <BulkImportCount Projects="Crawled"/>
+                    </Details>
+                </ConfirmButton>
             </div>
             @if (View.HasTasks)
             {

@@ -82,6 +82,8 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
         Assert.Equal(blocking == "2101" ? DependencyType.StartToStart : DependencyType.FinishToFinish, type);
         ImportReportRow circle = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.DependencyCircleDropped, $"Task {blocking}", $"Task {blocked}"), (circle.Kind, circle.Subject, circle.WaitsOn));
+        Assert.Equal(circle.Subject, circle.Task?.Name);
+        Assert.NotNull(circle.Task?.Path);
     }
 
     [Theory]

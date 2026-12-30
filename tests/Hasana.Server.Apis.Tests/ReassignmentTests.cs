@@ -52,7 +52,7 @@ public sealed class ReassignmentTests(PostgresContainer postgres) : IAsyncLifeti
         await RemoveAsync(_lina, _omar.Id);
 
         TaskDetail detail = await _lina.Tasks.GetTaskAsync(_task, Ct);
-        Assert.Equal((true, _omar.Id), (detail.IsToReassign, detail.Assignee?.Id));
+        Assert.Equal((true, false, _omar.Id), (detail.IsToReassign, detail.IsAssigneeDeactivated, detail.Assignee?.Id));
         Assert.True(Assert.Single(detail.Subtasks).IsToReassign);
         Assert.Equal([(_task, true), (second, true), (closed, false)], await RowsAsync());
         Assert.False((await _lina.Tasks.GetTaskAsync(closed, Ct)).IsToReassign);
@@ -109,7 +109,8 @@ public sealed class ReassignmentTests(PostgresContainer postgres) : IAsyncLifeti
         await people.DeactivateAsync(_omar.Id, Ct);
         await _workspace.Admin.Teams.RemoveMemberAsync(_engineering, _omar.Id, Ct);
 
-        Assert.True((await _lina.Tasks.GetTaskAsync(_task, Ct)).IsToReassign);
+        TaskDetail left = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.True(left is { IsToReassign: true, IsAssigneeDeactivated: true });
         Assert.True((await _mona.Tasks.GetTaskAsync(drawing, Ct)).IsToReassign);
         Assert.Equal(_engineering, Assert.Single(await DeparturesAsync(_lina)).TeamId);
         Assert.Equal(_design, Assert.Single(await DeparturesAsync(_mona)).TeamId);

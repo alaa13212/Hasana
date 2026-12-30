@@ -27,7 +27,7 @@ public sealed class ImportReportEntry
     /// <summary>The name of what was lost or changed, such as a milestone or a person, or the figure Asana showed for a goal; null when it has none.</summary>
     [StringLength(MAX_SUBJECT_LENGTH)] public string? Subject { get; set; }
 
-    /// <summary>The Asana id of a milestone made a task; null for other entries.</summary>
+    /// <summary>The Asana id of the task the entry is about, or that lost what <see cref="Subject" /> names; null for entries about no one task.</summary>
     [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? SubjectGid { get; set; }
 
     /// <summary>The name of the task that the one named by <see cref="Subject" /> waits on, for a dropped dependency; null for other entries.</summary>

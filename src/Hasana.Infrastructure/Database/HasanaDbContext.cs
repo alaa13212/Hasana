@@ -451,7 +451,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
-    /// <summary>The open tasks to reassign: those whose assignee has left the Assignee team or is deactivated.</summary>
+    /// <summary>The open tasks to reassign: those whose assignee is not in the Assignee team or is deactivated.</summary>
     public IQueryable<TaskItem> TasksToReassign =>
         Tasks.Where(task => task.ClosedAt == null && task.AssigneeId != null && task.AssigneeTeamId != null
                             && (task.Assignee!.DeactivatedAt != null

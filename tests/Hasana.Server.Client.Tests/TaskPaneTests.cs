@@ -543,19 +543,35 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim is no longer in Engineering. Assign this task to someone else.")]
-    [InlineData("ar", "لم يعد Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
-    public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
+    [InlineData("en", false, "Huda Karim is not in Engineering. Add them to the team or assign this task to someone else.")]
+    [InlineData("ar", false, "ليس Huda Karim في فريق Engineering. أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.")]
+    [InlineData("en", true, "Huda Karim is not in Engineering. Assign this task to someone else.")]
+    [InlineData("ar", true, "ليس Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
+    public void A_task_to_reassign_says_who_is_not_in_which_team_and_offers_the_assignee_picker(string code, bool isDeactivated, string warning)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true, IsAssigneeDeactivated = isDeactivated });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal(warning, pane.Find("#task-reassign").TextContent.Trim());
+        Assert.Equal(warning, string.Join(' ', pane.Find("#task-reassign").TextContent.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries)));
         Assert.NotEmpty(pane.OptionsOf("task-assignee"));
         AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Huda Karim is not in Engineering.")]
+    [InlineData("ar", "ليس Huda Karim في فريق Engineering.")]
+    public void A_reader_who_may_not_assign_is_told_only_who_is_not_in_the_team(string code, string fact)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true, CanAssign = false });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(fact, pane.Find("#task-reassign").TextContent.Trim());
     }
 
     [Theory]

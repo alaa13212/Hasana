@@ -2958,8 +2958,14 @@
   <data name="ToReassign" xml:space="preserve">
     <value>بحاجة إلى إعادة إسناد</value>
   </data>
-  <data name="AssigneeLeftTeam" xml:space="preserve">
-    <value>لم يعد {0} في فريق {1}. أسند هذه المهمة إلى شخص آخر.</value>
+  <data name="AssigneeNotInTeam" xml:space="preserve">
+    <value>ليس {0} في فريق {1}.</value>
+  </data>
+  <data name="AddToTeamOrReassignAdvice" xml:space="preserve">
+    <value>أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.</value>
+  </data>
+  <data name="ReassignAdvice" xml:space="preserve">
+    <value>أسند هذه المهمة إلى شخص آخر.</value>
   </data>
   <data name="AssignedToPerson" xml:space="preserve">
     <value>مسندة إلى {0}</value>
@@ -15491,5 +15497,113 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
+    <value>ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana</value>
+  </data>
+  <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية، وكانت معلّقة في Asana</value>
+  </data>
+  <data name="ImportReportKindApprovalApprovedMadeTask" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية، وكانت مقبولة في Asana</value>
+  </data>
+  <data name="ImportReportKindApprovalRejectedMadeTask" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية، وكانت مرفوضة في Asana</value>
+  </data>
+  <data name="ImportReportKindApprovalChangesRequestedMadeTask" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية، وكانت تعديلات مطلوبة عليها في Asana</value>
+  </data>
+  <data name="ImportReportKindApprovalMadeTask" xml:space="preserve">
+    <value>أصبحت الموافقة مهمة عادية، ولم تعطِ Asana حالتها</value>
+  </data>
+  <data name="ImportReportKindTasksUnavailable" xml:space="preserve">
+    <value>بلا مهام لأن Asana لم تعرض قائمة المهام</value>
+  </data>
+  <data name="ImportReportKindTasksOutdated" xml:space="preserve">
+    <value>قد تكون المهام قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق</value>
+  </data>
+  <data name="ImportReportKindSectionsUnavailable" xml:space="preserve">
+    <value>بلا أقسام لأن Asana لم تعرض قائمتها</value>
+  </data>
+  <data name="ImportReportKindSectionsOutdated" xml:space="preserve">
+    <value>قد تكون الأقسام قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق</value>
+  </data>
+  <data name="ImportReportKindStatusUpdatesUnavailable" xml:space="preserve">
+    <value>بلا تحديثات حالة لأن Asana لم تعرض قائمتها</value>
+  </data>
+  <data name="ImportReportKindStatusUpdatesOutdated" xml:space="preserve">
+    <value>قد تكون تحديثات الحالة قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق</value>
+  </data>
+  <data name="ImportReportKindSubtasksUnavailable" xml:space="preserve">
+    <value>لم تُستورد المهام الفرعية لأن Asana لم تعرض قائمتها</value>
+  </data>
+  <data name="ImportReportKindSubtasksOutdated" xml:space="preserve">
+    <value>قد تكون المهام الفرعية قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق</value>
+  </data>
+  <data name="ImportReportKindCommentsUnavailable" xml:space="preserve">
+    <value>لم تُستورد التعليقات لأن Asana لم تعرضها</value>
+  </data>
+  <data name="ImportReportKindCommentsOutdated" xml:space="preserve">
+    <value>قد تكون التعليقات قديمة لأن Asana لم تعرضها مجددًا، فاستُخدمت تعليقات جلب سابق</value>
+  </data>
+  <data name="ImportReportKindAttachmentsUnavailable" xml:space="preserve">
+    <value>لم تُستورد الملفات والروابط لأن Asana لم تعرض قائمتها</value>
+  </data>
+  <data name="ImportReportKindAttachmentsOutdated" xml:space="preserve">
+    <value>قد تكون الملفات والروابط قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق</value>
+  </data>
+  <data name="ImportReportOfTask" xml:space="preserve">
+    <value>المهمة:</value>
+  </data>
+  <data name="AsanaTasksRefused" xml:space="preserve">
+    <value>لم تشارك {0} مهامه</value>
+  </data>
+  <data name="AsanaMappingLeadAllSigned" xml:space="preserve">
+    <value>وافقت على كل مشاريعك. ما زال بإمكانك إعادة أي منها بملاحظة لمشرفي مساحة العمل.</value>
+  </data>
+  <data name="AsanaMappingLeadSentBack" xml:space="preserve">
+    <value>لا مشروع ينتظرك الآن. المشاريع المُعادة لدى مشرفي مساحة العمل، ووافق على المشروع منها حين يصبح صحيحًا.</value>
+  </data>
+  <data name="AsanaImportStartBulkMessage" xml:space="preserve">
+    <value>يجري الاستيراد الكامل مرة واحدة. يمكنك إيقافه أثناء عمله، لكن لا يمكن التراجع عنه بعد انتهائه.</value>
+  </data>
+  <data name="AsanaImportBulkSigned" xml:space="preserve">
+    <value>كل المشاريع موافق عليها.</value>
+  </data>
+  <data name="AsanaImportBulkCountZero" xml:space="preserve">
+    <value>لا يجلب أي مشروع.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedZero" xml:space="preserve">
+    <value>لا مشاريع بلا موافقة.</value>
+  </data>
+  <data name="AsanaImportBulkCountOne" xml:space="preserve">
+    <value>يجلب مشروعًا واحدًا.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedOne" xml:space="preserve">
+    <value>مشروع واحد لم يُوافَق عليه بعد أو أُعيد.</value>
+  </data>
+  <data name="AsanaImportBulkCountTwo" xml:space="preserve">
+    <value>يجلب مشروعين.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedTwo" xml:space="preserve">
+    <value>مشروعان لم يُوافَق عليهما بعد أو أُعيدا.</value>
+  </data>
+  <data name="AsanaImportBulkCountFew" xml:space="preserve">
+    <value>يجلب {0} مشاريع.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedFew" xml:space="preserve">
+    <value>{0} مشاريع لم يُوافَق عليها بعد أو أُعيدت.</value>
+  </data>
+  <data name="AsanaImportBulkCountMany" xml:space="preserve">
+    <value>يجلب {0} مشروعًا.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedMany" xml:space="preserve">
+    <value>{0} مشروعًا لم يُوافَق عليها بعد أو أُعيدت.</value>
+  </data>
+  <data name="AsanaImportBulkCountOther" xml:space="preserve">
+    <value>يجلب {0} مشروع.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
+    <value>{0} مشروع لم يُوافَق عليها بعد أو أُعيدت.</value>
   </data>
 </root>

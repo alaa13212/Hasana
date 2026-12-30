@@ -7,7 +7,10 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="asana-mapping" Heading="@Localizer["AsanaMappingProjects"]">
-    <p class="text-muted text-sm">@Localizer[IsClosed ? "AsanaMappingClosedHint" : IsAdmin ? "AsanaMappingHint" : "AsanaMappingLeadHint"]</p>
+    @if (HintKey is { } hint)
+    {
+        <p id="asana-mapping-hint" class="text-muted text-sm">@Localizer[hint]</p>
+    }
     <ItemList TItem="ProjectMappingRow" Items="Rows" EmptyText="@Localizer[IsAdmin ? "AsanaMappingNoProjects" : "AsanaMappingLeadNothing"]" ItemKey="row => row.ProjectId" ItemId="@(row => $"mapping-{row.ProjectId}")">
         <ItemTemplate Context="row">
             <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
@@ -71,7 +74,10 @@
                     }
                     @if (row.CanSignOff && !IsClosed)
                     {
-                        <ActionButton Id="@($"sign-off-{row.ProjectId}")" Class="btn-primary btn-sm" Text="@Localizer["AsanaSignOff"]" OnClick="() => OnSignOff.InvokeAsync(new ProjectSignOff { ProjectId = row.ProjectId })"/>
+                        @if (row.SignOff != MappingSignOff.SignedOff)
+                        {
+                            <ActionButton Id="@($"sign-off-{row.ProjectId}")" Class="btn-primary btn-sm" Text="@Localizer["AsanaSignOff"]" OnClick="() => OnSignOff.InvokeAsync(new ProjectSignOff { ProjectId = row.ProjectId })"/>
+                        }
                         <SendBackButton ProjectId="row.ProjectId" OnSent="OnSentBack"/>
                     }
                 </div>
@@ -95,6 +101,14 @@
     /// <summary>How many rows the caller has in all.</summary>
     [Parameter, EditorRequired]
     public int TotalCount { get; set; }
+
+    /// <summary>How many of all the caller's rows await Sign-off.</summary>
+    [Parameter, EditorRequired]
+    public int AwaitingCount { get; set; }
+
+    /// <summary>How many of all the caller's rows were sent back.</summary>
+    [Parameter, EditorRequired]
+    public int SentBackCount { get; set; }
 
     /// <summary>Whether the caller is a workspace admin, who changes a row's team.</summary>
     [Parameter]
@@ -127,6 +141,17 @@
     /// <summary>Runs to read the next page of rows.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnShowMore { get; set; }
+
+    /// <summary>The key of what the page says above the rows; null for a lead with no rows, whom the empty list tells so.</summary>
+    private string? HintKey => this switch
+    {
+        { IsClosed: true } => "AsanaMappingClosedHint",
+        { IsAdmin: true } => "AsanaMappingHint",
+        { TotalCount: 0 } => null,
+        { AwaitingCount: > 0 } => "AsanaMappingLeadHint",
+        { SentBackCount: > 0 } => "AsanaMappingLeadSentBack",
+        _ => "AsanaMappingLeadAllSigned",
+    };
 
     private static string StateClass(MappingSignOff signOff) => signOff switch
     {

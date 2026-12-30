@@ -21,6 +21,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>The kinds of item found through a list of this kind, which stay from an earlier crawl that read the list while Asana refuses it, but for the record of a portfolio that another list now gives.</summary>
     public IReadOnlyList<RawItemKind> KeptWithList { get; init; } = [];
 
+    /// <summary>Whether the items that the stored copy of a list of this kind shows stay from an earlier crawl while Asana refuses the list.</summary>
+    public bool IsKeptWithFound { get; init; }
+
     /// <summary>What the crawl does when Asana refuses or rejects the read.</summary>
     public WhenRefused WhenRefused { get; init; }
 

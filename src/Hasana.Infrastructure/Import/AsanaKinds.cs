@@ -126,12 +126,14 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "tasks.json",
             Find = FoundInTasks,
+            IsKeptWithFound = true,
             HasPlan = HasMilestone,
         },
         new(RawItemKind.Subtasks, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/subtasks", TASK_FIELDS))
         {
             ZipPath = gid => $"tasks/{gid}/subtasks.json",
             Find = FoundInTasks,
+            IsKeptWithFound = true,
             HasPlan = HasMilestone,
         },
         new(RawItemKind.Stories, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/stories", STORY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/stories.json" },
@@ -139,6 +141,7 @@ internal static class AsanaKinds
         {
             ZipPath = gid => $"tasks/{gid}/attachments.json",
             Find = attachments => attachments.Where(IsKeptByAsana).Select(FileOf),
+            IsKeptWithFound = true,
         },
         new(RawItemKind.File, AsanaScope.Found, AsanaReading.File, gid => Fields($"attachments/{gid}", "download_url")) { NamedFile = AsanaFile.AttachedAs },
         new(RawItemKind.Portfolio, AsanaScope.Found, AsanaReading.Record, gid => Fields($"portfolios/{gid}", PORTFOLIO_FIELDS)) { ZipPath = gid => $"shared/portfolios/{gid}/portfolio.json" },
@@ -187,6 +190,9 @@ internal static class AsanaKinds
 
     /// <summary>The kinds the workspace has one list of that not every plan of Asana offers.</summary>
     public static RawItemKind[] PlanLists => In(AsanaScope.Workspace).Where(kind => kind.WhenRefused == WhenRefused.NoneOutsidePlan).Select(kind => kind.Kind).ToArray();
+
+    /// <summary>The kinds of list that stay with what their stored copy shows while Asana refuses them.</summary>
+    public static RawItemKind[] ListsKeptWithFound => ALL.Where(kind => kind.IsKeptWithFound).Select(kind => kind.Kind).ToArray();
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
 

@@ -281,7 +281,13 @@
                         @if (task.IsToReassign && task.Assignee is { } gone && task.AssigneeTeam is { } left)
                         {
                             <p id="task-reassign" class="alert alert-warning alert-soft text-sm" role="note">
-                                <span>@Localizer.WithUserText("AssigneeLeftTeam", gone.Name, left.Name)</span>
+                                <span>
+                                    @Localizer.WithUserText("AssigneeNotInTeam", gone.Name, left.Name)
+                                    @if (task.CanAssign)
+                                    {
+                                        @(" ")@Localizer[task.IsAssigneeDeactivated ? "ReassignAdvice" : "AddToTeamOrReassignAdvice"]
+                                    }
+                                </span>
                             </p>
                         }
                         @if (task.SuggestedAssignee is { } suggested)
