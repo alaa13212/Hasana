@@ -36,7 +36,11 @@ internal sealed class OrganisationSettingsService(
 
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
-        IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(form.ToValues(), ceiling.Megabytes);
+        OrganisationSettingsEdit edit = form.ToEdit();
+        if (edit.IsOvertakenBy(OrganisationSettingValues.Of(organisation, ceiling.Megabytes)))
+            throw new RefusedException(Refusal.OrganisationSettingChangedMeanwhile);
+
+        IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, ceiling.Megabytes);
         changes.RecordAuthor(admin, clock.GetUtcNow());
         db.OrganisationSettingChanges.AddRange(changes);
 

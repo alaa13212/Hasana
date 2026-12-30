@@ -73,6 +73,9 @@
     [Parameter]
     public bool IsDisabled { get; set; }
 
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
     /// <summary>What the preview shows: the picked file, else the saved logo unless it is to be removed.</summary>
     private string? Address
     {
@@ -91,6 +94,7 @@
             return;
 
         _refusal = picked.Refusal;
+        NotifyChanged();
         if (picked.Upload is null)
             return;
 
@@ -103,6 +107,7 @@
     private async Task RemoveAsync()
     {
         _refusal = null;
+        NotifyChanged();
         if (Value is not null)
         {
             _picked = null;
@@ -112,4 +117,6 @@
 
         await IsRemovedChanged.InvokeAsync(true);
     }
+
+    private void NotifyChanged() => EditContext.NotifyFieldChanged(new FieldIdentifier(EditContext.Model, nameof(Value)));
 }

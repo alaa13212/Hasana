@@ -23,9 +23,9 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PictureWatch OnChanged="StateHasChanged"/>
-<SettingsLayout Heading="@Localizer["People"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
+<SettingsLayout Heading="@Localizer["People"]" Intro="@(IsForAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
     <Actions>
-        @if (Person.IsWorkspaceAdmin)
+        @if (IsForAdmin)
         {
             <a id="invite-people" class="btn btn-primary btn-sm" href="@InvitesPage.ROUTE"><Icon Name="IconName.Plus" Class="size-4"/>@Localizer["InvitePeople"]</a>
         }

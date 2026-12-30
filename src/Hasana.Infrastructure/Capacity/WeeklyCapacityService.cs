@@ -3,16 +3,19 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Capacity;
 
-internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session, ILiveReach reach) : IWeeklyCapacityService
+internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson currentPerson, ICurrentSession session, ILiveReach reach, IChangeList changes) : IWeeklyCapacityService
 {
     public async Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken) => await db.ReadWeeklyCapacityDefaultsAsync(await db.ReadWeeklyCapacityMeasuresAsync(cancellationToken), cancellationToken);
 
@@ -24,16 +27,29 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
 
     public async Task SetDefaultAsync(DefaultWeeklyCapacityForm form, CancellationToken cancellationToken)
     {
-        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
         WeeklyCapacityMeasure measure = await db.ResolveWeeklyCapacityMeasureAsync(form.Measure, cancellationToken);
         if (!measure.AcceptsAsDefault(form.Value))
             throw new RefusedException(Refusal.InvalidWeeklyCapacity);
 
-        if (form.Value is { } value)
-            await UpsertAsync(db.WeeklyCapacityDefaults, new WeeklyCapacityDefault { Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, cancellationToken);
-        else
-            await RemoveAsync(db.WeeklyCapacityDefaults, measure, cancellationToken);
+        await db.ChangeHoldingOrganisationAsync(async () =>
+        {
+            WeeklyCapacityDefault? stored = (await db.WeeklyCapacityDefaults.ToListAsync(cancellationToken)).Find(capacity => capacity.Measure.IsSameAs(measure));
+            decimal? before = stored?.Value ?? measure.BuiltInDefault;
+            if (before == form.Value)
+                return;
+
+            if (form.Value is not { } value)
+                db.WeeklyCapacityDefaults.Remove(stored!);
+            else if (stored is not null)
+                stored.Value = value;
+            else
+                db.WeeklyCapacityDefaults.Add(new WeeklyCapacityDefault { Kind = measure.Kind, FieldName = measure.FieldName, Value = value });
+
+            changes.Add(admin, OrganisationSettingChange.OfWeeklyCapacity(new RecordedCapacityChange(measure, before, form.Value)));
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
 
         await reach.RecordCapacityAsync(db, personId: null, cancellationToken);
     }

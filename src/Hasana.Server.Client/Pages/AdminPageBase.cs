@@ -11,6 +11,9 @@ public abstract class AdminPageBase : ActingComponentBase
     [CascadingParameter]
     protected SignedInPerson Person { get; set; } = null!;
 
+    /// <summary>Whether the person signed in is a workspace admin, as far as Hasana last answered.</summary>
+    protected bool IsForAdmin => Person.IsWorkspaceAdmin && Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin;
+
     protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
 
     protected sealed override Task ReadAsync(CancellationToken cancellationToken) => Person.IsWorkspaceAdmin ? ReadForAdminAsync(cancellationToken) : Task.CompletedTask;

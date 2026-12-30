@@ -119,8 +119,12 @@
 
     private string HandleId(int index) => $"{RowId(index)}-handle";
 
-    /// <summary>Adds a row at the end.</summary>
-    private Task AddAsync() => ValueChanged.InvokeAsync([.. Value, NewItem()]);
+    /// <summary>Adds a row at the end, whose name is not checked before it is given one.</summary>
+    private async Task AddAsync()
+    {
+        await ValueChanged.InvokeAsync([.. Value, NewItem()]);
+        EditContext.NotifyFieldChanged(new FieldIdentifier(EditContext.Model, nameof(NewItem)));
+    }
 
     private Task RenameAsync(int index, ChangeEventArgs change)
     {

@@ -1,8 +1,12 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Branding;
+using Hasana.Application.Capacity;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
+using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -18,20 +22,23 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
 
     private static readonly DateTimeOffset NINE_UTC = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly OrganisationSettings SETTINGS = new()
+    {
+        TimeZone = "Asia/Riyadh",
+        WorkWeek = SetupForm.DEFAULT_WORK_WEEK,
+        MemberCapacity = 6,
+        BacklogCompletionWindowDays = 14,
+        DueDateReasonPresets = ["Scope changed", "Waiting on another team"],
+        AttachmentSizeLimitMegabytes = 25,
+        UploadCeilingMegabytes = 40,
+    };
+
     public OrganisationSettingsPageTests()
     {
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
         Services.AddSingleton<TimeProvider>(browserClock);
-        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default),
-            new OrganisationSettings
-            {
-                MemberCapacity = 6,
-                BacklogCompletionWindowDays = 14,
-                DueDateReasonPresets = ["Scope changed", "Waiting on another team"],
-                AttachmentSizeLimitMegabytes = 25,
-                UploadCeilingMegabytes = 40,
-            });
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), SETTINGS);
     }
 
     [Theory]
@@ -45,7 +52,7 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Equal(capacity, page.Find("label[for=member-capacity]").TextContent);
-        Assert.Equal(reasons, page.Find("fieldset legend").TextContent);
+        Assert.Equal(reasons, page.Find("fieldset:has(#due-date-reasons-fixed) legend").TextContent);
         Assert.StartsWith(other, page.Find("#due-date-reasons-fixed").TextContent.Trim());
         Assert.Equal(ceilingHint, page.Find("#attachment-size-limit-hint").TextContent);
     }
@@ -466,6 +473,182 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Time zone", "Work week", "Workspace default language", "moves no dates")]
+    [InlineData("ar", "المنطقة الزمنية", "أسبوع العمل", "اللغة الافتراضية لمساحة العمل", "لا ينقل أي تاريخ")]
+    public void Time_zone_work_week_and_default_language_start_as_they_stand_and_are_sent(string code, string timeZone, string workWeek, string language, string hint)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Assert.Equal(timeZone, page.Find("label[for=time-zone]").TextContent.Trim());
+        Assert.Equal([workWeek, language], page.FindAll("fieldset legend").Take(2).Select(legend => legend.TextContent.Trim()));
+        Assert.Contains(hint, page.Find("form").TextContent);
+        Assert.Equal("Asia/Riyadh", page.Find("#time-zone").GetAttribute("value"));
+        Assert.True(page.Find("#work-week-Sunday").HasAttribute("checked"));
+        Assert.False(page.Find("#work-week-Friday").HasAttribute("checked"));
+
+        page.Find("#time-zone").Change("Europe/London");
+        page.Find("#work-week-Sunday").Change(false);
+        page.Find("#default-language").Change("1");
+        page.Find("form").Submit();
+
+        OrganisationSettingsForm sent = SentForm();
+        Assert.Equal(("Europe/London", Language.ARABIC), (sent.TimeZone, sent.DefaultLanguage));
+        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], sent.WorkWeek);
+        Assert.Equal("Asia/Riyadh", sent.Before.TimeZone);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Sunday, Monday", "Weekly capacity default", "Task count: 6", "Task count: 9", "Story points: None", "Story points: 12.5")]
+    [InlineData("ar", "الأحد، الاثنين", "السعة الأسبوعية الافتراضية", "عدد المهام: 6", "عدد المهام: 9", "Story points: لا شيء", "Story points: 12.5")]
+    public void The_change_list_writes_the_calendar_the_language_and_Weekly_capacity_in_words(string code, string days, string capacity, params string[] capacities)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.TimeZone, From = ["Asia/Riyadh"], To = ["Europe/London"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.WorkWeek, From = ["Sunday", "Monday"], To = ["Monday"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.DefaultLanguage, From = ["en"], To = ["ar"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.WeeklyCapacity, From = ["", "6"], To = ["", "9.0"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.WeeklyCapacity, From = ["Story points"], To = ["Story points", "12.5"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        string[] values = page.FindAll("#change-list ol dd").Select(value => value.TextContent.Trim()).ToArray();
+        Assert.Equal(["Asia/Riyadh", "Europe/London", days], values[..3]);
+        Assert.Equal(["English", "العربية"], values[4..6]);
+        Assert.Equal(capacities, values[6..]);
+        Assert.Equal(capacity, page.FindAll("#change-list ol li > p.font-medium").Last().TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_changed_Weekly_capacity_default_shows_in_the_change_list_at_once()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        page.Find("#member-capacity").Change("8");
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.WeeklyCapacity, From = ["", "6"], To = ["", "9"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
+
+        page.Find("#weekly-capacity-defaults-0-value").Change("9");
+
+        page.WaitForAssertion(() => Assert.Contains("Task count: 9", page.Find("#change-list ol").TextContent));
+        Assert.Equal("8", page.Find("#member-capacity").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("#member-capacity", "8")]
+    [InlineData("#member-capacity", "0")]
+    [InlineData("#push-on", false)]
+    [InlineData("#reminder-hour", "10")]
+    public void The_note_that_changes_were_saved_goes_as_an_answer_changes(string field, object value)
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        page.Find("form").Submit();
+        Assert.Equal("Changes saved.", page.Find("#settings-saved").TextContent);
+
+        page.Find(field).Change(value);
+
+        Assert.Empty(page.FindAll("#settings-saved"));
+        page.Find("form").Submit();
+        Assert.Equal(value is "0", page.FindAll("#settings-saved").Count == 0);
+    }
+
+    [Fact]
+    public void The_note_that_changes_were_saved_goes_with_typing_and_with_a_new_reason()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.Find("form").Submit();
+        page.Find("form").Input("x");
+        Assert.Empty(page.FindAll("#settings-saved"));
+
+        page.Find("form").Submit();
+        Assert.Single(page.FindAll("#settings-saved"));
+        page.Find("#due-date-reasons-add").Click();
+        Assert.Empty(page.FindAll("#settings-saved, #due-date-reasons-refusal"));
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing was saved: someone else changed a setting you changed too.")]
+    [InlineData("ar", "لم يُحفظ شيء: غيّر شخص آخر إعدادًا غيّرته أنت أيضًا.")]
+    public void A_save_refused_because_a_setting_changed_meanwhile_shows_its_new_value_and_keeps_the_other_edits(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Server.Refuse<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default), Refusal.OrganisationSettingChangedMeanwhile);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), SETTINGS with { MemberCapacity = 7, BacklogCompletionWindowDays = 45 });
+
+        page.Find("#member-capacity").Change("8");
+        page.Find("#reminder-hour").Change("10");
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("7", page.Find("#member-capacity").GetAttribute("value")));
+        Assert.Equal(("45", "10"), (page.Find("#backlog-completion-window").GetAttribute("value"), page.Find("#reminder-hour").GetAttribute("value")));
+        Assert.Contains(words, page.Find("form").TextContent);
+        Assert.Empty(page.FindAll("#settings-saved"));
+        Server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
+        page.Find("form").Submit();
+        OrganisationSettingsForm sent = Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)).Last();
+        Assert.Equal((7, 7, 8, 10), (sent.Before.MemberCapacity, sent.MemberCapacity, sent.Before.ReminderHour, sent.ReminderHour));
+    }
+
+    [Fact]
+    public void After_a_save_the_page_shows_what_others_changed_and_the_next_save_starts_from_there()
+    {
+        UseLanguage("en");
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), SETTINGS with { ReminderHour = 10, BacklogCompletionWindowDays = 45 });
+
+        page.Find("#reminder-hour").Change("10");
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("45", page.Find("#backlog-completion-window").GetAttribute("value")));
+        Assert.Single(page.FindAll("#settings-saved"));
+        page.Find("form").Submit();
+        OrganisationSettingsForm next = Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)).Last();
+        Assert.Empty(next.ToEdit().Changed);
+    }
+
+    [Theory]
+    [InlineData("en", "Only a workspace admin can do this.")]
+    [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
+    public void Someone_who_just_lost_the_role_gets_the_plain_reason_alone(string code, string reason)
+    {
+        UseLanguage(code);
+        LoseTheRole();
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.WaitForAssertion(() => Assert.Equal(reason, page.Find("h1 + p").TextContent));
+        Assert.Empty(page.FindAll(".loading, form, [role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("form")]
+    [InlineData("#branding-form")]
+    [InlineData("#weekly-capacity-defaults-0-value")]
+    public void A_role_lost_while_the_page_is_open_is_taken_over_by_whatever_is_sent_next(string sent)
+    {
+        UseLanguage("en");
+        Server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding { Name = "Al-Noor" });
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        LoseTheRole();
+
+        if (sent.EndsWith("form", StringComparison.Ordinal))
+            page.Find(sent).Submit();
+        else
+            page.Find(sent).Change("9");
+
+        page.WaitForAssertion(() => Assert.Equal("Only a workspace admin can do this.", page.Find("h1 + p").TextContent));
+        Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_page_fits_a_phone(string code)
     {
@@ -475,6 +658,18 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
 
         AssertFitsAPhone(RenderAs(DefaultServerAnswers.ADMIN));
     }
+
+    /// <summary>Has Hasana refuse everything on the page that only a workspace admin may do.</summary>
+    private void LoseTheRole()
+    {
+        Server.Refuse<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default), Refusal.NotWorkspaceAdmin);
+    }
+
+    private OrganisationSettingsForm SentForm() => Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)));
 
     private IRenderedComponent<OrganisationSettingsPage> RenderAs(SignedInPerson person) =>
         Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(person));

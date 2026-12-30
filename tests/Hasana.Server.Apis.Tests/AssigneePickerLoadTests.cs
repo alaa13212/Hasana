@@ -20,7 +20,10 @@ public sealed class AssigneePickerLoadTests(PostgresContainer postgres)
     public async Task Assignee_loads_match_intake_member_load_across_teams_undated_and_private_tasks_excluding_closed_and_deleted()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        await workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser).ChangeAsync(new OrganisationSettingsForm { MemberCapacity = 4 }, Ct);
+        IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
+        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
+        form.MemberCapacity = 4;
+        await settings.ChangeAsync(form, Ct);
 
         long backend = await workspace.CreateTeamAsync("Backend");
         long research = await workspace.CreateTeamAsync("Research");

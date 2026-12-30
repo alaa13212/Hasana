@@ -440,6 +440,8 @@ public sealed class TeamPageTests : LocalisedContextBase
         page.Find("#team-policies-form").Submit();
 
         Assert.NotNull(page.Find("#policies-saved"));
+        page.Find("#policy-dispatchers-option-1").Click();
+        Assert.Empty(page.FindAll("#policies-saved"));
         TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
             .Argument<TeamPoliciesForm>();
         Assert.True(sent.IsLeadOnly);

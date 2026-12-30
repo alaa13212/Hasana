@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Capacity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,6 +56,17 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         From = [(!isOn).ToString()],
         To = [isOn.ToString()],
     };
+
+    /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, which is left out for none.</summary>
+    public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
+    {
+        Setting = OrganisationSetting.WeeklyCapacity,
+        From = Describe(change.Measure, change.From),
+        To = Describe(change.Measure, change.To),
+    };
+
+    private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
+        capacity is { } value ? [measure.FieldName, value.ToInvariantString()] : [measure.FieldName];
 
     private static string[] Describe(SignInProvider provider) => [provider.Issuer, provider.ClientId, .. provider.AllowedDomains];
 }

@@ -21,7 +21,7 @@
             {
                 @if (CanEdit)
                 {
-                    <RefusalForm Id="team-policies-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="SavedAsync">
+                    <RefusalForm @ref="_answers" Id="team-policies-form" SavedNoteId="policies-saved" Model="_form" Send="form => TeamService.ChangePoliciesAsync(form, CancellationToken.None)" SubmitText="@Localizer["SaveChanges"]" OnAccepted="SavedAsync">
                         <ToggleField Id="policy-lead-only" Label="@Localizer["PolicyLeadOnlyLabel"]" @bind-Value="_form.IsLeadOnly"/>
                         <ToggleField Id="policy-claiming" Label="@Localizer["PolicyClaimingLabel"]" @bind-Value="_form.IsClaimingAllowed"/>
                         <ToggleField Id="policy-form-required" Label="@Localizer["PolicyFormRequiredLabel"]" @bind-Value="_form.IsFormRequired"/>
@@ -44,13 +44,9 @@
                         }
                         else
                         {
-                            <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="ids => _form.DispatcherIds = ids" PersonNote="JoiningNote"/>
+                            <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="PickDispatchers" PersonNote="JoiningNote"/>
                         }
                     </RefusalForm>
-                    @if (_isSaved)
-                    {
-                        <p id="policies-saved" class="text-success" role="status">@Localizer["ChangesSaved"]</p>
-                    }
 
                     <section id="team-policies-preview" class="policy-preview">
                         <h3 class="field-name">@Localizer["PolicyPreviewHeading"]</h3>
@@ -114,7 +110,7 @@
     private TeamPoliciesForm _form = new();
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamMember> _members = [];
-    private bool _isSaved;
+    private RefusalForm<TeamPoliciesForm>? _answers;
 
     /// <summary>The id of what was added last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
@@ -183,16 +179,12 @@
             _form.DispatcherIds = null;
     }
 
-    private Task SaveAsync(TeamPoliciesForm form)
-    {
-        _isSaved = false;
-        return TeamService.ChangePoliciesAsync(form, CancellationToken.None);
-    }
+    private Task SavedAsync() => Task.WhenAll(LoadAsync(), OnSaved.InvokeAsync());
 
-    private async Task SavedAsync()
+    private void PickDispatchers(IReadOnlyList<long> ids)
     {
-        _isSaved = true;
-        await Task.WhenAll(LoadAsync(), OnSaved.InvokeAsync());
+        _form.DispatcherIds = ids;
+        _answers!.ForgetSaved();
     }
 
     private Task SaveTypeAsync(ReviewTypeForm form)

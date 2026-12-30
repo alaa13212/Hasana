@@ -38,6 +38,27 @@ public sealed class PeoplePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Only a workspace admin can do this.")]
+    [InlineData("ar", "لا يستطيع ذلك إلا مسؤول مساحة العمل.")]
+    public void Someone_who_lost_the_role_gets_the_plain_reason_alone_on_opening_the_page_or_on_their_next_change(string code, string reason)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PeoplePage> open = RenderAs(DefaultServerAnswers.ADMIN);
+        AskToDeactivateSara(open);
+        Server.Refuse<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Refusal.NotWorkspaceAdmin);
+        Server.Refuse<IPersonService>(service => service.DeactivateAsync(0, default), Refusal.NotWorkspaceAdmin);
+
+        open.Find("#deactivate-person-confirm").Click();
+        IRenderedComponent<PeoplePage> opened = RenderAs(DefaultServerAnswers.ADMIN);
+
+        foreach (IRenderedComponent<PeoplePage> page in new[] { open, opened })
+        {
+            page.WaitForAssertion(() => Assert.Equal(reason, page.Find(".settings-page > p").TextContent));
+            Assert.Empty(page.FindAll(".loading, #people, #invite-people, [role=alert]"));
+        }
+    }
+
+    [Theory]
     [InlineData("en", "Deactivate \u2068سارة\u2069?", "3 open tasks stay assigned", "have to be connected again")]
     [InlineData("ar", "تعطيل \u2068سارة\u2069؟", "تبقى 3 مهام مفتوحة", "ويلزم ربطها من جديد")]
     public void Deactivating_asks_first_and_names_what_happens(string code, string title, string tasks, string back)

@@ -17,7 +17,7 @@
         BrandColour shade = colour.ReadableShadeIn(Mode);
         <div id="@($"{Id}-contrast")" class="flex flex-wrap items-center gap-2 text-sm text-error" role="alert">
             <span>@Localizer["ColourContrast", Measured(colour), BrandColour.MIN_CONTRAST]</span>
-            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex.Isolated()]" OnClick="() => ValueChanged.InvokeAsync(shade.Hex)">
+            <ActionButton Id="@($"{Id}-use-shade")" Class="btn-sm" Text="@Localizer["UseShade", shade.Hex.Isolated()]" OnClick="() => ChangeAsync(shade.Hex)">
                 @Localizer.WithUserText("UseShade", new LeftToRightText(shade.Hex))
             </ActionButton>
         </div>
@@ -47,6 +47,9 @@
     [Parameter]
     public Expression<Func<string?>> ValueExpression { get; set; } = null!;
 
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
     /// <summary>The colour the picker starts at: the one written, else the page background's opposite.</summary>
     private string Picked => BrandColour.Parse(Value)?.Hex ?? BrandColour.BackgroundOf(Mode).TextColour().Hex;
 
@@ -56,5 +59,11 @@
     /// <summary>The contrast cut, not rounded, to one decimal.</summary>
     private double Measured(BrandColour colour) => Math.Floor(colour.ContrastWith(BrandColour.BackgroundOf(Mode)) * 10) / 10;
 
-    private Task PickAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString());
+    private Task PickAsync(ChangeEventArgs args) => ChangeAsync(args.Value?.ToString());
+
+    private async Task ChangeAsync(string? colour)
+    {
+        await ValueChanged.InvokeAsync(colour);
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
 }

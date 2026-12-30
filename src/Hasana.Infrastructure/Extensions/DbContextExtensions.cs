@@ -111,6 +111,10 @@ internal static class DbContextExtensions
     public static Task LimitLockWaitsAsync(this DbContext db, TimeSpan maxWait, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {((long)maxWait.TotalMilliseconds).ToInvariantString()}, true)", cancellationToken);
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the organisation.</summary>
+    public static Task ChangeHoldingOrganisationAsync(this DbContext db, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT 1 FROM organisations FOR NO KEY UPDATE", change);
+
     /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the portfolio with <paramref name="portfolioId" />.</summary>
     public static Task ChangeHoldingPortfolioAsync(this DbContext db, long portfolioId, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM portfolios WHERE id = {portfolioId} FOR NO KEY UPDATE", change);

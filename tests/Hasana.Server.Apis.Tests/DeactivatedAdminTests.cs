@@ -191,7 +191,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
 
     private static OrganisationSettingsForm ChangedSettings()
     {
-        OrganisationSettingsForm form = new OrganisationSettings().ToForm();
+        OrganisationSettingsForm form = new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = [DayOfWeek.Sunday] }.ToForm();
         form.AttachmentSizeLimitMegabytes--;
         return form;
     }

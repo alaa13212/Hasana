@@ -117,6 +117,24 @@
   <data name="OrganisationSettings" xml:space="preserve">
     <value>إعدادات المنظمة</value>
   </data>
+  <data name="OrganisationSettingTimeZone" xml:space="preserve">
+    <value>المنطقة الزمنية</value>
+  </data>
+  <data name="OrganisationSettingWorkWeek" xml:space="preserve">
+    <value>أسبوع العمل</value>
+  </data>
+  <data name="OrganisationSettingDefaultLanguage" xml:space="preserve">
+    <value>اللغة الافتراضية لمساحة العمل</value>
+  </data>
+  <data name="OrganisationSettingWeeklyCapacity" xml:space="preserve">
+    <value>السعة الأسبوعية الافتراضية</value>
+  </data>
+  <data name="CalendarChangeHint" xml:space="preserve">
+    <value>تغيير المنطقة الزمنية أو أسبوع العمل لا ينقل أي تاريخ. ما هو متأخر أو مستحق اليوم يتبعهما فورًا.</value>
+  </data>
+  <data name="RefusalOrganisationSettingChangedMeanwhile" xml:space="preserve">
+    <value>لم يُحفظ شيء: غيّر شخص آخر إعدادًا غيّرته أنت أيضًا. تظهر الآن قيمته الجديدة. راجعها ثم احفظ من جديد.</value>
+  </data>
   <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
     <value>سعة العضو</value>
   </data>

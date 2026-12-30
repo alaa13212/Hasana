@@ -1752,4 +1752,7 @@ public enum Refusal
 
     /// <summary>Someone asked to review or decide is deactivated.</summary>
     AskedPersonDeactivated,
+
+    /// <summary>Someone else changed an organisation setting after the admin who changes it too had read it.</summary>
+    OrganisationSettingChangedMeanwhile,
 }
