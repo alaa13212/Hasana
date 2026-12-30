@@ -457,7 +457,7 @@ else
         Layout = Layout,
         CalendarSpan = IsCalendar ? CalendarSpan : null,
         CompletionFilter = PickedCompletionFilter == OwnCompletionFilter && PickedCompletionFilter != Baseline.CompletionFilter ? null : PickedCompletionFilter,
-        WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
+        WindowDays = _windowDays == _ownWindowDays && _windowDays != Baseline.WindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
         Sort = Sort,

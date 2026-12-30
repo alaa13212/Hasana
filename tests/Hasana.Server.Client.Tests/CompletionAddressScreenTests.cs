@@ -195,6 +195,17 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
     }
 
+    [Fact]
+    public void A_default_of_the_projects_own_window_opens_as_no_change()
+    {
+        AnswerDefault(new SavedViewSettings { CompletionFilter = TaskFilter.CompletedOnly, WindowDays = OWN_WINDOW });
+        Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
+
+        IRenderedComponent<IComponent> page = Show();
+
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+    }
+
     private void AnswerDefault(SavedViewSettings settings) =>
         Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(new SavedViewSummary(1, "Default", true, settings), true));
 
