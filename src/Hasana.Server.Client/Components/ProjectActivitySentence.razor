@@ -1,0 +1,102 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ActorName Actor="Entry.Actor"/> @Change(Entry)
+
+@code {
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The change of a project the sentence tells, with who made it.</summary>
+    [Parameter, EditorRequired]
+    public ProjectActivityView Entry { get; set; } = null!;
+
+    /// <summary>What the change was, without the person who made it.</summary>
+    private RenderFragment Change(ProjectActivityView entry) => entry.Kind switch
+    {
+        ProjectActivityKind.Made => Localizer.WithUserText("ProjectActivityMade"),
+        ProjectActivityKind.Renamed => Localizer.WithUserText("ProjectActivityRenamed", entry.FromLabelOrName!, entry.ToLabelOrName!),
+        ProjectActivityKind.TeamChanged => Localizer.WithUserText("ProjectActivityTeamChanged", entry.FromLabelOrName!, entry.ToLabelOrName!),
+        ProjectActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
+        ProjectActivityKind.VisibilityChanged => Localizer.WithUserText("ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),
+        ProjectActivityKind.ReviewRulesChanged => Localizer.WithUserText("ProjectActivityReviewRulesChanged"),
+        ProjectActivityKind.OwnerChanged => OwnerSentence(entry),
+        ProjectActivityKind.RoleChanged => RoleSentence(entry),
+        ProjectActivityKind.KeyResourceAdded => Localizer.WithUserText("ProjectActivityKeyResourceAdded", entry.ToLabelOrName!),
+        ProjectActivityKind.KeyResourceRemoved => Localizer.WithUserText("ProjectActivityKeyResourceRemoved", entry.FromLabelOrName!),
+        ProjectActivityKind.KeyResourceRestored => Localizer.WithUserText("ProjectActivityKeyResourceRestored", entry.ToLabelOrName!),
+        ProjectActivityKind.StatusUpdatePosted => Localizer.WithUserText("ProjectActivityStatusUpdatePosted", entry.ToLabelOrName!),
+        ProjectActivityKind.StatusUpdateDeleted => Localizer.WithUserText("ProjectActivityStatusUpdateDeleted", entry.FromLabelOrName!),
+        ProjectActivityKind.Completed => Localizer.WithUserText("ProjectActivityCompleted"),
+        ProjectActivityKind.Reopened => Localizer.WithUserText("ProjectActivityReopened"),
+        ProjectActivityKind.Archived => Localizer.WithUserText("ProjectActivityArchived"),
+        ProjectActivityKind.Unarchived => Localizer.WithUserText("ProjectActivityUnarchived"),
+        ProjectActivityKind.StatusCadenceChanged => Localizer.WithUserText("ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)),
+        ProjectActivityKind.DecisionRecorded => Localizer.WithUserText("ProjectActivityDecisionRecorded", entry.ToLabelOrName!),
+        ProjectActivityKind.DecisionWithdrawn => Localizer.WithUserText("ProjectActivityDecisionWithdrawn", entry.ToLabelOrName!),
+        ProjectActivityKind.DecisionReinstated => Localizer.WithUserText("ProjectActivityDecisionReinstated", entry.ToLabelOrName!),
+        ProjectActivityKind.DecisionSuperseded => entry.FromLabelOrName is { } earlier
+            ? Localizer.WithUserText("ProjectActivityDecisionSuperseded", earlier, entry.ToLabelOrName!)
+            : Localizer.WithUserText("ProjectActivityTaskDecisionSuperseded", entry.ToLabelOrName!),
+        ProjectActivityKind.ShiftModeChanged => Localizer.WithUserText("ProjectActivityShiftModeChanged", Localizer.Name(entry.FromShiftMode!.Value), Localizer.Name(entry.ToShiftMode!.Value)),
+        ProjectActivityKind.StartDateMoved => DateSentence(entry, "ProjectActivityStartDate"),
+        ProjectActivityKind.TargetFinishMoved => DateSentence(entry, "ProjectActivityTargetFinish"),
+        ProjectActivityKind.MilestoneMarked => Localizer.WithUserText("ProjectActivityMilestoneMarked", entry.ToLabelOrName!),
+        ProjectActivityKind.MilestoneUnmarked => Localizer.WithUserText("ProjectActivityMilestoneUnmarked", entry.ToLabelOrName!),
+        ProjectActivityKind.MilestoneReached => Localizer.WithUserText("ProjectActivityMilestoneReached", entry.ToLabelOrName!),
+        ProjectActivityKind.MilestoneMoved => MilestoneSentence(entry),
+        ProjectActivityKind.FormMade => Localizer.WithUserText("ProjectActivityFormMade", entry.ToLabelOrName!),
+        ProjectActivityKind.FormChanged => Localizer.WithUserText("ProjectActivityFormChanged", entry.ToLabelOrName!),
+        ProjectActivityKind.FormTargetChanged => entry.ToLabelOrName is { } team
+            ? Localizer.WithUserText("ProjectActivityFormSendsTo", entry.FromLabelOrName!, team)
+            : Localizer.WithUserText("ProjectActivityFormAssignsNobody", entry.FromLabelOrName!),
+        ProjectActivityKind.FormOpened => Localizer.WithUserText("ProjectActivityFormOpened", entry.ToLabelOrName!),
+        ProjectActivityKind.FormOpenedToAnyone => Localizer.WithUserText("ProjectActivityFormOpenedToAnyone", entry.ToLabelOrName!),
+        ProjectActivityKind.FormLinkReplaced => Localizer.WithUserText("ProjectActivityFormLinkReplaced", entry.ToLabelOrName!),
+        ProjectActivityKind.FormDeleted => Localizer.WithUserText("ProjectActivityFormDeleted", entry.ToLabelOrName!),
+        ProjectActivityKind.FormRestored => Localizer.WithUserText("ProjectActivityFormRestored", entry.ToLabelOrName!),
+        ProjectActivityKind.FormClosed => Localizer.WithUserText("ProjectActivityFormClosed", entry.ToLabelOrName!),
+        ProjectActivityKind.FormOffered => Localizer.WithUserText("ProjectActivityFormOffered", entry.ToLabelOrName!),
+        ProjectActivityKind.FormTakenOffIntake => Localizer.WithUserText("ProjectActivityFormTakenOffIntake", entry.ToLabelOrName!),
+        ProjectActivityKind.RuleMade => Localizer.WithUserText("ProjectActivityRuleMade", entry.ToLabelOrName!),
+        ProjectActivityKind.RuleChanged => Localizer.WithUserText("ProjectActivityRuleChanged", entry.ToLabelOrName!),
+        ProjectActivityKind.RuleSwitchedOn => Localizer.WithUserText("ProjectActivityRuleSwitchedOn", entry.ToLabelOrName!),
+        ProjectActivityKind.RuleSwitchedOff => Localizer.WithUserText("ProjectActivityRuleSwitchedOff", entry.ToLabelOrName!),
+        ProjectActivityKind.RuleDeleted => Localizer.WithUserText("ProjectActivityRuleDeleted", entry.ToLabelOrName!),
+        _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+    };
+
+    private RenderFragment RoleSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleChanged", LinkedText.Of(entry.RolePerson!), from, to),
+        { ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleGiven", LinkedText.Of(entry.RolePerson!), to),
+        _ => Localizer.WithUserText("ProjectActivityRoleRemoved", LinkedText.Of(entry.RolePerson!), entry.FromLabelOrName!),
+    };
+
+    /// <summary>The sentence for a date set, moved or cleared, its key starting <paramref name="keyStart" />.</summary>
+    private RenderFragment DateSentence(ProjectActivityView entry, string keyStart) => entry switch
+    {
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText($"{keyStart}Moved", Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText($"{keyStart}Set", Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText($"{keyStart}Cleared", Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
+    };
+
+    /// <summary>The sentence for a Milestone's date set, moved or cleared.</summary>
+    private RenderFragment MilestoneSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneMoved", entry.ToLabelOrName!, Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText("ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
+    };
+
+    private RenderFragment OwnerSentence(ProjectActivityView entry) => entry switch
+    {
+        { FromOwner: { } from, ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerChanged", LinkedText.Of(from), LinkedText.Of(to)),
+        { ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerNamed", LinkedText.Of(to)),
+        _ => Localizer.WithUserText("ProjectActivityOwnerCleared", LinkedText.Of(entry.FromOwner!)),
+    };
+}

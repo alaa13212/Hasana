@@ -3,9 +3,11 @@ using Bunit.TestDoubles;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -20,6 +22,9 @@ public sealed class AgentScreenTests : LocalisedContextBase
     private const string REQUEST = "?client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&response_type=code&state=xyz";
 
     private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false, HasLetterShortcuts: true);
+
+    private static readonly AgentActionView AGENT_ACTION = new(AgentActionKind.Comment, 4, new AgentActionPlace(21, "Set up the rig", 3, "Brand"),
+        new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED);
 
     private readonly StubBrowserStorage _storage = new();
 
@@ -74,9 +79,54 @@ public sealed class AgentScreenTests : LocalisedContextBase
         page.Find("#consent-allow").Click();
 
         ApproveAgentForm approved = Assert.Single(Server.Sent<IAgentConsentService, ApproveAgentForm>(service => service.ApproveAsync(default!, default)));
-        Assert.Equal((access, "abc"), (approved.Access, approved.Request.ClientId));
+        Assert.Equal((access, "abc", 1L), (approved.Access, approved.Request.ClientId, approved.PersonId));
         Assert.Equal("http://127.0.0.1:5000/callback?code=the-code", Navigation.History.First().Uri);
         Assert.True(Navigation.History.First().Options.ForceLoad);
+    }
+
+    [Theory]
+    [InlineData("en", "You are now signed in as someone else, so nothing was connected. Check whom the agent would act for, then allow it again.")]
+    [InlineData("ar", "سُجّل الدخول الآن بحساب شخص آخر، فلم يُربط شيء. تحقّق ممن سيعمل الوكيل باسمه ثم اسمح له مجددًا.")]
+    public void Allowing_after_someone_else_signed_in_shows_the_request_again_for_them(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ConsentPage> page = OpenConsent();
+        page.Find("#access-ReadChangeAndReview").Change("on");
+        Server.Refuse<IAgentConsentService>(service => service.ApproveAsync(default!, default), Refusal.AgentPersonChanged);
+        Server.Answer<IAgentConsentService, ConsentView>(service => service.DescribeAsync(default!, default), DefaultServerAnswers.CONSENT with { PersonId = 2, PersonName = "Gina" });
+
+        page.Find("#consent-allow").Click();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent.Trim());
+        Assert.Contains("Gina", page.Markup, StringComparison.Ordinal);
+        Assert.True(page.Find("#access-ReadOnly").HasAttribute("checked"));
+        Assert.Single(Navigation.History);
+        Server.Answer<IAgentConsentService, string>(service => service.ApproveAsync(default!, default), "http://127.0.0.1:5000/callback?code=the-code");
+        page.Find("#consent-allow").Click();
+        Assert.Equal([1L, 2L], Server.Sent<IAgentConsentService, ApproveAgentForm>(service => service.ApproveAsync(default!, default)).Select(form => form.PersonId));
+        Assert.Empty(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Open the program")]
+    [InlineData("ar", "فتح البرنامج")]
+    public void An_answer_to_a_program_with_its_own_address_scheme_leaves_a_link_to_it_and_nothing_more_to_allow(string code, string open)
+    {
+        UseLanguage(code);
+        const string answer = "desk://app/callback?code=the-code";
+        Server.Answer<IAgentConsentService, string>(service => service.ApproveAsync(default!, default), answer);
+        Server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default), new FinishedProviderSignIn(answer));
+
+        IRenderedComponent<ConsentPage> consent = OpenConsent();
+        consent.Find("#consent-allow").Click();
+        Assert.Equal(answer, Navigation.History.First().Uri);
+        IRenderedComponent<ProviderCallbackPage> callback = Render<ProviderCallbackPage>();
+
+        Assert.Empty(consent.FindAll("#consent-allow"));
+        foreach (AngleSharp.Dom.IElement link in new[] { consent.Find("#agent-open-program"), callback.Find("#agent-open-program") })
+            Assert.Equal((open, answer), (link.TextContent, link.GetAttribute("href")));
+        AssertFitsAPhone(consent);
+        AssertFitsAPhone(callback);
     }
 
     [Fact]
@@ -209,18 +259,33 @@ public sealed class AgentScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Revoking_takes_the_connection_off_the_list_at_once()
+    public void Revoking_takes_the_connection_off_the_list_once_confirmed()
     {
         UseLanguage("en");
         IRenderedComponent<ConnectedAgentsPage> page = Render<ConnectedAgentsPage>();
+        page.Find("#revoke-4").Click();
+        Assert.Empty(Server.CallsTo<IAgentConnectionService>(service => service.RevokeAsync(0, default)));
 
         Server.Answer<IAgentConnectionService, OwnAgentConnections>(service => service.GetOwnAsync(default),
             new OwnAgentConnections(DefaultServerAnswers.MCP_ADDRESS, []));
-        page.Find("#revoke-4").Click();
+        page.Find("#revoke-4-confirm").Click();
 
         Assert.Equal([4L], Server.Sent<IAgentConnectionService, long>(service => service.RevokeAsync(0, default)));
         Assert.Empty(page.FindAll("#agent-connection-4"));
         Assert.Contains("No agent is connected.", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Desk helper can no longer read or change anything as you. To use it again, you have to connect it again.", "Desk helper can no longer read or change anything as سارة. To use it again, they have to connect it again.")]
+    [InlineData("ar", "لن يستطيع Desk helper بعد الآن قراءة شيء أو تغييره باسمك. ولاستخدامه مجددًا عليك ربطه من جديد.", "لن يستطيع Desk helper بعد الآن قراءة شيء أو تغييره باسم سارة. ولاستخدامه مجددًا يجب ربطه من جديد.")]
+    public void Revoking_asks_first_and_names_the_client_and_for_an_admin_the_person(string code, string own, string admins)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(own, Render<ConnectedAgentsPage>().Find("#revoke-4-dialog p").TextContent.Trim());
+        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(DefaultServerAnswers.ADMIN);
+        Assert.Equal(admins, page.Find("#revoke-4-dialog p").TextContent.Trim());
+        Assert.Contains("سارة", page.Find("#revoke-4").GetAttribute("aria-label"), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -303,15 +368,17 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void The_activity_page_lists_what_agents_did_and_where(string code, string title, string commented)
     {
         UseLanguage(code);
-        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED)]);
+        Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            new ActivityPage<AgentActionView>([AGENT_ACTION with { CommentStart = "The rig is ready." }], HasMore: false));
         Navigation.NavigateTo(AgentActivityPage.PathOf(7, DefaultServerAnswers.CONNECTED));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent);
         Assert.Contains($"Sara[bot] {commented}", page.Find("#agent-activity li").TextContent, StringComparison.Ordinal);
-        Assert.Equal("/projects/3?task=21", page.Find("#agent-activity a").GetAttribute("href"));
+        Assert.Contains("The rig is ready.", page.Find("#agent-activity li").TextContent, StringComparison.Ordinal);
+        Assert.Equal([("/projects/3?task=21", "Set up the rig"), ("/projects/3", "Brand")], page.FindAll("#agent-activity a").Select(link => (link.GetAttribute("href"), link.TextContent)));
+        Assert.Empty(page.FindAll("#agent-activity-more"));
         Assert.Equal(new AgentActivityQuery { PersonId = 7, Since = DefaultServerAnswers.CONNECTED },
             Assert.Single(Server.Sent<ITaskActivityService, AgentActivityQuery>(service => service.GetByAgentsAsync(default!, default))));
     }
@@ -322,15 +389,59 @@ public sealed class AgentScreenTests : LocalisedContextBase
     public void The_activity_page_lists_the_verdicts_and_decisions_agents_gave(string code, string verdict, string decided)
     {
         UseLanguage(code);
-        AgentActionView action = new(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED);
-        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [action with { Verdict = Verdict.RequestChanges }, action with { Decision = DecisionOutcome.Declined }]);
+        Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            new ActivityPage<AgentActionView>([AGENT_ACTION with { Kind = AgentActionKind.Verdict, Verdict = Verdict.RequestChanges }, AGENT_ACTION with { Kind = AgentActionKind.DecisionAnswer, Decision = DecisionOutcome.Declined }], HasMore: false));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 
         Assert.Contains($"Sara[bot] {verdict}", page.FindAll("#agent-activity li")[0].TextContent.ReplaceLineEndings(string.Empty), StringComparison.Ordinal);
         Assert.Contains($"Sara[bot] {decided}", page.FindAll("#agent-activity li")[1].TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "completed the project", "Show more")]
+    [InlineData("ar", "أكمل المشروع", "عرض المزيد")]
+    public void The_activity_page_lists_changes_of_projects_and_shows_more_on_request(string code, string completed, string more)
+    {
+        UseLanguage(code);
+        AgentActionView change = AGENT_ACTION with
+        {
+            Kind = AgentActionKind.ProjectChange,
+            Place = new AgentActionPlace(null, null, 3, "Brand"),
+            ProjectChange = new ProjectActivityView(AGENT_ACTION.Actor, AGENT_ACTION.At, ProjectActivityKind.Completed, null, null),
+        };
+        AgentActionView described = change with { EntryId = 5, ProjectChange = change.ProjectChange with { Kind = ProjectActivityKind.DescriptionChanged, RevisionId = 8 } };
+        Server.Answer<ITaskActivityService, AgentActivityQuery, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            query => query.Before is null ? new ActivityPage<AgentActionView>([change], HasMore: true) : new ActivityPage<AgentActionView>([described], HasMore: false));
+        IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
+
+        AngleSharp.Dom.IElement row = Assert.Single(page.FindAll("#agent-activity li"));
+        Assert.Contains(completed, row.TextContent, StringComparison.Ordinal);
+        Assert.Equal("/projects/3", row.QuerySelectorAll("a")[^1].GetAttribute("href"));
+        Assert.Equal(more, page.Find("#agent-activity-more").TextContent.Trim());
+        page.Find("#agent-activity-more").Click();
+
+        Assert.Equal(2, page.FindAll("#agent-activity li").Count);
+        Assert.NotEmpty(page.FindAll("#project-description-changes-8"));
+        Assert.Empty(page.FindAll("#agent-activity-more"));
+        Assert.Equal(new AgentActionCursor(change.At, change.Kind, change.EntryId), Server.Sent<ITaskActivityService, AgentActivityQuery>(service => service.GetByAgentsAsync(default!, default))[^1].Before);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("99999999999999")]
+    [InlineData("-99999999999999")]
+    [InlineData("99999999999999999999999")]
+    [InlineData("yesterday")]
+    public void A_since_that_is_no_moment_counts_as_none(string since)
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{AgentActivityPage.ROUTE}?person=7&since={since}");
+
+        Render<AgentActivityPage>();
+
+        Assert.Equal(new AgentActivityQuery { PersonId = 7 }, Assert.Single(Server.Sent<ITaskActivityService, AgentActivityQuery>(service => service.GetByAgentsAsync(default!, default))));
     }
 
     [Theory]

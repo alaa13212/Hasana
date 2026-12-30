@@ -27,6 +27,10 @@
         <a class="btn" href="@Home.ROUTE">@Localizer["Home"]</a>
     }
 }
+else if (_answeredTo is { } program)
+{
+    <AgentAnswered Address="@program"/>
+}
 else if (_view.FaultyRequestAddress is { } faulty)
 {
     <p id="consent-faulty">@Localizer["AgentFaultyRequest"]</p>
@@ -73,6 +77,10 @@ else
     private readonly AuthorizationQuery _query = new();
     private ConsentView? _view;
     private Refusal? _refusal;
+
+    /// <summary>The address of the program the answer went to, which leaves this page open; null while nothing went to one.</summary>
+    private string? _answeredTo;
+
     private AgentAccess _access = AgentAccess.ReadOnly;
 
     [SupplyParameterFromQuery(Name = "client_id")]
@@ -106,6 +114,12 @@ else
         _query.State = State;
         _query.Resource = Resource;
 
+        await ShowRequestAsync();
+    }
+
+    /// <summary>Shows the request for whoever is signed in now, or has them finish signing in first.</summary>
+    private async Task ShowRequestAsync()
+    {
         SignInState state = await SignInService.GetStateAsync(CancellationToken.None);
         if (!state.IsSetUp)
         {
@@ -121,6 +135,8 @@ else
         }
 
         await Pending.TakeAsync();
+        _view = null;
+        _access = AgentAccess.ReadOnly;
         try
         {
             _view = await Consent.DescribeAsync(_query, CancellationToken.None);
@@ -132,19 +148,26 @@ else
     }
 
     private Task AllowAsync() => AnswerAsync(() => Consent.ApproveAsync(
-        new ApproveAgentForm { Request = _query, Access = _access, HasanaAddress = Navigation.BaseUri }, CancellationToken.None));
+        new ApproveAgentForm { Request = _query, PersonId = _view!.PersonId, Access = _access, HasanaAddress = Navigation.BaseUri }, CancellationToken.None));
 
-    /// <summary>Sends the browser where <paramref name="answer" /> says, or shows why it is refused.</summary>
+    /// <summary>Sends the browser where <paramref name="answer" /> says, or shows why it is refused, with the request anew when it named someone else.</summary>
     private async Task AnswerAsync(Func<Task<string>> answer)
     {
         _refusal = null;
         try
         {
-            Navigation.NavigateTo(await answer(), forceLoad: true);
+            string address = await answer();
+            if (RedirectAddress.OpensByOwnScheme(address))
+                _answeredTo = address;
+
+            Navigation.NavigateTo(address, forceLoad: true);
         }
         catch (RefusedException refused)
         {
-            _refusal = refused.Reason;
+            if (refused.Reason == Refusal.AgentPersonChanged)
+                await ShowRequestAsync();
+
+            _refusal ??= refused.Reason;
         }
     }
 }

@@ -11,11 +11,12 @@ public sealed record ConsentView(
     string ReturnAddress,
     bool IsReturnToThisComputer,
     string OrganisationName,
+    long PersonId,
     string PersonName,
     string? FaultyRequestAddress = null)
 {
     /// <summary>What the consent page shows of <paramref name="client" /> with what <paramref name="readout" /> read beside its request.</summary>
     public static ConsentView From(AgentClient client, ConsentReadout readout) =>
-        new(client.Name, client.Host, readout.ReturnAddress, RedirectAddress.IsLoopback(readout.ReturnAddress), readout.OrganisationName, readout.PersonName,
+        new(client.Name, client.Host, readout.ReturnAddress, RedirectAddress.IsOnThisComputer(readout.ReturnAddress), readout.OrganisationName, readout.PersonId, readout.PersonName,
             readout.FaultyRequestAddress);
 }

@@ -22,6 +22,8 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
 
     private static readonly ActivityView CHANGE = new(MONA.AsActor(), DefaultServerAnswers.POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null, RevisionId: REVISION);
 
+    private static readonly AgentActionPlace RIG = new(21, "Set up the rig", 3, "Brand");
+
     private static readonly DescriptionDiff DIFF = new(
     [
         new DiffLine(DiffKind.Same, [new DiffPart(DiffKind.Same, "راجع التصميم مع "), new DiffPart(DiffKind.Same, "سارة علي", IsName: true), new DiffPart(DiffKind.Same, " قبل "), new DiffPart(DiffKind.Removed, "الخميس"), new DiffPart(DiffKind.Added, "الأحد")]),
@@ -245,8 +247,8 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     public void Agent_activity_opens_the_diff_of_a_description_an_agent_saved(string code, string view)
     {
         UseLanguage(code);
-        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED, CHANGE with { Actor = new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor() })]);
+        Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            new ActivityPage<AgentActionView>([AgentActionView.From(RIG, CHANGE with { Actor = new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor() })], HasMore: false));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
         IElement button = page.Find($"#description-changes-{REVISION}");
@@ -260,8 +262,8 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     public void An_agent_action_that_is_not_a_description_change_has_no_button()
     {
         UseLanguage("en");
-        Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, MONA.AsActor(), DefaultServerAnswers.CONNECTED, DefaultServerAnswers.ACTIVITY[^1])]);
+        Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
+            new ActivityPage<AgentActionView>([AgentActionView.From(RIG, DefaultServerAnswers.ACTIVITY[^1])], HasMore: false));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 

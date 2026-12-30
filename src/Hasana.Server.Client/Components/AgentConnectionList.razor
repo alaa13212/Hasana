@@ -1,6 +1,9 @@
 @using Hasana.Application.Agents
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
 @inject IStringLocalizer<Strings> Localizer
+@inject IFormatter Formatter
 
 <ItemList TItem="AgentConnectionView" Id="agent-connections" Items="Connections" EmptyText="@Localizer["NoConnectedAgents"]" IsPlain="true"
           ItemId="@(connection => $"agent-connection-{connection.Id}")">
@@ -24,7 +27,13 @@
         <div class="flex flex-wrap justify-end gap-2">
             <a class="btn btn-ghost btn-sm" href="@ActivityOf(connection)">@Localizer["AgentActivity"]</a>
             @Actions?.Invoke(connection)
-            <ActionButton Id="@($"revoke-{connection.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Revoke"]" OnClick="() => OnRevoke.InvokeAsync(connection)"/>
+            <ConfirmButton Id="@($"revoke-{connection.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Revoke"]" AriaLabel="@RevokingOf(connection)" Title="@RevokingOf(connection)" OnConfirm="() => OnRevoke.InvokeAsync(connection)">
+                <Message>
+                    @(ShouldShowPerson
+                        ? Localizer.WithUserText("RevokeAgentOfIntro", connection.ClientName, connection.Person.Name)
+                        : Localizer.WithUserText("RevokeAgentIntro", connection.ClientName))
+                </Message>
+            </ConfirmButton>
         </div>
     </ItemTemplate>
 </ItemList>
@@ -44,6 +53,11 @@
     /// <summary>More that can be done with a connection; null for nothing.</summary>
     [Parameter]
     public RenderFragment<AgentConnectionView>? Actions { get; set; }
+
+    /// <summary>What revoking <paramref name="connection" /> is called, with when it was connected, and its person when the rows name theirs.</summary>
+    private string RevokingOf(AgentConnectionView connection) => ShouldShowPerson
+        ? Localizer["RevokeAgentOf", connection.ClientName.Isolated(), connection.Person.Name.Isolated(), Formatter.BrowserTime(connection.ConnectedAt)]
+        : Localizer["RevokeAgentNamed", connection.ClientName.Isolated(), Formatter.BrowserTime(connection.ConnectedAt)];
 
     private static string ActivityOf(AgentConnectionView connection) => AgentActivityPage.PathOf(connection.Person.Id, connection.ConnectedAt);
 }

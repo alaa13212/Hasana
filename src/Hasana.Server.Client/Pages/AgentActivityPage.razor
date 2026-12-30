@@ -4,15 +4,17 @@
 @using System.Globalization
 @using Hasana.Application.Activity
 @using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
 @inject ITaskActivityService Activity
+@inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["AgentActivityTitle"]" Intro="@Localizer["AgentActivityNote"]" IsWide="true">
     <RefusalAlert Refusal="Refusal"/>
 
-    @if (Refusal is null)
+    @if (!IsMissing)
     {
-        <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions" EmptyText="@Localizer["NoAgentActivity"]" IsPlain="true" ItemKey="@(action => action)">
+        <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions?.Items" EmptyText="@Localizer["NoAgentActivity"]" IsPlain="true" ItemKey="@(action => (action.Kind, action.EntryId))">
             <ItemTemplate Context="action">
                 <ActorAvatar Actor="action.Actor" IsSmall="true"/>
                 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
@@ -20,6 +22,10 @@
                         @if (action.Change is { } change)
                         {
                             <ActivitySentence Entry="change"/>
+                        }
+                        else if (action.ProjectChange is { } projectChange)
+                        {
+                            <ProjectActivitySentence Entry="projectChange"/>
                         }
                         else if (action.Verdict is { } verdict)
                         {
@@ -30,27 +36,51 @@
                             <UserText Text="@action.Actor.Name"/>@(" ")@Localizer[action.Decision is null ? "AgentCommented" : "DecisionAnswered"]
                         }
                     </p>
+                    @if (!string.IsNullOrEmpty(action.CommentStart))
+                    {
+                        <p class="text-muted text-sm wrap-anywhere"><UserText Text="@action.CommentStart"/></p>
+                    }
                     <p class="text-sm">
-                        @if (action.ProjectId is { } projectId)
+                        @if (action.Place is { TaskId: { } taskId, TaskName: { } taskName })
                         {
-                            <a class="link" href="@ProjectLink.TaskPathOf(projectId, action.TaskId)"><UserText Text="@action.TaskName"/></a>
+                            @if (action.Place.ProjectId is { } shownIn)
+                            {
+                                <a class="link" href="@ProjectLink.TaskPathOf(shownIn, taskId)"><UserText Text="@taskName"/></a>
+                            }
+                            else
+                            {
+                                <UserText Text="@taskName"/>
+                            }
+                            <span aria-hidden="true"> · </span>
                         }
-                        else
+                        @if (action.Place is { ProjectId: { } projectId, ProjectName: { } projectName })
                         {
-                            <UserText Text="@action.TaskName"/>
+                            <a class="link" href="@ProjectLink.PathOf(projectId)"><UserText Text="@projectName"/></a>
+                            <span aria-hidden="true"> · </span>
                         }
-                        <span aria-hidden="true"> · </span>
                         <RelativeTime At="action.At"/>
                     </p>
                     @if (action.Change is { } shown)
                     {
                         <div class="self-start">
-                            <DescriptionChanges Entry="shown" TaskId="action.TaskId"/>
+                            <DescriptionChanges Entry="shown" TaskId="action.Place.TaskId!.Value"/>
+                        </div>
+                    }
+                    else if (action is { ProjectChange: { RevisionId: { } revisionId } described, Place.ProjectId: { } describedId })
+                    {
+                        <div class="self-start">
+                            <DescriptionDiffDialog IdStart="project-description-changes" RevisionId="revisionId" At="action.At" Read="(id, cancellationToken) => Overviews.GetDescriptionChangesAsync(describedId, id, cancellationToken)">
+                                <Sentence><ProjectActivitySentence Entry="described"/></Sentence>
+                            </DescriptionDiffDialog>
                         </div>
                     }
                 </div>
             </ItemTemplate>
         </ItemList>
+        @if (_actions is { HasMore: true, Items.Count: > 0 })
+        {
+            <ActionButton Id="agent-activity-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["AgentActivityShowMore"]" OnClick="ShowMoreAsync"/>
+        }
     }
 </SettingsLayout>
 
@@ -61,23 +91,33 @@
     private const string PERSON_QUERY = "person";
     private const string SINCE_QUERY = "since";
 
-    private IReadOnlyList<AgentActionView>? _actions;
+    /// <summary>The pages read so far, as one; null while the first is read.</summary>
+    private ActivityPage<AgentActionView>? _actions;
 
     /// <summary>The person whose agents are listed; none for the caller's own.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PERSON_QUERY)]
     public long? PersonId { get; set; }
 
-    /// <summary>The moment listed from, in seconds since 1970; none for everything.</summary>
+    /// <summary>The moment listed from, in seconds since 1970; none, or one that is no moment, for everything.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SINCE_QUERY)]
-    public long? Since { get; set; }
+    public string? Since { get; set; }
 
     /// <summary>The address of what the agents of <paramref name="personId" /> did from <paramref name="since" /> on.</summary>
     public static string PathOf(long personId, DateTimeOffset since) =>
         string.Create(CultureInfo.InvariantCulture, $"{ROUTE}?{PERSON_QUERY}={personId}&{SINCE_QUERY}={since.ToUnixTimeSeconds()}");
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _actions = await ReadBeforeAsync(null, cancellationToken);
+
+    /// <summary>Reads the page of the actions before <paramref name="place" />, or the newest page for null.</summary>
+    private Task<ActivityPage<AgentActionView>> ReadBeforeAsync(AgentActionCursor? place, CancellationToken cancellationToken) =>
+        Activity.GetByAgentsAsync(new AgentActivityQuery { PersonId = PersonId, Since = Since.ParseUnixSeconds(), Before = place }, cancellationToken);
+
+    /// <summary>Joins the next page on, unless the list was read anew meanwhile.</summary>
+    private Task ShowMoreAsync() => ReadMoreAsync(async () =>
     {
-        DateTimeOffset? since = Since is { } seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
-        _actions = await Activity.GetByAgentsAsync(new AgentActivityQuery { PersonId = PersonId, Since = since }, cancellationToken);
-    }
+        ActivityPage<AgentActionView> shown = _actions!;
+        ActivityPage<AgentActionView> earlier = await ReadBeforeAsync(AgentActionCursor.Of(shown.Items[^1]), CancellationToken.None);
+        if (ReferenceEquals(_actions, shown))
+            _actions = shown.Then(earlier);
+    });
 }
