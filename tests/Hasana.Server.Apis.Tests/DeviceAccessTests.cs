@@ -28,6 +28,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     private const string TASK_NAME = "Quasar sketch";
 
     private static readonly string ACTIVE_PROJECTS = RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync));
+    private static readonly string WORKED_PROJECTS = RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetWorkedProjectsAsync));
     private static readonly string MY_TASKS = RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync));
     private static readonly string INBOX = RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetItemsAsync));
     private static readonly string SNOOZED = RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetSnoozedAsync));
@@ -77,7 +78,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
             RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync)),
         ];
 
-        Assert.Equal(NamedItems.NAMED.Keys.Order(), namingNothing.Concat([ACTIVE_PROJECTS, MY_TASKS, INBOX, SNOOZED, ARCHIVED, INTAKE, PROJECT, OVERVIEW, UPDATES, TASK, COMMENTS, ACTIVITY, DECISIONS, PINS]).Order());
+        Assert.Equal(NamedItems.NAMED.Keys.Order(), namingNothing.Concat([ACTIVE_PROJECTS, WORKED_PROJECTS, MY_TASKS, INBOX, SNOOZED, ARCHIVED, INTAKE, PROJECT, OVERVIEW, UPDATES, TASK, COMMENTS, ACTIVITY, DECISIONS, PINS]).Order());
     }
 
     [Fact]
@@ -97,6 +98,15 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
         await _cast.Omar.Pins.PinAsync(NewPinForm.OfProject(_project), Ct);
 
         await AssertGoneAsync(new Stored(PROJECT_NAME, [PINS, ACTIVE_PROJECTS]), () => HideAsync(_project));
+    }
+
+    [Fact]
+    public async Task A_private_project_goes_from_the_projects_worked_on_once_the_person_leaves_its_team()
+    {
+        await _cast.Mona.Teams.SetMemberAsync(new MembershipForm { TeamId = _cast.ArtId, PersonId = _cast.Omar.Id, Role = TeamRole.Member }, Ct);
+        await HideAsync(_project);
+
+        await AssertGoneAsync(new Stored(PROJECT_NAME, [ACTIVE_PROJECTS, WORKED_PROJECTS]), () => _cast.Mona.Teams.RemoveMemberAsync(_cast.ArtId, _cast.Omar.Id, Ct));
     }
 
     [Theory]
@@ -244,6 +254,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
         await Inbox.GetSnoozedAsync(Ct);
         await Inbox.GetArchivedAsync(Ct);
         await _device.Api<ITeamService>().GetTeamsAsync(Ct);
+        await _device.Api<IProjectService>().GetWorkedProjectsAsync(Ct);
         await _device.Api<IPinService>().GetPinsAsync(Ct);
         await _device.Api<IIntakeService>().GetIntakeAsync(new IntakeQuery { TeamId = _cast.EngineeringId }, Ct);
         Assert.Equal(stored.Routes, _device.ListsHolding(stored.Text));
