@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: how should Rules with nested branches be built, listed and read in Runs?
+     Three layouts of the builder, switched by the bar or #a, #b, #c:
+       A  outline: branches indented under one another, each can be folded
+       B  canvas: branches side by side, as in Asana's new builder
+       C  one level at a time: a branch opens as a page of its own
+     Outcome: the owner chose A, with real nesting and "Try it on a task". B and C stay for comparison.
+     The first matching branch runs and no other. Actions may stand before the branches, nothing comes after them; three levels;
+     10 branches in a set, 20 actions in the whole Rule; Only if stays as a check on the whole Rule.
+     Invented data, in memory only: every change resets on reload. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Branching rules prototype</title>
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(89% .004 160),oklch(33% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(72% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));--pric:light-dark(oklch(98.5% .01 172),oklch(18% .03 172));--pris:light-dark(oklch(94% .03 172),oklch(28% .04 172));
+--err:light-dark(oklch(52% .19 25),oklch(74% .15 25));--warn:light-dark(oklch(48% .12 60),oklch(80% .14 75))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b1);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[dir=rtl] svg.flip{transform:scaleX(-1)}
+.bar{background:#111;color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font:13px system-ui;position:sticky;top:0;z-index:30}
+.bar div{display:flex;gap:4px;flex-wrap:wrap}.bar button{background:#333;color:#fff;border:0;border-radius:7px;padding:5px 10px}.bar button[aria-pressed=true]{background:#1c6f5b;font-weight:600}
+.app{position:relative;background:var(--b1);padding:16px 24px 32px;min-height:640px}
+.framed{width:390px;max-width:100%;height:780px;min-height:0;margin:14px auto;border:8px solid #222;border-radius:30px;padding:0;overflow:hidden}
+.framed>.in{height:100%;overflow:auto;padding:14px 14px 40px}
+.hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:4px}h1{font-size:21px;margin:0}
+.mut,.crumb{color:var(--mut);font-size:13px}.hint{color:var(--mut);font-size:13px;margin:0 0 14px;max-width:70ch}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--b3);margin:6px 0 14px}.tabs button{border:0;background:none;padding:7px 10px;border-bottom:2px solid transparent;color:var(--mut)}.tabs .on{border-color:var(--fg);color:var(--fg);font-weight:600}
+.btn{border:1px solid var(--b3);background:var(--b1);border-radius:6px;padding:4px 12px;min-height:34px;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{border-color:var(--mut)}.btn.gh{border-color:transparent;background:none;color:var(--mut)}.btn.gh:hover{background:var(--b2);color:var(--fg)}.btn.pri{background:var(--pri);color:var(--pric);border-color:var(--pri);font-weight:600}
+.ic{border:0;background:none;border-radius:6px;width:32px;height:32px;padding:0;color:var(--mut);display:inline-grid;place-items:center;flex:none}.ic:hover{background:var(--b3);color:var(--fg)}
+.flow{display:flex;gap:28px;align-items:flex-start}.steps{flex:1}.A .steps,.C .steps{max-width:660px}
+.panel{width:330px;flex:none;border:1px solid var(--b3);border-radius:10px;padding:14px;background:var(--b1);position:sticky;top:60px}
+.panel h2{font-size:15px;margin:0;flex:1}.panel .ph{display:flex;align-items:center;margin-bottom:8px}
+.step{display:flex;align-items:center;border:1px solid var(--b3);border-radius:10px;background:var(--b1);padding-inline-end:4px}
+.step>.w{flex:1;display:flex;gap:10px;border:0;background:none;text-align:start;padding:9px 12px;border-radius:10px;overflow-wrap:anywhere}.step>button.w:hover{background:color-mix(in oklab,var(--fg) 4%,transparent)}
+.step small{display:block;color:var(--mut);font-size:13px}.step svg{margin-top:2px;color:var(--mut)}
+.step.sel{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}.step.cond{background:var(--b2)}.step.cond small{font-weight:600}
+.step.nil{border-color:var(--warn);border-style:dashed}
+.con{width:2px;height:12px;background:var(--b3);margin-inline-start:24px}
+.sim .step:not(.hit){opacity:.42}.step.hit{border-color:var(--pri);background:var(--pris)}.step.hit svg{color:var(--pri)}
+.adds{display:flex;flex-wrap:wrap;gap:2px;padding-top:4px}
+b.v{font-weight:600}.j{color:var(--mut);font-size:13px}
+/* A */
+.kids{margin-inline-start:24px;border-inline-start:2px solid var(--b3);padding-inline-start:16px;padding-bottom:2px}
+.A .path{margin-top:12px}.A .kids>.con:first-child{display:none}.A .kids{padding-top:10px}
+.fold svg{transition:transform .12s}.fold[aria-expanded=false] svg{transform:rotate(-90deg)}[dir=rtl] .fold[aria-expanded=false] svg{transform:rotate(90deg)}
+/* B */
+.B .steps{overflow-x:auto;padding:2px 2px 16px}.B .body{display:flex;flex-direction:column;align-items:center;width:max-content;min-width:100%}
+.B .step{width:236px}.B .con{margin:0 auto}.B .row{display:flex;align-items:flex-start}.B .path{padding:12px 8px 0;position:relative;display:flex;flex-direction:column;align-items:center}
+.B .row{border-top:2px solid var(--b3)}.B .path::before{content:"";position:absolute;top:0;height:12px;width:2px;background:var(--b3)}
+.B .adds{justify-content:center;width:236px}
+/* C */
+.C .path{margin-top:8px}.C .open{font-size:13px;color:var(--pri);border:0;background:none;padding:6px 8px;border-radius:6px;display:flex;align-items:center;white-space:nowrap}.C .open svg{color:inherit;margin:0;width:15px}
+.C .open:hover{background:var(--b3)}.way{display:flex;flex-wrap:wrap;gap:2px;align-items:center;margin-bottom:10px;font-size:14px}.way button{border:0;background:none;color:var(--pri);padding:4px 6px;border-radius:6px}.way button:hover{background:var(--b2)}.way svg{width:14px;color:var(--mut)}
+h3{font-size:13px;color:var(--mut);margin:16px 0 0}
+/* try it */
+.try{border:1px solid var(--b3);border-radius:10px;padding:8px 12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.try label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+select,textarea,input{border:1px solid var(--b3);background:var(--b1);color:var(--fg);border-radius:6px;padding:4px 8px;min-height:34px;max-width:100%}select.nil{border-color:var(--warn)}
+textarea{width:100%;min-height:70px}.fld{display:block;margin:10px 0}.fld>span{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}.fld>*{width:100%}
+.cr{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--b3)}.chips{display:inline-flex;border:1px solid var(--b3);border-radius:6px;overflow:hidden}.chips button{border:0;background:none;padding:5px 10px;font-size:13px}.chips .on{background:var(--pris);font-weight:600}
+.menu{position:absolute;z-index:20;background:var(--b1);border:1px solid var(--b3);border-radius:10px;box-shadow:0 10px 30px #0004;padding:6px;width:210px}.menu button{display:flex;gap:8px;width:100%;border:0;background:none;text-align:start;padding:7px 10px;border-radius:6px}.menu button:hover:enabled{background:var(--b2)}.menu button:disabled{opacity:.4;cursor:default}.menu .bad{color:var(--err)}
+.shade{position:absolute;inset:0;z-index:15}
+/* list and runs */
+.lr{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,8fr);gap:4px 18px;border-top:1px solid var(--b3);padding:12px 0}.lr>button{border:0;background:none;padding:0;text-align:start;font-weight:600;align-self:start}.lr>button:hover{text-decoration:underline}
+.read p{margin:0 0 3px;overflow-wrap:anywhere}.read .in2{border-inline-start:2px solid var(--b3);padding-inline-start:12px;margin:2px 0 6px 0}
+.run{border-top:1px solid var(--b3);padding:12px 0}.run p{margin:3px 0;display:flex;gap:7px;align-items:flex-start}.run p svg{width:15px;color:var(--pri);margin-top:2px}.route{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:5px 0}.route span{background:var(--b2);border:1px solid var(--b3);border-radius:6px;padding:2px 8px;font-size:13px}.route svg{width:13px;color:var(--mut)}.run .top{display:flex;gap:4px 12px;flex-wrap:wrap}.run .top b{margin-inline-end:auto}
+.toast{margin-top:14px;background:#222;color:#fff;border-radius:8px;padding:8px 14px;display:inline-flex;gap:14px;align-items:center;font-size:14px;position:sticky;bottom:14px;z-index:12}.toast button{background:none;border:0;color:#8fe0c6;font-weight:600}
+/* phone */
+.phone .flow{display:block}.phone .panel{position:absolute;z-index:16;inset:auto 0 0;width:auto;top:auto;max-height:72%;overflow:auto;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0004}
+.phone .lr{display:block}.phone .lr>*{margin-bottom:6px}.phone .ic{width:40px;height:40px}.phone .kids{margin-inline-start:8px;padding-inline-start:10px}.phone .btn,.phone select{min-height:42px}.phone .step>.w{padding:9px 10px}
+.phone .menu{inset:auto 0 0 0!important;width:auto;border-radius:16px 16px 0 0;padding-bottom:20px}.phone .menu button{min-height:46px;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body><div class="bar" id="bar" dir="ltr"></div><div id="stage"></div>
+<script>
+{
+const I=(p,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const IC={bolt:I('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),fil:I('<path d="M4 6h16M7 12h10M10 18h4"/>'),go:I('<path d="M9 6l6 6-6 6"/>','flip'),down:I('<path d="M6 9l6 6 6-6"/>'),up:I('<path d="M6 15l6-6 6 6"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),split:I('<path d="M12 4v5M12 9c0 5-6 4-6 11M12 9c0 5 6 4 6 11"/>'),dots:I('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/>'),x:I('<path d="M6 6l12 12M18 6L6 18"/>'),bin:I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),copy:I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'),ok:I('<path d="M5 12l5 5L20 7"/>')};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ui={v:'a',scr:'build',lang:'en',phone:0,dark:matchMedia('(prefers-color-scheme:dark)').matches,rule:0,sel:null,sim:0,fold:new Set(),at:[],menu:null,undo:null};
+const T=(e,a)=>ui.lang=='ar'?a:e;
+/* what can be chosen */
+const F={type:['Type','النوع',{bug:['Bug','عطل'],q:['Question','سؤال'],feat:['Feature','ميزة']}],prio:['Priority','الأولوية',{high:['High','عالية'],mid:['Medium','متوسطة'],low:['Low','منخفضة']}],area:['Area','المجال',{pay:['Payments','المدفوعات'],search:['Search','البحث'],ret:['Returns','الإرجاع'],login:['Login','الدخول'],stock:['Stock','المخزون'],ship:['Shipping','الشحن'],other:['Other','أخرى']}]};
+const O={is:['is','يساوي'],not:['is not','لا يساوي']};
+const sec={urgent:['Urgent','عاجل'],week:['This week','هذا الأسبوع'],later:['Later','لاحقاً'],triage:['Triage','الفرز']},who={omar:['Omar','عمر'],lina:['Lina','لينا'],sara:['Sara','سارة'],quality:['Quality','الجودة والاختبار'],store:['Store','المتجر']},tag={form:['From form','من نموذج'],client:['Client','عميل']},days={1:['1 Working day','يوم عمل واحد'],3:['3 Working days','3 أيام عمل'],5:['5 Working days','5 أيام عمل']};
+const A={asg:['Assign it to {}','أسندها إلى {}',who],move:['Move it to {}','انقلها إلى {}',sec],tag:['Add the Tag {}','أضِف الوسم {}',tag],due:['Set the Due date to {} from now','اجعل تاريخ الاستحقاق بعد {} من الآن',days],com:['Add a comment: {}','أضِف تعليقاً: {}',null]};
+/* the model: a body holds actions, then perhaps branches; a branch has conditions (null for Otherwise) and a body */
+let n=1;const act=(k,v)=>({id:n++,k,v}),cond=(...x)=>({any:0,items:x.map(([f,op,v])=>({f,op,v}))}),path=(c,acts=[],paths=null)=>({id:n++,c,body:{acts,paths}});
+const MAXA=20,MAXD=3,MAXP=10;
+const RU=[
+ {name:['Sort what the problem form brings','فرز ما يصل من نموذج المشكلات'],trig:['A task is made by the form Report a problem','أُنشئت مهمة من نموذج الإبلاغ عن مشكلة'],only:null,body:{acts:[act('tag','form')],paths:[
+  path(cond(['type','is','bug']),[act('asg','quality')],[path(cond(['prio','is','high']),[act('move','urgent'),act('due','1')],[path(cond(['area','is','pay']),[act('com',['Payments are down: call Omar.','المدفوعات متوقفة: اتصلوا بعمر.'])])]),path(cond(['prio','is','mid']),[act('move','week')]),path(null,[act('move','later')])]),
+  path(cond(['type','is','q']),[act('asg','lina'),act('com',['We will answer here.','سنجيب هنا.'])]),
+  path(null,[act('move','triage')])]}},
+ {name:['Give each area its person','لكل مجال مسؤوله'],trig:['The field Area changes','تغيّر الحقل المجال'],only:cond(['type','not','q']),body:{acts:[],paths:[['pay','omar'],['search','lina'],['ret','store'],['login','omar'],['stock','store'],['ship','store']].map(([a,w])=>path(cond(['area','is',a]),[act('asg',w)])).concat(path(null,[act('move','triage')]))}},
+ {name:['High priority goes first','الأولوية العالية أولاً'],trig:['The field Priority changes','تغيّر الحقل الأولوية'],only:cond(['prio','is','high']),body:{acts:[act('move','urgent'),act('due','3')],paths:null}}];
+const task={type:'bug',prio:'high',area:'pay'};
+const R=()=>RU[ui.rule];
+const walk=(b,f,d=0,trail=[])=>{f(b,d,trail);(b.paths||[]).forEach((p,i)=>walk(p.body,f,d+1,[...trail,p]))};
+const total=()=>{let c=0;walk(R().body,b=>c+=b.acts.length);return c};
+/* words */
+const nm=x=>`<b class="v"><bdi>${esc(T(x[0],x[1]))}</bdi></b>`,nil=()=>`<b class="v" style="color:var(--warn)">${T('to choose','لم يُختر')}</b>`;
+const aSay=a=>{if(!a.k)return T('Choose what to do','اختر ما يجب فعله');const d=A[a.k],v=d[2]?(a.v?nm(d[2][a.v]):nil()):a.v?`<b class="v">“<bdi>${esc(Array.isArray(a.v)?T(...a.v):a.v)}</bdi>”</b>`:nil();return T(d[0],d[1]).replace('{}',()=>v)};
+const cSay=c=>c&&c.items.length?c.items.map(i=>`${T(F[i.f][0],F[i.f][1])} ${T(...O[i.op])} ${i.v?nm(F[i.f][2][i.v]):nil()}`).join(` <span class="j">${c.any?T('or','أو'):T('and','و')}</span> `):T('Choose conditions','اختر الشروط');
+const kw=(ps,i)=>!ps[i].c?T('Otherwise','وإلا'):i?T('Otherwise if','وإلا إذا'):T('If','إذا');
+const num=(k,one,many,a1,a2,aM)=>T(k==1?one:`${k} ${many}`,k==1?a1:k==2?a2:k<11?`${k} ${aM}`:`${k} ${a1.split(' ')[0]}`);
+const sum=b=>{const l=[];let ac=0,br=0;walk(b,x=>{ac+=x.acts.length;br+=(x.paths||[]).length});l.push(ac?num(ac,'1 action','actions','إجراء واحد','إجراءان','إجراءات'):T('No actions: does nothing','بلا إجراءات: لا يحدث شيء'));if(br)l.push(num(br,'1 branch inside','branches inside','فرع واحد بداخله','فرعان بداخله','فروع بداخله'));return l.join(T(', ','، '))};
+/* the first match runs, at every level */
+const meets=c=>{const r=c.items.map(i=>i.op=='is'?task[i.f]==i.v:task[i.f]!=i.v);return !r.length?false:c.any?r.some(Boolean):r.every(Boolean)};
+const route=()=>{const hit=new Set,ps=[];let b=R().body;if(R().only&&!meets(R().only))return{hit,ps,stop:'only'};hit.add('only');while(b){b.acts.forEach(a=>hit.add(a.id));const p=(b.paths||[]).find(p=>!p.c||meets(p.c));if(!p)return{hit,ps,stop:b.paths?'none':''};hit.add(p.id);ps.push(p);b=p.body}};
+/* events */
+let H=[],r;const on=f=>H.push(f)-1,B=(c,h,f,x='')=>`<button type="button" class="${c}" data-h="${on(f)}" ${x}>${h}</button>`;
+const ib=(i,l,f,x='')=>B('ic',IC[i],f,`aria-label="${esc(l)}" title="${esc(l)}" ${x}`);
+const change=(f,msg)=>{const old=structuredClone(R().body),i=ui.rule;f();ui.undo=msg?{msg,f:()=>{RU[i].body=old;ui.sel=null;ui.at=[];ui.undo=null}}:null};
+const sel=(list,v,f,lab)=>`<select data-c="${on(f)}" data-k="${lab}" aria-label="${esc(lab)}" class="${v?'':'nil'}">${v?'':`<option value="" disabled selected>${T('Choose','اختر')}</option>`}${Object.entries(list).map(([k,x])=>`<option value="${k}" ${k==v?'selected':''}>${esc(T(x[0],x[1]))}</option>`).join('')}</select>`;
+/* a step */
+const step=(o)=>`<div class="step ${o.cls||''} ${ui.sel==o.key&&o.key?'sel':''} ${ui.sim&&r.hit.has(o.key)?'hit':''}">${o.pre||''}${o.f?B('w',o.icon+`<span><small>${o.kw}</small>${o.say}</span>`,o.f,`data-k="s${o.key}"`):`<div class="w">${o.icon}<span><small>${o.kw}</small>${o.say}</span></div>`}${o.post||''}</div>`;
+const pick=k=>()=>{ui.sel=ui.sel==k?null:k};
+const moreA=(b,i)=>ib('dots',T('More for this action','المزيد لهذا الإجراء'),e=>menu(e,[['up',T('Move up','نقل لأعلى'),i?()=>change(()=>b.acts.splice(i-1,0,b.acts.splice(i,1)[0])):0],['down',T('Move down','نقل لأسفل'),i<b.acts.length-1?()=>change(()=>b.acts.splice(i+1,0,b.acts.splice(i,1)[0])):0],['bin',T('Remove action','إزالة الإجراء'),()=>change(()=>b.acts.splice(i,1),T('Action removed','أُزيل الإجراء')),1]]));
+const reid=p=>({id:n++,c:structuredClone(p.c),body:{acts:p.body.acts.map(a=>({...a,id:n++})),paths:p.body.paths&&p.body.paths.map(reid)}});
+const moreP=(b,i)=>{const ps=b.paths,p=ps[i],last=ps.length-(ps.at(-1).c?1:2);return ib('dots',T('More for this branch','المزيد لهذا الفرع'),e=>menu(e,[['up',T('Move up','نقل لأعلى'),p.c&&i?()=>change(()=>ps.splice(i-1,0,ps.splice(i,1)[0])):0],['down',T('Move down','نقل لأسفل'),p.c&&i<last?()=>change(()=>ps.splice(i+1,0,ps.splice(i,1)[0])):0],['copy',T('Duplicate','تكرار'),p.c&&ps.length<MAXP?()=>change(()=>ps.splice(i+1,0,reid(p))):0],['bin',T('Remove branch','إزالة الفرع'),()=>change(()=>{ps.splice(i,1);if(!ps.some(x=>x.c))b.paths=null;if(ui.at.includes(p))ui.at=ui.at.slice(0,ui.at.indexOf(p))},T('Branch removed, with everything in it','أُزيل الفرع وكل ما فيه')),1]]))};
+const menu=(e,items)=>{const a=document.querySelector('.app').getBoundingClientRect(),b=e.getBoundingClientRect();ui.menu={items,x:Math.max(4,Math.min(b.right-a.left-210,a.width-214)),y:b.bottom-a.top}};
+const newPath=c=>{const p=path(c);ui.sel=p.c?p.id:null;return p};
+const adds=(b,d)=>`<div class="adds">${total()<MAXA?B('btn gh',IC.plus+T('Add action','أضِف إجراءً'),()=>change(()=>{const a=act(null,null);b.acts.push(a);ui.sel=a.id})):`<span class="mut">${T('A rule has at most 20 actions.','للقاعدة 20 إجراءً على الأكثر.')}</span>`}${b.paths?'':d<MAXD?B('btn gh',IC.split+T('Add branches','أضِف فروعاً'),()=>change(()=>{b.paths=[newPath(cond()),path(null)]})):`<span class="mut" style="padding:7px">${T('Branches go three levels deep.','تصل الفروع إلى ثلاثة مستويات.')}</span>`}</div>`;
+const addsP=b=>`<div class="adds">${b.paths.length<MAXP?B('btn gh',IC.plus+T('Otherwise if','وإلا إذا'),()=>change(()=>b.paths.splice(b.paths.at(-1).c?b.paths.length:-1,0,newPath(cond())))):''}${b.paths.at(-1).c?B('btn gh',IC.plus+T('Otherwise','وإلا'),()=>change(()=>b.paths.push(path(null)))):''}</div>`;
+const acts=b=>b.acts.map((a,i)=>`<div class="con"></div>`+step({key:a.id,cls:a.k&&a.v?'':'nil',icon:IC.go,kw:b.acts.length>1?T(`Then ${i+1}`,`ثم ${i+1}`):T('Then','ثم'),say:aSay(a),f:pick(a.id),post:moreA(b,i)})).join('');
+const pstep=(b,i,o={})=>{const p=b.paths[i];return step({key:p.id,cls:'cond '+(p.c&&(!p.c.items.length||p.c.items.some(x=>!x.v))?'nil':''),icon:IC.split,kw:kw(b.paths,i),say:p.c?cSay(p.c):T('none of the above matches','لم يطابق شيء مما سبق'),f:p.c?pick(p.id):null,...o,post:(o.post||'')+moreP(b,i)})};
+const head=()=>step({key:'only',cls:'x',icon:IC.bolt,kw:T('When','عندما'),say:T(...R().trig)})+`<div class="con"></div>`+step({key:'only',icon:IC.fil,kw:T('Only if','فقط إذا'),say:R().only?cSay(R().only):T('Every task: no conditions','كل مهمة: بلا شروط'),f:pick('only')});
+/* A: outline */
+const bodyA=(b,d)=>acts(b)+adds(b,d)+(b.paths?b.paths.map((p,i)=>{const shut=ui.fold.has(p.id);return`<div class="path">${pstep(b,i,{pre:B('ic fold',IC.down,()=>shut?ui.fold.delete(p.id):ui.fold.add(p.id),`aria-expanded="${!shut}" aria-label="${T('Show or hide this branch','إظهار الفرع أو إخفاؤه')}"`)})}${shut?`<div class="mut" style="padding:4px 14px">${sum(p.body)}</div>`:`<div class="kids">${bodyA(p.body,d+1)}</div>`}</div>`}).join('')+addsP(b):'');
+/* B: canvas */
+const bodyB=(b,d)=>`<div class="body">${acts(b)}${adds(b,d)}${b.paths?`<div class="con"></div><div class="row">${b.paths.map((p,i)=>`<div class="path">${pstep(b,i)}${bodyB(p.body,d+1)}</div>`).join('')}<div class="path">${addsP(b)}</div></div>`:''}</div>`;
+/* C: one level at a time */
+const levelC=()=>{const d=ui.at.length,b=d?ui.at[d-1].body:R().body;let w='';if(d){let pb=R().body;w=`<nav class="way" aria-label="${T('Where this branch is','موضع هذا الفرع')}">${B('',T('Whole rule','القاعدة كاملة'),()=>{ui.at=[];ui.sel=null})}`+ui.at.map((p,i)=>{const s=`${kw(pb.paths,pb.paths.indexOf(p))} ${p.c?cSay(p.c):''}`;pb=p.body;return IC.go+(i==d-1?`<span style="padding:4px 6px">${s}</span>`:B('',s,()=>{ui.at=ui.at.slice(0,i+1);ui.sel=null}))}).join('')+'</nav>'}
+ let top=head();if(d){const par=d>1?ui.at[d-2].body:R().body;top=pstep(par,par.paths.indexOf(ui.at[d-1]))}
+ return w+top+acts(b)+adds(b,d)+(b.paths?`<h3>${T('Then the first branch that matches','ثم أول فرع يطابق')}</h3>`+b.paths.map((p,i)=>`<div class="path">${pstep(b,i,{post:B('open',T('Open','افتح')+IC.go,()=>{ui.at.push(p);ui.sel=null})})}<div class="mut" style="padding:3px 14px">${sum(p.body)}</div></div>`).join('')+addsP(b):'')};
+/* the side panel */
+const find=k=>{let f=null;walk(R().body,b=>{b.acts.forEach(a=>a.id==k&&(f={a}));(b.paths||[]).forEach((p,i)=>p.id==k&&(f={p,t:kw(b.paths,i)}))});return f};
+const panel=()=>{if(!ui.sel)return'';let h='',t='';const x=ui.sel=='only'?{only:1}:find(ui.sel);if(!x)return'';
+ if(x.a){const a=x.a,d=A[a.k];t=T('What to do','ما يجب فعله');h=`<label class="fld"><span>${T('Action','الإجراء')}</span>${sel(Object.fromEntries(Object.entries(A).map(([k,v])=>[k,v.slice(0,2).map(s=>s.replace(' {}','…').replace(': …','…'))])),a.k,v=>{a.k=v;a.v=null},'act')}</label>`+(d?`<label class="fld"><span>${T('Choice','الاختيار')}</span>${d[2]?sel(d[2],a.v,v=>{a.v=v},'val'):`<textarea data-c="${on(v=>{a.v=v})}" dir="auto">${esc(Array.isArray(a.v)?T(...a.v):a.v||'')}</textarea>`}</label>`:'')}
+ else{const own=x.only?R():x.p,key=x.only?'only':'c',c=own[key]||cond();t=x.only?T('Only if','فقط إذا'):x.t;const keep=()=>{own[key]=x.only&&!c.items.length?null:c};
+  h=(c.items.length>1?`<div class="chips">${[[0,'All of these','كل ما يلي'],[1,'Any of these','أيّ مما يلي']].map(([v,e,a])=>B(c.any==v?'on':'',T(e,a),()=>{c.any=v},`aria-pressed="${c.any==v}"`)).join('')}</div>`:'')+c.items.map((i,j)=>`<div class="cr">${sel(F,i.f,v=>{i.f=v;i.v=null},'f'+j)}${sel(O,i.op,v=>{i.op=v},'o'+j)}${sel(F[i.f][2],i.v,v=>{i.v=v},'v'+j)}${ib('x',T('Remove condition','إزالة الشرط'),()=>{c.items.splice(j,1);keep()})}</div>`).join('')+B('btn gh',IC.plus+T('Add condition','أضِف شرطاً'),()=>{c.items.push({f:'prio',op:'is',v:null});keep()})+`<p class="mut">${x.only?T('Checked first. A task that does not pass starts nothing.','يُتحقق منها أولاً. المهمة التي لا تستوفيها لا يحدث لها شيء.'):T('Branches are tried from the top. The first that matches runs, and no other.','تُجرَّب الفروع من الأعلى. يعمل أول فرع يطابق ولا يعمل غيره.')}</p>`}
+ return`<aside class="panel"><div class="ph"><h2>${t}</h2>${ib('x',T('Close','إغلاق'),()=>{ui.sel=null})}</div>${h}</aside>`};
+const tryBox=()=>{let m='';if(ui.sim){m=r.stop=='only'?T('Nothing runs: Only if does not pass.','لا يعمل شيء: لم يتحقق شرط «فقط إذا».'):r.stop=='none'?T('No branch matches at the last level, so nothing more runs.','لم يطابق أي فرع في آخر مستوى، فلا يعمل شيء آخر.'):T('What is marked runs.','يعمل ما هو معلَّم.')}
+ return`<div class="try">${B('btn',ui.sim?T('Stop trying','إنهاء التجربة'):T('Try it on a task','جرّبها على مهمة'),()=>{ui.sim=!ui.sim},`aria-pressed="${!!ui.sim}"`)}${ui.sim?Object.keys(F).map(k=>`<label>${T(...F[k])} ${sel(F[k][2],task[k],v=>{task[k]=v},'t'+k)}</label>`).join('')+`<span role="status" class="mut">${m}</span>`:`<span class="mut">${T('See which branch a task takes, without changing anything.','اعرف أي فرع تسلكه المهمة دون تغيير شيء.')}</span>`}</div>`};
+/* the Rule in words, for the list */
+const read=(b,deep=0)=>b.acts.map(a=>`<p>${aSay(a)}</p>`).join('')+(b.paths||[]).map((p,i)=>`<p><span class="j">${kw(b.paths,i)}</span> ${p.c?cSay(p.c):''}</p><div class="in2">${deep<1?read(p.body,deep+1):`<p class="mut">${sum(p.body)}</p>`}</div>`).join('');
+const list=()=>`<div class="hd"><h1>${T('Rules','القواعد')}</h1></div><p class="hint">${T('Two levels are written out. What is deeper is counted, and read in the rule itself.','يُكتب مستويان كاملان، ويُعَدّ ما هو أعمق ويُقرأ في القاعدة نفسها.')}</p>`+RU.map((x,i)=>`<div class="lr">${B('',esc(T(...x.name)),()=>{ui.rule=i;ui.scr='build';ui.sel=null;ui.at=[]})}<div>${T(...x.trig)}${x.only?`<div><span class="j">${T('only if','فقط إذا')}</span> ${cSay(x.only)}</div>`:''}</div><div class="read">${read(x.body)}</div></div>`).join('');
+/* Runs of the first Rule: its route, then what was done */
+const RUNS=[[['Card payments fail','فشل الدفع بالبطاقة'],['2 hours ago','قبل ساعتين'],[['If','إذا','Type is Bug','النوع يساوي عطل'],['If','إذا','Priority is High','الأولوية تساوي عالية'],['If','إذا','Area is Payments','المجال يساوي المدفوعات']],[['tag','form'],['asg','quality'],['move','urgent'],['due','1'],['com',['Payments are down: call Omar.','المدفوعات متوقفة: اتصلوا بعمر.']]]],
+ [['Login is slow','الدخول بطيء'],['Yesterday, 16:10','أمس، 16:10'],[['If','إذا','Type is Bug','النوع يساوي عطل'],['If','إذا','Priority is High','الأولوية تساوي عالية'],0],[['tag','form'],['asg','quality'],['move','urgent'],['due','1']]],
+ [['Dark mode please','نرجو الوضع الداكن'],['3 days ago','قبل 3 أيام'],[['Otherwise','وإلا','','']],[['tag','form'],['move','triage']]]];
+const runs=()=>`<p class="hint">${T('Each run shows the branches the task took, then what was done.','يعرض كل تشغيل الفروع التي سلكتها المهمة ثم ما فُعل.')}</p>`+(ui.rule?`<p class="mut">${T('This rule has not run yet.','لم تعمل هذه القاعدة بعد.')}</p>`:RUNS.map(x=>`<div class="run"><div class="top"><b><bdi>${T(...x[0])}</bdi></b><span class="mut">${T(...x[1])}</span></div><div class="route">${x[2].map(p=>`<span>${p?`<span class="j" style="all:unset;color:var(--mut)">${T(p[0],p[1])}</span> ${T(p[2],p[3])}`:T('no branch matched','لم يطابق أي فرع')}</span>`).join(IC.go)}</div>${x[3].map(([k,v])=>`<p>${IC.ok}<span>${aSay({k,v})}</span></p>`).join('')}</div>`).join(''));
+const build=()=>{r=route()||{hit:new Set,ps:[]};return`<div class="crumb">${B('btn gh',I('<path d="M15 6l-6 6 6 6"/>','flip')+T('Rules','القواعد'),()=>{ui.scr='list';ui.sel=null},'style="padding-inline:0"')}</div><div class="hd"><h1>${esc(T(...R().name))}</h1></div><div class="tabs">${[['build','Rule','القاعدة'],['runs','Runs','مرات التشغيل']].map(([k,e,a])=>B(ui.scr==k?'on':'',T(e,a),()=>{ui.scr=k;ui.sel=null})).join('')}</div>`+(ui.scr=='runs'?runs():tryBox()+`<div class="flow"><div class="steps ${ui.sim?'sim':''}">${ui.v=='a'?head()+bodyA(R().body,0):ui.v=='b'?`<div class="body">${head()}${bodyB(R().body,0)}</div>`:levelC()}</div>${panel()}</div>`)};
+function draw(){H=[];const f=document.activeElement?.dataset?.k,sc=document.querySelector('.in')?.scrollTop,sx=document.querySelector('.steps')?.scrollLeft;
+ document.documentElement.style.colorScheme=ui.dark?'dark':'light';const grp=(k,l)=>`<div>${l.map(([v,t])=>B('',t,()=>{ui[k]=v;ui.sel=null;ui.at=[];if(k=='v')ui.scr='build'},`aria-pressed="${ui[k]==v}"`)).join('')}</div>`;
+ document.getElementById('bar').innerHTML=grp('v',[['a','A Outline'],['b','B Canvas'],['c','C One level']])+grp('scr',[['list','List'],['build','Builder'],['runs','Runs']])+grp('rule',[[0,'Nested'],[1,'Many branches'],[2,'No branches']])+grp('lang',[['en','English'],['ar','العربية']])+grp('phone',[[0,'Desktop'],[1,'Phone']])+grp('dark',[[false,'Light'],[true,'Dark']]);
+ const m=ui.menu;const over=(m?`<div class="shade" data-h="${on(()=>{})}"></div><div class="menu" style="left:${m.x}px;top:${m.y}px">${m.items.map(([i,t,g,bad])=>B(bad?'bad':'',IC[i]+t,g||(()=>{}),g?'':'disabled')).join('')}</div>`:'');
+ const toast=ui.undo?`<div><div class="toast" role="status">${ui.undo.msg}${B('',T('Undo','تراجع'),ui.undo.f)}</div></div>`:'';
+ const body=(ui.scr=='list'?list():build())+toast;let pan='';const box=document.createElement('div');box.innerHTML=`<div class="in">${body}</div>`;if(ui.phone){const p=box.querySelector('.panel');if(p){pan=p.outerHTML;p.remove()}}
+ document.getElementById('stage').innerHTML=`<div class="app ${ui.v.toUpperCase()} ${ui.phone?'phone framed':''}" dir="${ui.lang=='ar'?'rtl':'ltr'}" lang="${ui.lang}">${box.innerHTML}${pan}${over}</div>`;
+ const i=document.querySelector('.in');if(sc)i.scrollTop=sc;const s=document.querySelector('.steps');if(s&&sx)s.scrollLeft=sx;if(f)document.querySelector(`[data-k="${f}"]`)?.focus({preventScroll:true})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const f=H[b.dataset.h];ui.menu=null;if(!b.closest('.menu,.toast,.bar'))ui.undo=null;f(b);draw()});
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c==null)return;H[c](e.target.value);draw()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&(ui.menu||ui.sel)){ui.menu?ui.menu=null:ui.sel=null;draw()}});
+/* #b-runs-ar-phone-dark-r1-sim opens in that state */
+for(const x of location.hash.slice(1).split('-').concat(window.START||[])){if('abc'.includes(x)&&x)ui.v=x;if(['list','build','runs'].includes(x))ui.scr=x;if(x=='ar')ui.lang='ar';if(x=='phone')ui.phone=1;if(x=='dark'||x=='light')ui.dark=x=='dark';if(/^r\d$/.test(x))ui.rule=+x[1];if(x=='sim')ui.sim=1;if(x=='edit')ui.sel=R().body.paths[0].id}
+if(innerWidth<560)document.body.classList.add('small'),ui.phone=1;
+draw();
+}
+</script>
+</body>
+</html>
