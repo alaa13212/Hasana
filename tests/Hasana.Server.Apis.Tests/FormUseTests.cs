@@ -93,13 +93,13 @@ public sealed class FormUseTests(PostgresContainer postgres) : FormTestsBase(pos
 
     private Task RemoveSectionAsync(long sectionId) => Cast.Mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = sectionId }, Ct);
 
-    private Task<RulesInUse> FindAsync(TestWorkspace.Member member, (RuleThing Thing, long Id) used) =>
-        Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesUsingAsync(RuleUseQuery.Of(used.Thing, used.Id).In(Cast.ProjectId), Ct);
+    private Task<RulesAndFormsInUse> FindAsync(TestWorkspace.Member member, (RuleThing Thing, long Id) used) =>
+        Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesAndFormsUsingAsync(RuleUseQuery.Of(used.Thing, used.Id).In(Cast.ProjectId), Ct);
 
     /// <summary>The Forms Mona is told of before she removes the thing.</summary>
     private async Task<IEnumerable<(long, string)>> UsersOfAsync(RuleThing thing, long id)
     {
-        RulesInUse uses = await FindAsync(Cast.Mona, (thing, id));
+        RulesAndFormsInUse uses = await FindAsync(Cast.Mona, (thing, id));
         Assert.Equal((uses.Forms.Count > 0, false), (uses.HasAny, uses.HasRules));
         return uses.Forms.Select(form => (form.Id, form.Name));
     }

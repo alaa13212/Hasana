@@ -47,7 +47,7 @@
 
     /// <summary>The Rules and Forms that are told.</summary>
     [Parameter, EditorRequired]
-    public RulesInUse Uses { get; set; } = null!;
+    public RulesAndFormsInUse Uses { get; set; } = null!;
 
     /// <summary>The words for where <paramref name="rule" /> is kept.</summary>
     private RenderFragment PlaceOf(RuleInUse rule) => rule.IsMine ? @<text>@Localizer["MyTasks"]</text> : Localizer.WithUserText(rule.IsOfIntake ? "RuleInIntakeOf" : "RuleInProject", rule.HolderName);

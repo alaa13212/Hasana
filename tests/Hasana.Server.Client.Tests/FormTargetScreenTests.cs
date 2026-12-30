@@ -326,6 +326,31 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll(".field-missing, #form-section-missing"));
     }
 
+    [Fact]
+    public async Task A_section_put_back_returns_to_the_options_that_lost_it_unless_another_was_chosen_here()
+    {
+        UseLanguage("en");
+        FormQuestionView channel = BANNER_FORM.Questions[1] with { IsSectionPicker = true, Options = [new FormOptionView(21, "Web") { SectionId = WEB }, new FormOptionView(22, "Poster") { SectionId = WEB }] };
+        FormBuilderView picking = BANNER_FORM with { Questions = [BANNER_FORM.Questions[0], channel] };
+        Answer(picking);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Answer(picking with
+        {
+            Questions = [BANNER_FORM.Questions[0], channel with { Options = channel.Options.Select(option => option with { SectionId = null, HasLostSection = true }).ToList() }],
+            Places = BANNER_FORM.Places with { Sections = [new FilterChoice(PRINT, "Print work")] },
+        });
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        Assert.NotEmpty(page.FindAll("#form-section-missing"));
+        page.Find("#form-question-1").Click();
+        page.Find("#answer-section-1").Change("2");
+        Answer(picking);
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.Empty(page.FindAll(".field-missing, #form-section-missing"));
+        Assert.Equal([(WEB, false), (PRINT, false)], Save(page).Questions[1].Options.Select(option => (option.SectionId ?? 0, option.HasLostSection)));
+    }
+
     [Theory]
     [InlineData("en", "Applies at once", "Applies once you save", "What people read once they have sent the form. Those signed in also get a link to their task.")]
     [InlineData("ar", "يسري فورًا", "يسري بعد الحفظ", "ما يقرؤه الناس بعد إرسال النموذج. ومن سجّل الدخول يجد أيضًا رابط مهمته.")]

@@ -315,14 +315,14 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         AnswerStanding(new SelectionStanding([], [], 0));
-        TaskCompletionSource<RulesInUse> held = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        TaskCompletionSource<RulesAndFormsInUse> held = Server.Hold<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default));
         IRenderedComponent<ProjectPage> page = ShowProject();
         await _mouse.ToggleAsync("task-11", "task-13");
         await OpenMoreAsync(page);
 
         await page.Find("#selection-delete").ClickAsync();
         Assert.True(page.Find("#selection-delete-confirm").HasAttribute("disabled"));
-        held.SetResult(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
+        held.SetResult(new RulesAndFormsInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
 
         page.WaitForAssertion(() => Assert.False(page.Find("#selection-delete-confirm").HasAttribute("disabled")));
         page.AssertNamesRuleUse(Server, ("selection-delete-uses-rules", RuleThing.Task, [11, 13]));

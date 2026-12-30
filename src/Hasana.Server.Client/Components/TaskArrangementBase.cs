@@ -99,7 +99,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The page as a Selection on it moves between its sections.</summary>
     protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
 
-    /// <summary>Names the Rules that use a section before it is removed.</summary>
+    /// <summary>Names the Rules and Forms that use a section before it is removed.</summary>
     protected RuleUseGuard SectionUses { get; set; } = null!;
 
     /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
@@ -203,7 +203,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         return Changes.MakeAsync(detail => detail.WithSectionAdded(added), () => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None));
     }
 
-    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" /> with an offer to put it back, once the person confirms it when Rules use it.</summary>
+    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" /> with an offer to put it back, once the person confirms it when Rules or Forms use it.</summary>
     protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
         SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name,
             ifUnused => ActAsync(() => Changes.TryMakeAsync(detail => detail.WithSectionRemoved(sectionId),

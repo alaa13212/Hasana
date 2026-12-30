@@ -13,7 +13,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>Deleting and retiring a team from its page, and bringing a retired one back.</summary>
 public sealed class TeamRemovalScreenTests : LocalisedContextBase
 {
-    private static readonly TeamUses NO_USES = TeamUses.From(new TeamUsesReadout(new RulesInUse([], 0, 0), [], []) { TemplateRuleCount = 0, AssigningCount = 0 });
+    private static readonly TeamUses NO_USES = TeamUses.From(new TeamUsesReadout(new RulesAndFormsInUse([], 0, 0), [], []) { TemplateRuleCount = 0, AssigningCount = 0 });
 
     public TeamRemovalScreenTests()
     {
@@ -55,7 +55,7 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
     public void Deleting_names_what_uses_the_team_first_and_then_leaves_its_page(string code, string rules, string template, string form, string hidden, string hiddenRules)
     {
         UseLanguage(code);
-        AnswerCheck(new TeamRemovalCheck([], new TeamUses(new RulesInUse([new RuleInUse(5, "Send to art", "Launch", true)], 0, 0), [new TeamRuleInTemplate("Ask art", "Film")],
+        AnswerCheck(new TeamRemovalCheck([], new TeamUses(new RulesAndFormsInUse([new RuleInUse(5, "Send to art", "Launch", true)], 0, 0), [new TeamRuleInTemplate("Ask art", "Film")],
             [new TeamUse(TeamUseKind.TaskTemplate, "Poster", "Launch"), new TeamUse(TeamUseKind.Form, "Request", "Film") { IsOfProjectTemplate = true }], 2)
         { HiddenTemplateRuleCount = 3 }));
         IRenderedComponent<TeamPage> page = Show();

@@ -21,7 +21,7 @@ namespace Hasana.Infrastructure.Rules;
 
 internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects, IDeletionRights rights, ICurrentPerson currentPerson, IVisibility visibility, ICurrentSession session) : IRuleUseService
 {
-    public async Task<RulesInUse> FindRulesUsingAsync(RuleUseQuery query, CancellationToken cancellationToken)
+    public async Task<RulesAndFormsInUse> FindRulesAndFormsUsingAsync(RuleUseQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -43,12 +43,12 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         IQueryable<Rule> readable = known.Where(rule => rule.ProjectId == null || readableProjects.Any(project => project.Id == rule.ProjectId));
         int readableCount = await readable.CountAsync(cancellationToken);
         int hiddenCount = await known.CountAsync(cancellationToken) - readableCount;
-        List<Rule> named = await readable.OrderBy(rule => rule.Project != null ? rule.Project.Name : rule.Team != null ? rule.Team.Name : null).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesInUse.MAX_NAMED)
+        List<Rule> named = await readable.OrderBy(rule => rule.Project != null ? rule.Project.Name : rule.Team != null ? rule.Team.Name : null).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesAndFormsInUse.MAX_NAMED)
             .AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Team).Include(rule => rule.Person).ToListAsync(cancellationToken);
         long[] namedIds = named.Select(rule => rule.Id).ToArray();
         List<long> stoppingIds = found.Stopping is { } stopping ? await stopping.Where(rule => namedIds.Contains(rule.Id)).Select(rule => rule.Id).ToListAsync(cancellationToken) : [];
         List<FilterChoice> forms = await FormsUsing(query).OrderBy(form => form.Id).Select(FilterChoice.FromItem<Form>()).ToListAsync(cancellationToken);
-        return RulesInUse.From(new RulesInUseReadout(named.Select(rule => RuleInUse.From(rule, stoppingIds.Contains(rule.Id))).ToList(), readableCount, Math.Max(0, hiddenCount), forms));
+        return RulesAndFormsInUse.From(new RulesAndFormsInUseReadout(named.Select(rule => RuleInUse.From(rule, stoppingIds.Contains(rule.Id))).ToList(), readableCount, Math.Max(0, hiddenCount), forms));
     }
 
     /// <summary>The Forms of the project <paramref name="query" /> names that use one of the sections, Custom fields or Tags it asks about; none for any other thing.</summary>

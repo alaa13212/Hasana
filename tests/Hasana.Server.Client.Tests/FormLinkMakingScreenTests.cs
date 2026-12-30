@@ -150,7 +150,9 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         Assert.Equal(label, WithoutIsolates(page.Find("label:has(#question-options-0-tag) .label").TextContent));
         Assert.Equal([none, "Urgent"], page.FindAll("#question-options-0-tag option").Select(option => option.TextContent));
         Assert.Equal([none, "Urgent", old], page.FindAll("#question-options-1-tag option").Select(option => option.TextContent));
-        Assert.NotEmpty(page.FindAll("#ask-tags"));
+        Assert.Equal("Which channel?", page.Find("#form-task-tags .form-filler").TextContent.Trim());
+        Assert.Equal(code == "ar" ? "وسم مفقود" : "A tag is missing", page.Find("#form-tag-missing").TextContent);
+        Assert.Empty(page.FindAll("#ask-tags"));
         Assert.Equal(code == "ar" ? "وسم مفقود" : "A tag is missing", page.Find("#form-questions .field-missing").TextContent);
         page.Find("#question-options-0-tag").Change("1");
 
@@ -401,7 +403,7 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         await RaiseAsync(page, LiveItemKind.ProjectTags);
 
         Assert.Equal(old, page.Find("#question-options-0-tag option[selected]").TextContent);
-        Assert.Empty(page.FindAll("#form-task-tags"));
+        Assert.Equal(code == "ar" ? "وسم مفقود" : "A tag is missing", page.Find("#form-tag-missing").TextContent);
         page.Find("#form-question-5").Click();
         Assert.Equal(old, page.Find("#question-options-0-tag option[selected]").TextContent);
         FormContentForm saved = Save(page);

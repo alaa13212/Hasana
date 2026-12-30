@@ -27,6 +27,9 @@ public sealed record FormOptionForm(Guid Key, long? Id, string Name, bool? IsYes
     /// <summary>The option picking the section with <paramref name="sectionId" />, or the Form's own for null.</summary>
     public FormOptionForm PlacedIn(long? sectionId) => this with { SectionId = sectionId, HasLostSection = false };
 
+    /// <summary>The option picking the section <paramref name="saved" /> picks, or marked as it is.</summary>
+    public FormOptionForm PlacedAs(FormOptionView saved) => this with { SectionId = saved.SectionId, HasLostSection = saved.HasLostSection };
+
     /// <summary>The option without the section it picked, which is gone.</summary>
     public FormOptionForm WithoutSection() => this with { SectionId = null, HasLostSection = true };
 

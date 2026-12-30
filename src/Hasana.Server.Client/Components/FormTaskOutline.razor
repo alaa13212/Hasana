@@ -91,11 +91,11 @@
                 AskFor($"field-{field.Id}", field.Name, () => FormQuestionForm.For(field)))
         </dd>
     }
-    @if (Places.Tags.Where(tag => tag.IsListed).ToList() is { Count: > 0 } tags)
+    @if (ListedTags.Count > 0 || Tagging.Count > 0)
     {
         <dt>@Localizer["Tags"]</dt>
         <dd id="form-task-tags">
-            @if (Content.Questions.Where(Places.AddsTag).ToList() is { Count: > 0 } tagging)
+            @if (Tagging is { Count: > 0 } tagging)
             {
                 @FillersOf(tagging)
                 @if (tagging.Any(Places.IsTagMissing))
@@ -105,7 +105,7 @@
             }
             else
             {
-                @AskFor("tags", Localizer["Tags"], () => FormQuestionForm.For(tags))
+                @AskFor("tags", Localizer["Tags"], () => FormQuestionForm.For(ListedTags))
             }
         </dd>
     }
@@ -158,6 +158,12 @@
     public EventCallback<string> OnSettingsOpened { get; set; }
 
     private FormTaskPlaces Places => Form.Places;
+
+    /// <summary>The Tags on the project's list.</summary>
+    private IReadOnlyList<FormTag> ListedTags => Places.Tags.Where(tag => tag.IsListed).ToList();
+
+    /// <summary>The questions an option of which adds a Tag, on the project's list or missing from it.</summary>
+    private IReadOnlyList<FormQuestionForm> Tagging => Content.Questions.Where(question => Places.AddsTag(question) || Places.IsTagMissing(question)).ToList();
 
     private static FormQuestionForm AskedFor(FormQuestionKind kind, FormAnswerPlace place)
     {

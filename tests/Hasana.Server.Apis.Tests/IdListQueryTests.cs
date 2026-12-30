@@ -55,7 +55,7 @@ public sealed partial class IdListQueryTests(PostgresContainer postgres) : Query
         TestWorkspace.Member mona = await FillAsync();
         long task = await mona.QuickAddAsync(_project, "Sketch the hero");
 
-        await AssertAskingAloneAsync(() => Workspace.Server.Api<IRuleUseService>(mona.Browser).FindRulesUsingAsync(RuleUseQuery.Of(RuleThing.Task, task), Ct));
+        await AssertAskingAloneAsync(() => Workspace.Server.Api<IRuleUseService>(mona.Browser).FindRulesAndFormsUsingAsync(RuleUseQuery.Of(RuleThing.Task, task), Ct));
     }
 
     [Fact]

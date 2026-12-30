@@ -146,13 +146,21 @@ public sealed class FormContentForm : ICompositeForm
             other.IsSectionPicker = other == question;
     }
 
-    /// <summary>Takes where <paramref name="saved" /> sends its tasks now, unless it was changed here since <paramref name="before" /> was read.</summary>
+    /// <summary>
+    ///     Takes where <paramref name="saved" /> sends its tasks now, and the sections of its options that were marked as lost, unless they were changed here since
+    ///     <paramref name="before" /> was read.
+    /// </summary>
     public void FollowDestination(FormBuilderView before, FormBuilderView saved)
     {
         if (Target == before.Target)
             Target = saved.Target;
         if ((SectionId, HasLostSection) == (before.SectionId, before.HasLostSection))
             (SectionId, HasLostSection) = (saved.SectionId, saved.HasLostSection);
+
+        HashSet<long> lostIds = before.Questions.SelectMany(question => question.Options).Where(option => option.HasLostSection).Select(option => option.Id).ToHashSet();
+        Dictionary<long, FormOptionView> following = saved.Questions.SelectMany(question => question.Options).Where(option => lostIds.Contains(option.Id)).ToDictionary(option => option.Id);
+        foreach (FormQuestionForm question in Questions.Where(question => question.Options.Any(option => option.HasLostSection)))
+            question.Options = question.Options.Select(option => option is { HasLostSection: true, Id: { } id } && following.TryGetValue(id, out FormOptionView? now) ? option.PlacedAs(now) : option).ToList();
     }
 
     /// <summary>

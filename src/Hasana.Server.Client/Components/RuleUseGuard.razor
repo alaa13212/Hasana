@@ -20,7 +20,7 @@
     private readonly HashSet<string> _asked = [];
 
     private RuleUseRemoval? _removal;
-    private RulesInUse? _uses;
+    private RulesAndFormsInUse? _uses;
 
     /// <summary>The element id of the dialog.</summary>
     [Parameter, EditorRequired]
@@ -50,7 +50,7 @@
     /// <summary>Whether no Rule or Form is known to use the thing; asks the person about those that do.</summary>
     private async Task<bool> CanRemoveAsync(RuleUseRemoval removal, string asked)
     {
-        RulesInUse? uses;
+        RulesAndFormsInUse? uses;
         try
         {
             uses = await Lookup.FindAsync(removal.Query, CancellationToken.None);

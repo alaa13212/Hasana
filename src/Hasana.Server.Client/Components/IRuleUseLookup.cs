@@ -9,5 +9,5 @@ public interface IRuleUseLookup
     static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
     /// <summary>The Rules and Forms that use what <paramref name="query" /> asks about; null when that is refused, fails, is cancelled or takes longer than <see cref="READ_LIMIT" />.</summary>
-    Task<RulesInUse?> FindAsync(RuleUseQuery query, CancellationToken cancellationToken);
+    Task<RulesAndFormsInUse?> FindAsync(RuleUseQuery query, CancellationToken cancellationToken);
 }

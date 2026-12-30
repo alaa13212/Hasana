@@ -90,13 +90,13 @@ public sealed class ChangesAtOnceScreenTests : ProjectPageContextBase
     [InlineData("board")]
     public void A_section_removed_goes_while_its_rules_are_looked_for_and_comes_back_when_some_use_it(string view)
     {
-        TaskCompletionSource<RulesInUse> looking = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        TaskCompletionSource<RulesAndFormsInUse> looking = Server.Hold<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default));
         IRenderedComponent<ProjectPage> page = ShowAs(view);
 
         page.Find("#section-remove-31").Click();
 
         Assert.Empty(page.FindAll("#section-remove-31"));
-        looking.SetResult(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
+        looking.SetResult(new RulesAndFormsInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#section-remove-31")));
         Assert.NotEmpty(page.FindAll("#section-rules-rules-4"));
         Assert.Empty(Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default)));

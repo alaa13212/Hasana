@@ -248,11 +248,11 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         Assert.DoesNotContain(await db.RuleNamings.Where(naming => naming.RuleId == digits).ToListAsync(Ct), naming => naming.Thing == RuleThing.Section);
 
         Rule first = await db.Rules.Include(item => item.Actions).Include(item => item.Seats).Include(item => item.Namings).SingleAsync(item => item.Id == rule, Ct);
-        db.Rules.AddRange(Enumerable.Range(1, RulesInUse.MAX_NAMED + 1).Select(number => CopyOf(first, number)));
+        db.Rules.AddRange(Enumerable.Range(1, RulesAndFormsInUse.MAX_NAMED + 1).Select(number => CopyOf(first, number)));
         await db.SaveChangesAsync(Ct);
 
-        RulesInUse used = await UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Section, doing).In(Cast.ProjectId));
-        Assert.Equal((RulesInUse.MAX_NAMED, 2, 0), (used.Rules.Count, used.MoreCount, used.HiddenCount));
+        RulesAndFormsInUse used = await UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Section, doing).In(Cast.ProjectId));
+        Assert.Equal((RulesAndFormsInUse.MAX_NAMED, 2, 0), (used.Rules.Count, used.MoreCount, used.HiddenCount));
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManySelected, () => UsersOfAsync(Cast.Sami, RuleUseQuery.Of(RuleThing.Project, Cast.ProjectId, Cast.ProjectId + 1)));
     }
 

@@ -17,7 +17,7 @@
 
 @code {
     private readonly CancellationTokenSource _leaving = new();
-    private RulesInUse? _uses;
+    private RulesAndFormsInUse? _uses;
     private bool _isLooking = true;
 
     /// <summary>The dialog the note stands in, which cannot be confirmed while the Rules are looked for; null for none.</summary>

@@ -12,5 +12,5 @@ public interface IRuleUseService
     ///     not remove them, as removing them does; tasks the caller may not read are left out. Projects and Forms are asked about one at a
     ///     time; more refuse with <see cref="Refusal.TooManySelected" />. An option refuses with <see cref="Refusal.UnknownOption" />.
     /// </summary>
-    Task<RulesInUse> FindRulesUsingAsync(RuleUseQuery query, CancellationToken cancellationToken);
+    Task<RulesAndFormsInUse> FindRulesAndFormsUsingAsync(RuleUseQuery query, CancellationToken cancellationToken);
 }
