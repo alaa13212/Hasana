@@ -34,6 +34,8 @@
 
     protected override bool ShouldShowRecent => true;
 
+    protected override bool IsReadOnNewDay => true;
+
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
 
     /// <summary>Counts again after a task was changed on the page.</summary>

@@ -1,6 +1,7 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -49,6 +50,9 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         long deleted = await _mona.QuickAddAsync(_project, "Ink the hero");
         long left = await _mona.QuickAddAsync(gone, "Rake the leaves");
         await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(deleted, Ct);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        long roadmap = await CreatePortfolioAsync(lead, new NewPortfolioForm { Name = "Roadmap", TeamId = _art });
+        long budgets = await CreatePortfolioAsync(lead, new NewPortfolioForm { Name = "Budgets", TeamId = _art, Visibility = ItemVisibility.Private });
         await using (HasanaDbContext db = _workspace.OpenDatabase())
         {
             long[] assigned = [held, deleted, left];
@@ -60,6 +64,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         [
             .. new[] { open, hidden, held, heldSubtask, deleted, left, TestWorkspace.UNKNOWN_ID }.Select(id => new LiveItem(LiveItemKind.Task, id)),
             .. new[] { _project, secret, gone, TestWorkspace.UNKNOWN_ID }.SelectMany(id => new[] { LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags }.Select(kind => new LiveItem(kind, id))),
+            .. new[] { roadmap, budgets, TestWorkspace.UNKNOWN_ID }.Select(id => new LiveItem(LiveItemKind.Portfolio, id)),
         ];
         Dictionary<TestWorkspace.Member, HubConnection> connections = new();
         foreach (TestWorkspace.Member reader in new[] { _workspace.Admin, _mona, guest, holder, deactivated })
@@ -77,6 +82,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         long[] tasksRefusedToHolder = TasksIn(await RefusedAsync(connections[holder], items));
         Assert.Equal([hidden, held, heldSubtask, deleted, left, TestWorkspace.UNKNOWN_ID], tasksRefusedToGuest);
         Assert.Equal([hidden, deleted, left, TestWorkspace.UNKNOWN_ID], tasksRefusedToHolder);
+        Assert.Equal([budgets, TestWorkspace.UNKNOWN_ID], (await RefusedAsync(connections[guest], items)).Where(item => item.Kind == LiveItemKind.Portfolio).Select(item => item.Id));
         foreach (HubConnection connection in connections.Values)
             await connection.DisposeAsync();
     }
@@ -286,6 +292,8 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
 
         return refused;
     }
+
+    private Task<long> CreatePortfolioAsync(TestWorkspace.Member lead, NewPortfolioForm form) => _workspace.Server.Api<IPortfolioService>(lead.Browser).CreatePortfolioAsync(form, Ct);
 
     private async Task<LiveItem[]> AddTasksAsync(int count)
     {

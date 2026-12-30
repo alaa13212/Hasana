@@ -349,6 +349,8 @@
     /// <summary>Whether the address holds words, a filter, a scope or a number of a Report to search by.</summary>
     private bool IsSearchable => Query.IsSearchable;
 
+    protected override bool IsReadOnNewDay => IsSearchable;
+
     /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
     private string? BuilderText => string.IsNullOrWhiteSpace(Where) || FilterAddress.Read(Where) is not null ? FilterAddress.Write(Query.Where) : Where;
 

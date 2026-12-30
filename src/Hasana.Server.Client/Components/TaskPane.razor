@@ -548,6 +548,8 @@
     /// <summary>The task as last read, for the parts that ask the server for more with every new read.</summary>
     private TaskDetail LastRead => _changes.Read!;
 
+    protected override bool IsReadOnNewDay => true;
+
     public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, Candidates, Me?.Id);
 
     public override async ValueTask DisposeAsync()

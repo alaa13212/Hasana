@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
@@ -14,6 +15,9 @@ namespace Hasana.Server.Client.Components;
 /// <summary>A screen or part of one that loads its data, watches live updates, runs changes and shows refusals.</summary>
 public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
+    /// <summary>How long the changes of <see cref="WatchingGathered" /> are gathered before they are read.</summary>
+    private static readonly TimeSpan GATHERING = TimeSpan.FromSeconds(3);
+
     private readonly Dictionary<LiveItem, Task<IAsyncDisposable>> _watches = new();
     private readonly List<IAsyncDisposable> _ownedUntilDisposed = new();
     private CancellationTokenSource? _loadCancellation;
@@ -28,6 +32,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isReloadOwed;
     private bool _isAwaitingConnection;
     private bool _isReadAgainAtOnce;
+    private bool _isGathering;
+    /// <summary>The number of the last read begun when a gathered change was last heard of.</summary>
+    private long _gatheredAfter;
     /// <summary>The read of what is shown; null before the first.</summary>
     private RecentReading? _shownRead;
     private ReadSource? _readFor;
@@ -57,6 +64,12 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>The live items this component watches while it stays on screen.</summary>
     protected virtual IEnumerable<LiveItem> Watching => [];
 
+    /// <summary>The live items it watches besides, which many people's work changes: the changes of a few seconds lead to one read.</summary>
+    protected virtual IEnumerable<LiveItem> WatchingGathered => [];
+
+    /// <summary>Whether it reads again once the organisation's day changes; unless it says otherwise, whether it watches live items.</summary>
+    protected virtual bool IsReadOnNewDay => Watching.Concat(WatchingGathered).Any();
+
     /// <summary>What the data is read for: it is read once for each new source the parent hands down; null for a component that says itself when to read.</summary>
     protected virtual ReadSource? LoadsFor => null;
 
@@ -68,6 +81,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     [Inject]
     private IConnection Connection { get; set; } = null!;
+
+    [Inject]
+    private IOrganisationCalendar Days { get; set; } = null!;
 
     [Inject]
     private IShortcuts Toasts { get; set; } = null!;
@@ -89,6 +105,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isDisposed = true;
         Connection.Changed -= ReloadOnReturn;
+        Days.DayChanged -= ReadForNewDay;
         CancelInFlightLoad();
         foreach (IAsyncDisposable owned in _ownedUntilDisposed)
             await owned.DisposeAsync();
@@ -324,7 +341,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         _ = InvokeAsync(ReloadSoonAsync);
     }
 
-    /// <summary>Reads again what was read without a connection, now that there is one.</summary>
+    /// <summary>Reads again what is shown, once there is a connection again or the organisation's day has changed.</summary>
     protected virtual Task ReloadOnReturnAsync() => ReloadAsync();
 
     /// <summary>Forgets what the last change was refused for.</summary>
@@ -583,7 +600,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_isDisposed)
             return;
 
-        HashSet<LiveItem> wanted = Watching.ToHashSet();
+        Days.DayChanged -= ReadForNewDay;
+        Days.DayChanged += ReadForNewDay;
+        HashSet<LiveItem> atOnce = Watching.ToHashSet();
+        HashSet<LiveItem> wanted = [.. atOnce, .. WatchingGathered];
         foreach (LiveItem item in _watches.Keys.Where(item => !wanted.Contains(item)).ToList())
         {
             _ = StopAsync(_watches[item]);
@@ -593,7 +613,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         List<Task> ready = new();
         foreach (LiveItem item in wanted.Where(item => !_watches.ContainsKey(item)).ToList())
         {
-            StartedWatch watch = Feed.Start(new ReadItem(item, _shownRead?.WatchSince()), OnLiveUpdateAsync);
+            StartedWatch watch = Feed.Start(new ReadItem(item, _shownRead?.WatchSince()), atOnce.Contains(item) ? OnLiveUpdateAsync : OnGatheredUpdateAsync);
             _watches[item] = watch.Watch;
             ready.Add(watch.Ready);
         }
@@ -605,4 +625,26 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private static async Task StopAsync(Task<IAsyncDisposable> watch) => await (await watch).DisposeAsync();
 
     private Task OnLiveUpdateAsync() => InvokeAsync(ReloadAsync);
+
+    private Task OnGatheredUpdateAsync() => InvokeAsync(GatherAsync);
+
+    /// <summary>Reads again <see cref="GATHERING" /> after the first of the changes heard of meanwhile, unless a read has begun since the last of them.</summary>
+    private async Task GatherAsync()
+    {
+        _gatheredAfter = _loadVersion;
+        if (_isGathering)
+            return;
+
+        _isGathering = true;
+        await Task.Delay(GATHERING, Clock);
+        _isGathering = false;
+        if (_gatheredAfter == _loadVersion)
+            await ReloadAsync();
+    }
+
+    private void ReadForNewDay(object? sender, EventArgs args)
+    {
+        if (IsReadOnNewDay)
+            _ = InvokeAsync(ReloadOnReturnAsync);
+    }
 }

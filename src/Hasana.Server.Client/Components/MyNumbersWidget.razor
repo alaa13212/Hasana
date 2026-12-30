@@ -31,6 +31,8 @@
 
     protected override bool ShouldShowRecent => true;
 
+    protected override bool IsReadOnNewDay => true;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)

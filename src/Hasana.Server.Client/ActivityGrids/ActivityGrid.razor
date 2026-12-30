@@ -51,6 +51,8 @@ else
     [Parameter]
     public EventCallback<DateOnly> OnPick { get; set; }
 
+    protected override bool IsReadOnNewDay => true;
+
     protected override ReadSource LoadsFor => new(this, Subject);
 
     /// <summary>What the organisation's grid says until any work was finished; null for how much was.</summary>

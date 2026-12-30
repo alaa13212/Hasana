@@ -19,6 +19,8 @@
     [Parameter, EditorRequired]
     public EventCallback<WaitingTasks> OnRead { get; set; }
 
+    protected override bool IsReadOnNewDay => true;
+
     /// <summary>Reads the tasks again after one was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 

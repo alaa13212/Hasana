@@ -39,6 +39,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     /// <summary>The places in the browser's history the page went to.</summary>
     public List<int> Places { get; } = [];
 
+    /// <summary>Shows the page again as after it was hidden.</summary>
+    public Task ShowAgainAsync() => Task.WhenAll(_shownWatchers.ToList().Select(shown => shown()));
+
     public Task SetLanguageAsync(Language language) => Task.CompletedTask;
 
     public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
