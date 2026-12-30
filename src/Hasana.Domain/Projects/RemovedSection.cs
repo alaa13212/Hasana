@@ -19,8 +19,8 @@ public sealed class RemovedSection : IWorkRecord
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>Where the section stood among its project's sections, counting from 1.</summary>
-    public int Position { get; set; }
+    /// <summary>The ids of the sections that stood before it in its project, in order, with those removed earlier that could still be put back.</summary>
+    public long[] EarlierIds { get; set; } = [];
 
     public DateTimeOffset RemovedAt { get; set; }
 
@@ -40,4 +40,7 @@ public sealed class RemovedSection : IWorkRecord
 
     /// <summary>Whether the section can still be put back at <paramref name="now" />.</summary>
     public bool CanRestore(DateTimeOffset now) => now < RemovedAt + UNDO_LIFETIME;
+
+    /// <summary>The index of the section's place among those with <paramref name="sectionIds" />, in order: right after the last of them that stood before it.</summary>
+    public int PlaceAmong(List<long> sectionIds) => sectionIds.FindLastIndex(EarlierIds.Contains) + 1;
 }

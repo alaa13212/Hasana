@@ -167,7 +167,7 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         long[] sections = [await Rules.AddSectionAsync("Doing"), await Rules.AddSectionAsync("Later")];
         long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(sections[0]), RuleCast.MoveTo(sections[1]));
         await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = isOn }, Ct);
-        await RemoveSectionAsync(sections[0]);
+        await RemoveSectionForGoodAsync(sections[0]);
         int told = isOn ? 1 : 0;
         Assert.Equal((told, 0), await ToldAsync(Cast.Sami));
         ChangeSignal signal = new();
@@ -227,7 +227,7 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         await Cast.Workspace.Server.Api<IStatusUpdateService>(Cast.Mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = Cast.ProjectId, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
         await CompleteAsync(isCompleted: true);
 
-        await RemoveSectionAsync(doing);
+        await RemoveSectionForGoodAsync(doing);
         Assert.Equal((0, 0), await ToldAsync(Cast.Sami));
         Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
 

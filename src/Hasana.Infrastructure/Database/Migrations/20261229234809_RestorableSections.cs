@@ -24,7 +24,7 @@ internal partial class RestorableSections : Migration
                 id = table.Column<long>(type: "bigint", nullable: false),
                 project_id = table.Column<long>(type: "bigint", nullable: false),
                 name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                position = table.Column<int>(type: "integer", nullable: false),
+                earlier_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 task_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 folded_by_ids = table.Column<long[]>(type: "bigint[]", nullable: false),

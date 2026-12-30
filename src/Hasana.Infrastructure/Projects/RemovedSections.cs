@@ -8,13 +8,12 @@ using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Sections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class RemovedSections(HasanaDbContext db, IRuleChecks ruleChecks, IJobQueue jobs, TimeProvider clock) : IRemovedSections
+internal sealed class RemovedSections(HasanaDbContext db, IJobQueue jobs, TimeProvider clock) : IRemovedSections
 {
     public async Task RemoveAsync(RemoveSectionForm form, CancellationToken cancellationToken)
     {
@@ -27,7 +26,7 @@ internal sealed class RemovedSections(HasanaDbContext db, IRuleChecks ruleChecks
             Id = section.Id,
             ProjectId = section.ProjectId,
             Name = section.Name,
-            Position = section.Position,
+            EarlierIds = await EarlierThanAsync(section, sections, cancellationToken),
             RemovedAt = clock.GetUtcNow(),
             TaskIds = held.Select(home => home.TaskId).ToArray(),
             FoldedByIds = await db.SectionFolds.Where(fold => fold.SectionId == section.Id).Select(fold => fold.PersonId).ToArrayAsync(cancellationToken),
@@ -54,7 +53,7 @@ internal sealed class RemovedSections(HasanaDbContext db, IRuleChecks ruleChecks
             throw new RefusedException(Refusal.UndoExpired);
 
         Section restored = new() { Id = removed.Id, ProjectId = removed.ProjectId, Name = removed.Name };
-        sections.Insert(Math.Min(removed.Position - 1, sections.Count), restored);
+        sections.Insert(removed.PlaceAmong(sections.ConvertAll(section => section.Id)), restored);
         PositionedList.Number(sections);
         db.Sections.Add(restored);
         await PutTasksBackAsync(removed, cancellationToken);
@@ -62,10 +61,19 @@ internal sealed class RemovedSections(HasanaDbContext db, IRuleChecks ruleChecks
         db.SectionFolds.AddRange(removed.FoldedByIds.Select(personId => new SectionFold { PersonId = personId, SectionId = removed.Id }));
         db.RemovedSections.Remove(removed);
         db.RuleGoneNames.RemoveRange(await db.RuleGoneNames.Where(name => name.Thing == RuleThing.Section && name.ThingId == removed.Id).ToListAsync(cancellationToken));
-        await ruleChecks.QueueUsersAsync(new NamedThings(RuleThing.Section, [removed.Id]), cancellationToken);
     }
 
     private IQueryable<TaskHome> HomesIn(long projectId) => db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId);
+
+    /// <summary>The ids of the sections before <paramref name="section" /> among <paramref name="standing" />, in order, with the removed ones of its project in their places.</summary>
+    private async Task<long[]> EarlierThanAsync(Section section, List<Section> standing, CancellationToken cancellationToken)
+    {
+        List<long> orderedIds = standing.ConvertAll(kept => kept.Id);
+        foreach (RemovedSection removed in await db.RemovedSections.AsNoTracking().Where(removed => removed.ProjectId == section.ProjectId).OrderByDescending(removed => removed.RemovedAt).ThenBy(removed => removed.Id).ToListAsync(cancellationToken))
+            orderedIds.Insert(removed.PlaceAmong(orderedIds), removed.Id);
+
+        return orderedIds.TakeWhile(id => id != section.Id).ToArray();
+    }
 
     private async Task PutTasksBackAsync(RemovedSection removed, CancellationToken cancellationToken)
     {

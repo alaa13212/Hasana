@@ -320,6 +320,40 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(["-: Sketch the hero, Returned", "Ink: Left", "Colour: Outline, Shading, Deleted", "Ship: "], await ProjectLayoutAsync());
     }
 
+    [Theory]
+    [InlineData(new[] { 0, 1 }, new[] { 0, 1 })]
+    [InlineData(new[] { 0, 1 }, new[] { 1, 0 })]
+    [InlineData(new[] { 1, 0 }, new[] { 0, 1 })]
+    [InlineData(new[] { 1, 0 }, new[] { 1, 0 })]
+    [InlineData(new[] { 1, 0, 2 }, new[] { 2, 0, 1 })]
+    [InlineData(new[] { 2, 1, 0 }, new[] { 2, 1, 0 })]
+    public async Task Sections_removed_and_put_back_in_any_order_stand_in_their_places_again(int[] removed, int[] restored)
+    {
+        long[] sections = [await AddProjectSectionAsync("A"), await AddProjectSectionAsync("B"), await AddProjectSectionAsync("C")];
+
+        foreach (int index in removed)
+            await RemoveProjectSectionAsync(sections[index]);
+
+        foreach (int index in restored)
+            await RestoreProjectSectionAsync(sections[index]);
+
+        Assert.Equal(["-: Sketch the hero", "A: ", "B: ", "C: "], await ProjectLayoutAsync());
+    }
+
+    [Fact]
+    public async Task A_section_moved_while_another_was_removed_comes_back_where_it_was_moved_to()
+    {
+        long[] sections = [await AddProjectSectionAsync("A"), await AddProjectSectionAsync("B"), await AddProjectSectionAsync("C")];
+        await RemoveProjectSectionAsync(sections[1]);
+        await _mona.Projects.MoveSectionAsync(new MoveSectionForm { OwnerId = _project, SectionId = sections[2], Places = -1 }, Ct);
+        await RemoveProjectSectionAsync(sections[2]);
+
+        await RestoreProjectSectionAsync(sections[1]);
+        await RestoreProjectSectionAsync(sections[2]);
+
+        Assert.Equal(["-: Sketch the hero", "C: ", "A: ", "B: "], await ProjectLayoutAsync());
+    }
+
     [Fact]
     public async Task The_removal_of_a_project_s_section_can_be_undone_for_5_minutes_by_whoever_may_change_the_project()
     {

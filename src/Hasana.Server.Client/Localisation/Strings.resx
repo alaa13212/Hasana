@@ -15108,4 +15108,22 @@
   <data name="AddedHiddenByFilter" xml:space="preserve">
     <value>Added, hidden by the filter:</value>
   </data>
+  <data name="TasksHiddenByFilterZero" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterOne" xml:space="preserve">
+    <value>{0} added task is hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterTwo" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterFew" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterMany" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterOther" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
 </root>

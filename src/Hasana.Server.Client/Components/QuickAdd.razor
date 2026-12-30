@@ -16,11 +16,18 @@
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" Words="@Localizer["UseTemplate"]" ButtonClass="btn-ghost quick-add-template" OnPick="template => _dialog?.Open(template)"/>
     }
 </RefusalForm>
-@if (Hidden is { } hidden)
+@if (Hidden.Count > 0)
 {
     <p id="@($"quick-add-hidden-{Key}")" class="task-table-note quick-add-hidden" role="status">
-        @Localizer["AddedHiddenByFilter"]
-        <button id="@($"quick-add-open-{Key}")" type="button" class="link" @onclick="() => OnOpenHidden.InvokeAsync(hidden.Id)"><UserText Text="@hidden.Name"/></button>
+        @if (Hidden is [{ } hidden])
+        {
+            @Localizer["AddedHiddenByFilter"]
+            <button id="@($"quick-add-open-{Key}")" type="button" class="link" @onclick="() => OnOpenHidden.InvokeAsync(hidden.Id)"><UserText Text="@hidden.Name"/></button>
+        }
+        else
+        {
+            @Localizer["TasksHiddenByFilter".PluralKey(Hidden.Count), Hidden.Count]
+        }
     </p>
 }
 <PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>
@@ -62,13 +69,17 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>The task added here last, while the filter hides it; null for none.</summary>
+    /// <summary>Those of the tasks added here last that the filter hides.</summary>
     [Parameter]
-    public HiddenTask? Hidden { get; set; }
+    public IReadOnlyList<JustAddedTask> Hidden { get; set; } = [];
 
-    /// <summary>Runs with the id of <see cref="Hidden" />, to open it.</summary>
+    /// <summary>Runs with the id of the one task <see cref="Hidden" />, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpenHidden { get; set; }
+
+    /// <summary>Adds the tasks of pasted lines; null to add them without the page knowing which they are.</summary>
+    [Parameter]
+    public Func<QuickAddManyForm, Task>? AddLines { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -103,7 +114,8 @@
     private async Task AddManyAsync(QuickAddManyForm form)
     {
         Place();
-        await TaskService.QuickAddManyAsync(QuickAddManyForm.Of(_form, form.Names), CancellationToken.None);
+        QuickAddManyForm placed = QuickAddManyForm.Of(_form, form.Names);
+        await (AddLines is { } add ? add(placed) : TaskService.QuickAddManyAsync(placed, CancellationToken.None));
         _form.Name = string.Empty;
     }
 

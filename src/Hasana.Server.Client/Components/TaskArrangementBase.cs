@@ -34,8 +34,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The id told to the last task or section added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
 
-    /// <summary>The task added last, when the filter then hid it; null for none.</summary>
-    private HiddenTask? _hidden;
+    /// <summary>Those of the tasks added last that the filter then hid.</summary>
+    private IReadOnlyList<JustAddedTask> _hidden = [];
+
+    /// <summary>The tasks added last, until the project is read with them; null for none.</summary>
+    private UnreadTasks? _unread;
 
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
@@ -155,31 +158,37 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
+    protected override void OnParametersSet() => SettleUnread();
+
     /// <summary>Shows <paramref name="task" /> at the end of its section at once and adds it; whether it was accepted.</summary>
     protected async Task<bool> AddTaskAsync(AddedTask task)
     {
         TaskRow added = task.RowAs(--_lastAddingId);
-        ProjectDetail? before = Changes.Read;
-        string? filterText = FilterText;
-        long? addedId = null;
-        _hidden = null;
-        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), async () => addedId = await TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
-        if (addedId is { } id && Changes.Read is { } read && !ReferenceEquals(read, before) && filterText == FilterText && IsHiddenIn(read, id))
+        await NoteAddedAsync(async () =>
         {
-            _hidden = new HiddenTask(id, added.Name, task.Form.SectionId);
-            StateHasChanged();
-        }
-
+            long? addedId = null;
+            await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), async () => addedId = await TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
+            return addedId is { } id ? [new JustAddedTask(id, added.Name, task.Form.SectionId)] : [];
+        });
+        SettleUnread();
+        StateHasChanged();
         return Refusal is null;
     }
 
-    /// <summary>The task added last to the section with <paramref name="sectionId" />, while the filter hides it; null for none.</summary>
-    protected HiddenTask? HiddenIn(long? sectionId) => _hidden is { } hidden && hidden.SectionId == sectionId && IsHiddenIn(Detail, hidden.Id) ? hidden : null;
+    /// <summary>Adds the tasks of pasted lines.</summary>
+    protected Task AddLinesAsync(QuickAddManyForm form) => NoteAddedAsync(async () =>
+    {
+        IReadOnlyList<long> addedIds = await TaskService.QuickAddManyAsync(form, CancellationToken.None);
+        return addedIds.Zip(form.Names, (id, name) => new JustAddedTask(id, name, form.SectionId)).ToList();
+    });
+
+    /// <summary>Those of the tasks added last to the section with <paramref name="sectionId" /> that the filter hides.</summary>
+    protected IReadOnlyList<JustAddedTask> HiddenIn(long? sectionId) => _hidden.Where(task => task.SectionId == sectionId && IsHiddenIn(Detail, task.Id)).ToList();
 
     /// <summary>Opens the task with <paramref name="taskId" /> from the message that it is hidden, which then goes.</summary>
     protected Task OpenHiddenAsync(long taskId)
     {
-        _hidden = null;
+        _hidden = [];
         return OnOpen.InvokeAsync(taskId);
     }
 
@@ -271,6 +280,25 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected override Task DropItemAsync(ItemDrop drop) =>
         !IsInSectionOrder && IsInSection(drop.ItemId, drop.SectionId) ? SayWhyFixedAsync() : base.DropItemAsync(drop);
 
+    /// <summary>Runs <paramref name="add" /> and notes the tasks it added until the project is read with them.</summary>
+    private async Task NoteAddedAsync(Func<Task<IReadOnlyList<JustAddedTask>>> add)
+    {
+        (ProjectDetail? before, string? filterText) = (Changes.Read, FilterText);
+        (_hidden, _unread) = ([], null);
+        _unread = new UnreadTasks(await add(), before, filterText);
+    }
+
+    /// <summary>Keeps those of the tasks added last that the filter hides, if the project was read since and the filter is as it was.</summary>
+    private void SettleUnread()
+    {
+        if (_unread is not { } unread || Changes.Read is not { } read || ReferenceEquals(read, unread.Before))
+            return;
+
+        _unread = null;
+        if (unread.FilterText == FilterText)
+            _hidden = unread.Tasks.Where(task => IsHiddenIn(read, task.Id)).ToList();
+    }
+
     /// <summary>Whether a filter is on in <paramref name="detail" /> and the task with <paramref name="taskId" /> is not among its tasks.</summary>
     private bool IsHiddenIn(ProjectDetail detail, long taskId) =>
         (IsFiltered || detail.Filter != TaskFilter.All) && detail.Sections.All(section => section.Tasks.All(task => task.Id != taskId));
@@ -289,14 +317,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     {
         RemoveSectionForm form = new() { OwnerId = OwnerId, SectionId = sectionId };
         await ProjectService.RemoveSectionAsync(form, CancellationToken.None);
-        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["SectionRemoved", name.Isolated()], () => ProjectService.RestoreSectionAsync(form, CancellationToken.None)) with { OnUndo = ReadPageAfterAsync });
-    }
-
-    /// <summary>Has the page read the project again once <paramref name="undoing" /> has undone a change of it.</summary>
-    private async Task ReadPageAfterAsync(Task undoing)
-    {
-        await undoing;
-        await InvokeAsync(OnChanged.InvokeAsync);
+        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["SectionRemoved", name.Isolated()], () => ProjectService.RestoreSectionAsync(form, CancellationToken.None)) with { OnUndo = undoing => ReadAfterAsync(undoing, OnChanged.InvokeAsync) });
     }
 
     /// <summary>Moves the tasks with <paramref name="movingIds" /> one place up or down, those of a section together and within it.</summary>
@@ -348,4 +369,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>Tasks that go together where one of them is dropped.</summary>
     private readonly record struct TasksDrop(IReadOnlyList<long> Ids, ItemDrop Drop);
+
+    /// <summary>Tasks just added, with the project as it was last read before and the filter it was read with.</summary>
+    private sealed record UnreadTasks(IReadOnlyList<JustAddedTask> Tasks, ProjectDetail? Before, string? FilterText);
 }

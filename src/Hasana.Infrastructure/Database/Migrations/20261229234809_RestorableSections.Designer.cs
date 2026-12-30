@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261229230542_RestorableSections")]
+[Migration("20261229234809_RestorableSections")]
 partial class RestorableSections
 {
     /// <inheritdoc />
@@ -5487,6 +5487,11 @@ partial class RestorableSections
                     .HasColumnType("bigint")
                     .HasColumnName("id");
 
+                b.PrimitiveCollection<long[]>("EarlierIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("earlier_ids");
+
                 b.PrimitiveCollection<long[]>("FoldedByIds")
                     .IsRequired()
                     .HasColumnType("bigint[]")
@@ -5507,10 +5512,6 @@ partial class RestorableSections
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
-
-                b.Property<int>("Position")
-                    .HasColumnType("integer")
-                    .HasColumnName("position");
 
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")

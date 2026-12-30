@@ -9,7 +9,7 @@ const LISTS = `${LIST}, ${SECTION_LIST}`;
 
 /** What is pressed or held for its own ends and drags no item: a like button or an open menu. */
 const UNDRAGGED = ".like, [popover]";
-/** How a drag ends that drops nothing: a native drag's own end comes only after a drop. */
+/** The events that end a drag which drops nothing. */
 const CANCELLED = ["dragend", "pointercancel", "touchcancel"];
 const ANIMATION_MS = 120;
 /** How far beside a list its handles reach. */
@@ -74,8 +74,11 @@ export function enableDragging(root, receiver) {
     return { remove };
 }
 
-/** Puts the dragged item back before what followed it, which may be a row that is not dragged. */
+/** Puts the dragged item, unless it was taken off the page meanwhile, back before what followed it, which may be a row that is not dragged. */
 function putBack({ item, from, oldDraggableIndex }, follower) {
+    if (!item.isConnected)
+        return;
+
     item.remove();
     from.insertBefore(item, follower?.parentNode === from ? follower : from.querySelectorAll(`:scope > ${ITEM}`)[oldDraggableIndex] ?? null);
 }
@@ -90,10 +93,13 @@ function isDropped({ originalEvent }) {
     return Boolean(originalEvent) && !CANCELLED.includes(originalEvent.type);
 }
 
-/** Whether an event is over one of root's lists that takes the held item, beside it where its handles are, or over the rest of the section that shows the item. */
+/** Whether the held item is still in a list and an event is over one of root's lists that takes it, beside it where its handles are, or over the rest of the section that shows the item. */
 function isOverTaker(event, held, root, lists) {
-    const { x, y } = pointOf(event);
     const shownIn = held.closest(LISTS);
+    if (!shownIn)
+        return false;
+
+    const { x, y } = pointOf(event);
     const areas = lists.filter(list => list.matches(SECTION_LIST) === shownIn.matches(SECTION_LIST));
     const section = shownIn.closest("section");
     if (section !== root && root.contains(section))
