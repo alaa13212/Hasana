@@ -13,7 +13,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     private static readonly MappedGroup ADMINS = new(1, "directory-admins", null, null, null);
     private static readonly MappedGroup ART_LEADS = new(2, "art-leads", DefaultServerAnswers.ART, "Art", TeamRole.Lead);
 
-    private readonly TeamSourceSettings _settings = new(TeamSource.Hasana, true, [], [], []);
+    private readonly TeamSourceSettings _settings = new(TeamSource.Hasana, true, [], [], [], true, true);
 
     [Theory]
     [InlineData("en", "Team source", "Team memberships are managed in Hasana.", "Use the provider's groups")]
@@ -30,13 +30,19 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
-    [Fact]
-    public void Switching_to_the_providers_groups_sends_the_switch()
+    [Theory]
+    [InlineData("en", "Use the provider's groups for teams?", "Whoever is in no mapped group loses theirs.")]
+    [InlineData("ar", "استخدام مجموعات المزوّد للفرق؟", "ومن ليس في أي مجموعة مربوطة يفقد ما لديه.")]
+    public void Switching_to_the_providers_groups_asks_first_and_then_sends_the_switch(string code, string title, string note)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
         page.Find("#switch-team-source").Click();
+        Assert.Empty(Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)));
+        Assert.Contains(title, page.Find("#switch-team-source-dialog").TextContent);
+        Assert.Contains(note, page.Find("#switch-team-source-dialog").TextContent);
+        page.Find("#switch-team-source-confirm").Click();
 
         Assert.Equal([TeamSource.ProviderGroups],
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
@@ -79,7 +85,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
 
         Assert.Equal("Team memberships follow the provider's groups at every sign-in and every 30 minutes of use, and Hasana does not change them. When the provider does not send a person's groups again, they sign in again 24 hours after their groups were last read.", page.Find("#team-source-status").TextContent.Trim());
         Assert.Equal("Manage teams in Hasana", page.Find("#switch-team-source").TextContent);
-        page.Find("#switch-team-source").Click();
+        page.Find("#switch-team-source-confirm").Click();
 
         Assert.Equal([TeamSource.Hasana],
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
@@ -110,6 +116,8 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
 
         Assert.Equal(["directory-admins → Workspace admin", "art-leads → Lead in Art"], page.FindAll("#group-mappings li span.list-col-grow").Select(row => row.TextContent.Trim()));
         page.Find("#remove-mapping-2").Click();
+        Assert.Empty(Server.Sent<ITeamSourceService, long>(service => service.UnmapGroupAsync(0, default)));
+        page.Find("#remove-mapping-2-confirm").Click();
 
         Assert.Equal([2L], Server.Sent<ITeamSourceService, long>(service => service.UnmapGroupAsync(0, default)));
     }
@@ -122,12 +130,90 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         TaskCompletionSource<object?> removing = Server.Hold<ITeamSourceService>(service => service.UnmapGroupAsync(0, default));
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
-        page.Find("#remove-mapping-2").Click();
+        page.Find("#remove-mapping-2-confirm").Click();
 
         Assert.Single(page.FindAll("#group-mappings li"));
         removing.SetException(new RefusedException(Refusal.UnknownGroupMapping));
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("#group-mappings li").Count));
         Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", TeamSource.ProviderGroups, "The group art-leads stops giving its members the role Lead in Art.", "They lose it at their next sign-in")]
+    [InlineData("en", TeamSource.Hasana, "The group art-leads stops giving its members the role Lead in Art.", "nobody loses anything today")]
+    [InlineData("ar", TeamSource.ProviderGroups, "تتوقف المجموعة art-leads عن منح أعضائها دور قائد في Art.", "يفقدون ذلك عند تسجيل دخولهم التالي")]
+    public void Removing_a_mapping_says_which_role_in_which_team_the_group_stops_giving(string code, TeamSource source, string loss, string when)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { Source = source, Mappings = [ADMINS, ART_LEADS] });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        page.Find("#remove-mapping-2").Click();
+
+        string question = page.Find("#remove-mapping-2-dialog").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
+        Assert.Contains(loss, question);
+        Assert.Contains(when, question);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "To stay a workspace admin yourself")]
+    [InlineData("ar", "لتبقى أنت مسؤولًا عن مساحة العمل")]
+    public void An_admin_whose_own_sign_in_brought_no_admin_group_cannot_switch_and_reads_what_to_do(string code, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsAskerInAdminGroup = false });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.True(page.Find("#switch-team-source").HasAttribute("disabled"));
+        Assert.Contains(hint, page.Find("#switch-team-source-hint").TextContent);
+        Assert.EndsWith($". {page.Find("#switch-team-source-hint a").TextContent}", page.Find("#switch-team-source-hint").TextContent.Trim());
+        Assert.Equal(SignInProviderPage.ROUTE, page.Find("#switch-team-source-hint a").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "The sign-in provider does not let in emails on your domain")]
+    [InlineData("ar", "لا يسمح مزوّد تسجيل الدخول بالبريد الذي على نطاقك")]
+    public void An_admin_whose_domain_the_provider_does_not_allow_cannot_switch_and_reads_what_to_do(string code, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsAskerAllowed = false });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.True(page.Find("#switch-team-source").HasAttribute("disabled"));
+        Assert.Contains(hint, page.Find("#switch-team-source-hint").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Groups show here once")]
+    [InlineData("ar", "تظهر المجموعات هنا متى")]
+    public void Groups_seen_recently_still_show_after_the_provider_is_disconnected(string code, string empty)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsProviderConnected = false, UnmappedGroups = ["interns"] });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal("interns", page.Find("#unmapped-groups button").TextContent);
+        Assert.DoesNotContain(empty, page.Markup);
+    }
+
+    [Theory]
+    [InlineData("en", false, false, "Groups show here once people sign in with a provider.")]
+    [InlineData("en", false, true, "Groups show here once people sign in with a provider.")]
+    [InlineData("en", true, false, "Groups show here once people sign in with a provider.")]
+    [InlineData("en", true, true, "Every group seen recently is mapped.")]
+    [InlineData("ar", true, false, "تظهر المجموعات هنا متى سجّل الناس الدخول عبر مزوّد.")]
+    public void Every_group_counts_as_mapped_only_with_a_provider_and_a_mapping(string code, bool isConnected, bool isMapped, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsProviderConnected = isConnected, Mappings = isMapped ? [ADMINS] : [] });
+
+        Assert.Contains(text, Render<TeamSourcePage>().Markup);
     }
 
     [Fact]
@@ -149,7 +235,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         page.Find("#mapping-group").Change("art-leads");
         page.Pick("mapping-team", 3);
         page.Find("#mapping-role").Change("1");
-        page.Find("form").Submit();
+        page.Find("#map-group form").Submit();
 
         GroupMappingForm sent = Assert.Single(Server.Sent<ITeamSourceService, GroupMappingForm>(service => service.MapGroupAsync(default!, default)));
         Assert.Equal(("art-leads", false, (long?)DefaultServerAnswers.RIGGING, TeamRole.Dispatcher), (sent.Group, sent.IsWorkspaceAdmin, sent.TeamId, sent.Role));
@@ -164,7 +250,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         page.Find("#mapping-group").Change("directory-admins");
         page.Find("#mapping-is-admin").Change(true);
         Assert.Empty(page.FindAll("#mapping-team"));
-        page.Find("form").Submit();
+        page.Find("#map-group form").Submit();
 
         GroupMappingForm sent = Assert.Single(Server.Sent<ITeamSourceService, GroupMappingForm>(service => service.MapGroupAsync(default!, default)));
         Assert.Equal(("directory-admins", true), (sent.Group, sent.IsWorkspaceAdmin));
@@ -206,7 +292,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
         Server.Refuse<ITeamSourceService>(service => service.SwitchAsync(default!, default), Refusal.NoAdminGroupMapped);
 
-        page.Find("#switch-team-source").Click();
+        page.Find("#switch-team-source-confirm").Click();
 
         Assert.Contains("workspace admin", page.Find("[role=alert]").TextContent);
     }
@@ -217,7 +303,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default),
-            new TeamSourceSettings(TeamSource.ProviderGroups, true, [ADMINS, ART_LEADS], ["interns"], [new MemberlessTeam(DefaultServerAnswers.ENGINEERING, "Engineering")]));
+            new TeamSourceSettings(TeamSource.ProviderGroups, true, [ADMINS, ART_LEADS], ["interns"], [new MemberlessTeam(DefaultServerAnswers.ENGINEERING, "Engineering")], true, true));
 
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 

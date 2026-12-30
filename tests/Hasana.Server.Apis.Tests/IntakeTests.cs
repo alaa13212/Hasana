@@ -1,4 +1,5 @@
 using Hasana.Application.Activity;
+using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Projects;
@@ -39,6 +40,38 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((_task, "Sketch the hero", "Mona Al-Saud"), (row.Id, row.Name, row.Requester!.Name));
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(("Engineering", "Mona Al-Saud", null), (detail.AssigneeTeam!.Name, detail.Requester!.Name, detail.Assignee?.Name));
+    }
+
+    [Theory]
+    [InlineData("answered")]
+    [InlineData("assigned")]
+    [InlineData("closed")]
+    public async Task A_question_shows_that_the_task_waits_on_its_Requester_until_it_ends(string how)
+    {
+        await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
+        Assert.False((await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).IsWaitingOnRequester);
+
+        await _cast.Workspace.Server.Api<IIntakeService>(_cast.Lina.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = _task, Question = "Which size?" }, Ct);
+
+        TaskDetail asked = await _cast.Lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((true, true), (asked.IsWaitingOnRequester, asked.Triage.CanTriage));
+        Assert.True(Assert.Single(Assert.Single(await IntakeAsync(_cast.Lina, _cast.EngineeringId)).Tasks).IsWaitingOnRequester);
+
+        switch (how)
+        {
+            case "answered":
+                await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "A4" }, Ct);
+                Assert.False(Assert.Single(Assert.Single(await IntakeAsync(_cast.Lina, _cast.EngineeringId)).Tasks).IsWaitingOnRequester);
+                break;
+            case "assigned":
+                await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
+                break;
+            default:
+                await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+                break;
+        }
+
+        Assert.False((await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).IsWaitingOnRequester);
     }
 
     [Fact]

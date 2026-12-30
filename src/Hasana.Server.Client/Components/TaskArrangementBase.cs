@@ -40,6 +40,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The tasks added last, until the project is read with them; null for none.</summary>
     private UnreadTasks? _unread;
 
+    /// <summary>The sections as they were last parted into groups, with what that was made of; null before that.</summary>
+    private (GroupingSource Of, GroupedSections Sections)? _grouped;
+
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
@@ -51,6 +54,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Whether the closed tasks sit in one Done group instead of their sections.</summary>
     [Parameter]
     public bool IsDoneGrouped { get; set; }
+
+    /// <summary>What the tasks are grouped by inside each section.</summary>
+    [Parameter]
+    public TaskGrouping Grouping { get; set; }
 
     /// <summary>What shows of the tasks' Tags and Custom fields.</summary>
     [Parameter]
@@ -75,8 +82,8 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Whether a filter narrows the tasks.</summary>
     protected bool IsFiltered => FilterText is not null;
 
-    /// <summary>The sections with the tasks they show, and the Done group's.</summary>
-    protected DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
+    /// <summary>The sections with the tasks they show, and the Done group's, in the order of their groups.</summary>
+    protected DoneSplit Shown => Grouped.Split;
 
     [Inject]
     protected IStringLocalizer<Strings> Localizer { get; set; } = null!;
@@ -99,7 +106,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The page as a Selection on it moves between its sections.</summary>
     protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
 
-    /// <summary>Names the Rules that use a section before it is removed.</summary>
+    /// <summary>Names the Rules and Forms that use a section before it is removed.</summary>
     protected RuleUseGuard SectionUses { get; set; } = null!;
 
     /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
@@ -129,6 +136,21 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     [Inject]
     private IUndoOffers UndoOffers { get; set; } = null!;
+
+    /// <summary>The sections as they show, parted into groups.</summary>
+    private GroupedSections Grouped
+    {
+        get
+        {
+            GroupingSource of = new(Detail, IsDoneGrouped, Grouping, Calendar, Calendar?.Today);
+            if (_grouped is { } last && last.Of == of)
+                return last.Sections;
+
+            GroupedSections sections = new(DoneSplit.Of(Detail.Sections, IsDoneGrouped), new TaskGrouper(Grouping, Localizer) { Field = Detail.GroupField, Calendar = Calendar });
+            _grouped = (of, sections);
+            return sections;
+        }
+    }
 
     /// <summary>Whether the tasks stand in the order of their sections, where a person can move them.</summary>
     private bool IsInSectionOrder => Detail.Sort == TaskSort.Position;
@@ -203,7 +225,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         return Changes.MakeAsync(detail => detail.WithSectionAdded(added), () => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None));
     }
 
-    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" /> with an offer to put it back, once the person confirms it when Rules use it.</summary>
+    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" /> with an offer to put it back, once the person confirms it when Rules or Forms use it.</summary>
     protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
         SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name,
             ifUnused => ActAsync(() => Changes.TryMakeAsync(detail => detail.WithSectionRemoved(sectionId),
@@ -220,6 +242,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>What the row or card of <paramref name="task" /> holds on the day <paramref name="today" />.</summary>
     protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today) { CanComplete = CanComplete(task), ShownColumns = ShownColumns };
+
+    /// <summary>The groups <paramref name="tasks" />, those of a section shown or of the Done group, stand in; null when they are not grouped.</summary>
+    protected IReadOnlyList<TaskGroup>? GroupsOf(IReadOnlyList<TaskRow> tasks) => Grouped.GroupsOf(tasks);
 
     /// <summary>Whether the reader may complete <paramref name="task" />: they work on the project, or it is theirs.</summary>
     protected bool CanComplete(TaskRow task) => !task.IsBeingAdded && (Detail.CanEdit || (Me is not null && task.Assignee?.Id == Me.Id));
@@ -241,17 +266,17 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         : IsInSectionOrder ? row with { CanMove = true }
         : row with { WhyFixed = Localizer["SortToReorder"].Value };
 
-    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into; where tasks stay in their sections, those of each move within it.</summary>
+    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into; where tasks stay in their sections, or when those moving from its section are of several groups, those of each section and group move within it.</summary>
     protected async Task MoveRowAsync(RowMove move)
     {
         IReadOnlyList<long> movingIds = Selection.MovingWith(move.Id);
-        if (movingIds.Count > 1 && !CanMovePastSection)
+        if (movingIds.Count > 1 && (!CanMovePastSection || AreOfSeveralGroups(movingIds, move.Id)))
         {
             await MoveWithinSectionsAsync(movingIds, move.IsUp);
             return;
         }
 
-        List<SectionView> staying = ShownSections.Select(section => section.Without(movingIds.Where(id => id != move.Id))).ToList();
+        List<SectionView> staying = ListsAround(ShownSections, move.Id).Select(section => section.Without(movingIds.Where(id => id != move.Id))).ToList();
         if (staying.PlaceBeside(move.Id, move.IsUp) is not { } place)
             return;
 
@@ -261,21 +286,38 @@ public abstract class TaskArrangementBase : SectionArrangementBase
             if (!CanMovePastSection)
                 return;
 
-            await ShowSectionAsync(into);
+            await ShowSectionAsync(ShownSections.First(section => section.Id == into.Id));
         }
 
-        await MoveTogetherAsync(new TasksDrop(movingIds, place), staying.NeighbourOf(place, movingIds));
+        await MoveTogetherAsync(new TasksDrop(LeavingTheirPlace(movingIds, place), place), staying.NeighbourOf(place, movingIds));
     }
 
-    protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
+    protected override string DropListName(SectionView section)
+    {
+        string name = section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
+        return GroupsOf(section.Tasks) is { } groups ? $"{name}:{string.Join(':', groups.Select(group => group.Key))}" : name;
+    }
 
-    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it; under another order than that of the sections, only those that come from other sections, and says why when none does.</summary>
+    protected override IReadOnlyList<SectionView> ListsAround(IReadOnlyList<SectionView> sections, long itemId) =>
+        GroupOf(itemId) is { } group ? sections.Select(section => section.Holding(section.Tasks.Where(task => Grouped.KeyOf(task) == group).ToList())).ToList() : sections;
+
+    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it; under another order than that of the sections, only those that come from other sections, and says why when none does. A drop into another group, or below the groups of the task's own section, moves nothing and says why.</summary>
     protected override Task DropDraggedAsync(ItemDrop drop)
     {
+        string? group = GroupOf(drop.ItemId);
+        if (group is not null && (drop.Group is null ? IsInSection(drop.ItemId, drop.SectionId) : drop.Group != group))
+        {
+            Shortcuts.Say(Localizer[Grouping.By == TaskGroupBy.CompletedOn ? "GroupedByCompletion" : "GroupToChange"]);
+            return Task.CompletedTask;
+        }
+
+        IReadOnlyList<SectionView> lists = ListsAround(DropSections, drop.ItemId);
+        if (group is not null && drop.Group is null)
+            drop = drop with { Position = lists.Single(section => section.Id == drop.SectionId).Tasks.Count + 1 };
+
         IReadOnlyList<long> movingIds = Selection.MovingWith(drop.ItemId);
-        Neighbour neighbour = DropSections.NeighbourOf(drop, movingIds);
-        if (!IsInSectionOrder)
-            movingIds = movingIds.Where(id => !IsInSection(id, drop.SectionId)).ToList();
+        Neighbour neighbour = lists.NeighbourOf(drop, movingIds);
+        movingIds = LeavingTheirPlace(movingIds, drop);
 
         return movingIds.Count == 0 ? SayWhyFixedAsync() : MoveTogetherAsync(new TasksDrop(movingIds, drop with { ItemId = movingIds[0] }), neighbour);
     }
@@ -307,6 +349,20 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     private bool IsHiddenIn(ProjectDetail detail, long taskId) =>
         (IsFiltered || detail.Filter != TaskFilter.All) && detail.Sections.All(section => section.Tasks.All(task => task.Id != taskId));
 
+    /// <summary>The key of the group the task with <paramref name="taskId" /> falls in; null when nothing is grouped by.</summary>
+    private string? GroupOf(long taskId) => AllTasks.FirstOrDefault(task => task.Id == taskId) is { } task ? Grouped.KeyOf(task) : null;
+
+    /// <summary>Those of <paramref name="movingIds" /> that <paramref name="drop" /> of one of them moves: all from other sections, and of those in the section already the ones of the same group while the tasks stand in its order.</summary>
+    private List<long> LeavingTheirPlace(IReadOnlyList<long> movingIds, ItemDrop drop)
+    {
+        string? group = GroupOf(drop.ItemId);
+        return movingIds.Where(id => !IsInSection(id, drop.SectionId) || (IsInSectionOrder && GroupOf(id) == group)).ToList();
+    }
+
+    /// <summary>Whether those of <paramref name="movingIds" /> in the section shown with <paramref name="taskId" /> fall in more than one group.</summary>
+    private bool AreOfSeveralGroups(IReadOnlyList<long> movingIds, long taskId) =>
+        ShownSections.First(section => section.Tasks.Any(task => task.Id == taskId)).Tasks.Where(task => movingIds.Contains(task.Id)).Select(Grouped.KeyOf).Distinct().Count() > 1;
+
     private bool IsInSection(long taskId, long? sectionId) => Detail.Sections.Any(section => section.Id == sectionId && section.Tasks.Any(task => task.Id == taskId));
 
     /// <summary>Says that tasks move only in the order of their sections.</summary>
@@ -324,11 +380,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["SectionRemoved", name.Isolated()], () => ProjectService.RestoreSectionAsync(form, CancellationToken.None)) with { OnUndo = undoing => ReadAfterAsync(undoing, OnChanged.InvokeAsync) });
     }
 
-    /// <summary>Moves the tasks with <paramref name="movingIds" /> one place up or down, those of a section together and within it.</summary>
+    /// <summary>Moves the tasks with <paramref name="movingIds" /> one place up or down, those of a section and group together and within it.</summary>
     private Task MoveWithinSectionsAsync(IReadOnlyList<long> movingIds, bool isUp)
     {
         List<SelectionMoveForm> moves = [];
-        foreach (SectionView section in ShownSections)
+        foreach (SectionView section in ShownSections.SelectMany(ListsIn))
         {
             List<long> together = section.Tasks.Select(task => task.Id).Where(movingIds.Contains).ToList();
             if (together.Count == 0)
@@ -342,6 +398,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
         return moves.Count == 0 ? Task.CompletedTask : Highlight.ChangeSelectionAsync(() => Task.WhenAll(moves.Select(MakeMoveAsync)));
     }
+
+    /// <summary>The lists of tasks <paramref name="section" /> shows: itself, or itself with each group alone.</summary>
+    private IEnumerable<SectionView> ListsIn(SectionView section) => GroupsOf(section.Tasks)?.Select(group => section.Holding(group.Tasks)) ?? [section];
 
     private Task MakeMoveAsync(SelectionMoveForm form) => Changes.MakeAsync(detail => detail.WithTasksMoved(form.TaskIds, form), () => Selections.MoveAsync(form, CancellationToken.None));
 
@@ -370,6 +429,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The move of the tasks of <paramref name="tasks" /> together beside <paramref name="neighbour" />.</summary>
     private SelectionMoveForm MoveOf(TasksDrop tasks, Neighbour neighbour) =>
         new() { TaskIds = [.. tasks.Ids], ProjectId = Detail.Id, SectionId = tasks.Drop.SectionId, IsDropped = true, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
+
+    /// <summary>What the sections are parted into groups by, on the day <paramref name="Today" />.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
+    private readonly record struct GroupingSource(ProjectDetail Detail, bool IsDoneGrouped, TaskGrouping Grouping, WorkingCalendar? Calendar, DateOnly? Today);
+    // ReSharper restore NotAccessedPositionalProperty.Local
 
     /// <summary>Tasks that go together where one of them is dropped.</summary>
     private readonly record struct TasksDrop(IReadOnlyList<long> Ids, ItemDrop Drop);

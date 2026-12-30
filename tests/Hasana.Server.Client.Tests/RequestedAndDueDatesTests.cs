@@ -69,14 +69,28 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         Assert.Contains(lateLabel, text);
         Assert.Contains(Written(ORIGINAL), text);
         Assert.Contains(Written(DUE), text);
-        Assert.Contains("2", pane.Find("#task-push-count").TextContent);
+        Assert.Contains(code == "en" ? "2" : "مرتين", pane.Find("#task-push-count").TextContent);
         Assert.Contains("3", pane.Find("#task-shift-push-count").TextContent);
         AssertFitsAPhone(pane);
     }
 
     [Theory]
-    [InlineData("en", "2 pushed", "3 shifted")]
-    [InlineData("ar", "تأجيل 2", "إزاحة 3")]
+    [InlineData("en", 1, "Pushed once", "Shifted once")]
+    [InlineData("en", 11, "Pushed 11 times", "Shifted 11 times")]
+    [InlineData("ar", 1, "أُجِّل مرة واحدة", "أُزيح مرة واحدة")]
+    [InlineData("ar", 11, "أُجِّل 11 مرة", "أُزيح 11 مرة")]
+    public void The_push_counts_are_said_in_the_plural_of_each_language(string code, int count, string pushed, string shifted)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<PushCountBadges> badges = Render<PushCountBadges>(parameters => parameters.Add(component => component.PushCount, count).Add(component => component.ShiftPushCount, count));
+
+        Assert.Equal([pushed, shifted], badges.FindAll(".badge").Select(badge => badge.TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "Pushed 2 times", "Shifted 3 times")]
+    [InlineData("ar", "أُجِّل مرتين", "أُزيح 3 مرات")]
     public void Project_list_shows_due_original_and_both_push_counts(string code, string pushedText, string shiftedText)
     {
         UseLanguage(code);

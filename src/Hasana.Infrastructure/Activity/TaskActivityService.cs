@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Extensions;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
@@ -7,6 +8,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
@@ -21,7 +23,8 @@ namespace Hasana.Infrastructure.Activity;
 
 internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, ICurrentPerson currentPerson, IRichText richText, ISharedReads reads) : ITaskActivityService
 {
-    private const int MAX_AGENT_ACTIONS = 100;
+    /// <summary>How many characters of a comment the list of agents' actions shows at most.</summary>
+    private const int COMMENT_START_LENGTH = 150;
 
     public Task<LatestTaskActivity<ActivityView>> GetLatestActivityAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
@@ -43,7 +46,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         return page.As(entry => views[entry.Id]);
     });
 
-    public async Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken)
+    public async Task<ActivityPage<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
         long personId = query.PersonId ?? me;
@@ -51,36 +54,17 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             throw new RefusedException(Refusal.NotWorkspaceAdmin);
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        DateTimeOffset since = query.Since ?? DateTimeOffset.MinValue;
-        IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
-        List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor)
-            .Where(activity => activity.ActorId == personId && activity.ActorKind == ActorKind.Agent && activity.At >= since && readable.Contains(activity.TaskId))
-            .VisibleTo(db, scope)
-            .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id).Take(MAX_AGENT_ACTIONS)
-            .ToListAsync(cancellationToken);
-        List<Comment> comments = await db.Comments.AsNoTracking().Include(comment => comment.Author)
-            .Where(comment => comment.AuthorId == personId && comment.AuthorKind == ActorKind.Agent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
-            .OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id).Take(MAX_AGENT_ACTIONS)
-            .ToListAsync(cancellationToken);
-        List<ReviewVerdict> verdicts = await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review)
-            .Where(verdict => verdict.ReviewerId == personId && verdict.IsByAgent && verdict.At >= since && readable.Contains(verdict.Round.Deliverable.Review.TaskId))
-            .OrderByDescending(verdict => verdict.At).ThenByDescending(verdict => verdict.Id).Take(MAX_AGENT_ACTIONS)
-            .ToListAsync(cancellationToken);
-        List<DecisionRound> decisions = await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request)
-            .Where(round => round.DeciderId == personId && round.IsAnsweredByAgent && round.DecidedAt >= since && readable.Contains(round.Request.TaskId))
-            .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id).Take(MAX_AGENT_ACTIONS)
-            .ToListAsync(cancellationToken);
-        long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId))
-            .Concat(verdicts.Select(verdict => verdict.Round.Deliverable.Review.TaskId)).Concat(decisions.Select(round => round.Request.TaskId)).Distinct().ToArray();
-        Dictionary<long, AgentActionTask> acted = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
-            .ToDictionary(page => page.Id, page => new AgentActionTask(page.Id, page.Name, page.PageProjectId));
+        DateTimeOffset since = (query.Since ?? DateTimeOffset.MinValue).ToUniversalTime();
+        IQueryable<AgentAction> actions = AgentActions(personId, scope).Where(action => action.At >= since);
+        if (query.Before is { } before)
+        {
+            DateTimeOffset at = before.At.ToUniversalTime();
+            actions = actions.Where(action => action.At < at || (action.At == at && (action.Kind > before.Kind || (action.Kind == before.Kind && action.EntryId < before.EntryId))));
+        }
 
-        List<AgentActionView> actions = comments.Select(comment => AgentActionView.From(acted[comment.TaskId], comment)).ToList();
-        actions.AddRange(verdicts.Select(verdict => AgentActionView.From(acted[verdict.Round.Deliverable.Review.TaskId], verdict)));
-        actions.AddRange(decisions.Select(round => AgentActionView.From(acted[round.Request.TaskId], round)));
-        IReadOnlyDictionary<long, ActivityView> views = await ViewsOfAsync(entries, scope, cancellationToken);
-        actions.AddRange(entries.Select(entry => AgentActionView.From(acted[entry.TaskId], views[entry.Id])));
-        return actions.OrderByDescending(action => action.At).Take(MAX_AGENT_ACTIONS).ToList();
+        List<AgentAction> read = await actions.OrderByDescending(action => action.At).ThenBy(action => action.Kind).ThenByDescending(action => action.EntryId)
+            .Take(AgentActivityQuery.PAGE_SIZE + 1).ToListAsync(cancellationToken);
+        return new ActivityPage<AgentActionView>(await ViewsOfAsync(read.Take(AgentActivityQuery.PAGE_SIZE).ToList(), scope, cancellationToken), read.Count > AgentActivityQuery.PAGE_SIZE);
     }
 
     public async Task<DescriptionDiff> GetDescriptionChangesAsync(long taskId, long revisionId, CancellationToken cancellationToken)
@@ -90,6 +74,73 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
                                            .FirstOrDefaultAsync(item => item.Id == revisionId && item.Activity.TaskId == taskId, cancellationToken)
                                        ?? throw new RefusedException(Refusal.UnknownDescriptionChange);
         return await DescriptionDiffer.ChangesOfAsync(revision, richText, cancellationToken);
+    }
+
+    /// <summary>Everything the agents of the person with <paramref name="personId" /> did that <paramref name="scope" /> may see.</summary>
+    private IQueryable<AgentAction> AgentActions(long personId, ReadScope scope)
+    {
+        IQueryable<long> tasksRead = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
+        IQueryable<long> projectsRead = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        IQueryable<AgentAction> taskChanges = db.TaskActivities
+            .Where(entry => entry.ActorId == personId && entry.ActorKind == ActorKind.Agent && tasksRead.Contains(entry.TaskId))
+            .VisibleTo(db, scope)
+            .Select(entry => new AgentAction { Kind = AgentActionKind.TaskChange, EntryId = entry.Id, At = entry.At });
+        IQueryable<AgentAction> comments = db.Comments
+            .Where(comment => comment.AuthorId == personId && comment.AuthorKind == ActorKind.Agent && comment.DeletedAt == null && tasksRead.Contains(comment.TaskId))
+            .Select(comment => new AgentAction { Kind = AgentActionKind.Comment, EntryId = comment.Id, At = comment.CreatedAt });
+        IQueryable<AgentAction> verdicts = db.ReviewVerdicts
+            .Where(verdict => verdict.ReviewerId == personId && verdict.IsByAgent && tasksRead.Contains(verdict.Round.Deliverable.Review.TaskId))
+            .Select(verdict => new AgentAction { Kind = AgentActionKind.Verdict, EntryId = verdict.Id, At = verdict.At });
+        IQueryable<AgentAction> decisions = db.DecisionRounds
+            .Where(round => round.DeciderId == personId && round.IsAnsweredByAgent && round.DecidedAt != null && tasksRead.Contains(round.Request.TaskId))
+            .Select(round => new AgentAction { Kind = AgentActionKind.DecisionAnswer, EntryId = round.Id, At = round.DecidedAt!.Value });
+        IQueryable<AgentAction> projectChanges = db.ProjectActivities
+            .Where(entry => entry.ActorId == personId && entry.ActorKind == ActorKind.Agent && projectsRead.Contains(entry.ProjectId))
+            .Select(entry => new AgentAction { Kind = AgentActionKind.ProjectChange, EntryId = entry.Id, At = entry.At });
+        return taskChanges.Concat(comments).Concat(verdicts).Concat(decisions).Concat(projectChanges);
+    }
+
+    /// <summary>What <paramref name="actions" /> show, in their order, without those gone since they were read.</summary>
+    private async Task<IReadOnlyList<AgentActionView>> ViewsOfAsync(IReadOnlyList<AgentAction> actions, ReadScope scope, CancellationToken cancellationToken)
+    {
+        long[] entryIds = IdsOf(AgentActionKind.TaskChange);
+        long[] commentIds = IdsOf(AgentActionKind.Comment);
+        long[] verdictIds = IdsOf(AgentActionKind.Verdict);
+        long[] roundIds = IdsOf(AgentActionKind.DecisionAnswer);
+        long[] changeIds = IdsOf(AgentActionKind.ProjectChange);
+        List<TaskActivity> entries = entryIds.Length == 0 ? [] : await db.TaskActivities.AsNoTracking().Include(entry => entry.Actor).Where(entry => entryIds.Contains(entry.Id)).ToListAsync(cancellationToken);
+        List<Comment> comments = commentIds.Length == 0
+            ? []
+            : await db.Comments.AsNoTracking().Include(comment => comment.Author).Include(comment => comment.Attachments).Where(comment => commentIds.Contains(comment.Id)).ToListAsync(cancellationToken);
+        List<ReviewVerdict> verdicts = verdictIds.Length == 0
+            ? []
+            : await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review).Where(verdict => verdictIds.Contains(verdict.Id)).ToListAsync(cancellationToken);
+        List<DecisionRound> rounds = roundIds.Length == 0
+            ? []
+            : await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request).Where(round => roundIds.Contains(round.Id)).ToListAsync(cancellationToken);
+        List<ProjectActivity> changes = changeIds.Length == 0
+            ? []
+            : await db.ProjectActivities.AsNoTracking().IncludeNamed().Include(entry => entry.Project).Where(entry => changeIds.Contains(entry.Id)).ToListAsync(cancellationToken);
+        long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId))
+            .Concat(verdicts.Select(verdict => verdict.Round.Deliverable.Review.TaskId)).Concat(rounds.Select(round => round.Request.TaskId)).Distinct().ToArray();
+        Dictionary<long, AgentActionPlace> places = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
+            .ToDictionary(page => page.Id, page => new AgentActionPlace(page.Id, page.Name, page.PageProjectId, page.PageProjectName));
+        IReadOnlyList<string> starts = await richText.ExcerptAsync(comments.Select(comment => new ExcerptSource(comment.Body, comment.Attachments.Select(file => file.Id).ToList())).ToList(), COMMENT_START_LENGTH, cancellationToken);
+        IReadOnlyDictionary<long, ActivityView> taskViews = await ViewsOfAsync(entries, scope, cancellationToken);
+        IReadOnlyDictionary<long, ProjectActivityView> projectViews = await db.ReadViewsAsync(changes, scope, cancellationToken);
+
+        List<AgentActionView> views =
+        [
+            .. entries.Where(entry => places.ContainsKey(entry.TaskId)).Select(entry => AgentActionView.From(places[entry.TaskId], taskViews[entry.Id])),
+            .. comments.Zip(starts).Where(written => places.ContainsKey(written.First.TaskId)).Select(written => AgentActionView.From(written.First, new AgentCommentReadout(places[written.First.TaskId], written.Second))),
+            .. verdicts.Where(verdict => places.ContainsKey(verdict.Round.Deliverable.Review.TaskId)).Select(verdict => AgentActionView.From(places[verdict.Round.Deliverable.Review.TaskId], verdict)),
+            .. rounds.Where(round => places.ContainsKey(round.Request.TaskId)).Select(round => AgentActionView.From(places[round.Request.TaskId], round)),
+            .. changes.Select(entry => AgentActionView.From(entry.Project, projectViews[entry.Id])),
+        ];
+        Dictionary<(AgentActionKind, long), AgentActionView> byEntry = views.ToDictionary(view => (view.Kind, view.EntryId));
+        return actions.Select(action => byEntry.GetValueOrDefault((action.Kind, action.EntryId))).OfType<AgentActionView>().ToList();
+
+        long[] IdsOf(AgentActionKind kind) => actions.Where(action => action.Kind == kind).Select(action => action.EntryId).ToArray();
     }
 
     /// <summary>The page of entries that <paramref name="query" /> asks for, of those that <paramref name="scope" /> may see.</summary>
@@ -169,5 +220,15 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
         return (await db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
             .Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    /// <summary>One thing an agent did and the row that records it.</summary>
+    private sealed class AgentAction
+    {
+        public AgentActionKind Kind { get; init; }
+
+        public long EntryId { get; init; }
+
+        public DateTimeOffset At { get; init; }
     }
 }

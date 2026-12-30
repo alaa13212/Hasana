@@ -34,7 +34,7 @@
                 <Message>@Localizer["TurnstileRemoveMessage"]</Message>
             </ConfirmButton>
         }
-        <RefusalForm Id="turnstile-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer[settings.SiteKey is null ? "TurnstileSave" : "TurnstileReplace"]" OnAccepted="ForgetTyped">
+        <RefusalForm Id="turnstile-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer[settings.SiteKey is null ? "TurnstileSave" : "TurnstileReplace"]" OnAccepted="ForgetTyped" OnRefused="_ => OnChanged.InvokeAsync()">
             <TextField Id="turnstile-site-key" Label="@Localizer["TurnstileSiteKey"]" Direction="TextDirection.Ltr" AutoComplete="off" MaxLength="TurnstileKeys.MAX_SITE_KEY_LENGTH"
                        @bind-Value="_form.SiteKey"/>
             <TextField Id="turnstile-secret" Label="@Localizer["TurnstileSecret"]" Hint="@Localizer["TurnstileSecretHint"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"

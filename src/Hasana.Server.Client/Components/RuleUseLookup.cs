@@ -6,13 +6,13 @@ namespace Hasana.Server.Client.Components;
 
 internal sealed class RuleUseLookup(IRuleUseService uses, TimeProvider clock, ILogger<RuleUseLookup> logger) : IRuleUseLookup
 {
-    public async Task<RulesInUse?> FindAsync(RuleUseQuery query, CancellationToken cancellationToken)
+    public async Task<RulesAndFormsInUse?> FindAsync(RuleUseQuery query, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = new(IRuleUseLookup.READ_LIMIT, clock);
         using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {
-            return await uses.FindRulesUsingAsync(query, either.Token).WaitAsync(either.Token);
+            return await uses.FindRulesAndFormsUsingAsync(query, either.Token).WaitAsync(either.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

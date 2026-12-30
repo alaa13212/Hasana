@@ -1,0 +1,10 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="agent-answered">@Localizer["AgentAnswered"]</p>
+<a id="agent-open-program" class="btn btn-primary" href="@Address">@Localizer["AgentOpenProgram"]</a>
+
+@code {
+    /// <summary>The address that takes the person's answer to the program that asked to connect as their agent.</summary>
+    [Parameter, EditorRequired]
+    public string Address { get; set; } = string.Empty;
+}

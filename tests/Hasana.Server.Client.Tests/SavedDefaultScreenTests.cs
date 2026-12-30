@@ -278,6 +278,8 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Serve(new SavedViewSettings());
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
         page.Find("#sort-menu").Click();
+        Assert.Single(page.FindAll("#task-sort-Name"));
+        Assert.Empty(page.FindAll("#task-sort-Assignee"));
 
         page.Find("#task-sort-DueDate").Click();
 
@@ -288,6 +290,22 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Equal(SavedViewPage.Intake, form.Target.Page);
         Assert.Equal(TEAM, form.Target.TeamId);
         Assert.Equal(TaskSort.DueDate, form.Settings.Sort);
+    }
+
+    [Fact]
+    public void An_Intake_shows_the_newest_first_by_created_date_reversed()
+    {
+        UseLanguage("en");
+        Serve(new SavedViewSettings());
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
+
+        page.Find("#sort-menu").Click();
+        page.Find("#task-sort-CreatedAt").Click();
+        page.Find("#sort-menu").Click();
+        page.Find("#sort-descending").Click();
+
+        IntakeQuery sent = Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last();
+        Assert.Equal((TaskSort.CreatedAt, true), (sent.Sort, sent.IsSortDescending));
     }
 
     [Fact]

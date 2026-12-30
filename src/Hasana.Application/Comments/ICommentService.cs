@@ -14,13 +14,13 @@ public interface ICommentService
 
     /// <summary>
     ///     Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text. Refuses with
-    ///     <see cref="Refusal.TooManyCommentAttachments" />.
+    ///     <see cref="Refusal.TooManyCommentAttachments" />, or <see cref="Refusal.MissingComment" /> for one that shows a reader nothing.
     /// </summary>
     Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Changes the words of a comment the caller wrote, telling only the people it did not mention before; refuses with
-    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, or <see cref="Refusal.CommentChangeNotAllowed" />.
+    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, <see cref="Refusal.CommentChangeNotAllowed" />, or <see cref="Refusal.MissingComment" /> when it would show a reader nothing.
     /// </summary>
     Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken);
 

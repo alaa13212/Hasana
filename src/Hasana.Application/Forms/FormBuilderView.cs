@@ -70,6 +70,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; init; }
 
+    /// <summary>Whether the section the tasks went in was removed and none was chosen since.</summary>
+    public bool HasLostSection { get; init; }
+
     /// <summary>The teams whose Intake the Form can send to, by name.</summary>
     public IReadOnlyList<FilterChoice> Teams { get; init; } = [];
 
@@ -120,6 +123,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             IsOffered = form.IsOffered,
             CanBeOffered = form.CanBeOffered,
             SectionId = form.SectionId,
+            HasLostSection = form.HasLostSection,
             Teams = readout.Teams,
         };
     }

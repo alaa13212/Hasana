@@ -10,6 +10,9 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
     /// <summary>Whether it is an Outside request.</summary>
     public bool IsOutside { get; init; }
 
+    /// <summary>Whether it waits for its Requester to answer a question.</summary>
+    public bool IsWaitingOnRequester { get; init; }
+
     /// <summary>Whether assigning it must name a Due date, since it has neither that nor a Requested date.</summary>
     public bool IsDueDateNeeded { get; init; }
 
@@ -22,6 +25,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
             isPastTriageTarget, task.PendingTypeName, task.IntakeEnteredAt)
         {
             IsOutside = task.IsOutside,
+            IsWaitingOnRequester = task.IsWaitingOnRequester,
             IsDueDateNeeded = new AcceptDates(task.RequestedDate, task.DueDate, IsRepeatCopy: false).IsDueDateNeeded,
         };
 
@@ -31,6 +35,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
         Name = before.Name == after.Name ? Name : after.Name,
         Status = before.Status == after.Status ? Status : after.Status,
         RequestedDate = before.RequestedDate == after.RequestedDate ? RequestedDate : after.RequestedDate,
+        IsWaitingOnRequester = before.IsWaitingOnRequester == after.IsWaitingOnRequester ? IsWaitingOnRequester : after.IsWaitingOnRequester,
         IsDueDateNeeded = new AcceptDates(after.RequestedDate, after.DueDate, after.IsRepeatCopyInIntake).IsDueDateNeeded,
     };
 

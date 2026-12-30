@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Views;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 using Hasana.Infrastructure.ProjectTemplates;
 
@@ -12,7 +13,7 @@ internal static class SavedViewExtensions
     private const long MISSING_SECTION_ID = 0;
 
     /// <summary>
-    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section and Form its conditions name and each Custom field it shows
+    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section and Form its conditions name and each Custom field it shows or groups by
     ///     replaced as <paramref name="ids" /> say.
     /// </summary>
     public static SavedView Copy(this SavedView view, SetupIds ids)
@@ -24,6 +25,9 @@ internal static class SavedViewExtensions
 
         SavedViewSettings settings = SavedViewSettings.From(view, filter);
         settings.FieldIds = settings.FieldIds.Where(ids.Fields.ContainsKey).Select(id => ids.Fields[id]).ToList();
+        if (settings.GroupFieldId is { } groupedBy)
+            settings.Grouping = ids.Fields.TryGetValue(groupedBy, out long fieldId) ? TaskGrouping.ByField(fieldId) : TaskGrouping.NONE;
+
         settings.WriteTo(copy, ids.Sections);
         return copy;
     }

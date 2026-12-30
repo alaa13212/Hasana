@@ -5211,6 +5211,15 @@
         }
     }
 
+    .form-settings-group > .section-title {
+        font-size: 1.125rem;
+    }
+
+    .form-settings-group + .form-settings-group {
+        padding-block-start: 1.5rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
     .form-task {
         grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
         padding-block: 0;
@@ -7469,6 +7478,18 @@
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
     }
 
+    /* On a phone the menus of a page's tools open at the page's end, wherever their button stands. */
+    @media (width < 40rem) {
+        .view-tools > .dropdown:has(> .action-menu) {
+            position: static;
+        }
+
+        .view-tools > .dropdown > .dropdown-content.action-menu {
+            inset-block-start: auto;
+            inset-inline: auto 1rem;
+        }
+    }
+
     .dropdown-content.action-menu .btn:not(dialog *, :where(.filter-step *)) {
         --aim: 2.15rem;
         justify-content: flex-start;
@@ -8326,7 +8347,7 @@
         border-block-start: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
     }
 
-    .review-asides:not([hidden], :has(*)) {
+    .review-asides:not([hidden], :has(> :not([hidden]))) {
         display: none;
     }
 
@@ -8343,6 +8364,11 @@
     .review-asides > .btn-ghost:hover,
     .review-asides > .property-picker > .btn-ghost:hover {
         color: var(--color-base-content);
+    }
+
+    /* What ends a request for everybody it asks, away from what only concerns the person. */
+    .review-asides > .is-set-apart {
+        margin-inline: auto -0.4rem;
     }
 
     .review-asides > .btn-ghost svg {
@@ -11610,6 +11636,11 @@
         min-block-size: 0.35rem;
     }
 
+    /* Under the groups of a section, a dropped task that has no group there. */
+    .task-drop-rest:empty {
+        min-block-size: 1.75rem;
+    }
+
     .subtask-rows .task-cell-name {
         padding-inline-start: calc(var(--task-name-start) + 0.25rem);
     }
@@ -12377,6 +12408,26 @@
         margin-inline-start: auto;
     }
 
+    /* The name of a group of tasks inside a section. */
+    .task-group-title {
+        display: flex;
+        align-items: baseline;
+        padding-block: 0.6rem 0.3rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .task-table .task-group-title {
+        padding-block: 0.9rem 0.4rem;
+        padding-inline: var(--task-name-start) 0.75rem;
+        border-block-end: 1px solid var(--task-rule);
+    }
+
+    .board-column .task-group-title {
+        padding-inline: 0.75rem;
+    }
+
     /* Under a finger, which always sees the buttons, removing the section is in its menu alone. */
     @media (hover: none) {
         .section-tools:has(> .select-tasks) > .btn {
@@ -12535,8 +12586,8 @@
         scrollbar-width: thin;
     }
 
-    /* A column of My Tasks scrolls its cards and its folds together. */
-    .my-column-body {
+    /* A column scrolls its groups of cards, and in My Tasks its folds, together. */
+    .column-body {
         flex: 0 1 auto;
         min-block-size: 3rem;
         margin-inline: -0.5rem;
@@ -12545,11 +12596,11 @@
         scrollbar-width: thin;
     }
 
-    .my-column-body .board-cards {
+    .column-body .board-cards {
         overflow: visible;
     }
 
-    .my-column-body .my-task-fold {
+    .column-body .my-task-fold {
         margin-block-start: 0.25rem;
     }
 
@@ -14733,6 +14784,41 @@
         margin-block-start: 1rem;
     }
 
+    /* A bar that runs on past the chart's edge is named where the part of it in sight starts. */
+    @media (width >= 40rem) {
+        .is-portfolio .timeline-row[data-runs-on] {
+            display: flex;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on]::before {
+            flex: none;
+            inline-size: calc(var(--bar-start) + 0.5rem);
+            content: "";
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .timeline-away {
+            display: flex;
+            block-size: 1.5rem;
+            margin-block: 5px;
+            flex: none;
+            color: var(--color-base-content);
+            pointer-events: none;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .timeline-away > svg,
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar.is-moving ~ .timeline-away {
+            display: none;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar > .timeline-label {
+            clip-path: inset(50%);
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar:hover ~ .timeline-away {
+            text-decoration-line: underline;
+        }
+    }
+
     /* On a phone each name stays in sight over its bar. */
     @media (width < 40rem) {
         .is-portfolio .timeline-scroll {
@@ -14987,6 +15073,11 @@
         min-block-size: 8.5rem;
         padding-block-end: 0.4rem;
         border-block-start: 1px solid var(--color-base-300);
+    }
+
+    /* Brought in sight, a week stands clear of the bar over the page. */
+    .calendar-week {
+        scroll-margin-block: calc(var(--topbar-size) + 0.5rem) 0.5rem;
     }
 
     .calendar-cell {
@@ -15271,6 +15362,27 @@
         padding-block: 0.1rem 0.3rem;
     }
 
+    /* In a month, a task's marks go to a line of their own rather than leave its name no room. */
+    .calendar:not(.is-week) .calendar-task-open {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+
+    .calendar:not(.is-week) .calendar-task-text {
+        --least-name: 4rem;
+        flex: 1 1 var(--least-name);
+        max-inline-size: max-content;
+    }
+
+    .calendar:not(.is-week) .calendar-task-open > .badge {
+        flex: none;
+        padding-inline: 0.15rem;
+    }
+
+    .calendar-task .reassign-flag:not(.badge-soft) {
+        color: color-mix(in oklab, var(--color-warning), var(--color-base-content) 25%);
+    }
+
     .calendar-parent {
         font-size: 0.6875rem;
         line-height: 1.2;
@@ -15395,6 +15507,12 @@
     .calendar.is-week .calendar-task-open {
         flex-wrap: wrap;
         padding-block: 0.2rem;
+    }
+
+    .calendar.is-week .calendar-task-open > .badge {
+        block-size: auto;
+        max-inline-size: 100%;
+        white-space: normal;
     }
 
     /* On a phone a small month, or a row of days, stands over the tasks of the day chosen. */
@@ -17010,7 +17128,7 @@
     }
 
     /* What the comment was refused for stands over the row of tools, which is the last line of the box. */
-    .composer :is(.field-refusal, [role=alert]) {
+    .composer :is(.field-refusal, [role=alert]):not(.editor-link > *) {
         padding-inline: 0.75rem;
     }
 

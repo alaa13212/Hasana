@@ -12,4 +12,7 @@ public sealed record ProjectViewFacts(bool CanEdit, bool IsPinned, ProjectQuery 
 
     /// <summary>The Custom fields on the project's list, in its order; none in a view that shows no fields.</summary>
     public IReadOnlyList<FieldColumn> Fields { get; init; } = [];
+
+    /// <summary>The Dropdown field the query groups the tasks by; null for none.</summary>
+    public GroupField? GroupField { get; init; }
 }

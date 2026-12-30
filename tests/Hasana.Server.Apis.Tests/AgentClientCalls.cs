@@ -62,8 +62,15 @@ internal sealed class AgentClientCalls(HasanaSession server)
     /// <summary>The person in <paramref name="browser" /> allows <paramref name="attempt" />; the code the client gets.</summary>
     public async Task<string> ApproveAsync(CookieContainer browser, Attempt attempt)
     {
-        ApproveAgentForm form = new() { Request = attempt.Query, Access = attempt.Access, HasanaAddress = HasanaServer.BROWSER_ADDRESS };
+        ApproveAgentForm form = await FormAsync(browser, attempt);
         return ParameterOf(await Consent(browser).ApproveAsync(form, Ct), "code");
+    }
+
+    /// <summary>The approval that the consent page of <paramref name="attempt" /> sends for the person in <paramref name="browser" />.</summary>
+    public async Task<ApproveAgentForm> FormAsync(CookieContainer browser, Attempt attempt)
+    {
+        ConsentView view = await Consent(browser).DescribeAsync(attempt.Query, Ct);
+        return new ApproveAgentForm { Request = attempt.Query, PersonId = view.PersonId, Access = attempt.Access, HasanaAddress = HasanaServer.BROWSER_ADDRESS };
     }
 
     public static string ParameterOf(string address, string name) =>

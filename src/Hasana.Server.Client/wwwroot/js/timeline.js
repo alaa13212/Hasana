@@ -189,7 +189,7 @@ export function enableTimeline(timeline, receiver) {
         }
     }
 
-    /** Marks each row whose task lies out of sight with the side it lies on. */
+    /** Marks each row whose task lies out of sight with the side it lies on, and each whose bar is in sight but runs on past the right edge with its name. */
     function pointAway() {
         away = 0;
         const { left, right } = areaOf(chart);
@@ -204,6 +204,8 @@ export function enableTimeline(timeline, receiver) {
                 row.dataset.away = side;
             else
                 delete row.dataset.away;
+
+            row.toggleAttribute("data-runs-on", !side && name.left + name.width * LEAST_NAME_IN_SIGHT > right);
         }
     }
 

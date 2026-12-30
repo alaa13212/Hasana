@@ -4,6 +4,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
+using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Domain.Organisations;
@@ -79,6 +80,9 @@ public sealed class Organisation
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
 
+    /// <summary>The issuer of the sign-in provider that was disconnected last, whose accounts people stay linked to; null while none was.</summary>
+    [StringLength(SignInProvider.MAX_ISSUER_LENGTH)] public string? DisconnectedIssuer { get; set; }
+
     /// <summary>The brand colour of the light mode as <c>#rrggbb</c>; null for Hasana's own.</summary>
     [StringLength(BrandColour.HEX_LENGTH)] public string? Colour { get; set; }
 
@@ -125,40 +129,18 @@ public sealed class Organisation
     }
 
     /// <summary>
-    ///     Sets <paramref name="settings" /> and returns a change list entry, without who or when, for each setting whose
+    ///     Sets what <paramref name="edit" /> changed and returns a change list entry, without who or when, for each setting whose
     ///     value differs from what new work follows within <paramref name="uploadCeilingMegabytes" />.
     /// </summary>
-    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingValues settings, int uploadCeilingMegabytes)
+    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingsEdit edit, int uploadCeilingMegabytes)
     {
-        string[] presets = settings.DueDateReasonPresets.Select(preset => preset.Trim()).ToArray();
-        (OrganisationSetting Setting, string[] From, string[] To)[] values =
-        [
-            (OrganisationSetting.MemberCapacity, [MemberCapacity.ToInvariantString()], [settings.MemberCapacity.ToInvariantString()]),
-            (OrganisationSetting.BacklogCompletionWindow, [BacklogCompletionWindowDays.ToInvariantString()], [settings.BacklogCompletionWindowDays.ToInvariantString()]),
-            (OrganisationSetting.DueDateReasonPresets, DueDateReasonPresets, presets),
-            (OrganisationSetting.AttachmentSizeLimit, [AttachmentSizeLimitWithin(uploadCeilingMegabytes).ToInvariantString()], [settings.AttachmentSizeLimitMegabytes.ToInvariantString()]),
-            (OrganisationSetting.GoalYearStart, [GoalYearStartMonth.ToInvariantString()], [settings.GoalYearStartMonth.ToInvariantString()]),
-            (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
-            (OrganisationSetting.PushMessages, [IsPushOn.ToString()], [settings.IsPushOn.ToString()]),
-            (OrganisationSetting.SlackMessages, [IsSlackOn.ToString()], [settings.IsSlackOn.ToString()]),
-            (OrganisationSetting.SlackPrivateNames, [CanSlackNamePrivateWork.ToString()], [settings.CanSlackNamePrivateWork.ToString()]),
-            (OrganisationSetting.ReminderHour, [ReminderHour.ToInvariantString()], [settings.ReminderHour.ToInvariantString()]),
-            (OrganisationSetting.NamedFigures, [HasNamedFigures.ToString()], [settings.HasNamedFigures.ToString()]),
-            (OrganisationSetting.PublicForms, [CanOpenFormsToAnyone.ToString()], [settings.CanOpenFormsToAnyone.ToString()]),
-        ];
-        MemberCapacity = settings.MemberCapacity;
-        BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
-        DueDateReasonPresets = presets;
-        AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
-        GoalYearStartMonth = settings.GoalYearStartMonth;
-        IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
-        IsPushOn = settings.IsPushOn;
-        IsSlackOn = settings.IsSlackOn;
-        CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork;
-        ReminderHour = settings.ReminderHour;
-        HasNamedFigures = settings.HasNamedFigures;
-        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;
-        return Changes(values);
+        IReadOnlyList<OrganisationSettingPart> changed = edit.Changed;
+        OrganisationSettingValues followed = OrganisationSettingValues.Of(this, uploadCeilingMegabytes);
+        List<OrganisationSettingChange> changes = Changes(changed.Select(part => (part.Setting, part.Record(followed), part.Record(edit.After))).ToArray());
+        foreach (OrganisationSettingPart part in changed)
+            part.Write(edit.After, this);
+
+        return changes;
     }
 
     private static List<OrganisationSettingChange> Changes((OrganisationSetting Setting, string[] From, string[] To)[] values) => values

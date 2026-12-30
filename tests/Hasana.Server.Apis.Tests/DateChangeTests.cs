@@ -132,7 +132,10 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_reason_given_after_the_save_is_kept_on_the_move()
     {
-        await _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser).ChangeAsync(new OrganisationSettingsForm { DueDateReasonPresets = ["Scope grew"] }, Ct);
+        IOrganisationSettingsService settings = _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser);
+        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
+        form.DueDateReasonPresets = ["Scope grew"];
+        await settings.ChangeAsync(form, Ct);
         DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDueDateReasonPreset, () =>

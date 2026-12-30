@@ -31,8 +31,6 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Concat(decisions.Where(round => round.Team != null).Select(round => new { round.Request.TaskId, round.Team!.Name }))
                 .Distinct().OrderBy(wait => wait.Name)
                 .Select(wait => new Wait(wait.TaskId, wait.Name)).ToListAsync(cancellationToken),
-            .. await db.Tasks.Where(TaskWaits.HAS_QUESTION_FOR_REQUESTER).Where(task => taskIds.Contains(task.Id))
-                .Select(task => new Wait(task.Id, task.Requester!.Name)).ToListAsync(cancellationToken),
             .. (await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => taskIds.Contains(link.BlockedTaskId))
                     .Select(link => new Wait(link.BlockedTaskId, readable.Any(task => task.Id == link.BlockingTaskId) ? link.BlockingTask.Name : null, link.BlockingTaskId)).ToListAsync(cancellationToken))
                 .OrderBy(wait => wait.Name is null).ThenBy(wait => wait.Name, StringComparer.Ordinal).ThenBy(wait => wait.On.TaskId),
@@ -51,10 +49,6 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Select(round => new Beginning(round.Deliverable.Review.TaskId, round.SubmittedAt)).ToListAsync(cancellationToken),
             .. await db.WaitingDecisionRounds().Where(round => taskIds.Contains(round.Request.TaskId))
                 .Select(round => new Beginning(round.Request.TaskId, round.AskedAt)).ToListAsync(cancellationToken),
-            .. await db.Tasks.Where(TaskWaits.HAS_QUESTION_FOR_REQUESTER).Where(task => taskIds.Contains(task.Id))
-                .Select(task => new Beginning(
-                    task.Id, db.TaskActivities.Where(entry => entry.TaskId == task.Id && entry.Kind == ActivityKind.AskedRequester).Max(entry => (DateTimeOffset?)entry.At) ?? task.CreatedAt))
-                .ToListAsync(cancellationToken),
             .. await ReadHoldsAsync(taskIds, cancellationToken),
         ];
         return beginnings.GroupBy(beginning => beginning.TaskId).ToDictionary(ofTask => ofTask.Key, ofTask => ofTask.Min(beginning => beginning.At));

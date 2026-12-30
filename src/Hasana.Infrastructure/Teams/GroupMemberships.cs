@@ -30,7 +30,7 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
 
     public async Task RecordSeenAsync(IReadOnlyList<string> groups, CancellationToken cancellationToken)
     {
-        string[] names = groups.Distinct(StringComparer.Ordinal).Where(name => name.Length <= GroupMapping.MAX_GROUP_LENGTH).Order(StringComparer.Ordinal).ToArray();
+        string[] names = Mappable(groups);
         DateTimeOffset now = clock.GetUtcNow();
         await db.Database.ExecuteSqlAsync(
             $"""
@@ -39,6 +39,27 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
              """,
             cancellationToken);
     }
+
+    public async Task RecordLastAsync(Person person, IReadOnlyList<string>? groups, CancellationToken cancellationToken)
+    {
+        if (groups is null)
+        {
+            await db.LastProviderGroups.Where(last => last.PersonId == person.Id).ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
+
+        string[] names = Mappable(groups);
+        await db.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO last_provider_groups (person_id, groups) SELECT id, {names} FROM people WHERE id = {person.Id} AND provider_subject = {person.ProviderSubject}
+             ON CONFLICT (person_id) DO UPDATE SET groups = excluded.groups
+             """,
+            cancellationToken);
+    }
+
+    /// <summary>The names of <paramref name="groups" /> a mapping can hold, each once and in order.</summary>
+    private static string[] Mappable(IReadOnlyList<string> groups) =>
+        groups.Distinct(StringComparer.Ordinal).Where(name => name.Length <= GroupMapping.MAX_GROUP_LENGTH).Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Makes the person's memberships those of <paramref name="roles" />, removing only the teams they are no longer in.</summary>
     private async Task SetAsync(long personId, IReadOnlyDictionary<long, TeamRole> roles, CancellationToken cancellationToken)

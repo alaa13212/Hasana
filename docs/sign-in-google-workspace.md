@@ -34,7 +34,7 @@ During first-run setup, switch on **Connect a sign-in provider**. Later, a works
 |---|---|---|
 | Issuer address | `https://accounts.google.com` | Google's OpenID configuration is served at `https://accounts.google.com/.well-known/openid-configuration`; its `issuer` is this address. |
 | Client ID | Looks like `1234-abc.apps.googleusercontent.com` | The OAuth client you created. |
-| Client secret | The secret of that client | The OAuth client you created. Hasana stores it encrypted and never shows it again, so type it each time you save. |
+| Client secret | The secret of that client | The OAuth client you created. Hasana stores it encrypted and never shows it again, and keeps it when you leave the field empty. Type it again when you change the issuer address or the client ID. |
 | Allowed email domains | Your Workspace domain, such as `example.com`; several domains separated by commas | **Admin console**, **Account**, **Domains**, **Manage domains**. At least one is required. |
 
 Save. Hasana reads Google's configuration; if it cannot, it says so and you check the issuer address.
@@ -57,6 +57,7 @@ Google shows its consent screen at every sign-in to Hasana, also to someone who 
 - One Hasana account links to one Google account. If another Google account later presents the same email, Hasana refuses.
 - When Google gives another email for someone who already signed in with it, their next Google sign-in makes it their Hasana email, also for password sign-in. Invites and password reset links sent to the earlier email stop working. If another person in Hasana already has the new email, the earlier one stays and the server log says so.
 - If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
+- To go back to passwords alone, choose **Disconnect the provider** on the **Sign-in provider** page. Hasana offers it while password sign-in is on, teams are managed in Hasana and an active workspace admin has a password. Sessions started with Google end at their next re-check, within 30 minutes; the others go on. People who only signed in with Google keep their work and need a new invite to set a password. If you connect Google again, everyone gets their own account back. If you connect another provider, whoever has the verified email of an account there gets that account.
 
 ## Pictures
 

@@ -117,6 +117,27 @@
   <data name="OrganisationSettings" xml:space="preserve">
     <value>Organisation settings</value>
   </data>
+  <data name="OrganisationSettingTimeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="OrganisationSettingWorkWeek" xml:space="preserve">
+    <value>Work week</value>
+  </data>
+  <data name="OrganisationSettingDefaultLanguage" xml:space="preserve">
+    <value>Workspace default language</value>
+  </data>
+  <data name="OrganisationSettingWeeklyCapacity" xml:space="preserve">
+    <value>Weekly capacity default</value>
+  </data>
+  <data name="CalendarChangeHint" xml:space="preserve">
+    <value>Another time zone or work week moves no dates. What is late or due today follows it at once.</value>
+  </data>
+  <data name="RefusalIncompleteSettingsBefore" xml:space="preserve">
+    <value>Nothing was saved: the settings as you last read them are missing or incomplete. Reload the page, then try again.</value>
+  </data>
+  <data name="RefusalOrganisationSettingChangedMeanwhile" xml:space="preserve">
+    <value>Nothing was saved: someone else changed a setting you changed too. It now shows their value. Check it, then save again.</value>
+  </data>
   <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
     <value>Member capacity</value>
   </data>
@@ -589,7 +610,10 @@
     <value>Client secret</value>
   </data>
   <data name="ProviderClientSecretHint" xml:space="preserve">
-    <value>Hasana stores it encrypted and never shows it again. Type it each time you save.</value>
+    <value>Hasana stores it encrypted and never shows it again.</value>
+  </data>
+  <data name="ProviderClientSecretKeptHint" xml:space="preserve">
+    <value>Leave it empty to keep the one stored. Another issuer address or client ID needs its own secret.</value>
   </data>
   <data name="AllowedDomains" xml:space="preserve">
     <value>Allowed email domains</value>
@@ -624,11 +648,62 @@
   <data name="TryProviderSignIn" xml:space="preserve">
     <value>Sign in with it now</value>
   </data>
+  <data name="DisconnectProvider" xml:space="preserve">
+    <value>Disconnect the provider</value>
+  </data>
+  <data name="DisconnectProviderHint" xml:space="preserve">
+    <value>People then sign in only with a Hasana password.</value>
+  </data>
+  <data name="DisconnectProviderTitle" xml:space="preserve">
+    <value>Disconnect the sign-in provider?</value>
+  </data>
+  <data name="DisconnectProviderNote" xml:space="preserve">
+    <value>Nobody can sign in through {0} any more. Everyone who did is signed out within 30 minutes, and their agents stop. Those who signed in with a password stay signed in.</value>
+  </data>
+  <data name="DisconnectProviderReturn" xml:space="preserve">
+    <value>If you connect the same provider again, people get their own accounts back. With another provider, whoever has the verified email of an account there gets that account.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOne" xml:space="preserve">
+    <value>{0} person has signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleTwo" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleFew" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleMany" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOther" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
   <data name="PasswordSignIn" xml:space="preserve">
     <value>Password sign-in</value>
   </data>
   <data name="PasswordSignInIsOn" xml:space="preserve">
     <value>People can sign in with a Hasana password.</value>
+  </data>
+  <data name="TurnPasswordSignInOffTitle" xml:space="preserve">
+    <value>Turn password sign-in off?</value>
+  </data>
+  <data name="TurnPasswordSignInOffNote" xml:space="preserve">
+    <value>Everyone who signed in with a password is signed out within 30 minutes, and their agents stop.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOne" xml:space="preserve">
+    <value>{0} person has only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleTwo" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleFew" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleMany" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOther" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
   </data>
   <data name="PasswordSignInIsOff" xml:space="preserve">
     <value>Password sign-in is off: everyone signs in through the provider.</value>
@@ -672,6 +747,9 @@
   <data name="RefusalProviderUnreachable" xml:space="preserve">
     <value>Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.</value>
   </data>
+  <data name="RefusalProviderNotAnswering" xml:space="preserve">
+    <value>Organisation sign-in is not answering. Try again later, or tell a workspace admin.</value>
+  </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
   </data>
@@ -692,6 +770,15 @@
   </data>
   <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
     <value>With these settings no workspace admin could sign in. Allow the email domain of at least one. Only while teams are managed in Hasana can you instead keep password sign-in on for one who has a password.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsPasswordSignIn" xml:space="preserve">
+    <value>Turn password sign-in on first, so that people can still sign in.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsHasanaTeams" xml:space="preserve">
+    <value>Teams come from the provider's groups. Under Team source, choose to manage teams in Hasana first.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsAdminPassword" xml:space="preserve">
+    <value>No active workspace admin has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>Only workspace admins can do this.</value>
@@ -1014,6 +1101,18 @@
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>Manage teams in Hasana</value>
   </data>
+  <data name="UseProviderGroupsTitle" xml:space="preserve">
+    <value>Use the provider's groups for teams?</value>
+  </data>
+  <data name="UseProviderGroupsNote" xml:space="preserve">
+    <value>At each person's next sign-in, their teams, their roles and whether they are a workspace admin become what the mapped groups give. Whoever is in no mapped group loses theirs.</value>
+  </data>
+  <data name="UseHasanaForTeamsTitle" xml:space="preserve">
+    <value>Manage teams in Hasana?</value>
+  </data>
+  <data name="UseHasanaForTeamsNote" xml:space="preserve">
+    <value>Teams, roles and workspace admins stay as they are now and no longer follow the provider's groups.</value>
+  </data>
   <data name="SwitchToProviderGroupsHint" xml:space="preserve">
     <value>If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.</value>
   </data>
@@ -1203,6 +1302,21 @@
   <data name="RemoveMapping" xml:space="preserve">
     <value>Remove the mapping of {0}</value>
   </data>
+  <data name="RemoveMappingTitle" xml:space="preserve">
+    <value>Remove the mapping of {0}?</value>
+  </data>
+  <data name="RemoveRoleMappingNote" xml:space="preserve">
+    <value>The group {0} stops giving its members the role {1} in {2}.</value>
+  </data>
+  <data name="RemoveAdminMappingNote" xml:space="preserve">
+    <value>The group {0} stops making its members workspace admins.</value>
+  </data>
+  <data name="RemoveMappingWhileFollowed" xml:space="preserve">
+    <value>They lose it at their next sign-in or within 30 minutes of use, unless another of their groups gives it.</value>
+  </data>
+  <data name="RemoveMappingWhileManaged" xml:space="preserve">
+    <value>Teams are managed in Hasana now, so nobody loses anything today.</value>
+  </data>
   <data name="UnmappedGroups" xml:space="preserve">
     <value>Groups seen at recent sign-ins</value>
   </data>
@@ -1211,6 +1325,9 @@
   </data>
   <data name="NoUnmappedGroups" xml:space="preserve">
     <value>Every group seen recently is mapped.</value>
+  </data>
+  <data name="NoGroupsSeen" xml:space="preserve">
+    <value>Groups show here once people sign in with a provider.</value>
   </data>
   <data name="MemberlessTeams" xml:space="preserve">
     <value>Teams with no members</value>
@@ -1229,6 +1346,12 @@
   </data>
   <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
     <value>Map a group to workspace admin first, so someone stays a workspace admin.</value>
+  </data>
+  <data name="RefusalNotInAdminGroup" xml:space="preserve">
+    <value>To stay a workspace admin yourself, map a group you belong to at the provider to workspace admin, and sign in through the provider. You can switch once your last sign-in brought such a group.</value>
+  </data>
+  <data name="RefusalOwnDomainNotAllowed" xml:space="preserve">
+    <value>The sign-in provider does not let in emails on your domain, so you could not sign in once teams follow its groups. Add your domain to the allowed email domains first.</value>
   </data>
   <data name="RefusalMissingGroupName" xml:space="preserve">
     <value>Enter the name of the group.</value>
@@ -2712,6 +2835,9 @@
   <data name="LinkSet" xml:space="preserve">
     <value>Set link</value>
   </data>
+  <data name="LinkNotAnAddress" xml:space="preserve">
+    <value>Enter a web address.</value>
+  </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>Title (optional)</value>
   </data>
@@ -2835,6 +2961,12 @@
   <data name="AgentReturnsHere" xml:space="preserve">
     <value>That address is a program on this computer. Allow it only if you have just started connecting it yourself.</value>
   </data>
+  <data name="AgentAnswered" xml:space="preserve">
+    <value>Your answer goes back to the program that asked. If it does not open by itself, open it here.</value>
+  </data>
+  <data name="AgentOpenProgram" xml:space="preserve">
+    <value>Open the program</value>
+  </data>
   <data name="AgentChooseAccess" xml:space="preserve">
     <value>What may it do?</value>
   </data>
@@ -2895,6 +3027,18 @@
   <data name="Revoke" xml:space="preserve">
     <value>Revoke</value>
   </data>
+  <data name="RevokeAgentNamed" xml:space="preserve">
+    <value>Revoke {0}, connected {1}</value>
+  </data>
+  <data name="RevokeAgentOf" xml:space="preserve">
+    <value>Revoke {0} of {1}, connected {2}</value>
+  </data>
+  <data name="RevokeAgentIntro" xml:space="preserve">
+    <value>{0} can no longer read or change anything as you. To use it again, you have to connect it again.</value>
+  </data>
+  <data name="RevokeAgentOfIntro" xml:space="preserve">
+    <value>{0} can no longer read or change anything as {1}. To use it again, they have to connect it again.</value>
+  </data>
   <data name="AgentConnections" xml:space="preserve">
     <value>Agent connections</value>
   </data>
@@ -2902,7 +3046,7 @@
     <value>Block client</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website it connected from.</value>
+    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website or with an address scheme it connected from.</value>
   </data>
   <data name="FormerClients" xml:space="preserve">
     <value>Not connected now</value>
@@ -2923,13 +3067,16 @@
     <value>Agent activity</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>Hasana records that an agent acted, not which one. These are the changes, comments, verdicts and answers to decision requests made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
+    <value>Hasana records that an agent acted, not which one. These are the changes to tasks and projects, status updates, comments, verdicts and answers to decision requests made by any of this person’s agents, where you can open the task or project. Some things are not recorded here, such as changes to portfolios and sections, comments on status updates, likes and tidying the Inbox.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>Nothing to show. No agent has changed, commented on or reviewed a task you can open since then.</value>
+    <value>Nothing to show. No agent has changed, commented on or reviewed a task, or changed a project, that you can open since then.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>commented</value>
+  </data>
+  <data name="AgentActivityShowMore" xml:space="preserve">
+    <value>Show more</value>
   </data>
   <data name="RefusalUnknownAgentClient" xml:space="preserve">
     <value>Hasana does not know this client. Start connecting it again from the client itself.</value>
@@ -2948,6 +3095,9 @@
   </data>
   <data name="RefusalAgentSignInMismatch" xml:space="preserve">
     <value>You signed in as someone else, so nothing was connected.</value>
+  </data>
+  <data name="RefusalAgentPersonChanged" xml:space="preserve">
+    <value>You are now signed in as someone else, so nothing was connected. Check whom the agent would act for, then allow it again.</value>
   </data>
   <data name="RefusalAgentIsReadOnly" xml:space="preserve">
     <value>This connection may only read.</value>
@@ -2988,14 +3138,38 @@
   <data name="PushCount" xml:space="preserve">
     <value>Pushes</value>
   </data>
-  <data name="PushedCount" xml:space="preserve">
-    <value>{0} pushed</value>
+  <data name="PushedCountOne" xml:space="preserve">
+    <value>Pushed once</value>
+  </data>
+  <data name="PushedCountTwo" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountFew" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountMany" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountOther" xml:space="preserve">
+    <value>Pushed {0} times</value>
   </data>
   <data name="ShiftPushCount" xml:space="preserve">
     <value>Shift pushes</value>
   </data>
-  <data name="ShiftPushedCount" xml:space="preserve">
-    <value>{0} shifted</value>
+  <data name="ShiftPushedCountOne" xml:space="preserve">
+    <value>Shifted once</value>
+  </data>
+  <data name="ShiftPushedCountTwo" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountFew" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountMany" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountOther" xml:space="preserve">
+    <value>Shifted {0} times</value>
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>Clear date</value>
@@ -3035,6 +3209,18 @@
   </data>
   <data name="TaskSortPushCount" xml:space="preserve">
     <value>Pushes</value>
+  </data>
+  <data name="TaskSortName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="TaskSortAssignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="TaskSortStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="TaskSortCreatedAt" xml:space="preserve">
+    <value>Created on</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
@@ -7434,6 +7620,9 @@
   <data name="PortfolioProjectCount" xml:space="preserve">
     <value>Projects: {0}</value>
   </data>
+  <data name="ProjectDatesChanged" xml:space="preserve">
+    <value>Project dates changed</value>
+  </data>
   <data name="ProjectDatesColumn" xml:space="preserve">
     <value>Dates</value>
   </data>
@@ -8077,7 +8266,7 @@
     <value>This form does not exist.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms. An agent cannot.</value>
+    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms.</value>
   </data>
   <data name="DeleteForm" xml:space="preserve">
     <value>Delete form</value>
@@ -9249,6 +9438,57 @@
   <data name="RowsStayInPlace" xml:space="preserve">
     <value>You can't change the order here.</value>
   </data>
+  <data name="GroupBy" xml:space="preserve">
+    <value>Group by</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="GroupedBy" xml:space="preserve">
+    <value>Group: {0}</value>
+  </data>
+  <data name="TaskGroupByNone" xml:space="preserve">
+    <value>No grouping</value>
+  </data>
+  <data name="TaskGroupByAssignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="TaskGroupByStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="TaskGroupByDueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="TaskGroupByCompletedOn" xml:space="preserve">
+    <value>Completed on</value>
+  </data>
+  <data name="TaskGroupSpanToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="TaskGroupSpanThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="TaskGroupSpanNextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="TaskGroupSpanLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="NoAssignee" xml:space="preserve">
+    <value>No assignee</value>
+  </data>
+  <data name="NotCompleted" xml:space="preserve">
+    <value>Not completed</value>
+  </data>
+  <data name="NoFieldValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="GroupToChange" xml:space="preserve">
+    <value>To move a task to another group, change its value in the task.</value>
+  </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>Tasks stand by the day they were completed, so they can't move to another group.</value>
+  </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>Sort by section order to move tasks.</value>
   </data>
@@ -9919,7 +10159,7 @@
     <value>This rule does not exist.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake. An agent cannot.</value>
+    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>Enter the rule's name.</value>
@@ -10420,7 +10660,7 @@
     <value>The role {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
-    <value>{0} is used by rules</value>
+    <value>{0} is in use</value>
   </data>
   <data name="RuleUseIntro" xml:space="preserve">
     <value>Once this is done, these rules need fixing:</value>
@@ -12582,6 +12822,51 @@
   <data name="DeleteAttachmentQuestion" xml:space="preserve">
     <value>Delete {0} for good?</value>
   </data>
+  <data name="RemoveAttachmentQuestion" xml:space="preserve">
+    <value>Remove {0}? A workspace admin can restore it for {1} days.</value>
+  </data>
+  <data name="RemoveRoundUnread" xml:space="preserve">
+    <value>If it holds questions, they leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundCloseInstead" xml:space="preserve">
+    <value>To stop the answers but keep the questions, choose “{0}” on the task instead.</value>
+  </data>
+  <data name="RemoveRoundQuestionsZero" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersZero" xml:space="preserve">
+    <value>Nobody has begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOne" xml:space="preserve">
+    <value>Its question leaves the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOne" xml:space="preserve">
+    <value>One person has begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsTwo" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersTwo" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsFew" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersFew" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsMany" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersMany" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOther" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOther" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
   <data name="DeleteAttachment" xml:space="preserve">
     <value>Delete file</value>
   </data>
@@ -13033,10 +13318,10 @@
     <value>Is the invite for this person?</value>
   </data>
   <data name="ConfirmInviteIntro" xml:space="preserve">
-    <value>{0} is the email of {1}, who already signs in with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
+    <value>{0} is the email of {1}, who joined with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
   </data>
   <data name="RefusalInviteNotConfirmed" xml:space="preserve">
-    <value>This email belongs to someone who signs in with their organisation account. Confirm that the invite is for them.</value>
+    <value>This email belongs to someone who joined with their organisation account. Confirm that the invite is for them.</value>
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
@@ -15609,6 +15894,9 @@
   <data name="SettingsAboutChangePassword" xml:space="preserve">
     <value>Choose a new password to sign in with.</value>
   </data>
+  <data name="ChangePasswordNoneWithoutProvider" xml:space="preserve">
+    <value>You have no Hasana password, and no sign-in provider is connected. Ask a workspace admin for a new invite to set one.</value>
+  </data>
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>You have no Hasana password. You sign in with your organisation account.</value>
   </data>
@@ -15683,6 +15971,9 @@
   </data>
   <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
     <value>Removed</value>
+  </data>
+  <data name="RefusalLastAdminWithPassword" xml:space="preserve">
+    <value>Without a sign-in provider, workspace admins sign in only with a password, and no other active one has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
     <value>This is the only active workspace admin. Make someone else one first.</value>
@@ -15848,5 +16139,89 @@
   </data>
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="CancelReviewTitle" xml:space="preserve">
+    <value>Cancel the approval request?</value>
+  </data>
+  <data name="CancelReviewAsking" xml:space="preserve">
+    <value>{0} will no longer be asked to review this. You cannot undo this: to get approval, you have to ask again.</value>
+  </data>
+  <data name="CancelReviewAskingNobody" xml:space="preserve">
+    <value>You cannot undo this: to get approval, you have to ask again.</value>
+  </data>
+  <data name="KeepRequest" xml:space="preserve">
+    <value>Keep request</value>
+  </data>
+  <data name="ReviewCancelledBy" xml:space="preserve">
+    <value>{0} cancelled the approval request.</value>
+  </data>
+  <data name="WithdrawDecisionTitle" xml:space="preserve">
+    <value>Withdraw the question?</value>
+  </data>
+  <data name="WithdrawDecisionAsking" xml:space="preserve">
+    <value>{0} will no longer be asked to decide this. You cannot undo this: to get a decision, you have to ask again.</value>
+  </data>
+  <data name="WithdrawDecisionAskingNobody" xml:space="preserve">
+    <value>You cannot undo this: to get a decision, you have to ask again.</value>
+  </data>
+  <data name="KeepQuestion" xml:space="preserve">
+    <value>Keep question</value>
+  </data>
+  <data name="ReviewStillNeeds" xml:space="preserve">
+    <value>Still needs</value>
+  </data>
+  <data name="RequiredAlwaysApprove" xml:space="preserve">
+    <value>Required reviewers must always approve.</value>
+  </data>
+  <data name="VerdictFromGitHub" xml:space="preserve">
+    <value>The verdict comes from GitHub.</value>
+  </data>
+  <data name="ReviewDeclinedBy" xml:space="preserve">
+    <value>{0} declined to review: {1}</value>
+  </data>
+  <data name="AskSomeoneElse" xml:space="preserve">
+    <value>Ask someone else</value>
+  </data>
+  <data name="RoundTakesNoLink" xml:space="preserve">
+    <value>This round no longer takes links. You can attach it to the task instead.</value>
+  </data>
+  <data name="RoundTakesNoFile" xml:space="preserve">
+    <value>This round no longer takes files. You can attach what you picked to the task instead.</value>
+  </data>
+  <data name="AttachToTask" xml:space="preserve">
+    <value>Attach to the task</value>
+  </data>
+  <data name="WaitingOnRequester" xml:space="preserve">
+    <value>Waiting on {0}</value>
+  </data>
+  <data name="AppliesAtOnce" xml:space="preserve">
+    <value>Applies at once</value>
+  </data>
+  <data name="AppliesAtOnceHint" xml:space="preserve">
+    <value>What you change here takes effect right away.</value>
+  </data>
+  <data name="AppliesOnSave" xml:space="preserve">
+    <value>Applies once you save</value>
+  </data>
+  <data name="AppliesOnSaveHint" xml:space="preserve">
+    <value>What you change here takes effect once you save the form.</value>
+  </data>
+  <data name="AfterSendingAnyoneHint" xml:space="preserve">
+    <value>What people read once they have sent the form. Those signed in also get a link to their task.</value>
+  </data>
+  <data name="AnswersStayHere" xml:space="preserve">
+    <value>Your answers stay on this page until you leave it, so copy what you want to keep.</value>
+  </data>
+  <data name="FormUseIntro" xml:space="preserve">
+    <value>Tasks from these forms will come without it:</value>
+  </data>
+  <data name="TagIsMissing" xml:space="preserve">
+    <value>A tag is missing</value>
+  </data>
+  <data name="SectionIsMissing" xml:space="preserve">
+    <value>A section is missing</value>
+  </data>
+  <data name="RemovedSection" xml:space="preserve">
+    <value>A removed section</value>
   </data>
 </root>

@@ -46,6 +46,7 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         ITeamSourceService source = Server.Api<ITeamSourceService>(_workspace.Admin.Browser);
         await source.MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);
         await source.MapGroupAsync(new GroupMappingForm { Group = "artists", TeamId = _art, Role = TeamRole.Member }, Ct);
+        await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, new ProviderAccount("huda-at-provider", _workspace.Admin.Email, Groups: ["admins"]));
         await SetSourceAsync(TeamSource.ProviderGroups);
         await AdminSignInLinkTests.SignInAsync(Server, _workspace.Admin.Browser);
     }

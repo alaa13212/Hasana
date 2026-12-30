@@ -17,6 +17,10 @@ public abstract class ConfirmComponentBase : ComponentBase
     [Parameter, EditorRequired]
     public RenderFragment Message { get; set; } = null!;
 
+    /// <summary>The words on the button that leaves everything as it is; null for "Cancel".</summary>
+    [Parameter]
+    public string? DismissText { get; set; }
+
     /// <summary>What the dialog tells below its message; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Details { get; set; }

@@ -15,6 +15,9 @@ public readonly record struct ReviewReading(ReviewViewer Viewer, DateOnly Today,
     /// <summary>The Required reviewers, by name, whom the round that waits goes without, or whom the next one would; none for a Decision request.</summary>
     public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
 
+    /// <summary>Who declined to review the current round of the deliverable; none for a Decision request.</summary>
+    public IReadOnlyList<ReviewDeclineView> Declines { get; init; } = [];
+
     /// <summary>The ids of the reviewers the next round would leave out for they can no longer review; none while a round waits.</summary>
     public IReadOnlyCollection<long> LeftOutIds { get; init; } = [];
 }

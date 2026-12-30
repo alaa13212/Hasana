@@ -5,7 +5,7 @@
 
 @if (Task.IsToReassign)
 {
-    <ReassignmentFlag/>
+    <ReassignmentFlag IsIconOnly="IsIconOnly"/>
 }
 @if (Task.IsPaused)
 {
@@ -13,7 +13,7 @@
 }
 @if (!Task.IsMilestone)
 {
-    <PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount"/>
+    <PushCountBadges PushCount="Task.PushCount" ShiftPushCount="Task.ShiftPushCount" IsIconOnly="IsIconOnly"/>
 }
 @if (Task.IsLate)
 {
@@ -28,4 +28,8 @@
     /// <summary>The task whose reassignment, pause, pushes, lateness and closed status the badges tell.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
+
+    /// <summary>Whether every badge is an icon with its words as its tooltip.</summary>
+    [Parameter]
+    public bool IsIconOnly { get; set; }
 }

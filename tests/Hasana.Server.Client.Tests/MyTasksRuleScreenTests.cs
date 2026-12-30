@@ -219,7 +219,7 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<RuleUseList> list = Render<RuleUseList>(parameters => parameters.Add(uses => uses.Id, "uses").Add(uses => uses.Uses, new RulesInUse([new RuleInUse(7, "Reviews today", "Huda", HasToStop: true) { IsMine = true }], 0, 0)));
+        IRenderedComponent<RuleUseList> list = Render<RuleUseList>(parameters => parameters.Add(uses => uses.Id, "uses").Add(uses => uses.Uses, new RulesAndFormsInUse([new RuleInUse(7, "Reviews today", "Huda", HasToStop: true) { IsMine = true }], 0, 0)));
 
         Assert.Contains("My tasks", list.Find("#uses-7").TextContent);
         Assert.DoesNotContain("Huda", list.Markup, StringComparison.Ordinal);

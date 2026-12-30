@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
@@ -106,6 +107,36 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-attach"));
     }
 
+    [Theory]
+    [InlineData("en", "Remove brief.pdf? A workspace admin can restore it for 30 days.", "Remove", "Keep it")]
+    [InlineData("ar", "هل تريد إزالة brief.pdf؟ يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.", "إزالة", "إبقاؤه")]
+    public void Taking_an_attachment_off_asks_in_its_place(string code, string question, string remove, string keep)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("brief.pdf", false)));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#remove-task-files-1").Click();
+
+        Assert.Equal(question, pane.Find("#remove-task-files-1-question").TextContent.Trim());
+        Assert.Equal([remove, keep], pane.FindAll("#task-files-1 button").Select(button => button.TextContent.Trim()));
+        AssertFitsAPhone(pane);
+        pane.Find("#remove-task-files-1-keep").Click();
+        Assert.Single(pane.FindAll("#remove-task-files-1"));
+        Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+    }
+
+    [Fact]
+    public void The_button_that_attaches_a_link_has_another_icon_than_the_editors_link_button()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        string? link = Render<Icon>(parameters => parameters.Add(shown => shown.Name, IconName.Link)).Find("path").GetAttribute("d");
+        Assert.NotEqual(link, pane.Find("#comment-attach-link-open path").GetAttribute("d"));
+    }
+
     [Fact]
     public void A_file_taken_off_leaves_at_once_and_comes_back_with_the_reason_when_that_is_refused()
     {
@@ -115,6 +146,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#remove-task-files-1").Click();
+        pane.Find("#remove-task-files-1-confirm").Click();
         Assert.Empty(pane.FindAll("#task-files-1"));
         Assert.Equal([1], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
 
@@ -276,6 +308,17 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_link_typed_without_a_scheme_is_sent_with_https()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#task-attach-link-url").Change("figma.com/file/abc");
+        pane.Find("#task-attach-link-form").Submit();
+
+        Assert.Equal("https://figma.com/file/abc", Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default))).Url);
+    }
+
+    [Fact]
     public void A_link_is_checked_before_it_is_sent()
     {
         UseLanguage("en");
@@ -387,6 +430,86 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         Assert.EndsWith($"{AttachmentRoutes.DELIVERABLE_PARAMETER}=5&{AttachmentRoutes.ROUND_PARAMETER}=1", Assert.Single(_files.Sent).Address);
         Assert.Equal(3, Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Revision);
+    }
+
+    [Theory]
+    [InlineData("en", "This round no longer takes links. You can attach it to the task instead.", "Attach to the task")]
+    [InlineData("ar", "لم تعد هذه الجولة تقبل روابط. يمكنك إرفاقه بالمهمة بدلًا من ذلك.", "إرفاق بالمهمة")]
+    public async Task A_link_being_attached_stays_open_when_its_round_ends_and_can_go_to_the_task(string code, string ended, string attach)
+    {
+        UseLanguage(code);
+        Reviewed(new ReviewerView(HUDA));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#round-attach-5-link-url").Change("https://drive.example/brief");
+
+        await EndRoundAsync(pane);
+
+        Assert.Equal("https://drive.example/brief", pane.Find("#round-attach-5-link-url").GetAttribute("value"));
+        Assert.Equal(ended, pane.Find("#round-attach-5-link-ended").TextContent);
+        IElement form = pane.FindAll("form").Single(shown => shown.QuerySelector("#round-attach-5-link-url") is not null);
+        Assert.Equal(attach, form.QuerySelector("button[type=submit]")!.TextContent.Trim());
+        AssertFitsAPhone(pane);
+        await form.SubmitAsync();
+
+        NewLinkForm sent = Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default)));
+        Assert.Equal((TASK, null, "https://drive.example/brief"), (sent.Place.TaskId, sent.Place.DeliverableId, sent.Url));
+    }
+
+    [Theory]
+    [InlineData("en", "This round no longer takes files. You can attach what you picked to the task instead.")]
+    [InlineData("ar", "لم تعد هذه الجولة تقبل ملفات. يمكنك إرفاق ما اخترته بالمهمة بدلًا من ذلك.")]
+    public async Task Files_picked_as_the_round_ends_wait_for_the_person_to_send_them_to_the_task(string code, string ended)
+    {
+        UseLanguage(code);
+        Reviewed(new ReviewerView(HUDA));
+        IRenderedComponent<TaskPane> pane = Show();
+        await EndRoundAsync(pane);
+
+        pane.Find("#round-attach-5-file").Change("hero.png");
+
+        Assert.Empty(_files.Sent);
+        Assert.Equal(ended, pane.Find("#round-attach-5-ended").TextContent);
+        AssertFitsAPhone(pane);
+        pane.Find("#round-attach-5-instead").Click();
+        Assert.DoesNotContain(AttachmentRoutes.DELIVERABLE_PARAMETER, Assert.Single(_files.Sent).Address, StringComparison.Ordinal);
+        Assert.Empty(pane.FindAll("#round-attach-5-ended"));
+    }
+
+    [Fact]
+    public async Task Files_held_for_the_task_go_there_though_the_round_takes_files_again_which_newly_picked_ones_go_to()
+    {
+        UseLanguage("en");
+        Reviewed(new ReviewerView(HUDA));
+        IRenderedComponent<TaskPane> pane = Show();
+        await EndRoundAsync(pane);
+        pane.Find("#round-attach-5-file").Change("hero.png");
+        await TakeFilesAgainAsync();
+
+        pane.Find("#round-attach-5-instead").Click();
+        Assert.DoesNotContain(AttachmentRoutes.DELIVERABLE_PARAMETER, Assert.Single(_files.Sent).Address, StringComparison.Ordinal);
+
+        await EndRoundAsync(pane);
+        pane.Find("#round-attach-5-file").Change("hero.png");
+        await TakeFilesAgainAsync();
+        pane.Find("#round-attach-5-file").Change("lobby.png");
+
+        Assert.Contains(AttachmentRoutes.DELIVERABLE_PARAMETER, _files.Sent[^1].Address, StringComparison.Ordinal);
+        Assert.Empty(pane.FindAll("#round-attach-5-ended"));
+
+        Task TakeFilesAgainAsync()
+        {
+            Reviewed(new ReviewerView(HUDA));
+            return pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        }
+    }
+
+    /// <summary>Has the round that waits approved elsewhere, which takes no more attachments.</summary>
+    private async Task EndRoundAsync(IRenderedComponent<TaskPane> pane)
+    {
+        DeliverableView approved = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Approved, false, 1, 1, [new ReviewerView(HUDA)], [], [new ReviewRoundView(1, HUDA, DefaultServerAnswers.POSTED, [], [], 3)]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Approved, false, [approved]) });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
     }
 
     private static AttachmentView File(long id, (string Name, bool HasSmallCopy) file) => new(id, file.Name, null, 2048, file.HasSmallCopy, HUDA, DefaultServerAnswers.POSTED, true);

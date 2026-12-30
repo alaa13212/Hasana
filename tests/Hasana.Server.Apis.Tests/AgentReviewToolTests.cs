@@ -67,7 +67,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         AgentDeliverable read = await ReadDeliverableAsync();
         Assert.Equal((verdict == Verdict.Comment, SAMI_BY_AGENT, comment), (read.CanAnswer, Assert.Single(read.Verdicts).Reviewer, read.Verdicts[0].Comment));
         Assert.Equal(SAMI_BY_AGENT, (await NoticeAsync(told)).Actor.Name);
-        Assert.Contains(await ActivityAsync(), action => action.Verdict == verdict && action.Actor.Name == SAMI_BY_AGENT && action.TaskId == _task);
+        Assert.Contains(await ActivityAsync(), action => action.Verdict == verdict && action.Actor.Name == SAMI_BY_AGENT && action.Place.TaskId == _task);
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         AgentDecisionRequest read = await ReadDecisionAsync();
         Assert.Equal((false, SAMI_BY_AGENT, answer), (read.CanAnswer, read.Decider, read.Answer));
         Assert.Equal(SAMI_BY_AGENT, (await NoticeAsync(told)).Actor.Name);
-        Assert.Contains(await ActivityAsync(), action => action.Decision == outcome && action.Actor.Name == SAMI_BY_AGENT && action.TaskId == _task);
+        Assert.Contains(await ActivityAsync(), action => action.Decision == outcome && action.Actor.Name == SAMI_BY_AGENT && action.Place.TaskId == _task);
         IReadOnlyList<ProjectDecisionEntry> listed = (await _cast.Workspace.Server.Api<IProjectDecisionsService>(_cast.Mona.Browser).GetAsync(new ProjectDecisionsQuery { ProjectId = _cast.ProjectId }, Ct)).Items;
         Assert.Equal(decision.IsDecided ? [SAMI_BY_AGENT] : [], listed.Select(entry => entry.Asked!.Decider.Name));
     }
@@ -389,8 +389,8 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
 
     private async Task<AgentDecisionRequest> ReadDecisionAsync() => Assert.Single((await ReadAsync()).DecisionRequests!);
 
-    private Task<IReadOnlyList<AgentActionView>> ActivityAsync() =>
-        _cast.Workspace.Server.Api<ITaskActivityService>(_cast.Sami.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct);
+    private async Task<IReadOnlyList<AgentActionView>> ActivityAsync() =>
+        (await _cast.Workspace.Server.Api<ITaskActivityService>(_cast.Sami.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
 
     private async Task<InboxItemView> NoticeAsync(NoticeKind kind)
     {

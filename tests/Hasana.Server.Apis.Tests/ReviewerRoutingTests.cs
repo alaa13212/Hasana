@@ -186,8 +186,50 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
         DeliverableView deliverable = Assert.Single(detail.Review!.Deliverables);
         Assert.Equal((WorkStatus.InReview, ReviewOutcome.Pending), (detail.Status, deliverable.Outcome));
         Assert.Empty(deliverable.Reviewers);
-        Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.ReviewDeclined);
+        Assert.Equal([(_sara.Id, "Out of office")], deliverable.Declines.Select(decline => (decline.Person.Id, decline.Reason)));
+        InboxItemView told = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.ReviewDeclined);
+        Assert.Equal(("Out of office", false), (told.Note, told.Standing.IsSettled));
         Assert.Contains(await ActivityAsync(), entry => entry.Kind == ActivityKind.ReviewDeclined && entry.To == "Out of office");
+    }
+
+    [Fact]
+    public async Task A_decline_is_told_with_its_deliverable_and_shows_on_it_alone_until_the_person_is_asked_again()
+    {
+        DeliverableForm sketch = new() { Name = "Sketch", ReviewerIds = [_sara.Id, _artLead.Id] };
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Note = "Please hurry", Deliverables = [sketch, new DeliverableForm { Name = "Budget", ReviewerIds = [_sara.Id] }] }, Ct);
+        DeliverableView asked = await NamedAsync("Sketch");
+
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = asked.Id, Comment = "Out of office" }, Ct);
+
+        InboxItemView told = Assert.Single(await Inbox(_mona).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.ReviewDeclined);
+        Assert.Equal(("Sketch", "Out of office"), (told.Asked, told.Note));
+        DeliverableView declined = await NamedAsync("Sketch");
+        Assert.Equal("Out of office", Assert.Single(declined.Declines).Reason);
+        Assert.False(declined.IsUnasked);
+        Assert.Empty((await NamedAsync("Budget")).Declines);
+
+        sketch.Id = asked.Id;
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [sketch, new DeliverableForm { Id = (await NamedAsync("Budget")).Id, Name = "Budget", ReviewerIds = [_sara.Id] }] }, Ct);
+        Assert.Empty((await NamedAsync("Sketch")).Declines);
+
+        async Task<DeliverableView> NamedAsync(string name) => (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Name == name);
+    }
+
+    [Fact]
+    public async Task Someone_who_declines_a_round_again_shows_the_reason_they_gave_last()
+    {
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_sara.Id, _artLead.Id] }] }, Ct);
+        long deliverableId = Assert.Single((await DetailAsync()).Review!.Deliverables).Id;
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = deliverableId, Comment = "Out of office" }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Id = deliverableId, ReviewerIds = [_sara.Id, _artLead.Id] }] }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = deliverableId, Comment = "Too close to the work" }, Ct);
+
+        DeliverableView deliverable = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        Assert.Single(deliverable.Rounds);
+        Assert.Equal("Too close to the work", Assert.Single(deliverable.Declines).Reason);
     }
 
     [Fact]

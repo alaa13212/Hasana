@@ -121,7 +121,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         Assert.Equal("ltr", page.Find("#timeline-scroll").GetAttribute("dir"));
         Assert.Equal("Sketch the hero", page.Find("#timeline-task-20 .timeline-label bdi").TextContent);
         Assert.Equal("Mona Al-Saud", page.Find("#timeline-task-20 .avatar-initials").GetAttribute("aria-label"));
-        Assert.Contains("2", page.Find("#timeline-task-20 .badge").TextContent);
+        Assert.Contains(code == "en" ? "2" : "مرتين", page.Find("#timeline-task-20 .badge").TextContent);
         Assert.Equal(direction, page.Find("#timeline-task-20 .timeline-badges").GetAttribute("dir"));
         Assert.Contains(Written(new DateOnly(2026, 12, 10)), page.Find("#timeline-task-20").GetAttribute("title"));
     }

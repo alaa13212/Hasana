@@ -143,14 +143,14 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
         long rule = await MakeAsync((Cast.Mona, "Sized", new RuleTriggerForm { Kind = RuleTriggerKind.FieldChanged, FieldId = size }), ToRecent);
         RuleUseQuery query = RuleUseQuery.Of(RuleThing.Field, size).In(Cast.ProjectId);
 
-        RulesInUse known = await UsersOfAsync(Cast.Mona, query);
+        RulesAndFormsInUse known = await UsersOfAsync(Cast.Mona, query);
         Assert.Equal([(rule, true, true)], known.Rules.Select(item => (item.Id, item.IsMine, item.HasToStop)));
-        RulesInUse hidden = await UsersOfAsync(Cast.Sami, query);
+        RulesAndFormsInUse hidden = await UsersOfAsync(Cast.Sami, query);
         Assert.Empty(hidden.Rules);
         Assert.Equal(0, hidden.HiddenCount);
     }
 
-    private Task<RulesInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesUsingAsync(query, Ct);
+    private Task<RulesAndFormsInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesAndFormsUsingAsync(query, Ct);
 
     /// <summary>The notices of a Rule that needs fixing the member has once the Rules were looked over.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member)

@@ -371,14 +371,14 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Only the lead and Dispatchers of the owning team")]
-    [InlineData("ar", "لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده")]
+    [InlineData("en", "Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms.")]
+    [InlineData("ar", "لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه.")]
     public void Whoever_may_not_change_the_form_is_told_so(string code, string told)
     {
         UseLanguage(code);
         Server.Refuse<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), Refusal.FormChangeNotAllowed);
 
-        Assert.StartsWith(told, ShowBuilder().Find("h1").TextContent.Trim());
+        Assert.Equal(told, ShowBuilder().Find("h1").TextContent.Trim());
     }
 
     private static void Change(IRenderedComponent<FormBuilderPage> page, string change)

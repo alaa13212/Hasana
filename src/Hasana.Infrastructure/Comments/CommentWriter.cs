@@ -10,7 +10,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
-using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,31 +21,28 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
     {
         RefusalRules.Enforce(form);
         await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown, cancellationToken);
-        return new WrittenComment(form, body, body.Value.Mentions(cancellationToken));
+        return new WrittenComment(form, CommentWords.Read(form.Body, markdown, cancellationToken));
     }
 
     public async Task<Comment> AddAsync(WrittenComment comment, CancellationToken cancellationToken)
     {
-        (NewCommentForm form, StoredText body, IReadOnlyList<MentionLink> links) = comment;
+        (NewCommentForm form, CommentWords words) = comment;
+        words.RequireSeen(form.HasAttachments);
         Maker maker = actor.RequireMaker();
         Comment added = new() { TaskId = form.TaskId, AuthorId = maker.PersonId, AuthorKind = maker.Kind, RuleId = actor.Rule?.RuleId, CreatedAt = clock.GetUtcNow() };
-        added.Write(body);
-        added.Mentions.AddRange(links.Select(link => link.ToMention()));
+        added.Write(words.Body);
+        added.Mentions.AddRange(words.Mentions.Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);
-        await TakeUpMentionsAsync(added, links, cancellationToken);
+        await TakeUpMentionsAsync(added, words.Mentions, cancellationToken);
         return added;
     }
 
-    public EditedComment Read(EditCommentForm form, CancellationToken cancellationToken)
-    {
-        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown, cancellationToken);
-        return new EditedComment(body, body.Value.Mentions(cancellationToken));
-    }
+    public CommentWords Read(EditCommentForm form, CancellationToken cancellationToken) => CommentWords.Read(form.Body, markdown, cancellationToken);
 
-    public async Task EditAsync(Comment comment, EditedComment edited, CancellationToken cancellationToken)
+    public async Task EditAsync(Comment comment, CommentWords edited, CancellationToken cancellationToken)
     {
+        edited.RequireSeen(!edited.IsSeen && await db.Attachments.AnyAsync(attachment => attachment.CommentId == comment.Id, cancellationToken));
         List<MentionLink> before = comment.Mentions.Select(mention => new MentionLink(mention.Kind, mention.TargetId)).ToList();
         List<MentionLink> added = edited.Mentions.Except(before).ToList();
         comment.Edit(edited.Body, clock.GetUtcNow());

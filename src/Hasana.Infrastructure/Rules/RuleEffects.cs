@@ -134,7 +134,7 @@ internal sealed class RuleEffects(
                 string mentions = string.Join(' ', mentionedIds.Select(personId => new MentionLink(MentionKind.Person, personId).ToMarkdown()));
                 written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = $"{mentions}\n\n{effect.Comment}" }, cancellationToken);
             }
-            else if (effect.Roles != RuleRoles.None && !text.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))
+            else if (effect.Roles != RuleRoles.None && !text.Words.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))
                 throw new RefusedException(Refusal.RuleNobodyToMention);
 
             await comments.AddAsync(written, cancellationToken);

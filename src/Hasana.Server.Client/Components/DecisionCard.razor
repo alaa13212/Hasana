@@ -85,14 +85,16 @@
                 <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
-        @if (Read.CanWithdraw)
-        {
-            <ActionButton Id="@($"withdraw-decision-{Decision.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["WithdrawDecision"]" OnClick="Withdraw"/>
-        }
         @if (Read.CanAttach)
         {
             <AttachmentAdder Id="@($"decision-attach-{Decision.Id}")" IsCompact="true" OnChanged="OnChanged"
                              Place="@(new AttachmentPlace { TaskId = TaskId, DecisionRequestId = Decision.Id, Round = Round.Number })"/>
+        }
+        @if (Read.CanWithdraw)
+        {
+            <ConfirmButton Id="@($"withdraw-decision-{Decision.Id}")" Class="btn-ghost btn-sm is-set-apart" Text="@Localizer["WithdrawDecision"]" Title="@Localizer["WithdrawDecisionTitle"]" DismissText="@Localizer["KeepQuestion"]" OnConfirm="Withdraw">
+                <Message>@WithdrawWords</Message>
+            </ConfirmButton>
         }
     </div>
 </div>
@@ -140,6 +142,11 @@
 
     /// <summary>Whether what the person did with the request shows but is not read back yet.</summary>
     private bool IsSettling => (Decision.CanRoute, Decision.CanAskAgain, Decision.CanWithdraw) != (Read.CanRoute, Read.CanAskAgain, Read.CanWithdraw);
+
+    /// <summary>Who is no longer asked once the question is withdrawn, and that it is final.</summary>
+    private RenderFragment WithdrawWords => Decision.IsWaiting && (Round.Decider?.Name ?? Round.Team?.Name) is { } asked
+        ? Localizer.WithUserText("WithdrawDecisionAsking", asked)
+        : @<text>@Localizer["WithdrawDecisionAskingNobody"]</text>;
 
     private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
 

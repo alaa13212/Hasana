@@ -1,10 +1,18 @@
 @using System.Globalization
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach (Badge badge in Badges().Where(badge => badge.Count > 0))
 {
+    string text = Localizer[badge.TextKey.PluralKey(badge.Count), badge.Count.ToString(CultureInfo.CurrentCulture)];
+    if (IsIconOnly)
+    {
+        <TimelineIconBadge Class="@($"{badge.IdSuffix} is-directed")" Icon="badge.Icon" Text="@text"/>
+        continue;
+    }
+
     <span id="@(Id is null ? null : $"{Id}-{badge.IdSuffix}")" class="badge badge-ghost badge-sm whitespace-nowrap" title="@Localizer[badge.TitleKey]">
-        @Localizer[badge.TextKey, badge.Count.ToString(CultureInfo.CurrentCulture)]
+        @text
     </span>
 }
 
@@ -21,12 +29,16 @@
     [Parameter]
     public string? Id { get; set; }
 
+    /// <summary>Whether each badge is an icon with its words as its tooltip.</summary>
+    [Parameter]
+    public bool IsIconOnly { get; set; }
+
     private Badge[] Badges() =>
     [
-        new(PushCount, "push-count", "PushCount", "PushedCount"),
-        new(ShiftPushCount, "shift-push-count", "ShiftPushCount", "ShiftPushedCount"),
+        new(PushCount, "push-count", "PushCount", "PushedCount", IconName.Push),
+        new(ShiftPushCount, "shift-push-count", "ShiftPushCount", "ShiftPushedCount", IconName.Shift),
     ];
 
-    /// <summary>One count shown as a badge: its element id after <see cref="Id" />, and the keys of its tooltip and its text.</summary>
-    private sealed record Badge(int Count, string IdSuffix, string TitleKey, string TextKey);
+    /// <summary>One count shown as a badge: its element id after <see cref="Id" />, the keys of its tooltip and its text, and its icon.</summary>
+    private sealed record Badge(int Count, string IdSuffix, string TitleKey, string TextKey, IconName Icon);
 }

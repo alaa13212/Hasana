@@ -170,7 +170,7 @@ internal interface INoticeProducer
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question, for a Rule of an Intake the leads and Dispatchers of its team, that
+    ///     Tells whoever asked the Requester of <paramref name="task" /> a question, for a Rule of an Intake the leads and Dispatchers of its team, that
     ///     <paramref name="answer" /> answers it, apart from its author.
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
@@ -269,8 +269,8 @@ internal interface INoticeProducer
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
 
-    /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
-    Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
+    /// <summary>Tells the Author of <paramref name="round" /> that a reviewer declined to review it.</summary>
+    Task ProduceReviewDeclinedAsync(TaskItem task, ReviewRound round, CancellationToken cancellationToken);
 
     /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, or the assignee when the Author is deactivated, once for the task, that it cannot go on without a person who was deactivated.</summary>
     Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);

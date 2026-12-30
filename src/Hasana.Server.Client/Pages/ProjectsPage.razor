@@ -84,6 +84,8 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
 
+    protected override IEnumerable<LiveItem> WatchingGathered => (Shown ?? []).Select(project => new LiveItem(LiveItemKind.Project, project.Id));
+
     public ProjectsPage()
     {
         _projects = new ShownWithChanges<IReadOnlyList<ProjectSummary>>(StateHasChanged);

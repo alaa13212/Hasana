@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Checks and reads what the actions of Rules name.</summary>
 internal interface IRuleActionParts
 {
-    /// <summary>Turns the comments of <paramref name="actions" /> into the Markdown they are stored as; refuses one that is too long with <see cref="Refusal.RuleCommentTooLong" /> and one left empty as incomplete.</summary>
+    /// <summary>Turns the comments of <paramref name="actions" /> into the Markdown they are stored as; refuses one that is too long with <see cref="Refusal.RuleCommentTooLong" /> and one left empty, or that shows nothing and mentions no roles, as incomplete.</summary>
     void StoreComments(IReadOnlyCollection<RuleActionForm> actions, CancellationToken cancellationToken);
 
     /// <summary>

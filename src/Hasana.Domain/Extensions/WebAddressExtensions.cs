@@ -14,9 +14,25 @@ public static class WebAddressExtensions
 
     private static readonly Regex WEB_ADDRESS = new(@"(?<![A-Za-z0-9])(?:https?://|www\.)[\p{L}\p{N}\[][^\s<>""«»“”،؛؟]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+    private static readonly Regex WITHOUT_SCHEME = new(@"^[^\s/?#@:\\]+\.[^\s/?#@:\\]+(?::\d+)?(?:[/?#]\S*)?$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     /// <summary>Whether <paramref name="text" />, trimmed, is a whole http or https address.</summary>
     public static bool IsWebAddress(this string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+
+    /// <summary>
+    ///     The web address a person means by <paramref name="text" />, trimmed: a whole http or https address as it is, and one that starts with a
+    ///     host with a dot over https; null when it is neither.
+    /// </summary>
+    public static string? AsWebAddress(this string? text)
+    {
+        string address = text?.Trim() ?? string.Empty;
+        if (address.IsWebAddress())
+            return address;
+
+        string completed = $"https://{address}";
+        return WITHOUT_SCHEME.IsMatch(address) && completed.IsWebAddress() ? completed : null;
+    }
 
     /// <summary>The whole https address <paramref name="text" /> is; null when it is none.</summary>
     public static Uri? AsHttpsAddress(this string? text) =>

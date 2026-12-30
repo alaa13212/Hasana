@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ConfirmDialog Id="@Id" Title="@(_removal is { } removal ? Localizer["RuleUseTitle", removal.Name.Isolated()] : string.Empty)" ConfirmId="@($"{Id}-confirm")" ConfirmText="@ConfirmText" OnConfirm="ConfirmAsync">
-    <Message>@Localizer["RuleUseIntro"]</Message>
+    <Message>@Localizer[_uses is { HasRules: false } ? "FormUseIntro" : "RuleUseIntro"]</Message>
     <Details>
         @if (_uses is { } uses)
         {
@@ -16,11 +16,11 @@
 </ConfirmDialog>
 
 @code {
-    /// <summary>The things whose Rules are being looked for.</summary>
+    /// <summary>The things whose users are being looked for.</summary>
     private readonly HashSet<string> _asked = [];
 
     private RuleUseRemoval? _removal;
-    private RulesInUse? _uses;
+    private RulesAndFormsInUse? _uses;
 
     /// <summary>The element id of the dialog.</summary>
     [Parameter, EditorRequired]
@@ -30,7 +30,7 @@
     [Parameter, EditorRequired]
     public string ConfirmText { get; set; } = string.Empty;
 
-    /// <summary>Removes the thing when no Rule uses it or none could be looked for, and otherwise names the Rules and asks the person first. Another request for the same thing while its Rules are looked for is ignored.</summary>
+    /// <summary>Removes the thing when no Rule or Form uses it or none could be looked for, and otherwise names them and asks the person first. Another request for the same thing while they are looked for is ignored.</summary>
     public async Task RequestAsync(RuleUseRemoval removal)
     {
         string asked = $"{removal.Query.Thing}:{string.Join(',', removal.Query.Ids)}";
@@ -47,10 +47,10 @@
         }
     }
 
-    /// <summary>Whether no Rule is known to use the thing; asks the person about those that do.</summary>
+    /// <summary>Whether no Rule or Form is known to use the thing; asks the person about those that do.</summary>
     private async Task<bool> CanRemoveAsync(RuleUseRemoval removal, string asked)
     {
-        RulesInUse? uses;
+        RulesAndFormsInUse? uses;
         try
         {
             uses = await Lookup.FindAsync(removal.Query, CancellationToken.None);

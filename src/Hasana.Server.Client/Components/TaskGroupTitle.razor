@@ -1,0 +1,22 @@
+<h3 id="@Id" class="task-group-title">
+    <span class="min-w-0 wrap-anywhere">
+        @if (Group.IsTyped)
+        {
+            <UserText Text="@Group.Text"/>
+        }
+        else
+        {
+            @Group.Text
+        }
+    </span>
+    <span class="section-count">@Group.Tasks.Count</span>
+</h3>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The group the heading names and counts.</summary>
+    [Parameter, EditorRequired]
+    public TaskGroup Group { get; set; } = null!;
+}

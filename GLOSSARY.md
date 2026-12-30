@@ -109,7 +109,7 @@ _Avoid_: Forward (that moves an Intake item nobody is assigned), Return (that ke
 What a team's lead or Dispatcher does with an Intake item: assign a member, Ask requester, Decline, Merge as duplicate or Forward. Other members at most Claim it or send it to another team.
 
 **Ask requester**:
-Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The task waits on the Requester until they comment on it, it is assigned to them or it closes.
+Asking an Intake item's Requester a question, kept as a comment on the task, which stays in the Intake. The task waits on the Requester until they comment on it, it is assigned to a person or it closes.
 
 **Decline**:
 Turning an Intake item down with a reason; the task becomes Rejected and its Requester is told.
@@ -479,10 +479,10 @@ The fixed first group of My Tasks, where a task arrives when it is newly assigne
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
-What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, and open tasks assigned to them that do not wait on others. A quick filter, not a group. A task that stops waiting on others is marked **Back to you**.
+What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, and open tasks assigned to them that do not wait on others. A quick filter, not a group. A task that stops waiting on others is marked **Back to you**. An open task itself says it to whoever its next step waits for, such as a triager, its Requester or a review's Author.
 
 **Waiting on others** (tasks):
-The tasks assigned to the member that wait on a reviewer, a decider, the Requester's answer or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
+The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Home page**:
 The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, on a row of its own when its neighbour has something to show, and a member without work first sees what they can begin with.

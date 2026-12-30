@@ -21,7 +21,7 @@ public interface IWeeklyCapacityService
     Task<IReadOnlyList<MemberWeeklyCapacities>> GetForTeamAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets or, with no value, removes the Organisation default of a measure; refuses with
+    ///     Sets or, with no value, removes the Organisation default of a measure and lists the change in the change list; refuses with
     ///     <see cref="Refusal.NotWorkspaceAdmin" />, <see cref="Refusal.UnknownWeeklyCapacityMeasure" /> and <see cref="Refusal.InvalidWeeklyCapacity" />.
     /// </summary>
     [Authorize]

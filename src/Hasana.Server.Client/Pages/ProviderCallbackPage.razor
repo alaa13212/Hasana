@@ -2,6 +2,7 @@
 @layout EntryLayout
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Agents
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -13,6 +14,10 @@
     <RefusalAlert Refusal="refusal"/>
     <a id="back-to-sign-in" class="btn btn-primary" href="@SignInPage.ROUTE">@Localizer["BackToSignIn"]</a>
 }
+else if (_answeredTo is { } program)
+{
+    <AgentAnswered Address="@program"/>
+}
 else
 {
     <p>@Localizer["FinishingSignIn"]</p>
@@ -23,6 +28,9 @@ else
     public const string ROUTE = "/" + ProviderSignInStart.CALLBACK_PATH;
 
     private Refusal? _refusal;
+
+    /// <summary>The address of the program the sign-in allowed as an agent, which leaves this page open; null for none.</summary>
+    private string? _answeredTo;
 
     /// <summary>The authorization code the provider sent back.</summary>
     [SupplyParameterFromQuery(Name = "code")]
@@ -41,10 +49,16 @@ else
         try
         {
             FinishedProviderSignIn finished = await SignInService.FinishProviderSignInAsync(new ProviderSignInFinish { Code = Code, State = State, Error = Error }, CancellationToken.None);
-            if (finished.AgentReturnAddress is { } agent)
-                Navigation.NavigateTo(agent, forceLoad: true);
-            else
+            if (finished.AgentReturnAddress is not { } agent)
+            {
                 Navigation.NavigateTo(Home.ROUTE, replace: true);
+                return;
+            }
+
+            if (RedirectAddress.OpensByOwnScheme(agent))
+                _answeredTo = agent;
+
+            Navigation.NavigateTo(agent, forceLoad: true);
         }
         catch (RefusedException refused)
         {

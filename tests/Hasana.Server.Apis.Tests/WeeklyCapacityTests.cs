@@ -5,6 +5,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -166,13 +167,43 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task Overrides_and_defaults_are_listed_nowhere_and_tell_nobody()
+    public async Task Setting_and_clearing_a_default_is_listed_with_its_measure_and_both_values_and_the_same_value_again_is_not()
+    {
+        await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
+
+        await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 6m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), null);
+        await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 9m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 9.0m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("story POINTS"), 12.5m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), null);
+
+        IReadOnlyList<SettingChange> changes = await ReadChangesAsync();
+        Assert.All(changes, change => Assert.Equal(OrganisationSetting.WeeklyCapacity, change.Setting));
+        Assert.Equal([" 6 > 9", "Story points > Story points 12.5", "Story points 12.5 > Story points"], changes.Reverse().Select(change => $"{string.Join(' ', change.From)} > {string.Join(' ', change.To)}".Replace(">  9", "> 9")));
+    }
+
+    [Fact]
+    public async Task Admins_who_set_one_default_at_once_each_find_the_other_ones_value_in_the_change_list()
+    {
+        await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
+
+        await Task.WhenAll(Enumerable.Range(1, 6).Select(value => SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), value)));
+
+        List<SettingChange> changes = (await ReadChangesAsync()).ToList();
+        Assert.Equal(6, changes.Count);
+        Assert.Equal(changes.Select(change => change.To.Skip(1).SingleOrDefault()).Order(), Enumerable.Range(1, 6).Select(value => $"{value}"));
+        Assert.Equal(6, changes.Select(change => change.From.Skip(1).SingleOrDefault()).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Overrides_are_listed_nowhere_and_neither_they_nor_defaults_tell_anybody()
     {
         await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, 3m)), Ct);
+        Assert.Empty(await ReadChangesAsync());
         await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 8m);
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.Empty(await _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser).GetChangesAsync(Ct));
         Assert.Empty(await db.InboxItems.Where(item => item.RecipientId == _mona.Id).ToListAsync(Ct));
     }
 
@@ -226,6 +257,8 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.Equal(WeeklyCapacityMeasure.MAX_VALUE, (await ReadAsync(_mona)).Lines[1].Override);
     }
+
+    private Task<IReadOnlyList<SettingChange>> ReadChangesAsync() => _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser).GetChangesAsync(Ct);
 
     private async Task<MemberWeeklyCapacities> ReadAsync(TestWorkspace.Member member) =>
         Assert.Single(await _admin.GetForWorkspaceAsync(Ct), capacities => capacities.PersonId == member.Id);

@@ -179,56 +179,30 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_answer_given_while_the_completion_could_be_undone_is_told_once_and_brings_the_task_back_to_its_assignee()
-    {
-        long request = await QuestionedTaskOfOmarAsync();
-        StatusChangeResult completed = await CompleteAsync(_cast.Omar, request);
-        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Wide" });
-
-        await _cast.Omar.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
-
-        Assert.True(Assert.Single((await MineAsync(_cast.Omar)).YourMove).IsBack);
-        Assert.Equal((1, 1), (await _cast.Workspace.ToldAsync(_cast.Omar, NoticeKind.QuestionAnswered), await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered)));
-    }
-
-    [Fact]
     public async Task A_question_the_Requester_answered_and_took_back_is_open_again_after_the_Undo()
     {
-        long request = await QuestionedTaskOfOmarAsync();
-        StatusChangeResult completed = await CompleteAsync(_cast.Omar, request);
+        long request = await QuestionedRequestAsync();
+        StatusChangeResult declined = await Intake(_cast.Lina).DeclineAsync(new DeclineForm { TaskId = request, Reason = "No answer", IsNoticeHeld = true }, Ct);
         _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).DeleteCommentAsync(await CommentAsync(_cast.Mona, new NewCommentForm { TaskId = request, Body = "Wide" }), Ct);
 
-        await _cast.Omar.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+        await _cast.Lina.Undo.UndoAsync(declined.UndoToken!.Value, Ct);
 
-        Assert.Equal([request], (await MineAsync(_cast.Omar)).WaitingOnOthers.Select(row => row.Task.Id));
+        Assert.Equal(new QuestionAsker(_cast.Lina.Id, null), await AskerAsync(request));
         Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_question_ended_by_assigning_the_completed_task_to_its_Requester_stays_ended_after_the_Undo(bool isPassedOn)
+    [Fact]
+    public async Task A_question_ended_by_assigning_the_completed_Milestone_to_a_person_stays_ended_after_the_Undo()
     {
-        long request = await QuestionedTaskOfOmarAsync();
-        TestWorkspace.Member assignee = isPassedOn ? _cast.Omar : _cast.Mona;
-        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
-        {
-            db.TeamMemberships.Add(new TeamMembership { PersonId = _cast.Mona.Id, TeamId = _cast.EngineeringId, Role = TeamRole.Member });
-            await db.SaveChangesAsync(Ct);
-        }
-
-        StatusChangeResult completed = await CompleteAsync(_cast.Mona, request);
-        await _cast.Lina.AssignAsync(request, _cast.Mona.Id);
-        if (isPassedOn)
-            await _cast.Lina.AssignAsync(request, _cast.Omar.Id);
+        long request = await QuestionedRequestAsync();
+        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = request, IsMilestone = true }, Ct);
+        StatusChangeResult completed = await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = request, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+        await _cast.Mona.AssignAsync(request, _sara.Id);
 
         await _cast.Mona.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
 
-        MyTasks mine = await MineAsync(assignee);
-        Assert.Contains(request, mine.YourMove.Select(row => row.Task.Id));
-        Assert.Empty(mine.WaitingOnOthers);
+        Assert.True((await AskerAsync(request)).IsNobody);
         Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Lina, NoticeKind.QuestionAnswered));
     }
 
@@ -526,11 +500,11 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Undoing_a_start_leaves_a_question_asked_meanwhile_unanswered()
     {
-        long task = await QuestionedTaskOfOmarAsync();
-        StatusChangeResult started = await _cast.Omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress, IsNoticeHeld = true }, Ct);
+        long task = await QuestionedRequestAsync();
+        StatusChangeResult started = await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress, IsNoticeHeld = true }, Ct);
         QuestionAsker asker = await AskerAsync(task);
 
-        await _cast.Omar.Undo.UndoAsync(started.UndoToken!.Value, Ct);
+        await _cast.Mona.Undo.UndoAsync(started.UndoToken!.Value, Ct);
 
         Assert.Equal((WorkStatus.ToDo, null), await StateAsync(task));
         Assert.Equal(asker, await AskerAsync(task));
@@ -595,9 +569,6 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<StatusChangeResult> SetAsync(TestWorkspace.Member member, WorkStatus status) =>
         member.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = status, IsNoticeHeld = true }, Ct);
 
-    private static Task<StatusChangeResult> CompleteAsync(TestWorkspace.Member member, long taskId) =>
-        member.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
-
     /// <summary>Makes the sketch, completed, a Milestone past its date in a project Sara owns.</summary>
     private async Task MakeLateMilestoneOfSaraAsync()
     {
@@ -607,12 +578,11 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
         await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
     }
 
-    /// <summary>A task Mona asked Engineering for, given to Omar, with Lina's question to Mona unanswered.</summary>
-    private async Task<long> QuestionedTaskOfOmarAsync()
+    /// <summary>A task Mona asked Engineering for, waiting in its Intake with Lina's question to Mona unanswered.</summary>
+    private async Task<long> QuestionedRequestAsync()
     {
         long request = await RequestedOfEngineeringAsync();
         await Intake(_cast.Lina).AskRequesterAsync(new AskRequesterForm { TaskId = request, Question = "Which aspect ratio?" }, Ct);
-        await _cast.Lina.AcceptAsync(request, _cast.Omar.Id);
         return request;
     }
 

@@ -1,13 +1,17 @@
 using Bunit;
 using Hasana.Application.HomePages;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -306,6 +310,35 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal([open, late, none], page.FindAll("#members .work-figures > span").Select(figure => figure.TextContent));
     }
 
+    [Theory]
+    [InlineData(true, LiveItemKind.Workload)]
+    [InlineData(false, LiveItemKind.TeamCalendar)]
+    public void A_team_pages_counts_follow_the_work_of_its_people_and_projects(bool canSeeWorkload, LiveItemKind work)
+    {
+        UseLanguage("en");
+        StubChangeFeed feed = new();
+        FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
+        Services.AddSingleton<IChangeFeed>(feed);
+        Services.AddSingleton<TimeProvider>(clock);
+        TeamRights rights = new(TeamRole.Member, canSeeWorkload ? TeamRight.SeeWorkload : TeamRight.None);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => rights));
+        ProjectSummary own = new(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.CHARACTERS, "Characters");
+        ProjectSummary other = new(2, "Summer", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art");
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [own, other]);
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        LiveItem[] watched = [new(LiveItemKind.Project, own.Id), new(work, DefaultServerAnswers.CHARACTERS)];
+        Assert.Equal(watched, feed.Watching.Where(item => item.Kind is LiveItemKind.Project or LiveItemKind.Workload or LiveItemKind.TeamCalendar).OrderBy(item => item.Kind));
+        Server.Answer<IPersonPageService, IReadOnlyList<MemberWork>>(service => service.GetTeamWorkAsync(0, default), [new MemberWork(DefaultServerAnswers.SAAD.Id, 6, 1)]);
+        Server.ClearCalls();
+
+        foreach (LiveItem item in watched)
+            _ = page.InvokeAsync(() => feed.RaiseAsync(item));
+
+        clock.Advance(TimeSpan.FromSeconds(6));
+        page.WaitForAssertion(() => Assert.Contains("6 open", page.Find("#members").TextContent));
+        Assert.Single(Server.CallsTo<IPersonPageService>(service => service.GetTeamWorkAsync(0, default)));
+    }
+
     [Fact]
     public void A_retired_team_shows_no_counts_and_no_way_to_make_a_project()
     {
@@ -440,6 +473,8 @@ public sealed class TeamPageTests : LocalisedContextBase
         page.Find("#team-policies-form").Submit();
 
         Assert.NotNull(page.Find("#policies-saved"));
+        page.Find("#policy-dispatchers-option-1").Click();
+        Assert.Empty(page.FindAll("#policies-saved"));
         TeamPoliciesForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default)))
             .Argument<TeamPoliciesForm>();
         Assert.True(sent.IsLeadOnly);

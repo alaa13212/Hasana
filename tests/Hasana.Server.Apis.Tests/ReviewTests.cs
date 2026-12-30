@@ -528,6 +528,31 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_round_sent_back_waits_on_nobody_though_a_reviewer_has_not_answered()
+    {
+        await RequestAsync(_cast.Sara, _cast.Omar);
+        Assert.Equal(2, Only(await DetailAsync()).WaitingOn.Count);
+
+        await _cast.Sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _cast.TaskId, DeliverableId = Only(await DetailAsync()).Id, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
+
+        Assert.Empty(Only(await DetailAsync()).WaitingOn);
+    }
+
+    [Fact]
+    public async Task Who_cancelled_is_told_until_approval_is_asked_for_again()
+    {
+        await RequestAsync(_cast.Sara, _cast.Omar);
+        Assert.Null((await DetailAsync()).Review!.CancelledBy);
+
+        await _cast.Sara.Reviews.CancelRequestAsync(_cast.TaskId, Ct);
+        Assert.Equal("Sara Nasser", (await DetailAsync()).Review!.CancelledBy?.Name);
+        Assert.Empty(Only(await DetailAsync()).WaitingOn);
+
+        await _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _cast.TaskId, DeliverableId = Only(await DetailAsync()).Id }, Ct);
+        Assert.Null((await DetailAsync()).Review!.CancelledBy);
+    }
+
+    [Fact]
     public async Task A_cancelled_request_hears_nobody_keeps_its_verdicts_and_can_be_asked_again()
     {
         await RequestAsync(_cast.Sara, _cast.Omar);
@@ -538,6 +563,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         TaskDetail detail = await DetailAsync();
         Assert.Equal((WorkStatus.InProgress, true, 1), (detail.Status, Only(detail).IsOver, Only(detail).Rounds[0].Verdicts.Count));
         Assert.Equal((true, true, false), (Only(detail).CanResubmit, detail.Review!.CanChange, detail.Review.CanCancel));
+        Assert.Equal(_cast.Mona.Id, detail.Review.CancelledBy?.Id);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _cast.Omar.Tasks.GetTaskAsync(_cast.TaskId, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver, () => _cast.Mona.Reviews.CancelRequestAsync(_cast.TaskId, Ct));
         await ChangeAsync((ApprovalRule.All, null), _cast.Huda);

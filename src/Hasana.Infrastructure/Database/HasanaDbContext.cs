@@ -437,6 +437,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<SeenGroup> SeenGroups => Set<SeenGroup>();
 
+    public DbSet<LastProviderGroups> LastProviderGroups => Set<LastProviderGroups>();
+
     public DbSet<AgentClient> AgentClients => Set<AgentClient>();
 
     public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();

@@ -55,11 +55,7 @@
     private string? ReasonKey => Task switch
     {
         { IsBeingAdded: true } => "CheckWhileAdding",
-        { Status: WorkStatus.Approved or WorkStatus.Rejected } => "CheckClosedByReview",
-        { IsReviewed: true } => "CheckLeftToReview",
-        { Status: WorkStatus.AwaitingDecision } => "CheckLeftToDecision",
-        _ when Task.Status.IsOnReviewPath() => "CheckLeftToReview",
-        _ => CanEdit ? null : "CheckNotAllowed",
+        _ => CompletionReasons.KeyOf(Task.Status, Task.IsReviewed) ?? (CanEdit ? null : "CheckNotAllowed"),
     };
 
     private string NameKey => Reason is not null ? "CheckStatus" : Shown.IsClosed() ? "CheckReopen" : "CheckMarkDone";

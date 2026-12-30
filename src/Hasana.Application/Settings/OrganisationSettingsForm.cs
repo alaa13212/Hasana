@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 
 namespace Hasana.Application.Settings;
@@ -8,6 +9,22 @@ namespace Hasana.Application.Settings;
 /// <summary>What a workspace admin sets on the Organisation settings page.</summary>
 public sealed class OrganisationSettingsForm
 {
+    /// <summary>The settings as the admin read them, which tell those they changed from the others.</summary>
+    [CompleteSettings]
+    public OrganisationSettingValues Before { get; set; } = new();
+
+    /// <summary>The organisation's IANA time zone, such as Asia/Riyadh.</summary>
+    [IanaTimeZone]
+    public string TimeZone { get; set; } = string.Empty;
+
+    /// <summary>The days of the organisation's one work week.</summary>
+    [WorkWeek]
+    public IReadOnlyList<DayOfWeek> WorkWeek { get; set; } = [];
+
+    /// <summary>The workspace default language; null when the code sent names no listed language.</summary>
+    [ListedLanguage]
+    public Language? DefaultLanguage { get; set; } = Language.WORKSPACE_DEFAULT;
+
     [PositiveNumber(Refusal.InvalidMemberCapacity)]
     public int MemberCapacity { get; set; } = Organisation.DEFAULT_MEMBER_CAPACITY;
 
@@ -51,28 +68,22 @@ public sealed class OrganisationSettingsForm
     public bool CanOpenFormsToAnyone { get; set; }
 
     /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
-    public static OrganisationSettingsForm From(OrganisationSettings settings) => new()
+    public static OrganisationSettingsForm From(OrganisationSettingValues settings)
     {
-        MemberCapacity = settings.MemberCapacity,
-        BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays,
-        DueDateReasonPresets = settings.DueDateReasonPresets,
-        AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes,
-        GoalYearStartMonth = settings.GoalYearStartMonth,
-        IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired,
-        IsPushOn = settings.IsPushOn,
-        IsSlackOn = settings.IsSlackOn,
-        CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork,
-        ReminderHour = settings.ReminderHour,
-        HasNamedFigures = settings.HasNamedFigures,
-        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone,
-    };
+        OrganisationSettingsForm form = new() { Before = settings };
+        form.Fill(settings);
+        return form;
+    }
 
-    /// <summary>The values the form holds.</summary>
-    public OrganisationSettingValues ToValues() => new()
+    /// <summary>What the admin makes of the settings they read.</summary>
+    public OrganisationSettingsEdit ToEdit() => new(Before, new OrganisationSettingValues
     {
+        TimeZone = TimeZone,
+        WorkWeek = WorkWeek.Distinct().Order().ToArray(),
+        DefaultLanguage = DefaultLanguage!,
         MemberCapacity = MemberCapacity,
         BacklogCompletionWindowDays = BacklogCompletionWindowDays,
-        DueDateReasonPresets = DueDateReasonPresets,
+        DueDateReasonPresets = DueDateReasonPresets.Select(preset => preset.Trim()).ToArray(),
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
         GoalYearStartMonth = GoalYearStartMonth,
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
@@ -82,5 +93,35 @@ public sealed class OrganisationSettingsForm
         ReminderHour = ReminderHour,
         HasNamedFigures = HasNamedFigures,
         CanOpenFormsToAnyone = CanOpenFormsToAnyone,
-    };
+    });
+
+    /// <summary>
+    ///     Shows <paramref name="latest" /> for every setting the admin has not changed. With <paramref name="shouldDropOvertaken" />, those that
+    ///     they changed and someone else changed meanwhile show it too.
+    /// </summary>
+    public void Take(OrganisationSettingValues latest, bool shouldDropOvertaken = false)
+    {
+        OrganisationSettingsEdit edit = ToEdit().On(latest, shouldDropOvertaken);
+        Before = edit.Before;
+        Fill(edit.After);
+    }
+
+    private void Fill(OrganisationSettingValues settings)
+    {
+        TimeZone = settings.TimeZone;
+        WorkWeek = settings.WorkWeek;
+        DefaultLanguage = settings.DefaultLanguage;
+        MemberCapacity = settings.MemberCapacity;
+        BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
+        DueDateReasonPresets = settings.DueDateReasonPresets;
+        AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
+        GoalYearStartMonth = settings.GoalYearStartMonth;
+        IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
+        IsPushOn = settings.IsPushOn;
+        IsSlackOn = settings.IsSlackOn;
+        CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork;
+        ReminderHour = settings.ReminderHour;
+        HasNamedFigures = settings.HasNamedFigures;
+        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;
+    }
 }

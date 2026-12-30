@@ -29,7 +29,9 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         SignInProvider provider = await connections.ConnectAsync(form, cancellationToken);
         EntityEntry<SignInProvider> entry = db.Entry(provider);
         SignInProvider? before = entry.State == EntityState.Added ? null : (SignInProvider)entry.OriginalValues.ToObject();
-        changes.Add(admin, OrganisationSettingChange.OfProvider(before, provider));
+        if (OrganisationSettingChange.OfProvider(before, provider) is { } change)
+            changes.Add(admin, change);
+
         await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -60,11 +62,44 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         return await SettingsForAsync(admin, provider, cancellationToken);
     }
 
+    public async Task<SignInProviderSettings> DisconnectAsync(CancellationToken cancellationToken)
+    {
+        Person admin = await WorkspaceAdminAsync(cancellationToken);
+        await db.ChangeTogetherAsync(async () =>
+        {
+            await db.HoldTeamSourceAsync(cancellationToken);
+            await db.HoldSignInProviderAsync(cancellationToken);
+            await db.HoldWorkspaceAdminsAsync(cancellationToken);
+            if (await connections.FindAsync(cancellationToken) is not { } provider)
+                return;
+            if ((await SettingsForAsync(admin, provider, cancellationToken)).DisconnectRefusals is [Refusal missing, ..])
+                throw new RefusedException(missing);
+
+            changes.Add(admin, OrganisationSettingChange.OfProvider(provider, null)!);
+            (await db.Organisations.SingleAsync(cancellationToken)).DisconnectedIssuer = provider.Issuer;
+            db.SignInProviders.Remove(provider);
+            await db.LastProviderGroups.ExecuteDeleteAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
+        });
+        startConfiguration.Forget();
+        return await SettingsForAsync(admin, null, cancellationToken);
+    }
+
     private async Task<SignInProviderSettings> SettingsForAsync(Person admin, SignInProvider? provider, CancellationToken cancellationToken) =>
         SignInProviderSettings.From(provider, new SignInSettingsReadout(
             admin,
             provider is not null && await HasRefreshTokensAsync(provider, cancellationToken),
-            await db.ReadTeamSourceAsync(cancellationToken)));
+            await db.ReadTeamSourceAsync(cancellationToken),
+            await CountAsync(cancellationToken)));
+
+    private async Task<SignInCounts> CountAsync(CancellationToken cancellationToken)
+    {
+        IQueryable<Person> active = db.People.Where(person => person.DeactivatedAt == null);
+        return new SignInCounts(
+            await active.CountAsync(person => person.PasswordHash != null && person.ProviderSubject == null, cancellationToken),
+            await active.CountAsync(person => person.PasswordHash == null && person.ProviderSubject != null, cancellationToken),
+            await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.PasswordHash != null, cancellationToken));
+    }
 
     /// <summary>
     ///     Whether the last sign-in of every active person who signed in through <paramref name="provider" /> brought a refresh token, or,

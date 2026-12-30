@@ -21,6 +21,8 @@ internal sealed class RemovedSections(HasanaDbContext db, IJobQueue jobs, TimePr
         List<Section> sections = await ordered.ReadAsync(cancellationToken);
         Section section = sections.Require(form.SectionId);
         List<TaskHome> held = await HomesIn(form.OwnerId).Where(home => home.SectionId == section.Id).OrderBy(home => home.Position).ThenBy(home => home.TaskId).ToListAsync(cancellationToken);
+        List<Form> forms = await db.Forms.IgnoreQueryFilters().Where(item => item.SectionId == section.Id).ToListAsync(cancellationToken);
+        List<FormOption> options = await db.FormOptions.IgnoreQueryFilters().Where(option => option.SectionId == section.Id).ToListAsync(cancellationToken);
         RemovedSection removed = new()
         {
             Id = section.Id,
@@ -30,12 +32,18 @@ internal sealed class RemovedSections(HasanaDbContext db, IJobQueue jobs, TimePr
             RemovedAt = clock.GetUtcNow(),
             TaskIds = held.Select(home => home.TaskId).ToArray(),
             FoldedByIds = await db.SectionFolds.Where(fold => fold.SectionId == section.Id).Select(fold => fold.PersonId).ToArrayAsync(cancellationToken),
-            FormIds = await db.Forms.IgnoreQueryFilters().Where(item => item.SectionId == section.Id).Select(item => item.Id).ToArrayAsync(cancellationToken),
-            FormOptionIds = await db.FormOptions.IgnoreQueryFilters().Where(option => option.SectionId == section.Id).Select(option => option.Id).ToArrayAsync(cancellationToken),
+            FormIds = forms.Select(item => item.Id).ToArray(),
+            FormOptionIds = options.Select(option => option.Id).ToArray(),
         };
         await ordered.RemoveAsync(sections, section, cancellationToken);
         foreach (TaskHome home in held)
             home.RemovedSectionId = removed.Id;
+
+        foreach (Form naming in forms)
+            naming.HasLostSection = true;
+
+        foreach (FormOption option in options)
+            option.HasLostSection = true;
 
         db.RemovedSections.Add(removed);
         db.Sections.Remove(section);
@@ -86,13 +94,13 @@ internal sealed class RemovedSections(HasanaDbContext db, IJobQueue jobs, TimePr
         PositionedList.Number(removed.TaskIds.Where(returning.ContainsKey).Select(taskId => returning[taskId]));
     }
 
-    /// <summary>Has the Forms and options that named the section, and name none since, name it again.</summary>
+    /// <summary>Has the Forms and options that named the section, and still tell that it is gone, name it again.</summary>
     private async Task PutFormsBackAsync(RemovedSection removed, CancellationToken cancellationToken)
     {
-        foreach (Form naming in await db.Forms.IgnoreQueryFilters().Where(item => removed.FormIds.Contains(item.Id) && item.ProjectId == removed.ProjectId && item.SectionId == null).ToListAsync(cancellationToken))
-            naming.SectionId = removed.Id;
+        foreach (Form naming in await db.Forms.IgnoreQueryFilters().Where(item => removed.FormIds.Contains(item.Id) && item.ProjectId == removed.ProjectId && item.HasLostSection).ToListAsync(cancellationToken))
+            (naming.SectionId, naming.HasLostSection) = (removed.Id, false);
 
-        foreach (FormOption option in await db.FormOptions.IgnoreQueryFilters().Where(option => removed.FormOptionIds.Contains(option.Id) && option.SectionId == null && option.Question.IsSectionPicker).ToListAsync(cancellationToken))
-            option.SectionId = removed.Id;
+        foreach (FormOption option in await db.FormOptions.IgnoreQueryFilters().Where(option => removed.FormOptionIds.Contains(option.Id) && option.HasLostSection).ToListAsync(cancellationToken))
+            (option.SectionId, option.HasLostSection) = (removed.Id, false);
     }
 }

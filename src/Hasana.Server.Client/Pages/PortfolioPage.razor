@@ -12,9 +12,11 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Palette
 @using Hasana.Server.Client.ProjectEdits
+@using Hasana.Server.Client.Undo
 @inject IPortfolioFieldService FieldService
 @inject IAccessRequestService AccessRequests
 @inject IProjectEditor Editor
+@inject IUndoOffers UndoOffers
 @inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
@@ -88,7 +90,7 @@
         <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="detail"/>
         @if (IsTimeline)
         {
-            <PortfolioTimeline @key="@($"timeline-{PortfolioId}")" Detail="detail" Shape="ShapeOf(detail)" OnEdit="EditAsync">
+            <PortfolioTimeline @key="@($"timeline-{PortfolioId}")" Detail="detail" Shape="ShapeOf(detail)" OnEdit="EditAsync" OnDrop="ChangeDatesAsync">
                 <Lead>@AddButton(detail)</Lead>
                 <Tools>@CompletedToggle</Tools>
             </PortfolioTimeline>
@@ -271,6 +273,13 @@
         ActAsync(() => Changes.MakeAsync(detail => detail.With(form), () => PortfolioService.SetColumnShownAsync(form, CancellationToken.None)));
 
     private Task EditAsync(ProjectEditBase edit) => ActAsync(() => Changes.MakeAsync(detail => detail.With(edit), () => Editor.SendAsync(edit)));
+
+    /// <summary>Gives a project the dates of <paramref name="change" />, with an offer to put the earlier ones back.</summary>
+    private Task ChangeDatesAsync(ProjectDatesChange change) => ActAsync(() => Changes.MakeAsync(detail => detail.With(change.Edit), () =>
+    {
+        UndoOffers.Offer(UndoOffer.OfDates(change, () => Editor.SendAsync(change.Back)) with { OnUndo = ReadAfterAsync });
+        return Editor.SendAsync(change.Edit);
+    }));
 
     private Task MoveAsync(ItemPlace place)
     {

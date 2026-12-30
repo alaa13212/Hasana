@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Application.MyWork;
 
@@ -25,6 +26,6 @@ public sealed record MyTasks(IReadOnlyList<MyTaskGroup> Groups)
     public MyTasks BySpan(WorkingCalendar calendar) =>
         Groups is [{ SectionId: null } assigned] && assigned.YourMove.Any(row => row.Task.DueDate is not null) ? new MyTasks(assigned.BySpan(calendar)) : this;
 
-    /// <summary>My Tasks with the tasks of each group in order of Due date.</summary>
-    public MyTasks ByDueDate() => new(Groups.Select(group => group.ByDueDate()).ToList());
+    /// <summary>My Tasks with the tasks of each group by <paramref name="sort" />.</summary>
+    public MyTasks By(TaskSort sort) => new(Groups.Select(group => group.By(sort)).ToList());
 }

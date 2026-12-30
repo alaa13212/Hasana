@@ -9,6 +9,9 @@ public sealed record ApproveAgentForm
 {
     public AuthorizationQuery Request { get; set; } = new();
 
+    /// <summary>The id of the person the consent page named.</summary>
+    public long PersonId { get; set; }
+
     [DefinedValue(Refusal.UnknownAgentAccess)]
     public AgentAccess Access { get; set; } = AgentAccess.ReadOnly;
 

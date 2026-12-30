@@ -121,7 +121,7 @@ internal static class DefaultServerAnswers
 
     public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example", false);
     public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", new QrCode(2, "M0 0h1v1h-1zM1 1h1v1h-1z"));
-    public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
+    public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", 1, "هدى الحربي");
 
     public static readonly AgentConnectionView CONNECTION = new(
         4, 9, "Desk helper", "https://desk.example/callback", CONNECTED, CONNECTED.AddHours(1),
@@ -385,6 +385,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default), new SignInProviderSettings(null, true, false));
+        server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.DisconnectAsync(default), new SignInProviderSettings(null, true, false));
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
         server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
@@ -447,7 +448,7 @@ internal static class DefaultServerAnswers
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
         server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
 
-        server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
+        server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
         server.Answer<ITurnstileService, TurnstileSettings>(service => service.GetSettingsAsync(default), new TurnstileSettings(null, TurnstileKeyState.Unchecked));
         server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), 0);
@@ -480,10 +481,10 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureTeamsAndProjects(FakeRemoteServer server)
     {
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.SwitchAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.MapGroupAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true, true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.SwitchAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true, true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.MapGroupAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true, true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true, true));
 
         server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), TEAM_LIST);
         server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([], 0, [], [], 0));
@@ -612,7 +613,7 @@ internal static class DefaultServerAnswers
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
-        server.Answer<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), new RulesInUse([], 0, 0));
+        server.Answer<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), new RulesAndFormsInUse([], 0, 0));
         server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, [], RuleChoices.NONE));
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
@@ -739,7 +740,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<ITaskVisitService, TaskVisitView>(service => service.VisitAsync(default!, default), new TaskVisitView(null));
         server.AnswerActivity(ACTIVITY);
-        server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
+        server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), new ActivityPage<AgentActionView>([], HasMore: false));
 
         server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);

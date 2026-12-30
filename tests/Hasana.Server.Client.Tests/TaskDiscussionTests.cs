@@ -10,8 +10,10 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -212,7 +214,22 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
-        Assert.Equal($"> {quoted}", navigation.QuoteOf(DefaultServerAnswers.COMMENTS[0] with { Author = ActorSummary.FORMER_ASANA_USER, BodyHtml = html }));
+        Assert.Equal($"> {quoted}", navigation.QuoteOf(DefaultServerAnswers.COMMENTS[0] with { Author = ActorSummary.FORMER_ASANA_USER, BodyHtml = html }, Services.GetRequiredService<IStringLocalizer<Strings>>()));
+    }
+
+    [Theory]
+    [InlineData("en", "See Private task and Private project")]
+    [InlineData("ar", "See مهمة خاصة and مشروع خاص")]
+    public void A_quote_holds_the_words_that_stand_for_private_items(string code, string quoted)
+    {
+        UseLanguage(code);
+        const string html = "<p>See <span class=\"mention mention-private\" data-kind=\"task\"></span> and <span class=\"mention mention-private\" data-kind=\"project\"></span></p>";
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), [DefaultServerAnswers.COMMENTS[0] with { BodyHtml = html }]);
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        pane.Find("#quote-comment-1").Click();
+
+        pane.WaitForAssertion(() => Assert.StartsWith($"> {quoted}\n\n[@", pane.Find("#comment-body").GetAttribute("value"), StringComparison.Ordinal));
     }
 
     [Theory]
@@ -241,6 +258,21 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         feed.WaitForAssertion(() => Assert.Empty(feed.FindAll(".comment-editor")));
         EditCommentForm sent = Assert.Single(Server.Sent<ICommentService, EditCommentForm>(service => service.EditCommentAsync(default!, default)));
         Assert.Equal((2L, "Better"), (sent.CommentId, sent.Body));
+    }
+
+    [Fact]
+    public void An_edit_to_nothing_is_refused_before_it_is_sent()
+    {
+        UseLanguage("en");
+        AnswerOwnComment();
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+        feed.Find("#edit-comment-2").Click();
+
+        feed.Find("#comment-edit-2").Input(string.Empty);
+        feed.Find("#comment-edit-2-form").Submit();
+
+        feed.WaitForAssertion(() => Assert.Contains("Write a comment.", feed.Find("#comment-edit-2-form").TextContent, StringComparison.Ordinal));
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.EditCommentAsync(default!, default)));
     }
 
     [Fact]

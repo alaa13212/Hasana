@@ -119,7 +119,7 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         long buildId = (await SetupOfAsync(made)).BuildId;
         long ruleId = Assert.Single(await RulesOfAsync(made)).Id;
 
-        RulesInUse users = await Cast.Workspace.Server.Api<IRuleUseService>(Cast.Mona.Browser).FindRulesUsingAsync(RuleUseQuery.Of(RuleThing.Section, buildId).In(made), Ct);
+        RulesAndFormsInUse users = await Cast.Workspace.Server.Api<IRuleUseService>(Cast.Mona.Browser).FindRulesAndFormsUsingAsync(RuleUseQuery.Of(RuleThing.Section, buildId).In(made), Ct);
         await Cast.Mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = made, SectionId = buildId }, Ct);
         await Rules.RunAsync();
 

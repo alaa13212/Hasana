@@ -18,6 +18,7 @@ internal sealed class WatchRights(HasanaDbContext db, IVisibility visibility, IT
     {
         long[] taskIds = items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).Distinct().ToArray();
         long[] projectIds = items.Where(item => item.IsOfProject()).Select(item => item.Id).Distinct().ToArray();
+        long[] portfolioIds = items.Where(item => item.Kind == LiveItemKind.Portfolio).Select(item => item.Id).Distinct().ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         HashSet<long> readableTasks = taskIds.Length == 0
             ? []
@@ -25,6 +26,14 @@ internal sealed class WatchRights(HasanaDbContext db, IVisibility visibility, IT
         HashSet<long> readableProjects = projectIds.Length == 0
             ? []
             : await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToHashSetAsync(cancellationToken);
-        return items.Where(item => item.IsOfProject() ? readableProjects.Contains(item.Id) : item.Kind == LiveItemKind.Task && readableTasks.Contains(item.Id)).ToHashSet();
+        HashSet<long> readablePortfolios = portfolioIds.Length == 0
+            ? []
+            : await db.Portfolios.Where(scope.Portfolios).Where(portfolio => portfolioIds.Contains(portfolio.Id)).Select(portfolio => portfolio.Id).ToHashSetAsync(cancellationToken);
+        return items.Where(item => item.Kind switch
+        {
+            LiveItemKind.Task => readableTasks.Contains(item.Id),
+            LiveItemKind.Portfolio => readablePortfolios.Contains(item.Id),
+            _ => item.IsOfProject() && readableProjects.Contains(item.Id),
+        }).ToHashSet();
     }
 }

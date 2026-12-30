@@ -45,6 +45,9 @@ public sealed class FormContentForm : ICompositeForm
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
+    /// <summary>Whether the section the tasks went in was removed and none was chosen since.</summary>
+    public bool HasLostSection { get; set; }
+
     /// <summary>How much of the Form people see at once.</summary>
     [DefinedValue(Refusal.InvalidFormQuestions)]
     public FormPace Pace { get; set; }
@@ -60,6 +63,10 @@ public sealed class FormContentForm : ICompositeForm
     /// <summary>The question whose answer picks the section; null for none.</summary>
     [JsonIgnore]
     public FormQuestionForm? SectionPicker => Questions.Find(question => question.IsSectionPicker);
+
+    /// <summary>Whether the Form or an answer that picks the section lost the one it named.</summary>
+    [JsonIgnore]
+    public bool HasAnyLostSection => HasLostSection || Questions.Exists(question => question.IsSectionLost);
 
     /// <summary>Whether each part of the name is there once, and each answer among them is one a name can hold.</summary>
     [JsonIgnore]
@@ -93,6 +100,7 @@ public sealed class FormContentForm : ICompositeForm
             NameParts = form.NameParts.Select(part => new FormNamePartForm(part.Kind, questions.Find(question => question.Id == part.QuestionId)?.Key)).ToList(),
             Target = form.Target,
             SectionId = form.SectionId,
+            HasLostSection = form.HasLostSection,
             Pace = form.Pace,
             NameAsk = form.NameAsk,
             EmailAsk = form.EmailAsk,
@@ -128,6 +136,9 @@ public sealed class FormContentForm : ICompositeForm
         naming.IsRequired = true;
     }
 
+    /// <summary>Puts the tasks in the section with <paramref name="sectionId" /> when no answer picks one, or in none for null.</summary>
+    public void PlaceIn(long? sectionId) => (SectionId, HasLostSection) = (sectionId, false);
+
     /// <summary>Has the answer to <paramref name="question" /> alone pick the section, or no answer for null.</summary>
     public void PickSectionBy(FormQuestionForm? question)
     {
@@ -135,27 +146,38 @@ public sealed class FormContentForm : ICompositeForm
             other.IsSectionPicker = other == question;
     }
 
-    /// <summary>Takes where <paramref name="saved" /> sends its tasks now, unless it was changed here since <paramref name="before" /> was read.</summary>
+    /// <summary>
+    ///     Takes where <paramref name="saved" /> sends its tasks now, and the sections of its options that were marked as lost, unless they were changed here since
+    ///     <paramref name="before" /> was read.
+    /// </summary>
     public void FollowDestination(FormBuilderView before, FormBuilderView saved)
     {
         if (Target == before.Target)
             Target = saved.Target;
-        if (SectionId == before.SectionId)
-            SectionId = saved.SectionId;
+        if ((SectionId, HasLostSection) == (before.SectionId, before.HasLostSection))
+            (SectionId, HasLostSection) = (saved.SectionId, saved.HasLostSection);
+
+        HashSet<long> lostIds = before.Questions.SelectMany(question => question.Options).Where(option => option.HasLostSection).Select(option => option.Id).ToHashSet();
+        Dictionary<long, FormOptionView> following = saved.Questions.SelectMany(question => question.Options).Where(option => lostIds.Contains(option.Id)).ToDictionary(option => option.Id);
+        foreach (FormQuestionForm question in Questions.Where(question => question.Options.Any(option => option.HasLostSection)))
+            question.Options = question.Options.Select(option => option is { HasLostSection: true, Id: { } id } && following.TryGetValue(id, out FormOptionView? now) ? option.PlacedAs(now) : option).ToList();
     }
 
-    /// <summary>Lets go of every section named that is not among <paramref name="sections" />, and of the question that picks one when none is left.</summary>
+    /// <summary>
+    ///     Lets go of every section named that is not among <paramref name="sections" />, marking what named it, and, when none is left, of the question that picks one unless an answer to it is
+    ///     marked.
+    /// </summary>
     public void DropLostSections(IReadOnlyList<FilterChoice> sections)
     {
-        if (sections.Count == 0)
-            PickSectionBy(null);
-
         HashSet<long> ids = sections.Select(section => section.Id).ToHashSet();
         if (SectionId is { } own && !ids.Contains(own))
-            SectionId = null;
+            (SectionId, HasLostSection) = (null, true);
 
         foreach (FormQuestionForm question in Questions.Where(question => question.Options.Any(option => option.SectionId is { } id && !ids.Contains(id))))
-            question.Options = question.Options.Select(option => option.SectionId is { } id && !ids.Contains(id) ? option with { SectionId = null } : option).ToList();
+            question.Options = question.Options.Select(option => option.SectionId is { } id && !ids.Contains(id) ? option.WithoutSection() : option).ToList();
+
+        if (sections.Count == 0 && SectionPicker is not { IsSectionLost: true })
+            PickSectionBy(null);
     }
 
     /// <summary>The parts the name does not have yet: an answer each that a name can hold, the sender and the Form's name.</summary>

@@ -7,6 +7,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
+using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
@@ -55,16 +56,16 @@ internal sealed class StatusUpdateCommentService(
         long projectId = await db.StatusUpdates.Where(update => update.Id == form.StatusUpdateId).Select(update => (long?)update.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
         await (await ReadableAsync(cancellationToken)).FindStatusUpdateAsync(form.StatusUpdateId, cancellationToken);
-        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdownText, cancellationToken);
-        IReadOnlyList<MentionLink> mentioned = body.Value.Mentions(cancellationToken);
+        CommentWords words = CommentWords.Read(form.Body, markdownText, cancellationToken);
+        words.RequireSeen();
         StatusUpdateComment added = null!;
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
             StatusUpdate update = await (await ReadableAsync(cancellationToken)).FindStatusUpdateAsync(form.StatusUpdateId, cancellationToken);
             added = new StatusUpdateComment { StatusUpdate = update, AuthorId = actor.RequirePersonId(), IsByAgent = actor.IsAgent, CreatedAt = clock.GetUtcNow() };
-            added.Write(body);
+            added.Write(words.Body);
             db.StatusUpdateComments.Add(added);
-            await notices.ProduceStatusUpdateCommentAsync(added, mentioned, cancellationToken);
+            await notices.ProduceStatusUpdateCommentAsync(added, words.Mentions, cancellationToken);
             await drafts.ClearAsync(DraftPlace.OfStatusUpdateComment(form.StatusUpdateId), cancellationToken);
         }, cancellationToken);
         return added.Id;
@@ -73,14 +74,15 @@ internal sealed class StatusUpdateCommentService(
     public Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdownText, cancellationToken);
+        CommentWords words = CommentWords.Read(form.Body, markdownText, cancellationToken);
+        words.RequireSeen();
         return ChangeOwnAsync(form.CommentId, async comment =>
         {
             if (comment.IsDeleted)
                 throw new RefusedException(Refusal.UnknownComment);
 
-            IReadOnlyList<MentionLink> added = body.Value.Mentions(cancellationToken).Except(comment.Body.Mentions(cancellationToken)).ToList();
-            comment.Edit(body, clock.GetUtcNow());
+            IReadOnlyList<MentionLink> added = words.Mentions.Except(comment.Body.Mentions(cancellationToken)).ToList();
+            comment.Edit(words.Body, clock.GetUtcNow());
             if (added.Count > 0)
                 await notices.ProduceStatusUpdateCommentMentionsAsync(comment, added, cancellationToken);
         }, cancellationToken);

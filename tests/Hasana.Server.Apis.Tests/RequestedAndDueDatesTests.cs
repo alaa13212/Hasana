@@ -194,10 +194,10 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
     [Fact]
     public async Task Manual_due_date_changes_track_pushes_record_reason_and_notify_requester_and_lead()
     {
-        await _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser).ChangeAsync(new OrganisationSettingsForm
-        {
-            DueDateReasonPresets = ["Waiting on client", "Scope grew"],
-        }, Ct);
+        IOrganisationSettingsService settings = _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser);
+        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
+        form.DueDateReasonPresets = ["Waiting on client", "Scope grew"];
+        await settings.ChangeAsync(form, Ct);
         TestWorkspace.Member platformLead = await _workspace.AddPersonToAsync("Tariq Lead", (_platform, TeamRole.Lead));
 
         long task = await _mona.QuickAddAsync(_project, "Manual changes");

@@ -47,6 +47,9 @@ public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IR
     /// <summary>Whether <paramref name="question" /> is linked to a field that is off the project's list.</summary>
     public bool IsFieldMissing(FormQuestionForm question) => question.Fills == FormAnswerPlace.CustomField && FieldOf(question) is not { IsListed: true };
 
+    /// <summary>Whether an option of <paramref name="question" /> adds a Tag that is off the project's list.</summary>
+    public bool IsTagMissing(FormQuestionForm question) => question.Options.Any(option => option.TagId is { } id && !Tags.Any(tag => tag.IsListed && tag.Id == id));
+
     /// <summary>Whether <paramref name="question" /> has options and a Tag they can add: one on the project's list, or one an option adds already.</summary>
     public bool OffersTags(FormQuestionForm question) => question.Kind.HasOptions() && Tags.Any(tag => tag.IsListed || question.Options.Any(option => option.TagId == tag.Id));
 

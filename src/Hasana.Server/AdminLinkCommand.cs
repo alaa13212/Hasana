@@ -6,6 +6,7 @@ namespace Hasana.Server;
 /// <summary>
 ///     The <c>admin-link [email] [address]</c> command: prints a one-time link that signs in the workspace admin with that
 ///     email, or the first workspace admin, as a whole link on the Hasana address when one is given, else as a path; one line that says so when there is no such admin.
+///     When no active workspace admin is left, it makes the active person with that email one and says so.
 /// </summary>
 internal static class AdminLinkCommand
 {
@@ -28,9 +29,12 @@ internal static class AdminLinkCommand
             IssuedAdminSignInLink? link = await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(email, CancellationToken.None);
             if (link is null)
             {
-                await context.Output.WriteLineAsync(email is null ? "Hasana has no active workspace admin." : $"No active workspace admin has the email {email}.");
+                await context.Output.WriteLineAsync(email is null ? "Hasana has no active workspace admin. Give the email of an active person to make them one." : $"No active workspace admin has the email {email}.");
                 return ExitCodes.FAILURE;
             }
+
+            if (link.IsMadeAdmin)
+                await context.Output.WriteLineAsync($"Hasana had no active workspace admin, so {link.Name} <{link.Email}> is now one.");
 
             string opening = address is null ? "Open this path on your Hasana address" : "Open this link";
             await context.Output.WriteLineAsync($"{opening} to sign in as {link.Name} <{link.Email}>. It works once, until {link.ExpiresAt:u}:");

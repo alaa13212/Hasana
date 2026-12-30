@@ -117,6 +117,27 @@
   <data name="OrganisationSettings" xml:space="preserve">
     <value>إعدادات المنظمة</value>
   </data>
+  <data name="OrganisationSettingTimeZone" xml:space="preserve">
+    <value>المنطقة الزمنية</value>
+  </data>
+  <data name="OrganisationSettingWorkWeek" xml:space="preserve">
+    <value>أسبوع العمل</value>
+  </data>
+  <data name="OrganisationSettingDefaultLanguage" xml:space="preserve">
+    <value>اللغة الافتراضية لمساحة العمل</value>
+  </data>
+  <data name="OrganisationSettingWeeklyCapacity" xml:space="preserve">
+    <value>السعة الأسبوعية الافتراضية</value>
+  </data>
+  <data name="CalendarChangeHint" xml:space="preserve">
+    <value>تغيير المنطقة الزمنية أو أسبوع العمل لا ينقل أي تاريخ. ما هو متأخر أو مستحق اليوم يتبعهما فورًا.</value>
+  </data>
+  <data name="RefusalIncompleteSettingsBefore" xml:space="preserve">
+    <value>لم يُحفظ شيء: الإعدادات كما قرأتها آخر مرة مفقودة أو ناقصة. أعد تحميل الصفحة ثم حاول من جديد.</value>
+  </data>
+  <data name="RefusalOrganisationSettingChangedMeanwhile" xml:space="preserve">
+    <value>لم يُحفظ شيء: غيّر شخص آخر إعدادًا غيّرته أنت أيضًا. تظهر الآن قيمته الجديدة. راجعها ثم احفظ من جديد.</value>
+  </data>
   <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
     <value>سعة العضو</value>
   </data>
@@ -523,7 +544,10 @@
     <value>سرّ العميل</value>
   </data>
   <data name="ProviderClientSecretHint" xml:space="preserve">
-    <value>يحفظه Hasana مشفّرًا ولا يعرضه مرة أخرى. اكتبه في كل مرة تحفظ فيها.</value>
+    <value>يحفظه Hasana مشفّرًا ولا يعرضه مرة أخرى.</value>
+  </data>
+  <data name="ProviderClientSecretKeptHint" xml:space="preserve">
+    <value>اتركه فارغًا لإبقاء السرّ المحفوظ. أما عنوان مُصدِر آخر أو معرّف عميل آخر فيحتاج إلى سرّه.</value>
   </data>
   <data name="AllowedDomains" xml:space="preserve">
     <value>نطاقات البريد المسموح بها</value>
@@ -558,11 +582,62 @@
   <data name="TryProviderSignIn" xml:space="preserve">
     <value>سجّل الدخول به الآن</value>
   </data>
+  <data name="DisconnectProvider" xml:space="preserve">
+    <value>فصل المزوّد</value>
+  </data>
+  <data name="DisconnectProviderHint" xml:space="preserve">
+    <value>بعدها يسجّل الناس الدخول بكلمة مرور Hasana فقط.</value>
+  </data>
+  <data name="DisconnectProviderTitle" xml:space="preserve">
+    <value>فصل مزوّد تسجيل الدخول؟</value>
+  </data>
+  <data name="DisconnectProviderNote" xml:space="preserve">
+    <value>لن يستطيع أحد تسجيل الدخول عبر {0} بعد الآن. ويُسجَّل خروج كل من دخل عبره خلال 30 دقيقة، ويتوقف وكلاؤهم. أما من دخلوا بكلمة مرور فيبقون داخلين.</value>
+  </data>
+  <data name="DisconnectProviderReturn" xml:space="preserve">
+    <value>إذا ربطت المزوّد نفسه مرة أخرى، تعود إلى الناس حساباتهم. وإذا ربطت مزوّدًا آخر، يحصل على كل حساب مَن لديه عند ذلك المزوّد بريد الحساب بعد التحقق منه.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOne" xml:space="preserve">
+    <value>شخص واحد لم يسجّل الدخول إلا عبر المزوّد. يبقى عمله، ويحتاج إلى دعوة جديدة ليعيّن كلمة مرور.</value>
+  </data>
+  <data name="ProviderOnlyPeopleTwo" xml:space="preserve">
+    <value>شخصان لم يسجّلا الدخول إلا عبر المزوّد. يبقى عملهما، ويحتاجان إلى دعوة جديدة ليعيّنا كلمة مرور.</value>
+  </data>
+  <data name="ProviderOnlyPeopleFew" xml:space="preserve">
+    <value>{0} أشخاص لم يسجّلوا الدخول إلا عبر المزوّد. يبقى عملهم، ويحتاجون إلى دعوة جديدة ليعيّنوا كلمة مرور.</value>
+  </data>
+  <data name="ProviderOnlyPeopleMany" xml:space="preserve">
+    <value>{0} شخصًا لم يسجّلوا الدخول إلا عبر المزوّد. يبقى عملهم، ويحتاجون إلى دعوة جديدة ليعيّنوا كلمة مرور.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOther" xml:space="preserve">
+    <value>{0} شخص لم يسجّلوا الدخول إلا عبر المزوّد. يبقى عملهم، ويحتاجون إلى دعوة جديدة ليعيّنوا كلمة مرور.</value>
+  </data>
   <data name="PasswordSignIn" xml:space="preserve">
     <value>تسجيل الدخول بكلمة المرور</value>
   </data>
   <data name="PasswordSignInIsOn" xml:space="preserve">
     <value>يمكن للناس تسجيل الدخول بكلمة مرور Hasana.</value>
+  </data>
+  <data name="TurnPasswordSignInOffTitle" xml:space="preserve">
+    <value>إيقاف تسجيل الدخول بكلمة المرور؟</value>
+  </data>
+  <data name="TurnPasswordSignInOffNote" xml:space="preserve">
+    <value>يُسجَّل خروج كل من دخل بكلمة مرور خلال 30 دقيقة، ويتوقف وكلاؤهم.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOne" xml:space="preserve">
+    <value>شخص واحد لديه كلمة مرور فقط. لن يستطيع تسجيل الدخول إلا عبر المزوّد.</value>
+  </data>
+  <data name="PasswordOnlyPeopleTwo" xml:space="preserve">
+    <value>شخصان لديهما كلمة مرور فقط. لن يستطيعا تسجيل الدخول إلا عبر المزوّد.</value>
+  </data>
+  <data name="PasswordOnlyPeopleFew" xml:space="preserve">
+    <value>{0} أشخاص لديهم كلمة مرور فقط. لن يستطيعوا تسجيل الدخول إلا عبر المزوّد.</value>
+  </data>
+  <data name="PasswordOnlyPeopleMany" xml:space="preserve">
+    <value>{0} شخصًا لديهم كلمة مرور فقط. لن يستطيعوا تسجيل الدخول إلا عبر المزوّد.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOther" xml:space="preserve">
+    <value>{0} شخص لديهم كلمة مرور فقط. لن يستطيعوا تسجيل الدخول إلا عبر المزوّد.</value>
   </data>
   <data name="PasswordSignInIsOff" xml:space="preserve">
     <value>تسجيل الدخول بكلمة المرور متوقف: الجميع يسجّلون الدخول عبر المزوّد.</value>
@@ -672,6 +747,9 @@
   <data name="RefusalProviderUnreachable" xml:space="preserve">
     <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها ليس عنوان https. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.</value>
   </data>
+  <data name="RefusalProviderNotAnswering" xml:space="preserve">
+    <value>تسجيل الدخول بحساب المنظمة لا يستجيب. حاول لاحقًا، أو أخبر أحد مسؤولي مساحة العمل.</value>
+  </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل أن يستطيع Hasana حفظ سرّ كهذا.</value>
   </data>
@@ -692,6 +770,15 @@
   </data>
   <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
     <value>بهذه الإعدادات لن يستطيع أي مشرف على مساحة العمل تسجيل الدخول. اسمح بنطاق بريد أحدهم على الأقل. وفقط عندما تُدار الفرق في Hasana، يمكنك بدلًا من ذلك إبقاء تسجيل الدخول بكلمة المرور مفعَّلًا لمن لديه منهم كلمة مرور.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsPasswordSignIn" xml:space="preserve">
+    <value>شغّل تسجيل الدخول بكلمة المرور أولًا، حتى يظل الناس قادرين على الدخول.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsHasanaTeams" xml:space="preserve">
+    <value>الفرق تأتي من مجموعات المزوّد. اختر أولًا إدارة الفرق في Hasana من «مصدر الفرق».</value>
+  </data>
+  <data name="RefusalDisconnectNeedsAdminPassword" xml:space="preserve">
+    <value>لا يملك أي مسؤول نشط لمساحة العمل كلمة مرور. ادعُ أحدهم ببريده من «دعوة الأشخاص» ليعيّن كلمة مرور أولًا.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>لا يستطيع هذا إلا مشرفو مساحة العمل.</value>
@@ -1014,6 +1101,18 @@
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>إدارة الفرق في Hasana</value>
   </data>
+  <data name="UseProviderGroupsTitle" xml:space="preserve">
+    <value>استخدام مجموعات المزوّد للفرق؟</value>
+  </data>
+  <data name="UseProviderGroupsNote" xml:space="preserve">
+    <value>عند تسجيل الدخول التالي لكل شخص، تصبح فرقه وأدواره وكونه مسؤولًا عن مساحة العمل كما تمنحه المجموعات المربوطة. ومن ليس في أي مجموعة مربوطة يفقد ما لديه.</value>
+  </data>
+  <data name="UseHasanaForTeamsTitle" xml:space="preserve">
+    <value>إدارة الفرق في Hasana؟</value>
+  </data>
+  <data name="UseHasanaForTeamsNote" xml:space="preserve">
+    <value>تبقى الفرق والأدوار ومسؤولو مساحة العمل كما هي الآن، ولا تتبع مجموعات المزوّد بعد ذلك.</value>
+  </data>
   <data name="SwitchToProviderGroupsHint" xml:space="preserve">
     <value>إن كان مزوّدك لا يرسل مجموعات الأشخاص إلا عند تسجيل دخولهم، فالتبديل يُسجّل خروج كل من دخل عبره ويُنهي ارتباطات وكلائه خلال 30 دقيقة.</value>
   </data>
@@ -1203,6 +1302,21 @@
   <data name="RemoveMapping" xml:space="preserve">
     <value>إزالة ربط {0}</value>
   </data>
+  <data name="RemoveMappingTitle" xml:space="preserve">
+    <value>إزالة ربط {0}؟</value>
+  </data>
+  <data name="RemoveRoleMappingNote" xml:space="preserve">
+    <value>تتوقف المجموعة {0} عن منح أعضائها دور {1} في {2}.</value>
+  </data>
+  <data name="RemoveAdminMappingNote" xml:space="preserve">
+    <value>تتوقف المجموعة {0} عن جعل أعضائها مسؤولين عن مساحة العمل.</value>
+  </data>
+  <data name="RemoveMappingWhileFollowed" xml:space="preserve">
+    <value>يفقدون ذلك عند تسجيل دخولهم التالي أو خلال 30 دقيقة من الاستخدام، ما لم تمنحه مجموعة أخرى من مجموعاتهم.</value>
+  </data>
+  <data name="RemoveMappingWhileManaged" xml:space="preserve">
+    <value>الفرق تُدار في Hasana الآن، لذا لا يفقد أحد شيئًا اليوم.</value>
+  </data>
   <data name="UnmappedGroups" xml:space="preserve">
     <value>مجموعات ظهرت في عمليات دخول حديثة</value>
   </data>
@@ -1211,6 +1325,9 @@
   </data>
   <data name="NoUnmappedGroups" xml:space="preserve">
     <value>كل مجموعة ظهرت حديثًا مربوطة.</value>
+  </data>
+  <data name="NoGroupsSeen" xml:space="preserve">
+    <value>تظهر المجموعات هنا متى سجّل الناس الدخول عبر مزوّد.</value>
   </data>
   <data name="MemberlessTeams" xml:space="preserve">
     <value>فرق بلا أعضاء</value>
@@ -1229,6 +1346,12 @@
   </data>
   <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
     <value>اربط مجموعة بمسؤول مساحة العمل أولًا، حتى يبقى أحدٌ مسؤولًا عن مساحة العمل.</value>
+  </data>
+  <data name="RefusalNotInAdminGroup" xml:space="preserve">
+    <value>لتبقى أنت مسؤولًا عن مساحة العمل، اربط بمسؤول مساحة العمل مجموعةً تنتمي إليها لدى المزوّد، وسجّل الدخول عبر المزوّد. يمكنك التبديل متى أحضر آخر دخول لك مجموعة كهذه.</value>
+  </data>
+  <data name="RefusalOwnDomainNotAllowed" xml:space="preserve">
+    <value>لا يسمح مزوّد تسجيل الدخول بالبريد الذي على نطاقك، فلن تستطيع تسجيل الدخول متى تبعت الفرق مجموعاته. أضف نطاقك إلى نطاقات البريد المسموح بها أولًا.</value>
   </data>
   <data name="RefusalMissingGroupName" xml:space="preserve">
     <value>اكتب اسم المجموعة.</value>
@@ -2712,6 +2835,9 @@
   <data name="LinkSet" xml:space="preserve">
     <value>ضبط الرابط</value>
   </data>
+  <data name="LinkNotAnAddress" xml:space="preserve">
+    <value>أدخل عنوانًا على الويب.</value>
+  </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>العنوان (اختياري)</value>
   </data>
@@ -2835,6 +2961,12 @@
   <data name="AgentReturnsHere" xml:space="preserve">
     <value>هذا العنوان برنامج على هذا الحاسوب. لا تسمح له إلا إذا كنت قد بدأت ربطه للتو بنفسك.</value>
   </data>
+  <data name="AgentAnswered" xml:space="preserve">
+    <value>يعود ردّك إلى البرنامج الذي طلبه. إن لم يُفتح من تلقاء نفسه فافتحه من هنا.</value>
+  </data>
+  <data name="AgentOpenProgram" xml:space="preserve">
+    <value>فتح البرنامج</value>
+  </data>
   <data name="AgentChooseAccess" xml:space="preserve">
     <value>ماذا يُسمح له؟</value>
   </data>
@@ -2895,6 +3027,18 @@
   <data name="Revoke" xml:space="preserve">
     <value>إلغاء الوصول</value>
   </data>
+  <data name="RevokeAgentNamed" xml:space="preserve">
+    <value>إلغاء وصول {0}، المرتبط في {1}</value>
+  </data>
+  <data name="RevokeAgentOf" xml:space="preserve">
+    <value>إلغاء وصول {0} لدى {1}، المرتبط في {2}</value>
+  </data>
+  <data name="RevokeAgentIntro" xml:space="preserve">
+    <value>لن يستطيع {0} بعد الآن قراءة شيء أو تغييره باسمك. ولاستخدامه مجددًا عليك ربطه من جديد.</value>
+  </data>
+  <data name="RevokeAgentOfIntro" xml:space="preserve">
+    <value>لن يستطيع {0} بعد الآن قراءة شيء أو تغييره باسم {1}. ولاستخدامه مجددًا يجب ربطه من جديد.</value>
+  </data>
   <data name="AgentConnections" xml:space="preserve">
     <value>ارتباطات الوكلاء</value>
   </data>
@@ -2902,7 +3046,7 @@
     <value>حظر العميل</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه أو على موقع ارتبط منه.</value>
+    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه، أو على موقع أو بنوع عنوان ارتبط منه.</value>
   </data>
   <data name="FormerClients" xml:space="preserve">
     <value>غير مرتبطين الآن</value>
@@ -2923,13 +3067,16 @@
     <value>نشاط الوكلاء</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات والمراجعات والردود على طلبات القرار التي قام بها أي وكيل من وكلاء هذا الشخص. يظهر أحدث 100 منها، على المهام التي يمكنك فتحها.</value>
+    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات على المهام والمشاريع وتحديثات الحالة والتعليقات والمراجعات والردود على طلبات القرار التي قام بها أي وكيل من وكلاء هذا الشخص، حيث يمكنك فتح المهمة أو المشروع. بعض الأمور لا تُسجَّل هنا، مثل تغييرات المحافظ والأقسام والتعليقات على تحديثات الحالة والإعجابات وترتيب الوارد.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة يمكنك فتحها ولم يعلّق عليها ولم يراجعها منذ ذلك الحين.</value>
+    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة أو مشروعًا يمكنك فتحه ولم يعلّق على مهمة ولم يراجعها منذ ذلك الحين.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>علّق</value>
+  </data>
+  <data name="AgentActivityShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
   </data>
   <data name="RefusalUnknownAgentClient" xml:space="preserve">
     <value>لا تعرف Hasana هذا العميل. ابدأ ربطه من جديد من العميل نفسه.</value>
@@ -2948,6 +3095,9 @@
   </data>
   <data name="RefusalAgentSignInMismatch" xml:space="preserve">
     <value>سجّلت الدخول بحساب شخص آخر، فلم يُربط شيء.</value>
+  </data>
+  <data name="RefusalAgentPersonChanged" xml:space="preserve">
+    <value>سُجّل الدخول الآن بحساب شخص آخر، فلم يُربط شيء. تحقّق ممن سيعمل الوكيل باسمه ثم اسمح له مجددًا.</value>
   </data>
   <data name="RefusalAgentIsReadOnly" xml:space="preserve">
     <value>هذا الارتباط للقراءة فقط.</value>
@@ -2988,14 +3138,38 @@
   <data name="PushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
   </data>
-  <data name="PushedCount" xml:space="preserve">
-    <value>تأجيل {0}</value>
+  <data name="PushedCountOne" xml:space="preserve">
+    <value>أُجِّل مرة واحدة</value>
+  </data>
+  <data name="PushedCountTwo" xml:space="preserve">
+    <value>أُجِّل مرتين</value>
+  </data>
+  <data name="PushedCountFew" xml:space="preserve">
+    <value>أُجِّل {0} مرات</value>
+  </data>
+  <data name="PushedCountMany" xml:space="preserve">
+    <value>أُجِّل {0} مرة</value>
+  </data>
+  <data name="PushedCountOther" xml:space="preserve">
+    <value>أُجِّل {0} مرة</value>
   </data>
   <data name="ShiftPushCount" xml:space="preserve">
     <value>مرات الإزاحة</value>
   </data>
-  <data name="ShiftPushedCount" xml:space="preserve">
-    <value>إزاحة {0}</value>
+  <data name="ShiftPushedCountOne" xml:space="preserve">
+    <value>أُزيح مرة واحدة</value>
+  </data>
+  <data name="ShiftPushedCountTwo" xml:space="preserve">
+    <value>أُزيح مرتين</value>
+  </data>
+  <data name="ShiftPushedCountFew" xml:space="preserve">
+    <value>أُزيح {0} مرات</value>
+  </data>
+  <data name="ShiftPushedCountMany" xml:space="preserve">
+    <value>أُزيح {0} مرة</value>
+  </data>
+  <data name="ShiftPushedCountOther" xml:space="preserve">
+    <value>أُزيح {0} مرة</value>
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
@@ -3035,6 +3209,18 @@
   </data>
   <data name="TaskSortPushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
+  </data>
+  <data name="TaskSortName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="TaskSortAssignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="TaskSortStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="TaskSortCreatedAt" xml:space="preserve">
+    <value>تاريخ الإنشاء</value>
   </data>
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
@@ -7434,6 +7620,9 @@
   <data name="PortfolioProjectCount" xml:space="preserve">
     <value>المشاريع: {0}</value>
   </data>
+  <data name="ProjectDatesChanged" xml:space="preserve">
+    <value>تغيّرت تواريخ المشروع</value>
+  </data>
   <data name="ProjectDatesColumn" xml:space="preserve">
     <value>التواريخ</value>
   </data>
@@ -8077,7 +8266,7 @@
     <value>هذا النموذج غير موجود.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه.</value>
   </data>
   <data name="DeleteForm" xml:space="preserve">
     <value>حذف النموذج</value>
@@ -9249,6 +9438,57 @@
   <data name="RowsStayInPlace" xml:space="preserve">
     <value>لا يمكنك تغيير الترتيب هنا.</value>
   </data>
+  <data name="GroupBy" xml:space="preserve">
+    <value>تجميع حسب</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>تجميع</value>
+  </data>
+  <data name="GroupedBy" xml:space="preserve">
+    <value>التجميع: {0}</value>
+  </data>
+  <data name="TaskGroupByNone" xml:space="preserve">
+    <value>بدون تجميع</value>
+  </data>
+  <data name="TaskGroupByAssignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="TaskGroupByStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="TaskGroupByDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="TaskGroupByCompletedOn" xml:space="preserve">
+    <value>تاريخ الإكمال</value>
+  </data>
+  <data name="TaskGroupSpanToday" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="TaskGroupSpanThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="TaskGroupSpanNextWeek" xml:space="preserve">
+    <value>الأسبوع التالي</value>
+  </data>
+  <data name="TaskGroupSpanLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="NoAssignee" xml:space="preserve">
+    <value>غير مُسنَدة</value>
+  </data>
+  <data name="NotCompleted" xml:space="preserve">
+    <value>غير مكتملة</value>
+  </data>
+  <data name="NoFieldValue" xml:space="preserve">
+    <value>بلا قيمة</value>
+  </data>
+  <data name="GroupToChange" xml:space="preserve">
+    <value>لنقل مهمة إلى مجموعة أخرى، غيّر قيمتها في المهمة نفسها.</value>
+  </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.</value>
+  </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>رتّب حسب ترتيب القسم لنقل المهام.</value>
   </data>
@@ -9919,7 +10159,7 @@
     <value>هذه القاعدة غير موجودة.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده وموزّعوه، أو قائد فريق أعلى منه أو موزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده وموزّعوه، أو قائد فريق أعلى منه أو موزّعوه.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>أدخل اسم القاعدة.</value>
@@ -10420,7 +10660,7 @@
     <value>الدور {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
-    <value>تستخدم القواعد {0}</value>
+    <value>{0} قيد الاستخدام</value>
   </data>
   <data name="RuleUseIntro" xml:space="preserve">
     <value>بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:</value>
@@ -12582,6 +12822,51 @@
   <data name="DeleteAttachmentQuestion" xml:space="preserve">
     <value>هل تريد حذف {0} نهائيًا؟</value>
   </data>
+  <data name="RemoveAttachmentQuestion" xml:space="preserve">
+    <value>هل تريد إزالة {0}؟ يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
+  </data>
+  <data name="RemoveRoundUnread" xml:space="preserve">
+    <value>إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundCloseInstead" xml:space="preserve">
+    <value>لإيقاف الإجابات مع إبقاء الأسئلة، اختر «{0}» في المهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="RemoveRoundQuestionsZero" xml:space="preserve">
+    <value>فيه {0} سؤال يختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersZero" xml:space="preserve">
+    <value>لم يبدأ أحد الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOne" xml:space="preserve">
+    <value>فيه سؤال واحد يختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOne" xml:space="preserve">
+    <value>بدأ شخص واحد الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsTwo" xml:space="preserve">
+    <value>فيه سؤالان يختفيان من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersTwo" xml:space="preserve">
+    <value>بدأ شخصان الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsFew" xml:space="preserve">
+    <value>فيه {0} أسئلة تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersFew" xml:space="preserve">
+    <value>بدأ {0} أشخاص الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsMany" xml:space="preserve">
+    <value>فيه {0} سؤالًا تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersMany" xml:space="preserve">
+    <value>بدأ {0} شخصًا الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOther" xml:space="preserve">
+    <value>فيه {0} سؤال تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOther" xml:space="preserve">
+    <value>بدأ {0} شخص الإجابة.</value>
+  </data>
   <data name="DeleteAttachment" xml:space="preserve">
     <value>حذف الملف</value>
   </data>
@@ -13033,10 +13318,10 @@
     <value>هل الدعوة موجّهة إلى هذا الشخص؟</value>
   </data>
   <data name="ConfirmInviteIntro" xml:space="preserve">
-    <value>{0} هو البريد الإلكتروني لحساب {1} الذي يُسجَّل الدخول إليه بحساب المنظمة. تضيف الدعوة كلمة مرور إلى هذا الحساب، فلا ترسلها إلا إذا كانت موجّهة إلى صاحبه.</value>
+    <value>{0} هو البريد الإلكتروني لحساب {1} المرتبط بحساب في المنظمة. تضيف الدعوة كلمة مرور إلى هذا الحساب، فلا ترسلها إلا إذا كانت موجّهة إلى صاحبه.</value>
   </data>
   <data name="RefusalInviteNotConfirmed" xml:space="preserve">
-    <value>هذا البريد الإلكتروني لشخص يسجّل الدخول بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
+    <value>هذا البريد الإلكتروني لشخص انضم بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
@@ -15609,6 +15894,9 @@
   <data name="SettingsAboutChangePassword" xml:space="preserve">
     <value>اختر كلمة مرور جديدة لتسجيل الدخول.</value>
   </data>
+  <data name="ChangePasswordNoneWithoutProvider" xml:space="preserve">
+    <value>ليست لديك كلمة مرور في Hasana، ولا يوجد مزوّد متصل لتسجيل الدخول. اطلب من مسؤول مساحة العمل دعوة جديدة لتعيّن كلمة مرور.</value>
+  </data>
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>ليست لديك كلمة مرور في Hasana. تسجّل الدخول بحساب منظمتك.</value>
   </data>
@@ -15683,6 +15971,9 @@
   </data>
   <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
     <value>أُزيل</value>
+  </data>
+  <data name="RefusalLastAdminWithPassword" xml:space="preserve">
+    <value>من دون مزوّد لتسجيل الدخول، لا يسجّل مسؤولو مساحة العمل الدخول إلا بكلمة مرور، ولا يملكها أي مسؤول نشط آخر. ادعُ أحدهم ببريده من «دعوة الأشخاص» ليعيّن كلمة مرور أولًا.</value>
   </data>
   <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
     <value>هذا هو المسؤول النشط الوحيد لمساحة العمل. عيّن شخصًا آخر أولًا.</value>
@@ -15848,5 +16139,89 @@
   </data>
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} مشروع لم يُوافَق عليها بعد أو أُعيدت.</value>
+  </data>
+  <data name="CancelReviewTitle" xml:space="preserve">
+    <value>إلغاء طلب الموافقة؟</value>
+  </data>
+  <data name="CancelReviewAsking" xml:space="preserve">
+    <value>لن يُطلب من {0} مراجعة هذا بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.</value>
+  </data>
+  <data name="CancelReviewAskingNobody" xml:space="preserve">
+    <value>لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.</value>
+  </data>
+  <data name="KeepRequest" xml:space="preserve">
+    <value>إبقاء الطلب</value>
+  </data>
+  <data name="ReviewCancelledBy" xml:space="preserve">
+    <value>ألغى {0} طلب الموافقة.</value>
+  </data>
+  <data name="WithdrawDecisionTitle" xml:space="preserve">
+    <value>سحب السؤال؟</value>
+  </data>
+  <data name="WithdrawDecisionAsking" xml:space="preserve">
+    <value>لن يُطلب من {0} اتخاذ هذا القرار بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على قرار عليك أن تسأل من جديد.</value>
+  </data>
+  <data name="WithdrawDecisionAskingNobody" xml:space="preserve">
+    <value>لا يمكنك التراجع عن ذلك: للحصول على قرار عليك أن تسأل من جديد.</value>
+  </data>
+  <data name="KeepQuestion" xml:space="preserve">
+    <value>إبقاء السؤال</value>
+  </data>
+  <data name="ReviewStillNeeds" xml:space="preserve">
+    <value>ما زالت تلزم موافقة</value>
+  </data>
+  <data name="RequiredAlwaysApprove" xml:space="preserve">
+    <value>موافقة المراجعين الإلزاميين لازمة دائمًا.</value>
+  </data>
+  <data name="VerdictFromGitHub" xml:space="preserve">
+    <value>يأتي الحكم من GitHub.</value>
+  </data>
+  <data name="ReviewDeclinedBy" xml:space="preserve">
+    <value>اعتذر {0} عن المراجعة: {1}</value>
+  </data>
+  <data name="AskSomeoneElse" xml:space="preserve">
+    <value>اطلب من شخص آخر</value>
+  </data>
+  <data name="RoundTakesNoLink" xml:space="preserve">
+    <value>لم تعد هذه الجولة تقبل روابط. يمكنك إرفاقه بالمهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="RoundTakesNoFile" xml:space="preserve">
+    <value>لم تعد هذه الجولة تقبل ملفات. يمكنك إرفاق ما اخترته بالمهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="AttachToTask" xml:space="preserve">
+    <value>إرفاق بالمهمة</value>
+  </data>
+  <data name="WaitingOnRequester" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
+  <data name="AppliesAtOnce" xml:space="preserve">
+    <value>يسري فورًا</value>
+  </data>
+  <data name="AppliesAtOnceHint" xml:space="preserve">
+    <value>ما تغيّره هنا يسري في الحال.</value>
+  </data>
+  <data name="AppliesOnSave" xml:space="preserve">
+    <value>يسري بعد الحفظ</value>
+  </data>
+  <data name="AppliesOnSaveHint" xml:space="preserve">
+    <value>ما تغيّره هنا لا يسري إلا بعد حفظ النموذج.</value>
+  </data>
+  <data name="AfterSendingAnyoneHint" xml:space="preserve">
+    <value>ما يقرؤه الناس بعد إرسال النموذج. ومن سجّل الدخول يجد أيضًا رابط مهمته.</value>
+  </data>
+  <data name="AnswersStayHere" xml:space="preserve">
+    <value>تبقى إجاباتك في هذه الصفحة حتى تغادرها، فانسخ ما تريد الاحتفاظ به.</value>
+  </data>
+  <data name="FormUseIntro" xml:space="preserve">
+    <value>المهام الواردة من هذه النماذج ستأتي من دونه:</value>
+  </data>
+  <data name="TagIsMissing" xml:space="preserve">
+    <value>وسم مفقود</value>
+  </data>
+  <data name="SectionIsMissing" xml:space="preserve">
+    <value>قسم مفقود</value>
+  </data>
+  <data name="RemovedSection" xml:space="preserve">
+    <value>قسم أُزيل</value>
   </data>
 </root>

@@ -2,8 +2,10 @@ using System.Globalization;
 using Bunit;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
+using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Application.SignIn;
@@ -29,6 +31,14 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
 
     /// <summary>9 December 01:30 in Riyadh and 8 December 12:30 in Honolulu.</summary>
     private static readonly DateTimeOffset NOW = new(2026, 12, 8, 22, 30, 0, TimeSpan.Zero);
+
+    /// <summary>From <see cref="NOW" /> to 10 December in Riyadh.</summary>
+    private static readonly TimeSpan TO_MIDNIGHT = TimeSpan.FromMinutes(22 * 60 + 30);
+
+    /// <summary>The shortest and the longest time from midnight until an open page reads again.</summary>
+    private static readonly TimeSpan SOONEST_READ = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan LATEST_READ = TimeSpan.FromSeconds(60);
 
     private static readonly DateOnly TODAY = new(2026, 12, 9);
     private static readonly CalendarSettings RIYADH = new([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh");
@@ -224,6 +234,94 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Contains("today", due.Find(".due-when").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Today", "Yesterday")]
+    [InlineData("ar", "اليوم", "أمس")]
+    public void Midnight_in_the_organisation_draws_the_day_words_of_an_open_page_anew(string code, string today, string yesterday)
+    {
+        UseLanguage(code);
+        AnswerDecisions();
+        IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
+        Assert.Equal([today, yesterday], DecisionDays(page));
+
+        _clock.Advance(TO_MIDNIGHT - TimeSpan.FromSeconds(1));
+        Assert.Equal([today, yesterday], DecisionDays(page));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        page.WaitForAssertion(() => Assert.Equal(yesterday, DecisionDays(page)[0]));
+
+        _clock.Advance(TimeSpan.FromDays(1));
+        page.WaitForAssertion(() => Assert.DoesNotContain(yesterday, DecisionDays(page)));
+    }
+
+    [Fact]
+    public void A_while_after_midnight_the_lists_whose_lateness_the_server_tells_are_read_again()
+    {
+        UseLanguage("en");
+        IRenderedComponent<PortfoliosPage> list = Render<PortfoliosPage>();
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, DefaultServerAnswers.SETUP_TASK));
+        IRenderedComponent<Home> home = RenderSignedIn<Home>(HUDA);
+        Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        Server.ClearCalls();
+
+        _clock.Advance(TO_MIDNIGHT + SOONEST_READ - TimeSpan.FromSeconds(1));
+        Assert.Empty(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default)));
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+        Assert.Empty(Server.CallsTo<IWidgetNumbersService>(service => service.GetMineAsync(default)));
+
+        _clock.Advance(LATEST_READ);
+
+        list.WaitForAssertion(() => Assert.Single(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default))));
+        pane.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default))));
+        home.WaitForAssertion(() => Assert.Single(Server.CallsTo<IWidgetNumbersService>(service => service.GetMineAsync(default))));
+    }
+
+    [Fact]
+    public void Open_pages_read_again_at_a_moment_of_their_own_after_each_midnight()
+    {
+        const int midnights = 8;
+        UseLanguage("en");
+        WaitsClock clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        int before = Waits().Count;
+
+        for (int midnight = 0; midnight < midnights; midnight++)
+            clock.Advance(TimeSpan.FromDays(1));
+
+        TimeSpan[] waits = Waits().Skip(before).ToArray();
+        Assert.Equal(midnights, waits.Length);
+        Assert.True(waits.Distinct().Count() > 1);
+        return;
+
+        IReadOnlyList<TimeSpan> Waits() => clock.WaitsWithin(SOONEST_READ, LATEST_READ);
+    }
+
+    [Fact]
+    public async Task A_tab_that_slept_over_midnight_shows_the_new_day_once_it_is_seen_again()
+    {
+        UseLanguage("en");
+        SleepingClock clock = new(NOW);
+        StubBrowserDocument document = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        Services.AddSingleton<IBrowserDocument>(document);
+        IRenderedComponent<DueWhen> due = Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        IRenderedComponent<PortfoliosPage> list = Render<PortfoliosPage>();
+        Assert.Contains("today", due.Find(".due-when").TextContent);
+        Server.ClearCalls();
+
+        await document.ShowAgainAsync();
+        Assert.Empty(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default)));
+
+        clock.Now += TimeSpan.FromHours(30);
+        await document.ShowAgainAsync();
+
+        due.WaitForAssertion(() => Assert.DoesNotContain("today", due.Find(".due-when").TextContent));
+        list.WaitForAssertion(() => Assert.Single(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default))));
+    }
+
+    private static string[] DecisionDays(IRenderedComponent<ProjectPage> page) =>
+        page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent).ToArray();
+
     private void AnswerSettings(CalendarSettings settings) =>
         Server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), settings);
 
@@ -249,5 +347,13 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + query);
         return Render<ProjectPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+
+    /// <summary>A clock whose timers stand still while <see cref="Now" /> moves, as on a computer asleep.</summary>
+    private sealed class SleepingClock(DateTimeOffset now) : FakeTimeProvider(now)
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

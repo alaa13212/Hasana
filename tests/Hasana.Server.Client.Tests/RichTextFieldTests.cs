@@ -136,9 +136,8 @@ public sealed class RichTextFieldTests : LocalisedContextBase
     [InlineData("Omar@Example.com", "mailto:Omar@Example.com")]
     [InlineData("youtube.com/@channel", "https://youtube.com/@channel")]
     [InlineData("medium.com/@sara", "https://medium.com/@sara")]
-    [InlineData("Huda <huda@example.com>", "https://Huda <huda@example.com>")]
     [InlineData("mailto:omar@example.com", "mailto:omar@example.com")]
-    [InlineData("javascript:alert(1)", "https://javascript:alert(1)")]
+    [InlineData("mailto:omar@example.com,huda@example.com?subject=The%20hero", "mailto:omar@example.com,huda@example.com?subject=The%20hero")]
     public void Enter_in_the_link_box_sets_an_address_that_opens_for_readers_and_sends_no_comment(string typed, string address)
     {
         IRenderedComponent<TaskPane> pane = Show();
@@ -149,6 +148,37 @@ public sealed class RichTextFieldTests : LocalisedContextBase
 
         Assert.Equal(address, Assert.Single(_textArea.Links).Address);
         Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "javascript:alert(1)", "Enter a web address.")]
+    [InlineData("en", "not an address", "Enter a web address.")]
+    [InlineData("en", "https://not an address", "Enter a web address.")]
+    [InlineData("en", "nowhere", "Enter a web address.")]
+    [InlineData("en", "Huda <huda@example.com>", "Enter a web address.")]
+    [InlineData("en", "mailto:nobody", "Enter a web address.")]
+    [InlineData("ar", "not an address", "أدخل عنوانًا على الويب.")]
+    public void The_link_box_stays_open_and_says_so_when_the_address_is_none(string code, string typed, string refused)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(ButtonOf(COMMENT, "link")).Click();
+        Assert.Empty(pane.FindAll($"{COMMENT}-link [role=alert]"));
+
+        pane.Find($"{COMMENT}-link-address").Input(typed);
+        pane.Find($"{COMMENT}-link-set").Click();
+
+        Assert.Equal(refused, pane.Find($"{COMMENT}-link [role=alert]").TextContent);
+        Assert.Equal(pane.Find($"{COMMENT}-link [role=alert]").Id, pane.Find($"{COMMENT}-link-address").GetAttribute("aria-describedby"));
+        Assert.Equal(typed, pane.Find($"{COMMENT}-link-address").GetAttribute("value"));
+        Assert.Empty(_textArea.Links);
+
+        pane.Find($"{COMMENT}-link-address").Input("example.com");
+        Assert.Empty(pane.FindAll($"{COMMENT}-link [role=alert]"));
+        pane.Find($"{COMMENT}-link-set").Click();
+
+        Assert.Equal("https://example.com", Assert.Single(_textArea.Links).Address);
+        Assert.Empty(pane.FindAll($"{COMMENT}-link"));
     }
 
     [Fact]

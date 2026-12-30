@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -38,6 +40,21 @@ public sealed class SavedViewSettings
     /// <summary>Whether the closed tasks gather into one Done group.</summary>
     public bool IsDoneGrouped { get; set; }
 
+    /// <summary>What the tasks are grouped by inside each section.</summary>
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public TaskGroupBy GroupBy { get; set; }
+
+    /// <summary>The id of the project's Dropdown field for <see cref="TaskGroupBy.Field" />; one the project no longer lists comes back as no grouping.</summary>
+    public long? GroupFieldId { get; set; }
+
+    /// <summary><see cref="GroupBy" /> with its field.</summary>
+    [JsonIgnore]
+    public TaskGrouping Grouping
+    {
+        get => TaskGrouping.Of(GroupBy, GroupFieldId);
+        set => (GroupBy, GroupFieldId) = value;
+    }
+
     /// <summary>Whether the tasks show without their Tags.</summary>
     public bool HasTagsHidden { get; set; }
 
@@ -63,6 +80,7 @@ public sealed class SavedViewSettings
         Sort = view.Sort,
         IsSortDescending = view.IsSortDescending,
         IsDoneGrouped = view.IsDoneGrouped,
+        Grouping = TaskGrouping.Of(view.GroupBy, view.GroupFieldId),
         HasTagsHidden = view.HasTagsHidden,
         FieldIds = [.. view.FieldIds],
         Queue = view.Queue,
@@ -75,7 +93,7 @@ public sealed class SavedViewSettings
     public bool IsSameBesidesLayout(SavedViewSettings other) =>
         CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
         && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
-        && IsDoneGrouped == other.IsDoneGrouped && HasTagsHidden == other.HasTagsHidden && FieldIds.ToHashSet().SetEquals(other.FieldIds) && Queue == other.Queue;
+        && IsDoneGrouped == other.IsDoneGrouped && Grouping == other.Grouping && HasTagsHidden == other.HasTagsHidden && FieldIds.ToHashSet().SetEquals(other.FieldIds) && Queue == other.Queue;
 
     /// <summary>Puts these settings into <paramref name="view" />.</summary>
     public void WriteTo(SavedView view)
@@ -89,6 +107,7 @@ public sealed class SavedViewSettings
         view.Sort = Sort;
         view.IsSortDescending = IsSortDescending;
         view.IsDoneGrouped = IsDoneGrouped;
+        (view.GroupBy, view.GroupFieldId) = Grouping;
         view.HasTagsHidden = HasTagsHidden;
         view.FieldIds = FieldIds.Distinct().Order().ToList();
         view.Queue = Queue;
@@ -108,6 +127,7 @@ public sealed class SavedViewSettings
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             IsDoneGrouped = IsDoneGrouped,
+            Grouping = Grouping,
             HasTagsHidden = HasTagsHidden,
             FieldIds = FieldIds,
         },
@@ -119,7 +139,7 @@ public sealed class SavedViewSettings
             CalendarSpan = SpanOfLayout,
             CompletionFilter = Layout == ViewLayout.Calendar ? CompletionFilter : null,
             Where = Where,
-            Sort = Sort == TaskSort.DueDate ? Sort : TaskSort.Position,
+            Sort = TaskRowOrder.Among(TaskRowOrder.MY_TASKS_SORTS, Sort),
         },
         _ => new SavedViewSettings { Queue = Queue },
     };

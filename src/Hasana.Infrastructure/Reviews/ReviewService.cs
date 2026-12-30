@@ -294,7 +294,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             ReviewTransition transition = new ReviewedTask(task, state).DeclineWork(deliverable, new ReviewDeclining(callerId, form.Comment.Trim(), clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
-            await notices.ProduceReviewDeclinedAsync(task, deliverable.CurrentRound.AuthorId, cancellationToken);
+            await notices.ProduceReviewDeclinedAsync(task, deliverable.CurrentRound, cancellationToken);
         }, cancellationToken);
     }
 

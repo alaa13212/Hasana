@@ -48,4 +48,11 @@ public enum OrganisationSetting
 
     /// <summary>A person's authenticator code, removed without giving it.</summary>
     AuthenticatorCode,
+
+    TimeZone,
+    WorkWeek,
+    DefaultLanguage,
+
+    /// <summary>The Organisation default of the Weekly capacity of one measure.</summary>
+    WeeklyCapacity,
 }

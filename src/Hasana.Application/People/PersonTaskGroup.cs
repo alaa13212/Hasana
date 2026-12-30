@@ -9,9 +9,6 @@ public sealed record PersonTaskGroup(PersonTaskGroupKind Kind, IReadOnlyList<Per
     public static IReadOnlyList<PersonTaskGroup> ListOf(IEnumerable<PersonTaskRow> open, DateOnly endOfWeek) =>
         open.GroupBy(row => KindOf(row.Task, endOfWeek)).OrderBy(group => group.Key).Select(group => new PersonTaskGroup(group.Key, group.ToList())).ToList();
 
-    /// <summary>The group with its tasks in order of Due date, those of one day in the order they stood.</summary>
-    public PersonTaskGroup ByDueDate() => this with { Rows = Rows.OrderBy(row => row.Task.DueDate).ToList() };
-
     /// <summary>The group with <paramref name="rows" /> in place of its own.</summary>
     public PersonTaskGroup Holding(IReadOnlyList<PersonTaskRow> rows) => this with { Rows = rows };
 

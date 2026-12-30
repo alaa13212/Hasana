@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Capacity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,14 +39,17 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         To = [change.Name, change.To.ToString()],
     };
 
-    /// <summary>The entry, without who or when, for connecting <paramref name="after" /> in place of <paramref name="before" />, null for none; it says of the client secret only that another was given, when nothing else changed.</summary>
-    public static OrganisationSettingChange OfProvider(SignInProvider? before, SignInProvider after)
+    /// <summary>The entry, without who or when, for connecting <paramref name="after" />, null for disconnecting, in place of <paramref name="before" />, null for none; it says of the client secret only that another was given, when nothing else changed. Null when nothing changed.</summary>
+    public static OrganisationSettingChange? OfProvider(SignInProvider? before, SignInProvider? after)
     {
-        string[] from = before is null ? [] : Describe(before);
+        string[] from = Describe(before);
         string[] to = Describe(after);
-        return from.SequenceEqual(to)
-            ? new OrganisationSettingChange { Setting = OrganisationSetting.SignInProviderSecret, From = [RecordedKeys.Set.ToString()], To = [RecordedKeys.Replaced.ToString()] }
-            : new OrganisationSettingChange { Setting = OrganisationSetting.SignInProvider, From = from, To = to };
+        if (!from.SequenceEqual(to))
+            return new OrganisationSettingChange { Setting = OrganisationSetting.SignInProvider, From = from, To = to };
+
+        return before?.EncryptedClientSecret == after?.EncryptedClientSecret
+            ? null
+            : new OrganisationSettingChange { Setting = OrganisationSetting.SignInProviderSecret, From = [RecordedKeys.Set.ToString()], To = [RecordedKeys.Replaced.ToString()] };
     }
 
     /// <summary>The entry, without who or when, for turning password sign-in on or off.</summary>
@@ -55,5 +60,16 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         To = [isOn.ToString()],
     };
 
-    private static string[] Describe(SignInProvider provider) => [provider.Issuer, provider.ClientId, .. provider.AllowedDomains];
+    /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, which is left out for none.</summary>
+    public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
+    {
+        Setting = OrganisationSetting.WeeklyCapacity,
+        From = Describe(change.Measure, change.From),
+        To = Describe(change.Measure, change.To),
+    };
+
+    private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
+        capacity is { } value ? [measure.FieldName, value.ToInvariantString()] : [measure.FieldName];
+
+    private static string[] Describe(SignInProvider? provider) => provider is null ? [] : [provider.Issuer, provider.ClientId, .. provider.AllowedDomains];
 }

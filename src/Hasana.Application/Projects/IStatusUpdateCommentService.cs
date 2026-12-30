@@ -16,13 +16,13 @@ public interface IStatusUpdateCommentService
 
     /// <summary>
     ///     Adds a comment as the caller and answers its id, telling the update's author and those it mentions; refuses with
-    ///     <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.MissingComment" /> and <see cref="Refusal.CommentTooLong" />.
+    ///     <see cref="Refusal.UnknownStatusUpdate" />, <see cref="Refusal.MissingComment" />, also for one that shows a reader nothing, and <see cref="Refusal.CommentTooLong" />.
     /// </summary>
     Task<long> AddCommentAsync(NewStatusUpdateCommentForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Changes the words of the caller's own comment, telling only the people it did not mention before; refuses with
-    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, or <see cref="Refusal.CommentChangeNotAllowed" />.
+    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, <see cref="Refusal.CommentChangeNotAllowed" />, or <see cref="Refusal.MissingComment" /> when it would show a reader nothing.
     /// </summary>
     Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken);
 

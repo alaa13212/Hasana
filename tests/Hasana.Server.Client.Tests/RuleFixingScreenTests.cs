@@ -176,12 +176,12 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "\u2068Urgent\u2069 is used by rules", "Goes on and skips an action", "Stops until it is fixed", "And 3 more rules.", "1 rule in a project you cannot read.")]
-    [InlineData("ar", "تستخدم القواعد \u2068Urgent\u2069", "تستمر وتتخطى إجراءً", "تتوقف إلى أن تُصلَح", "و3 قواعد أخرى.", "قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.")]
+    [InlineData("en", "\u2068Urgent\u2069 is in use", "Goes on and skips an action", "Stops until it is fixed", "And 3 more rules.", "1 rule in a project you cannot read.")]
+    [InlineData("ar", "\u2068Urgent\u2069 قيد الاستخدام", "تستمر وتتخطى إجراءً", "تتوقف إلى أن تُصلَح", "و3 قواعد أخرى.", "قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.")]
     public void Removing_what_rules_use_names_them_first_and_goes_on_once_confirmed(string code, string title, string skips, string stops, string more, string hidden)
     {
         UseLanguage(code);
-        Uses(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Art", HasToStop: true) { IsOfIntake = true }], 3, 1));
+        Uses(new RulesAndFormsInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Art", HasToStop: true) { IsOfIntake = true }], 3, 1));
         IRenderedComponent<ProjectTags> tags = ShowTags();
 
         tags.Find($"#unlist-tag-{TAG}").Click();
@@ -198,8 +198,31 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         tags.Find("#tag-rules-confirm").Click();
 
         Assert.Equal(TAG, Assert.Single(Removed()).TagId);
-        RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesUsingAsync(default!, default)));
+        RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesAndFormsUsingAsync(default!, default)));
         Assert.Equal((RuleThing.Tag, DefaultServerAnswers.LAUNCH, TAG), (asked.Thing, asked.ProjectId, Assert.Single(asked.Ids)));
+    }
+
+    [Theory]
+    [InlineData("en", false, "Tasks from these forms will come without it:")]
+    [InlineData("en", true, "Once this is done, these rules need fixing:")]
+    [InlineData("ar", false, "المهام الواردة من هذه النماذج ستأتي من دونه:")]
+    [InlineData("ar", true, "بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:")]
+    public void Removing_what_forms_use_names_them_with_rules_or_without(string code, bool hasRules, string intro)
+    {
+        UseLanguage(code);
+        Uses(new RulesAndFormsInUse(hasRules ? [new RuleInUse(4, "Tag it", "Launch", HasToStop: false)] : [], 0, 0) { Forms = [new FilterChoice(71, "Banner request"), new FilterChoice(72, "طلب لافتة")] });
+        IRenderedComponent<ProjectTags> tags = ShowTags();
+
+        tags.Find($"#unlist-tag-{TAG}").Click();
+
+        Assert.Equal(["tag-rules"], _elements.OpenedDialogs);
+        Assert.Empty(Removed());
+        Assert.Contains(intro, tags.Find("#tag-rules").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["Banner request", "طلب لافتة"], tags.FindAll("#tag-rules-rules-forms li").Select(form => form.TextContent));
+        Assert.Equal(hasRules, tags.FindAll("#tag-rules-rules-forms-intro").Count == 1);
+        AssertFitsAPhone(tags);
+        tags.Find("#tag-rules-confirm").Click();
+        Assert.Single(Removed());
     }
 
     [Fact]
@@ -209,7 +232,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectTags> tags = ShowTags();
 
         tags.Find($"#unlist-tag-{TAG}").Click();
-        Server.Refuse<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), Refusal.UnknownProject);
+        Server.Refuse<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), Refusal.UnknownProject);
         tags.Find($"#unlist-tag-{TAG}").Click();
 
         Assert.Equal(2, Removed().Count);
@@ -222,16 +245,16 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public void Confirming_a_deletion_names_the_rules_read_when_the_dialog_opens(string code, string checking, string intro)
     {
         UseLanguage(code);
-        TaskCompletionSource<RulesInUse> held = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        TaskCompletionSource<RulesAndFormsInUse> held = Server.Hold<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default));
         IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
         Assert.Equal(checking, page.Find("#delete-project-uses").TextContent.Trim());
         Assert.True(page.Find("#delete-project-confirm").HasAttribute("disabled"));
-        held.SetResult(new RulesInUse([new RuleInUse(4, "Hand over", "Print", HasToStop: false)], 0, 0));
+        held.SetResult(new RulesAndFormsInUse([new RuleInUse(4, "Hand over", "Print", HasToStop: false)], 0, 0));
 
         page.WaitForAssertion(() => Assert.Contains("Hand over", page.Find("#delete-project-uses-rules-4").TextContent, StringComparison.Ordinal));
         Assert.Equal(intro, page.Find("#delete-project-uses p").TextContent);
         Assert.False(page.Find("#delete-project-confirm").HasAttribute("disabled"));
-        RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesUsingAsync(default!, default)));
+        RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesAndFormsUsingAsync(default!, default)));
         Assert.Equal((RuleThing.Project, DefaultServerAnswers.LAUNCH), (asked.Thing, Assert.Single(asked.Ids)));
     }
 
@@ -241,7 +264,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public void A_lookup_that_fails_lets_the_removal_go_on(bool isOffline)
     {
         UseLanguage("en");
-        Server.Fault<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), isOffline ? new HttpRequestException("offline") : new RemoteServiceException("fault", 500));
+        Server.Fault<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), isOffline ? new HttpRequestException("offline") : new RemoteServiceException("fault", 500));
 
         ShowTags().Find($"#unlist-tag-{TAG}").Click();
         IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
@@ -255,7 +278,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public async Task A_lookup_that_never_answers_is_given_up_and_the_removal_goes_on()
     {
         UseLanguage("en");
-        Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        Server.Hold<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default));
         IRenderedComponent<ProjectTags> tags = ShowTags();
         IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
         Task removing = tags.Find($"#unlist-tag-{TAG}").ClickAsync();
@@ -293,7 +316,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
 
     private IRenderedComponent<RulePage> Open(long ruleId) => Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, ruleId));
 
-    private void Uses(RulesInUse uses) => Server.Answer<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), uses);
+    private void Uses(RulesAndFormsInUse uses) => Server.Answer<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), uses);
 
     private IRenderedComponent<ProjectTags> ShowTags()
     {
@@ -305,9 +328,9 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     private IRenderedComponent<ProjectSettingsPage> AskToDeleteProject()
     {
         Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), DefaultServerAnswers.LAUNCH_SETTINGS with { CanDelete = true });
-        int asked = Server.CallsTo<IRuleUseService>(service => service.FindRulesUsingAsync(default!, default)).Count;
+        int asked = Server.CallsTo<IRuleUseService>(service => service.FindRulesAndFormsUsingAsync(default!, default)).Count;
         IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
-        Assert.Equal(asked, Server.CallsTo<IRuleUseService>(service => service.FindRulesUsingAsync(default!, default)).Count);
+        Assert.Equal(asked, Server.CallsTo<IRuleUseService>(service => service.FindRulesAndFormsUsingAsync(default!, default)).Count);
         page.Find("#delete-project").Click();
         return page;
     }

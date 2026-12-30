@@ -1,0 +1,38 @@
+@using Hasana.Application.Forms
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Missing.ToList() is { Count: > 0 } missing)
+{
+    <span class="flex flex-wrap gap-1">
+        @foreach (string key in missing)
+        {
+            <span @key="key" class="badge badge-soft badge-warning badge-sm field-missing">@Localizer[key]</span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The question whose answers may name something that is gone.</summary>
+    [Parameter, EditorRequired]
+    public FormQuestionForm Question { get; set; } = null!;
+
+    /// <summary>What the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
+
+    /// <summary>The names of the strings that tell what is gone.</summary>
+    private IEnumerable<string> Missing
+    {
+        get
+        {
+            if (Places.IsFieldMissing(Question))
+                yield return "FieldIsMissing";
+
+            if (Places.IsTagMissing(Question))
+                yield return "TagIsMissing";
+
+            if (Question.IsSectionLost)
+                yield return "SectionIsMissing";
+        }
+    }
+}

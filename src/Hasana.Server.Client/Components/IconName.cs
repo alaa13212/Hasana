@@ -109,10 +109,14 @@ public enum IconName
 
     Sort,
 
+    Group,
+
     LayoutList,
 
     LayoutBoard,
 
+    Push,
+    Shift,
     Repeat,
 
     Video,
@@ -138,6 +142,7 @@ public enum IconName
     Language,
     PlugConnected,
     PersonOff,
+    PersonQuestion,
     Goal,
     Download,
     Keyboard,
@@ -154,4 +159,5 @@ public enum IconName
     CloudOff,
     ExternalLink,
     Appearance,
+    World,
 }

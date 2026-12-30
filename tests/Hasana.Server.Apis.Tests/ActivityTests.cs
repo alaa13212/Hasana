@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -371,7 +372,43 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
             At = HasanaServer.START.AddMinutes(index),
         }));
 
-        Assert.Equal(ActivityKind.Renamed, Assert.Single(await _activity.GetByAgentsAsync(new AgentActivityQuery(), Ct)).Change?.Kind);
+        Assert.Equal(ActivityKind.Renamed, Assert.Single((await _activity.GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items).Change?.Kind);
+    }
+
+    [Fact]
+    public async Task What_agents_did_is_read_to_its_end_page_by_page_with_nothing_twice_or_left_out()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await SeedAsync(id, Enumerable.Range(0, 70).Select(index => new TaskActivity { ActorKind = ActorKind.Agent, Kind = ActivityKind.Renamed, From = "Sketch", To = $"Task {index}", At = HasanaServer.START.AddMinutes(index / 7) }));
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.ProjectActivities.AddRange(Enumerable.Range(0, 60).Select(index => new ProjectActivity
+            {
+                ProjectId = _project,
+                ActorId = _mona.Id,
+                ActorKind = ActorKind.Agent,
+                Kind = ProjectActivityKind.Renamed,
+                FromLabelOrName = "Brand",
+                ToLabelOrName = $"Project {index}",
+                At = HasanaServer.START.AddMinutes(index / 6),
+            }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        List<AgentActionView> read = [];
+        List<int> sizes = [];
+        ActivityPage<AgentActionView> page;
+        do
+        {
+            page = await _activity.GetByAgentsAsync(new AgentActivityQuery { Before = read.Count == 0 ? null : AgentActionCursor.Of(read[^1]) }, Ct);
+            read.AddRange(page.Items);
+            sizes.Add(page.Items.Count);
+        }
+        while (page.HasMore);
+
+        Assert.Equal([50, 50, 30], sizes);
+        Assert.Equal(130, read.Select(action => action.Change?.To ?? action.ProjectChange!.ToLabelOrName).Distinct().Count());
+        Assert.Equal(read.Select(action => action.At).OrderDescending(), read.Select(action => action.At));
     }
 
     private async Task<IReadOnlyList<ActivityKind>> KindsAsync(long taskId) =>

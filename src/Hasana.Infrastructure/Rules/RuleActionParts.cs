@@ -10,6 +10,7 @@ using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -24,7 +25,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         foreach (RuleActionForm action in actions.Where(action => action.Comment.Length > 0))
             action.Comment = TextLimit.OF_RULE_COMMENT.Store(action.Comment, markdown, cancellationToken).Value;
 
-        if (actions.Any(action => !action.IsComplete))
+        if (actions.Any(action => !action.IsComplete || (action is { Comment.Length: > 0, Roles: RuleRoles.None } && !CommentWords.Read(action.Comment, markdown, cancellationToken).IsSeen)))
             throw new RefusedException(Refusal.IncompleteRule);
     }
 

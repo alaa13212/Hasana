@@ -142,7 +142,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         Assert.Contains("is-completed", page.Find("#agenda-week-2026-11-01-task-27").ClassList);
         Assert.Contains(done, page.Find("#agenda-week-2026-11-01-task-27").TextContent);
         Assert.Equal("Mona Al-Saud", page.Find("#agenda-week-2026-12-06-task-20 .avatar-initials").GetAttribute("aria-label"));
-        Assert.Contains("2", page.Find("#agenda-week-2026-12-06-task-20 .badge").TextContent);
+        Assert.Contains(code == "en" ? "2" : "مرتين", page.Find("#agenda-week-2026-12-06-task-20 .badge").TextContent);
     }
 
     [Theory]

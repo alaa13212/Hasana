@@ -130,7 +130,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         await DeactivateDirectlyAsync(workspace, noor.Id);
         StringWriter nobody = new();
         Assert.Equal(ExitCodes.FAILURE, await workspace.Server.RunAdminLinkAsync(nobody));
-        Assert.Equal($"Hasana has no active workspace admin.{Environment.NewLine}", nobody.ToString());
+        Assert.Equal($"Hasana has no active workspace admin. Give the email of an active person to make them one.{Environment.NewLine}", nobody.ToString());
     }
 
     /// <summary>Signs the first workspace admin in to <paramref name="browser" /> with an admin sign-in link, in place of the session it had.</summary>

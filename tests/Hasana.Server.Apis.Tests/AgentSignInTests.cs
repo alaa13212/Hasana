@@ -159,7 +159,7 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
         Attempt attempt = NewAttempt(agent.ClientId);
 
         await Assert.ThrowsAnyAsync<Exception>(() => workspace.Server.Agents.Consent(sara.Browser)
-            .ApproveAsync(new ApproveAgentForm { Request = attempt.Query }, Ct));
+            .ApproveAsync(new ApproveAgentForm { Request = attempt.Query, PersonId = sara.Id }, Ct));
         Assert.Equal(HttpStatusCode.Forbidden, await workspace.Server.Agents.CallMcpAsync(agent.AccessToken));
     }
 
@@ -176,7 +176,7 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
     internal static async Task<string> ApproveThroughProviderAsync(Approval approval, ProviderAccount account)
     {
         (TestWorkspace workspace, CookieContainer browser, Attempt attempt) = approval;
-        ApproveAgentForm form = new() { Request = attempt.Query, HasanaAddress = HasanaServer.BROWSER_ADDRESS };
+        ApproveAgentForm form = await workspace.Server.Agents.FormAsync(browser, attempt);
         string atProvider = await workspace.Server.Agents.Consent(browser).ApproveAsync(form, Ct);
         FinishedProviderSignIn finished = await workspace.Server.Api<ISignInService>(browser).FinishProviderSignInAsync(workspace.Server.Provider.SignIn(atProvider, account), Ct);
         return ParameterOf(finished.AgentReturnAddress!, "code");

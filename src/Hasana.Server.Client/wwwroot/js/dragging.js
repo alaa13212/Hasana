@@ -109,14 +109,14 @@ function isOverTaker(event, held, root, lists) {
         .some(under => areas.some(area => area.contains(under)));
 }
 
-/** Tells the receiver where an item was dropped. */
+/** Tells the receiver where an item was dropped: the section, the group of it and the place there. */
 function report(event, receiver) {
     const { item, from, to, oldDraggableIndex, newDraggableIndex } = event;
     if (from === to && oldDraggableIndex === newDraggableIndex)
         return;
 
     const sectionId = to.dataset.sectionId ? Number(to.dataset.sectionId) : null;
-    receiver.invokeMethodAsync(DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), sectionId, position: newDraggableIndex + 1, isSection: to.matches(SECTION_LIST) });
+    receiver.invokeMethodAsync(DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), sectionId, position: newDraggableIndex + 1, isSection: to.matches(SECTION_LIST), group: to.dataset.group ?? null });
 }
 
 /** Lets the items of the slot lists under root, which come and go with it, be dragged onto its slots: a day of a list, or a whole slot, while the screen is wide enough to show panes beside the page, until the returned handle's remove is called. */

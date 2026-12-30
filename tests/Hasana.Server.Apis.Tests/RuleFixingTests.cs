@@ -296,7 +296,7 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
             await db.Projects.Where(project => project.Id == secret).ExecuteUpdateAsync(setters => setters.SetProperty(project => project.TeamId, Cast.StudioId), Ct);
 
 
-        RulesInUse sections = await UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Section, doing).In(Cast.ProjectId));
+        RulesAndFormsInUse sections = await UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Section, doing).In(Cast.ProjectId));
         Assert.Equal([(skips, "Skips", "Spring release", false), (stops, "Stops", "Spring release", true)], sections.Rules.Select(rule => (rule.Id, rule.Name, rule.HolderName, rule.HasToStop)));
         Assert.Equal((0, 1), (sections.MoreCount, sections.HiddenCount));
         Assert.Equal([skips], (await UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Field, notes).In(Cast.ProjectId))).Rules.Select(rule => rule.Id));

@@ -12,6 +12,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
+@using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Calendar
@@ -80,6 +81,10 @@
                         <Icon Name="IconName.Check" Class="size-4"/>
                         @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
                     </ActionButton>
+                }
+                @if (!acted.IsTriageAwaited() && CompletionReasons.KeyOf(acted) is { } reason)
+                {
+                    <p id="pane-complete-reason" class="text-muted text-sm">@Localizer[reason]</p>
                 }
                 <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
             }
@@ -232,6 +237,10 @@
             else
             {
                 <SectionOutlet SectionName="@_requestPlace"/>
+                @foreach (DeliverableView deliverable in task.Review?.Deliverables ?? [])
+                {
+                    <SectionOutlet @key="deliverable.Id" SectionName="@TaskReview.AttachPlaceOf(_requestPlace, deliverable.Id)"/>
+                }
                 <RefusalAlert Refusal="Refusal"/>
                 <AssignmentForms @ref="_assignmentForms" OnAssign="asked => Make(TaskAssigned(asked.Form), () => SendAssignmentAsync(asked))" OnSent="ReloadPaneAsync"/>
 
@@ -242,7 +251,7 @@
                 <TaskTriage @ref="_triage" Detail="LastRead" Changes="_changes" Teams="Candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (IsReviewAwaited(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited() || LastRead.IsDecisionAwaited())
                 {
@@ -251,7 +260,7 @@
 
                 @if (!IsReviewAwaited(task) && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">
@@ -365,7 +374,7 @@
 
                 @if (!IsReviewAwaited(task) && !IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
                 <TaskDecisions Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
 
@@ -390,7 +399,7 @@
                             }
                         </Actions>
                         <ChildContent>
-                            <AttachmentList Id="task-files" Items="task.Attachments ?? []" OnChanged="ReloadPaneAsync"/>
+                            <AttachmentList Id="task-files" Items="task.Attachments ?? []" TaskId="TaskId" AfterRemovalId="task-attach-file" OnChanged="ReloadPaneAsync"/>
                         </ChildContent>
                     </PageSection>
                 }
@@ -548,6 +557,8 @@
     /// <summary>The task as last read, for the parts that ask the server for more with every new read.</summary>
     private TaskDetail LastRead => _changes.Read!;
 
+    protected override bool IsReadOnNewDay => true;
+
     public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, Candidates, Me?.Id);
 
     public override async ValueTask DisposeAsync()
@@ -566,7 +577,7 @@
     /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
 
-    protected override async Task ReloadOnReturnAsync()
+    protected override async Task ReadShownAgainAsync()
     {
         await RefreshAsync();
         StateHasChanged();
@@ -637,13 +648,13 @@
     }
 
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
-    private static bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited() || task.Status == WorkStatus.InReview;
+    private bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited(Me?.Id) || task.Status == WorkStatus.InReview;
 
     /// <summary>Whether the review stands out before anything else: it waits for the person, or did when the task was last read.</summary>
-    private bool IsReviewAwaited(TaskDetail task) => task.IsReviewAwaited() || LastRead.IsReviewAwaited();
+    private bool IsReviewAwaited(TaskDetail task) => task.IsReviewAwaited(Me?.Id) || LastRead.IsReviewAwaited(Me?.Id);
 
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
-    private static bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited() || task.IsDecisionAwaited();
+    private bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited(Me?.Id) || task.IsDecisionAwaited();
 
     /// <summary>Whether the person may add anything to the task that is not set yet.</summary>
     private static bool HasAddable(TaskDetail task) =>
@@ -653,7 +664,7 @@
         || task.Homes.Any(home => home.CanEdit);
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
-    private static bool HasMenu(TaskStanding standing) =>
+    private bool HasMenu(TaskStanding standing) =>
         standing.Task.CanDelete || standing.Task.CanDuplicate || standing.Task.CanMarkMilestone || standing.Task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0
         || (standing.Task.CanEdit && IsAttentionAwaited(standing.Task)) || standing.CanStop;
 

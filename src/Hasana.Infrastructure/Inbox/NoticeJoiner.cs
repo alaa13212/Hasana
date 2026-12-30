@@ -1,5 +1,6 @@
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
@@ -18,7 +19,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     /// <summary>The most notices about one task that a message stands for.</summary>
     private const int MAX_ABOUT_TASK = 50;
 
-    private static readonly ActivityKind[] DECLINES = [ActivityKind.Declined];
+    private static readonly ActivityKind[] DECLINES = [ActivityKind.Declined, ActivityKind.ReviewDeclined];
 
     /// <summary>The changes that move a task's Due date.</summary>
     private static readonly ActivityKind[] DUE_DATE_MOVES =
@@ -55,6 +56,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         long[] itemIds = waiting.Notices.Select(notice => notice.Item.Id).Distinct().ToArray();
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Team)
             .Include(item => item.Comment).Include(item => item.StatusUpdateComment).Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
+            .Include(item => item.ReviewRounds).ThenInclude(link => link.ReviewRound.Deliverable)
             .Include(item => item.WizardRound).Include(item => item.Form)
             .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null
                            && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
@@ -98,22 +100,21 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         });
     }
 
-    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining behind each of <paramref name="told" />, in its order.</summary>
+    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining, after the name of the deliverable declined if any, behind each of <paramref name="told" />, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadWordsAsync(IReadOnlyList<InboxItem> told, CancellationToken cancellationToken) =>
-        told.All(item => item.Kind == NoticeKind.Declined) ? await ReadReasonsAsync(told, DECLINES, cancellationToken) : told.Select(WordsOf).ToList();
+        told.All(item => item.Kind is NoticeKind.Declined or NoticeKind.ReviewDeclined) ? (await ReadReasonsAsync(told, DECLINES, cancellationToken)).Zip(told, NamingDeliverable).ToList() : told.Select(WordsOf).ToList();
 
     /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each of <paramref name="told" /> had when it was told, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadReasonsAsync(IReadOnlyList<InboxItem> told, ActivityKind[] kinds, CancellationToken cancellationToken)
     {
         long[] itemIds = told.Where(item => item.Kind != NoticeKind.DueDateChangeUndone).Select(item => item.Id).ToArray();
-        Dictionary<long, string?> reasons = await db.InboxItems.Where(item => itemIds.Contains(item.Id)).Select(item => new
-        {
-            item.Id,
-            Reason = db.TaskActivities.Where(entry => entry.TaskId == item.TaskId && kinds.Contains(entry.Kind) && entry.At <= item.CreatedAt).OrderByDescending(entry => entry.Id)
-                .Select(entry => entry.Kind == ActivityKind.Declined ? entry.To : entry.Kind == ActivityKind.DueDateChanged ? entry.Reason : null).FirstOrDefault(),
-        }).ToDictionaryAsync(item => item.Id, item => item.Reason, cancellationToken);
+        IReadOnlyDictionary<long, string?> reasons = await db.ReadReasonsAsync(itemIds, kinds, cancellationToken);
         return told.Select(item => new WrittenWords(reasons.GetValueOrDefault(item.Id) ?? string.Empty, IsRich: false)).ToList();
     }
+
+    /// <summary><paramref name="reason" /> after the name of the deliverable <paramref name="item" /> is about; alone for none or one without a name.</summary>
+    private static WrittenWords NamingDeliverable(WrittenWords reason, InboxItem item) =>
+        item.ReviewRounds.FirstOrDefault()?.ReviewRound.Deliverable.Name is { Length: > 0 } name ? reason with { Text = $"{name.Isolated()}: {reason.Text}" } : reason;
 
     /// <summary>The words <paramref name="item" /> itself leads to, empty for none.</summary>
     private static WrittenWords WordsOf(InboxItem item)

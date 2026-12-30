@@ -21,7 +21,14 @@
     }
     else if (Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
     {
-        <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>
+        @if (!IsCountUnsettled)
+        {
+            <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>
+        }
+        @if (StillNeeded.Any())
+        {
+            <span>@(IsCountUnsettled ? null : " · ")@Localizer["ReviewStillNeeds"] @Names(StillNeeded)</span>
+        }
     }
     else
     {
@@ -31,9 +38,9 @@
     {
         <span> · <UserTextList Texts="objectors"/></span>
     }
-    @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && Waiting.Any())
+    @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && WaitingBeside.Any())
     {
-        <span> · @Localizer["ReviewWaitingOn"] @Names(Waiting)</span>
+        <span> · @Localizer["ReviewWaitingOn"] @Names(WaitingBeside)</span>
     }
 </p>
 
@@ -74,6 +81,16 @@
                 : (Spoken.Count(deliverable => deliverable.Outcome == ReviewOutcome.Approved), Spoken.Count());
         }
     }
+
+    /// <summary>Whether how many approvals it takes still moves with who gives them, while a Required reviewer has not.</summary>
+    private bool IsCountUnsettled =>
+        (Only ?? (Review.Deliverables is [{ } single] ? single : null)) is { Rule: not ApprovalRule.All } && StillNeeded.Any();
+
+    /// <summary>The Required reviewers who have not answered.</summary>
+    private IEnumerable<(Named Who, DeliverableView Deliverable)> StillNeeded => Outcome != ReviewOutcome.Pending ? [] : Waiting.Where(IsRequired);
+
+    /// <summary>Whoever else is waited on.</summary>
+    private IEnumerable<(Named Who, DeliverableView Deliverable)> WaitingBeside => Outcome != ReviewOutcome.Pending ? Waiting : Waiting.Where(waited => !IsRequired(waited));
 
     private IEnumerable<(Named Who, DeliverableView Deliverable)> Waiting
     {
@@ -117,6 +134,9 @@
                 .Select(verdict => (new Named(verdict.GivenBy), deliverable)));
         }
     }
+
+    private static bool IsRequired((Named Who, DeliverableView Deliverable) waited) =>
+        waited.Who.Person is { } person && waited.Deliverable.Reviewers.Any(reviewer => reviewer.IsRequired && reviewer.Person.Id == person.Id);
 
     /// <summary>The people and teams, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
     private RenderFragment Names(IEnumerable<(Named Who, DeliverableView Deliverable)> answering)

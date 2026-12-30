@@ -9,7 +9,7 @@
 @inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
-<SettingsLayout Heading="@Localizer["DeletedItems"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeletedIntro", DeletionRetention.DAYS].Value : null)" IsWide="true">
+<SettingsLayout Heading="@Localizer["DeletedItems"]" Intro="@(IsForAdmin ? Localizer["DeletedIntro", DeletionRetention.DAYS].Value : null)" IsWide="true">
     <AdminOnly Refused="Refusal">
         <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items.Shown" EmptyText="@Localizer["NoDeletedItems"]" IsPlain="true" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
             <ItemTemplate Context="item">

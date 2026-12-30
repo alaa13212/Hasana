@@ -25,7 +25,7 @@ public sealed class HostileMarkdownTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Theory]
+    [Theory(DisableParallelization = true)]
     [InlineData("[a](")]
     [InlineData("[")]
     [InlineData("![[]")]
@@ -57,7 +57,7 @@ public sealed class HostileMarkdownTests
         Assert.True(watch.Elapsed < LIMIT + GRACE, $"Took {watch.Elapsed}.");
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public void The_mentions_of_a_full_file_are_found_in_time()
     {
         MarkdownDocument document = string.Join("\n\n", Enumerable.Range(1, 45_000).Select(id => $"[](hasana:task/{id})")).ParseMarkdown(ParseWork.Unlimited(Ct));

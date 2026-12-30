@@ -37,14 +37,14 @@ public sealed class AgentClient
     /// <summary>When a workspace admin blocked the client for everyone; null while it is not blocked.</summary>
     public DateTimeOffset? BlockedAt { get; set; }
 
-    /// <summary>The websites a blocked client was seen to be at: that of its metadata document and those its connections returned to.</summary>
+    /// <summary>The websites and address schemes of its own that a blocked client was seen at: those of its metadata document and of the addresses its connections returned to.</summary>
     public string[] BlockedHosts { get; set; } = [];
 
     /// <summary>The host of the metadata document's address; null for a registered client.</summary>
     public string? Host => IsMetadataDocument && Uri.TryCreate(ClientId, UriKind.Absolute, out Uri? address) ? address.Authority : null;
 
-    /// <summary>The letters and digits of the name, case aside; empty when the name is only the host of a return address.</summary>
-    private string NameKey => ReturnAddresses.Any(address => RedirectAddress.HostOf(address) == Name) ? string.Empty : new string(Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+    /// <summary>The letters and digits of the name, case aside; empty when the name is only the place of a return address.</summary>
+    private string NameKey => ReturnAddresses.Any(address => RedirectAddress.PlaceOf(address) == Name) ? string.Empty : new string(Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     /// <summary>Whether the client may have a person sent back to <paramref name="address" />.</summary>
     public bool AllowsRedirect(string address) => ReturnAddresses.Any(registered => RedirectAddress.Matches(registered, address));
@@ -53,17 +53,17 @@ public sealed class AgentClient
     public void Block(DateTimeOffset now, IEnumerable<string> usedAddresses)
     {
         BlockedAt ??= now;
-        BlockedHosts = WebsitesOf(IsMetadataDocument ? usedAddresses.Append(ClientId) : usedAddresses);
+        BlockedHosts = OwnPlacesOf(IsMetadataDocument ? usedAddresses.Append(ClientId) : usedAddresses);
     }
 
     /// <summary>
     ///     Whether blocking <paramref name="blocked" /> blocks this client: it has the same client id, the same name, letters
-    ///     and digits only and case aside, or its metadata document or a return address is at a website of the blocked one.
+    ///     and digits only and case aside, or its metadata document or a return address is at a website or has the address scheme of the blocked one.
     /// </summary>
     public bool IsBlockedWith(AgentClient blocked) =>
         ClientId == blocked.ClientId
         || (NameKey.Length > 0 && NameKey == blocked.NameKey)
-        || WebsitesOf(IsMetadataDocument ? ReturnAddresses.Append(ClientId) : ReturnAddresses).Intersect(blocked.BlockedHosts).Any();
+        || OwnPlacesOf(IsMetadataDocument ? ReturnAddresses.Append(ClientId) : ReturnAddresses).Intersect(blocked.BlockedHosts).Any();
 
-    private static string[] WebsitesOf(IEnumerable<string> addresses) => addresses.Select(RedirectAddress.WebsiteOf).OfType<string>().Distinct().ToArray();
+    private static string[] OwnPlacesOf(IEnumerable<string> addresses) => addresses.Select(RedirectAddress.OwnPlaceOf).OfType<string>().Distinct().ToArray();
 }

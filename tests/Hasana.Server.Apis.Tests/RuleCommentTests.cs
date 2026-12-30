@@ -153,6 +153,19 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
         await RefusedAsync(Refusal.IncompleteRule, RuleCast.Say("  "));
     }
 
+    [Theory]
+    [InlineData("-")]
+    [InlineData(">")]
+    public async Task A_comment_that_shows_nothing_is_refused_unless_it_mentions_roles(string comment)
+    {
+        await RefusedAsync(Refusal.IncompleteRule, RuleCast.Say(comment));
+        await TestWorkspace.AssertRefusedAsync(Refusal.IncompleteRule, () => Rules.MakeInIntakeAsync(("Refused", RuleCast.Lands()), RuleCast.Ask(comment)));
+
+        await Rules.MakeAsync(("Tell the requester", RuleCast.Added), RuleCast.Say(comment, RuleRoles.Requester));
+
+        Assert.Equal(["Tell the requester"], (await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Select(rule => rule.Name));
+    }
+
     private static string Mention(TestWorkspace.Member member) => $"[@x](hasana:person/{member.Id})";
 
     private Task RefusedAsync(Refusal expected, RuleActionForm action) => TestWorkspace.AssertRefusedAsync(expected, () => Rules.MakeAsync(("Refused", RuleCast.Added), action));

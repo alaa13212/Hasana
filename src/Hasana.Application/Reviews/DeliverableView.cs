@@ -50,6 +50,17 @@ public sealed record DeliverableView(
     /// <summary>The other reviewers who can no longer review, whom the next round the reader may ask for leaves out.</summary>
     public IReadOnlyList<PersonSummary> LeftOut { get; init; } = [];
 
+    /// <summary>Who declined to review the round that waits and was not asked again.</summary>
+    public IReadOnlyList<ReviewDeclineView> Declines { get; init; } = [];
+
+    /// <summary>Whether GitHub gives the verdict on the round that waits.</summary>
+    [JsonIgnore]
+    public bool IsLeftToGitHub => IsPending && PullRequest is { IsDeciding: true };
+
+    /// <summary>Whether its round waits while nobody is asked to answer, until its Author asks someone.</summary>
+    [JsonIgnore]
+    public bool IsUnasked => IsPending && !IsLeftToGitHub && !IsStalled && Team is null && WaitingOn.Count == 0;
+
     /// <summary>The reviewers the next round asks again.</summary>
     [JsonIgnore]
     public IEnumerable<ReviewerView> AskedAgain => Reviewers.Where(reviewer => !reviewer.IsDeactivated && LeftOut.Concat(UnableRequired).All(person => person.Id != reviewer.Person.Id));
@@ -64,7 +75,7 @@ public sealed record DeliverableView(
             .OrderBy(reviewer => reviewer.Person.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(reviewer => reviewer.PersonId)
             .ToList();
-        HashSet<long> waiting = deliverable.WaitingOn.ToHashSet();
+        HashSet<long> waiting = deliverable.IsPending ? deliverable.WaitingOn.ToHashSet() : [];
         DeliverableRights rights = deliverable.RightsFor(reading.Viewer);
         ReviewRound current = deliverable.CurrentRound;
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
@@ -84,6 +95,7 @@ public sealed record DeliverableView(
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
             UnableRequired = reading.UnableRequired,
+            Declines = deliverable.IsPending ? reading.Declines.Where(decline => !deliverable.IsReviewer(decline.Person.Id)).ToList() : [],
             LeftOut = reviewers.Where(reviewer => reading.LeftOutIds.Contains(reviewer.PersonId) && reading.UnableRequired.All(person => person.Id != reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
         };
     }
@@ -119,11 +131,11 @@ public sealed record DeliverableView(
         return (answered with { Reviewers = reviewers, Approvals = approvals }).Decided(Team is not null && outcome == ReviewOutcome.Approved ? ReviewOutcome.Pending : outcome).LeftBy(verdict.Reviewer.Id);
     }
 
-    /// <summary>The deliverable once its reader, whose id is <paramref name="readerId" />, declined to review it.</summary>
-    public DeliverableView Declined(long readerId) => LeftBy(readerId) with { Reviewers = Reviewers.Where(reviewer => reviewer.Person.Id != readerId).ToList() };
+    /// <summary>The deliverable once its reader declined to review it, as <paramref name="decline" /> says.</summary>
+    public DeliverableView Declined(ReviewDeclineView decline) => Without(decline.Person.Id) with { Declines = [.. Declines, decline] };
 
     /// <summary>The deliverable with <paramref name="person" /> as its reviewer in place of its reader, whose id is <paramref name="readerId" />.</summary>
-    public DeliverableView HandedTo(PersonSummary person, long readerId) => CanHand ? Declined(readerId).AwaitingAlso(person) : this;
+    public DeliverableView HandedTo(PersonSummary person, long readerId) => CanHand ? Without(readerId).AwaitingAlso(person) : this;
 
     /// <summary>The deliverable with <paramref name="person" /> as a reviewer its team's request was routed to.</summary>
     public DeliverableView RoutedTo(PersonSummary person) => CanRoute ? AwaitingAlso(person) with { Team = null, CanRoute = false } : this;
@@ -147,6 +159,7 @@ public sealed record DeliverableView(
             DueDate = form.DueDate ?? DueDate,
             Link = form.Link,
             IsStalled = false,
+            Declines = Declines.Where(decline => !form.ReviewerIds.Contains(decline.Person.Id)).ToList(),
         };
     }
 
@@ -163,6 +176,7 @@ public sealed record DeliverableView(
         Reviewers = AskedAgain.Select(reviewer => reviewer.Answering(null)).ToList(),
         WaitingOn = AskedAgain.Select(reviewer => reviewer.Person).ToList(),
         LeftOut = [],
+        Declines = [],
         CanResubmit = false,
         CanAttach = false,
     };
@@ -171,6 +185,8 @@ public sealed record DeliverableView(
     public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
 
     private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [] };
+
+    private DeliverableView Without(long readerId) => LeftBy(readerId) with { Reviewers = Reviewers.Where(reviewer => reviewer.Person.Id != readerId).ToList() };
 
     private DeliverableView LeftBy(long readerId) => this with
     {

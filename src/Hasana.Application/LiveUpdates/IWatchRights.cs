@@ -12,8 +12,8 @@ public interface IWatchRights
     Task RequireProjectAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Those of <paramref name="items" />, each <see cref="LiveItem.IsWatchedInLists" />, that <see cref="RequireTaskAsync" /> and
-    ///     <see cref="RequireProjectAsync" /> do not refuse, in the same queries however many there are.
+    ///     Those of <paramref name="items" />, each <see cref="LiveItem.IsWatchedInLists" />, that the caller
+    ///     may read, in the same queries however many there are.
     /// </summary>
     Task<IReadOnlySet<LiveItem>> WatchableAmongAsync(IReadOnlyCollection<LiveItem> items, CancellationToken cancellationToken);
 }

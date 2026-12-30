@@ -11,6 +11,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -18,6 +19,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectsPageTests : LocalisedContextBase
 {
+    private static readonly DateTimeOffset NOW = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan A_FEW_SECONDS = TimeSpan.FromSeconds(6);
+
     private readonly StubChangeFeed _feed = new();
 
     public ProjectsPageTests()
@@ -56,13 +60,78 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
-        Assert.Equal([LiveItem.ProjectList], _feed.Watching);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
             [.. DefaultServerAnswers.PROJECTS, new ProjectSummary(3, "Summer", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art")]);
 
         await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
 
         Assert.Equal(3, page.FindAll("#projects li").Count);
+    }
+
+    [Fact]
+    public void Task_changes_in_the_listed_projects_are_gathered_into_one_read()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        LiveItem[] listed = DefaultServerAnswers.PROJECTS.Select(project => new LiveItem(LiveItemKind.Project, project.Id)).OrderBy(item => item.Id).ToArray();
+        Assert.Equal([LiveItem.ProjectList, .. listed], _feed.Watching.OrderBy(item => item.Kind).ThenBy(item => item.Id));
+        Server.ClearCalls();
+
+        foreach (LiveItem project in listed.Concat(listed))
+            _ = page.InvokeAsync(() => _feed.RaiseAsync(project));
+
+        Assert.Equal(0, Reads());
+        AnswerProjects([DefaultServerAnswers.PROJECTS[0] with { Name = "Counted anew" }]);
+        clock.Advance(A_FEW_SECONDS);
+        page.WaitForAssertion(() => Assert.Contains("Counted anew", page.Find("#projects").TextContent));
+        Assert.Equal(1, Reads());
+
+        clock.Advance(A_FEW_SECONDS);
+        Assert.Equal(1, Reads());
+    }
+
+    [Fact]
+    public void Task_changes_are_gathered_for_a_time_of_its_own_each_time()
+    {
+        const int rounds = 8;
+        UseLanguage("en");
+        WaitsClock clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        LiveItem listed = new(LiveItemKind.Project, DefaultServerAnswers.PROJECTS[0].Id);
+        Server.ClearCalls();
+        int before = Waits().Count;
+
+        for (int round = 1; round <= rounds; round++)
+        {
+            _ = page.InvokeAsync(() => _feed.RaiseAsync(listed));
+            page.WaitForAssertion(() => Assert.Equal(before + round, Waits().Count));
+            clock.Advance(A_FEW_SECONDS);
+            page.WaitForAssertion(() => Assert.Equal(round, Reads()));
+        }
+
+        Assert.True(Waits().Skip(before).Distinct().Count() > 1);
+        return;
+
+        IReadOnlyList<TimeSpan> Waits() => clock.WaitsWithin(TimeSpan.FromSeconds(3), A_FEW_SECONDS);
+    }
+
+    [Fact]
+    public async Task A_gathered_change_that_another_read_showed_already_is_not_read_again()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        Server.ClearCalls();
+
+        _ = page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.PROJECTS[0].Id)));
+        await page.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+        clock.Advance(A_FEW_SECONDS);
+
+        Assert.Equal(1, Reads());
     }
 
     [Fact]
@@ -294,6 +363,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         AssertFitsAPhone(Render<ProjectsPage>());
     }
+
+    private int Reads() => Server.CallsTo<IProjectService>(service => service.GetProjectsAsync(default)).Count;
 
     private void AnswerProjects(IReadOnlyList<ProjectSummary> projects) => Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), projects);
 }

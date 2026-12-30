@@ -202,6 +202,9 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
 
         Assert.Equal("January 2027", page.Find("#calendar-heading").TextContent);
         Assert.Contains("Paint", page.Find(".timeline-carried").TextContent);
+        await page.InvokeAsync(() => _dragging.TurnCalendarAsync(-1));
+        Assert.Single(Elements.Shown);
+        await page.InvokeAsync(() => _dragging.TurnCalendarAsync(1));
 
         await DragAsync(page, Drop(PAINT, landed));
 

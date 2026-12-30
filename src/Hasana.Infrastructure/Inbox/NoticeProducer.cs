@@ -242,7 +242,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
         long[] leaders = task.QuestionAskedByTeamId is { } teamId ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken) : [];
-        long[] told = [.. new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Union(leaders)];
+        long[] told = task.QuestionAskedById is { } askerId ? [askerId] : leaders;
         Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
@@ -421,10 +421,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync(JoinRounds(deliveries), cancellationToken);
     }
 
-    public async Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
+    public async Task ProduceReviewDeclinedAsync(TaskItem task, ReviewRound round, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.ReviewDeclined, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, [authorId])], cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.ReviewDeclined, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow(), ReviewRounds = [round] };
+        await DeliverAsync([new Delivery(notice, [round.AuthorId])], cancellationToken);
     }
 
     public async Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken)

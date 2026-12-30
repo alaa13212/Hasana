@@ -30,6 +30,9 @@
     private bool _isSending;
     private bool _isPressing;
 
+    /// <summary>Whether the answers are saved as they show.</summary>
+    private bool _isSaved;
+
     /// <summary>The form's element id; null for none.</summary>
     [Parameter]
     public string? Id { get; set; }
@@ -61,6 +64,10 @@
     /// <summary>The form's fields around its messages and buttons, given those; null for fields above them.</summary>
     [Parameter]
     public RenderFragment<RenderFragment>? Frame { get; set; }
+
+    /// <summary>The element id of the note that the answers were saved, which goes as one changes; null for no note.</summary>
+    [Parameter]
+    public string? SavedNoteId { get; set; }
 
     /// <summary>Whether the form is one short line, such as adding a task: the field and a quiet button that shows while typing.</summary>
     [Parameter]
@@ -128,7 +135,7 @@
                     attributes[ending] = EventCallback.Factory.Create(this, Release);
             }
 
-            if (_isPressing || OnTyped.HasDelegate)
+            if (_isPressing || _isSaved || OnTyped.HasDelegate)
                 attributes[TYPED_EVENT] = EventCallback.Factory.Create(this, TypeAsync);
 
             return attributes;
@@ -158,6 +165,10 @@
             {
                 @Submit
             }
+            @if (_isSaved && SavedNoteId is not null)
+            {
+                <p id="@SavedNoteId" class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+            }
         </text>;
 
     /// <summary>Where refusals about no single answer show.</summary>
@@ -178,6 +189,7 @@
         if (_isSending || !await WaitForFilesAsync())
             return;
 
+        _isSaved = false;
         _isPressing = false;
         _changedWhilePressing.Clear();
         if (!await _editContext.ValidateAsync())
@@ -196,6 +208,7 @@
         if (refused is null)
         {
             _editContext.MarkAsUnmodified();
+            _isSaved = true;
             await OnAccepted.InvokeAsync();
             return;
         }
@@ -214,6 +227,9 @@
         Mark(refused);
         await OnRefused.InvokeAsync(refused.Reason);
     }
+
+    /// <summary>Takes the note that the answers were saved away, after an answer changed outside the form's fields.</summary>
+    public void ForgetSaved() => _isSaved = false;
 
     protected override void OnInitialized()
     {
@@ -251,6 +267,12 @@
     /// <summary>Checks an answer that changed: at once, or at the end of the press during which it did.</summary>
     private void CheckChangedAnswer(object? sender, FieldChangedEventArgs args)
     {
+        if (_isSaved)
+        {
+            _isSaved = false;
+            StateHasChanged();
+        }
+
         _ = OnAnswerChanged.InvokeAsync();
 
         if (_isPressing)
@@ -283,6 +305,7 @@
     private Task TypeAsync()
     {
         Release();
+        _isSaved = false;
         return OnTyped.InvokeAsync();
     }
 

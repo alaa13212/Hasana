@@ -1,0 +1,53 @@
+@implements IDisposable
+@using Hasana.Application.WizardRounds
+@using Hasana.Server.Client.Extensions
+@using Microsoft.Extensions.Logging
+@inject IWizardRoundService Rounds
+@inject TimeProvider Clock
+@inject ILogger<RoundRemovalNote> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_rounds.Latest is null)
+{
+    <span id="@Id" role="status">@Localizer["RemoveRoundUnread"]</span>
+}
+else if (Round is { } round)
+{
+    int begun = round.People.Count(person => person.HasBegun);
+    <span id="@Id" role="status">
+        @Localizer["RemoveRoundQuestions".PluralKey(round.Total), round.Total]
+        @Localizer["RemoveRoundAnswerers".PluralKey(begun), begun]
+        @if (round is { CanChange: true, IsClosed: false })
+        {
+            @(" ")
+            @Localizer["RemoveRoundCloseInstead", Localizer["WizardClose"]]
+        }
+    </span>
+}
+
+@code {
+    private TaskReadLoader<IReadOnlyList<WizardRoundSummary>> _rounds = null!;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the task the file is on.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the file that may be a Wizard round; nothing shows for any other once the rounds are read.</summary>
+    [Parameter, EditorRequired]
+    public long AttachmentId { get; set; }
+
+    private WizardRoundSummary? Round => _rounds.Latest?.FirstOrDefault(round => round.AttachmentId == AttachmentId);
+
+    public void Dispose() => _rounds.Dispose();
+
+    protected override void OnInitialized() =>
+        _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>((taskId, cancellationToken) => Rounds.GetRoundsAsync(taskId, cancellationToken), Clock, Logger, StateHasChanged)
+        {
+            What = "Wizard rounds",
+        };
+
+    protected override Task OnInitializedAsync() => _rounds.BeginLoadAsync(TaskId);
+}

@@ -9,6 +9,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -80,12 +81,35 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("drive.example/hero", "https://drive.example/hero")]
+    [InlineData(" WWW.drive.example:8080?a=1#b ", "https://WWW.drive.example:8080?a=1#b")]
+    [InlineData("youtube.com/@channel", "https://youtube.com/@channel")]
+    [InlineData("موقع.example", "https://موقع.example")]
+    public async Task A_link_typed_without_a_scheme_goes_over_https(string typed, string address)
+    {
+        await LinkAsync(_mona, (typed, string.Empty));
+
+        AttachmentView link = Assert.Single((await DetailAsync()).Attachments!);
+        Assert.Equal((address, address), (link.Name, link.Address));
+    }
+
+    [Fact]
+    public async Task A_link_that_is_too_long_once_it_has_its_scheme_is_refused()
+    {
+        string typed = "drive.example/".PadRight(Attachment.MAX_URL_LENGTH, 'a');
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.LinkTooLong, () => LinkAsync(_mona, (typed, "The hero")));
+    }
+
+    [Theory]
     [InlineData("javascript:alert(1)", Refusal.InvalidLink)]
     [InlineData("data:text/html,<script>alert(1)</script>", Refusal.InvalidLink)]
     [InlineData("file:///etc/passwd", Refusal.InvalidLink)]
     [InlineData("ftp://drive.example/hero", Refusal.InvalidLink)]
     [InlineData("/api/v1/attachments/1", Refusal.InvalidLink)]
-    [InlineData("drive.example/hero", Refusal.InvalidLink)]
+    [InlineData("not an address", Refusal.InvalidLink)]
+    [InlineData("nowhere", Refusal.InvalidLink)]
+    [InlineData("mona@drive.example", Refusal.InvalidLink)]
     [InlineData(" ", Refusal.MissingLink)]
     public async Task A_link_is_an_http_or_https_address(string url, Refusal refusal)
     {

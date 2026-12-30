@@ -5,7 +5,7 @@ using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>What the Rules that use it are asked for: things of one kind that the caller is about to remove.</summary>
+/// <summary>What the Rules and Forms that use it are asked for: things of one kind that the caller is about to remove.</summary>
 public sealed class RuleUseQuery
 {
     public RuleThing Thing { get; set; }

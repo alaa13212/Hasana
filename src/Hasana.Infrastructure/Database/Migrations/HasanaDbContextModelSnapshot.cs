@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230035638_StandInsForReviewers";
+    public override string LastMigrationId => "20261230060258_ProviderDisconnection";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1249,6 +1249,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("email_ask");
 
+                b.Property<bool>("HasLostSection")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_lost_section");
+
                 b.Property<long?>("IntakeTeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("intake_team_id");
@@ -1416,6 +1420,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("FieldOptionId")
                     .HasColumnType("bigint")
                     .HasColumnName("field_option_id");
+
+                b.Property<bool>("HasLostSection")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_lost_section");
 
                 b.Property<bool?>("IsYes")
                     .HasColumnType("boolean")
@@ -3925,6 +3933,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)")
                     .HasColumnName("default_language");
+
+                b.Property<string>("DisconnectedIssuer")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("disconnected_issuer");
 
                 b.PrimitiveCollection<string[]>("DueDateReasonPresets")
                     .IsRequired()
@@ -7680,6 +7693,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("admin_sign_in_links");
             });
 
+        modelBuilder.Entity("Hasana.Domain.SignIn.LastProviderGroups", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.PrimitiveCollection<string[]>("Groups")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("groups");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_last_provider_groups");
+
+                b.ToTable("last_provider_groups");
+            });
+
         modelBuilder.Entity("Hasana.Domain.SignIn.ProviderTokenTrade", b =>
             {
                 var id = b.Property<long>("Id")
@@ -10070,6 +10100,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FilterText")
                     .HasColumnType("text")
                     .HasColumnName("filter_text");
+
+                b.Property<string>("GroupBy")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasDefaultValue("None")
+                    .HasColumnName("group_by");
+
+                b.Property<long?>("GroupFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("group_field_id");
 
                 b.Property<bool>("HasTagsHidden")
                     .HasColumnType("boolean")
@@ -13243,6 +13285,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.LastProviderGroups", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_last_provider_groups_people_person_id");
 
                 b.Navigation("Person");
             });

@@ -25,6 +25,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string ORGANISATION_HELD = "FOR UPDATE";
+    private const string SETTINGS_READ = "o.member_capacity";
     private const string INVITES_READ = "FROM invites";
     private const string INVITE_ADDED = "INSERT INTO invites";
     private const string MAPPINGS_READ = "FROM group_mappings";
@@ -35,6 +36,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly BeforeQuery _organisationHeld = new(ORGANISATION_HELD);
+    private readonly BeforeQuery _settingsRead = new(SETTINGS_READ);
     private readonly BeforeQuery _invitesRead = new(INVITES_READ);
     private readonly BeforeQuery _inviteAdded = new(INVITE_ADDED);
     private readonly BeforeQuery _mappingsRead = new(MAPPINGS_READ);
@@ -48,7 +50,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres);
-        _workspace.Server.Intercept(_organisationHeld, _invitesRead, _inviteAdded, _mappingsRead, _connectionsRead, _providerRead, _gitHubRead);
+        _workspace.Server.Intercept(_organisationHeld, _settingsRead, _invitesRead, _inviteAdded, _mappingsRead, _connectionsRead, _providerRead, _gitHubRead);
         _sara = await _workspace.AddAdminAsync("Sara Al-Qahtani");
     }
 
@@ -145,6 +147,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
         await _workspace.Server.Agents.ConnectAsync(_workspace.Admin.Browser);
         long client = Assert.Single((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Connections).ClientId;
         long mapping = Assert.Single((await As<ITeamSourceService>(_workspace.Admin).MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct)).Mappings).Id;
+        await _workspace.Server.SignInThroughProviderAsync(_sara.Browser, new ProviderAccount("sara-at-provider", _sara.Email, Groups: ["directory-admins"]));
 
         Refusal?[] outcomes =
         [
@@ -152,7 +155,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
             await DeactivatedMidwayAsync(_mappingsRead, () => As<ITeamSourceService>(_sara).MapGroupAsync(AdminGroup(), Ct)),
             await DeactivatedMidwayAsync(_mappingsRead, () => As<ITeamSourceService>(_sara).UnmapGroupAsync(mapping, Ct)),
             await DeactivatedMidwayAsync(_organisationHeld, () => As<ITeamSourceService>(_sara).SwitchAsync(new TeamSourceSwitch { Source = TeamSource.ProviderGroups }, Ct)),
-            await DeactivatedMidwayAsync(_organisationHeld, () => As<IOrganisationSettingsService>(_sara).ChangeAsync(ChangedSettings(), Ct)),
+            await DeactivatedMidwayAsync(_settingsRead, () => As<IOrganisationSettingsService>(_sara).ChangeAsync(ChangedSettings(), Ct)),
             await DeactivatedMidwayAsync(_organisationHeld, () => As<IOrganisationBrandingService>(_sara).ChangeAsync(new BrandingForm { Name = "Sara's own" }, Ct)),
             await DeactivatedMidwayAsync(_connectionsRead, () => As<IAgentConnectionService>(_sara).BlockClientAsync(client, Ct)),
             await DeactivatedMidwayAsync(_gitHubRead, () => As<IGitHubService>(_sara).SaveKeysAsync(GitHubTests.Keys(), Ct)),
@@ -191,7 +194,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
 
     private static OrganisationSettingsForm ChangedSettings()
     {
-        OrganisationSettingsForm form = new OrganisationSettings().ToForm();
+        OrganisationSettingsForm form = new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = [DayOfWeek.Sunday] }.ToForm();
         form.AttachmentSizeLimitMegabytes--;
         return form;
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Hasana.Domain.Agents;
 
@@ -12,6 +13,10 @@ internal static class TextExtensions
 
     /// <summary><paramref name="text" />, or null when it is empty or only spaces.</summary>
     public static string? NullIfBlank(this string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+    /// <summary>Whether <paramref name="text" /> has a character that shows by itself: neither white space, nor a control, formatting or combining one.</summary>
+    public static bool HasVisibleCharacter(this string text) => text.EnumerateRunes().Any(rune => !Rune.IsWhiteSpace(rune)
+        && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark));
 
     /// <summary><paramref name="text" />, cut to its first <paramref name="maxLength" /> characters, one fewer where that would halve a surrogate pair, and trimmed when longer, and whether it was cut.</summary>
     public static (string Text, bool IsCut) Cut(this string text, int maxLength)

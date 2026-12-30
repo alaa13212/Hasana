@@ -1,5 +1,6 @@
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Pages;
@@ -10,6 +11,9 @@ public abstract class AdminPageBase : ActingComponentBase
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
     protected SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>Whether the person signed in is a workspace admin, as far as Hasana last answered.</summary>
+    protected bool IsForAdmin => Person.IsStillWorkspaceAdmin(Refusal);
 
     protected override Task OnInitializedAsync() => Person.IsWorkspaceAdmin ? LoadAsync() : Task.CompletedTask;
 

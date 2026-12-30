@@ -6,6 +6,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
+@using Hasana.Server.Client.Undo
 @inject IPortfolioService PortfolioService
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
@@ -65,7 +66,7 @@
                         }
                         @foreach ((PortfolioBar bar, int index) in _bars.Select((bar, index) => (bar, index)))
                         {
-                            <div @key="bar.Key" class="timeline-row" style="@PlaceOfRow(index)">
+                            <div @key="bar.Key" class="timeline-row" style="@($"{PlaceOfRow(index)}; --bar-start: {Moved(bar).EdgesOn(scale).Left.ToPixels()}")">
                                 <PortfolioTimelineBar Bar="Moved(bar)" Scale="scale" IsMoving="_moved?.Key == bar.Key"/>
                                 <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", bar.Name.Isolated()]" @onclick="() => ShowBarAsync(bar)">
                                     <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
@@ -141,6 +142,10 @@ else
     /// <summary>Runs with the dates or status the person gives a project.</summary>
     [Parameter]
     public EventCallback<ProjectEditBase> OnEdit { get; set; }
+
+    /// <summary>Runs with the dates a project gets as its bar is dropped.</summary>
+    [Parameter]
+    public EventCallback<ProjectDatesChange> OnDrop { get; set; }
 
     /// <summary>The organisation's working calendar; null while it is read.</summary>
     [CascadingParameter]
@@ -218,7 +223,7 @@ else
         _moved = null;
         StateHasChanged();
         if (drag.Stage == TimelineDragStage.Dropped && moved is not null && moved.Dates != bar.Dates)
-            await OnEdit.InvokeAsync(bar.Dates.EditTo(moved.Dates, (bar.Id, Calendar!.Today)));
+            await OnDrop.InvokeAsync(ProjectDatesChange.Of(bar, (moved.Dates, Calendar!.Today)));
     }
 
     private void ZoomTo(TimelineZoom zoom)
