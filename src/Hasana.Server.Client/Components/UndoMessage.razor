@@ -244,7 +244,7 @@
                 }
                 @if (offer.CanUndo)
                 {
-                    <div class="self-start" @onmousedown:preventDefault>
+                    <div class="self-start" @onmousedown:preventDefault="!_isFocusInside">
                         <ActionButton Id="undo-button" Class="btn-sm" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
                     </div>
                 }

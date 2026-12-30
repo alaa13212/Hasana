@@ -10648,7 +10648,7 @@
     <value>Section {0} removed. Its tasks are back in the due date groups.</value>
   </data>
   <data name="DueDateGroupsReplaced" xml:space="preserve">
-    <value>Your sections replace the due date groups. To see what is due first, sort by due date.</value>
+    <value>Section {0} added. Your sections replace the due date groups. To see what is due first, sort by due date.</value>
   </data>
   <data name="FilterHidesTasks" xml:space="preserve">
     <value>No task matches the filter, which hides the rest.</value>

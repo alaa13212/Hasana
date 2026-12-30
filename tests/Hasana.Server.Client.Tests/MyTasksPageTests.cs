@@ -731,8 +731,8 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "", "Your sections replace the due date groups. To see what is due first, sort by due date.")]
-    [InlineData("ar", "?view=board", "حلّت أقسامك محل مجموعات تاريخ الاستحقاق. لرؤية الأقرب استحقاقًا أولًا، رتّب حسب تاريخ الاستحقاق.")]
+    [InlineData("en", "", "Section \u2068Later\u2069 added. Your sections replace the due date groups. To see what is due first, sort by due date.")]
+    [InlineData("ar", "?view=board", "أُضيف القسم \u2068Later\u2069. حلّت أقسامك محل مجموعات تاريخ الاستحقاق. لرؤية الأقرب استحقاقًا أولًا، رتّب حسب تاريخ الاستحقاق.")]
     public async Task Adding_the_first_section_tells_that_it_replaces_the_due_date_groups_which_undo_brings_back(string code, string layout, string words)
     {
         UseLanguage(code);

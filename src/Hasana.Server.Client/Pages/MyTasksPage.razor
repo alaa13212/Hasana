@@ -740,7 +740,7 @@
         {
             long sectionId = await MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None);
             if (isReplacing)
-                UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["DueDateGroupsReplaced"], () => MyWork.RemoveSectionAsync(sectionId, CancellationToken.None)) with { OnUndo = ReadAfterAsync });
+                UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["DueDateGroupsReplaced", name.Trim().Isolated()], () => MyWork.RemoveSectionAsync(sectionId, CancellationToken.None)) with { OnUndo = ReadAfterAsync });
         });
     }
 

@@ -206,6 +206,16 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Pressing_undo_leaves_the_reason_box_so_that_what_was_typed_there_is_kept()
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
+
+        message.Find("#date-undo-reason").FocusIn(new FocusEventArgs());
+
+        Assert.False(message.Find("#undo-button").ParentElement!.HasAttribute("blazor:onmousedown:preventdefault"));
+    }
+
+    [Fact]
     public void Leaving_the_empty_reason_starts_the_ten_seconds_anew()
     {
         IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
