@@ -359,18 +359,29 @@ export function scrollToOpening(elementId) {
     function stayAt(item) {
         const heights = new ResizeObserver(scroll);
         const acting = new AbortController();
+        let settled;
         for (const child of element.children)
             heights.observe(child);
 
         for (const act of ACTS)
             document.addEventListener(act, stop, { capture: true, passive: true, signal: acting.signal });
 
+        element.addEventListener("scroll", stopWhenMoved, { passive: true, signal: acting.signal });
         scroll();
 
         function scroll() {
-            if (item.isConnected)
-                element.scrollTo({ top: startOf(firstInSight(item)) });
-            else
+            if (!item.isConnected) {
+                stop();
+                return;
+            }
+
+            element.scrollTo({ top: startOf(firstInSight(item)) });
+            settled = { top: element.scrollTop, height: element.scrollHeight };
+        }
+
+        /** Stops when a screen reader or a search of the page scrolled, not the browser making up for a changed height. */
+        function stopWhenMoved() {
+            if (element.scrollHeight === settled.height && Math.abs(element.scrollTop - settled.top) > 1)
                 stop();
         }
 

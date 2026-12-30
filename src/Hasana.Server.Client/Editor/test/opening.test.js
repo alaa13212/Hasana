@@ -33,7 +33,7 @@ beforeEach(() => {
 
 /** A box that scrolls weeks of these heights and opens on the one at a place. */
 function show(heights, place) {
-    const box = { scrollTop: 0, clientTop: 0, clientHeight: HEIGHT, dataset: { opensOn: "opening" }, getBoundingClientRect: () => ({ top: 0 }) };
+    const box = Object.assign(new EventTarget(), { scrollTop: 0, clientTop: 0, clientHeight: HEIGHT, dataset: { opensOn: "opening" }, getBoundingClientRect: () => ({ top: 0 }) });
     box.children = heights.map((height, at) => ({
         height,
         isConnected: true,
@@ -73,6 +73,28 @@ for (const act of ["wheel", "touchstart", "pointerdown", "keydown"]) {
         assert.equal(box.scrollTop, 1000);
     });
 }
+
+test("a week no longer stays at the top once the box is scrolled without any act, as a screen reader does", () => {
+    const box = show([1000, 800, 600], 1);
+
+    box.scrollTop = 1200;
+    box.dispatchEvent(new Event("scroll"));
+    grow(box.children[1], 1400);
+
+    assert.equal(box.scrollTop, 1200);
+});
+
+test("a week stays at the top through the scrolls that opening it and a changed height bring", () => {
+    const box = show([1000, 800, 600], 1);
+    box.dispatchEvent(new Event("scroll"));
+
+    box.children[0].height = 1200;
+    box.scrollTop = 1100;
+    box.dispatchEvent(new Event("scroll"));
+    grow(box.children[0], 1400);
+
+    assert.equal(box.scrollTop, 1400);
+});
 
 test("a week that has gone holds nothing in its place", () => {
     const box = show([1000, 800, 600], 1);
