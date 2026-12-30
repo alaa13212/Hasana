@@ -16864,7 +16864,7 @@
     <value>حُفظ ونُسخ. الصقه في Slack.</value>
   </data>
   <data name="TodaysUpdateNotCopied" xml:space="preserve">
-    <value>حُفظ، لكن المتصفح لم يسمح لـ Hasana بنسخه. النص محدد: انسخه بنفسك.</value>
+    <value>حُفظ، لكن المتصفح لم يسمح لـ Hasana بنسخه. انسخ النص بنفسك.</value>
   </data>
   <data name="RefusalEmptyTodaysUpdate" xml:space="preserve">
     <value>اكتب أولًا ما ستعمله اليوم.</value>
@@ -16873,6 +16873,12 @@
     <value>النص طويل جدًا. اختصره واحفظه مرة أخرى.</value>
   </data>
   <data name="RefusalTodaysUpdateClosed" xml:space="preserve">
-    <value>لم يعد بالإمكان حفظ تحديث اليوم: انتهى اليوم، أو لم يعد جزءًا من روتينك اليومي الآن. انسخ النص إن كنت لا تزال تحتاجه.</value>
+    <value>لا يمكن حفظ هذا النص الآن: انتهى اليوم، أو تخطيت روتين اليوم، أو لم يعد جزءًا من روتينك اليومي. انسخه إن كنت لا تزال تحتاجه.</value>
+  </data>
+  <data name="RefusalTodaysUpdateSavedMeanwhile" xml:space="preserve">
+    <value>حفظت نصًا آخر في هذه الأثناء من جهاز أو صفحة أخرى. احفظ ليحل هذا النص محله، أو تجاهل هذا النص.</value>
+  </data>
+  <data name="TodaysUpdateSavedText" xml:space="preserve">
+    <value>النص المحفوظ</value>
   </data>
 </root>

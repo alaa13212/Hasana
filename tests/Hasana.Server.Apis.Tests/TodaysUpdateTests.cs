@@ -188,9 +188,58 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
     {
         string[] texts = ["One", "Two", "Three", "Four"];
 
-        await Task.WhenAll(texts.Select(text => SaveAsync(_mona, text)));
+        bool[] accepted = await Task.WhenAll(texts.Select(text => IsAcceptedAsync(Refusal.TodaysUpdateSavedMeanwhile, SaveOverAsync(text, null))));
 
-        Assert.Contains(Assert.Single(await KeptAsync()).Text, texts);
+        Assert.Equal(texts[Assert.Single(Enumerable.Range(0, texts.Length), place => accepted[place])], Assert.Single(await KeptAsync()).Text);
+    }
+
+    [Fact]
+    public async Task A_text_replaces_only_the_saved_one_the_person_saw()
+    {
+        await SaveOverAsync("Phone", null);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TodaysUpdateSavedMeanwhile, () => SaveOverAsync("Laptop", null));
+        Assert.Equal((TodaysUpdatePhase.Saved, "Phone"), await PhaseAndTextAsync(_mona));
+
+        await SaveOverAsync("Phone", null);
+        await SaveOverAsync("Laptop", "Phone");
+        Assert.Equal((TodaysUpdatePhase.Saved, "Laptop"), await PhaseAndTextAsync(_mona));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_save_at_once_with_Skip_today_is_kept_whole_or_refused(bool isSaveFirst)
+    {
+        await ChangeSettingsAsync(form => form.DailyRoutineSteps = [DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate]);
+
+        bool isSaved = await IsSavedBesideAsync(() => RoutineOf(_mona).SkipTodayAsync(Ct), isSaveFirst);
+
+        Assert.Equal(isSaved ? new TodaysUpdateView(TODAY, TodaysUpdatePhase.Saved, TEXT) : TodaysUpdateView.Skipped(TODAY), await ReadAsync(_mona));
+        Assert.Equal(isSaved ? 1 : 0, (await KeptAsync()).Count);
+        Assert.Equal(DailyRoutinePhase.None, await PhaseAsync(_mona));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_save_at_once_with_turning_the_step_off_is_kept_whole_or_refused(bool isSaveFirst)
+    {
+        bool isSaved = await IsSavedBesideAsync(() => ChangeSettingsAsync(form => form.DailyRoutineSteps = [DailyRoutineStep.Inbox]), isSaveFirst);
+
+        Assert.Equal(isSaved ? new TodaysUpdateView(TODAY, TodaysUpdatePhase.ReadOnly, TEXT) : TodaysUpdateView.None(TODAY), await ReadAsync(_mona));
+        Assert.Equal(isSaved ? 1 : 0, (await KeptAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_saved_text_tells_when_it_can_be_changed_again_once_the_Reminder_hour_moved_later()
+    {
+        await SaveAsync(_mona, TEXT);
+
+        await ChangeSettingsAsync(form => form.ReminderHour = 13);
+        Assert.Equal(new TodaysUpdateView(TODAY, TodaysUpdatePhase.ReadOnly, TEXT, TimeSpan.FromHours(1)), await ReadAsync(_mona));
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal((TodaysUpdatePhase.Saved, TEXT), await PhaseAndTextAsync(_mona));
     }
 
     [Fact]
@@ -250,7 +299,34 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         return (update.Phase, update.Text);
     }
 
-    private Task SaveAsync(TestWorkspace.Member member, string text) => UpdateOf(member).SaveAsync(new TodaysUpdateForm { Day = TODAY, Text = text }, Ct);
+    /// <summary>Saves <paramref name="text" /> over what is saved now.</summary>
+    private async Task SaveAsync(TestWorkspace.Member member, string text) => await UpdateOf(member).SaveAsync(new TodaysUpdateForm { Day = TODAY, Text = text, Over = (await ReadAsync(member)).SavedText }, Ct);
+
+    /// <summary>Has Mona save <paramref name="text" /> having last seen <paramref name="over" /> saved.</summary>
+    private Task SaveOverAsync(string text, string? over) => UpdateOf(_mona).SaveAsync(new TodaysUpdateForm { Day = TODAY, Text = text, Over = over }, Ct);
+
+    /// <summary>Saves <see cref="TEXT" /> at the same moment as <paramref name="change" /> is made; whether it was accepted.</summary>
+    private async Task<bool> IsSavedBesideAsync(Func<Task> change, bool isSaveFirst)
+    {
+        Task? changing = isSaveFirst ? null : change();
+        Task<bool> saving = IsAcceptedAsync(Refusal.TodaysUpdateClosed, SaveOverAsync(TEXT, null));
+        await (changing ?? change());
+        return await saving;
+    }
+
+    /// <summary>Whether <paramref name="saving" /> is accepted, when it is not refused for <paramref name="reason" />.</summary>
+    private static async Task<bool> IsAcceptedAsync(Refusal reason, Task saving)
+    {
+        try
+        {
+            await saving;
+            return true;
+        }
+        catch (RefusedException refused) when (refused.Reason == reason)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Every update kept of anyone.</summary>
     private async Task<IReadOnlyList<TodaysUpdate>> KeptAsync()

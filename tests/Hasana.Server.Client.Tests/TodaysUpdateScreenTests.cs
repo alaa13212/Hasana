@@ -4,6 +4,8 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.DailyRoutines;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -21,6 +23,9 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
     private static readonly DateOnly TODAY = new(2026, 12, 8);
 
     private static readonly LiveItem OWN = new(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id);
+
+    public static readonly TheoryData<TodaysUpdateView> ENDINGS =
+        [TodaysUpdateView.None(TODAY), TodaysUpdateView.Skipped(TODAY), TodaysUpdateView.ReadOnly(SavedOf("Before")), TodaysUpdateView.ToWrite(TODAY.AddDays(1), ["Wednesday"])];
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
     private readonly StubChangeFeed _feed = new();
@@ -147,14 +152,9 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
     [Fact]
     public async Task A_browser_that_never_answers_whether_it_copied_counts_as_one_that_did_not()
     {
-        _clipboard.IsSilent = true;
         IRenderedComponent<Home> home = RenderHome();
-        AnswerSaved("Poster\nشعار");
 
-        Task submitting = SubmitAsync(home);
-        home.WaitForAssertion(() => Assert.Single(Saves));
-        await home.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(3)));
-        await submitting;
+        await EndCopyingAsync(home, await SubmitSilentlyAsync(home));
 
         Assert.StartsWith("Saved, but", home.Find("#todays-update-said").TextContent, StringComparison.Ordinal);
     }
@@ -195,7 +195,7 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
     [Fact]
     public async Task A_text_whose_step_was_turned_off_is_only_read_and_copied()
     {
-        Answer(TodaysUpdateView.From(new TodaysUpdate { Day = TODAY, Text = TYPED }, canChange: false));
+        Answer(TodaysUpdateView.ReadOnly(SavedOf(TYPED)));
         IRenderedComponent<Home> home = RenderHome();
 
         await home.Find("#todays-update-fold").ClickAsync(new MouseEventArgs());
@@ -206,15 +206,37 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
         Assert.Equal([TYPED], _clipboard.Copied);
     }
 
-    [Fact]
-    public async Task A_text_being_typed_as_the_step_is_turned_off_stays_to_be_copied_but_goes_with_Skip_today_and_with_the_day()
+    [Theory]
+    [MemberData(nameof(ENDINGS))]
+    public async Task Unsaved_words_that_can_no_longer_be_saved_stay_to_be_copied_until_the_person_discards_them(TodaysUpdateView ending)
     {
         IRenderedComponent<Home> home = RenderHome();
         await TypeAsync(home, TYPED);
-
-        Answer(TodaysUpdateView.None(TODAY));
+        TextField field = FieldIn(home);
+        Answer(ending);
         await RaiseAsync(home, OWN);
+
+        Assert.Same(field, FieldIn(home));
         Assert.Equal(TYPED, TextIn(home));
+        Assert.StartsWith("This text cannot be saved now", home.Find("#todays-update-said").TextContent, StringComparison.Ordinal);
+        Assert.Empty(home.FindAll("#todays-update [type=submit], #todays-update-fold"));
+        Assert.Equal(ending.IsSaved ? 1 : 0, home.FindAll(".todays-update-text").Count);
+        AssertFitsAPhone(home);
+        await home.Find("#todays-update-copy").ClickAsync(new MouseEventArgs());
+        Assert.Equal([TYPED], _clipboard.Copied);
+
+        await home.Find("#todays-update-discard").ClickAsync(new MouseEventArgs());
+        Assert.Equal(ending.CanWrite || ending.IsSaved ? 1 : 0, home.FindAll("#todays-update").Count);
+        Assert.Equal(ending.IsSaved ? 1 : 0, home.FindAll("#todays-update-fold[aria-expanded=false]").Count);
+        Assert.Equal(ending.IsSaved ? "todays-update-fold" : ending.CanWrite ? "todays-update-text" : "create-menu", _elements.FocusedIfLost[^1]);
+        if (ending.CanWrite)
+            Assert.Equal(ending.Text, TextIn(home));
+    }
+
+    [Fact]
+    public async Task Without_unsaved_words_the_box_goes_with_Skip_today_and_begins_anew_with_the_day()
+    {
+        IRenderedComponent<Home> home = RenderHome();
         Answer(TodaysUpdateView.Skipped(TODAY));
         await RaiseAsync(home, OWN);
         Assert.Empty(home.FindAll("#todays-update"));
@@ -222,6 +244,140 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
         Answer(TodaysUpdateView.ToWrite(TODAY.AddDays(1), ["Wednesday"]));
         await RaiseAsync(home, OWN);
         Assert.Equal("Wednesday", TextIn(home));
+    }
+
+    [Theory]
+    [InlineData("en", "This text cannot be saved now: the day has ended", "Copy", "Discard")]
+    [InlineData("ar", "لا يمكن حفظ هذا النص الآن: انتهى اليوم", "نسخ", "تجاهل")]
+    public async Task A_save_refused_as_the_day_ends_keeps_the_words_and_says_once_why(string code, string words, string copy, string discard)
+    {
+        UseLanguage(code);
+        IRenderedComponent<Home> home = RenderHome();
+        await TypeAsync(home, TYPED);
+        Server.Refuse<ITodaysUpdateService>(service => service.SaveAsync(default!, default), Refusal.TodaysUpdateClosed);
+        Answer(TodaysUpdateView.ToWrite(TODAY.AddDays(1), ["Wednesday"]));
+
+        await SubmitAsync(home);
+
+        Assert.Equal(TYPED, TextIn(home));
+        Assert.StartsWith(words, home.Find("#todays-update-said").TextContent, StringComparison.Ordinal);
+        Assert.Empty(home.FindAll("#todays-update [role=alert]"));
+        Assert.Equal([copy, discard], home.FindAll("#todays-update .form-buttons button").Select(button => button.TextContent.Trim()));
+        Assert.Contains("todays-update-copy", _elements.FocusedIfLost);
+    }
+
+    [Theory]
+    [InlineData("en", "You saved another text meanwhile", "The saved text")]
+    [InlineData("ar", "حفظت نصًا آخر في هذه الأثناء", "النص المحفوظ")]
+    public async Task A_text_saved_elsewhere_shows_beside_the_unsaved_words_which_replace_it_only_when_saved(string code, string words, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<Home> home = RenderHome();
+        await TypeAsync(home, TYPED);
+        TextField field = FieldIn(home);
+        AnswerSaved("From the phone");
+        await RaiseAsync(home, OWN);
+
+        Assert.Same(field, FieldIn(home));
+        Assert.Equal(TYPED, TextIn(home));
+        Assert.StartsWith(words, home.Find("#todays-update-said").TextContent, StringComparison.Ordinal);
+        Assert.Equal((label, "From the phone"), (home.Find(".todays-update-other").TextContent, home.Find(".todays-update-text").TextContent.Trim()));
+        AssertFitsAPhone(home);
+
+        AnswerSaved(TYPED);
+        await SubmitAsync(home);
+        Assert.Equal((TYPED, "From the phone"), (Assert.Single(Saves).Text, Saves[0].Over));
+        Assert.Empty(home.FindAll(".todays-update-text"));
+    }
+
+    [Fact]
+    public async Task Discarding_the_unsaved_words_shows_the_text_saved_elsewhere()
+    {
+        IRenderedComponent<Home> home = RenderHome();
+        await TypeAsync(home, TYPED);
+        AnswerSaved("From the phone");
+        await RaiseAsync(home, OWN);
+
+        await home.Find("#todays-update-discard").ClickAsync(new MouseEventArgs());
+        await home.Find("#todays-update-fold").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal("From the phone", TextIn(home));
+        Assert.Empty(home.Find("#todays-update-said").TextContent);
+    }
+
+    [Fact]
+    public async Task A_save_over_a_text_not_seen_yet_keeps_the_words_and_shows_that_text()
+    {
+        IRenderedComponent<Home> home = RenderHome();
+        await TypeAsync(home, TYPED);
+        Server.Refuse<ITodaysUpdateService>(service => service.SaveAsync(default!, default), Refusal.TodaysUpdateSavedMeanwhile);
+        AnswerSaved("From the phone");
+
+        await SubmitAsync(home);
+
+        Assert.Null(Assert.Single(Saves).Over);
+        Assert.Equal(TYPED, TextIn(home));
+        Assert.Equal("From the phone", home.Find(".todays-update-text").TextContent.Trim());
+        Assert.NotEmpty(home.FindAll("#todays-update [type=submit]"));
+    }
+
+    [Fact]
+    public async Task Words_typed_on_after_a_save_whose_answer_was_lost_stay_and_are_not_said_to_be_saved_elsewhere()
+    {
+        Server.Refuse<ITodaysUpdateService>(service => service.SaveAsync(default!, default), Refusal.NoConnection);
+        IRenderedComponent<Home> home = RenderHome();
+        await SubmitAsync(home);
+        await TypeAsync(home, TYPED);
+
+        AnswerSaved("Poster\nشعار");
+        await RaiseAsync(home, OWN);
+
+        Assert.Equal(TYPED, TextIn(home));
+        Assert.Empty(home.Find("#todays-update-said").TextContent);
+    }
+
+    [Fact]
+    public async Task A_text_the_person_folds_while_the_browser_copies_stays_folded()
+    {
+        IRenderedComponent<Home> home = RenderHome();
+        Task submitting = await SubmitSilentlyAsync(home);
+        await home.Find("#todays-update-fold").ClickAsync(new MouseEventArgs());
+
+        await EndCopyingAsync(home, submitting);
+
+        Assert.Equal("false", home.Find("#todays-update-fold").GetAttribute("aria-expanded"));
+        Assert.StartsWith("Saved, but", home.Find("#todays-update-said").TextContent, StringComparison.Ordinal);
+        Assert.Equal(0, _elements.Selections);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_text_is_not_selected_once_the_person_moved_the_focus_or_left_while_the_browser_copies(bool hasLeft)
+    {
+        IRenderedComponent<Home> home = RenderHome();
+        Task submitting = await SubmitSilentlyAsync(home);
+        _elements.IsFocusMoved = !hasLeft;
+        if (hasLeft)
+            await home.InvokeAsync(async () => await home.FindComponent<TodaysUpdateBox>().Instance.DisposeAsync());
+
+        await EndCopyingAsync(home, submitting);
+
+        Assert.Equal(0, _elements.Selections);
+    }
+
+    [Fact]
+    public async Task A_saved_text_can_be_changed_again_soon_after_a_Reminder_hour_moved_later()
+    {
+        Answer(TodaysUpdateView.ReadOnly(SavedOf(TYPED), TimeSpan.FromMinutes(30)));
+        IRenderedComponent<Home> home = RenderHome();
+        await home.Find("#todays-update-fold").ClickAsync(new MouseEventArgs());
+        Assert.Empty(home.FindAll("#todays-update textarea"));
+        AnswerSaved(TYPED);
+
+        await home.InvokeAsync(() => _clock.Advance(TimeSpan.FromMinutes(30) + TimeSpan.FromSeconds(21)));
+
+        home.WaitForAssertion(() => Assert.Equal(TYPED, TextIn(home)));
     }
 
     [Fact]
@@ -252,6 +408,10 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
         Assert.Contains("todays-update-leave-dialog", _elements.OpenedDialogs);
     }
 
+    private static TodaysUpdate SavedOf(string text) => new() { Day = TODAY, Text = text };
+
+    private static TextField FieldIn(IRenderedComponent<Home> home) => home.FindComponent<TodaysUpdateBox>().FindComponent<TextField>().Instance;
+
     private static string? TextIn(IRenderedComponent<Home> home) => home.Find("#todays-update-text").GetAttribute("value");
 
     private static async Task TypeAsync(IRenderedComponent<Home> home, string text)
@@ -262,9 +422,26 @@ public sealed class TodaysUpdateScreenTests : LocalisedContextBase
 
     private static Task SubmitAsync(IRenderedComponent<Home> home) => home.Find("#todays-update form").SubmitAsync();
 
+    /// <summary>Saves the text shown, and returns while the browser has not answered whether it copied it.</summary>
+    private async Task<Task> SubmitSilentlyAsync(IRenderedComponent<Home> home)
+    {
+        _clipboard.IsSilent = true;
+        AnswerSaved(TextIn(home)!);
+        Task submitting = SubmitAsync(home);
+        await home.WaitForElementAsync("#todays-update-fold");
+        return submitting;
+    }
+
+    /// <summary>Has the browser take too long to copy the text that <paramref name="submitting" /> saves.</summary>
+    private async Task EndCopyingAsync(IRenderedComponent<Home> home, Task submitting)
+    {
+        await home.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(3)));
+        await submitting;
+    }
+
     private void Answer(TodaysUpdateView update) => Server.Answer<ITodaysUpdateService, TodaysUpdateView>(service => service.GetAsync(default), update);
 
-    private void AnswerSaved(string text) => Answer(TodaysUpdateView.From(new TodaysUpdate { Day = TODAY, Text = text }, canChange: true));
+    private void AnswerSaved(string text) => Answer(TodaysUpdateView.Saved(SavedOf(text)));
 
     private Task RaiseAsync(IRenderedComponent<Home> home, LiveItem item) => home.InvokeAsync(() => _feed.RaiseAsync(item));
 

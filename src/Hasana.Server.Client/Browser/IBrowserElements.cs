@@ -32,11 +32,14 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 
-    /// <summary>Notes which element has the focus, for <see cref="FocusUnlessMovedAsync" />.</summary>
+    /// <summary>Notes which element has the focus, for <see cref="FocusUnlessMovedAsync" /> and <see cref="SelectTextUnlessMovedAsync" />.</summary>
     Task NoteFocusAsync();
 
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless the person moved it from the noted element to another since.</summary>
     Task FocusUnlessMovedAsync(string elementId);
+
+    /// <summary>Moves focus to the text input with <paramref name="elementId" /> and selects all its text, unless the person moved the focus from the noted element to another since.</summary>
+    Task SelectTextUnlessMovedAsync(string elementId);
 
     /// <summary>Notes where the caret of the text input with <paramref name="elementId" /> is, for the input with the same id that is about to take its place; nothing unless it is being written in.</summary>
     Task NoteCaretAsync(string elementId);

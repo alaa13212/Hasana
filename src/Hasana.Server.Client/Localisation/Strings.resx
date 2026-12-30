@@ -16864,7 +16864,7 @@
     <value>Saved and copied. Paste it in Slack.</value>
   </data>
   <data name="TodaysUpdateNotCopied" xml:space="preserve">
-    <value>Saved, but the browser did not let Hasana copy it. The text is selected: copy it yourself.</value>
+    <value>Saved, but the browser did not let Hasana copy it. Copy the text yourself.</value>
   </data>
   <data name="RefusalEmptyTodaysUpdate" xml:space="preserve">
     <value>Write what you will do today first.</value>
@@ -16873,6 +16873,12 @@
     <value>The text is too long. Shorten it and save again.</value>
   </data>
   <data name="RefusalTodaysUpdateClosed" xml:space="preserve">
-    <value>Today's update can no longer be saved: the day has ended, or it is not part of your Daily routine now. Copy the text if you still need it.</value>
+    <value>This text cannot be saved now: the day has ended, you skipped today, or it is not part of your Daily routine. Copy it if you still need it.</value>
+  </data>
+  <data name="RefusalTodaysUpdateSavedMeanwhile" xml:space="preserve">
+    <value>You saved another text meanwhile, on another device or page. Save to replace it with this one, or discard this one.</value>
+  </data>
+  <data name="TodaysUpdateSavedText" xml:space="preserve">
+    <value>The saved text</value>
   </data>
 </root>

@@ -469,7 +469,7 @@ The steps a person goes through at the start of a Working day, each done by the 
 _Avoid_: Morning ritual
 
 **Today's update**:
-What a person writes that they will do today, as a step of their Daily routine. Nobody else reads it, workspace admins and their own Agents included, and it is gone when the day ends.
+What a person writes that they will do today, as a step of their Daily routine.
 _Avoid_: Status update (that tells how a project goes), Private note
 
 **Inbox**:

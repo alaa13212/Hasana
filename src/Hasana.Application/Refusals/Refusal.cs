@@ -1869,4 +1869,7 @@ public enum Refusal
 
     /// <summary>Today's update was written for another day, or the person has nothing to write today.</summary>
     TodaysUpdateClosed,
+
+    /// <summary>The person saved another text for today since they last saw what was saved.</summary>
+    TodaysUpdateSavedMeanwhile,
 }

@@ -518,6 +518,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public Expression<Func<TaskItem, bool>> IsLateOn(DateOnly today) =>
         task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id);
 
+    /// <summary>The open tasks of the person with <paramref name="personId" />, due by <paramref name="today" /> and not paused, that their Today strip lists.</summary>
+    public IQueryable<TaskItem> TasksOnTodayStripOf(long personId, DateOnly today) =>
+        Tasks.Where(task => task.AssigneeId == personId && task.ClosedAt == null && task.DueDate <= today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));
+
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);
 

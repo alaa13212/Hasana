@@ -14,4 +14,8 @@ public sealed class TodaysUpdateForm
     [NotBlank(Refusal.EmptyTodaysUpdate)]
     [MaxTextLength(Refusal.TodaysUpdateTooLong, TodaysUpdate.MAX_LENGTH)]
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>The saved text that this one replaces, as the person last saw it; null when they saw none.</summary>
+    [LeftToService(Refusal.TodaysUpdateSavedMeanwhile)]
+    public string? Over { get; set; }
 }

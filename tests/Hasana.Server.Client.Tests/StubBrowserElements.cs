@@ -124,6 +124,8 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     public Task FocusUnlessMovedAsync(string elementId) => IsFocusMoved ? Task.CompletedTask : FocusAsync(elementId);
 
+    public Task SelectTextUnlessMovedAsync(string elementId) => IsFocusMoved ? Task.CompletedTask : SelectTextAsync(elementId);
+
     public Task NoteCaretAsync(string elementId)
     {
         NotedCaret = elementId;

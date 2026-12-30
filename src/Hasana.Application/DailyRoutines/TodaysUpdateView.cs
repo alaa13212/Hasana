@@ -10,6 +10,9 @@ public sealed record TodaysUpdateView(DateOnly Day, TodaysUpdatePhase Phase, str
     /// <summary>Whether the person saved a text today.</summary>
     public bool IsSaved => Phase is TodaysUpdatePhase.Saved or TodaysUpdatePhase.ReadOnly;
 
+    /// <summary>The text the person saved today; null when there is none.</summary>
+    public string? SavedText => IsSaved ? Text : null;
+
     /// <summary>Whether the person may save a text now.</summary>
     public bool CanWrite => Phase is TodaysUpdatePhase.ToWrite or TodaysUpdatePhase.Saved;
 
@@ -22,6 +25,9 @@ public sealed record TodaysUpdateView(DateOnly Day, TodaysUpdatePhase Phase, str
     /// <summary>The update of <paramref name="day" /> still to be written, begun from <paramref name="taskNames" />.</summary>
     public static TodaysUpdateView ToWrite(DateOnly day, IEnumerable<string> taskNames) => new(day, TodaysUpdatePhase.ToWrite, TodaysUpdate.Begin(taskNames));
 
-    /// <summary>The saved <paramref name="update" />, which the person may still change or only read.</summary>
-    public static TodaysUpdateView From(TodaysUpdate update, bool canChange) => new(update.Day, canChange ? TodaysUpdatePhase.Saved : TodaysUpdatePhase.ReadOnly, update.Text);
+    /// <summary>The saved <paramref name="update" />, which the person may still change.</summary>
+    public static TodaysUpdateView Saved(TodaysUpdate update) => new(update.Day, TodaysUpdatePhase.Saved, update.Text);
+
+    /// <summary>The saved <paramref name="update" />, which the person can only read, unless its routine begins after <paramref name="wait" />.</summary>
+    public static TodaysUpdateView ReadOnly(TodaysUpdate update, TimeSpan? wait = null) => new(update.Day, TodaysUpdatePhase.ReadOnly, update.Text, wait);
 }

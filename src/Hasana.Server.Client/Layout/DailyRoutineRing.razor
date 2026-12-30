@@ -6,6 +6,7 @@
 @using Hasana.Domain.DailyRoutines
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IDailyRoutineService Routine
 @inject IBrowserDocument Document
@@ -81,9 +82,6 @@
     /// <summary>How long the ring says that every step is done before it disappears.</summary>
     private static readonly TimeSpan SAYING = TimeSpan.FromSeconds(8);
 
-    /// <summary>How much later than the Reminder hour the ring appears at the latest, in each browser at a moment of its own.</summary>
-    private static readonly TimeSpan BEGINNING_SPREAD = TimeSpan.FromSeconds(20);
-
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
@@ -103,7 +101,7 @@
     private bool _hasPanelGone;
 
     private bool _isHidden;
-    private ITimer? _beginning;
+    private RoutineBeginning? _beginning;
     private ITimer? _saying;
 
     protected override IEnumerable<LiveItem> Watching => IsOpen
@@ -199,10 +197,8 @@
         _routine = routine;
         _hasPanelGone |= _isPanelOpen && !IsOpen && !_isSayingDone;
         _isPanelOpen &= IsOpen || _isSayingDone;
-        _beginning?.Dispose();
-        _beginning = routine.BeginsIn is { } wait
-            ? Clock.CreateTimer(_ => InvokeAsync(ReloadAsync), null, wait + BEGINNING_SPREAD * Random.Shared.NextDouble(), Timeout.InfiniteTimeSpan)
-            : null;
+        _beginning ??= new RoutineBeginning(Clock, () => InvokeAsync(ReloadAsync));
+        _beginning.Await(routine.BeginsIn);
     }
 
     /// <summary>Says for a while that every step of <paramref name="day" /> is done.</summary>

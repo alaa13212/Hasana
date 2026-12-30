@@ -12,7 +12,8 @@ public interface ITodaysUpdateService
 
     /// <summary>
     ///     Saves the text in place of the one before, which completes its step of the Daily routine; refuses with <see cref="Refusal.TodaysUpdateClosed" /> another day's
-    ///     text and one while the caller has no routine with this step or skipped it before saving any.
+    ///     text and one while the caller has no routine with this step or skipped it before saving any,
+    ///     and with <see cref="Refusal.TodaysUpdateSavedMeanwhile" /> one over another text than the saved one.
     /// </summary>
     Task SaveAsync(TodaysUpdateForm form, CancellationToken cancellationToken);
 }

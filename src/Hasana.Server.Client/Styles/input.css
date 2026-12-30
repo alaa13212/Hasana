@@ -2191,6 +2191,11 @@
         display: none;
     }
 
+    .todays-update-other {
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
     .todays-update-form {
         max-inline-size: none;
     }

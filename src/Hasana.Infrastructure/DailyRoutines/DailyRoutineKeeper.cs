@@ -58,16 +58,16 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
             .ExecuteUpdateAsync(setters => setters.SetProperty(day => day.IsDoneSaid, true), cancellationToken);
     }
 
-    public async Task<DailyRoutineStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
+    public async Task<TodaysUpdateStep> ReadUpdateStepAsync(long personId, CancellationToken cancellationToken)
     {
         Organisation organisation = await ReadOrganisationAsync(cancellationToken);
         Reading reading = await ReadDayAsync(personId, organisation, cancellationToken);
         bool hasStep = organisation.DailyRoutineSteps.Contains(DailyRoutineStep.TodaysUpdate);
-        return new DailyRoutineStanding(reading.Today, reading.IsOn && hasStep, reading.Outcome == DailyRoutineOutcome.Skipped, hasStep ? reading.BeginsIn : null);
+        return new TodaysUpdateStep(reading.Today, reading.IsOn && hasStep, reading.Outcome == DailyRoutineOutcome.Skipped, hasStep ? reading.BeginsIn : null);
     }
 
-    public Task ChangeStandingAsync(long personId, Func<DailyRoutineStanding, Task> change, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync(personId, async () => await change(await ReadStandingAsync(personId, cancellationToken)), cancellationToken);
+    public Task ChangeHoldingUpdateStepAsync(long personId, Func<TodaysUpdateStep, Task> change, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(personId, async () => await change(await ReadUpdateStepAsync(personId, cancellationToken)), cancellationToken);
 
     private Task<Organisation> ReadOrganisationAsync(CancellationToken cancellationToken) => db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
 

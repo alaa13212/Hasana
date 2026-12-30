@@ -5,6 +5,9 @@
 @using Hasana.Application.SignIn
 @using Hasana.Domain.DailyRoutines
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Layout
 @inject ITodaysUpdateService Updates
 @inject IBrowserClipboard Clipboard
 @inject IBrowserElements Elements
@@ -13,11 +16,11 @@
 @inject IStringLocalizer<Strings> Localizer
 @inject ILogger<TodaysUpdateBox> Logger
 
-@if (_update is { } update && (update.CanWrite || update.IsSaved || (_isTyped && update.Phase != TodaysUpdatePhase.Skipped)))
+@if (_update is { } update && (update.CanWrite || update.IsSaved || _isTyped))
 {
     <section id="@ID" class="todays-update" aria-labelledby="@TITLE_ID">
         <h2 id="@TITLE_ID">
-            @if (update.IsSaved)
+            @if (update.IsSaved && !_isTyped && !_isSaving)
             {
                 <ActionButton Id="@FOLD_ID" Class="btn-ghost todays-update-fold" Text="@Localizer["TodaysUpdateSaved"]" aria-expanded="@(_isOpen ? "true" : "false")" OnClick="Turn">
                     <Icon Name="IconName.Check" Class="size-4"/>
@@ -30,18 +33,24 @@
                 @Localizer["TodaysUpdateTitle"]
             }
         </h2>
-        <p id="todays-update-said" class="@(_said == CopyOutcome.Blocked ? "alert alert-soft alert-warning" : "todays-update-said")" role="status">@SaidWords</p>
+        <p id="todays-update-said" class="@(Hindrance is not null || _said == CopyOutcome.Blocked ? "alert alert-soft alert-warning" : "todays-update-said")" role="status">@SaidWords</p>
+        @if (Hindrance is not null && update.IsSaved)
+        {
+            <p class="todays-update-other">@Localizer["TodaysUpdateSavedText"]</p>
+            <UserText Text="@update.Text" IsBlock="true" Class="todays-update-text"/>
+        }
         @if (update.Phase == TodaysUpdatePhase.ReadOnly && !_isTyped)
         {
             @if (_isOpen)
             {
                 <UserText Text="@update.Text" IsBlock="true" Class="todays-update-text"/>
-                <CopyButton Id="todays-update-copy" Class="btn-sm self-start" Text="@Localizer["Copy"]" Content="@update.Text"/>
+                <CopyButton Id="@COPY_ID" Class="btn-sm self-start" Text="@Localizer["Copy"]" Content="@update.Text"/>
             }
         }
         else if (!update.IsSaved || _isOpen)
         {
-            <RefusalForm TModel="TodaysUpdateForm" Model="_form" Class="todays-update-form" SubmitText="@Localizer["TodaysUpdateSave"]" Send="SaveAsync" OnAccepted="FoldAsync" OnTyped="NoteTyped" IsMarkedOnSend="true">
+            <RefusalForm @key="_form" TModel="TodaysUpdateForm" Model="_form" Class="todays-update-form" SubmitText="@Localizer["TodaysUpdateSave"]" Send="SaveAsync" OnAccepted="FoldAsync" OnTyped="NoteTyped" IsMarkedOnSend="true"
+                         Buttons="@(CanSave ? null : ButtonsWithoutSave)" BesideSubmit="@DiscardOfChange">
                 <TextField Id="@TEXT_ID" Label="@Localizer["TodaysUpdateTitle"]" IsLabelHidden="true" IsMultiline="true" MaxLength="TodaysUpdate.MAX_LENGTH" Placeholder="@Localizer["TodaysUpdatePlaceholder"]"
                            Hint="@Localizer["TodaysUpdateHint"]" @bind-Value="_form.Text"/>
             </RefusalForm>
@@ -58,31 +67,42 @@
     private const string TITLE_ID = "todays-update-title";
     private const string FOLD_ID = "todays-update-fold";
     private const string TEXT_ID = "todays-update-text";
+    private const string COPY_ID = "todays-update-copy";
 
     /// <summary>How long the browser has to copy before it counts as blocked.</summary>
     private static readonly TimeSpan COPY_LIMIT = TimeSpan.FromSeconds(3);
 
-    /// <summary>How much later than the Reminder hour the box appears at the latest, in each browser at a moment of its own.</summary>
-    private static readonly TimeSpan BEGINNING_SPREAD = TimeSpan.FromSeconds(20);
-
-    private readonly TodaysUpdateForm _form = new();
+    /// <summary>What the person writes; for a day before when the day changed while they had words unsaved.</summary>
+    private TodaysUpdateForm _form = new();
 
     /// <summary>The update as last read or saved; null before the first read.</summary>
     private TodaysUpdateView? _update;
 
-    /// <summary>Whether the person typed something that is not saved.</summary>
+    /// <summary>Whether the person has words in the form that are not saved.</summary>
     private bool _isTyped;
+
+    /// <summary>The saved text that the words in the form began from; null when none was saved.</summary>
+    private string? _begunFrom;
+
+    /// <summary>The text this page sent last; null before the first.</summary>
+    private string? _sent;
+
+    /// <summary>What the last save was refused for, until the update is read again; null for nothing or a reason the form shows.</summary>
+    private Refusal? _refused;
 
     private bool _isSaving;
 
     /// <summary>Whether a saved text shows in full.</summary>
     private bool _isOpen;
 
-    /// <summary>Whether the text has just folded, with the focus that was in it.</summary>
-    private bool _hasFolded;
+    /// <summary>Whether the person folded or opened the text since it was saved.</summary>
+    private bool _isTurned;
+
+    /// <summary>The id of the element that gets the focus after the next render when what had it has gone; null for none.</summary>
+    private string? _focusedIfLost;
 
     private CopyOutcome? _said;
-    private ITimer? _beginning;
+    private RoutineBeginning? _beginning;
 
     [CascadingParameter]
     private SignedInPerson? Person { get; set; }
@@ -95,8 +115,27 @@
 
     protected override bool ShouldShowRecent => false;
 
+    /// <summary>What keeps the unsaved words from being saved, or from being saved without replacing a text the person saved elsewhere; null for nothing.</summary>
+    private Refusal? Hindrance => this switch
+    {
+        { _isTyped: false } or { _update: null } => null,
+        { _refused: not null } => _refused,
+        _ when !_update.CanWrite || _update.Day != _form.Day => Application.Refusals.Refusal.TodaysUpdateClosed,
+        _ when _update.SavedText is { } saved && saved != _begunFrom => Application.Refusals.Refusal.TodaysUpdateSavedMeanwhile,
+        _ => null,
+    };
+
+    private bool CanSave => Hindrance != Application.Refusals.Refusal.TodaysUpdateClosed;
+
+    private RenderFragment Discard => @<ActionButton Id="todays-update-discard" Class="btn-ghost" Text="@Localizer["Discard"]" OnClick="DiscardTyped"/>;
+
+    private RenderFragment DiscardOfChange => @<text>@if (_isTyped && _update is { IsSaved: true }) { @Discard }</text>;
+
+    private RenderFragment<bool> ButtonsWithoutSave => _ => @<text><CopyButton Id="@COPY_ID" Class="btn-primary" Text="@Localizer["Copy"]" Content="@_form.Text"/>@Discard</text>;
+
     private string SaidWords => _said switch
     {
+        _ when Hindrance is { } hindrance => Localizer.Name(hindrance),
         CopyOutcome.Copied => Localizer["TodaysUpdateCopied"],
         CopyOutcome.Blocked => Localizer["TodaysUpdateNotCopied"],
         _ => string.Empty,
@@ -112,11 +151,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_hasFolded)
+        if (_focusedIfLost is not { } elementId)
             return;
 
-        _hasFolded = false;
-        await Elements.FocusIfLostAsync(FOLD_ID);
+        _focusedIfLost = null;
+        await Elements.FocusIfLostAsync(elementId);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
@@ -133,36 +172,50 @@
         }
     }
 
-    /// <summary>Shows <paramref name="update" />, and its text unless the person typed one of their own on the same day.</summary>
+    /// <summary>Takes over <paramref name="update" />, and leaves the words alone that the person has not saved.</summary>
     private void Take(TodaysUpdateView update)
     {
-        if (update.Day != _form.Day)
+        (_update, _refused) = (update, null);
+        _beginning ??= new RoutineBeginning(Clock, () => InvokeAsync(ReloadAsync));
+        _beginning.Await(update.BeginsIn);
+        if (!_isTyped)
         {
-            (_isTyped, _isOpen, _said) = (false, false, null);
-            _form.Day = update.Day;
+            Show(update);
+            return;
         }
 
-        if (!_isTyped)
-            _form.Text = update.Text;
-
-        _update = update;
-        _beginning?.Dispose();
-        _beginning = update.BeginsIn is { } wait
-            ? Clock.CreateTimer(_ => InvokeAsync(ReloadAsync), null, wait + BEGINNING_SPREAD * Random.Shared.NextDouble(), Timeout.InfiniteTimeSpan)
-            : null;
+        _isOpen = true;
+        if (update.SavedText == _sent)
+            _begunFrom = _sent;
     }
 
-    /// <summary>Copies the text while the press of the button still lets the browser do so, and saves it.</summary>
+    /// <summary>Puts the text of <paramref name="update" /> in the form.</summary>
+    private void Show(TodaysUpdateView update)
+    {
+        if (update.Day != _form.Day)
+            (_isOpen, _said) = (false, null);
+
+        (_form.Day, _form.Text, _begunFrom) = (update.Day, update.Text, update.SavedText);
+    }
+
+    /// <summary>Copies the text and saves it.</summary>
     private async Task SaveAsync(TodaysUpdateForm form)
     {
-        TodaysUpdateForm sent = new() { Day = form.Day, Text = form.Text };
-        (_isSaving, _isTyped, _said) = (true, false, null);
+        TodaysUpdateForm sent = new() { Day = form.Day, Text = form.Text, Over = _update?.SavedText };
+        (_isSaving, _isTyped, _said, _refused, _sent) = (true, false, null, null, sent.Text);
         Task<bool> copying = Clipboard.CopyAsync(sent.Text);
         try
         {
+            await Elements.NoteFocusAsync();
             await Updates.SaveAsync(sent, CancellationToken.None);
-            _isOpen = true;
-            _update = TodaysUpdateView.From(new TodaysUpdate { Day = sent.Day, Text = sent.Text }, canChange: true);
+            (_isOpen, _isTurned, _begunFrom) = (true, false, sent.Text);
+            _update = TodaysUpdateView.Saved(new TodaysUpdate { Day = sent.Day, Text = sent.Text });
+        }
+        catch (RefusedException refused) when (refused.Reason is Application.Refusals.Refusal.TodaysUpdateClosed or Application.Refusals.Refusal.TodaysUpdateSavedMeanwhile)
+        {
+            (_isTyped, _refused) = (true, refused.Reason);
+            _focusedIfLost = CanSave ? TEXT_ID : COPY_ID;
+            return;
         }
         catch
         {
@@ -176,7 +229,8 @@
         }
 
         CopyOutcome outcome = await IsCopiedAsync(copying) ? CopyOutcome.Copied : CopyOutcome.Blocked;
-        _said = _isTyped ? null : outcome;
+        if (!_isTyped && (_form.Day, _form.Text) == (sent.Day, sent.Text))
+            _said = outcome;
     }
 
     private async Task<bool> IsCopiedAsync(Task<bool> copying)
@@ -191,19 +245,39 @@
         }
     }
 
-    /// <summary>Folds the text just saved to its line; selects it instead when the person has to copy it, and leaves it alone when they typed on.</summary>
+    /// <summary>Folds the text just saved to its line, or selects it when the person has to copy it; leaves it alone when they went on with it or left meanwhile.</summary>
     private async Task FoldAsync()
     {
-        _isOpen = _said != CopyOutcome.Copied;
-        _hasFolded = !_isOpen;
-        if (_said == CopyOutcome.Blocked)
-            await Elements.SelectTextAsync(TEXT_ID);
+        if (HasLeft || _isTurned || _said is not { } outcome)
+            return;
+
+        if (outcome == CopyOutcome.Blocked)
+        {
+            await Elements.SelectTextUnlessMovedAsync(TEXT_ID);
+            return;
+        }
+
+        (_isOpen, _focusedIfLost) = (false, FOLD_ID);
     }
 
     private void Turn()
     {
-        _isOpen = !_isOpen;
+        (_isOpen, _isTurned) = (!_isOpen, true);
         _said = null;
+    }
+
+    /// <summary>Gives up the unsaved words and shows what was read last.</summary>
+    private void DiscardTyped()
+    {
+        TodaysUpdateView update = _update!;
+        (_form, _isTyped, _isOpen, _refused) = (new TodaysUpdateForm(), false, false, null);
+        Show(update);
+        _focusedIfLost = this switch
+        {
+            _ when update.IsSaved => FOLD_ID,
+            _ when update.CanWrite => TEXT_ID,
+            _ => CreateMenu.BUTTON_ID,
+        };
     }
 
     private void NoteTyped()
