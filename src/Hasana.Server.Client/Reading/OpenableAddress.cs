@@ -10,7 +10,7 @@ namespace Hasana.Server.Client.Reading;
 public sealed record OpenableAddress(string Path)
 {
     /// <summary>The names in the query that <see cref="PageReads" /> knows, all of which leave what a page reads as it is but the view.</summary>
-    private static readonly string[] KNOWN = [ProjectLink.VIEW_QUERY, ProjectLink.TASK_QUERY, PortfolioLink.FROM_QUERY];
+    private static readonly string[] KNOWN = [ProjectLink.VIEW_QUERY, ProjectLink.TASK_QUERY, ProjectLink.GROUP_QUERY, PortfolioLink.FROM_QUERY];
 
     /// <summary>The view named; null for none.</summary>
     public string? View { get; private init; }

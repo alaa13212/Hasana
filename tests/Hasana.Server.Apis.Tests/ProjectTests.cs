@@ -281,6 +281,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         ProjectDetail chosen = await mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, WindowDays = 30, Since = since }, Ct);
 
         Assert.Equal([(14, (DateOnly?)null), (30, since)], [(byDefault.WindowDays, byDefault.Since), (chosen.WindowDays, chosen.Since)]);
+        Assert.Equal((14, 14), (byDefault.OwnWindowDays, chosen.OwnWindowDays));
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidCompletionWindow, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = backlog, WindowDays = 0 }, Ct));
     }
 

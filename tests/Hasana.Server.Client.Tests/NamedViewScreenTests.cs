@@ -14,6 +14,8 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
+using PageViews = Hasana.Application.Views.PageViews;
+using ViewMenu = Hasana.Server.Client.Components.ViewMenu;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -252,6 +254,69 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.SetDefaultViewAsync(default!, default))).ViewId);
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.DeleteViewAsync(default!, default))).ViewId);
         Assert.DoesNotContain("named=", Navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "Update “Mine”", "Save as default for everyone", "Views")]
+    [InlineData("ar", "تحديث «Mine»", "حفظ كافتراضي للجميع", "العروض")]
+    public void A_default_that_a_person_named_is_updated_by_its_name_and_names_the_button_while_the_page_holds_it(string code, string update, string save, string views)
+    {
+        UseLanguage(code);
+        AnswerDefault("Mine");
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Assert.Equal("Mine", page.Find("#view-menu-toggle").TextContent.Trim());
+
+        Navigation.NavigateTo($"{ProjectLink.BoardPathOf(PROJECT)}&sort=DueDate");
+        Assert.Equal(views, page.Find("#view-menu-toggle").TextContent.Trim());
+        OpenViewMenu(page);
+        Assert.Equal(update, page.Find("#update-default").TextContent.Trim());
+        Assert.Equal(save, page.Find("#save-default").TextContent.Trim());
+        AssertFitsAPhone(page);
+        page.Find("#update-default").Click();
+
+        ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
+        Assert.Equal((MADE, ViewLayout.Board, TaskSort.DueDate), (form.ViewId, form.Settings.Layout, form.Settings.Sort));
+        Assert.Empty(Server.CallsTo<ISavedViewService>(service => service.SaveDefaultAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("Default")]
+    [InlineData("Default 2")]
+    public void A_default_that_nobody_named_is_saved_over_and_names_nothing(string name)
+    {
+        UseLanguage("en");
+        AnswerDefault(name);
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Assert.Equal("Views", page.Find("#view-menu-toggle").TextContent.Trim());
+
+        Navigation.NavigateTo(ProjectLink.BoardPathOf(PROJECT));
+        OpenViewMenu(page);
+
+        Assert.Empty(page.FindAll("#update-default"));
+        Assert.Single(page.FindAll("#save-default"));
+    }
+
+    [Theory]
+    [InlineData("en", "Save as new view for everyone", "Make default for everyone", "Save as new view", "Make default")]
+    [InlineData("ar", "حفظ كعرض جديد للجميع", "جعله الافتراضي للجميع", "حفظ كعرض جديد", "جعله الافتراضي")]
+    public void A_shared_page_says_its_views_are_everyones_and_a_personal_one_does_not(string code, string save, string make, string ownSave, string ownMake)
+    {
+        UseLanguage(code);
+        Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?named={PLAIN}");
+        IRenderedComponent<ProjectPage> project = ShowProject();
+        OpenViewMenu(project);
+        Assert.Equal(save, project.Find("#new-view-name").GetAttribute("aria-label"));
+        Assert.Equal(make, project.Find("#make-default-view").TextContent.Trim());
+
+        IRenderedComponent<ViewMenu> own = Render<ViewMenu>(parameters => parameters
+            .Add(menu => menu.Target, new SavedViewTarget { Page = SavedViewPage.MyTasks })
+            .Add(menu => menu.Default, new PageDefault(null, true))
+            .Add(menu => menu.Active, PLAIN_VIEW)
+            .Add(menu => menu.Current, new SavedViewSettings()));
+        OpenViewMenu(own);
+
+        Assert.Equal(ownSave, own.Find("#new-view-name").GetAttribute("aria-label"));
+        Assert.Equal(ownMake, own.Find("#make-default-view").TextContent.Trim());
     }
 
     [Fact]
@@ -591,4 +656,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     private IReadOnlyList<ViewReference> ViewsRead() => Server.Sent<ISavedViewService, ViewReference>(service => service.GetViewAsync(default!, default));
 
     private IRenderedComponent<ProjectPage> ShowProject() => Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, PROJECT));
+
+    private void AnswerDefault(string name) => Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
+        new PageDefault(new SavedViewSummary(MADE, name, true, new SavedViewSettings()), true));
 }

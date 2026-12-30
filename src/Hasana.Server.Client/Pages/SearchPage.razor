@@ -117,7 +117,7 @@
                                 {
                                     <CompletionCheck Task="row" IdPrefix="search-" CanEdit="task.CanChange" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row, CompletionCheck.StatusOf(isDone)))"/>
                                 }
-                                <a class="row-link task-name" href="@TaskAddress(task.Id)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
+                                <a class="row-link task-name" href="@TaskAddress(task.Id)" data-replaces-step="@PaneSteps.MarkOf(_openTaskId is not null)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
                             </span>
                             <span class="item-cell">
                                 @if (task.ProjectName is { } project)
@@ -229,7 +229,7 @@
         <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
-        <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnMade="made => _found.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
+        <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="ShowTask" OnMade="made => _found.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -501,7 +501,7 @@
     /// <summary>The results of <paramref name="results" /> that open something, in the order they stand on the page.</summary>
     private List<ShortcutTarget> RowsOf(SearchResults results) =>
     [
-        .. results.Tasks.Items.Select(task => LinkRow(TaskRowId(task.Id), task.Id, TaskAddress(task.Id)) with { IsTask = true, Group = TASKS_GROUP, IsOpen = task.Id == _openTaskId, IsOpenedBeside = true, Tell = () => ToldOf(task) }),
+        .. results.Tasks.Items.Select(task => new ShortcutTarget(TaskRowId(task.Id), task.Id, () => InvokeAsync(() => ShowTask(task.Id))) { IsTask = true, Group = TASKS_GROUP, IsOpen = task.Id == _openTaskId, IsOpenedBeside = true, Tell = () => ToldOf(task) }),
         .. results.Projects.Items.Select(project => LinkRow(ProjectRowId(project.Id), project.Id, ProjectLink.PathOf(project.Id))),
         .. results.Teams.Items.Select(team => LinkRow(TeamRowId(team.Id), team.Id, TeamLink.PathOf(team.Id))),
         .. results.RecordedDecisions.Items.Select(result => new ShortcutTarget(DecisionRowId(result.Decision.Id), result.Decision.Id, () => ShowDecisionAsync(result.Decision.Id)) { IsOpenedBeside = false }),
@@ -543,14 +543,15 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ActAsync(() => _pane!.FollowAsync(request, _found.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
-    private void Close() => Navigation.NavigateTo(AddressOf(Query));
+    private void Close() => Navigation.Replace(AddressOf(Query));
 
-    private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId));
+    /// <summary>Opens a task beside the results.</summary>
+    private void ShowTask(long taskId) => Navigation.StepTo(TaskAddress(taskId), _openTaskId is not null);
 
     private void WriteFilter(string? filter) =>
         WriteWhere(FilterAddress.Read(filter));
 
     /// <summary>Searches by <paramref name="where" />, without the scope and the number of a Report when it is a filter of projects.</summary>
     private void WriteWhere(FilterGroup? where) =>
-        Navigation.NavigateTo(AddressOf(Query.WithFilter(where).OfKind(null).Fitted()), replace: true);
+        Navigation.Replace(AddressOf(Query.WithFilter(where).OfKind(null).Fitted()));
 }

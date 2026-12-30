@@ -1,9 +1,11 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Views;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
+using PageViews = Hasana.Server.Client.Components.PageViews;
 
 namespace Hasana.Server.Client.Pages;
 
@@ -27,6 +29,18 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     /// <summary>Whether the first default came from what this browser read lately, as what the page shows then does too.</summary>
     private bool _isDefaultRecent;
+
+    /// <summary>What Hasana answered the first read of a default with after an older answer was taken for it, with the page it is for; null for none.</summary>
+    private (SavedViewTarget Page, PageDefault? Default)? _newerDefault;
+
+    /// <summary>What the address named and the page asked by once it opened on its default; null for a page whose address named something else.</summary>
+    private (object Named, object Asked)? _openedOnDefault;
+
+    /// <summary>The address the page opened on or wrote itself since; null once the person moved on from it.</summary>
+    private string? _openedAddress;
+
+    /// <summary>The address at the last parameters, the open task left aside; null before the first of a page.</summary>
+    private string? _place;
 
     /// <summary>What the last load of the page asked by; null before the first and after one that failed.</summary>
     private object? _loaded;
@@ -58,14 +72,28 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>Whether the address already names something of what a default holds, which it then shows in place of the default.</summary>
     protected abstract bool IsAddressNaming { get; }
 
+    /// <summary>Whether the page shows a named view, or its address names one.</summary>
+    protected virtual bool IsViewNamed => false;
+
     /// <summary>What the address names, whose saved views a read keeps only while it still names it.</summary>
     protected virtual object Named => Target;
 
     /// <summary>Whether the page is read beside its default, for one that shows nothing read before <see cref="WhenSettledAsync" />.</summary>
     protected virtual bool IsReadAhead => false;
 
+    /// <summary>Whether an address that names nothing shows the default when it is followed on the open page too, as it does when it opens the page.</summary>
+    protected virtual bool IsDefaultFollowed => false;
+
+    /// <summary>Whether the parameters came with another address of the open page, besides its open task, on a page where <see cref="IsDefaultFollowed" />.</summary>
+    protected bool IsPlaceNew { get; private set; }
+
+    /// <summary>Whether the person has something open over the page that its address does not name.</summary>
+    protected virtual bool IsSomethingOpen => false;
+
     /// <summary>What the page shows now: which page it is and what it asks the server by.</summary>
     protected (SavedViewTarget Page, object Asked) KeptAs => (Target, Asked);
+
+    private string Address => new Uri(Navigation.Uri).AbsoluteUri;
 
     /// <summary>Whether the page shows a default or a view that its address does not hold yet.</summary>
     protected bool IsAddressBehind => _addressAfterRender is not null;
@@ -99,7 +127,10 @@ public abstract class DefaultedPageBase : ActingComponentBase
             return;
 
         _addressAfterRender = null;
-        Navigation.NavigateTo(address, replace: true);
+        if (_openedAddress is not null)
+            _openedAddress = Navigation.ToAbsoluteUri(address).AbsoluteUri;
+
+        Navigation.Replace(address);
     }
 
     protected sealed override async Task OnParametersSetAsync()
@@ -110,8 +141,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
         if (_shownPage != Target)
             LeavePage();
 
+        FollowAddress();
         TakeUpAddress();
-        bool shouldShow = _addressAfterRender is var (_, _, named) && !HasMovedOn(named);
+        bool shouldShow = (_addressAfterRender is var (_, _, named) && !HasMovedOn(named)) || (IsPlaceNew && !IsAddressNaming);
         _addressAfterRender = null;
         await base.OnParametersSetAsync();
         if (!await TryShowSavedAsync(shouldShow))
@@ -201,11 +233,12 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         SavedViewTarget page = Target;
         object named = Named;
-        PageDefault? read = await (TakeFirstRead(page) ?? Views.TryGetDefaultAsync(page));
+        Task<PageDefault?>? first = TakeFirstRead(page);
+        PageDefault? read = await (first ?? Views.TryGetDefaultAsync(page));
         if (HasMovedOn(named))
             return false;
 
-        Default = read;
+        Default = first is not null && _newerDefault is var (newerPage, newer) && newerPage == page ? newer : read;
         _defaultReadFor = page;
         return true;
     }
@@ -224,10 +257,10 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>Replaces the page's address with <paramref name="address" />, whose parameters load the page; loads it here when the address is that already.</summary>
     protected Task MoveToAsync(string address)
     {
-        if (Navigation.ToAbsoluteUri(address).AbsoluteUri == new Uri(Navigation.Uri).AbsoluteUri)
+        if (Navigation.ToAbsoluteUri(address).AbsoluteUri == Address)
             return Equals(_loaded, Asked) ? Task.CompletedTask : LoadAsync();
 
-        Navigation.NavigateTo(address, replace: true);
+        Navigation.Replace(address);
         return Task.CompletedTask;
     }
 
@@ -268,15 +301,34 @@ public abstract class DefaultedPageBase : ActingComponentBase
         return read;
     }
 
-    /// <summary>Has the page know <paramref name="newer" /> as its default, unless it left <paramref name="page" />; what it shows stays.</summary>
+    /// <summary>
+    ///     Has the page know <paramref name="newer" /> as its default, unless it left <paramref name="page" />. A page that still shows the default it
+    ///     opened on, with nothing changed, opened or moved since, shows the newer one; any other stays as it is.
+    /// </summary>
     private void TakeNewer(SavedViewTarget page, PageDefault? newer)
     {
         if (_defaultReadFor != page)
+        {
+            _newerDefault = (page, newer);
             return;
+        }
 
+        SavedViewSettings shown = SettingsOf(Default);
+        bool shouldFollow = newer is not null && IsStillOn(shown) && !SettingsOf(newer).IsSameAs(shown);
         Default = newer;
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            StateHasChanged();
+            return shouldFollow ? ResetAsync(SettingsOf(newer)) : Task.CompletedTask;
+        });
     }
+
+    /// <summary>What a page shows by <paramref name="page" />, its default: what a page holds that was never changed when it has none.</summary>
+    private static SavedViewSettings SettingsOf(PageDefault? page) => new PageViews(page, null).Baseline;
+
+    /// <summary>Whether the page opened on its default, which held <paramref name="shown" />, and was not changed since.</summary>
+    private bool IsStillOn(SavedViewSettings shown) =>
+        !HasLeft && !IsSomethingOpen && _openedOnDefault is var (named, asked) && !HasMovedOn(named) && !IsViewNamed && Equals(Asked, asked) && shown.IsSameAs(Current);
 
     /// <summary>The first read of a default when it is for <paramref name="page" /> and not taken yet; null otherwise.</summary>
     private Task<PageDefault?>? TakeFirstRead(SavedViewTarget page)
@@ -286,12 +338,29 @@ public abstract class DefaultedPageBase : ActingComponentBase
         return read;
     }
 
+    /// <summary>Notes whether the address is another one than the page opened on, and than the one shown before.</summary>
+    private void FollowAddress()
+    {
+        if (Address != _openedAddress)
+        {
+            _openedAddress = null;
+            _openedOnDefault = null;
+        }
+
+        string place = Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (string?)null);
+        IsPlaceNew = IsDefaultFollowed && _place is not null && _place != place;
+        _place = place;
+    }
+
     private void LeavePage()
     {
         _shownPage = Target;
         _loaded = null;
         _settled = new TaskCompletionSource();
         _addressAfterRender = null;
+        _openedOnDefault = null;
+        _openedAddress = Address;
+        _place = null;
         _pageLeft.Cancel();
         _pageLeft.Dispose();
         _pageLeft = new CancellationTokenSource();
@@ -314,6 +383,12 @@ public abstract class DefaultedPageBase : ActingComponentBase
         if (IsReadAhead && _loaded is null && !reading.IsCompleted)
             _loading = LoadAsync();
 
-        return await reading && await TryShowViewAsync(true);
+        if (!await reading)
+            return false;
+
+        bool isOnDefault = !IsAddressNaming && !IsViewNamed;
+        bool isShown = await TryShowViewAsync(true);
+        _openedOnDefault = isShown && isOnDefault && _openedAddress is not null ? (Named, Asked) : null;
+        return isShown;
     }
 }

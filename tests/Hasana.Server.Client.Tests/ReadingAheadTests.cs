@@ -42,6 +42,7 @@ public sealed class ReadingAheadTests : TaskCalendarContextBase
     [InlineData("/projects")]
     [InlineData("/projects/1")]
     [InlineData("/projects/1?view=board")]
+    [InlineData("/projects/1?view=board&group=done")]
     [InlineData("/projects/1?view=overview")]
     [InlineData("/projects/1?view=timeline")]
     [InlineData("/projects/1/settings")]

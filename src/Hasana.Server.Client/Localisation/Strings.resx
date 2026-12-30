@@ -5046,6 +5046,18 @@
   <data name="MakeDefaultView" xml:space="preserve">
     <value>Make default</value>
   </data>
+  <data name="MakeDefaultViewForAll" xml:space="preserve">
+    <value>Make default for everyone</value>
+  </data>
+  <data name="SaveAsNewViewForAll" xml:space="preserve">
+    <value>Save as new view for everyone</value>
+  </data>
+  <data name="SaveAsDefaultForAll" xml:space="preserve">
+    <value>Save as default for everyone</value>
+  </data>
+  <data name="UpdateDefaultView" xml:space="preserve">
+    <value>Update “{0}”</value>
+  </data>
   <data name="DeleteView" xml:space="preserve">
     <value>Delete view</value>
   </data>

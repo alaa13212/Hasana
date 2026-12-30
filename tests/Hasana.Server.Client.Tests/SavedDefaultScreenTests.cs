@@ -166,8 +166,8 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Save as default", "Reset to default")]
-    [InlineData("ar", "حفظ كافتراضي", "العودة إلى الافتراضي")]
+    [InlineData("en", "Save as default for everyone", "Reset to default")]
+    [InlineData("ar", "حفظ كافتراضي للجميع", "العودة إلى الافتراضي")]
     public void Someone_who_may_save_sees_both_buttons_once_the_page_differs_and_saving_sends_what_the_page_holds(string code, string save, string reset)
     {
         UseLanguage(code);

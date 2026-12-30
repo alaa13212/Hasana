@@ -159,7 +159,14 @@
     }
 
     /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
-    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.Fitted(), SavedKey), replace: IsSearching);
+    private void Show(SearchQuery query)
+    {
+        string address = SearchAddress.Write(query.Fitted(), SavedKey);
+        if (IsSearching)
+            Navigation.Replace(address);
+        else
+            Navigation.NavigateTo(address);
+    }
 
     private void Submit()
     {

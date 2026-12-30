@@ -35,6 +35,9 @@ public interface IBrowserDocument
     /// <summary>Goes back when the page of Hasana open before this one in the same tab is the one at <paramref name="path" />; false when it is not.</summary>
     Task<bool> GoBackToAsync(string path);
 
+    /// <summary>Goes to the entry of this tab's history at <paramref name="place" />; false when that one shows already.</summary>
+    Task<bool> GoToPlaceAsync(int place);
+
     /// <summary>Runs <paramref name="pressed" /> with the address on this site and the name of each link pressed that names one thing, before the page it leads to opens, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchPressedLinksAsync(Action<string, string> pressed);
 

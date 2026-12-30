@@ -1,5 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Views
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject ISavedViewService SavedViews
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,7 +10,13 @@
     <div id="page-default" class="@(IsInMenu ? "flex flex-col" : "flex flex-wrap items-center gap-2")">
         @if (Views.Default?.CanSave == true)
         {
-            <ActionButton Id="@(Active is null ? "save-default" : "save-view")" Class="@ButtonClass" Text="@Localizer[Active is null ? "SaveAsDefault" : "SaveViewChanges"]" OnClick="SaveAsync"/>
+            @if (Views.NamedDefault is { } named && OnUpdateDefault.HasDelegate)
+            {
+                <ActionButton Id="update-default" Class="@ButtonClass" Text="@Localizer["UpdateDefaultView", named.Name.Isolated()]" OnClick="OnUpdateDefault">
+                    <span class="flex min-w-0 truncate" title="@named.Name">@Localizer.WithUserText("UpdateDefaultView", named.Name)</span>
+                </ActionButton>
+            }
+            <ActionButton Id="@(Active is null ? "save-default" : "save-view")" Class="@ButtonClass" Text="@Localizer[SaveKey]" OnClick="SaveAsync"/>
         }
         <ActionButton Id="@(Active is null ? "reset-default" : "reset-view")" Class="@ButtonClass" Text="@Localizer[Active is null ? "ResetToDefault" : "ResetToView"]" OnClick="() => OnReset.InvokeAsync(Views.Baseline)"/>
     </div>
@@ -42,11 +50,17 @@
     [Parameter]
     public EventCallback OnSave { get; set; }
 
+    /// <summary>Saves what the page holds into its default that a person named; without it the bar does not offer that.</summary>
+    [Parameter]
+    public EventCallback OnUpdateDefault { get; set; }
+
     /// <summary>Runs with the settings the page is to go back to.</summary>
     [Parameter]
     public EventCallback<SavedViewSettings> OnReset { get; set; }
 
     private string ButtonClass => IsInMenu ? "btn-ghost btn-sm justify-start" : "btn-ghost btn-sm";
+
+    private string SaveKey => Active is not null ? "SaveViewChanges" : Target.IsPersonal ? "SaveAsDefault" : "SaveAsDefaultForAll";
 
     private PageViews Views => _views.Shown!;
 

@@ -32,6 +32,9 @@ public sealed record ProjectDetail(
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
+    /// <summary>The Backlog completion window, which the view uses when the query holds none; null where neither the view nor the query uses a window.</summary>
+    public int? OwnWindowDays { get; init; }
+
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
@@ -43,6 +46,7 @@ public sealed record ProjectDetail(
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             Dates = ProjectDates.From(project, facts.Today),
+            OwnWindowDays = facts.OwnWindowDays,
             CanAddOwn = facts.CanAddOwn,
             DateRights = facts.DateRights,
             Parents = facts.Parents,

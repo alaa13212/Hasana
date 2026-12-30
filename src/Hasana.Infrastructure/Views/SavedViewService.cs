@@ -41,7 +41,14 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         SavedViewSettings settings = form.Settings.ForPage(form.Target.Page);
         await ChangeHoldingPageAsync(form.Target, async () =>
         {
-            SavedView view = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken) ?? await AddDefaultAsync(form.Target, cancellationToken);
+            SavedView? current = await DefaultsOf(form.Target).SingleOrDefaultAsync(cancellationToken);
+            if (current is not null && !SavedView.IsDefaultName(current.Name))
+            {
+                await UnmarkDefaultAsync(current, cancellationToken);
+                current = null;
+            }
+
+            SavedView view = current ?? await AddDefaultAsync(form.Target, cancellationToken);
             settings.WriteTo(view);
             view.SavedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -125,10 +132,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
 
             SavedView? current = await DefaultsOf(reference.Target).SingleOrDefaultAsync(cancellationToken);
             if (current is not null)
-            {
-                current.IsDefault = false;
-                await db.SaveChangesAsync(cancellationToken);
-            }
+                await UnmarkDefaultAsync(current, cancellationToken);
 
             view.IsDefault = true;
             await db.SaveChangesAsync(cancellationToken);
@@ -221,6 +225,13 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
 
     private IQueryable<SavedView> DefaultsOf(SavedViewTarget target) => Scope(target).Where(view => view.IsDefault);
 
+    /// <summary>Leaves <paramref name="view" /> as a view that is no longer its page's default.</summary>
+    private Task UnmarkDefaultAsync(SavedView view, CancellationToken cancellationToken)
+    {
+        view.IsDefault = false;
+        return db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Adds the page's default, under the first free name from <see cref="SavedView.DEFAULT_NAME" />.</summary>
     private async Task<SavedView> AddDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
@@ -251,11 +262,11 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
 
     private async Task<string> FreeDefaultNameAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
-        string name = SavedView.DEFAULT_NAME;
-        for (int number = 2; await IsNameTakenAsync(new NameCheck(target, null, name), cancellationToken); number++)
-            name = $"{SavedView.DEFAULT_NAME} {number}";
+        int number = 1;
+        while (await IsNameTakenAsync(new NameCheck(target, null, SavedView.DefaultNameOf(number)), cancellationToken))
+            number++;
 
-        return name;
+        return SavedView.DefaultNameOf(number);
     }
 
     private async Task RequireNameFreeAsync(NameCheck check, CancellationToken cancellationToken)

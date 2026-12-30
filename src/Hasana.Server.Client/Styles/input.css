@@ -3378,7 +3378,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, .home-table .row-link, .deadline-table .row-link, .intake-table .row-link, .reassign-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, #view-menu .btn-words, .home-table .row-link, .deadline-table .row-link, .intake-table .row-link, .reassign-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -6357,6 +6357,16 @@
             block-size: 1px;
             overflow: hidden;
             clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    /* The name of a view leaves the tabs beside it their room. */
+    @media (width >= 40rem) {
+        #view-menu > .dropdown > .btn > .btn-words {
+            max-inline-size: 12rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
             white-space: nowrap;
         }
     }

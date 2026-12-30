@@ -1,10 +1,13 @@
+using System.Globalization;
 using Hasana.Application.Projects;
+using Hasana.Application.Views;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>How a page's address writes the layout it shows.</summary>
+/// <summary>How a page's address writes the layout it shows and which tasks it shows by their completion.</summary>
 public static class LayoutAddress
 {
     /// <summary>The layout the address's <see cref="ProjectLink.VIEW_QUERY" /> value names: the List for none or an unknown one.</summary>
@@ -17,7 +20,7 @@ public static class LayoutAddress
         _ => ViewLayout.List,
     };
 
-    /// <summary>The <see cref="ProjectLink.VIEW_QUERY" /> value for <paramref name="layout" />; null for the List, which has none.</summary>
+    /// <summary>The <see cref="ProjectLink.VIEW_QUERY" /> value for <paramref name="layout" />; null for the List, which an address shows without one.</summary>
     public static string? Write(ViewLayout layout) => layout switch
     {
         ViewLayout.Board => ProjectLink.BOARD_VIEW,
@@ -38,4 +41,19 @@ public static class LayoutAddress
 
     /// <summary>The <see cref="ProjectLink.SHOW_QUERY" /> value for <paramref name="filter" />; null for none picked.</summary>
     public static string? WriteShow(TaskFilter? filter) => filter?.ToString();
+
+    /// <summary>The days back the address's <see cref="ProjectLink.WINDOW_QUERY" /> value holds; null for none or no number above zero.</summary>
+    public static int? ReadWindow(string? text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int days) && days > 0 ? days : null;
+
+    /// <summary>The day the address's <see cref="ProjectLink.SINCE_QUERY" /> value holds; null for none or no ISO date.</summary>
+    public static DateOnly? ReadSince(string? text) => text.TryParseIsoDate(out DateOnly since) ? since : null;
+
+    /// <summary>The query parameters that show the tasks <paramref name="settings" /> let through by their completion, grouped as they say, a null one taking its parameter out.</summary>
+    public static Dictionary<string, object?> WriteCompletion(SavedViewSettings settings) => new()
+    {
+        [ProjectLink.SHOW_QUERY] = WriteShow(settings.CompletionFilter),
+        [ProjectLink.WINDOW_QUERY] = settings.WindowDays?.ToInvariantString(),
+        [ProjectLink.SINCE_QUERY] = settings.Since?.ToIsoDate(),
+        [ProjectLink.GROUP_QUERY] = settings.IsDoneGrouped ? ProjectLink.DONE_GROUP : null,
+    };
 }

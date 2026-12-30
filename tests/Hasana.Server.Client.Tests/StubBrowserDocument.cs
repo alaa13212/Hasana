@@ -36,6 +36,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     /// <summary>The paths the page was asked to go back to.</summary>
     public List<string> BackPaths { get; } = [];
 
+    /// <summary>The places in the browser's history the page went to.</summary>
+    public List<int> Places { get; } = [];
+
     public Task SetLanguageAsync(Language language) => Task.CompletedTask;
 
     public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
@@ -91,6 +94,12 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     {
         BackPaths.Add(path);
         return Task.FromResult(HasPageBefore);
+    }
+
+    public Task<bool> GoToPlaceAsync(int place)
+    {
+        Places.Add(place);
+        return Task.FromResult(true);
     }
 
     /// <summary>Turns the screen into a phone's, or back into a wide one.</summary>
