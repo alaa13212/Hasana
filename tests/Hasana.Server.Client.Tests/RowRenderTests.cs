@@ -60,6 +60,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         [nameof(TaskRow.IsInIntake)] = task => task with { IsInIntake = true },
         [nameof(TaskRow.AssigneeTeamName)] = task => task with { AssigneeTeamName = "Art" },
         [nameof(TaskRow.Likes)] = task => task with { Likes = new LikesView(["Huda Karim", "Mona Al-Saud"], true) },
+        [nameof(TaskRow.Facets)] = task => task.Showing(new TaskRowFacets([new TagSummary(1, "Bug", TagColour.Red)], [])),
     };
 
     /// <summary>The changes of a task's row, each in the List and on the Board.</summary>

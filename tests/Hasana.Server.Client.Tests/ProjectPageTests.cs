@@ -1068,7 +1068,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)], _feed.Watching);
+        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH), new LiveItem(LiveItemKind.ProjectFields, DefaultServerAnswers.LAUNCH),
+            new LiveItem(LiveItemKind.ProjectTags, DefaultServerAnswers.LAUNCH)], _feed.Watching);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with
         {
             Sections = [new SectionView(null, null, [.. DefaultServerAnswers.LAUNCH_DETAIL.Sections[0].Tasks, new TaskRow(23, "Grade the reel", WorkStatus.ToDo, 0)]), DefaultServerAnswers.LAUNCH_DETAIL.Sections[1]],
@@ -1176,7 +1177,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
         Assert.NotEmpty(page.FindAll("#task-list"));
-        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)], _feed.Watching);
+        Assert.Equal([new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH), new LiveItem(LiveItemKind.ProjectFields, DefaultServerAnswers.LAUNCH),
+            new LiveItem(LiveItemKind.ProjectTags, DefaultServerAnswers.LAUNCH)], _feed.Watching);
         AssertFitsAPhone(page);
     }
 

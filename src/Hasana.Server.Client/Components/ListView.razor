@@ -14,9 +14,9 @@
 {
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
-<div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
+<div id="task-list" @ref="Root" class="@(ShownColumns.Fields.Count > 0 ? "task-table has-fields" : "task-table")" style="@(ShownColumns.Fields.Count > 0 ? $"--field-count: {ShownColumns.Fields.Count}" : null)" data-drag-by-handle>
     <TaskRowEditing @ref="Editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="AllTasks" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
-    <TaskTableHead LeadText="@Localizer["Assignee"]"/>
+    <TaskTableHead LeadText="@Localizer["Assignee"]" Fields="ShownColumns.Fields"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
@@ -254,14 +254,18 @@
                                     <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount".PluralKey(row.Task.SubtaskCount), row.Task.SubtaskCount]</span>
                                 }
                                 <TaskFlags Task="row.Task"/>
+                                @if (row.ShownColumns.HasTags)
+                                {
+                                    <TagMarks Tags="row.Task.Facets.Tags"/>
+                                }
                                 <TaskRowLikes Id="@($"task-like-{row.Task.Id}")" Task="row.Task" OnChanged="OnChanged"/>
                             </div>
                         </div>
-                        <TaskRowCells Task="row.Task"><Lead><TaskAssigneeCell Task="row.Task"/></Lead></TaskRowCells>
+                        <TaskRowCells Task="row.Task" Fields="row.ShownColumns.Fields"><Lead><TaskAssigneeCell Task="row.Task"/></Lead></TaskRowCells>
                     </div>
                     @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" Columns="row.ShownColumns" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>

@@ -1,0 +1,25 @@
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+
+@foreach (FieldColumn field in Fields)
+{
+    string? value = Task.Facets.ValueOf(field.Id)?.ReadAs(CultureInfo.CurrentCulture);
+    <span @key="field.Id" class="@($"task-cell task-cell-field {(field.Kind == CustomFieldKind.Number ? "is-number" : null)}".TrimEnd())">
+        @if (value is not null)
+        {
+            <span class="column-name"><UserText Text="@field.Name"/></span>
+            <span class="column-value" title="@value"><UserText Text="@value"/></span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The task whose values the cells hold.</summary>
+    [Parameter, EditorRequired]
+    public TaskRow Task { get; set; } = null!;
+
+    /// <summary>The Custom fields with a column, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FieldColumn> Fields { get; set; } = [];
+}

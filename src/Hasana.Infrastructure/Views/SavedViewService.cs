@@ -26,6 +26,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         if (view is null)
             return new PageDefault(null, canSave);
 
+        await LeaveOutGoneFieldsAsync(view, cancellationToken);
         return new PageDefault(SavedViewSummary.From(view, await ReadFilterAsync(view, cancellationToken)), canSave);
     }
 
@@ -70,7 +71,11 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         RequireViews(reference.Target);
         await RequireReadAsync(reference.Target, cancellationToken);
         SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
-        return view is null ? FoundView.None : FoundView.From(view, await ReadFilterAsync(view, cancellationToken));
+        if (view is null)
+            return FoundView.None;
+
+        await LeaveOutGoneFieldsAsync(view, cancellationToken);
+        return FoundView.From(view, await ReadFilterAsync(view, cancellationToken));
     }
 
     public async Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken)
@@ -146,6 +151,15 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
 
         await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId) { IsTaskAnywhere = true }, cancellationToken);
         return where;
+    }
+
+    /// <summary>Takes the Custom fields that the project of <paramref name="view" /> does not list out of it, as it was read.</summary>
+    private async Task LeaveOutGoneFieldsAsync(SavedView view, CancellationToken cancellationToken)
+    {
+        if (view is not { FieldIds: { Count: > 0 } fieldIds, ProjectId: { } projectId })
+            return;
+
+        view.FieldIds = await db.FieldsListedBy([projectId]).Where(field => fieldIds.Contains(field.Id)).OrderBy(field => field.Id).Select(field => field.Id).ToListAsync(cancellationToken);
     }
 
     private async Task ChangeExistingAsync(ViewReference reference, Func<SavedView, Task> change, CancellationToken cancellationToken)

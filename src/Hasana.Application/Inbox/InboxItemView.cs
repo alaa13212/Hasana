@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.People;
+using Hasana.Application.Tasks;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -26,6 +27,9 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The id of the project <see cref="TaskProject" /> names when <c>ProjectId</c> is another; null otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? TaskProjectId { get; init; }
+
+    /// <summary>The Tags the reader sees on the task the item is about, by name; none for an item about no task.</summary>
+    public IReadOnlyList<TagSummary> Tags { get; init; } = [];
 
     /// <summary>The note the Review round the item is about was asked with; null for none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -61,6 +65,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,
             Note = readout.Note,
+            Tags = readout.Tags,
             IsAccessAnswerable = readout.IsAccessAnswerable,
         };
 }

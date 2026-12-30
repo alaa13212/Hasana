@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230023836_CopyResetLinks";
+    public override string LastMigrationId => "20261230033604_TagsAndFieldsInViews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -9906,9 +9906,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(30)")
                     .HasColumnName("completion_filter");
 
+                b.PrimitiveCollection<List<long>>("FieldIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("field_ids");
+
                 b.Property<string>("FilterText")
                     .HasColumnType("text")
                     .HasColumnName("filter_text");
+
+                b.Property<bool>("HasTagsHidden")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_tags_hidden");
 
                 b.Property<bool>("IsDefault")
                     .HasColumnType("boolean")

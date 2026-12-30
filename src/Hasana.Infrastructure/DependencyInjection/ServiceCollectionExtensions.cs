@@ -387,6 +387,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDraftService, DraftService>();
         services.AddScoped<IFormDraftService, FormDraftService>();
         services.AddScoped<ITaskFacets, TaskFacets>();
+        services.AddScoped<ITaskRowFacetReader, TaskRowFacetReader>();
         services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewTypes, ReviewTypes>();

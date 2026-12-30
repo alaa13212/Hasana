@@ -54,6 +54,9 @@ public static class ProjectLink
     /// <summary>The value of <see cref="GROUP_QUERY" /> that leaves the closed tasks in their sections, as an address without one does.</summary>
     public const string NO_GROUP = "none";
 
+    /// <summary>The query name that holds what the tasks show of their Tags and Custom fields.</summary>
+    public const string FIELDS_QUERY = "fields";
+
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
 

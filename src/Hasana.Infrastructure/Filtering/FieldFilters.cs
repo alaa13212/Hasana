@@ -125,12 +125,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
     private Expression<Func<TaskItem, bool>> Tagged(WantedIds wanted, FilterRun run)
     {
         (IReadOnlyList<long> tagIds, bool isAny) = wanted;
-        IQueryable<TaskHome> homes = Homes(run);
-        IQueryable<TaskTag> tags = db.TaskTags
-            .Where(tagged => (isAny || tagIds.Contains(tagged.TagId))
-                             && (homes.Any(home => home.TaskId == tagged.TaskId && db.ProjectTags.Any(listed => listed.ProjectId == home.ProjectId && listed.TagId == tagged.TagId))
-                                 || db.TaskAncestors.Any(above => above.TaskId == tagged.TaskId
-                                                                  && homes.Any(home => home.TaskId == above.AncestorId && db.ProjectTags.Any(listed => listed.ProjectId == home.ProjectId && listed.TagId == tagged.TagId)))));
+        IQueryable<TaskTag> tags = db.TagsShownThrough(Homes(run)).Where(tagged => isAny || tagIds.Contains(tagged.TagId));
         return task => tags.Any(tagged => tagged.TaskId == task.Id);
     }
 

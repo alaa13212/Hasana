@@ -35,6 +35,9 @@ public sealed class ProjectQuery
     /// <summary>The ids of the tasks whose subtasks the caller folded on their own screen; left aside for a caller who folds them for everyone.</summary>
     public List<long> FoldedTaskIds { get; set; } = [];
 
+    /// <summary>The ids of the project's Custom fields whose values to read beside the tasks of a List or Board; one the project does not list is left aside.</summary>
+    public List<long> FieldIds { get; set; } = [];
+
     public TaskFilter? Filter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>

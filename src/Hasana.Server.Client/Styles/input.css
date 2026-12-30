@@ -9826,6 +9826,12 @@
         white-space: nowrap;
     }
 
+    .inbox-words > .tag-marks {
+        flex: none;
+        max-inline-size: 45%;
+        align-self: center;
+    }
+
     .inbox-what {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
@@ -9974,6 +9980,15 @@
         /* Words of the other direction start under the sentence too, which is at their own end. */
         :is([dir=rtl] .inbox-words > .item-asked:dir(ltr), [dir=ltr] .inbox-words > .item-asked:dir(rtl)) {
             margin-inline: 0 3.2rem;
+        }
+
+        .inbox-words > .tag-marks {
+            flex: 0 1 100%;
+            order: 1;
+            max-inline-size: none;
+            box-sizing: border-box;
+            padding-inline-start: 3.2rem;
+            margin-block-start: 0.25rem;
         }
 
         .inbox-words > .inbox-project {
@@ -10458,6 +10473,106 @@
         padding-inline-end: 0.75rem;
     }
 
+    /*
+     * With fields the table is as wide as its columns take, and scrolls sideways under the names. The padding keeps the handles that hang out
+     * before the rows in sight.
+     */
+    .task-table.has-fields {
+        --task-least: 53rem;
+        --field-column: 9rem;
+        margin-inline-start: -1.25rem;
+        padding-inline-start: 1.25rem;
+        overflow-x: auto;
+    }
+
+    /* An open menu that is laid out in the table hangs out below it, as from a table that does not scroll. */
+    .task-table.has-fields:has(.dropdown-content:not([popover])) {
+        margin-block-end: -24rem;
+        padding-block-end: 24rem;
+    }
+
+    .has-fields > *,
+    .has-fields .list-row {
+        min-inline-size: calc(var(--task-least) + var(--field-count) * var(--field-column));
+    }
+
+    .has-fields > .task-table-head,
+    .has-fields .list-row {
+        grid-template-columns: var(--task-columns) repeat(var(--field-count), var(--field-column));
+        background: var(--color-base-100);
+    }
+
+    /* What is no row stays in sight as the columns scroll. */
+    .has-fields .task-section > .section-heading,
+    .has-fields :is(.inline-add, .task-table-note, .list-empty) {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        inline-size: 100cqi;
+    }
+
+    /* What opens in the row lies over the names of the rows below. */
+    .has-fields .inline-add:has(.dropdown-content, .typed-people) {
+        z-index: 3;
+    }
+
+    .has-fields .list .list-row.cursor-pointer:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+    }
+
+    .has-fields .task-cell-name {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 2;
+        background: inherit;
+        box-shadow: inherit;
+    }
+
+    /* Covers what scrolls by before the names. */
+    .has-fields .task-cell-name::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline: -1.25rem 100%;
+        z-index: -1;
+        background: var(--color-base-100);
+    }
+
+    /* The rule after the names, which the first column has only while it stands beside them. */
+    .has-fields .task-cell-name::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline: 100% -1px;
+        background: var(--color-base-300);
+    }
+
+    .has-fields .task-row-open > .list-row,
+    .has-fields .list-row.task-row-open {
+        background: color-mix(in oklab, var(--color-primary) 15%, var(--color-base-100));
+    }
+
+    .task-cell-field.is-number {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .column-name {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .column-value,
+    .task-table-head > .task-cell-field > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .task-lane {
         flex: none;
         inline-size: var(--task-fold-lane);
@@ -10490,6 +10605,38 @@
         text-align: start;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* A task's Tags after its name: each is cut short when there is no room, and the count of the others stays whole. */
+    .tag-marks {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+    }
+
+    .tag-marks > .tag-chip {
+        flex: 0 1 auto;
+        min-inline-size: 1.75rem;
+        max-inline-size: 9rem;
+        block-size: 1.3rem;
+        padding-inline: 0.5rem;
+        border: 0;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
+    .tag-more {
+        flex: none;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .task-name-line > .tag-marks {
+        flex: 0 1 auto;
     }
 
     .like {
@@ -11473,7 +11620,27 @@
         }
     }
 
+    /* A name column too narrow for a name, its marks and its Tags in one line gives them a second. */
+    .has-fields .task-name-line:has(> :is(.reassign-flag, .tag-marks)) {
+        flex-wrap: wrap;
+        row-gap: 0.15rem;
+        padding-block: 0.3rem;
+    }
+
+    @container task-table (width < 64rem) {
+        .task-name-line:has(> :is(.reassign-flag, .tag-marks)) {
+            flex-wrap: wrap;
+            row-gap: 0.15rem;
+            padding-block: 0.3rem;
+        }
+    }
+
     @container task-table (width < 50rem) {
+        .has-fields > *,
+        .has-fields .list-row {
+            --task-least: 39.75rem;
+        }
+
         .task-table > .task-table-head,
         .task-table .list-row {
             --task-columns: minmax(0, 1fr) 9rem 12.75rem;
@@ -11586,6 +11753,41 @@
         .task-cell-status {
             display: flex;
             order: 3;
+        }
+
+        .has-fields > *,
+        .has-fields .list-row {
+            min-inline-size: 0;
+        }
+
+        .has-fields .task-cell-name {
+            position: static;
+            background: none;
+        }
+
+        .has-fields .task-cell-name::before,
+        .has-fields .task-cell-name::after {
+            content: none;
+        }
+
+        .task-name-line:has(> :is(.reassign-flag, .tag-marks)) {
+            padding-block: 0;
+        }
+
+        .task-cell-field {
+            order: 4;
+            max-inline-size: 100%;
+        }
+
+        .column-name {
+            position: static;
+            flex: none;
+            inline-size: auto;
+            max-inline-size: 9rem;
+            block-size: auto;
+            clip-path: none;
+            text-overflow: ellipsis;
+            color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         }
 
         .task-cell-lead :is(.avatar-initials, .team-mark) {
@@ -12386,6 +12588,11 @@
     .card-note {
         display: flex;
         min-inline-size: 0;
+        padding-inline-start: 1.65rem;
+    }
+
+    .board-card .tag-marks {
+        flex-wrap: wrap;
         padding-inline-start: 1.65rem;
     }
 
@@ -17461,7 +17668,7 @@
         font-weight: 500;
     }
 
-    .task-tags > .tag-chip > bdi {
+    :is(.task-tags, .tag-marks) > .tag-chip > bdi {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

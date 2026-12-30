@@ -1,4 +1,5 @@
 using Hasana.Application.AccessRequests;
+using Hasana.Application.Tasks;
 
 namespace Hasana.Application.Inbox;
 
@@ -13,6 +14,9 @@ public readonly record struct InboxItemReadout(string Text, long? PageProjectId,
 
     /// <summary>The note the Review round it is about was asked with; null for none.</summary>
     public string? Note { get; init; }
+
+    /// <summary>The Tags the recipient sees on the task it is about, by name; none for an item about no task.</summary>
+    public required IReadOnlyList<TagSummary> Tags { get; init; }
 
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }

@@ -7,6 +7,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
+using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -213,6 +214,28 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
 
         Assert.Equal([("Board first", false, ViewLayout.Board, 0), ("Timeline first", true, ViewLayout.Timeline, 1)],
             Sent().Views.Select(view => (view.Name, view.IsDefault, view.Settings.Layout, view.Settings.Where?.Conditions.Count ?? 0)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_list_view_picks_the_tags_and_the_saved_fields_it_shows(string code)
+    {
+        UseLanguage(code);
+        TemplateFieldForm[] fields = [new() { Id = 5, Name = "المنصة", Kind = CustomFieldKind.Text }, new() { Name = "Unsaved", Kind = CustomFieldKind.Text }];
+        _template = _template with { Fields = fields };
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+
+        page.Find("#template-view-1-open").Click();
+        Assert.Single(page.FindAll("[id^=template-view-1-field-]"));
+        page.Find("#template-view-1-tags").Change(false);
+        page.Find("#template-view-1-field-5").Change(true);
+        page.Find("#template-view-1-form").Submit();
+        page.Find("#template-form").Submit();
+
+        SavedViewSettings settings = Sent().Views[1].Settings;
+        Assert.True(settings.HasTagsHidden);
+        Assert.Equal([5L], settings.FieldIds);
+        AssertFitsAPhone(page);
     }
 
     [Fact]

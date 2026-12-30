@@ -9,6 +9,9 @@ public sealed record TaskRowInputs(TaskRow Task, bool CanEdit, DateOnly? Today)
     /// <summary>Whether the reader may complete the task.</summary>
     public bool CanComplete { get; init; }
 
+    /// <summary>What shows of the task's Tags and Custom fields.</summary>
+    public ShownColumns ShownColumns { get; init; } = ShownColumns.TAGS_ALONE;
+
     /// <summary>What the reader may change of the task from its row; null while that is not known, and on a card.</summary>
     public TaskRowRights? Rights { get; init; }
 

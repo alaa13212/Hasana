@@ -31,7 +31,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskRowFacetReader rowFacets, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -433,6 +433,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             ? await sharedLists.ReadAsync(new ProjectListKey(project.Id, isOpenOnly, source.Order, today) { ShouldReadProgress = source.ShouldReadProgress }, project, cancellationToken)
             : await lists.ReadAsync(source, cancellationToken);
         List<SectionView> views = await taskRows.LikeAsync(list.Rows, list.Sections, cancellationToken);
+        List<FieldColumn> fields = [];
+        if (query.Layout is ViewLayout.List or ViewLayout.Board)
+        {
+            fields = await db.FieldsListedBy([project.Id]).OrderBy(field => field.Position).ThenBy(field => field.Id).Select(FieldColumn.FROM_FIELD).ToListAsync(cancellationToken);
+            views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(query.FieldIds).ToList(), cancellationToken);
+        }
+
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
         List<TaskRow> listedRows = views.SelectMany(section => section.Tasks).ToList();
         SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader)
@@ -458,6 +465,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
             Progress = list.Progress,
+            Fields = fields,
             FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
         });
     }
