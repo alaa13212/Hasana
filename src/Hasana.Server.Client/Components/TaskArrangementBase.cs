@@ -431,7 +431,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         new() { TaskIds = [.. tasks.Ids], ProjectId = Detail.Id, SectionId = tasks.Drop.SectionId, IsDropped = true, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
 
     /// <summary>What the sections are parted into groups by, on the day <paramref name="Today" />.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
     private readonly record struct GroupingSource(ProjectDetail Detail, bool IsDoneGrouped, TaskGrouping Grouping, WorkingCalendar? Calendar, DateOnly? Today);
+    // ReSharper restore NotAccessedPositionalProperty.Local
 
     /// <summary>Tasks that go together where one of them is dropped.</summary>
     private readonly record struct TasksDrop(IReadOnlyList<long> Ids, ItemDrop Drop);
