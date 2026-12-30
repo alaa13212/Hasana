@@ -148,6 +148,31 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>
+    ///     As <see cref="HoldPeopleForAsync" /> with one person, also waiting for the changes under way that refer to that person, by a foreign key or as <see cref="HoldNamedPeopleAsync" />
+    ///     holds them, and keeping new ones from doing so.
+    /// </summary>
+    public static Task HoldPersonAloneForAsync(this DbContext db, long callerId, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE id = {personId} AND id <= {callerId} FOR UPDATE;
+             SELECT 1 FROM people WHERE id = {callerId} FOR SHARE;
+             SELECT 1 FROM people WHERE id = {personId} AND id > {callerId} FOR UPDATE
+             """,
+            cancellationToken);
+
+    /// <summary>
+    ///     Keeps the people with <paramref name="personIds" /> from being removed until the open transaction ends, as a foreign key to each does, waiting for a removal under way; other changes
+    ///     of them go on.
+    /// </summary>
+    public static Task HoldNamedPeopleAsync(this DbContext db, long[] personIds, CancellationToken cancellationToken) => personIds.Length == 0
+        ? Task.CompletedTask
+        : db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = ANY({personIds}) ORDER BY id FOR KEY SHARE", cancellationToken);
+
+    /// <summary>Holds the rows of the workspace admins until the open transaction ends, as <see cref="HoldPersonSharedAsync" /> does.</summary>
+    public static Task HoldWorkspaceAdminsAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT 1 FROM people WHERE is_workspace_admin ORDER BY id FOR SHARE", cancellationToken);
+
     /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
     public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);

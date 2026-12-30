@@ -90,6 +90,13 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
         Actions.Where(action => action.IsPersonChosen).Select(action => action.PersonId)
             .Concat(Actions.SelectMany(action => action.NewTasks).Where(task => task.IsPersonChosen).Select(task => task.PersonId)).OfType<long>().ToHashSet();
 
+    /// <summary>The ids of the people that the trigger, the conditions and the actions name, each once, those a comment mentions left out.</summary>
+    public long[] NamedPersonIds() =>
+    [
+        .. Actions.SelectMany(action => action.NewTasks.Select(task => task.PersonId).Prepend(action.PersonId)).Prepend(Trigger.PersonId).OfType<long>()
+            .Concat(Actions.SelectMany(action => action.FollowerIds)).Concat(Conditions?.NamedIds(FilterValueType.Person) ?? []).Distinct(),
+    ];
+
     /// <summary>Whether <paramref name="rule" /> does what the form says already, under its name.</summary>
     public bool IsAsSaved(RuleView rule) =>
         Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && RuleFilter.IsSame(Conditions, rule.Conditions)

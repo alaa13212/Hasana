@@ -42,6 +42,10 @@
                             {
                                 <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
                             }
+                            else if (person.IsYetToJoin)
+                            {
+                                <span class="badge badge-ghost badge-sm">@Localizer["NotJoined"]</span>
+                            }
                         </span>
                         <span class="item-cell person-teams">
                             @if (person.Teams.Count > 0)
@@ -57,7 +61,7 @@
                             }
                         </span>
                         <span class="item-cell is-tool row-tools">
-                            @if (CanDeactivate(person) || HasPicture(person))
+                            @if (person.IsDeactivated || CanDeactivate(person) || HasPicture(person))
                             {
                                 <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
                                     @if (HasPicture(person))
@@ -67,7 +71,11 @@
                                     @if (CanDeactivate(person))
                                     {
                                         <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
-                                                      OnClick="() => DeactivateAsync(person)"/>
+                                                      OnClick="() => AskToDeactivateAsync(person)"/>
+                                    }
+                                    @if (person.IsDeactivated)
+                                    {
+                                        <ActionButton Id="@($"reactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Person" Text="@Localizer["Reactivate"]" OnClick="() => ReactivateAsync(person)"/>
                                     }
                                 </MoreActionsMenu>
                             }
@@ -78,16 +86,31 @@
             <ConfirmDialog Id="@PICTURE_DIALOG_ID" Title="@Localizer["RemovePictureOfTitle", (_pictured?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{PICTURE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemovePicture"]" OnConfirm="RemovePictureAsync">
                 <Message>@Localizer["RemovePictureOfNote"]</Message>
             </ConfirmDialog>
-            <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
+            <ConfirmDialog Id="@DEACTIVATE_DIALOG_ID" Title="@Localizer["DeactivateTitle", (_leaver?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{DEACTIVATE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["Deactivate"]" OnConfirm="DeactivateAsync">
+                <Message>@Localizer["DeactivateNote"]</Message>
+                <Details>
+                    @if (_leaver is { } leaver)
+                    {
+                        if (leaver.OpenTaskCount > 0)
+                        {
+                            <p id="deactivate-open-tasks" class="mt-3">@Localizer["DeactivateOpenTasks".PluralKey(leaver.OpenTaskCount), leaver.OpenTaskCount]</p>
+                        }
+
+                        <p class="mt-3">@Localizer["DeactivateReturnNote"]</p>
+                        <RuleUseNote @key="_deactivateAsks" Id="deactivate-uses" Query="RuleUseQuery.Of(RuleThing.Person, leaver.Id)"/>
+                    }
+                </Details>
+            </ConfirmDialog>
         </AdminOnly>
     </ChildContent>
 </SettingsLayout>
 
 @code {
-    /// <summary>Where workspace admins see and deactivate people.</summary>
+    /// <summary>Where workspace admins see, deactivate and reactivate people.</summary>
     public const string ROUTE = PersonLink.ROOT;
 
     private const string PICTURE_DIALOG_ID = "remove-person-picture";
+    private const string DEACTIVATE_DIALOG_ID = "deactivate-person";
 
     private readonly ShownWithChanges<IReadOnlyList<ListedPerson>> _people;
 
@@ -96,7 +119,13 @@
 
     private string _search = string.Empty;
     private long? _menuPersonId;
-    private RuleUseGuard _uses = null!;
+
+    /// <summary>The person the admin is asked whether to deactivate; null before the first.</summary>
+    private ListedPerson? _leaver;
+
+    /// <summary>How often the admin asked to deactivate someone.</summary>
+    private int _deactivateAsks;
+
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
     private bool IsSearching => _search.Trim().Length > 0;
@@ -138,12 +167,23 @@
     private bool IsFound(ListedPerson person) =>
         TeamNamesOf(person).Append(person.Name).Append(person.Email).Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
-    /// <summary>Shows a person as deactivated, who is active again until the admin agrees where a Rule names them.</summary>
-    private Task DeactivateAsync(ListedPerson person)
+    private Task AskToDeactivateAsync(ListedPerson person)
     {
         _menuPersonId = null;
-        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name,
-            ifUnused => ActAsync(() => _people.TryMakeAsync(people => people.Changing(other => other.Id == person.Id, other => other.Deactivated()),
-                () => ifUnused(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None))))));
+        _leaver = person;
+        _deactivateAsks++;
+        return Elements.ShowDialogAsync(DEACTIVATE_DIALOG_ID);
     }
+
+    private Task DeactivateAsync() => ChangeAsync(_leaver!, person => person.Deactivated(), PersonService.DeactivateAsync);
+
+    private Task ReactivateAsync(ListedPerson person)
+    {
+        _menuPersonId = null;
+        return ChangeAsync(person, other => other.Reactivated(), PersonService.ReactivateAsync);
+    }
+
+    /// <summary>Shows <paramref name="person" /> as <paramref name="change" /> makes them at once and has <paramref name="sendAsync" /> do so.</summary>
+    private Task ChangeAsync(ListedPerson person, Func<ListedPerson, ListedPerson> change, Func<long, CancellationToken, Task> sendAsync) =>
+        ActAsync(() => _people.MakeAsync(people => people.Changing(other => other.Id == person.Id, change), () => sendAsync(person.Id, CancellationToken.None)));
 }

@@ -22,18 +22,19 @@ internal static class TemplatePartExtensions
         .Where(part => part.Kind == ProjectTemplatePartKind.Form);
 
     /// <summary>
-    ///     The Rules of project templates that hold <paramref name="teamId" /> where a team may be named: in their trigger or actions, among the values of a condition, or in a comment that
-    ///     mentions a team.
+    ///     The Rules of project templates that hold the id of <paramref name="named" />, a person or a team, where one may be named: in their trigger or actions, among the values of a condition,
+    ///     or in a comment that mentions one.
     /// </summary>
-    public static IQueryable<ProjectTemplatePart> TemplateRulesThatMayName(this HasanaDbContext db, long teamId)
+    public static IQueryable<ProjectTemplatePart> TemplateRulesThatMayName(this HasanaDbContext db, MentionLink named)
     {
-        string address = new MentionLink(MentionKind.Team, teamId).ToAddress();
+        string idPath = $"$.**.{MentionLink.AddressNameOf(named.Kind)}Id ? (@ == $id)";
         return db.ProjectTemplateParts
             .FromSql($"""
                 SELECT * FROM project_template_parts
-                WHERE jsonb_path_exists(content, '$.**.teamId ? (@ == $team)', jsonb_build_object('team', {teamId}))
-                    OR jsonb_path_exists(content, '$.conditions.**.values[*] ? (@ == $team)', jsonb_build_object('team', {teamId}::text))
-                    OR strpos(lower(content ->> 'actions'), {address}) > 0
+                WHERE jsonb_path_exists(content, {idPath}::jsonpath, jsonb_build_object('id', {named.Id}))
+                    OR jsonb_path_exists(content, '$.actions[*].followerIds[*] ? (@ == $id)', jsonb_build_object('id', {named.Id}))
+                    OR jsonb_path_exists(content, '$.conditions.**.values[*] ? (@ == $id)', jsonb_build_object('id', {named.Id}::text))
+                    OR strpos(lower(content ->> 'actions'), {named.ToAddress()}) > 0
                 """)
             .Where(part => part.Kind == ProjectTemplatePartKind.Rule);
     }

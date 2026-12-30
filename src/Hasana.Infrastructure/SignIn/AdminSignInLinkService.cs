@@ -17,20 +17,25 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
 
     public async Task<IssuedAdminSignInLink> IssueAsync(string? email, CancellationToken cancellationToken)
     {
-        IQueryable<Person> admins = db.People.Where(person => person.IsWorkspaceAdmin);
+        IQueryable<Person> admins = db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN);
         if (email is not null)
         {
             string normalised = EmailAddress.Normalise(email);
             admins = admins.Where(person => person.Email == normalised);
         }
 
-        Person admin = await admins.OrderBy(person => person.Id).FirstOrDefaultAsync(cancellationToken)
-                       ?? throw new InvalidOperationException(email is null ? "The install has no workspace admin yet." : $"No workspace admin has the email {email}.");
         string token = RandomTokens.Create();
-        AdminSignInLink link = new() { Person = admin, TokenHash = TokenHashes.Of(token), ExpiresAt = clock.GetUtcNow() + LIFETIME };
-        db.AdminSignInLinks.Add(link);
-        await db.SaveChangesAsync(cancellationToken);
-        return new IssuedAdminSignInLink($"/{OpenedAdminSignInLink.PATH}{token}", admin.Name, admin.Email, link.ExpiresAt);
+        AdminSignInLink link = null!;
+        await db.ChangeTogetherAsync(async () =>
+        {
+            await db.HoldWorkspaceAdminsAsync(cancellationToken);
+            Person admin = await admins.OrderBy(person => person.Id).FirstOrDefaultAsync(cancellationToken)
+                           ?? throw new InvalidOperationException(email is null ? "The install has no active workspace admin." : $"No active workspace admin has the email {email}.");
+            link = new AdminSignInLink { Person = admin, TokenHash = TokenHashes.Of(token), ExpiresAt = clock.GetUtcNow() + LIFETIME };
+            db.AdminSignInLinks.Add(link);
+            await db.SaveChangesAsync(cancellationToken);
+        });
+        return new IssuedAdminSignInLink($"/{OpenedAdminSignInLink.PATH}{token}", link.Person.Name, link.Person.Email, link.ExpiresAt);
     }
 
     /// <summary>

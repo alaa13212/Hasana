@@ -414,6 +414,21 @@
   <data name="InviteLinkStoppedHint" xml:space="preserve">
     <value>يتوقف رابط الدعوة عن العمل عندما لا يعود مرسلها مسؤولًا نشطًا لمساحة العمل. أعد إرسال الدعوة لإنشاء رابط جديد.</value>
   </data>
+  <data name="CancelInvite" xml:space="preserve">
+    <value>إلغاء الدعوة</value>
+  </data>
+  <data name="CancelInviteOf" xml:space="preserve">
+    <value>إلغاء دعوة {0}</value>
+  </data>
+  <data name="CancelInviteTitle" xml:space="preserve">
+    <value>إلغاء دعوة {0}؟</value>
+  </data>
+  <data name="CancelInviteNote" xml:space="preserve">
+    <value>يتوقف رابط الدعوة عن العمل فورًا. إذا لم ينضم هذا الشخص من قبل ولم يكن مذكورًا في شيء، مثل مهمة، فسيُزال أيضًا. وإلا فسيبقى في صفحة الأشخاص.</value>
+  </data>
+  <data name="KeepInvite" xml:space="preserve">
+    <value>إبقاء الدعوة</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
   </data>
@@ -428,6 +443,15 @@
   </data>
   <data name="AcceptInvite" xml:space="preserve">
     <value>تعيين كلمة المرور وتسجيل الدخول</value>
+  </data>
+  <data name="AlreadyJoinedSignIn" xml:space="preserve">
+    <value>إذا كنت قد انضممت من قبل، فسجّل الدخول</value>
+  </data>
+  <data name="AlreadyJoinedHome" xml:space="preserve">
+    <value>إذا كنت قد انضممت من قبل، فانتقل إلى الرئيسية</value>
+  </data>
+  <data name="InviteSignedInAs" xml:space="preserve">
+    <value>تستخدم هذا المتصفح الآن بحساب {0}. الانضمام بهذه الدعوة يسجّل خروج {0} من هذا المتصفح.</value>
   </data>
   <data name="ForgotPassword" xml:space="preserve">
     <value>هل نسيت كلمة المرور؟</value>
@@ -574,13 +598,16 @@
     <value>لدى هذا الشخص حساب بكلمة مرور بالفعل.</value>
   </data>
   <data name="RefusalUnknownInvite" xml:space="preserve">
-    <value>قُبلت هذه الدعوة بالفعل.</value>
+    <value>لم تعد هذه الدعوة منتظرة، فقد قُبلت أو أُلغيت أو أُزيلت.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
     <value>لم يعد رابط الدعوة هذا يعمل. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>انتهت صلاحية هذه الدعوة. اطلب من مسؤول مساحة العمل إرسالها مجددًا.</value>
+  </data>
+  <data name="RefusalInvitedPersonDeactivated" xml:space="preserve">
+    <value>هذا الشخص معطَّل. أعد تفعيله من صفحة الأشخاص بدلًا من دعوته.</value>
   </data>
   <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
     <value>رابط إعادة التعيين هذا لا يعمل، فقد استُخدم أو انتهت صلاحيته. اطلب رابطًا جديدًا.</value>
@@ -1199,6 +1226,36 @@
   </data>
   <data name="Deactivate" xml:space="preserve">
     <value>تعطيل</value>
+  </data>
+  <data name="Reactivate" xml:space="preserve">
+    <value>إعادة التفعيل</value>
+  </data>
+  <data name="NotJoined" xml:space="preserve">
+    <value>لم ينضم بعد</value>
+  </data>
+  <data name="DeactivateTitle" xml:space="preserve">
+    <value>تعطيل {0}؟</value>
+  </data>
+  <data name="DeactivateNote" xml:space="preserve">
+    <value>لن يتمكن هذا الشخص من تسجيل الدخول، وتنتهي جلساته خلال 30 دقيقة. وتبقى المشاريع والأهداف التي يملكها بلا مالك، وتُحذف دعوته إن كانت لا تزال منتظرة.</value>
+  </data>
+  <data name="DeactivateReturnNote" xml:space="preserve">
+    <value>يمكنك إعادة تفعيله لاحقًا بحسابه وفرقه نفسها. أما وكلاؤه وأجهزة إشعاراته وربطه بـ Slack فتُفصل الآن ويلزم ربطها من جديد.</value>
+  </data>
+  <data name="DeactivateOpenTasksOne" xml:space="preserve">
+    <value>تبقى مهمة مفتوحة واحدة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksTwo" xml:space="preserve">
+    <value>تبقى مهمتان مفتوحتان مسندتين إليه حتى يُعاد إسنادهما.</value>
+  </data>
+  <data name="DeactivateOpenTasksFew" xml:space="preserve">
+    <value>تبقى {0} مهام مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
   </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>الاسم</value>

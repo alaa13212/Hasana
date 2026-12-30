@@ -60,16 +60,16 @@ public enum Refusal
     /// <summary>The person invited already has a password account.</summary>
     AlreadyHasPasswordAccount,
 
-    /// <summary>No invite waits under this id; it was accepted, or never sent.</summary>
+    /// <summary>No invite waits under this id: it was accepted, cancelled or removed with a change of its person's account, or never sent.</summary>
     UnknownInvite,
 
-    /// <summary>The invite link is not one Hasana sent, it was used or replaced by a newer one, or the admin who sent it is no longer an active workspace admin.</summary>
+    /// <summary>The invite link is not one Hasana sent, it was used, removed or replaced by a newer one, or the admin who sent it is no longer an active workspace admin.</summary>
     InvalidInviteLink,
 
     /// <summary>The invite went unused for <see cref="InviteLink.LIFETIME" />; a workspace admin can resend it.</summary>
     InviteExpired,
 
-    /// <summary>The password reset link is not one Hasana sent, was used, or expired.</summary>
+    /// <summary>The password reset link is not one Hasana sent, was used or removed, or expired.</summary>
     InvalidPasswordResetLink,
 
     /// <summary>This install sends no email, so it cannot email a password reset link.</summary>
@@ -120,7 +120,7 @@ public enum Refusal
     /// <summary>Only workspace admins may do this.</summary>
     WorkspaceAdminsOnly,
 
-    /// <summary>The admin sign-in link is unknown, already used or expired.</summary>
+    /// <summary>The admin sign-in link is unknown, already used, removed or expired.</summary>
     InvalidAdminSignInLink,
 
     /// <summary>The team name is empty, longer than the limit or holds a control character.</summary>
@@ -270,7 +270,7 @@ public enum Refusal
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
 
-    /// <summary>A workspace admin deactivated this person, so they cannot sign in, be invited, give a verdict, decide, or ask for or be given access.</summary>
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict, decide, or ask for or be given access.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
@@ -1731,4 +1731,7 @@ public enum Refusal
 
     /// <summary>An agent neither answers a question of a Wizard round nor finishes it.</summary>
     NoWizardAnswers,
+
+    /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
+    InvitedPersonDeactivated,
 }

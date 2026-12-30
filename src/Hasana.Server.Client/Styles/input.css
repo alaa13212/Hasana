@@ -3376,7 +3376,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, #view-menu .btn-words, .home-table .row-link, .deadline-table .row-link, .intake-table .row-link, .reassign-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, #view-menu .btn-words, .item-name > a, .item-words, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -6021,8 +6021,20 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
-    .person-table { --item-columns: minmax(0, 1fr) minmax(0, 13rem) 15rem 9rem 2.75rem; }
-    .invite-table { --item-columns: minmax(0, 1fr) 17rem 10rem 6.5rem; }
+    .person-table { --item-columns: minmax(19rem, 1fr) minmax(0, 13rem) 15rem 9rem 2.75rem; }
+    .invite-table { --item-columns: minmax(11rem, 1fr) minmax(0, 17rem) 10rem 14.25rem; }
+
+    /* Teams, then the email, give way to the name. */
+    @container item-table (38rem <= width < 52rem) {
+        .person-table > .item-table-head,
+        .person-table .list-row {
+            --item-columns: minmax(19rem, 1fr) minmax(0, 15rem) 9rem 2.75rem;
+        }
+
+        .person-table .person-teams {
+            display: none;
+        }
+    }
 
     .person-table .item-cell > .btn {
         margin-inline-start: -0.5rem;
@@ -11863,7 +11875,6 @@
     }
 
     /* A long name is cut at its own end, whichever way it reads. */
-    .found-goal-table .row-link > bdi,
     .portfolio-goals-cell a > bdi {
         display: block;
         overflow: hidden;

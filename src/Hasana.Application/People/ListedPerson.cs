@@ -9,10 +9,26 @@ public sealed record ListedPerson(long Id, string Name, string Email, bool IsWor
     /// <summary>The teams in use the person has a role in, by name.</summary>
     public IReadOnlyList<PersonTeam> Teams { get; init; } = [];
 
-    /// <summary>The people of <paramref name="people" /> in the same order, each with the teams of their roles in <paramref name="roles" />, which are kept by person and read with their team.</summary>
-    public static IReadOnlyList<ListedPerson> ListOf(IEnumerable<Person> people, ILookup<long, TeamMembership> roles) =>
-        people.Select(person => new ListedPerson(person.Id, person.Name, person.Email, person.IsWorkspaceAdmin, person.DeactivatedAt is not null) { Teams = roles[person.Id].Select(PersonTeam.From).ToList() }).ToList();
+    /// <summary>Whether the person has neither a password account nor an account at the sign-in provider.</summary>
+    public bool IsYetToJoin { get; init; }
+
+    /// <summary>How many open tasks are assigned to the person, those the admin may not read counted.</summary>
+    public int OpenTaskCount { get; init; }
+
+    /// <summary>The people of <paramref name="people" /> in the same order, each with what <paramref name="work" /> holds of them.</summary>
+    public static IReadOnlyList<ListedPerson> ListOf(IEnumerable<Person> people, ListedWork work) => people.Select(person => new ListedPerson(person.Id, person.Name, person.Email, person.IsWorkspaceAdmin, person.DeactivatedAt is not null)
+    {
+        Teams = work.Roles[person.Id].Select(PersonTeam.From).ToList(),
+        IsYetToJoin = !person.HasJoined,
+        OpenTaskCount = work.OpenTaskCounts.GetValueOrDefault(person.Id),
+    }).ToList();
 
     /// <summary>The person once deactivated.</summary>
     public ListedPerson Deactivated() => this with { IsDeactivated = true };
+
+    /// <summary>The person once reactivated.</summary>
+    public ListedPerson Reactivated() => this with { IsDeactivated = false };
 }
+
+/// <summary>What the people of a list have, by person: their roles, read with the team, and how many open tasks are assigned to them.</summary>
+public readonly record struct ListedWork(ILookup<long, TeamMembership> Roles, IReadOnlyDictionary<long, int> OpenTaskCounts);

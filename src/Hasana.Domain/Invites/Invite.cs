@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Invites;
 
-/// <summary>An invite waiting for its person to set a password; removed once accepted.</summary>
+/// <summary>
+///     An invite waiting for its person to set a password; removed once it is accepted or cancelled, or its person is deactivated, first signs in through the sign-in provider or gets another
+///     email there.
+/// </summary>
 [Index(nameof(PersonId), IsUnique = true)]
 [Index(nameof(TokenHash), IsUnique = true)]
 public sealed class Invite : IPasswordLink
