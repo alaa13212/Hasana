@@ -94,7 +94,7 @@ public abstract class RuleEffectBase
             RolePeople = RulePeople.Of(FollowerRoleIds),
             Roles = Roles,
             FieldId = FieldId,
-            Value = new FieldAnswer(FieldText, FieldNumber, OptionId) { Date = FieldDate, Seconds = FieldSeconds } is { IsEmpty: false } value ? value : null,
+            Value = new FieldAnswer(FieldText, FieldNumber, OptionId, FieldDate, FieldSeconds) is { IsEmpty: false } value ? value : null,
             TagId = TagId,
             Date = Date,
             CountedFrom = CountedFrom,

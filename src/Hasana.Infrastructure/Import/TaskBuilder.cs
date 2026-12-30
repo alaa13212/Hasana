@@ -68,6 +68,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             value.TaskId = taskId;
             _rows.Add(value);
         }
+
+        ReportLostDurations(node);
     }
 
     /// <summary>The id of the section of the project that Asana puts the task in; null for none.</summary>
@@ -132,6 +134,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddTags(task, node);
         AddLikes(task, json);
         AddFieldValues(task, json);
+        ReportLostDurations(node);
         AddComments(new CommentBatch(task, node, node.Comments, null));
         _rows.AddRange(attachments);
         return task;
@@ -221,6 +224,16 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     }
 
     private IEnumerable<TaskFieldValue> FieldValuesOf(JsonObject json) => new FieldReader(scope.Fields, scope.Calendar).AnswersIn(json).Select(value => TaskFieldValue.From(value.FieldId, value.Answer));
+
+    /// <summary>Reports each duration of the task that no field can hold, once for each field of the project.</summary>
+    private void ReportLostDurations(TaskNode node)
+    {
+        foreach ((long fieldId, string? name) in new FieldReader(scope.Fields, scope.Calendar).LostDurationsIn(node.Task))
+        {
+            if (scope.ReportedDurations.Add((node.Gid, fieldId)))
+                _report.Add(new ReportedLoss(ImportReportKind.TaskDurationDropped, name) { Gid = node.Gid });
+        }
+    }
 
     /// <summary>The comments of an approval that its review does not use, on the approval's parent task.</summary>
     private void AddApprovalComments(TaskItem parent, TaskNode approval)

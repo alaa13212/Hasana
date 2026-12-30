@@ -240,7 +240,7 @@ public enum Refusal
     /// <summary>No custom field has this id, or no Portfolio field of a portfolio the person may read.</summary>
     UnknownField,
 
-    /// <summary>The value does not fit the field: text too long, or an option the field does not have.</summary>
+    /// <summary>The value does not fit the field: of another kind, text too long, an option the field does not have, or a duration that cannot be read, is negative or too long, or is not in whole minutes.</summary>
     InvalidFieldValue,
 
     /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>

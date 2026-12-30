@@ -15084,9 +15084,6 @@
   <data name="FilterTypeNumber" xml:space="preserve">
     <value>Type a number</value>
   </data>
-  <data name="FilterTypeDuration" xml:space="preserve">
-    <value>Such as 1h 30m</value>
-  </data>
   <data name="FilterTypeWords" xml:space="preserve">
     <value>Type words</value>
   </data>
@@ -16076,6 +16073,12 @@
   </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>File or link left off the task: Asana did not give it or Hasana did not download it</value>
+  </data>
+  <data name="ImportReportKindTaskDurationDropped" xml:space="preserve">
+    <value>Duration left off the task: it is negative or over 100,000 hours</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDurationDropped" xml:space="preserve">
+    <value>Duration left off: it is negative or over 100,000 hours</value>
   </data>
   <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
     <value>Approval became an ordinary task; in Asana it was pending</value>

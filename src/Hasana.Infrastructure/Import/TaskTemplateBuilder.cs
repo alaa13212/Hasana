@@ -127,7 +127,11 @@ internal sealed class TaskTemplateBuilder(BuildScope scope, IReadOnlySet<long> a
 
     private void AddFields(TaskTemplateTask task, TemplateNode node)
     {
-        task.Fields.AddRange(new FieldReader(scope.Fields, scope.Calendar).AnswersIn(node.Task).DistinctBy(value => value.FieldId).Select(value => TemplateTaskField.Of(value.FieldId, value.Answer)));
+        FieldReader reader = new(scope.Fields, scope.Calendar);
+        task.Fields.AddRange(reader.AnswersIn(node.Task).DistinctBy(value => value.FieldId).Select(value => TemplateTaskField.Of(value.FieldId, value.Answer)));
+        foreach ((long _, string? name) in reader.LostDurationsIn(node.Task).DistinctBy(lost => lost.FieldId))
+            Report(task, new ReportedLoss(ImportReportKind.TaskTemplateDurationDropped, name));
+
         foreach (JsonObject value in node.Task["custom_fields"].RecordsOf())
         {
             if (value["display_value"].AsText() is { Length: > 0 } && (value.GidOf() is not { } gid || !scope.Fields.ContainsKey(gid)))

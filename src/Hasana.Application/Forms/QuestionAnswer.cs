@@ -56,7 +56,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     [LeftOut(Refusal.RequestedDateInPast, When = nameof(IsRequestedInPast))]
     public DateOnly? Date { get; set; }
 
-    /// <summary>The answer to a duration question, in whole minutes.</summary>
+    /// <summary>The answer to a duration question, in seconds that make whole minutes.</summary>
     [Chosen(Refusal.MissingAnswer, When = nameof(IsDurationNeeded))]
     public int? Seconds { get; set; }
 

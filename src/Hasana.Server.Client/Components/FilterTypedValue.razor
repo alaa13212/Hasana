@@ -1,7 +1,5 @@
 @implements IDisposable
 @using Hasana.Application.Filtering
-@using Hasana.Domain.Extensions
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
@@ -12,7 +10,7 @@
        placeholder="@Localizer[PlaceholderKey]" value="@_typed" @oninput="TypeAsync" @onchange="LeaveAsync"/>
 @if (_isUnreadable)
 {
-    <p class="px-3 text-sm text-error" role="alert">@Localizer["DurationNeeded"]</p>
+    <DurationNeeded Class="px-3"/>
 }
 
 @code {
@@ -40,7 +38,7 @@
 
     private bool IsDuration => FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Duration;
 
-    private string PlaceholderKey => IsDuration ? "FilterTypeDuration" : IsNumber ? "FilterTypeNumber" : "FilterTypeWords";
+    private string PlaceholderKey => IsDuration ? "DurationExample" : IsNumber ? "FilterTypeNumber" : "FilterTypeWords";
 
     private string Kept => Condition.Values.FirstOrDefault() ?? string.Empty;
 
@@ -80,9 +78,5 @@
     }
 
     /// <summary>What is typed as the condition holds it, empty for nothing; null for a duration that cannot be read.</summary>
-    private string? ReadTyped()
-    {
-        string typed = _typed.Trim();
-        return IsDuration && typed.Length > 0 ? Duration.Read(typed)?.ToInvariantString() : typed;
-    }
+    private string? ReadTyped() => IsDuration ? FilterValues.OfDuration(_typed) : _typed.Trim();
 }

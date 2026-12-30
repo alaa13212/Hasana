@@ -24,23 +24,29 @@ public static partial class Duration
     public static int? Of(decimal seconds) =>
         seconds is >= 0 and <= MAX_SECONDS ? (int)Math.Round(seconds / SECONDS_IN_MINUTE, MidpointRounding.AwayFromZero) * SECONDS_IN_MINUTE : null;
 
-    /// <summary>The value nearest to <paramref name="minutes" />; null as <see cref="Of" /> gives it.</summary>
-    public static int? OfMinutes(decimal minutes) => minutes is >= 0 and <= MAX_SECONDS ? Of(minutes * SECONDS_IN_MINUTE) : null;
-
-    /// <summary>The whole hours and the minutes left of <paramref name="seconds" />, to the nearest minute.</summary>
-    public static (long Hours, long Minutes) Split(decimal seconds)
+    /// <summary>The value nearest to <paramref name="minutes" />, at least one minute for any above none; null as <see cref="Of" /> gives it.</summary>
+    public static int? OfMinutes(decimal minutes) => minutes switch
     {
-        long minutes = (long)Math.Round(seconds / SECONDS_IN_MINUTE, MidpointRounding.AwayFromZero);
-        return Math.DivRem(minutes, SECONDS_IN_HOUR / SECONDS_IN_MINUTE);
-    }
+        > 0 and < 1 => SECONDS_IN_MINUTE,
+        >= 0 and <= MAX_SECONDS => Of(minutes * SECONDS_IN_MINUTE),
+        _ => null,
+    };
 
     /// <summary>The value <paramref name="seconds" /> in English letters and Western digits, such as "24h 30m".</summary>
-    public static string Write(int seconds) => Split(seconds) switch
+    public static string Write(int seconds) => Write(seconds, DurationUnits.ENGLISH);
+
+    /// <summary><paramref name="seconds" />, to the nearest minute, in hours and minutes as <paramref name="units" /> write them and Western digits.</summary>
+    public static string Write(decimal seconds, DurationUnits units)
     {
-        (0, long minutes) => $"{minutes.ToInvariantString()}m",
-        (long hours, 0) => $"{hours.ToInvariantString()}h",
-        (long hours, long minutes) => $"{hours.ToInvariantString()}h {minutes.ToInvariantString()}m",
-    };
+        long total = (long)Math.Round(seconds / SECONDS_IN_MINUTE, MidpointRounding.AwayFromZero);
+        (long hours, long minutes) = Math.DivRem(total, SECONDS_IN_HOUR / SECONDS_IN_MINUTE);
+        string inHours = string.Format(CultureInfo.InvariantCulture, units.Hours, hours);
+        string inMinutes = string.Format(CultureInfo.InvariantCulture, units.Minutes, minutes);
+        if (hours == 0)
+            return inMinutes;
+
+        return minutes == 0 ? inHours : $"{inHours} {inMinutes}";
+    }
 
     /// <summary>The seconds <paramref name="text" /> says in hours, minutes or both, such as "1.5h", "90m" or "1h 30m", in English or Arabic; null when it says no value.</summary>
     public static int? Read(string? text)
@@ -62,6 +68,13 @@ public static partial class Duration
         }
 
         return Of(seconds);
+    }
+
+    /// <summary>Reads <paramref name="text" /> as <see cref="Read" /> does, a blank one as no value; false when it is no duration.</summary>
+    public static bool TryRead(string? text, out int? seconds)
+    {
+        seconds = Read(text);
+        return seconds is not null || string.IsNullOrWhiteSpace(text);
     }
 
     [GeneratedRegex(@"^\s*(?=\S)(?:(?<hours>\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?|س|ساعة|ساعات))?\s*(?:(?<minutes>\d+(?:\.\d+)?)\s*(?:m|mins?|minutes?|د|دقيقة|دقائق))?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

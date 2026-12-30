@@ -11,8 +11,7 @@
 
     protected override bool TryParseValueFromString(string? value, out int? result, [NotNullWhen(false)] out string? validationErrorMessage)
     {
-        result = Duration.Read(value);
-        bool isRead = result is not null || string.IsNullOrWhiteSpace(value);
+        bool isRead = Duration.TryRead(value, out result);
         validationErrorMessage = isRead ? null : Localizer["DurationNeeded"].Value;
         return isRead;
     }

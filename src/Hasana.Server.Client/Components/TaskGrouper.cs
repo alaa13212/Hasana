@@ -16,6 +16,10 @@ internal sealed class TaskGrouper(TaskGrouping grouping, IStringLocalizer<String
 {
     private const string NONE_KEY = "none";
     private const string MONTH_KEY_FORMAT = "yyyy-MM";
+    private const int ONE_HOUR = Duration.SECONDS_IN_HOUR;
+    private const int FOUR_HOURS = 4 * Duration.SECONDS_IN_HOUR;
+    private const int EIGHT_HOURS = 8 * Duration.SECONDS_IN_HOUR;
+    private const int FORTY_HOURS = 40 * Duration.SECONDS_IN_HOUR;
 
     /// <summary>The project's field that is grouped by, as it was read; null for none.</summary>
     public GroupField? Field { get; init; }
@@ -85,10 +89,10 @@ internal sealed class TaskGrouper(TaskGrouping grouping, IStringLocalizer<String
 
     private static TaskGroupLength LengthOf(int seconds) => seconds switch
     {
-        <= 1 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToOneHour,
-        <= 4 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToFourHours,
-        <= 8 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToEightHours,
-        <= 40 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToFortyHours,
+        <= ONE_HOUR => TaskGroupLength.UpToOneHour,
+        <= FOUR_HOURS => TaskGroupLength.UpToFourHours,
+        <= EIGHT_HOURS => TaskGroupLength.UpToEightHours,
+        <= FORTY_HOURS => TaskGroupLength.UpToFortyHours,
         _ => TaskGroupLength.Longer,
     };
 

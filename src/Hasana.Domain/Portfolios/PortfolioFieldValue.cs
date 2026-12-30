@@ -27,6 +27,10 @@ public sealed class PortfolioFieldValue : IFieldAnswer
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public PortfolioFieldOption? Option { get; set; }
 
+    DateOnly? IFieldAnswer.Date => null;
+
+    int? IFieldAnswer.Seconds => null;
+
     /// <summary>Replaces the value with <paramref name="answer" />.</summary>
-    public void Set(FieldAnswer answer) => (Text, Number, OptionId) = answer;
+    public void Set(FieldAnswer answer) => (Text, Number, OptionId, _, _) = answer;
 }

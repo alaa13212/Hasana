@@ -15084,9 +15084,6 @@
   <data name="FilterTypeNumber" xml:space="preserve">
     <value>اكتب رقمًا</value>
   </data>
-  <data name="FilterTypeDuration" xml:space="preserve">
-    <value>مثل 1 س 30 د</value>
-  </data>
   <data name="FilterTypeWords" xml:space="preserve">
     <value>اكتب كلمات</value>
   </data>
@@ -16076,6 +16073,12 @@
   </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana</value>
+  </data>
+  <data name="ImportReportKindTaskDurationDropped" xml:space="preserve">
+    <value>مدة لم تُضف إلى المهمة لأنها سالبة أو تتجاوز 100,000 ساعة</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDurationDropped" xml:space="preserve">
+    <value>مدة حُذفت لأنها سالبة أو تتجاوز 100,000 ساعة</value>
   </data>
   <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
     <value>أصبحت الموافقة مهمة عادية، وكانت معلّقة في Asana</value>

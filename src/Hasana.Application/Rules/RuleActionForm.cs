@@ -65,7 +65,7 @@ public sealed class RuleActionForm : RuleStepFormBase
         RolePeople = RulePeople.Of(FollowerRoleIds),
         Roles = Roles,
         FieldId = FieldId,
-        Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId) { Date = FieldDate, Seconds = FieldSeconds } is { IsEmpty: false } value ? value : null,
+        Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId, FieldDate, FieldSeconds) is { IsEmpty: false } value ? value : null,
         TagId = TagId,
         Date = Date,
         CountedFrom = CountedFrom,

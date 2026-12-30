@@ -87,7 +87,7 @@
     /// <summary>The Organisation default of a Weekly capacity as the change list recorded it: the field name, empty for task count, the number, if any, and the kind of measure for a Duration field.</summary>
     private RenderFragment Capacity(IReadOnlyList<string> parts)
     {
-        WeeklyCapacityMeasure measure = parts.Count > 2 ? WeeklyCapacityMeasure.OfDuration(parts[0]) : WeeklyCapacityMeasureText.MeasureOfAddress(parts[0], null);
+        WeeklyCapacityMeasure measure = OrganisationSettingChange.MeasureOf(parts);
         string number = parts.ElementAtOrDefault(1) ?? string.Empty;
         return Localizer.WithUserText("NamedValue", Localizer.MeasureLabel(measure), number.Length > 0 ? Localizer.AmountText(measure, number.ParseInvariant<decimal>()) : Localizer["NoValue"].Value);
     }

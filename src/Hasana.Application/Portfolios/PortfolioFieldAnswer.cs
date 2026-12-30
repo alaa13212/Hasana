@@ -6,6 +6,10 @@ namespace Hasana.Application.Portfolios;
 /// <summary>The value an item of a portfolio has for one of its Portfolio fields; only the part of the field's kind is set.</summary>
 public sealed record PortfolioFieldAnswer(long FieldId, string? Text, decimal? Number, long? OptionId) : IFieldAnswer
 {
+    DateOnly? IFieldAnswer.Date => null;
+
+    int? IFieldAnswer.Seconds => null;
+
     /// <summary>The <paramref name="answers" /> once <paramref name="form" /> sets one of them.</summary>
     public static IReadOnlyList<PortfolioFieldAnswer> With(IReadOnlyList<PortfolioFieldAnswer> answers, PortfolioFieldValueForm form) =>
     [

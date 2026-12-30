@@ -49,4 +49,14 @@ public sealed class DurationTests
     [InlineData(-60, false)]
     [InlineData(Duration.MAX_SECONDS + 60, false)]
     public void Only_whole_minutes_up_to_the_longest_value_can_be_kept(int seconds, bool isValid) => Assert.Equal(isValid, Duration.IsValid(seconds));
+
+    [Theory]
+    [InlineData(1440, 86400)]
+    [InlineData(12.5, 780)]
+    [InlineData(0.2, 60)]
+    [InlineData(0, 0)]
+    [InlineData(6_000_000, Duration.MAX_SECONDS)]
+    [InlineData(6_000_001, null)]
+    [InlineData(-0.2, null)]
+    public void Minutes_become_whole_ones_at_least_one_above_none(double minutes, int? seconds) => Assert.Equal(seconds, Duration.OfMinutes((decimal)minutes));
 }

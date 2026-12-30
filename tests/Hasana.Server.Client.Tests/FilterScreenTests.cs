@@ -122,6 +122,28 @@ public sealed class FilterScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Such as 1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
+    [InlineData("ar", "مثل 1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
+    public void The_editor_keeps_a_duration_until_another_can_be_read_and_drops_it_when_emptied(string code, string example, string unreadable)
+    {
+        UseLanguage(code);
+        FilterCondition effort = new() { Field = FilterField.CustomField, CustomName = "Effort", CustomKind = CustomFieldKind.Duration, Operator = FilterOperator.AtLeast, Values = ["3600"] };
+        IRenderedComponent<FilterValueEditor> editor = Render<FilterValueEditor>(parameters => parameters.Add(value => value.Id, "one").Add(value => value.Condition, effort)
+            .Add(value => value.Setup, new FilterEditorSetup(CHOICES, false)));
+
+        Assert.Equal(example, editor.Find("#one-value").GetAttribute("placeholder"));
+        editor.Find("#one-value").Change("soon");
+        Assert.Equal(unreadable, editor.Find("[role=alert]").TextContent);
+        Assert.Equal(["3600"], effort.Values);
+        editor.Find("#one-value").Change("1.5h");
+        Assert.Empty(editor.FindAll("[role=alert]"));
+        Assert.Equal(["5400"], effort.Values);
+        editor.Find("#one-value").Change(string.Empty);
+        Assert.Empty(effort.Values);
+        AssertFitsAPhone(editor);
+    }
+
     [Fact]
     public void Picking_a_field_again_goes_on_with_its_condition_and_back_returns_to_the_fields()
     {

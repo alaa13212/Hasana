@@ -21,6 +21,8 @@ internal static class FormFillingExtensions
     private const string SENDER_EMAIL_KEY = "SenderEmail";
     private const string YES_KEY = "Yes";
     private const string NO_KEY = "No";
+    private const string HOURS_KEY = "DurationHours";
+    private const string MINUTES_KEY = "DurationMinutes";
 
     /// <summary>What a block of code that must be closed starts with, whatever its length.</summary>
     private static readonly string[] CODE_FENCES = ["```", "~~~"];
@@ -60,7 +62,7 @@ internal static class FormFillingExtensions
         FormQuestionKind.ShortText => answer.Line.ReplaceLineEndings(" ").Trim(),
         FormQuestionKind.Number => answer.Number!.Value.ToGroupedString(CultureInfo.InvariantCulture),
         FormQuestionKind.Date => answer.Date!.Value.ToIsoDate(),
-        FormQuestionKind.Duration => Duration.Write(answer.Seconds!.Value),
+        FormQuestionKind.Duration => Duration.Write(answer.Seconds!.Value, UnitsIn(LanguageOf(answer.Question.Label))),
         FormQuestionKind.SingleChoice => answer.PickedOptions.Single().Name,
         FormQuestionKind.YesNo => FormStrings.Get(answer.PickedOptions.Single().IsYes == true ? YES_KEY : NO_KEY, LanguageOf(answer.Question.Label)),
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer.Question.Kind, null),
@@ -69,6 +71,8 @@ internal static class FormFillingExtensions
     /// <summary>The listed language <paramref name="words" /> read in the direction of; the workspace default for words without letters.</summary>
     public static Language LanguageOf(string words) =>
         Language.LISTED.FirstOrDefault(language => language.Direction == WordTally.Of(words).Direction) ?? Language.WORKSPACE_DEFAULT;
+
+    private static DurationUnits UnitsIn(Language language) => new(FormStrings.Get(HOURS_KEY, language), FormStrings.Get(MINUTES_KEY, language));
 
     private static string UnderQuestion(string question, string answer) => $"**{question.ToMarkdownLine()}**{PARAGRAPH_BREAK}{answer}";
 

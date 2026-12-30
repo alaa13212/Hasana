@@ -180,17 +180,17 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         Pick(page, ("field", "Phase"));
         page.Find("#rule-action-option").Change("1");
         AssertDoes(page, option);
-        Assert.Equal(set with { FieldId = PHASE, Value = new FieldAnswer(null, null, BUILD) }, Save(page));
+        Assert.Equal(set with { FieldId = PHASE, Value = new FieldAnswer(null, null, BUILD, null, null) }, Save(page));
 
         Pick(page, ("field", "Hours"));
         page.Find("#rule-action-number").Change("2.5");
         AssertDoes(page, number);
-        Assert.Equal(set with { FieldId = HOURS, Value = new FieldAnswer(null, 2.5m, null) }, Save(page));
+        Assert.Equal(set with { FieldId = HOURS, Value = new FieldAnswer(null, 2.5m, null, null, null) }, Save(page));
 
         Pick(page, ("field", "Note"));
         page.Find("#rule-action-text").Change("Ready");
         AssertDoes(page, text);
-        Assert.Equal(set with { FieldId = NOTE, Value = new FieldAnswer("Ready", null, null) }, Save(page));
+        Assert.Equal(set with { FieldId = NOTE, Value = new FieldAnswer("Ready", null, null, null, null) }, Save(page));
         AssertFitsAPhone(page);
     }
 

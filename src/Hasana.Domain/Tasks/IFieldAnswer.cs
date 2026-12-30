@@ -11,8 +11,8 @@ public interface IFieldAnswer
     long? OptionId { get; }
 
     /// <summary>The day of a Date field.</summary>
-    DateOnly? Date => null;
+    DateOnly? Date { get; }
 
-    /// <summary>The length of a Duration field.</summary>
-    int? Seconds => null;
+    /// <summary>The length of a Duration field, in seconds.</summary>
+    int? Seconds { get; }
 }

@@ -1,4 +1,6 @@
 using System.Globalization;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Filtering;
 
@@ -16,4 +18,7 @@ public static class FilterValues
     /// <summary>The id of the Template role <paramref name="value" /> stands for; null for any other value.</summary>
     public static long? RoleIdOf(string value) =>
         value.StartsWith(ROLE_PREFIX, StringComparison.Ordinal) && long.TryParse(value.AsSpan(ROLE_PREFIX.Length), NumberStyles.None, CultureInfo.InvariantCulture, out long id) ? id : null;
+
+    /// <summary>The value a condition on a duration takes for <paramref name="typed" />, empty for a blank one; null for one that cannot be read.</summary>
+    public static string? OfDuration(string typed) => Duration.TryRead(typed, out int? seconds) ? seconds?.ToInvariantString() ?? string.Empty : null;
 }

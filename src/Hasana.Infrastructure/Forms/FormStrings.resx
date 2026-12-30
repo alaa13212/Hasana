@@ -30,4 +30,10 @@
   <data name="SenderEmail" xml:space="preserve">
     <value>Email</value>
   </data>
+  <data name="DurationHours" xml:space="preserve">
+    <value>{0}h</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0}m</value>
+  </data>
 </root>

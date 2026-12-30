@@ -23,16 +23,8 @@ public static class FieldValueText
     };
 
     /// <summary><paramref name="seconds" /> in hours and minutes, such as "24h 30m", never in days.</summary>
-    public static string DurationText(this IStringLocalizer<Strings> localizer, decimal seconds)
-    {
-        (long hours, long minutes) = Duration.Split(seconds);
-        string inHours = localizer["DurationHours", hours.ToInvariantString()];
-        string inMinutes = localizer["DurationMinutes", minutes.ToInvariantString()];
-        if (hours == 0)
-            return inMinutes;
-
-        return minutes == 0 ? inHours : $"{inHours} {inMinutes}";
-    }
+    public static string DurationText(this IStringLocalizer<Strings> localizer, decimal seconds) =>
+        Duration.Write(seconds, new DurationUnits(localizer["DurationHours"], localizer["DurationMinutes"]));
 
     /// <summary><paramref name="amount" /> of <paramref name="measure" />: hours in hours and minutes, or a number to two decimals at most.</summary>
     public static string AmountText(this IStringLocalizer<Strings> localizer, WeeklyCapacityMeasure measure, decimal amount) =>

@@ -12,7 +12,7 @@ public sealed record AgentTaskFieldChange(long FieldId, string? Text = null, dec
     {
         TForm form = base.AnswerFor<TForm>(field);
         form.Date = Date;
-        form.Seconds = string.IsNullOrWhiteSpace(Duration) ? null : Domain.Tasks.Duration.Read(Duration) ?? throw new RefusedException(Refusal.InvalidFieldValue);
+        form.Seconds = Domain.Tasks.Duration.TryRead(Duration, out int? seconds) ? seconds : throw new RefusedException(Refusal.InvalidFieldValue);
         return form;
     }
 }

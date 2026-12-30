@@ -18,6 +18,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 using TemplateFieldForm = Hasana.Application.TaskTemplates.TemplateFieldForm;
 
 namespace Hasana.Server.Apis.Tests;
@@ -193,6 +194,27 @@ public sealed class DateAndDurationFieldTests(PostgresContainer postgres) : Rule
     }
 
     [Fact]
+    public async Task A_duration_answering_an_Arabic_question_is_written_in_Arabic_units_in_the_description_and_the_name()
+    {
+        const string question = "كم يستغرق العمل؟";
+        FormCast forms = new(Cast);
+        long form = await forms.OpenAsync(content =>
+        {
+            content.Questions.Add(FormCast.RequiredQuestion(FormQuestionKind.Duration, question));
+            content.NameByPattern();
+            content.NameParts = [new FormNamePartForm(FormNamePartKind.Answer, content.Questions[^1].Key)];
+        });
+        FormFilling filling = new(await forms.ReadAsync(Cast.Omar, form), DAY);
+        filling.Answers[0].Line = "A banner";
+        filling.Answers[^1].Seconds = NINETY_MINUTES;
+
+        TaskDetail made = await ReadAsync((await forms.Of(Cast.Omar).SendAsync(filling.ToSubmission(), Ct)).TaskId);
+
+        Assert.Contains($"**{question}**\n\n1 س 30 د", made.Description, StringComparison.Ordinal);
+        Assert.Equal("1 س 30 د", made.Name);
+    }
+
+    [Fact]
     public async Task A_task_template_gives_them_and_a_task_saved_as_one_keeps_them()
     {
         (long day, long effort) = await AddFieldsAsync();
@@ -276,7 +298,9 @@ public sealed class DateAndDurationFieldTests(PostgresContainer postgres) : Rule
         SentForm sent = await agent.ReadAsync<SentForm>("send_form", new { form = Sending("1h 30m") });
 
         Assert.Equal("**How long?**\n\n1h 30m", (await ReadAsync(sent.TaskId)).Description);
-        Assert.True((await agent.CallToolAsync("send_form", McpClientCalls.Args(new { form = Sending("90") }), cancellationToken: Ct)).IsError);
+        CallToolResult refused = await agent.CallToolAsync("send_form", McpClientCalls.Args(new { form = Sending("90") }), cancellationToken: Ct);
+        Assert.True(refused.IsError);
+        Assert.Contains($"{form.Questions[^1].Id}: {nameof(Refusal.UnreadableAnswer)}", McpClientCalls.CodesOf(refused), StringComparison.Ordinal);
 
         object Sending(string duration) => new
         {

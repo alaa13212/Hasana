@@ -13,6 +13,9 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 {
     private const int MAX_SETTING_LENGTH = 50;
 
+    /// <summary>Where the kind of measure stands in a recorded Weekly capacity.</summary>
+    private const int CAPACITY_KIND_PART = 2;
+
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
     /// <summary>The entry, without who or when, for a change to the keys of <paramref name="setting" />, which says no more of them than whether there were any; null when there were none before or after.</summary>
@@ -67,6 +70,16 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         From = Describe(change.Measure, change.From),
         To = Describe(change.Measure, change.To),
     };
+
+    /// <summary>The measure of a Weekly capacity recorded as <paramref name="parts" />, one side of <see cref="OfWeeklyCapacity" />: of the kind recorded, or else task count or a Number field.</summary>
+    public static WeeklyCapacityMeasure MeasureOf(IReadOnlyList<string> parts)
+    {
+        string fieldName = parts[0];
+        if (parts.Count > CAPACITY_KIND_PART)
+            return new WeeklyCapacityMeasure(Enum.Parse<WeeklyCapacityMeasureKind>(parts[CAPACITY_KIND_PART]), fieldName);
+
+        return fieldName.Length == 0 ? WeeklyCapacityMeasure.TASK_COUNT : WeeklyCapacityMeasure.OfNumber(fieldName);
+    }
 
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
         (measure.IsDuration, capacity) switch
