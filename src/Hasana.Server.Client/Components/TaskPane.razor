@@ -831,6 +831,7 @@
             if (fetch < _shownFetch)
                 return !_isMissing;
 
+            _triage?.TellIfInterrupted();
             _shownFetch = fetch;
             _copiedAt = null;
             _changes.Clear();

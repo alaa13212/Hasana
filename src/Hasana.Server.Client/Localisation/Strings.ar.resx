@@ -14628,6 +14628,9 @@
   <data name="SuggestedPick" xml:space="preserve">
     <value>مقترح</value>
   </data>
+  <data name="TaskLeftIntakeTo" xml:space="preserve">
+    <value>لم تعد المهمة في طلبات الفريق، وهي الآن لدى {0}.</value>
+  </data>
   <data name="QuestionSent" xml:space="preserve">
     <value>أُرسل السؤال إلى {0}</value>
   </data>

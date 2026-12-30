@@ -108,6 +108,9 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    /// <summary>The words in the box, those not yet handed to <see cref="ValueChanged" /> included.</summary>
+    public string Text => _text;
+
     private string ListId => $"{Id}-people";
 
     /// <summary>What tells a screen reader of the list of people, and closes it as the cursor leaves.</summary>

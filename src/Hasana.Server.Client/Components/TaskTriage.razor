@@ -32,7 +32,7 @@
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="@ACCEPT_ID" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Shortcut="Shortcut.AssignTask" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
+                            Shortcut="Shortcut.AssignTask" Send="form => form.RequireDueDateAsync()" OnOpening="() => _isDialogOpen = true" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="_assignable.Select(person => (long?)person.Id).ToList()" ItemText="NameOf"
                                  @bind-Value="_accept.PersonId">
                         <Control Context="choice">
@@ -54,7 +54,7 @@
             @if (Detail.Triage.CanTriage)
             {
                 <FormDialog Id="@ASK_ID" Shortcut="Shortcut.AskRequester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" OffReason="@(Detail.Requester is null ? Localizer["NobodyToAsk"].Value : null)"
-                            Model="_question" IsClosedOnSend="true" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+                            Model="_question" IsClosedOnSend="true" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnOpening="() => _isDialogOpen = true" OnAccepted="AskedAsync" OnClosed="() => _isDialogOpen = false">
                     <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                 </FormDialog>
                 <ForwardPicker Id="@FORWARD_ID" IsNamed="true" IsPrimary="IsWithoutPeople && !Detail.Triage.CanClaim" Class="triage-picker" Teams="Teams" FromTeamId="Detail.AssigneeTeam?.Id" OnPick="ForwardAsync"/>
@@ -64,7 +64,7 @@
                         <span>@Localizer["MergeDuplicate"]</span>
                     </Face>
                 </MergePicker>
-                <FormDialog Id="@DECLINE_ID" Shortcut="Shortcut.DeclineTask" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm menu-danger" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
+                <FormDialog Id="@DECLINE_ID" Shortcut="Shortcut.DeclineTask" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm menu-danger" Model="_decline" Send="_ => Task.CompletedTask" OnOpening="() => _isDialogOpen = true" OnAccepted="DeclineAsync" OnClosed="() => _isDialogOpen = false">
                     <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
                 </FormDialog>
             }
@@ -97,6 +97,12 @@
     private IReadOnlyList<PersonSummary> _assignable = [];
     private bool _areAssignableRead;
     private bool _isAcceptPressed;
+
+    /// <summary>Whether one of the dialogs that triage the task is open.</summary>
+    private bool _isDialogOpen;
+
+    /// <summary>The team in whose Intake the person last triaged the task here.</summary>
+    private AssigneeTeam? _intakeTeam;
 
     /// <summary>The id of the task whose triage is being sent, which shows no more of it; null for none.</summary>
     private long? _sentTaskId;
@@ -139,8 +145,21 @@
         return true;
     }
 
+    /// <summary>Says that the task is no longer in the Intake if that takes an open dialog away.</summary>
+    public void TellIfInterrupted() => TellInterruption(null);
+
     protected override void OnInitialized() =>
         _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Detail.Triage.CanTriage)
+            _intakeTeam = Detail.AssigneeTeam;
+        else
+            TellInterruption(Detail);
+
+        return base.OnParametersSetAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -191,8 +210,19 @@
             _accept.DueDate = dueDate;
     }
 
+    /// <summary>Says why the open dialog, if any, went from the task as it is <paramref name="now" />, null for one the person may not read.</summary>
+    private void TellInterruption(TaskDetail? now)
+    {
+        if (!_isDialogOpen)
+            return;
+
+        _isDialogOpen = false;
+        Shortcuts.Say(Localizer.TriageEndOf(now, _intakeTeam?.Id));
+    }
+
     private void AbandonAccept()
     {
+        _isDialogOpen = false;
         _assigneeGuard.Forget();
         _dueDateGuard.Forget();
         _accept.StartDate = null;
@@ -206,6 +236,7 @@
     {
         long taskId = Detail.Id;
         _sentTaskId = taskId;
+        _isDialogOpen = false;
         try
         {
             await ActAsync(() => Changes.MakeAsync(make, triage));

@@ -8,18 +8,21 @@
     <ItemTemplate Context="update">
         <div class="list-col-grow flex min-w-0 flex-col gap-2">
             <button type="button" id="status-update-open-@update.Id" class="btn btn-ghost h-auto justify-start py-2 text-start font-normal"
-                    aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => ToggleAsync(update.Id)">
+                    aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => _guards.AskBeforeAsync(() => ToggleAsync(update.Id))">
                 <StatusUpdateHeader Summary="update"/>
             </button>
             @if (_open is { } open && _openId == update.Id)
             {
-                @Article(open)
+                <CascadingValue Value="_guards" IsFixed="true">
+                    @Article(open)
+                </CascadingValue>
             }
         </div>
     </ItemTemplate>
 </ItemList>
 
 @code {
+    private readonly LeaveGuards _guards = new();
     private TOpen? _open;
     private long? _openId;
 

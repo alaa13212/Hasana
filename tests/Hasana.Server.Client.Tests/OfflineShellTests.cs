@@ -108,6 +108,26 @@ public sealed class OfflineShellTests : LocalisedContextBase
         Assert.Single(gate.FindAll(HELD));
     }
 
+    [Fact]
+    public async Task A_page_that_keeps_unsaved_words_stays_without_a_connection_until_the_person_gives_them_up()
+    {
+        Server.Refuse<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), Refusal.NoConnection);
+        Navigation.NavigateTo("/people/7");
+        IRenderedComponent<OfflineGate> gate = Render<OfflineGate>(parameters => parameters.AddChildContent<LeaveUnsaved>(words => words
+            .Add(shown => shown.IsUnsaved, () => true).Add(shown => shown.IsKeptAt, target => target.EndsWith("/people/8", StringComparison.Ordinal))));
+        await gate.InvokeAsync(Connection.Lose);
+
+        await gate.InvokeAsync(() => Navigation.NavigateTo("/people/8"));
+        Assert.Empty(gate.FindAll(HELD));
+
+        await gate.InvokeAsync(() => Navigation.NavigateTo("/teams"));
+        Assert.EndsWith("/people/8", Navigation.Uri, StringComparison.Ordinal);
+        await gate.Find("#leave-unsaved").ClickAsync();
+
+        Assert.EndsWith("/teams", Navigation.Uri, StringComparison.Ordinal);
+        gate.WaitForAssertion(() => Assert.Single(gate.FindAll(HELD)));
+    }
+
     [Theory]
     [InlineData("en", "This page needs a connection")]
     [InlineData("ar", "هذه الصفحة تحتاج إلى اتصال")]

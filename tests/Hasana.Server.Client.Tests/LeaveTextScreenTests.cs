@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-/// <summary>What asks before leaving a Decision request, its answer or a Recorded decision that is not sent.</summary>
+/// <summary>What asks before leaving a Decision request, its answer, a Recorded decision or a changed comment that is not sent.</summary>
 public sealed class LeaveTextScreenTests : LocalisedContextBase
 {
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
@@ -241,6 +242,53 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
         details.Find("#details-leave").Click();
         Assert.Empty(details.FindAll("#details-edit-fields-why"));
     }
+
+    [Fact]
+    public void Closing_the_task_with_a_changed_comment_asks_first_and_an_unchanged_one_does_not()
+    {
+        UseLanguage("en");
+        AnswerOwnComment();
+        int closings = 0;
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).Add(shown => shown.OnClose, () => closings++));
+        pane.WaitForElement("#edit-comment-2").Click();
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Equal(1, closings);
+
+        pane.Find("#comment-edit-2").Input("Better");
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+
+        Assert.Equal(["comment-edit-2-leave-dialog"], _elements.OpenedDialogs);
+        pane.Find("#comment-edit-2-leave-stay").Click();
+        Assert.Equal((1, "Better"), (closings, pane.Find("#comment-edit-2").GetAttribute("value")));
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+        pane.Find("#comment-edit-2-leave").Click();
+        Assert.Equal(2, closings);
+    }
+
+    [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public void Leaving_the_page_with_a_changed_comment_on_a_Status_update_asks_first(string code, string asks)
+    {
+        UseLanguage(code);
+        IRenderedComponent<StatusUpdateComments> comments = Render<StatusUpdateComments>(parameters => parameters.Add(shown => shown.StatusUpdateId, 4).Add(shown => shown.UpdateName, "Week two")
+            .Add(shown => shown.ProjectId, 5).Add(shown => shown.Comments, [DefaultServerAnswers.COMMENTS[1] with { Markdown = "Mine" }]));
+        string here = Navigation.Uri;
+        comments.Find("#edit-status-update-comment-2").Click();
+        comments.Find("#status-update-comment-edit-2").Input("Better");
+
+        Navigation.NavigateTo(ELSEWHERE);
+
+        Assert.Equal(["status-update-comment-edit-2-leave-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, comments.Find("#status-update-comment-edit-2-leave-dialog-title").TextContent);
+        Assert.Equal(here, Navigation.Uri);
+        comments.Find("#status-update-comment-edit-2-leave").Click();
+        Assert.EndsWith(ELSEWHERE, Navigation.Uri);
+    }
+
+    private void AnswerOwnComment() =>
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), [DefaultServerAnswers.COMMENTS[1] with { Markdown = "Mine" }]);
 
     private static async Task ChangeAsync(IRenderedComponent<TaskPane> pane, string changed)
     {

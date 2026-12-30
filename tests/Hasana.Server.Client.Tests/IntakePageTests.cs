@@ -16,11 +16,16 @@ using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class IntakePageTests : LocalisedContextBase
 {
+    /// <summary>The first request, which the reader may not triage, and it once somebody else has it.</summary>
+    private static readonly TaskDetail WAITING = DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = null, AssigneeTeam = new AssigneeTeam(1, "Art"), Triage = default };
+    private static readonly TaskDetail TAKEN = WAITING with { Assignee = PersonSummary.Named(9, "Omar Said") };
+
     private readonly StubChangeFeed _feed = new();
     private readonly StubBrowserElements _elements = new();
 
@@ -222,6 +227,102 @@ public sealed class IntakePageTests : LocalisedContextBase
         page.WaitForElement("#intake-task-21");
         Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
         Assert.Contains("The task no longer waits in an Intake.", page.Markup);
+    }
+
+    [Theory]
+    [InlineData("en", "ask", "claimed", "The task is no longer in the Intake. \u2068Omar Said\u2069 has it now.")]
+    [InlineData("ar", "decline", "claimed", "لم تعد المهمة في طلبات الفريق، وهي الآن لدى \u2068Omar Said\u2069.")]
+    [InlineData("en", "accept", "claimed", "The task is no longer in the Intake. \u2068Omar Said\u2069 has it now.")]
+    [InlineData("en", "decline", "forwarded", "The task is no longer in the Intake. \u2068Design\u2069 has it now.")]
+    [InlineData("en", "decline", "hidden", "The task no longer waits in an Intake.")]
+    [InlineData("ar", "ask", "hidden", "لم تعد المهمة في طلبات الفريق.")]
+    public async Task A_dialog_open_on_a_request_that_somebody_else_took_closes_with_a_message(string code, string dialog, string how, string message)
+    {
+        UseLanguage(code);
+        AnswerTwoRequests(isDueDateNeeded: true);
+        List<string> said = Said();
+        IRenderedComponent<IntakePage> page = Show();
+        OpenDialog(page, dialog);
+        AnswerTaken(how);
+
+        await TakeAsync(page);
+
+        page.WaitForAssertion(() => Assert.Equal([message], said));
+        Assert.Equal([$"intake-{dialog}"], _elements.ClosedDialogs);
+    }
+
+    [Fact]
+    public async Task A_dialog_whose_request_only_left_the_list_stays_open()
+    {
+        UseLanguage("en");
+        AnswerTwoRequests();
+        List<string> said = Said();
+        IRenderedComponent<IntakePage> page = Show();
+        OpenDialog(page, "decline");
+        AnswerTask(WAITING with { Triage = new TriageRights(CanTriage: true, CanClaim: true) });
+
+        await TakeAsync(page);
+
+        Assert.Empty(said);
+        Assert.Empty(_elements.ClosedDialogs);
+    }
+
+    [Fact]
+    public async Task A_closed_dialog_says_nothing_when_its_request_goes()
+    {
+        UseLanguage("en");
+        AnswerTwoRequests();
+        List<string> said = Said();
+        IRenderedComponent<IntakePage> page = Show();
+        OpenDialog(page, "decline");
+        await page.Find("#intake-decline").TriggerEventAsync("onclose", EventArgs.Empty);
+        AnswerTaken("claimed");
+
+        await TakeAsync(page);
+
+        Assert.Empty(said);
+    }
+
+    [Theory]
+    [InlineData("decline")]
+    [InlineData("accept")]
+    public async Task Sending_a_dialog_after_somebody_else_took_the_request_ends_in_one_message(string dialog)
+    {
+        UseLanguage("en");
+        AnswerTwoRequests(isDueDateNeeded: true);
+        List<string> said = Said();
+        IRenderedComponent<IntakePage> page = Show();
+        OpenDialog(page, dialog);
+        AnswerTaken("claimed");
+        TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        await TakeAsync(page);
+        Server.Refuse<IIntakeService, StatusChangeResult>(service => service.DeclineAsync(default!, default), Refusal.NotInIntake);
+        Server.Refuse<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), Refusal.NotInIntake);
+
+        await page.Find($"#intake-{dialog}-form").SubmitAsync();
+        reading.SetResult(TAKEN);
+
+        page.WaitForAssertion(() => Assert.Equal(["The task is no longer in the Intake. \u2068Omar Said\u2069 has it now."], said));
+    }
+
+    [Fact]
+    public async Task A_dialog_closes_with_a_message_when_reading_who_took_its_request_never_answers()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new(DateTimeOffset.UnixEpoch);
+        Services.AddSingleton<TimeProvider>(clock);
+        AnswerTwoRequests();
+        List<string> said = Said();
+        IRenderedComponent<IntakePage> page = Show();
+        OpenDialog(page, "decline");
+        Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        await TakeAsync(page);
+        Assert.Empty(said);
+
+        clock.Advance(IntakeTriage.READ_LIMIT);
+
+        page.WaitForAssertion(() => Assert.Equal(["The task no longer waits in an Intake."], said));
+        Assert.Equal(["intake-decline"], _elements.ClosedDialogs);
     }
 
     [Fact]
@@ -623,9 +724,53 @@ public sealed class IntakePageTests : LocalisedContextBase
         }
     }
 
-    private void AnswerTwoRequests()
+    private static void OpenDialog(IRenderedComponent<IntakePage> page, string dialog)
     {
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [TwoRequests()]);
+        if (dialog == "accept")
+        {
+            page.Pick("intake-assign-21", 0);
+            page.Find("#intake-due-date").Click();
+            page.Find("#intake-due-date-menu [data-date]").Click();
+            return;
+        }
+
+        page.Find("#intake-actions-21-button").Click();
+        page.Find($"#intake-{dialog}-21").Click();
+        page.Find(dialog == "ask" ? "#intake-question" : "#intake-decline-reason").Change("Not ours");
+    }
+
+    /// <summary>Has the first request leave the Intake, as somebody else's change does.</summary>
+    private Task TakeAsync(IRenderedComponent<IntakePage> page)
+    {
+        IntakeGroup group = TwoRequests();
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [group with { Tasks = [group.Tasks[1]] }]);
+        return page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Intake, group.TeamId)));
+    }
+
+    private void AnswerTaken(string how)
+    {
+        if (how == "hidden")
+            Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+        else
+            AnswerTask(how == "claimed" ? TAKEN : WAITING with { AssigneeTeam = new AssigneeTeam(6, "Design") });
+    }
+
+    private void AnswerTask(TaskDetail task) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), task);
+
+    /// <summary>What the person is told from now on.</summary>
+    private List<string> Said()
+    {
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Hear;
+        return said;
+
+        void Hear(object? sender, string words) => said.Add(words);
+    }
+
+    private void AnswerTwoRequests(bool isDueDateNeeded = false)
+    {
+        IntakeGroup group = TwoRequests();
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [group with { Tasks = [group.Tasks[0] with { IsDueDateNeeded = isDueDateNeeded }, group.Tasks[1]] }]);
         Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), [new TeamChoice(5, "Engineering", [])]);
     }
 
