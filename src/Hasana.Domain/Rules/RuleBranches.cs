@@ -9,6 +9,9 @@ public sealed record RuleBranches(IReadOnlyList<RuleBranch> All)
     /// <summary>How many levels Branches go within one another.</summary>
     public const int MAX_LEVELS = 3;
 
+    /// <summary>The most Branches one Rule holds, with every set of the <see cref="MAX_LEVELS" /> full.</summary>
+    public const int MAX_IN_RULE = MAX_IN_SET + MAX_IN_SET * MAX_IN_SET + MAX_IN_SET * MAX_IN_SET * MAX_IN_SET;
+
     public bool Equals(RuleBranches? other) => other is not null && All.SequenceEqual(other.All);
 
     public override int GetHashCode()

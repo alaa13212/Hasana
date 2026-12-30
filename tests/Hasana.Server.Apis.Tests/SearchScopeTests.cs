@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -312,6 +313,17 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(("Lina Haddad", "Secret plans"), (names.NameOf(FilterValueType.Person, _lina.Id), names.NameOf(FilterValueType.Project, _secret)));
         Assert.Equal(2, names.Items.Count);
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => NameAsync(_mona, new SearchNameForm { MoreFilters = [people, tooDeep] }));
+    }
+
+    [Fact]
+    public async Task No_more_filters_are_named_together_than_a_rule_can_have_and_none_may_be_missing()
+    {
+        List<FilterGroup> most = Enumerable.Range(0, RuleBranches.MAX_IN_RULE + 1).Select(_ => new FilterGroup()).ToList();
+
+        Assert.Empty((await NameAsync(_mona, new SearchNameForm { MoreFilters = most })).Items);
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => NameAsync(_mona, new SearchNameForm { MoreFilters = [.. most, new FilterGroup()] }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => NameAsync(_mona, new SearchNameForm { MoreFilters = null! }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => NameAsync(_mona, new SearchNameForm { MoreFilters = [null!] }));
     }
 
     private static List<long> Sorted(params long[] ids) => ids.Order().ToList();
