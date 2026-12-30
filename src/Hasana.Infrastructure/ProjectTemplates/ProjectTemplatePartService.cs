@@ -147,7 +147,7 @@ internal sealed class ProjectTemplatePartService(
         RuleForm rule = form.Rule;
         rule.Holder = RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID);
         RefusalRules.Enforce(form);
-        ruleParts.StoreComments(rule.Actions, cancellationToken);
+        ruleParts.StoreComments(rule.AllActions, cancellationToken);
         ProjectTemplatePart? saved = null;
         await access.ChangePartsAsync(form.TemplateId, async _ =>
         {

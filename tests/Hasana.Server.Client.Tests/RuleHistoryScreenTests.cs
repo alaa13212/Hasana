@@ -312,7 +312,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         ]);
         RuleRunView closed = new(2, NOW, RuleRunTask.PRIVATE, RuleTriggerKind.MovedToSection, null, [new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, true, null, null)]);
         RuleRunView gone = new(1, NOW, RuleRunTask.Deleted(8), RuleTriggerKind.DateComing, null, [new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null)]);
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(60, [open, closed], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(60, [open, closed], RuleChoices.NONE, new SearchNames([])));
         Navigation.NavigateTo(RUNS_ADDRESS);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
 
@@ -325,14 +325,14 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Assert.Contains(numbered, rows[1].QuerySelector(".run-did")!.TextContent);
         AssertFitsAPhone(page);
 
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(3, [open, closed, gone], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(3, [open, closed, gone], RuleChoices.NONE, new SearchNames([])));
         page.Find("#more-rule-runs").Click();
         Assert.Equal([1, 2], Server.Sent<IRuleService, RuleRunsQuery>(service => service.GetRunsAsync(default!, default)).Select(query => query.Pages));
         IElement last = page.Find("#rule-runs > li:last-child");
         Assert.Equal((deleted, day), (last.QuerySelector(".item-name")!.TextContent.Trim(), WordsOf(last.QuerySelector(".run-cause")!)));
         Assert.Empty(page.FindAll("#more-rule-runs"));
 
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [gone], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [gone], RuleChoices.NONE, new SearchNames([])));
         await Feed.RaiseAsync(new LiveItem(LiveItemKind.RuleRuns, DefaultServerAnswers.LAUNCH));
         page.WaitForAssertion(() => Assert.Single(page.FindAll("#rule-runs > li")));
         page.WaitForAssertion(() => Assert.Contains("(1)", page.Find("#rule-runs-tab").TextContent));
@@ -353,7 +353,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         AssertFitsAPhone(list);
 
         RuleRunView stopped = new(3, NOW, RuleRunTask.PRIVATE, RuleTriggerKind.StatusSet, null, []) { IsStopped = true };
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [stopped], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [stopped], RuleChoices.NONE, new SearchNames([])));
         Navigation.NavigateTo(RUNS_ADDRESS);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
         Assert.Equal(reason, page.Find("#rule-runs .run-did").TextContent.Trim());
@@ -367,7 +367,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         RuleRunView run = new(3, NOW, RuleRunTask.Deleted(8), RuleTriggerKind.DateComing, null, []);
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(9999, [run, run with { Id = 2 }], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(9999, [run, run with { Id = 2 }], RuleChoices.NONE, new SearchNames([])));
         Navigation.NavigateTo(RUNS_ADDRESS);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
 

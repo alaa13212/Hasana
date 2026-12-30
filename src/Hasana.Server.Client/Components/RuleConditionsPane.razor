@@ -4,20 +4,20 @@
 @using Hasana.Server.Client.Homes
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="rule-pane" IsSheet="true" Label="@Localizer["RuleOnlyIf"]" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
+<SidePane Id="rule-pane" IsSheet="true" Label="@Label" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
     <Bar>
-        <h2 class="font-semibold">@Localizer["RuleOnlyIf"]</h2>
+        <h2 class="font-semibold">@Label</h2>
     </Bar>
     <ChildContent>
         <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-            <p class="section-hint">@Localizer["RuleConditionsHint"]</p>
+            <p class="section-hint">@Localizer[Part is RuleForm ? "RuleConditionsHint" : "RuleBranchesHint"]</p>
             <RefusalAlert Refusal="Refusal"/>
             @if (_choices is { } choices)
             {
                 <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles, Refused = Unfinished }" OnChanged="TellAsync"/>
-                @if (!Home.IsTemplate)
+                @if (Part is RuleForm rule && !Home.IsTemplate)
                 {
-                    <RuleMatchCount Content="Content"/>
+                    <RuleMatchCount Content="rule"/>
                 }
             }
             else if (!IsMissing)
@@ -32,9 +32,13 @@
     private FilterChoices? _choices;
     private FilterGroup _group = new();
 
-    /// <summary>The Rule whose conditions the pane changes.</summary>
+    /// <summary>The Rule or the Branch whose conditions the pane changes.</summary>
     [Parameter, EditorRequired]
-    public RuleForm Content { get; set; } = null!;
+    public IConditionedForm Part { get; set; } = null!;
+
+    /// <summary>What the Rule or the Branch comes with, such as "Only if" or "Otherwise if".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
     /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
@@ -59,13 +63,13 @@
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
-    protected override ReadSource LoadsFor => new(Content);
+    protected override ReadSource LoadsFor => new(Part);
 
-    private FieldIdentifier Conditions => new(Content, nameof(RuleForm.HasCompleteConditions));
+    private FieldIdentifier Conditions => new(Part, nameof(IConditionedForm.HasCompleteConditions));
 
     protected override Task OnParametersSetAsync()
     {
-        if (Content.Conditions is { } conditions)
+        if (Part.Conditions is { } conditions)
             _group = conditions;
 
         return base.OnParametersSetAsync();
@@ -73,10 +77,10 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Home.ReadConditionChoicesAsync(Offered, cancellationToken);
 
-    /// <summary>Hands the conditions to the Rule, takes away what they were refused for and tells the page of the change.</summary>
+    /// <summary>Hands the conditions to the Rule or Branch, takes away what they were refused for and tells the page of the change.</summary>
     private Task TellAsync()
     {
-        Content.Conditions = _group.IsEmpty ? null : _group;
+        Part.Conditions = _group.IsEmpty ? null : _group;
         EditContext.NotifyFieldChanged(Conditions);
         return OnEdited.InvokeAsync();
     }

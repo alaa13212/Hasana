@@ -36,7 +36,7 @@ public sealed class RuleEffectPartsTests
             Assert.False(Equals(part.GetValue(FULL), part.GetValue(default(RuleEffect))), $"Give {part.Name} a value in {nameof(FULL)}");
 
         Assert.Equal(FULL, RuleActionForm.From(FULL).ToEffect());
-        Assert.Equal(FULL, RuleAction.Of(FULL).Effect);
+        Assert.Equal(FULL, RuleAction.Of(FULL, null).Effect);
         Assert.Equal(FULL, JsonSerializer.Deserialize<RuleEffect>(JsonSerializer.Serialize(FULL, JsonSerializerOptions.Web), JsonSerializerOptions.Web));
     }
 

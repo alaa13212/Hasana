@@ -1387,6 +1387,12 @@ public enum Refusal
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
 
+    /// <summary>A set of Branches of the Rule has more than one may.</summary>
+    TooManyRuleBranches,
+
+    /// <summary>The Rule has Branches within one another deeper than they may go.</summary>
+    RuleBranchesTooDeep,
+
     /// <summary>The task's dates are no longer the ones the caller moved it from.</summary>
     DatesChanged,
 

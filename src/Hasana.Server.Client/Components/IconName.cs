@@ -160,4 +160,5 @@ public enum IconName
     ExternalLink,
     Appearance,
     World,
+    Split,
 }

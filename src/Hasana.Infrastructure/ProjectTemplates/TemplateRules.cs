@@ -21,14 +21,14 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     {
         List<ProjectTemplatePart> saved = await RulesOf(template).AsNoTracking().Include(part => part.SavedBy).OrderBy(part => part.Position).ThenBy(part => part.Id).ToListAsync(cancellationToken);
         List<Rule> rules = saved.Select(part => RuleOf(ContentOf(part))).ToList();
-        List<FilterGroup> named = rules.Select(rule => RuleFilter.Read(rule.ConditionsText)).OfType<FilterGroup>().ToList();
+        Dictionary<Rule, RuleFilters> filters = rules.ToDictionary(rule => rule, RuleFilters.Of);
+        List<FilterGroup> named = filters.Values.SelectMany(filter => filter.All).ToList();
         await conditions.FollowInTemplateAsync(named, template, cancellationToken);
-        Queue<FilterGroup> followed = new(named);
         List<RuleEffect> effects = rules.SelectMany(rule => rule.Actions).Select(action => action.Effect).ToList();
         IReadOnlyDictionary<string, string> comments = await parts.NameCommentsAsync(effects, cancellationToken);
         IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>> found = await faults.ReadInTemplateAsync(template, rules, cancellationToken);
         List<RuleView> views = saved.Zip(rules, (part, rule) =>
-            RuleView.From(rule, new RuleReadout(rule.ConditionsText is null ? null : followed.Dequeue(), null) { Part = part, NamedComments = comments, Faults = found[rule] })).ToList();
+            RuleView.From(rule, new RuleReadout(filters[rule], null) { Part = part, NamedComments = comments, Faults = found[rule] })).ToList();
         long[] assignedIds = effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
         TemplateRuleChoicesReadout own = new(template.OwnFields(), await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken));
         return ProjectRules.From(template, new ProjectRulesReadout(canChange, RuleChoices.In(template, own).With(await ReadNamesAsync(rules, cancellationToken)), views,
@@ -53,18 +53,17 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     public async Task RequireKnownAsync(TemplateRuleCheck check, CancellationToken cancellationToken)
     {
         (ProjectTemplate template, RuleForm form, RuleForm? saved) = check;
-        await conditions.FollowInTemplateAsync(form.Conditions, template, cancellationToken);
-        if (form.Conditions is { } wanted && (saved is null || !RuleFilter.IsSame(wanted, saved.Conditions)))
-            await conditions.RequireKnownInTemplateAsync(wanted, template, cancellationToken);
+        await conditions.FollowInTemplateAsync(form.AllConditions(), template, cancellationToken);
+        await conditions.RequireKnownInTemplateAsync(form.ConditionsBut(saved?.AllConditions() ?? []), template, cancellationToken);
 
         Rule rule = RuleOf(form);
         List<Rule> rules = saved is null ? [rule] : [rule, RuleOf(saved)];
         IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>> found = await faults.ReadInTemplateAsync(template, rules, cancellationToken);
         HashSet<(RuleThing, long)> known = rules.Skip(1).SelectMany(held => found[held]).Select(item => (item.Part.Thing, item.Part.Id)).ToHashSet();
-        if (found[rule].FirstOrDefault(item => item.Part.Step != RuleStepKind.Conditions && !known.Contains((item.Part.Thing, item.Part.Id))) is { } fault)
+        if (found[rule].FirstOrDefault(item => item.Part.Step is RuleStepKind.Trigger or RuleStepKind.Action && !known.Contains((item.Part.Thing, item.Part.Id))) is { } fault)
             throw new RefusedException(fault.ToRefusal());
 
-        List<RuleEffect> held = saved?.Actions.Select(action => action.ToEffect()).OfType<RuleEffect>().ToList() ?? [];
+        List<RuleEffect> held = saved?.AllActions.Select(action => action.ToEffect()).OfType<RuleEffect>().ToList() ?? [];
         List<RuleEffect> added = rule.Actions.Select(action => action.Effect).Except(held).ToList();
         foreach (RuleEffect effect in added.Where(effect => effect.Value is not null))
         {

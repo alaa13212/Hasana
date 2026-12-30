@@ -1,6 +1,7 @@
 using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
+using Hasana.Application.Search;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Agents;
@@ -12,17 +13,21 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
     /// <summary>What the steps of <paramref name="rule" /> name, each once, as far as <paramref name="rules" />, which it is one of, tell.</summary>
     public static IReadOnlyList<AgentRuleName> ListOf(RuleView rule, ProjectRules rules)
     {
-        ProjectRules read = rules.WithChoices(rules.Choices.For(rule));
-        return ThingsIn(rule.Trigger).Concat(rule.Actions.SelectMany(ThingsIn)).Select(named => Of(named, read.Choices))
-            .Concat(rule.Conditions is { } conditions ? InConditions(conditions, read) : [])
-            .OrderBy(named => named.Name is null).DistinctBy(named => (named.Thing, named.Id)).OrderBy(named => named.Thing).ThenBy(named => named.Id).ToList();
+        RuleChoices choices = rules.Choices.For(rule);
+        return EachOnce(ThingsIn(rule.Trigger).Concat(rule.ActionsInside().SelectMany(ThingsIn)).Select(named => Of(named, choices))
+            .Concat(rule.AllConditions().SelectMany(conditions => InConditions(conditions, (choices, rules.ConditionNames)))));
     }
 
-    /// <summary>What <paramref name="effects" /> name, each once, as far as <paramref name="choices" /> tell.</summary>
-    public static IReadOnlyList<AgentRuleName> ListOf(IEnumerable<RuleEffect> effects, RuleChoices choices) =>
-        effects.SelectMany(ThingsIn).Select(named => Of(named, choices)).DistinctBy(named => (named.Thing, named.Id)).OrderBy(named => named.Thing).ThenBy(named => named.Id).ToList();
+    /// <summary>What the actions of <paramref name="run" /> and the Branches its task took name, each once, as far as <paramref name="readout" /> tells.</summary>
+    public static IReadOnlyList<AgentRuleName> ListOf(RuleRunView run, AgentRuleRunReadout readout) =>
+        EachOnce(run.Actions.Select(action => action.Effect).OfType<RuleEffect>().SelectMany(ThingsIn).Select(named => Of(named, readout.Choices))
+            .Concat((run.Route?.Taken ?? []).Select(step => step.Conditions).OfType<FilterGroup>().SelectMany(conditions => InConditions(conditions, (readout.Choices, readout.ConditionNames)))));
 
-    private static IEnumerable<AgentRuleName> InConditions(FilterGroup conditions, ProjectRules rules)
+    /// <summary>Each thing <paramref name="names" /> name once, with its name where one of them has it.</summary>
+    private static IReadOnlyList<AgentRuleName> EachOnce(IEnumerable<AgentRuleName> names) =>
+        names.OrderBy(named => named.Name is null).DistinctBy(named => (named.Thing, named.Id)).OrderBy(named => named.Thing).ThenBy(named => named.Id).ToList();
+
+    private static IEnumerable<AgentRuleName> InConditions(FilterGroup conditions, (RuleChoices Choices, SearchNames Names) known)
     {
         foreach (FilterValueType type in FilterFields.NamedTypes)
         {
@@ -31,14 +36,14 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
 
             foreach (long id in conditions.NamedIds(type))
             {
-                RuleFault? fault = rules.Choices.FaultWith(thing, id);
-                string? name = fault is null ? rules.ConditionNames.NameOf(type, id) : fault.Name;
+                RuleFault? fault = known.Choices.FaultWith(thing, id);
+                string? name = fault is null ? known.Names.NameOf(type, id) : fault.Name;
                 yield return new AgentRuleName(thing, id, name, name is null && fault is null && !IsKnownToAll(thing));
             }
         }
 
         foreach (long roleId in conditions.AllConditions().SelectMany(condition => condition.NamedRoleIds()))
-            yield return Of(new NamedThing(RuleThing.Role, roleId), rules.Choices);
+            yield return Of(new NamedThing(RuleThing.Role, roleId), known.Choices);
     }
 
     private static AgentRuleName Of(NamedThing named, RuleChoices choices)

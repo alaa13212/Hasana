@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -53,13 +54,13 @@ internal sealed class RuleService(
     public async Task<SavedRule> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        parts.StoreComments(form.Actions, cancellationToken);
-        List<RuleEffect> effects = form.Actions.Select(action => action.ToEffect()!.Value).ToList();
-        FilterGroup? sent = form.Conditions;
+        parts.StoreComments(form.AllActions, cancellationToken);
+        List<RuleEffect> effects = form.AllActions.Select(action => action.ToEffect()!.Value).ToList();
+        IReadOnlyList<FilterGroup?> sent = form.CopyConditions();
         Rule? saved = null;
         await ChangeRulesAsync(form.Holder, async rules =>
         {
-            form.Conditions = sent?.Copy();
+            form.PutBackConditions(sent);
             await db.HoldNamedPeopleAsync(form.NamedPersonIds(), cancellationToken);
             RuleTrigger trigger = form.Trigger.ToTrigger()!.Value;
             if (form.RuleId is { } ruleId)
@@ -67,8 +68,9 @@ internal sealed class RuleService(
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
                 RuleView view = RuleView.From(saved);
                 await KeepHiddenAsync(form, view, cancellationToken);
-                await conditions.FollowAsync(form.Conditions, form.Holder, cancellationToken);
-                await stale.MarkAsync(view.Conditions, new ThingBounds(null, form.Holder.ProjectId), cancellationToken);
+                await conditions.FollowAsync(form.AllConditions(), form.Holder, cancellationToken);
+                IReadOnlyList<FilterGroup> held = view.AllConditions();
+                await stale.MarkAsync(new FilterGroup { Groups = held.ToList() }, new ThingBounds(null, form.Holder.ProjectId), cancellationToken);
                 if (form.IsAsSaved(view) && !await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken))
                     return;
 
@@ -78,13 +80,12 @@ internal sealed class RuleService(
                 if (trigger != saved.Trigger)
                     await RequireKnownAsync(form.Holder, trigger, cancellationToken);
 
-                List<RuleEffect> changed = effects.Except(view.Actions).ToList();
-                RequireNoRolesBut(view.Actions, changed);
+                List<RuleEffect> done = view.ActionsInside().ToList();
+                List<RuleEffect> changed = effects.Except(done).ToList();
+                RequireNoRolesBut(done, changed);
                 await RequireSectionsAsync(form.Holder, changed, cancellationToken);
                 await parts.RequireKnownAsync(form.Holder, changed, cancellationToken);
-                if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
-                    await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
-
+                await conditions.RequireKnownAsync(form.ConditionsBut(held), form.Holder, cancellationToken);
                 Write(form, saved);
                 await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken);
                 await KeepNamedAsync(saved, cancellationToken);
@@ -96,12 +97,12 @@ internal sealed class RuleService(
             if (rules.Count >= Rule.MAX_PER_HOLDER)
                 throw new RefusedException(Refusal.TooManyRules);
 
-            await conditions.FollowAsync(form.Conditions, form.Holder, cancellationToken);
+            await conditions.FollowAsync(form.AllConditions(), form.Holder, cancellationToken);
             await RequireKnownAsync(form.Holder, trigger, cancellationToken);
             RequireNoRolesBut([], effects);
             await RequireSectionsAsync(form.Holder, effects, cancellationToken);
             await parts.RequireKnownAsync(form.Holder, effects, cancellationToken);
-            await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
+            await conditions.RequireKnownAsync(form.AllConditions(), form.Holder, cancellationToken);
             saved = new Rule { Holder = form.Holder, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
@@ -121,8 +122,9 @@ internal sealed class RuleService(
 
     public async Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken)
     {
-        await access.ReadAsync(await RequireHolderOfAsync(query.RuleId, cancellationToken), cancellationToken).RefuseUnknownProjectAsAsync(Refusal.UnknownRule);
-        return await runs.ReadAsync(query, cancellationToken);
+        RuleHolder holder = await RequireHolderOfAsync(query.RuleId, cancellationToken);
+        await access.ReadAsync(holder, cancellationToken).RefuseUnknownProjectAsAsync(Refusal.UnknownRule);
+        return await runs.ReadAsync(query, holder, cancellationToken);
     }
 
     public async Task<long> DuplicateRuleAsync(DuplicateRuleForm form, CancellationToken cancellationToken)
@@ -191,15 +193,13 @@ internal sealed class RuleService(
             throw new RefusedException(Refusal.UnknownTemplateRole);
     }
 
-    private static ConditionsWanted WantedBy(RuleForm form) => new(form.Holder, form.Conditions, form.CanRunOnSubtasks);
-
     private async Task<ProjectRules> ReadRulesAsync(RuleHolder holder, CancellationToken cancellationToken)
     {
         RulePlace place = await access.ReadAsync(holder, cancellationToken);
         List<Rule> rules = await InOrder(holder).AsNoTracking().Include(rule => rule.SavedBy).ToListAsync(cancellationToken);
         IReadOnlyList<RuleView> views = await ViewsOfAsync(holder, rules, cancellationToken);
         RuleChoices choices = await ReadChoicesAsync(ChoicesWanted.By(holder, views), cancellationToken);
-        FilterGroup named = new() { Groups = views.Select(rule => rule.Conditions).OfType<FilterGroup>().ToList() };
+        FilterGroup named = new() { Groups = views.SelectMany(rule => rule.AllConditions()).ToList() };
         SearchNames names = await namer.NameAsync(new SearchNameForm { Where = named }, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
         return place.ToRules(new ProjectRulesReadout(place.CanChange, choices, views, names));
     }
@@ -210,21 +210,26 @@ internal sealed class RuleService(
         await access.RequireChangeAsync(holder, cancellationToken);
         List<Rule> named = await InOrder(holder).AsNoTracking().Where(rule => rule.Id == ruleId).ToListAsync(cancellationToken);
         IReadOnlyDictionary<string, string> comments = await parts.NameCommentsAsync(EffectsOf(named), cancellationToken);
-        List<RuleView> views = named.Select(rule => RuleView.From(rule, new RuleReadout(null, null) { NamedComments = comments })).ToList();
+        List<RuleView> views = named.Select(rule => RuleView.From(rule, new RuleReadout(RuleFilters.NONE, null) { NamedComments = comments })).ToList();
         return await ReadChoicesAsync(ChoicesWanted.By(holder, views) with { ShouldOffer = true }, cancellationToken);
     }
 
     /// <summary>Has <paramref name="form" /> of an Intake keep the conditions of <paramref name="saved" /> when they are as the caller reads them, who may not know all of them.</summary>
     private async Task KeepHiddenAsync(RuleForm form, RuleView saved, CancellationToken cancellationToken)
     {
-        if (!form.Holder.IsIntake || saved.Conditions is not { } kept)
+        if (!form.Holder.IsIntake)
             return;
 
-        FilterGroup shown = kept.Copy();
+        List<(int? Position, FilterGroup Kept, FilterGroup Shown)> held = saved.BranchesInside().Select(branch => ((int?)branch.Position, branch.Conditions)).Prepend((null, saved.Conditions))
+            .Where(part => part.Conditions is not null).Select(part => (part.Item1, part.Conditions!, part.Conditions!.Copy())).ToList();
+        List<FilterGroup> shown = held.Select(part => part.Shown).ToList();
         await conditions.FollowAsync(shown, form.Holder, cancellationToken);
-        await conditions.HideAsync(new Dictionary<long, FilterGroup> { [saved.Id] = shown }, cancellationToken);
-        if (RuleFilter.IsSame(form.Conditions, shown))
-            form.Conditions = kept.Copy();
+        await conditions.HideAsync(new Dictionary<long, FilterGroup> { [saved.Id] = new() { Groups = shown } }, cancellationToken);
+        foreach ((int? position, FilterGroup kept, FilterGroup told) in held)
+        {
+            foreach (IConditionedForm part in form.ConditionedParts().Where(part => (part as RuleBranchForm)?.SavedPosition == position && (position is null) == part is RuleForm && RuleFilter.IsSame(part.Conditions, told)))
+                part.Conditions = kept.Copy();
+        }
     }
 
     /// <summary>Keeps what <paramref name="rule" />, as it is written now, names.</summary>
@@ -261,8 +266,8 @@ internal sealed class RuleService(
     /// <summary>The views of <paramref name="rules" /> of <paramref name="holder" />, with their latest runs, what they name and cannot use, the conditions that name something gone marked, those on a Custom field the caller may not know hidden, and what their comments mention named.</summary>
     private async Task<IReadOnlyList<RuleView>> ViewsOfAsync(RuleHolder holder, List<Rule> rules, CancellationToken cancellationToken)
     {
-        Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => RuleFilter.Read(rule.ConditionsText));
-        Dictionary<long, FilterGroup> named = filters.Where(filter => filter.Value is not null).ToDictionary(filter => filter.Key, filter => filter.Value!);
+        Dictionary<long, RuleFilters> filters = rules.ToDictionary(rule => rule.Id, RuleFilters.Of);
+        Dictionary<long, FilterGroup> named = filters.ToDictionary(filter => filter.Key, filter => new FilterGroup { Groups = filter.Value.All.ToList() });
         await stale.MarkAsync(new FilterGroup { Groups = named.Values.ToList() }, new ThingBounds(null, holder.ProjectId), cancellationToken);
         if (holder.IsIntake)
             await conditions.HideAsync(named, cancellationToken);
@@ -398,6 +403,6 @@ internal sealed class RuleService(
 
         /// <summary>What <paramref name="rules" /> of <paramref name="holder" /> name.</summary>
         public static ChoicesWanted By(RuleHolder holder, IReadOnlyCollection<RuleView> rules) =>
-            new(holder, rules.Select(rule => rule.Trigger).ToList()) { Effects = rules.SelectMany(rule => rule.Actions).ToList() };
+            new(holder, rules.Select(rule => rule.Trigger).ToList()) { Effects = rules.SelectMany(rule => rule.ActionsInside()).ToList() };
     }
 }

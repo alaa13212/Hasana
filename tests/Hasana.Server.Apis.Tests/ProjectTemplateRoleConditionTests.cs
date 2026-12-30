@@ -1,6 +1,6 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.SavedSearches;
@@ -42,6 +42,27 @@ public sealed class ProjectTemplateRoleConditionTests(PostgresContainer postgres
         await Rules.RunAsync();
 
         Assert.Equal((WorkStatus.InProgress, WorkStatus.ToDo), (await StatusOfAsync(theirs), await StatusOfAsync(other)));
+    }
+
+    [Fact]
+    public async Task The_branches_of_a_rule_ask_for_whoever_fills_their_roles()
+    {
+        RuleForm rule = RuleOf(("Start", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson }));
+        rule.Branches = [BranchCast.When(Names(FilterField.Assignee, FilterValues.OfRole(DesignerId)), RuleCast.Set(WorkStatus.InProgress)), BranchCast.Otherwise(RuleCast.Set(WorkStatus.Done))];
+        await Parts(Cast.Mona).SaveRuleAsync(new TemplateRuleForm { TemplateId = Template.Id, Rule = rule }, Ct);
+        Assert.Equal(DesignerId, Assert.Single(Assert.Single((await Parts(Cast.Mona).GetRulesAsync(Template.Id, Ct)).Rules).Branches[0].Conditions!.Conditions[0].NamedRoleIds()));
+
+        long made = (await UseAsync(With(DesignerId, Cast.Dina))).ProjectId;
+        long skipped = (await UseAsync()).ProjectId;
+
+        Assert.Equal([$"{Cast.Dina.Id}"], Assert.Single(await RulesOfAsync(made)).Branches[0].Conditions!.Conditions[0].Values);
+        RuleView broken = Assert.Single(await RulesOfAsync(skipped));
+        Assert.Equal((RuleHealth.Stops, RulePart.OfBranch(1).About(RuleThing.Role, DesignerId)), (broken.Health, Assert.Single(broken.Faults).Part));
+        (long theirs, long other) = (await Cast.Mona.QuickAddAsync(made, "Banner"), await Cast.Mona.QuickAddAsync(made, "Poster"));
+        await Cast.Mona.AssignAsync(theirs, Cast.Dina.Id);
+        await Cast.Mona.AssignAsync(other, Cast.Mona.Id);
+        await Rules.RunAsync();
+        Assert.Equal((WorkStatus.InProgress, WorkStatus.Done), (await StatusOfAsync(theirs), await StatusOfAsync(other)));
     }
 
     [Fact]

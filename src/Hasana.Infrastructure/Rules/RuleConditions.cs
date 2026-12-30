@@ -36,19 +36,36 @@ internal sealed class RuleConditions(
     /// <summary>The working calendar the first test read; null before it.</summary>
     private WorkingCalendar? _calendar;
 
-    public async Task<bool> AreMetAsync(Rule rule, long taskId, CancellationToken cancellationToken)
+    public async Task<ChosenRoute?> ChooseRouteAsync(Rule rule, long taskId, CancellationToken cancellationToken)
     {
-        if (RuleFilter.Read(rule.ConditionsText) is not { } conditions)
-            return true;
+        RuleFilters filters = RuleFilters.Of(rule);
+        FilterGroup all = new() { Groups = filters.All.ToList() };
+        await stale.MarkAsync(all, new ThingBounds(null, rule.ProjectId), cancellationToken);
+        if (all.AllConditions().Any(condition => RuleFilter.IsGone(condition, rule.Holder)))
+        {
+            logger.LogWarning("Rule {RuleId} of {Holder} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.Holder, taskId);
+            return null;
+        }
 
-        await stale.MarkAsync(conditions, new ThingBounds(null, rule.ProjectId), cancellationToken);
-        if (conditions.AllConditions().Any(condition => RuleFilter.IsGone(condition, rule.Holder)))
-            return LeaveAlone(rule, taskId);
+        if (filters.OnlyIf is { } onlyIf && await FindFirstMetAsync([onlyIf], (rule, taskId), cancellationToken) is null)
+            return null;
 
-        _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
-        FilterRequest request = new(conditions.WithoutRoles(), await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsMarked = true };
-        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
-        return test is null ? LeaveAlone(rule, taskId) : await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
+        List<RuleAction> actions = [];
+        List<RuleRouteStep> taken = [];
+        int? at = null;
+        while (true)
+        {
+            actions.AddRange(rule.ActionsIn(at));
+            IReadOnlyList<RuleBranch> set = rule.BranchesIn(at);
+            if (set.Count == 0)
+                return new ChosenRoute(taken.Count == 0 ? null : new RuleRoute(taken, false), actions);
+
+            if (await FindFirstMetAsync(set.Select(branch => filters.OfBranches.GetValueOrDefault(branch.Position)).ToList(), (rule, taskId), cancellationToken) is not { } first)
+                return new ChosenRoute(new RuleRoute(taken, true), actions);
+
+            taken.Add(new RuleRouteStep(first + 1, set[first].ConditionsText));
+            at = set[first].Position;
+        }
     }
 
     public Task FollowAsync(FilterGroup? conditions, RuleHolder holder, CancellationToken cancellationToken) => FollowAsync(conditions is null ? [] : [conditions], holder, cancellationToken);
@@ -67,10 +84,13 @@ internal sealed class RuleConditions(
         if (named.Count == 0)
             return;
 
-        ILookup<long, NamedField> known = await db.ReadKnownFieldNamesAsync(await visibility.GetScopeAsync(cancellationToken), named.Select(asked => asked.RuleId).Distinct().ToArray(), cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        ILookup<long, NamedField> known = await db.ReadKnownFieldNamesAsync(scope, named.Select(asked => asked.RuleId).Distinct().ToArray(), cancellationToken);
+        IReadOnlySet<NamedField> readable = await db.ReadFieldNamesAsync(scope, named.Select(asked => asked.Condition.CustomName!.ToLowerInvariant()).Distinct().ToArray(), cancellationToken);
         foreach ((long ruleId, FilterCondition condition) in named)
         {
-            if (!known[ruleId].Contains(new NamedField(condition.CustomName!, condition.CustomKind ?? default)))
+            NamedField field = new(condition.CustomName!, condition.CustomKind ?? default);
+            if (!known[ruleId].Contains(field) && !readable.Contains(field))
                 condition.Hide();
         }
     }
@@ -90,20 +110,21 @@ internal sealed class RuleConditions(
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
 
-    public async Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
+    public async Task RequireKnownAsync(IReadOnlyCollection<FilterGroup> conditions, RuleHolder holder, CancellationToken cancellationToken)
     {
-        if (wanted.Conditions is not { } conditions)
+        if (conditions.Count == 0)
             return;
 
-        if (!wanted.Holder.IsProject)
-            await db.HoldFieldsNamedAsync(RuleUses.FieldNamesOf(conditions), cancellationToken);
+        FilterGroup all = Together(conditions);
+        if (!holder.IsProject)
+            await db.HoldFieldsNamedAsync(RuleUses.FieldNamesOf(all), cancellationToken);
 
-        await FollowAsync(conditions, wanted.Holder, cancellationToken);
+        await FollowAsync(conditions, holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (!wanted.Holder.IsProject)
-            await stale.MarkAsync(conditions, new ThingBounds(scope, null), cancellationToken);
+        if (!holder.IsProject)
+            await stale.MarkAsync(all, new ThingBounds(scope, null), cancellationToken);
 
-        RequireKnown(new HeldConditions(wanted.Holder, conditions), await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken));
+        RequireKnown(new HeldConditions(holder, all), await namer.NameAsync(new SearchNameForm { Where = all }, scope, cancellationToken));
     }
 
     public Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken) =>
@@ -119,8 +140,14 @@ internal sealed class RuleConditions(
         await stale.MarkInTemplateAsync(conditions, new TemplateBounds(await visibility.GetScopeAsync(cancellationToken), template.Id), cancellationToken);
     }
 
-    public async Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken) =>
-        RequireKnown(new HeldConditions(RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID), conditions), await NameInTemplateAsync(conditions, template, cancellationToken));
+    public async Task RequireKnownInTemplateAsync(IReadOnlyCollection<FilterGroup> conditions, ProjectTemplate template, CancellationToken cancellationToken)
+    {
+        if (conditions.Count == 0)
+            return;
+
+        FilterGroup all = Together(conditions);
+        RequireKnown(new HeldConditions(RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID), all), await NameInTemplateAsync(all, template, cancellationToken));
+    }
 
     public async Task<SearchNames> NameInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken)
     {
@@ -155,11 +182,23 @@ internal sealed class RuleConditions(
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Logs that the conditions of <paramref name="rule" /> cannot be tested, and answers that the task with <paramref name="taskId" /> does not pass them.</summary>
-    private bool LeaveAlone(Rule rule, long taskId)
+    /// <summary>Which of <paramref name="filters" /> of the Rule the task passes first, counting from 0 and null being one every task passes; null for none of them.</summary>
+    private async Task<int?> FindFirstMetAsync(IReadOnlyList<FilterGroup?> filters, (Rule Rule, long TaskId) turn, CancellationToken cancellationToken)
     {
-        logger.LogWarning("Rule {RuleId} of {Holder} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.Holder, taskId);
-        return false;
+        (long? projectId, long taskId) = (turn.Rule.ProjectId, turn.TaskId);
+        _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<IQueryable<int>> met = [];
+        foreach ((int index, FilterGroup? filter) in filters.Index())
+        {
+            IQueryable<TaskItem> passing = db.Tasks.Where(task => task.Id == taskId);
+            if (filter is not null && await filtering.CompileAsync(new FilterRequest(filter.WithoutRoles(), scope, projectId) { Calendar = _calendar, IsMarked = true }, cancellationToken) is { } test)
+                passing = passing.Where(test);
+
+            met.Add(passing.Select(_ => index));
+        }
+
+        return await met.Aggregate((earlier, later) => earlier.Concat(later)).OrderBy(index => index).Select(index => (int?)index).FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>The open tasks a Rule of <paramref name="wanted" /> is about: those its project lists, those that wait in its Intake, or those on its person's My Tasks.</summary>

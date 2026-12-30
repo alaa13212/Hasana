@@ -139,6 +139,28 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
     }
 
     [Fact]
+    public async Task Both_tools_give_the_Branches_and_the_route_with_what_they_name()
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        RuleForm form = new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "Sort", Trigger = RuleCast.Added };
+        FilterCondition others = new() { Field = FilterField.Assignee, Operator = FilterOperator.IsNot, Values = [$"{Cast.Mona.Id}"] };
+        form.Branches = [BranchCast.When(others, RuleCast.MoveTo(doing)).With(BranchCast.Named("Red")), BranchCast.Otherwise(RuleCast.AssignTo(Cast.Dina))];
+        long rule = await Rules.MakeAsync(Cast.Mona, form);
+        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        await Rules.RunAsync();
+        await using McpClient omar = await OpenAsync(Cast.Omar);
+
+        AgentRule read = Assert.Single((await ListAsync(omar, new { projectId = Cast.ProjectId })).Rules);
+        AgentRuleRun run = Assert.Single((await RunsAsync(omar, new { ruleId = rule })).Items);
+
+        Assert.Equal([(1, false, RuleActionKind.MoveToSection), (3, true, RuleActionKind.Assign)], read.Branches.Select(branch => (branch.Position, branch.IsOtherwise, Assert.Single(branch.Actions).Kind)));
+        Assert.Equal(2, Assert.Single(read.Branches[0].Branches).Position);
+        Assert.Equal(["Dina Saleh", "Doing", "Mona Al-Saud"], read.Names.Select(name => name.Name).Order(StringComparer.Ordinal));
+        Assert.Equal((RuleBranchKind.If, true), (Assert.Single(run.Route!.Taken).Kind, run.Route.DidMatchNone));
+        Assert.Equal(["Doing", "Mona Al-Saud"], run.Names.Select(name => name.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task List_rule_runs_pages_through_the_newest_thousand_and_refuses_a_Rule_the_person_may_not_know()
     {
         long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));

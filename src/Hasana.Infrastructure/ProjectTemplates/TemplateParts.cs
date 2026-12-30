@@ -60,7 +60,7 @@ internal sealed class TemplateParts(
         List<Rule> rules = await db.Rules.AsNoTracking().Standing().Include(rule => rule.Actions).Where(rule => rule.ProjectId == project.Id)
             .OrderBy(rule => rule.Position).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
         List<RuleForm> contents = rules.Select(rule => RuleForm.From(RuleView.From(rule), RuleHolder.OfProject(project.Id))).ToList();
-        await conditions.FollowAsync(contents.Select(content => content.Conditions).OfType<FilterGroup>().ToList(), RuleHolder.OfProject(project.Id), cancellationToken);
+        await conditions.FollowAsync(contents.SelectMany(content => content.AllConditions()).ToList(), RuleHolder.OfProject(project.Id), cancellationToken);
         await ruleNames.HideProjectsAsync(contents, cancellationToken);
         foreach ((Rule rule, RuleForm content) in rules.Zip(contents))
         {
@@ -190,7 +190,7 @@ internal sealed class TemplateParts(
     /// <summary><paramref name="ids" /> with which Forms of other projects that <paramref name="rules" /> name the caller may see named.</summary>
     private async Task<SetupIds> WithFormsAsync(SetupIds ids, IReadOnlyCollection<RuleForm> rules, CancellationToken cancellationToken)
     {
-        long[] namedIds = rules.SelectMany(rule => rule.Conditions?.NamedIds(FilterValueType.Form) ?? []).Distinct().ToArray();
+        long[] namedIds = rules.SelectMany(rule => rule.AllConditions().SelectMany(filter => filter.NamedIds(FilterValueType.Form))).Distinct().ToArray();
         if (namedIds.Length == 0)
             return ids;
 

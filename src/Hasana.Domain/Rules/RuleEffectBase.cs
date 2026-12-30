@@ -7,7 +7,7 @@ namespace Hasana.Domain.Rules;
 /// <summary>What an action does, at its place in a Rule. It keeps the ids of what it names once that is removed.</summary>
 public abstract class RuleEffectBase
 {
-    /// <summary>Where the action stands in its Rule, counting from 1.</summary>
+    /// <summary>Where the action stands in the whole Rule read from the top, Branches included, counting from 1.</summary>
     public int Position { get; set; }
 
     public RuleActionKind Kind { get; private set; }

@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>Something a project, a team's Intake or a person's My Tasks does by itself: one trigger and one or more actions in order.</summary>
+/// <summary>Something a project, a team's Intake or a person's My Tasks does by itself: one trigger and one or more actions in order, which may end in Branches.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
 [Index(nameof(TeamId), nameof(Position))]
 [Index(nameof(PersonId), nameof(Position))]
@@ -84,6 +84,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>The filter a task must pass for the Rule to run, written as a page address keeps one; null for none.</summary>
     public string? ConditionsText { get; set; }
 
+    /// <summary>The Branches the actions end in, at every level; null for none.</summary>
+    public RuleBranches? Branches { get; set; }
+
     /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, and not only the ones added to the project themselves, those that land in its Intake, or those on its person's My Tasks.</summary>
     public bool CanRunOnSubtasks { get; private set; }
 
@@ -113,7 +116,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     public Person SavedBy { get; set; } = null!;
 
-    /// <summary>What the Rule does, by <see cref="RuleEffectBase.Position" />.</summary>
+    /// <summary>What the Rule does, by <see cref="RuleEffectBase.Position" />, the actions of its <see cref="Branches" /> included.</summary>
     public List<RuleAction> Actions { get; set; } = new();
 
     /// <summary>The team each person is assigned in that an action assigns a task to.</summary>
@@ -183,6 +186,12 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         Version++;
     }
 
+    /// <summary>The Branches right within the one at <paramref name="parentPosition" />, or right in the Rule for null, in the order they are tried.</summary>
+    public IReadOnlyList<RuleBranch> BranchesIn(int? parentPosition) => Branches?.All.Where(branch => branch.ParentPosition == parentPosition).OrderBy(branch => branch.Position).ToList() ?? [];
+
+    /// <summary>The actions right within the Branch at <paramref name="branchPosition" />, or right in the Rule for null, in order.</summary>
+    public IReadOnlyList<RuleAction> ActionsIn(int? branchPosition) => Actions.Where(action => action.BranchPosition == branchPosition).OrderBy(action => action.Position).ToList();
+
     /// <summary>Switches the Rule on, to wait for its days from <paramref name="at" />.</summary>
     public void SwitchOn(DateTimeOffset at)
     {
@@ -200,7 +209,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         return isWorse;
     }
 
-    /// <summary>Keeps that the Rule, read with its <see cref="Namings" />, names <paramref name="things" /> and nothing else, each with whether the trigger or a condition does.</summary>
+    /// <summary>Keeps that the Rule, read with its <see cref="Namings" />, names <paramref name="things" /> and nothing else, each with whether the trigger or a condition, one of a Branch included, does.</summary>
     public void KeepNamed(IReadOnlyDictionary<(RuleThing Thing, long Id), bool> things)
     {
         Namings.RemoveAll(naming => !things.ContainsKey((naming.Thing, naming.ThingId)));
@@ -242,10 +251,10 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off, with no place among the others yet and without its <see cref="FieldNamings" />.</summary>
     public Rule Copy(string name, DateTimeOffset at)
     {
-        Rule copy = new() { Holder = Holder, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules, Health = Health };
+        Rule copy = new() { Holder = Holder, Name = name, ConditionsText = ConditionsText, Branches = Branches, CanBeSetOffByRules = CanBeSetOffByRules, Health = Health };
         copy.StartOn(Trigger, at);
         copy.RunOnSubtasks(CanRunOnSubtasks, at);
-        copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
+        copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect, action.BranchPosition)).ToList();
         copy.Seats = Seats.Select(seat => new RuleSeat { PersonId = seat.PersonId, TeamId = seat.TeamId }).ToList();
         copy.Namings = Namings.Select(naming => new RuleNaming { Thing = naming.Thing, ThingId = naming.ThingId, IsNeededToRun = naming.IsNeededToRun, Fault = naming.Fault }).ToList();
         PositionedList.Number(copy.Actions);
@@ -258,6 +267,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         RemovedAt = at;
         IsOn = false;
         ConditionsText = null;
+        Branches = null;
         Actions.Clear();
         Seats.Clear();
         Namings.Clear();

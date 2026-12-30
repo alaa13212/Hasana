@@ -18,13 +18,16 @@ internal static class RuleExtensions
         rule.ConditionsText = FilterAddress.Write(form.Conditions);
         rule.RunOnSubtasks(form.CanRunOnSubtasks, at);
         rule.CanBeSetOffByRules = form.CanBeSetOffByRules;
-        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value)).ToList();
+        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branchPosition: null)).ToList();
+        List<RuleBranch> branches = [];
+        rule.Write(form.Branches, new BranchesWritten(null, branches));
+        rule.Branches = RuleBranches.Of(branches);
         PositionedList.Number(rule.Actions);
     }
 
     /// <summary>The ids of the projects the conditions and actions of <paramref name="rule" /> name.</summary>
     public static IEnumerable<long> ProjectIds(this RuleForm rule) =>
-        (rule.Conditions?.NamedIds(FilterValueType.Project) ?? []).Concat(rule.Actions.Select(action => action.ProjectId).OfType<long>());
+        rule.AllConditions().SelectMany(conditions => conditions.NamedIds(FilterValueType.Project)).Concat(rule.AllActions.Select(action => action.ProjectId).OfType<long>());
 
     /// <summary>The refusal that says what <paramref name="fault" /> is about.</summary>
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
@@ -42,4 +45,19 @@ internal static class RuleExtensions
         RuleThing.Form => Refusal.UnknownForm,
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
+
+    /// <summary>Adds <paramref name="set" />, with all in it, to what <paramref name="rule" /> does and to the Branches written so far.</summary>
+    private static void Write(this Rule rule, List<RuleBranchForm> set, BranchesWritten written)
+    {
+        foreach (RuleBranchForm form in set)
+        {
+            RuleBranch branch = new(written.Branches.Count + 1, written.ParentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions));
+            written.Branches.Add(branch);
+            rule.Actions.AddRange(form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branch.Position)));
+            rule.Write(form.Branches, written with { ParentPosition = branch.Position });
+        }
+    }
+
+    /// <summary>The Branches written so far, read from the top, and the position of the one written in; null for the Rule itself.</summary>
+    private readonly record struct BranchesWritten(int? ParentPosition, List<RuleBranch> Branches);
 }

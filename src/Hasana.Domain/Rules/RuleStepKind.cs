@@ -9,6 +9,9 @@ public enum RuleStepKind
     /// <summary>Which tasks it runs on.</summary>
     Conditions,
 
+    /// <summary>Which tasks take one of its Branches.</summary>
+    Branch,
+
     /// <summary>One thing it does.</summary>
     Action,
 }

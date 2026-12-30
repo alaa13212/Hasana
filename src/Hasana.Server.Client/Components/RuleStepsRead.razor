@@ -1,5 +1,7 @@
+@using Hasana.Application.Extensions
 @using Hasana.Application.Rules
 @using Hasana.Application.Search
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,15 +10,20 @@
     <div class="rule-link">
         <RuleStep Id="@RuleSteps.CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="Conditions"/>
     </div>
-    <ol class="rule-chain">
-        @for (int index = 0; index < Rule.Actions.Count; index++)
-        {
-            <li class="rule-link">
-                <RuleStep Id="@RuleSteps.ActionId(index)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(index, Rule.Actions.Count)"
-                          Sentence="Localizer.Sentence(Rule.Actions[index], Choices)" Hint="Localizer.Hint(Rule.Actions[index], Choices)"/>
-            </li>
-        }
-    </ol>
+    <RuleStepList TAction="RuleEffect" TBranch="RuleBranchView" Part="RuleOutline<RuleEffect, RuleBranchView>.Of(Rule)" Folded="_folded" IsBrokenInside="HasFaultInside">
+        <ActionStep Context="step">
+            <RuleStep Id="@RuleSteps.ActionId(step.Place)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(step.Index, step.Part.Steps.Actions.Count)" Sentence="Localizer.Sentence(step.Action, Choices)" Hint="Localizer.Hint(step.Action, Choices)"/>
+        </ActionStep>
+        <BranchStep Context="step">
+            <RuleStep Id="@RuleSteps.BranchId(step.Branch.Position)" IsBranch="true" Icon="IconName.Split" Order="@Localizer.Name(step.Branch.Kind)" Sentence="ConditionsOf(step.Branch.Branch!)" Handle="step.Fold" IsBroken="HasFault(step.Branch)"/>
+        </BranchStep>
+        <Ending Context="part">
+            @if (part.Steps is { Actions.Count: 0, Branches.Count: 0 })
+            {
+                <p class="rule-branch-holds">@Localizer.ContentsOf(part.Steps)</p>
+            }
+        </Ending>
+    </RuleStepList>
 </div>
 <p id="rule-reach" class="text-muted text-sm">
     @Localizer[Rule.CanRunOnSubtasks ? "RuleRunsOnSubtasks" : Choices.IsOfIntake ? "RuleSkipsSubtasksInIntake" : "RuleSkipsSubtasks"]
@@ -24,6 +31,8 @@
 </p>
 
 @code {
+    private readonly HashSet<object> _folded = [];
+
     /// <summary>The Rule whose steps are only read.</summary>
     [Parameter, EditorRequired]
     public RuleView Rule { get; set; } = null!;
@@ -36,5 +45,15 @@
     [Parameter, EditorRequired]
     public SearchNames Names { get; set; } = null!;
 
-    private RenderFragment Conditions => Rule.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="Names" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+    private RenderFragment Conditions => Rule.Conditions is null ? @<text>@Localizer["RuleNoConditions"]</text> : ConditionsOf(Rule);
+
+    private RenderFragment ConditionsOf(IConditioned part) => part.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="Names" Choices="Choices"/> : @<text>@Localizer["RuleNoneMatches"]</text>;
+
+    private bool HasFault(RuleOutline<RuleEffect, RuleBranchView> branch) => Rule.Faults.Any(fault => fault.Part.BranchPosition == branch.Position);
+
+    private bool HasFaultInside(RuleOutline<RuleEffect, RuleBranchView> branch)
+    {
+        (int firstAction, int lastAction) = (branch.ActionsBefore + 1, branch.ActionsBefore + branch.Steps.ActionsInside().Count());
+        return branch.Branches.SelectMany(inner => inner.WithAllInside()).Any(HasFault) || Rule.Faults.Any(fault => fault.Part.ActionPosition is { } position && position >= firstAction && position <= lastAction);
+    }
 }

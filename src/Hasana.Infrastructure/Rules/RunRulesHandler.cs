@@ -23,7 +23,7 @@ namespace Hasana.Infrastructure.Rules;
 
 /// <summary>
 ///     Runs the Rules started for a task, each with the rights of a plain member of its project's team, of a Dispatcher of its Intake's team or of the person whose My Tasks it is of. A Rule runs when the task passes its conditions as the Rules before
-///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done, some with a note, and why the others were not, or that it was stopped. Each step reads the Rule again
+///     it left the task and takes a route with an action on it, and its <see cref="RuleRun" /> keeps which actions were done, some with a note, and why the others were not, or that it was stopped. Each step reads the Rule again
 ///     while its project, team or person is held, and one that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
 /// </summary>
 internal sealed class RunRulesHandler(
@@ -122,7 +122,7 @@ internal sealed class RunRulesHandler(
                     return;
                 }
 
-                if (await FindToRunAsync(turn, cancellationToken) is not { } rule)
+                if (await FindToRunAsync(turn, cancellationToken) is not var (rule, route))
                     return;
 
                 if (await IsWornOutAsync(turn, cancellationToken))
@@ -132,7 +132,8 @@ internal sealed class RunRulesHandler(
                 }
 
                 RuleRun run = RunOf(turn.Job, rule);
-                run.Actions = rule.Actions.Select(action => RuleRunAction.Of(action, nameof(Refusal.RuleActionNotReached))).ToList();
+                run.Route = route.Route;
+                run.Actions = route.Actions.Select(action => RuleRunAction.Of(action, nameof(Refusal.RuleActionNotReached))).ToList();
                 db.RuleRuns.Add(run);
                 await changes.SaveSoFarAsync(cancellationToken);
                 begun = new BegunRun(run.Id, rule.Version);
@@ -148,8 +149,8 @@ internal sealed class RunRulesHandler(
         return begun;
     }
 
-    /// <summary>The Rule as it is now, with its actions; null when it is not to run on the task, or not at all while its trigger or a condition names something that is gone.</summary>
-    private async Task<Rule?> FindToRunAsync(RuleTurn turn, CancellationToken cancellationToken)
+    /// <summary>The Rule as it is now, with its actions, and the route the task takes; null when it is not to run on the task, or not at all while its trigger or a condition names something that is gone, and when nothing is to be done on that route.</summary>
+    private async Task<(Rule Rule, ChosenRoute Route)?> FindToRunAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
         (long ruleId, long taskId) = (turn.Rule.Id, turn.Job.TaskId);
         Rule? rule = await db.Rules.Running().AsNoTracking().Include(item => item.Actions).Include(item => item.Seats).SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken);
@@ -166,10 +167,10 @@ internal sealed class RunRulesHandler(
             return null;
         }
 
-        if (!await IsStillStartedAsync(turn, cancellationToken) || !await conditions.AreMetAsync(rule, taskId, cancellationToken))
+        if (!await IsStillStartedAsync(turn, cancellationToken))
             return null;
 
-        return rule;
+        return await conditions.ChooseRouteAsync(rule, taskId, cancellationToken) is { Actions.Count: > 0 } route ? (rule, route) : null;
     }
 
     /// <summary>Whether the task with <paramref name="taskId" /> is there for <paramref name="rule" />: for a Rule of an Intake, waiting there still, for one of a person, on their My Tasks and not given to them by a Rule unless Rules set it off, and for both no subtask unless the Rule runs on them.</summary>

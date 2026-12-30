@@ -1,4 +1,6 @@
-<div class="@($"rule-step {(IsSelected ? "is-selected" : null)}".TrimEnd())">
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"rule-step {(IsBranch ? "is-branch" : null)} {(IsSelected ? "is-selected" : null)}".TrimEnd())">
     @Handle
     @if (OnOpened.HasDelegate)
     {
@@ -35,6 +37,14 @@
     [Parameter]
     public RenderFragment? Hint { get; set; }
 
+    /// <summary>Whether the step is a Branch, which holds others.</summary>
+    [Parameter]
+    public bool IsBranch { get; set; }
+
+    /// <summary>Whether the step is marked as one that needs fixing.</summary>
+    [Parameter]
+    public bool IsBroken { get; set; }
+
     /// <summary>Whether the step's choices are open.</summary>
     [Parameter]
     public bool IsSelected { get; set; }
@@ -59,7 +69,13 @@
         @<text>
             <Icon Name="Icon" Class="size-5"/>
             <span class="rule-step-text">
-                <span class="rule-step-order">@Order</span>
+                <span class="rule-step-order">
+                    @Order
+                    @if (IsBroken)
+                    {
+                        <span id="@($"{Id}-fixing")" class="badge badge-soft badge-error badge-sm">@Localizer["RuleNeedsFixing"]</span>
+                    }
+                </span>
                 <span>@Sentence</span>
                 @if (Hint is not null)
                 {

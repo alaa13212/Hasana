@@ -22,6 +22,9 @@ public static class RuleActionText
     /// <summary>The sentence for an action being chosen, which asks for what is still to choose.</summary>
     public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => localizer.Drafted(action, choices).Shown(localizer);
 
+    /// <summary>Whether <paramref name="action" /> names something the Rule misses.</summary>
+    public static bool HasFault(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => localizer.Drafted(action, choices).HasFault;
+
     /// <summary>The key of the words that offer an action of <paramref name="kind" /> to choose, those of an Intake naming what it can do there.</summary>
     public static string KeyOf(RuleActionKind kind, bool isOfIntake) => (isOfIntake, kind) switch
     {
