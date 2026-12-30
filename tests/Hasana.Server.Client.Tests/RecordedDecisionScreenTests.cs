@@ -258,6 +258,30 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Decided on 7 Dec", "Add another decider")]
+    [InlineData("ar", "7 ديسمبر", "إضافة صاحب قرار آخر")]
+    public void The_details_show_who_decided_and_when_as_text_and_only_the_edit_form_changes_them(string code, string date, string add)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#recorded-decision-open-5").Click();
+        page.WaitForElement("#recorded-decision-details-edit-open");
+
+        Assert.Contains("Sara Nasser", page.Find("#recorded-decision-details-deciders").TextContent);
+        Assert.Contains(date, page.Find("#recorded-decision-details-date").TextContent);
+        Assert.Empty(page.FindAll("#recorded-decision-details-body .asked-parties, #recorded-decision-details-body .date-picker"));
+
+        page.Find("#recorded-decision-details-edit-open").Click();
+        Assert.Equal(add, page.Find("#recorded-decision-details-edit-fields-deciders-add").GetAttribute("aria-label"));
+        page.Find($"#recorded-decision-details-edit-fields-deciders-remove-{SARA.Id}").Click();
+        Assert.Empty(Server.Sent<IRecordedDecisionService, RecordedDecisionEditForm>(service => service.EditAsync(default!, default)));
+        page.Find("#recorded-decision-details-edit").Submit();
+
+        page.WaitForAssertion(() => Assert.Empty(Assert.Single(Server.Sent<IRecordedDecisionService, RecordedDecisionEditForm>(service => service.EditAsync(default!, default))).DeciderIds));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Someone else changed this decision")]
     [InlineData("ar", "غيّر شخص آخر هذا القرار")]
     public void A_save_over_a_newer_change_is_refused_once_and_the_next_save_replaces_it(string code, string refused)

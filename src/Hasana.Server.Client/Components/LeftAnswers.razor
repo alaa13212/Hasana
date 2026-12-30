@@ -1,0 +1,44 @@
+@using Hasana.Application.Decisions
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach ((int index, (long decisionId, TypedAnswer answer)) in Answers.LeftBy(Requests ?? []).Index())
+{
+    <LeftAnswer @key="answer" Id="@($"decision-left-{decisionId}")" Name="@(Requests is null ? NameOf(index) : answer.Question)" Answer="answer" Ending="EndingOf(decisionId)" OnDiscard="() => DiscardAsync(decisionId)"/>
+}
+
+@code {
+    /// <summary>What the person writes in answer to the task's requests.</summary>
+    [Parameter, EditorRequired]
+    public TypedAnswers Answers { get; set; } = null!;
+
+    /// <summary>The task's requests as they were last read; null once the person may no longer read them, which leaves their questions out.</summary>
+    [Parameter]
+    public IReadOnlyList<DecisionRequestView>? Requests { get; set; }
+
+    /// <summary>Runs once an answer was discarded.</summary>
+    [Parameter]
+    public EventCallback OnDiscarded { get; set; }
+
+    /// <summary>What heads an answer whose question does not show, numbered from the second on.</summary>
+    private string NameOf(int index) => index == 0 ? Localizer["DecisionAnswerLabel"] : $"{Localizer["DecisionAnswerLabel"]} {index + 1}";
+
+    /// <summary>Why the request with <paramref name="decisionId" /> no longer takes the person's answer.</summary>
+    private AnswerEnding EndingOf(long decisionId)
+    {
+        if (Requests is null)
+            return AnswerEnding.NotAsked;
+
+        return Requests.FirstOrDefault(decision => decision.Id == decisionId) switch
+        {
+            null or { IsOpen: false, IsDecided: false } => AnswerEnding.Withdrawn,
+            { IsWaiting: false } => AnswerEnding.Answered,
+            _ => AnswerEnding.NotAsked,
+        };
+    }
+
+    private Task DiscardAsync(long decisionId)
+    {
+        Answers.Discard(decisionId);
+        return OnDiscarded.InvokeAsync();
+    }
+}

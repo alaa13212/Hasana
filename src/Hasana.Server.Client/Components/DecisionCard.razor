@@ -39,7 +39,7 @@
     @if (Read.CanAnswer)
     {
         <div hidden="@(!Decision.CanAnswer)">
-            <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Read" Changes="Changes" OnAccepted="OnChanged"/>
+            <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Read" Answer="Answer" Changes="Changes" OnAccepted="OnChanged"/>
         </div>
     }
     @if (Round.Outcome is not null)
@@ -82,7 +82,7 @@
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="@(Decision.IsStalled ? "btn-primary btn-sm" : "btn-ghost btn-sm")"
                         Model="_form" IsClosedOnSend="true" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill"/>
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill" StandingDue="Read.Rounds[^1].AnswerDue.Date"/>
             </FormDialog>
         }
         @if (Read.CanAttach)
@@ -120,6 +120,10 @@
     /// <summary>The request as it was last read.</summary>
     [Parameter, EditorRequired]
     public DecisionRequestView Read { get; set; } = null!;
+
+    /// <summary>What the person writes in answer.</summary>
+    [Parameter, EditorRequired]
+    public TypedAnswer Answer { get; set; } = null!;
 
     /// <summary>What shows the changes made here at once.</summary>
     [Parameter, EditorRequired]

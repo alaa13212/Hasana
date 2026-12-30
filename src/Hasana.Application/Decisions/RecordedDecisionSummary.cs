@@ -35,12 +35,6 @@ public sealed record RecordedDecisionSummary(
     /// <summary>The summary of what <paramref name="form" /> records, as it shows until the server answers, with what <paramref name="unsent" /> holds.</summary>
     public static RecordedDecisionSummary Unsent(RecordDecisionForm form, UnsentDecision unsent) => new(unsent.Id, form.ProjectId, form.What.Trim(), form.DecidedOn!.Value, unsent.Deciders);
 
-    /// <summary>The summary with <paramref name="deciders" /> as who decided.</summary>
-    public RecordedDecisionSummary DecidedBy(IReadOnlyList<PersonSummary> deciders) => this with { Deciders = deciders };
-
-    /// <summary>The summary with <paramref name="date" /> as when it was decided.</summary>
-    public RecordedDecisionSummary DecidedAt(DateOnly date) => this with { DecidedOn = date };
-
     /// <summary>The summary once <paramref name="person" /> withdrew it at <paramref name="moment" />.</summary>
     public RecordedDecisionSummary Withdrawn(PersonSummary? person, DateTimeOffset moment) => this with { WithdrawnBy = person, WithdrawnAt = moment };
 

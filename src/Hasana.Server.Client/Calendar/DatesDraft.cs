@@ -31,8 +31,11 @@ internal sealed class DatesDraft
     /// <summary>Whether the dates differ from those held.</summary>
     public bool IsChanged => Dates != _held;
 
+    /// <summary>The last day either date can be; null for any.</summary>
+    public DateOnly? LastDay { get; init; }
+
     /// <summary>The last day that can be picked for the date being picked; null for any.</summary>
-    public DateOnly? LatestDay => IsPickingStart ? Dates.End : null;
+    public DateOnly? LatestDay => IsPickingStart ? Dates.End ?? LastDay : LastDay;
 
     /// <summary>A draft of <paramref name="held" />, which can be given a Start date as <paramref name="startRoom" /> says.</summary>
     public DatesDraft(DateRange held, StartDateRoom startRoom)
@@ -162,6 +165,9 @@ internal sealed class DatesDraft
 
         if (reader.Read(text) is not { End: { } end } typed || (typed.Start is not null && _startRoom == StartDateRoom.None))
             return new TypedBox(text, DateFault.NotUnderstood);
+
+        if (end > LastDay)
+            return new TypedBox(text, DateFault.AfterToday);
 
         if (typed.Start is null || _startRoom == StartDateRoom.NeedsAssignee)
         {

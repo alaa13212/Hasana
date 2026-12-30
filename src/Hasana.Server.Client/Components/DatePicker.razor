@@ -144,6 +144,10 @@
     [Parameter]
     public bool HasShortcuts { get; set; }
 
+    /// <summary>Whether no day after today can be picked.</summary>
+    [Parameter]
+    public bool IsUpToToday { get; set; }
+
     /// <summary>What the trigger shows in place of the date picked, as a cell of a table does; null for the date.</summary>
     [Parameter]
     public RenderFragment? Face { get; set; }
@@ -190,6 +194,7 @@
     private string? FaultText => _draft?.Fault switch
     {
         DateFault.NotUnderstood => Localizer["DateNotUnderstood"],
+        DateFault.AfterToday => Localizer["DateAfterToday"],
         DateFault.AfterDueDate => Localizer.Name(Refusal.StartDateAfterDueDate),
         _ => null,
     };
@@ -261,7 +266,7 @@
             return;
         }
 
-        _draft = new DatesDraft(Held, StartRoom);
+        _draft = new DatesDraft(Held, StartRoom) { LastDay = IsUpToToday ? Today : null };
         _focused = Value ?? Today;
         _boxToFocus = EndId;
         _shouldShowMenu = true;

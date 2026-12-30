@@ -8,8 +8,10 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Layout
 @inject IProjectDecisionsService Decisions
 @inject IBrowserElements Elements
+@inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -153,13 +155,18 @@
     private const string WITHDRAWN_ID = "withdrawn";
     private const string RECORD_ID = "record-decision";
     private const string FILTER_ID = "decisions-filter";
-    private const string DECIDER_FIELD = "decider";
-    private const string ORIGIN_FIELD = "origin";
     private const string DETAILS_ID = "recorded-decision-details";
 
     private static readonly IReadOnlyList<DecisionOrigin> ORIGINS = Enum.GetValues<DecisionOrigin>();
 
     private readonly ProjectDecisionsQuery _query = new();
+
+    /// <summary>What the address narrowed the list to when it was last read or written; null before that.</summary>
+    private ProjectDecisionsQuery? _address;
+
+    /// <summary>How often the list was narrowed by an address the tab did not write.</summary>
+    private int _takenUpCount;
+
     private readonly PendingFocus _focus = new();
     private readonly TypingPause _typing = new();
     private ShownWithChanges<ProjectDecisions> _changes = null!;
@@ -183,7 +190,7 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    protected override ReadSource LoadsFor => new(Detail, ProjectId);
+    protected override ReadSource LoadsFor => new(Detail, ProjectId, _takenUpCount);
 
     private ProjectDecisions? Shown => _changes.Shown;
 
@@ -191,15 +198,36 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    /// <summary>What the whole page holds unsaved; null outside the shell.</summary>
+    [CascadingParameter(Name = OfflineGate.GUARDS)]
+    private LeaveGuards? PageGuards { get; set; }
+
     private bool IsNarrowed => !string.IsNullOrWhiteSpace(_query.Text) || _query.DeciderIds.Count > 0 || _query.Origin is not null;
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
     private bool CanFilter => IsNarrowed || (Shown is { } shown && !IsEmpty(shown));
 
-    private IReadOnlyList<ListFilterField> Fields => [Deciders, new(ORIGIN_FIELD, Localizer["DecisionOriginLabel"], IconName.Decision, ORIGINS.Select(origin => new ChecklistItem(origin.ToString(), Localizer.Name(origin))).ToList(), _query.Origin is { } picked ? [picked.ToString()] : [])];
+    private IReadOnlyList<ListFilterField> Fields => [Deciders, new(DecisionsAddress.ORIGIN_QUERY, Localizer["DecisionOriginLabel"], IconName.Decision, ORIGINS.Select(origin => new ChecklistItem(origin.ToString(), Localizer.Name(origin))).ToList(), _query.Origin is { } picked ? [picked.ToString()] : [])];
 
-    private ListFilterField Deciders => new(DECIDER_FIELD, Localizer["Decider"], IconName.Person, (Shown?.Deciders ?? []).Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name)).ToList(),
+    private ListFilterField Deciders => new(DecisionsAddress.DECIDER_QUERY, Localizer["Decider"], IconName.Person, DeciderItems,
         _query.DeciderIds.Select(personId => personId.ToInvariantString()).ToList());
+
+    /// <summary>Everyone who decided, and whoever else the list is narrowed to.</summary>
+    private IReadOnlyList<ChecklistItem> DeciderItems
+    {
+        get
+        {
+            IReadOnlyList<PersonSummary> deciders = Shown?.Deciders ?? [];
+            return
+            [
+                .. deciders.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name)),
+                .. _query.DeciderIds.Except(deciders.Select(person => person.Id)).Select((personId, index) => new ChecklistItem(personId.ToInvariantString(), personId == Me?.Id ? Me.Name : NamelessDecider(index))),
+            ];
+        }
+    }
+
+    /// <summary>What a person the list is narrowed to is called who is not among those read: by their number while nobody was read.</summary>
+    private string NamelessDecider(int index) => Shown is null ? Localizer["DecisionsPickedDecider", index + 1] : Localizer["DecisionsUnknownDecider"];
 
     private RenderFragment ClearLink => @<ActionButton Id="decisions-show-all" Class="btn-link btn-sm px-0" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>;
 
@@ -210,11 +238,22 @@
 
     public override ValueTask DisposeAsync()
     {
+        PageGuards?.StopKeeping(IsSamePage);
         _typing.Dispose();
         return base.DisposeAsync();
     }
 
-    protected override void OnInitialized() => _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+    protected override void OnInitialized()
+    {
+        _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+        PageGuards?.KeepAt(IsSamePage);
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        TakeUpAddress();
+        return base.OnParametersSetAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -232,9 +271,26 @@
         await _changes.ReadAsync(() => Decisions.GetAsync(_query, cancellationToken));
     }
 
+    /// <summary>Whether <paramref name="target" /> only narrows the list otherwise.</summary>
+    private bool IsSamePage(string target) => DecisionsAddress.IsSamePage(new Uri(Navigation.Uri), Navigation.ToAbsoluteUri(target));
+
     private static bool IsEmpty(ProjectDecisions shown) => shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0;
 
     private static string RowIdOf(ProjectDecisionEntry entry) => entry.Asked is { } asked ? $"project-decision-{asked.RequestId}" : $"recorded-decision-{entry.Recorded!.Id}";
+
+    /// <summary>Narrows the list as the address says, unless that is what the tab last read or wrote there.</summary>
+    private void TakeUpAddress()
+    {
+        ProjectDecisionsQuery named = DecisionsAddress.Read(new Uri(Navigation.Uri));
+        if (_address is { } known && DecisionsAddress.IsAlike(named, known))
+            return;
+
+        _typing.Cancel();
+        _address = named;
+        (_query.Text, _query.DeciderIds, _query.Origin) = (named.Text, named.DeciderIds, named.Origin);
+        ShowFirstPages();
+        _takenUpCount++;
+    }
 
     private Task TextAsync(object? typed)
     {
@@ -245,7 +301,7 @@
     /// <summary>Narrows the list to what is picked of a field; where Decisions come from keeps the value picked last.</summary>
     private Task PickAsync(ListFilterField field)
     {
-        if (field.Key == ORIGIN_FIELD)
+        if (field.Key == DecisionsAddress.ORIGIN_QUERY)
             _query.Origin = field.Picked.Count == 0 ? null : Enum.Parse<DecisionOrigin>(field.Picked[^1]);
         else
             _query.DeciderIds = field.Picked.Select(key => key.ParseInvariant<long>()).ToList();
@@ -265,13 +321,16 @@
             await FilterAsync();
     }
 
+    /// <summary>Reads the list as it is narrowed now and names that in the address.</summary>
     private Task FilterAsync()
     {
-        _query.Pages = 1;
-        _query.WithdrawnPages = 1;
-        _query.SupersededPages = 1;
+        ShowFirstPages();
+        _address = new ProjectDecisionsQuery { Text = _query.Text, DeciderIds = _query.DeciderIds, Origin = _query.Origin };
+        Navigation.Replace(Navigation.GetUriWithQueryParameters(DecisionsAddress.Write(_query)));
         return LoadAsync();
     }
+
+    private void ShowFirstPages() => (_query.Pages, _query.WithdrawnPages, _query.SupersededPages) = (1, 1, 1);
 
     private void Open(long decisionId) => _openDecisionId = decisionId;
 
