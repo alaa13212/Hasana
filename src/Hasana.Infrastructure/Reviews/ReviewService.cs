@@ -115,6 +115,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 {
                     if (existing is not null)
                     {
+                        RequireDueAhead(deliverableForm, new EarliestDue(calendar.Today, existing.CurrentRound.DueDate));
                         review.Change(existing, terms);
                         if (change.Taken.Contains(existing))
                             review.Submit(existing, new RoundStart(personId, now, task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, existing.CurrentRound.DueWorkingDays)));
@@ -664,8 +665,18 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     private static bool IsNamingReviewers(DeliverableForm form) => form.ReviewerIds.Count > 0 || form.TeamId is not null;
 
-    private static ReviewDue DueOf(DeliverableForm form, WorkingCalendar calendar) =>
-        form.DueDate is { } date ? ReviewDue.On(calendar, (calendar.Now, date)) : ReviewDue.In(calendar, ReviewDue.DEFAULT_WORKING_DAYS);
+    /// <summary>The due date of a round <paramref name="form" /> asks for; refuses with <see cref="Refusal.AnswerDueInPast" /> when it is past.</summary>
+    private static ReviewDue DueOf(DeliverableForm form, WorkingCalendar calendar)
+    {
+        RequireDueAhead(form, new EarliestDue(calendar.Today));
+        return form.DueDate is { } date ? ReviewDue.On(calendar, (calendar.Now, date)) : ReviewDue.In(calendar, ReviewDue.DEFAULT_WORKING_DAYS);
+    }
+
+    private static void RequireDueAhead(DeliverableForm form, EarliestDue earliest)
+    {
+        if (earliest.IsBrokenBy(form.DueDate))
+            throw new RefusedException(Refusal.AnswerDueInPast);
+    }
 
     /// <summary>The due date a typed round gets unless one is named: as many working days as the round before, or as its type says.</summary>
     private static ReviewDue DefaultDueOf(TypedRound round, WorkingCalendar calendar) =>

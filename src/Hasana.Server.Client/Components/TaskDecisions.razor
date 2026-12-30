@@ -6,18 +6,26 @@
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Listed is [_, ..] listed)
+@if (Listed is var listed && (listed.Count > 0 || Left.Count > 0))
 {
-    <PageSection Id="@(IsAwaited ? "task-decisions" : "task-other-decisions")" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class" IsHidden="listed.All(decision => !decision.IsOpen)">
+    <PageSection Id="@(IsAwaited ? "task-decisions" : "task-other-decisions")" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class" IsHidden="Left.Count == 0 && listed.All(decision => !decision.IsOpen)">
         @foreach (DecisionRequestView decision in listed)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" ProjectId="ProjectId" Decision="decision" Read="ReadOf(decision)" Changes="Changes" Options="_options" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" ProjectId="ProjectId" Decision="decision" Read="ReadOf(decision)" Changes="Changes" Answer="AnswerTo(decision)" Options="_options" OnChanged="OnChanged"/>
+        }
+        @foreach ((long decisionId, TypedAnswer answer) in Left)
+        {
+            <LeftAnswer @key="answer" Id="@($"decision-left-{decisionId}")" Answer="answer" Ending="EndingOf(decisionId)" OnDiscard="() => _answers.Remove(decisionId)"/>
         }
     </PageSection>
 }
 
 @code {
+    /// <summary>What the person writes in answer to each request that asked them, by its id.</summary>
+    private readonly Dictionary<long, TypedAnswer> _answers = new();
+
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
+    private long _answersFor;
 
     /// <summary>Whether the requests that wait for the person are listed, rather than those that wait for somebody else.</summary>
     [Parameter]
@@ -35,8 +43,40 @@
     /// <summary>The requests open now or when the task was last read, among those that then waited for the person or for somebody else.</summary>
     private IReadOnlyList<DecisionRequestView> Listed => (Detail.DecisionRequests ?? []).Where(decision => (decision.IsOpen || ReadOf(decision).IsOpen) && ReadOf(decision).IsAwaited() == IsAwaited).ToList();
 
+    /// <summary>The answers with words to requests that no longer take them from the person.</summary>
+    private IReadOnlyList<KeyValuePair<long, TypedAnswer>> Left => _answers.Where(answer => answer.Value.HasWords && LastRead.DecisionRequests?.Any(decision => decision.Id == answer.Key && decision.CanAnswer) != true).ToList();
+
     /// <summary>The request as it was last read; as it shows when it was not read yet.</summary>
     private DecisionRequestView ReadOf(DecisionRequestView decision) => LastRead.DecisionRequests?.FirstOrDefault(read => read.Id == decision.Id) ?? decision;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_answersFor != Detail.Id)
+            _answers.Clear();
+
+        _answersFor = Detail.Id;
+        return base.OnParametersSetAsync();
+    }
+
+    /// <summary>What the person writes in answer to <paramref name="decision" />.</summary>
+    private TypedAnswer AnswerTo(DecisionRequestView decision)
+    {
+        if (!_answers.TryGetValue(decision.Id, out TypedAnswer? answer))
+            _answers[decision.Id] = answer = new TypedAnswer();
+
+        if (ReadOf(decision).CanAnswer)
+            answer.Question = ReadOf(decision).Rounds[^1].Question;
+
+        return answer;
+    }
+
+    /// <summary>Why the request with <paramref name="decisionId" /> no longer takes the person's answer.</summary>
+    private AnswerEnding EndingOf(long decisionId) => LastRead.DecisionRequests?.FirstOrDefault(decision => decision.Id == decisionId) switch
+    {
+        null or { IsOpen: false, IsDecided: false } => AnswerEnding.Withdrawn,
+        { IsWaiting: false } => AnswerEnding.Answered,
+        _ => AnswerEnding.NotAsked,
+    };
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

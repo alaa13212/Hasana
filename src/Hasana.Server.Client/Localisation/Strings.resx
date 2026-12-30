@@ -2088,6 +2088,9 @@
   <data name="AskAnother" xml:space="preserve">
     <value>Ask someone else too</value>
   </data>
+  <data name="AddDecider" xml:space="preserve">
+    <value>Add another decider</value>
+  </data>
   <data name="AskToApprove" xml:space="preserve">
     <value>Ask {0} to approve this by {1}</value>
   </data>
@@ -2792,6 +2795,18 @@
   </data>
   <data name="RefusalDecisionNotWaiting" xml:space="preserve">
     <value>This request no longer waits for a decision.</value>
+  </data>
+  <data name="RefusalAnswerDueInPast" xml:space="preserve">
+    <value>Pick today or a later day.</value>
+  </data>
+  <data name="AnswerEndingWithdrawn" xml:space="preserve">
+    <value>The question was withdrawn. Your answer was not sent.</value>
+  </data>
+  <data name="AnswerEndingAnswered" xml:space="preserve">
+    <value>The question was already answered. Your answer was not sent.</value>
+  </data>
+  <data name="AnswerEndingNotAsked" xml:space="preserve">
+    <value>The question no longer waits for your answer, which was not sent.</value>
   </data>
   <data name="RefusalDecisionChanged" xml:space="preserve">
     <value>The request changed while you were reading it. Read it again, then answer.</value>
@@ -6587,6 +6602,9 @@
   </data>
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>A decision cannot be dated after today.</value>
+  </data>
+  <data name="DecisionsUnknownDecider" xml:space="preserve">
+    <value>Unknown person</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
     <value>A recorded decision names at most 50 people, links at most 100 tasks and supersedes at most 50 decisions.</value>
@@ -13970,6 +13988,9 @@
   </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>Hasana doesn’t understand this date. Try 28 dec, friday or +3.</value>
+  </data>
+  <data name="DateAfterToday" xml:space="preserve">
+    <value>Pick today or an earlier day.</value>
   </data>
   <data name="DatesTaking" xml:space="preserve">
     <value>{0} – {1}, {2}</value>

@@ -1777,6 +1777,9 @@ public enum Refusal
     /// <summary>Someone asked to review or decide is deactivated.</summary>
     AskedPersonDeactivated,
 
+    /// <summary>A date newly chosen for a verdict or decision to be wanted by is before today.</summary>
+    AnswerDueInPast,
+
     /// <summary>Someone else changed an organisation setting after the admin who changes it too had read it.</summary>
     OrganisationSettingChangedMeanwhile,
 

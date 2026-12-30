@@ -62,7 +62,16 @@ public sealed class DeliverableForm
     public int? ApprovalsAsked { get; set; }
 
     /// <summary>The Review due date; null keeps the one it has, or gives a new deliverable the default.</summary>
+    [LeftOut(Refusal.AnswerDueInPast, When = nameof(IsDueInPast))]
     public DateOnly? DueDate { get; set; }
+
+    /// <summary>The first day that can be picked, as known where the date is picked; null where it is not known.</summary>
+    [JsonIgnore]
+    public EarliestDue? EarliestDue { get; set; }
+
+    /// <summary>Whether the date picked is before the first day that can be.</summary>
+    [JsonIgnore]
+    public bool IsDueInPast => EarliestDue?.IsBrokenBy(DueDate) == true;
 
     /// <summary>Whether the rule takes a number of Approves.</summary>
     public bool IsCounted => Rule == ApprovalRule.AtLeast;

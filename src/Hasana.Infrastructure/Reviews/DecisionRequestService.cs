@@ -225,8 +225,11 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
         if (options.Select(option => option.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count)
             throw new RefusedException(Refusal.DuplicateOption);
 
-        DateOnly answerBy = form.AnswerBy ?? asking.AnswerBy;
-        ReviewDue due = ReviewDue.On(await calendars.ReadCalendarAsync(clock, cancellationToken), (asking.StartedAt, answerBy));
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        if (new EarliestDue(calendar.Today, asking.AnswerBy).IsBrokenBy(form.AnswerBy))
+            throw new RefusedException(Refusal.AnswerDueInPast);
+
+        ReviewDue due = ReviewDue.On(calendar, (asking.StartedAt, form.AnswerBy ?? asking.AnswerBy));
         return new DecisionTerms(form.Question.Trim(), asking.Context.Value, options, form.DeciderId, due, form.TeamId);
     }
 

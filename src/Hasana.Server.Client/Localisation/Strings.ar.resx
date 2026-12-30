@@ -2088,6 +2088,9 @@
   <data name="AskAnother" xml:space="preserve">
     <value>اطلب من شخص آخر أيضًا</value>
   </data>
+  <data name="AddDecider" xml:space="preserve">
+    <value>إضافة صاحب قرار آخر</value>
+  </data>
   <data name="AskToApprove" xml:space="preserve">
     <value>اطلب من {0} الموافقة على هذا في موعد أقصاه {1}</value>
   </data>
@@ -2792,6 +2795,18 @@
   </data>
   <data name="RefusalDecisionNotWaiting" xml:space="preserve">
     <value>لم يعد هذا الطلب ينتظر قرارًا.</value>
+  </data>
+  <data name="RefusalAnswerDueInPast" xml:space="preserve">
+    <value>اختر اليوم أو يومًا بعده.</value>
+  </data>
+  <data name="AnswerEndingWithdrawn" xml:space="preserve">
+    <value>سُحب السؤال. لم تُرسل إجابتك.</value>
+  </data>
+  <data name="AnswerEndingAnswered" xml:space="preserve">
+    <value>أُجيب عن السؤال من قبل. لم تُرسل إجابتك.</value>
+  </data>
+  <data name="AnswerEndingNotAsked" xml:space="preserve">
+    <value>لم يعد السؤال ينتظر إجابتك، ولم تُرسل.</value>
   </data>
   <data name="RefusalDecisionChanged" xml:space="preserve">
     <value>تغيّر الطلب أثناء قراءتك له. اقرأه من جديد ثم أجب.</value>
@@ -6587,6 +6602,9 @@
   </data>
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
+  </data>
+  <data name="DecisionsUnknownDecider" xml:space="preserve">
+    <value>شخص غير معروف</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
     <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر، ويرتبط بـ100 مهمة على الأكثر، ويحلّ محلّ 50 قرارًا على الأكثر.</value>
@@ -13970,6 +13988,9 @@
   </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>لم يُفهم هذا التاريخ. جرّب 28 ديسمبر أو الجمعة أو +3.</value>
+  </data>
+  <data name="DateAfterToday" xml:space="preserve">
+    <value>اختر اليوم أو يومًا قبله.</value>
   </data>
   <data name="DatesTaking" xml:space="preserve">
     <value>{0} – {1}، {2}</value>

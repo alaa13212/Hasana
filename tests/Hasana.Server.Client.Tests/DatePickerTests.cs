@@ -317,6 +317,32 @@ public sealed class DatePickerTests : LocalisedContextBase
         picker.WaitForAssertion(() => Assert.Equal(["due-date-end"], elements.Written));
     }
 
+    [Theory]
+    [InlineData("en", "9 dec", "Pick today or an earlier day.")]
+    [InlineData("ar", "9 ديسمبر", "اختر اليوم أو يومًا قبله.")]
+    public void A_picker_up_to_today_takes_no_later_day(string code, string tomorrow, string refused)
+    {
+        UseLanguage(code);
+        DateOnly? picked = null;
+        IRenderedComponent<DatePicker> picker = Render<DatePicker>(parameters => parameters
+            .Add(shown => shown.Id, "due-date")
+            .Add(shown => shown.Label, "Date")
+            .Add(shown => shown.Calendar, _calendar)
+            .Add(shown => shown.IsUpToToday, true)
+            .Add(shown => shown.ValueChanged, date => picked = date));
+        picker.Find("#due-date").Click();
+
+        Assert.False(picker.Find("[data-date='2026-12-08']").HasAttribute("disabled"));
+        Assert.True(picker.Find("[data-date='2026-12-09']").HasAttribute("disabled"));
+        picker.Find("#due-date-end").Input(tomorrow);
+        Assert.Contains(refused, picker.Find("#due-date-saying").TextContent);
+        picker.Find("#due-date-end").KeyDown("Enter");
+        Assert.Null(picked);
+
+        picker.Find("[data-date='2026-12-07']").Click();
+        Assert.Equal(new DateOnly(2026, 12, 7), picked);
+    }
+
     private static IElement FocusedDay(IRenderedComponent<DatePicker> picker) => picker.Find("[data-date][tabindex='0']");
 
     private IRenderedComponent<DatePicker> RenderPicker(DateOnly? value, Action<DateOnly?>? picked = null) =>

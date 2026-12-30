@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
@@ -10,6 +11,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -24,11 +26,13 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     private static readonly DateTimeOffset ASKED = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
     private readonly StubBrowserElements _elements = new();
+    private readonly StubChangeFeed _changes = new();
 
     public TaskDecisionTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IChangeFeed>(_changes);
     }
 
     [Theory]
@@ -344,6 +348,60 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         withdrawing.SetException(new RefusedException(Refusal.UnknownDecision));
         pane.WaitForAssertion(() => Assert.False(pane.Find($"#decision-{DECISION}").HasAttribute("hidden")));
         Assert.NotEmpty(pane.FindAll($"#decision-{DECISION} [role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", "withdrawn", "The question was withdrawn. Your answer was not sent.")]
+    [InlineData("ar", "withdrawn", "سُحب السؤال. لم تُرسل إجابتك.")]
+    [InlineData("en", "answered", "The question was already answered. Your answer was not sent.")]
+    [InlineData("ar", "answered", "أُجيب عن السؤال من قبل. لم تُرسل إجابتك.")]
+    [InlineData("en", "sent back", "The question was already answered. Your answer was not sent.")]
+    [InlineData("en", "handed on", "The question no longer waits for your answer, which was not sent.")]
+    [InlineData("ar", "handed on", "لم يعد السؤال ينتظر إجابتك، ولم تُرسل.")]
+    public async Task A_typed_answer_stays_to_copy_or_discard_once_the_question_no_longer_takes_it(string code, string ending, string words)
+    {
+        UseLanguage(code);
+        Asked(Open());
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find($"#decide-answer-{DECISION}").Input("Vendor B, for the paper.");
+
+        Asked(ending switch
+        {
+            "withdrawn" => Open().Withdrawn(),
+            "answered" => Answered(DecisionOutcome.OptionPicked, string.Empty),
+            "sent back" => Answered(DecisionOutcome.RevisionAsked, "Ask for a third.") with { IsOpen = true, IsDecided = false },
+            _ => Open() with { CanAnswer = false },
+        });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+
+        pane.WaitForAssertion(() => Assert.Equal(words, pane.Find($"#decision-left-{DECISION}-ending").TextContent));
+        Assert.Contains("Vendor B, for the paper.", pane.Find($"#task-decisions #decision-left-{DECISION}").TextContent, StringComparison.Ordinal);
+        Assert.False(pane.Find("#task-decisions").HasAttribute("hidden"));
+        Assert.Empty(pane.FindAll($"#decide-form-{DECISION}"));
+        AssertFitsAPhone(pane);
+
+        pane.Find($"#decision-left-{DECISION}-discard").Click();
+        Assert.Empty(pane.FindAll("#task-decisions"));
+    }
+
+    [Fact]
+    public async Task An_answer_sent_leaves_nothing_behind()
+    {
+        UseLanguage("en");
+        Asked(Open());
+        TaskCompletionSource<object?> deciding = Server.Hold<IDecisionRequestService>(service => service.DecideAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find($"#decide-outcome-{DECISION}-Answered").Change(true);
+        pane.Find($"#decide-answer-{DECISION}").Input("Vendor B.");
+        pane.Find($"#decide-form-{DECISION}").Submit();
+
+        Asked(Answered(DecisionOutcome.Answered, "Vendor B."));
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        Assert.Empty(pane.FindAll($"#decision-left-{DECISION}"));
+        deciding.SetResult(null);
+
+        pane.WaitForElement($"#decision-pinned-{DECISION}");
+        Assert.Empty(pane.FindAll($"#decision-left-{DECISION}"));
     }
 
     private static ActivityView Entry(ActivityKind kind) => new(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example").AsActor(), ASKED, kind, null, QUESTION, null);

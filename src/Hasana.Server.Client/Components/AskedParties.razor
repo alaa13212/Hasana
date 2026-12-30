@@ -31,7 +31,7 @@
     }
     @if (Value.Count > 0 && Parties.Any(party => IsFree(party, null)))
     {
-        <AskedPicker Id="@($"{Id}-add")" Label="@Localizer["AskAnother"]" ButtonClass="btn btn-ghost btn-sm btn-circle" Parties="Parties.Where(party => IsFree(party, null)).ToList()" OnPick="AddAsync">
+        <AskedPicker Id="@($"{Id}-add")" Label="@(AddLabel ?? Localizer["AskAnother"])" ButtonClass="btn btn-ghost btn-sm btn-circle" Parties="Parties.Where(party => IsFree(party, null)).ToList()" OnPick="AddAsync">
             <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
         </AskedPicker>
     }
@@ -45,6 +45,10 @@
     /// <summary>The words that name what they are asked for.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>What the button that adds another is called; null for asking someone else too.</summary>
+    [Parameter]
+    public string? AddLabel { get; set; }
 
     /// <summary>Everyone who can be asked, people first, then teams.</summary>
     [Parameter, EditorRequired]

@@ -253,10 +253,7 @@
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
-                @if (task.IsDecisionAwaited() || LastRead.IsDecisionAwaited())
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
-                }
+                <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
 
                 @if (!IsReviewAwaited(task) && IsReviewLeading(task))
                 {

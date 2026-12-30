@@ -30,11 +30,11 @@
     public EventCallback<DateOnly?> DateChanged { get; set; }
 
     private RenderFragment Deciders =>
-        @<AskedParties Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" IsNobodyAllowed="true" Parties="People.Select(AskedParty.From).ToList()"
+        @<AskedParties Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" AddLabel="@Localizer["AddDecider"]" IsNobodyAllowed="true" Parties="People.Select(AskedParty.From).ToList()"
                        Value="Named" ValueChanged="asked => DeciderIdsChanged.InvokeAsync(asked.Select(party => party.Id).ToList())"/>;
 
     private RenderFragment DecidedOn =>
-        @<div><DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" Value="Date" ValueChanged="DateChanged"/></div>;
+        @<div><DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" IsUpToToday="true" Value="Date" ValueChanged="DateChanged"/></div>;
 
     private IReadOnlyList<AskedParty> Named => DeciderIds.Select(id => People.FirstOrDefault(person => person.Id == id)).OfType<PersonSummary>().Select(AskedParty.From).ToList();
 }

@@ -1,0 +1,32 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="deliverable">
+    <p class="font-semibold"><UserText Text="@Answer.Question"/></p>
+    <p id="@($"{Id}-ending")" class="text-warning text-sm" role="status">@Localizer.Name(Ending)</p>
+    <UserText Text="@Answer.Form.Answer" IsBlock="true" Class="unsent-text"/>
+    <div class="unsent-actions">
+        <CopyButton Id="@($"{Id}-copy")" Class="btn-sm" Text="@Localizer["Copy"]" AriaLabel="@Localizer["CopyTextOf", Answer.Question.Isolated()]" Content="@Answer.Form.Answer"/>
+        <ActionButton Id="@($"{Id}-discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" AriaLabel="@Localizer["DiscardTextOf", Answer.Question.Isolated()]" OnClick="OnDiscard"/>
+    </div>
+</div>
+<LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => Answer.HasWords"/>
+
+@code {
+    /// <summary>The element id, which the ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answer that was not sent.</summary>
+    [Parameter, EditorRequired]
+    public TypedAnswer Answer { get; set; } = null!;
+
+    /// <summary>Why it can no longer be sent.</summary>
+    [Parameter, EditorRequired]
+    public AnswerEnding Ending { get; set; }
+
+    /// <summary>Runs when the person has no more use for it.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+}

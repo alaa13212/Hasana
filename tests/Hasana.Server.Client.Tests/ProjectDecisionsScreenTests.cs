@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
@@ -31,6 +32,8 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     private readonly StubChangeFeed _feed = new();
 
     private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
+
+    private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
     public ProjectDecisionsScreenTests()
     {
@@ -113,6 +116,42 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         page.WaitForAssertion(() => Assert.StartsWith(unmatched, page.Find("#decisions-empty").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_filters_are_kept_in_the_address_beside_the_open_task()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#project-decision-1 .decision-source").Click();
+
+        page.PickFilter($"{FILTER}-decider", "Sara Nasser");
+        page.PickFilter($"{FILTER}-origin", "Recorded");
+        page.Find("#decisions-text").Input("bulk 3");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        page.WaitForAssertion(() => Assert.EndsWith("?view=decisions&task=31&decider=9&origin=Recorded&text=bulk%203", Navigation.Uri, StringComparison.Ordinal));
+        Assert.True(Navigation.History.First().Options.ReplaceHistoryEntry);
+        page.Find($"#{FILTER}-clear").Click();
+        Assert.EndsWith("?view=decisions&task=31", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_address_with_filters_opens_the_tab_narrowed_and_a_step_back_restores_them()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show($"{ProjectLink.DECISIONS_VIEW}&text=flat&decider=9&decider=404&decider=x&origin=Request");
+
+        ProjectDecisionsQuery sent = Assert.Single(Sent());
+        Assert.Equal(("flat", (DecisionOrigin?)DecisionOrigin.Request), (sent.Text, sent.Origin));
+        Assert.Equal([9L, 404L], sent.DeciderIds);
+        Assert.Equal("flat", page.Find("#decisions-text").GetAttribute("value"));
+        Assert.Contains("Unknown person", page.FilterChips(FILTER)[0]);
+
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}&text=dawn&origin=nowhere");
+
+        page.WaitForAssertion(() => Assert.Equal(("dawn", null, 0), (Sent()[^1].Text, Sent()[^1].Origin, Sent()[^1].DeciderIds.Count)));
+        Assert.Equal("dawn", page.Find("#decisions-text").GetAttribute("value"));
     }
 
     [Fact]

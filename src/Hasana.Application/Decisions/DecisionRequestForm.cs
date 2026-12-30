@@ -35,7 +35,16 @@ public sealed class DecisionRequestForm : ICompositeForm
     public long? TeamId { get; set; }
 
     /// <summary>The date a decision is wanted by; null for two working days from today, or for the date a changed request has.</summary>
+    [LeftOut(Refusal.AnswerDueInPast, When = nameof(IsDueInPast))]
     public DateOnly? AnswerBy { get; set; }
+
+    /// <summary>The first day that can be picked, as known where the date is picked; null where it is not known.</summary>
+    [JsonIgnore]
+    public EarliestDue? EarliestDue { get; set; }
+
+    /// <summary>Whether the date picked is before the first day that can be.</summary>
+    [JsonIgnore]
+    public bool IsDueInPast => EarliestDue?.IsBrokenBy(AnswerBy) == true;
 
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }

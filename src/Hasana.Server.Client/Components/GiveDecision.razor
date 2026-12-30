@@ -6,24 +6,22 @@
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@FormIdOf(Decision.Id)" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="AcceptedAsync">
+<RefusalForm Id="@FormIdOf(Decision.Id)" Model="Form" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="OnAccepted">
     @if (OptionIds.Count > 0)
     {
         <DescribedChoice TValue="long?" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" IsLabelHidden="true" Items="OptionIds" ItemText="id => OptionOf(id).Name"
-                         ItemDescription="id => OptionOf(id).TradeOff" Value="_answer.IsPick ? _answer.OptionId : null" ValueChanged="PickOption"/>
-        <FieldMessages Id="@($"decide-option-{Decision.Id}-refusal")" Field="FieldIdentifier.Create(() => _answer.OptionId)"/>
+                         ItemDescription="id => OptionOf(id).TradeOff" Value="Form.IsPick ? Form.OptionId : null" ValueChanged="PickOption"/>
+        <FieldMessages Id="@($"decide-option-{Decision.Id}-refusal")" Field="FieldIdentifier.Create(() => Form.OptionId)"/>
     }
     <ChoiceChips TValue="DecisionOutcome" Id="@($"decide-outcome-{Decision.Id}")" Label="@Localizer["DecisionOutcomeLabel"]" Items="OtherOutcomes"
-                 ItemText="OutcomeText" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
-    <RichTextField Id="@FieldIdOf(Decision.Id)" Label="@Localizer[AnswerLabel]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_answer.Answer"/>
+                 ItemText="OutcomeText" IsPicked="outcome => outcome == Form.Outcome" ValueChanged="outcome => Form.Outcome = outcome"/>
+    <RichTextField Id="@FieldIdOf(Decision.Id)" Label="@Localizer[AnswerLabel]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="Form.Answer"/>
 </RefusalForm>
-<LeaveUnsaved Id="@($"decide-leave-{Decision.Id}")" IsUnsaved="() => !string.IsNullOrWhiteSpace(_answer.Answer)"/>
+<LeaveUnsaved Id="@($"decide-leave-{Decision.Id}")" IsUnsaved="() => !string.IsNullOrWhiteSpace(Form.Answer)"/>
 
 @code {
     /// <summary>What the element id of the box for the person's answer starts with.</summary>
     public const string FIELD_ID = "decide-answer";
-
-    private readonly DecideForm _answer = new();
 
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
@@ -37,6 +35,10 @@
     [Parameter, EditorRequired]
     public DecisionRequestView Decision { get; set; } = null!;
 
+    /// <summary>What the person writes in answer, which outlives this form.</summary>
+    [Parameter, EditorRequired]
+    public TypedAnswer Answer { get; set; } = null!;
+
     /// <summary>What shows the decision at once.</summary>
     [Parameter, EditorRequired]
     public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
@@ -44,6 +46,8 @@
     /// <summary>Runs once the server took the decision.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    private DecideForm Form => Answer.Form;
 
     private IReadOnlyList<DecisionOptionView> Options => Decision.Rounds[^1].Options;
 
@@ -54,7 +58,7 @@
         .Where(outcome => outcome != DecisionOutcome.OptionPicked && (outcome != DecisionOutcome.Declined || Decision.Rounds[^1].Names?.IsDeclineHidden != true))
         .ToList();
 
-    private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "DecisionCommentLabel";
+    private string AnswerLabel => Form.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "DecisionCommentLabel";
 
     private string OutcomeText(DecisionOutcome outcome) => Localizer.Name(outcome, Decision.Rounds[^1].Names?.Of(outcome));
 
@@ -64,18 +68,22 @@
     /// <summary>The element id of the box for the answer to the decision with <paramref name="decisionId" />.</summary>
     public static string FieldIdOf(long decisionId) => $"{FIELD_ID}-{decisionId}";
 
-    protected override void OnInitialized() => _answer.Outcome = OptionIds.Count > 0 ? DecisionOutcome.OptionPicked : DecisionOutcome.Answered;
+    protected override void OnInitialized()
+    {
+        Form.Outcome = OptionIds.Count > 0 ? DecisionOutcome.OptionPicked : DecisionOutcome.Answered;
+        Form.OptionId = null;
+    }
 
     protected override void OnParametersSet()
     {
-        if (!OtherOutcomes.Contains(_answer.Outcome) && !(_answer.IsPick && OptionIds.Count > 0))
-            _answer.Outcome = DecisionOutcome.Answered;
+        if (!OtherOutcomes.Contains(Form.Outcome) && !(Form.IsPick && OptionIds.Count > 0))
+            Form.Outcome = DecisionOutcome.Answered;
     }
 
     private void PickOption(long? optionId)
     {
-        _answer.Outcome = DecisionOutcome.OptionPicked;
-        _answer.OptionId = optionId;
+        Form.Outcome = DecisionOutcome.OptionPicked;
+        Form.OptionId = optionId;
     }
 
     private DecisionOptionView OptionOf(long? optionId) => Options.First(option => option.Id == optionId);
@@ -87,12 +95,22 @@
         answer.Version = Decision.Version;
         long decisionId = Decision.Id;
         DecisionRequestView answered = Decision.Answered(answer, Clock.GetUtcNow());
-        return Changes.MakeAsync(task => task.Deciding(decisionId, decision => decision.IsWaiting ? answered : decision), () => DecisionRequests.DecideAsync(answer, CancellationToken.None));
+        return Changes.MakeAsync(task => task.Deciding(decisionId, decision => decision.IsWaiting ? answered : decision), () => DecideAsync(answer));
     }
 
-    private Task AcceptedAsync()
+    /// <summary>Sends <paramref name="answer" />, whose words go once the server took them.</summary>
+    private async Task DecideAsync(DecideForm answer)
     {
-        _answer.Answer = string.Empty;
-        return OnAccepted.InvokeAsync();
+        TypedAnswer typed = Answer;
+        typed.IsSending = true;
+        try
+        {
+            await DecisionRequests.DecideAsync(answer, CancellationToken.None);
+            answer.Answer = string.Empty;
+        }
+        finally
+        {
+            typed.IsSending = false;
+        }
     }
 }
