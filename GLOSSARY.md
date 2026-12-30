@@ -503,7 +503,7 @@ Two or more items of one Inbox queue shown as one row with a count, because they
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not seen since it came, came back from its snooze or another person appreciated the task it tells of. A change to its task or broken Rule that leaves nothing to do ends New too, but not somebody else's closing of a task assigned to the recipient. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not seen since it came, came back from its snooze or another person appreciated the task it tells of. A change to its task or broken Rule that leaves nothing to do ends New too, but the item that tells an assignee of their task stays New when somebody else closes it. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:
