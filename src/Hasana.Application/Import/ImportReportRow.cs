@@ -12,7 +12,7 @@ public sealed record ImportReportRow(long Id, ImportReportKind Kind, string Sour
     /// <summary>Whether the entry is about the whole load instead of one project, portfolio, goal or project template.</summary>
     public bool IsAboutWholeLoad => SourceGid.Length == 0;
 
-    /// <summary>The task the entry is about, or that lost what <c>Subject</c> names; null for an entry about no one task and once the task is gone.</summary>
+    /// <summary>The task the entry is about, or that lost what <c>Subject</c> names; null for an entry about no one task, for a task the load did not make and once the task is gone.</summary>
     public ImportReportTask? Task { get; init; }
 
     /// <summary>The name of the Task template the entry is about, or that lost what <c>Subject</c> names; null for any other entry.</summary>

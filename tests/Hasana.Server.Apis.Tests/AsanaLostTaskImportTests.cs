@@ -121,6 +121,88 @@ public sealed class AsanaLostTaskImportTests(PostgresContainer postgres) : Asana
     }
 
     [Fact]
+    public async Task A_refused_subtask_list_keeps_only_what_its_earlier_copy_leads_to()
+    {
+        Crawl.Fill("1001", """[{"gid":"2100","name":"Film","num_subtasks":1},{"gid":"2200","name":"Poster","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2100/subtasks"] = """{"data":[{"gid":"2101","name":"Cut","num_subtasks":0}]}""";
+        Crawl.Asana.Changed["tasks/2200/subtasks"] = """{"data":[{"gid":"2201","name":"Layout","num_subtasks":1}]}""";
+        Crawl.Asana.Changed["tasks/2201/subtasks"] = """{"data":[{"gid":"2202","name":"Print","num_subtasks":0}]}""";
+        Crawl.Attach("2202", ("3100", "print.pdf"));
+        await Crawl.CrawlAsync();
+        Crawl.Fill("1001", """[{"gid":"2100","name":"Film","num_subtasks":0},{"gid":"2200","name":"Poster","num_subtasks":1}]""");
+        Crawl.Asana.Errors["tasks/2200/subtasks"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.Equal(["Film", "Layout", "Poster", "Print"], (await db.Tasks.Where(task => task.AsanaGid != null).Select(task => task.Name).ToListAsync(Ct)).Order());
+        Assert.Equal("print.pdf", await db.Attachments.Where(attachment => attachment.Task!.AsanaGid == "2202").Select(attachment => attachment.Name).SingleAsync(Ct));
+        Assert.False(await db.RawItems.AnyAsync(item => item.Gid == "2101", Ct));
+        ImportReportRow loss = Assert.Single(await Crawl.LossesAsync());
+        Assert.Equal((ImportReportKind.SubtasksOutdated, "Poster"), (loss.Kind, loss.Subject));
+    }
+
+    [Fact]
+    public async Task A_subtask_read_afresh_elsewhere_keeps_none_of_its_old_lists()
+    {
+        Crawl.Fill("1001", """[{"gid":"2100","name":"Film","num_subtasks":0},{"gid":"2200","name":"Poster","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2200/subtasks"] = """{"data":[{"gid":"2201","name":"Layout","num_subtasks":1}]}""";
+        Crawl.Asana.Changed["tasks/2201/subtasks"] = """{"data":[{"gid":"2202","name":"Print","num_subtasks":0}]}""";
+        await Crawl.CrawlAsync();
+        Crawl.Fill("1001", """[{"gid":"2100","name":"Film","num_subtasks":1},{"gid":"2200","name":"Poster","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2100/subtasks"] = """{"data":[{"gid":"2201","name":"Layout","num_subtasks":0}]}""";
+        Crawl.Asana.Errors["tasks/2200/subtasks"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.False(await db.Tasks.AnyAsync(task => task.AsanaGid == "2202", Ct));
+    }
+
+    [Fact]
+    public async Task A_refused_attachment_list_keeps_the_files_of_its_earlier_copy()
+    {
+        Crawl.Fill("1001", FILM);
+        Crawl.Attach("2100", ("3100", "cut.mov"));
+        await Crawl.CrawlAsync();
+        Crawl.Asana.Errors["attachments/2100"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([ImportReportKind.AttachmentsOutdated], (await Crawl.LossesAsync()).Select(entry => entry.Kind));
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.Equal("cut.mov", await db.Attachments.Where(attachment => attachment.Task!.AsanaGid == "2100").Select(attachment => attachment.Name).SingleAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("tasks/2100/stories", ImportReportKind.CommentsOutdated)]
+    [InlineData("projects/1001/sections", ImportReportKind.SectionsOutdated)]
+    [InlineData("status_updates/1001", ImportReportKind.StatusUpdatesOutdated)]
+    public async Task A_list_refused_to_a_later_crawl_arrives_as_the_earlier_one_read_it(string refused, ImportReportKind kind)
+    {
+        Crawl.Fill("1001", FILM);
+        Crawl.Asana.Changed["tasks/2100/stories"] = """{"data":[{"gid":"4001","type":"comment","text":"Shorter","created_by":{"gid":"600","name":"Lina Haddad"},"created_at":"2025-02-01T09:00:00.000Z"}]}""";
+        Crawl.Asana.Changed["projects/1001/sections"] = """{"data":[{"gid":"5001","name":"Shooting"}]}""";
+        Crawl.Asana.Changed["status_updates/1001"] = """{"data":[{"gid":"6001","title":"Week 5","text":"On time","status_type":"on_track","author":{"gid":"600","name":"Lina Haddad"},"created_at":"2025-02-01T09:00:00.000Z"}]}""";
+        await Crawl.CrawlAsync();
+        await Crawl.ChooseKindAsync(SPRING, ProjectKind.Delivery);
+        Crawl.Asana.Errors[refused] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([ImportReportKind.StatusUpdateCommentsLeftOut, kind], (await Crawl.LossesAsync()).Select(entry => entry.Kind));
+        TaskItem film = await TaskAsync("2100");
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.Equal("Shorter", await db.Comments.Where(comment => comment.TaskId == film.Id).Select(comment => comment.Body).SingleAsync(Ct));
+        Assert.Equal("Shooting", await db.Sections.Where(section => section.ProjectId == film.ProjectId).Select(section => section.Name).SingleAsync(Ct));
+        Assert.Equal(1, await db.StatusUpdates.CountAsync(update => update.ProjectId == film.ProjectId, Ct));
+    }
+
+    [Fact]
     public async Task A_task_list_Asana_shares_again_is_no_longer_marked()
     {
         Crawl.Asana.Errors["projects/1001/tasks"] = HttpStatusCode.Forbidden;

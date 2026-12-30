@@ -76,7 +76,7 @@ internal sealed class ImportDependencies(HasanaDbContext db, IImportedWork impor
     private void Report(ImportedDependency kept, ImportReportKind kind)
     {
         ImportReport report = new(new ImportSource(kept.LoadId, kept.SourceGid, kept.SourceName));
-        report.Add(new ReportedLoss(kind, kept.BlockedName ?? kept.BlockedGid) { WaitsOn = kept.BlockingName ?? kept.BlockingGid });
+        report.Add(new ReportedLoss(kind, kept.BlockedName ?? kept.BlockedGid) { Gid = kept.BlockedGid, WaitsOn = kept.BlockingName ?? kept.BlockingGid });
         db.ImportReportEntries.AddRange(report.Entries);
     }
 }

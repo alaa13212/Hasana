@@ -2929,7 +2929,13 @@
     <value>Needs reassignment</value>
   </data>
   <data name="AssigneeNotInTeam" xml:space="preserve">
-    <value>{0} is not in {1}. Add them to the team or assign this task to someone else.</value>
+    <value>{0} is not in {1}.</value>
+  </data>
+  <data name="AddToTeamOrReassignAdvice" xml:space="preserve">
+    <value>Add them to the team or assign this task to someone else.</value>
+  </data>
+  <data name="ReassignAdvice" xml:space="preserve">
+    <value>Assign this task to someone else.</value>
   </data>
   <data name="AssignedToPerson" xml:space="preserve">
     <value>Assigned to {0}</value>

@@ -2929,7 +2929,13 @@
     <value>بحاجة إلى إعادة إسناد</value>
   </data>
   <data name="AssigneeNotInTeam" xml:space="preserve">
-    <value>ليس {0} في فريق {1}. أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.</value>
+    <value>ليس {0} في فريق {1}.</value>
+  </data>
+  <data name="AddToTeamOrReassignAdvice" xml:space="preserve">
+    <value>أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.</value>
+  </data>
+  <data name="ReassignAdvice" xml:space="preserve">
+    <value>أسند هذه المهمة إلى شخص آخر.</value>
   </data>
   <data name="AssignedToPerson" xml:space="preserve">
     <value>مسندة إلى {0}</value>

@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>Fetches the next items of the running crawl into storage and queues the slice after them, later when Asana asks to be left alone.</summary>
-internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IAttachmentStorage storage, IRawCrawlItems items, IMappingRows mappingRows, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<CrawlSliceHandler> logger) : IJobHandler<CrawlSlice>
+internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IAttachmentStorage storage, IRawCrawlItems items, IRefusedListItems refusedListItems, IMappingRows mappingRows, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<CrawlSliceHandler> logger) : IJobHandler<CrawlSlice>
 {
     /// <summary>How many items one job fetches before it leaves the queue to others.</summary>
     private const int ITEMS_PER_SLICE = 20;
@@ -64,6 +64,12 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         if (next is null)
         {
             await PlanAsync(job, cancellationToken);
+            next = await NextAsync(import.Round, cancellationToken);
+        }
+
+        if (next is null)
+        {
+            await refusedListItems.KeepAsync(import.Round, cancellationToken);
             next = await NextAsync(import.Round, cancellationToken);
         }
 
@@ -392,11 +398,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         RawItemKind[] kept = refusedLists.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).ToArray();
         IQueryable<RawItem> itemLists = db.RawItems.Where(item => item.ProjectId == null && item.Kind == RawItemKind.PortfolioItems && item.Round == round);
         await items.RemoveAsync(ItemsTaken().Where(item => item.Kind == RawItemKind.Portfolio && item.Round < round && itemLists.Any(list => list.Gid == item.Gid)), cancellationToken);
-        RawItemKind[] keeping = AsanaKinds.KeepingLists;
-        RawItemKind[] keptInProject = keeping.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).Distinct().ToArray();
-        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind)
-                                                          && (item.ProjectId == null || (item.Project!.Items.Any(other => other.Round == round)
-                                                                                         && !(keptInProject.Contains(item.Kind) && item.Project.Items.Any(list => list.IsRefused && list.IsStored && list.Round == round && keeping.Contains(list.Kind)))))), cancellationToken);
+        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind) && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
         await mappingRows.SyncAsync(import.StartedById!.Value, cancellationToken);
         await EndAsync(import, null, cancellationToken);

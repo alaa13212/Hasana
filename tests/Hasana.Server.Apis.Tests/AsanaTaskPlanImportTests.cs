@@ -56,7 +56,9 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         await Crawl.LoadEverythingAsync();
 
         Assert.Null((await TasksAsync())["2100"].StartDate);
-        Assert.Equal([(ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4))], (await Crawl.LossesAsync()).Select(entry => (entry.Kind, entry.Subject!, entry.Date!.Value)));
+        ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
+        Assert.Equal((ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4)), (entry.Kind, entry.Subject, entry.Date));
+        Assert.NotNull(entry.Task?.Path);
     }
 
     [Fact]
@@ -203,6 +205,7 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal((true, null, new DateOnly(2027, 2, 1)), (launch.IsMilestone, launch.StartDate, launch.DueDate));
         ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.TaskStartDateDropped, delivery, "Launch", new DateOnly(2027, 1, 25)), (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
+        Assert.NotNull(entry.Task?.Path);
     }
 
     [Theory]

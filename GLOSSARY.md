@@ -85,7 +85,7 @@ A person leaving a team: removed from it, by hand or through the group mapping, 
 _Avoid_: Offboarding, leaver event
 
 **Needs reassignment**:
-An open task whose assignee has made a Departure from its Assignee team. It stays assigned and is flagged, apart from the Intake, until it is reassigned or sent to another team, closed, or the person is back in the team.
+An open task whose assignee is not in its Assignee team, after a Departure or never having been in it, or is deactivated. It stays assigned and is flagged, apart from the Intake, until it is reassigned or sent to another team, closed, or the person is an active member of the team.
 _Avoid_: Orphaned task, unassigned (it keeps its assignee)
 
 **Lead-only team**:

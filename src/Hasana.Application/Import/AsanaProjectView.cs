@@ -17,7 +17,7 @@ public sealed record AsanaProjectView(long Id, string Name, bool IsArchived, boo
     /// <summary>Where the Sign-off of the project's row of the mapping stands; null while it has no row.</summary>
     public MappingSignOff? SignOff { get; init; }
 
-    /// <summary>Whether Asana refused the latest crawl of the project its list of tasks, so an import brings those of an earlier crawl or none.</summary>
+    /// <summary>Whether Asana refused the latest crawl of the project its list of tasks.</summary>
     public bool HasRefusedTasks { get; init; }
 
     /// <summary>The view of <paramref name="project" />, which needs its mapping row loaded, with what <paramref name="readout" /> read beside it.</summary>

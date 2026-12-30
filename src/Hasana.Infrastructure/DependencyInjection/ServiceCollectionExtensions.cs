@@ -626,6 +626,7 @@ public static class ServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
         services.AddScoped<IAsanaClient, AsanaClient>();
         services.AddScoped<IRawCrawlItems, RawCrawlItems>();
+        services.AddScoped<IRefusedListItems, RefusedListItems>();
         services.AddScoped<IAsanaImportService, AsanaImportService>();
         services.AddScoped<IAsanaMappingService, AsanaMappingService>();
         services.AddScoped<IMappingSigners, MappingSigners>();

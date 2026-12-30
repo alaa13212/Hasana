@@ -108,7 +108,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             ArriveAsMilestone(task);
 
         if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
-            _report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
+            ReportOf(task, new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
 
         IReadOnlyList<Attachment> attachments = BuildAttachments(node, task);
         task.Describe(StoredText.Of(scope.MarkdownOf(node, AsanaWriting.NotesOf(json)).CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
@@ -243,7 +243,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
             long? authorId = PersonOf(story["created_by"].GidOf());
             if (authorId is null && _tasksReportedForAuthors.Add(task))
-                _report.Add(new ReportedLoss(ImportReportKind.CommentAuthorMissing, task.Name));
+                ReportOf(task, new ReportedLoss(ImportReportKind.CommentAuthorMissing, task.Name));
 
             Comment comment = new() { Task = task, AuthorId = authorId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
             comment.Write(StoredText.Of(body, markdown));
