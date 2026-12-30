@@ -7,7 +7,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(TaskId))]
 public sealed class DueDatePause : ITaskScoped
 {
-    /// <summary>The fewest working days an answered pause moves the Due date out.</summary>
+    /// <summary>The fewest working days an answered pause moves the Due date out on a day that waiting has not moved it yet.</summary>
     public const int LEAST_DAYS_WHEN_ANSWERED = 1;
 
     public long Id { get; set; }

@@ -131,12 +131,17 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         return last is null || last.PausedAt > answeredAt || last.ResumedAt < answeredAt ? null : last;
     }
 
-    /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>
+    /// <summary>
+    ///     Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off or waiting moved the
+    ///     Due date earlier today.
+    /// </summary>
     private async Task ResumeAsync(Resumption resumption, CancellationToken cancellationToken)
     {
         (TaskItem task, DueDatePause pause, DateOnly? due, bool isCalledOff) = resumption;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        int days = pause.Resume(calendar, isCalledOff ? 0 : DueDatePause.LEAST_DAYS_WHEN_ANSWERED);
+        bool isPutBack = task.DueDate != due;
+        bool hasLeastDay = !isCalledOff && (isPutBack || !await db.TaskActivities.HasWaitingMovedDueDateAsync(task.Id, calendar.StartOf(calendar.Today), cancellationToken));
+        int days = pause.Resume(calendar, hasLeastDay ? DueDatePause.LEAST_DAYS_WHEN_ANSWERED : 0);
         (DateOnly?, DateOnly?) before = (task.DueDate, task.OriginalDueDate);
         DueDateChange change = task.IsClosed || days == 0 ? default : task.ExtendDueDate(days, calendar);
         pause.NoteEnd(task, before);

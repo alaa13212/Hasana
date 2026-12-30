@@ -72,6 +72,79 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Several_quick_answers_in_a_day_move_the_dates_one_working_day_and_the_next_day_moves_them_again()
+    {
+        await DueOnAsync(10);
+        for (int asked = 0; asked < 3; asked++)
+        {
+            await AskAsync();
+            await AnswerAsync();
+        }
+
+        await RequestAsync(_cast.Sara);
+        await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((Day(13), Day(13), 0), (detail.DueDate, detail.OriginalDueDate, detail.PushCount));
+        ActivityView moved = Assert.Single(await FeedAsync(), entry => entry.Kind == ActivityKind.DueDateExtended);
+        Assert.Equal(("2026-12-10", "2026-12-13"), (moved.From, moved.To));
+
+        GoTo(9);
+        await ResubmitAsync();
+        await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(14), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_longer_wait_counts_in_full_beside_quick_answers_on_the_days_it_began_and_ended()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara);
+        await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+
+        await ResubmitAsync();
+        GoTo(13);
+        await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(16), (await DetailAsync()).DueDate);
+
+        await ResubmitAsync();
+        await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(16), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_quick_answer_moves_the_date_when_only_a_person_moved_it_that_day()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara);
+        await _cast.Mona.Reviews.CancelRequestAsync(_task, Ct);
+        await DueOnAsync(14);
+        await AskAsync();
+        await AnswerAsync();
+        Assert.Equal(Day(15), (await DetailAsync()).DueDate);
+
+        await DueOnAsync(20);
+        await AskAsync();
+        await AnswerAsync();
+        Assert.Equal(Day(20), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_quick_answer_after_midnight_in_Riyadh_moves_the_date_though_the_day_in_UTC_is_the_same()
+    {
+        await DueOnAsync(10);
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromHours(11.5));
+        await AskAsync();
+        await AnswerAsync();
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+
+        _cast.Workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+        await AskAsync();
+        await AnswerAsync();
+        Assert.Equal(Day(14), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
     public async Task Work_submitted_after_its_Due_date_keeps_the_late_days_it_had()
     {
         await DueOnAsync(9);
@@ -233,8 +306,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal(Day(10), (await DetailAsync()).DueDate);
 
         await AskAsync();
-        DecisionRequestView asked = (await DetailAsync()).DecisionRequests!.Single(decision => decision.IsWaiting);
-        await Decisions(_cast.Sara).DecideAsync(new DecideForm { TaskId = _task, DecisionRequestId = asked.Id, Version = asked.Version, Outcome = DecisionOutcome.Answered, Answer = "Blue" }, Ct);
+        await AnswerAsync();
         Assert.Equal(Day(13), (await DetailAsync()).DueDate);
     }
 
@@ -543,6 +615,12 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
 
     private Task AskAsync(DateOnly? answerBy = null) =>
         Decisions(_cast.Mona).AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which colour?", DeciderId = _cast.Sara.Id, AnswerBy = answerBy }, Ct);
+
+    private async Task AnswerAsync()
+    {
+        DecisionRequestView asked = (await DetailAsync()).DecisionRequests!.Single(decision => decision.IsWaiting);
+        await Decisions(_cast.Sara).DecideAsync(new DecideForm { TaskId = _task, DecisionRequestId = asked.Id, Version = asked.Version, Outcome = DecisionOutcome.Answered, Answer = "Blue" }, Ct);
+    }
 
     private async Task ResubmitAsync() =>
         await _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id }, Ct);
