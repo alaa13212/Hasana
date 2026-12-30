@@ -10486,7 +10486,7 @@
     }
 
     /* What is no row stays in sight as the columns scroll. */
-    .has-fields > .task-section > .section-heading,
+    .has-fields .task-section > .section-heading,
     .has-fields :is(.inline-add, .task-table-note, .list-empty) {
         position: sticky;
         inset-inline-start: 0;
