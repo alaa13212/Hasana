@@ -312,6 +312,9 @@ public enum Refusal
     /// <summary>The workspace admin switching to the provider's groups has not signed in through the provider, or their last sign-in there brought no group mapped to workspace admin.</summary>
     NotInAdminGroup,
 
+    /// <summary>The email domain of the workspace admin switching to the provider's groups is not among those the sign-in provider may sign in.</summary>
+    OwnDomainNotAllowed,
+
     /// <summary>The group name is empty or longer than the limit.</summary>
     MissingGroupName,
 
@@ -1534,7 +1537,7 @@ public enum Refusal
     /// <summary>No project was picked for a new task.</summary>
     MissingProject,
 
-    /// <summary>The email invited is that of a person who signs in through the sign-in provider, and the workspace admin has not confirmed that the invite is for them.</summary>
+    /// <summary>The email invited is that of a person who joined through a sign-in provider and has no password, and the workspace admin has not confirmed that the invite is for them.</summary>
     InviteNotConfirmed,
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
@@ -1755,6 +1758,9 @@ public enum Refusal
 
     /// <summary>The person is the only active workspace admin, so the role stays with them.</summary>
     LastWorkspaceAdmin,
+
+    /// <summary>No sign-in provider is connected and no other active workspace admin has a password, so the person stays an active workspace admin.</summary>
+    LastAdminWithPassword,
 
     /// <summary>The provider's groups are the Team source and decide who is a workspace admin, so Hasana does not change it.</summary>
     WorkspaceAdminsFollowProvider,

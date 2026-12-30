@@ -3,6 +3,7 @@ using Hasana.Application.TeamSources;
 using Hasana.Application.Validation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -98,18 +99,23 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
     private static OrganisationSettingChange MappingChange(string[] from, string[] to) =>
         new() { Setting = OrganisationSetting.GroupMapping, From = from, To = to };
 
-    /// <summary>Refuses the provider's groups as the source while no provider is connected, no group makes anyone a workspace admin or <paramref name="admin" /> is not known to be in one that does.</summary>
+    /// <summary>Refuses the provider's groups as the source while no provider is connected or the connected one may not sign in <paramref name="admin" />, no group makes anyone a workspace admin or <paramref name="admin" /> is not known to be in one that does.</summary>
     private async Task RefuseUnlessReadyAsync(Person admin, TeamSource source, CancellationToken cancellationToken)
     {
         if (source != TeamSource.ProviderGroups)
             return;
-        if (!await db.SignInProviders.AnyAsync(cancellationToken))
-            throw new RefusedException(Refusal.NoSignInProvider);
+
+        await db.HoldSignInProviderAsync(cancellationToken);
+        SignInProvider provider = await FindProviderAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
+        if (!provider.Allows(admin))
+            throw new RefusedException(Refusal.OwnDomainNotAllowed);
         if (!await db.GroupMappings.AnyAsync(mapping => mapping.TeamId == null, cancellationToken))
             throw new RefusedException(Refusal.NoAdminGroupMapped);
         if (!await IsInAdminGroupAsync(admin, cancellationToken))
             throw new RefusedException(Refusal.NotInAdminGroup);
     }
+
+    private Task<SignInProvider?> FindProviderAsync(CancellationToken cancellationToken) => db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Whether the last provider sign-in of <paramref name="person" /> brought a group that is mapped to workspace admin now.</summary>
     private Task<bool> IsInAdminGroupAsync(Person person, CancellationToken cancellationToken) =>
@@ -129,12 +135,14 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             .OrderBy(team => team.Name).ThenBy(team => team.Id)
             .Select(team => new MemberlessTeam(team.Id, team.Name))
             .ToListAsync(cancellationToken);
+        SignInProvider? provider = await FindProviderAsync(cancellationToken);
         return new TeamSourceSettings(
             await db.ReadTeamSourceAsync(cancellationToken),
-            await db.SignInProviders.AnyAsync(cancellationToken),
+            provider is not null,
             mappings.OrderBy(mapping => mapping.Group, StringComparer.Ordinal).ThenBy(mapping => mapping.Id).ToList(),
             seen.Where(group => !mapped.Contains(group)).Order(StringComparer.Ordinal).ToList(),
             memberless,
+            provider?.Allows(admin) == true,
             await IsInAdminGroupAsync(admin, cancellationToken));
     }
 }

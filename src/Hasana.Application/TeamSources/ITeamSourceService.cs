@@ -12,8 +12,8 @@ public interface ITeamSourceService
 
     /// <summary>
     ///     Makes the source of team memberships and roles <paramref name="change" />'s and lists the switch in the change list. Switching to the provider's groups refuses with
-    ///     <see cref="Refusal.NoSignInProvider" /> while none is connected, with <see cref="Refusal.NoAdminGroupMapped" /> while no group is mapped to workspace admin, and with
-    ///     <see cref="Refusal.NotInAdminGroup" /> unless the last sign-in of the admin asking through the provider brought a group mapped to it now.
+    ///     <see cref="Refusal.NoSignInProvider" /> while none is connected, <see cref="Refusal.OwnDomainNotAllowed" /> while it may not sign in the admin asking, <see cref="Refusal.NoAdminGroupMapped" />
+    ///     while no group is mapped to workspace admin, and <see cref="Refusal.NotInAdminGroup" /> unless the admin's last sign-in through the provider brought a group mapped to it now.
     /// </summary>
     Task<TeamSourceSettings> SwitchAsync(TeamSourceSwitch change, CancellationToken cancellationToken);
 

@@ -43,7 +43,7 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
             db.AdminSignInLinks.Add(link);
             await db.SaveChangesAsync(cancellationToken);
         });
-        return link is null ? null : new IssuedAdminSignInLink($"/{OpenedAdminSignInLink.PATH}{token}", link.Person.Name, link.Person.Email, link.ExpiresAt, isMadeAdmin);
+        return link is null ? null : IssuedAdminSignInLink.From(link, new IssuedAdminSignInLinkReadout(token, isMadeAdmin));
     }
 
     /// <summary>

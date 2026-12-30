@@ -64,6 +64,22 @@ public sealed class ChangePasswordPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "You have no Hasana password, and no sign-in provider is connected. Ask a workspace admin for a new invite to set one.")]
+    [InlineData("ar", "ليست لديك كلمة مرور في Hasana، ولا يوجد مزوّد متصل لتسجيل الدخول. اطلب من مسؤول مساحة العمل دعوة جديدة لتعيّن كلمة مرور.")]
+    public void Someone_without_a_password_or_a_connected_provider_is_told_to_ask_for_an_invite(string code, string said)
+    {
+        UseLanguage(code);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(false, false, false, false));
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, false));
+
+        IRenderedComponent<ChangePasswordPage> page = Render<ChangePasswordPage>();
+
+        Assert.Equal(said, page.Find("#no-password").TextContent);
+        Assert.Empty(page.FindAll("form"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Your workspace's teams and roles come from your organisation account, so only workspace admins can sign in with a password. You sign in with your organisation account.")]
     [InlineData("ar", "فرق مساحة عملك وأدوارها تأتي من حساب منظمتك، لذا لا يستطيع تسجيل الدخول بكلمة المرور إلا مسؤولو مساحة العمل. تسجّل الدخول بحساب منظمتك.")]
     public void Where_only_admins_sign_in_with_a_password_a_member_is_told_so_and_an_admin_may_change_theirs(string code, string said)

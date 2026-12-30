@@ -13,7 +13,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     private static readonly MappedGroup ADMINS = new(1, "directory-admins", null, null, null);
     private static readonly MappedGroup ART_LEADS = new(2, "art-leads", DefaultServerAnswers.ART, "Art", TeamRole.Lead);
 
-    private readonly TeamSourceSettings _settings = new(TeamSource.Hasana, true, [], [], [], true);
+    private readonly TeamSourceSettings _settings = new(TeamSource.Hasana, true, [], [], [], true, true);
 
     [Theory]
     [InlineData("en", "Team source", "Team memberships are managed in Hasana.", "Use the provider's groups")]
@@ -174,6 +174,35 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "The sign-in provider does not let in emails on your domain")]
+    [InlineData("ar", "لا يسمح مزوّد تسجيل الدخول بالبريد الذي على نطاقك")]
+    public void An_admin_whose_domain_the_provider_does_not_allow_cannot_switch_and_reads_what_to_do(string code, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsAskerAllowed = false });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.True(page.Find("#switch-team-source").HasAttribute("disabled"));
+        Assert.Contains(hint, page.Find("#switch-team-source-hint").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Groups show here once")]
+    [InlineData("ar", "تظهر المجموعات هنا متى")]
+    public void Groups_seen_recently_still_show_after_the_provider_is_disconnected(string code, string empty)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsProviderConnected = false, UnmappedGroups = ["interns"] });
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal("interns", page.Find("#unmapped-groups button").TextContent);
+        Assert.DoesNotContain(empty, page.Markup);
+    }
+
+    [Theory]
     [InlineData("en", false, false, "Groups show here once people sign in with a provider.")]
     [InlineData("en", false, true, "Groups show here once people sign in with a provider.")]
     [InlineData("en", true, false, "Groups show here once people sign in with a provider.")]
@@ -274,7 +303,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default),
-            new TeamSourceSettings(TeamSource.ProviderGroups, true, [ADMINS, ART_LEADS], ["interns"], [new MemberlessTeam(DefaultServerAnswers.ENGINEERING, "Engineering")], true));
+            new TeamSourceSettings(TeamSource.ProviderGroups, true, [ADMINS, ART_LEADS], ["interns"], [new MemberlessTeam(DefaultServerAnswers.ENGINEERING, "Engineering")], true, true));
 
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 

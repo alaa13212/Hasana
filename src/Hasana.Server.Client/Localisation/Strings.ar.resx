@@ -1329,6 +1329,9 @@
   <data name="RefusalNotInAdminGroup" xml:space="preserve">
     <value>لتبقى أنت مسؤولًا عن مساحة العمل، اربط بمسؤول مساحة العمل مجموعةً تنتمي إليها لدى المزوّد، وسجّل الدخول عبر المزوّد. يمكنك التبديل متى أحضر آخر دخول لك مجموعة كهذه.</value>
   </data>
+  <data name="RefusalOwnDomainNotAllowed" xml:space="preserve">
+    <value>لا يسمح مزوّد تسجيل الدخول بالبريد الذي على نطاقك، فلن تستطيع تسجيل الدخول متى تبعت الفرق مجموعاته. أضف نطاقك إلى نطاقات البريد المسموح بها أولًا.</value>
+  </data>
   <data name="RefusalMissingGroupName" xml:space="preserve">
     <value>اكتب اسم المجموعة.</value>
   </data>
@@ -13135,7 +13138,7 @@
     <value>{0} هو البريد الإلكتروني لحساب {1} المرتبط بحساب في المنظمة. تضيف الدعوة كلمة مرور إلى هذا الحساب، فلا ترسلها إلا إذا كانت موجّهة إلى صاحبه.</value>
   </data>
   <data name="RefusalInviteNotConfirmed" xml:space="preserve">
-    <value>هذا البريد الإلكتروني لشخص يسجّل الدخول بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
+    <value>هذا البريد الإلكتروني لشخص انضم بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
@@ -15708,6 +15711,9 @@
   <data name="SettingsAboutChangePassword" xml:space="preserve">
     <value>اختر كلمة مرور جديدة لتسجيل الدخول.</value>
   </data>
+  <data name="ChangePasswordNoneWithoutProvider" xml:space="preserve">
+    <value>ليست لديك كلمة مرور في Hasana، ولا يوجد مزوّد متصل لتسجيل الدخول. اطلب من مسؤول مساحة العمل دعوة جديدة لتعيّن كلمة مرور.</value>
+  </data>
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>ليست لديك كلمة مرور في Hasana. تسجّل الدخول بحساب منظمتك.</value>
   </data>
@@ -15782,6 +15788,9 @@
   </data>
   <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
     <value>أُزيل</value>
+  </data>
+  <data name="RefusalLastAdminWithPassword" xml:space="preserve">
+    <value>من دون مزوّد لتسجيل الدخول، لا يسجّل مسؤولو مساحة العمل الدخول إلا بكلمة مرور، ولا يملكها أي مسؤول نشط آخر. ادعُ أحدهم ببريده من «دعوة الأشخاص» ليعيّن كلمة مرور أولًا.</value>
   </data>
   <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
     <value>هذا هو المسؤول النشط الوحيد لمساحة العمل. عيّن شخصًا آخر أولًا.</value>

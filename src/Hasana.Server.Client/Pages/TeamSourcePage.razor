@@ -71,13 +71,9 @@
         </PageSection>
 
         <PageSection Heading="@Localizer["UnmappedGroups"]">
-            @if (!_settings.Shown.IsProviderConnected || _settings.Shown is { Mappings.Count: 0, UnmappedGroups.Count: 0 })
+            @if (_settings.Shown.UnmappedGroups.Count == 0)
             {
-                <EmptyLine Text="@Localizer["NoGroupsSeen"]"/>
-            }
-            else if (_settings.Shown.UnmappedGroups.Count == 0)
-            {
-                <EmptyLine Text="@Localizer["NoUnmappedGroups"]"/>
+                <EmptyLine Text="@Localizer[_settings.Shown is { IsProviderConnected: true, Mappings.Count: > 0 } ? "NoUnmappedGroups" : "NoGroupsSeen"]"/>
             }
             else
             {
@@ -111,12 +107,13 @@
 
     private bool IsProviderSource => _settings.Shown?.Source == TeamSource.ProviderGroups;
 
-    private bool CanSwitch => IsProviderSource || _settings.Shown is { IsProviderConnected: true, IsAskerInAdminGroup: true };
+    private bool CanSwitch => IsProviderSource || _settings.Shown is { IsProviderConnected: true, IsAskerAllowed: true, IsAskerInAdminGroup: true };
 
     private string SwitchHint => (_settings.Shown, IsProviderSource) switch
     {
         (_, true) => "SwitchToHasanaHint",
         ({ IsProviderConnected: false }, _) => "ConnectProviderFirstHint",
+        ({ IsAskerAllowed: false }, _) => "RefusalOwnDomainNotAllowed",
         ({ IsAskerInAdminGroup: false }, _) => "RefusalNotInAdminGroup",
         _ => "SwitchToProviderGroupsHint",
     };

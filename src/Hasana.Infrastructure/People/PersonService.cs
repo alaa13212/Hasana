@@ -102,6 +102,8 @@ internal sealed class PersonService(
             if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(other => other.Id != personId, cancellationToken))
                 throw new RefusedException(Refusal.LastWorkspaceAdmin);
 
+            await RequireAdminWithPasswordBesideAsync(personId, cancellationToken);
+
             person.IsWorkspaceAdmin = false;
             changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.WorkspaceAdmin,
                 new RecordedPersonChange(person.Name, RecordedPersonState.WorkspaceAdmin, RecordedPersonState.NotWorkspaceAdmin)));
@@ -138,6 +140,15 @@ internal sealed class PersonService(
             throw new RefusedException(Refusal.WorkspaceAdminsFollowProvider);
     }
 
+    /// <summary>Refuses with <see cref="Refusal.LastAdminWithPassword" /> while no sign-in provider is connected and no active workspace admin other than <paramref name="personId" /> has a password. Hold the workspace admins first.</summary>
+    private async Task RequireAdminWithPasswordBesideAsync(long personId, CancellationToken cancellationToken)
+    {
+        if (await db.SignInProviders.AnyAsync(cancellationToken))
+            return;
+        if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(other => other.Id != personId && other.PasswordHash != null, cancellationToken))
+            throw new RefusedException(Refusal.LastAdminWithPassword);
+    }
+
     /// <summary>The person with <paramref name="personId" />; refuses with <see cref="Refusal.UnknownPerson" /> when there is none.</summary>
     private async Task<Person> FindAsync(long personId, CancellationToken cancellationToken) =>
         await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownPerson);
@@ -147,8 +158,9 @@ internal sealed class PersonService(
     {
         DateTimeOffset now = clock.GetUtcNow();
         await db.HoldProjectsOwnedByAsync([personId], cancellationToken);
-        await db.HoldPeopleForAsync(admin.Id, [personId], cancellationToken);
+        await db.HoldPersonBesideAdminsAsync(personId, cancellationToken);
         Person person = await FindAsync(personId, cancellationToken);
+        bool isAdminLeaving = person is { IsWorkspaceAdmin: true, IsDeactivated: false };
         if (!person.IsDeactivated)
         {
             person.DeactivatedAt = now;
@@ -167,6 +179,9 @@ internal sealed class PersonService(
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        if (isAdminLeaving)
+            await RequireAdminWithPasswordBesideAsync(personId, cancellationToken);
+
         await jobs.EnqueueAsync(new RecheckReviews(personId), cancellationToken);
     }
 }

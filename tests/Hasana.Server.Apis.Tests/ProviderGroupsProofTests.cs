@@ -92,6 +92,35 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task An_admin_whose_own_domain_was_taken_out_since_their_sign_in_cannot_switch()
+    {
+        await MapAdminsAsync("administrators");
+        await _server.SignInThroughProviderAsync(_admin, HUDA);
+        await AllowOnlyAnotherDomainAsync();
+
+        TeamSourceSettings settings = await _source.GetAsync(Ct);
+
+        Assert.Equal((false, true), (settings.IsAskerAllowed, settings.IsAskerInAdminGroup));
+        await TestWorkspace.AssertRefusedAsync(Refusal.OwnDomainNotAllowed, SwitchAsync);
+        Assert.Equal(TeamSource.Hasana, (await _source.GetAsync(Ct)).Source);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_admins_domain_taken_out_while_the_groups_are_switched_to_never_leaves_nobody_who_gets_in(bool isSwitchFirst)
+    {
+        await MapAdminsAsync("administrators");
+        await _server.SignInThroughProviderAsync(_admin, HUDA);
+        Func<Task> turn = SwitchAsync;
+        Func<Task> takeOut = AllowOnlyAnotherDomainAsync;
+
+        (Refusal? first, Refusal? second) = await _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", isSwitchFirst ? (turn, takeOut) : (takeOut, turn));
+
+        Assert.Equal((null, isSwitchFirst ? Refusal.NoAdminCouldSignIn : Refusal.OwnDomainNotAllowed), (first, second));
+    }
+
+    [Fact]
     public async Task Another_provider_has_the_admin_sign_in_again_first()
     {
         await MapAdminsAsync("administrators");
@@ -119,7 +148,7 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
-    public async Task With_no_admin_left_admin_link_makes_the_person_with_the_email_one_again_and_says_so()
+    public async Task With_no_admin_left_admin_link_makes_the_person_with_the_email_one_and_says_so()
     {
         await LoseEveryAdminAsync();
         StringWriter nobody = new();
@@ -129,7 +158,7 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
 
         Assert.Equal(ExitCodes.SUCCESS, await _server.RunAdminLinkAsync(output, "Huda@alnoor.example", "https://hasana.alnoor.example/"));
 
-        Assert.StartsWith("Hasana had no active workspace admin, so Huda Al-Harbi <huda@alnoor.example> is now one again.", output.ToString());
+        Assert.StartsWith("Hasana had no active workspace admin, so Huda Al-Harbi <huda@alnoor.example> is now one.", output.ToString());
         CookieContainer browser = new();
         string token = output.ToString().Split('/', StringSplitOptions.TrimEntries)[^1];
         await _server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
@@ -168,6 +197,28 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         Assert.False(await db.People.AnyAsync(person => person.IsWorkspaceAdmin, Ct));
     }
 
+    [Fact]
+    public async Task Of_two_runs_of_admin_link_at_once_for_different_people_only_one_makes_an_admin()
+    {
+        await _server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara-at-provider", "sara@alnoor.example", Groups: []));
+        await LoseEveryAdminAsync();
+        List<int> exits = [];
+
+        await _server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", (() => IssueAsync(HUDA.Email), () => IssueAsync("sara@alnoor.example")));
+
+        Assert.Equal([ExitCodes.SUCCESS, ExitCodes.FAILURE], exits);
+        await using HasanaDbContext db = _server.OpenDatabase();
+        Assert.Equal([HUDA.Email], await db.People.Where(person => person.IsWorkspaceAdmin).Select(person => person.Email).ToListAsync(Ct));
+
+        Task IssueAsync(string email) => _server.RunAsync(async () =>
+        {
+            await using AsyncServiceScope scope = _server.Services.CreateAsyncScope();
+            IssuedAdminSignInLink? link = await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(email, Ct);
+            lock (exits)
+                exits.Add(link is { IsMadeAdmin: true } ? ExitCodes.SUCCESS : ExitCodes.FAILURE);
+        });
+    }
+
     /// <summary>Has the directory take the only workspace admin out of the admin group after its groups became the Team source.</summary>
     private async Task LoseEveryAdminAsync()
     {
@@ -183,6 +234,9 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         await TestWorkspace.AssertRefusedAsync(Refusal.NotInAdminGroup, SwitchAsync);
         Assert.Equal(TeamSource.Hasana, (await _source.GetAsync(Ct)).Source);
     }
+
+    private Task AllowOnlyAnotherDomainAsync() =>
+        _server.Api<ISignInProviderService>(_admin).ConnectAsync(SignInProviderTests.Form(form => form.AllowedDomains = "elsewhere.example"), Ct);
 
     private Task<TeamSourceSettings> SwitchAsync() => _source.SwitchAsync(new TeamSourceSwitch { Source = TeamSource.ProviderGroups }, Ct);
 

@@ -34,7 +34,7 @@ internal static class AdminLinkCommand
             }
 
             if (link.IsMadeAdmin)
-                await context.Output.WriteLineAsync($"Hasana had no active workspace admin, so {link.Name} <{link.Email}> is now one again.");
+                await context.Output.WriteLineAsync($"Hasana had no active workspace admin, so {link.Name} <{link.Email}> is now one.");
 
             string opening = address is null ? "Open this path on your Hasana address" : "Open this link";
             await context.Output.WriteLineAsync($"{opening} to sign in as {link.Name} <{link.Email}>. It works once, until {link.ExpiresAt:u}:");

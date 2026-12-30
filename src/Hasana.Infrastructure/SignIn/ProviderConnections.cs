@@ -31,14 +31,15 @@ internal sealed class ProviderConnections(
     /// </summary>
     public async Task<SignInProvider> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken)
     {
-        form.Connected = await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is { } known ? ConnectedProvider.From(known, known.HasListedRefreshTokens) : null;
+        form.Connected = Describe(await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken));
         RefusalRules.Enforce(form);
 
         string? newSecret = form.IsSecretKept ? null : secrets.Encrypt(form.ClientSecret.Trim(), SecretPlace.PROVIDER_CLIENT_SECRET);
         OpenIdConnectConfiguration configuration = await client.DiscoverAsync(form.Issuer, cancellationToken);
         await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await FindAsync(cancellationToken);
-        if (newSecret is null && (provider?.Issuer != configuration.Issuer || provider.ClientId != form.ClientId.Trim()))
+        form.Connected = Describe(provider);
+        if (newSecret is null && !form.IsSecretKept)
             throw new RefusedException(Refusal.MissingClientSecret);
 
         string? linkedIssuer = provider?.Issuer ?? await db.Organisations.Select(organisation => organisation.DisconnectedIssuer).SingleOrDefaultAsync(cancellationToken);
@@ -76,6 +77,8 @@ internal sealed class ProviderConnections(
     /// </summary>
     public async Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken) =>
         await OpenWithAsync(await RequireAsync(cancellationToken), startConfiguration.ReadAsync, cancellationToken);
+
+    private static ConnectedProvider? Describe(SignInProvider? provider) => provider is null ? null : ConnectedProvider.From(provider, provider.HasListedRefreshTokens);
 
     private async Task UnlinkEveryoneAsync(CancellationToken cancellationToken)
     {

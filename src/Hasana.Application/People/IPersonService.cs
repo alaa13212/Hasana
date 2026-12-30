@@ -17,8 +17,8 @@ public interface IPersonService
 
     /// <summary>
     ///     Deactivates a person: they cannot sign in from now on and their sessions end at the next re-check, within
-    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />, and their open tasks stay assigned, to be reassigned, while their open Access requests close and their waiting invite and their unused links to reset a password or sign in as an admin are removed. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
-    ///     caller themselves, <see cref="Refusal.CannotDeactivateYourself" />.
+    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />, and their open tasks stay assigned, to be reassigned, while their open Access requests close and their waiting invite and their unused links to reset a password or sign in as an admin are removed. Refuses with <see cref="Refusal.UnknownPerson" />, for the
+    ///     caller themselves <see cref="Refusal.CannotDeactivateYourself" /> and, while no sign-in provider is connected, for an admin without whom no active one has a password, <see cref="Refusal.LastAdminWithPassword" />.
     /// </summary>
     [Authorize]
     Task DeactivateAsync(long personId, CancellationToken cancellationToken);
@@ -39,7 +39,7 @@ public interface IPersonService
 
     /// <summary>
     ///     Takes the workspace admin role from a person, the caller too. Changes nothing for one who has none, and refuses with <see cref="Refusal.UnknownPerson" />,
-    ///     <see cref="Refusal.LastWorkspaceAdmin" /> and, while the provider's groups are the Team source, <see cref="Refusal.WorkspaceAdminsFollowProvider" />.
+    ///     <see cref="Refusal.LastWorkspaceAdmin" />, while no sign-in provider is connected and no other active admin has a password <see cref="Refusal.LastAdminWithPassword" /> and, while the provider's groups are the Team source, <see cref="Refusal.WorkspaceAdminsFollowProvider" />.
     /// </summary>
     [Authorize]
     Task RemoveWorkspaceAdminAsync(long personId, CancellationToken cancellationToken);

@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.Invites;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
@@ -169,6 +170,63 @@ public sealed class DisconnectedProviderTests(PostgresContainer postgres) : IAsy
         Assert.Equal((null, isSwitchFirst ? Refusal.DisconnectNeedsPasswordSignIn : Refusal.NoSignInProvider), (first, second));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task While_it_is_disconnected_the_last_active_admin_with_a_password_stays_one(bool isDeactivated)
+    {
+        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
+        await Settings.DisconnectAsync(Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.LastAdminWithPassword, () => LoseHudaAsync(noor, isDeactivated));
+
+        await _workspace.AddAdminAsync("Omar Haddad");
+        await LoseHudaAsync(noor, isDeactivated);
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Server.Api<IPersonService>(Admin).ListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task While_it_is_connected_an_admin_with_a_password_need_not_stay(bool isDeactivated)
+    {
+        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
+
+        await LoseHudaAsync(noor, isDeactivated);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Server.Api<IPersonService>(Admin).ListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Disconnected_while_the_last_admin_with_a_password_goes_one_of_the_two_is_refused(bool isDeactivated, bool isDisconnectFirst)
+    {
+        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
+        Func<Task> disconnect = () => Server.Api<ISignInProviderService>(noor.Browser).DisconnectAsync(Ct);
+        Func<Task> lose = () => LoseHudaAsync(noor, isDeactivated);
+
+        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE is_workspace_admin FOR UPDATE", isDisconnectFirst ? (disconnect, lose) : (lose, disconnect));
+
+        Assert.Equal((null, isDisconnectFirst ? Refusal.LastAdminWithPassword : Refusal.DisconnectNeedsAdminPassword), (first, second));
+    }
+
+    [Fact]
+    public async Task Of_two_admins_with_a_password_deactivated_at_once_while_it_is_disconnected_one_stays()
+    {
+        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
+        TestWorkspace.Member omar = await _workspace.AddAdminAsync("Omar Haddad");
+        await Settings.DisconnectAsync(Ct);
+        IPersonService people = Server.Api<IPersonService>(noor.Browser);
+
+        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE is_workspace_admin FOR UPDATE",
+            (() => people.DeactivateAsync(omar.Id, Ct), () => people.RemoveWorkspaceAdminAsync(_workspace.Admin.Id, Ct)));
+
+        Assert.Equal((null, Refusal.LastAdminWithPassword), (first, second));
+    }
+
     [Fact]
     public async Task Disconnecting_is_listed_once_and_only_a_workspace_admin_may()
     {
@@ -191,6 +249,22 @@ public sealed class DisconnectedProviderTests(PostgresContainer postgres) : IAsy
         Assert.Equal([missing], (await Settings.GetSettingsAsync(Ct)).DisconnectRefusals);
         await TestWorkspace.AssertRefusedAsync(missing, () => Settings.DisconnectAsync(Ct));
         Assert.NotNull((await Settings.GetSettingsAsync(Ct)).Provider);
+    }
+
+    /// <summary>Adds Noor, a workspace admin with a session and no password.</summary>
+    private async Task<TestWorkspace.Member> AddAdminWithoutPasswordAsync()
+    {
+        TestWorkspace.Member noor = await _workspace.AddAdminAsync("Noor Saleh");
+        await using HasanaDbContext db = Server.OpenDatabase();
+        await db.People.Where(person => person.Id == noor.Id).ExecuteUpdateAsync(update => update.SetProperty(person => person.PasswordHash, (string?)null), Ct);
+        return noor;
+    }
+
+    /// <summary>Has <paramref name="admin" /> deactivate Huda, or take the workspace admin role from them.</summary>
+    private Task LoseHudaAsync(TestWorkspace.Member admin, bool isDeactivated)
+    {
+        IPersonService people = Server.Api<IPersonService>(admin.Browser);
+        return isDeactivated ? people.DeactivateAsync(_workspace.Admin.Id, Ct) : people.RemoveWorkspaceAdminAsync(_workspace.Admin.Id, Ct);
     }
 
     private async Task SwitchToGroupsAsync()

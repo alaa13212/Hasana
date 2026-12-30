@@ -1329,6 +1329,9 @@
   <data name="RefusalNotInAdminGroup" xml:space="preserve">
     <value>To stay a workspace admin yourself, map a group you belong to at the provider to workspace admin, and sign in through the provider. You can switch once your last sign-in brought such a group.</value>
   </data>
+  <data name="RefusalOwnDomainNotAllowed" xml:space="preserve">
+    <value>The sign-in provider does not let in emails on your domain, so you could not sign in once teams follow its groups. Add your domain to the allowed email domains first.</value>
+  </data>
   <data name="RefusalMissingGroupName" xml:space="preserve">
     <value>Enter the name of the group.</value>
   </data>
@@ -13135,7 +13138,7 @@
     <value>{0} is the email of {1}, who joined with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
   </data>
   <data name="RefusalInviteNotConfirmed" xml:space="preserve">
-    <value>This email belongs to someone who signs in with their organisation account. Confirm that the invite is for them.</value>
+    <value>This email belongs to someone who joined with their organisation account. Confirm that the invite is for them.</value>
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
@@ -15708,6 +15711,9 @@
   <data name="SettingsAboutChangePassword" xml:space="preserve">
     <value>Choose a new password to sign in with.</value>
   </data>
+  <data name="ChangePasswordNoneWithoutProvider" xml:space="preserve">
+    <value>You have no Hasana password, and no sign-in provider is connected. Ask a workspace admin for a new invite to set one.</value>
+  </data>
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>You have no Hasana password. You sign in with your organisation account.</value>
   </data>
@@ -15782,6 +15788,9 @@
   </data>
   <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
     <value>Removed</value>
+  </data>
+  <data name="RefusalLastAdminWithPassword" xml:space="preserve">
+    <value>Without a sign-in provider, workspace admins sign in only with a password, and no other active one has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
     <value>This is the only active workspace admin. Make someone else one first.</value>
