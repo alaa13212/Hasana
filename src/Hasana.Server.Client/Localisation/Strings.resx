@@ -11889,6 +11889,21 @@
   <data name="OneTaskAtATime" xml:space="preserve">
     <value>This works on one task at a time: {0}. Nothing was changed.</value>
   </data>
+  <data name="SelectionClaimedOne" xml:space="preserve">
+    <value>{0} task is now assigned to you.</value>
+  </data>
+  <data name="SelectionClaimedTwo" xml:space="preserve">
+    <value>{0} tasks are now assigned to you.</value>
+  </data>
+  <data name="SelectionClaimedFew" xml:space="preserve">
+    <value>{0} tasks are now assigned to you.</value>
+  </data>
+  <data name="SelectionClaimedMany" xml:space="preserve">
+    <value>{0} tasks are now assigned to you.</value>
+  </data>
+  <data name="SelectionClaimedOther" xml:space="preserve">
+    <value>{0} tasks are now assigned to you.</value>
+  </data>
   <data name="FollowingSelected" xml:space="preserve">
     <value>You now follow every selected task.</value>
   </data>

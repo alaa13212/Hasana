@@ -8,6 +8,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Palette;
@@ -124,6 +125,45 @@ public sealed class SelectionKeyTests : ShortcutContextBase
         SelectionAssignmentForm sent = Assert.Single(Server.Sent<ISelectionService, SelectionAssignmentForm>(service => service.AssignAsync(default!, default)));
         Assert.Equal((ME.Id, null), (sent.PersonId, sent.TeamId));
         Assert.Equal([12L, 13L], sent.TaskIds);
+    }
+
+    [Theory]
+    [InlineData("en", 1, "1 task is now assigned to you.")]
+    [InlineData("en", 2, "2 tasks are now assigned to you.")]
+    [InlineData("en", 11, "11 tasks are now assigned to you.")]
+    [InlineData("ar", 1, "مهمة واحدة مُسنَدة إليك الآن.")]
+    [InlineData("ar", 2, "مهمتان مُسنَدتان إليك الآن.")]
+    [InlineData("ar", 3, "3 مهام مُسنَدة إليك الآن.")]
+    [InlineData("ar", 11, "11 مهمة مُسنَدة إليك الآن.")]
+    public async Task Claiming_says_how_many_tasks_are_the_persons_and_offers_no_Undo(string code, int count, string words)
+    {
+        UseLanguage(code);
+        List<long> ids = Enumerable.Range(1, count).Select(id => (long)id).ToList();
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, ids.Select(Row).ToList())] });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowProjectPage("list");
+        await _mouse.ToggleAsync(ids.Select(id => $"task-{id}").ToArray());
+
+        await page.Find("#selection-more-button").ClickAsync();
+        await page.Find("#selection-claim").ClickAsync();
+
+        Assert.Equal(ids, Assert.Single(Server.Sent<ISelectionService, SelectionClaimForm>(service => service.ClaimAsync(default!, default))).TaskIds);
+        Assert.Equal(words, Said);
+        Assert.Empty(message.FindAll("#undo-button"));
+    }
+
+    [Fact]
+    public async Task Claiming_that_a_task_refuses_names_the_task_and_says_nothing_else()
+    {
+        Server.Fault<ISelectionService>(service => service.ClaimAsync(default!, default), new SelectionRefusedException([new BlockingTask(12, "Task 12", Refusal.NotInIntake)]));
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+
+        await Keyboard.PressAsync(Shortcut.AssignToMe);
+
+        Assert.Equal([SelectionBlockers.ID], Elements.OpenedDialogs);
+        Assert.Contains("Task 12", page.Find($"#{SelectionBlockers.ID}").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Said);
     }
 
     [Theory]
