@@ -19,7 +19,7 @@ public interface IReviewService
     /// <exception cref="RefusedException">The task has no review, or no round of it is pending.</exception>
     Task CancelRequestAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Starts the next round of a decided or withdrawn deliverable, asking its reviewers who may still review; the caller becomes its Author.</summary>
+    /// <summary>Starts the next round of a decided or withdrawn deliverable, asking its reviewers who may still review, the Required reviewers or their stand-ins, and the team that has not routed it; the caller becomes its Author.</summary>
     /// <exception cref="RefusedException">The current round still waits, the task or the caller do not allow another, a reviewer was asked through a team that is retired, or the caller had GitHub read too many pull requests.</exception>
     Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken);
 

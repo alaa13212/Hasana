@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230024406_StandInsForReviewers")]
+[Migration("20261230034016_StandInsForReviewers")]
 partial class StandInsForReviewers
 {
     /// <inheritdoc />
@@ -6342,9 +6342,10 @@ partial class StandInsForReviewers
                     .HasColumnType("date")
                     .HasColumnName("late_reminded_for");
 
-                b.Property<long?>("StandsInForId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("stands_in_for_id");
+                b.PrimitiveCollection<List<long>>("StandsInForIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("stands_in_for_ids");
 
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
@@ -6355,9 +6356,6 @@ partial class StandInsForReviewers
 
                 b.HasIndex("PersonId")
                     .HasDatabaseName("ix_review_reviewers_person_id");
-
-                b.HasIndex("StandsInForId")
-                    .HasDatabaseName("ix_review_reviewers_stands_in_for_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_review_reviewers_team_id");
@@ -12648,11 +12646,6 @@ partial class StandInsForReviewers
                     .IsRequired()
                     .HasConstraintName("fk_review_reviewers_people_person_id");
 
-                b.HasOne("Hasana.Domain.People.Person", "StandsInFor")
-                    .WithMany()
-                    .HasForeignKey("StandsInForId")
-                    .HasConstraintName("fk_review_reviewers_people_stands_in_for_id");
-
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
@@ -12661,8 +12654,6 @@ partial class StandInsForReviewers
                 b.Navigation("Deliverable");
 
                 b.Navigation("Person");
-
-                b.Navigation("StandsInFor");
 
                 b.Navigation("Team");
             });

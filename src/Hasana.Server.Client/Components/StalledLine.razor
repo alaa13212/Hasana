@@ -7,6 +7,10 @@
     {
         @Localizer["StalledUntilAsked"]
     }
+    else if (IsAuthorDeactivated)
+    {
+        @Localizer["StalledUntilSomebodyAsks"]
+    }
     else
     {
         @Localizer.WithUserText("StalledUntilAuthorAsks", Author.Name)
@@ -22,7 +26,11 @@
     [Parameter]
     public bool CanChange { get; set; }
 
-    /// <summary>Who asked and can ask somebody else.</summary>
+    /// <summary>Who asked.</summary>
     [Parameter, EditorRequired]
     public PersonSummary Author { get; set; } = null!;
+
+    /// <summary>Whether the account of <see cref="Author" /> is deactivated.</summary>
+    [Parameter]
+    public bool IsAuthorDeactivated { get; set; }
 }

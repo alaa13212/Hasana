@@ -26,8 +26,11 @@ public sealed record DecisionRequestView(
     bool IsSuperseded = false,
     SupersedingDecisionView? SupersededBy = null)
 {
-    /// <summary>Whether it waits for a decider who is deactivated, until its Author asks somebody else.</summary>
+    /// <summary>Whether it waits for a decider who is deactivated, until somebody else is asked.</summary>
     public bool IsStalled { get; init; }
+
+    /// <summary>Whether the account of the current round's Author is deactivated.</summary>
+    public bool IsAuthorDeactivated { get; init; }
 
     /// <summary>The view of <paramref name="decision" /> read with the standing Recorded decisions that supersede it, as <paramref name="reading" /> reads it, which needs its rounds loaded as <see cref="DecisionRoundView.ListOf" /> says.</summary>
     public static DecisionRequestView From(DecisionRequest decision, DecisionReading reading)
@@ -47,6 +50,7 @@ public sealed record DecisionRequestView(
             SupersedingDecisionView.From(decision, reading.ReadableProjectIds))
         {
             IsStalled = decision.IsStalled && !reading.Review.Viewer.IsTaskClosed,
+            IsAuthorDeactivated = decision.CurrentRound.Author.IsDeactivated,
         };
     }
 

@@ -1,3 +1,4 @@
+using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
@@ -7,7 +8,9 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -27,13 +30,13 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         await HandAsync(Cast.Sara, Cast.Lina);
 
         ReviewerView standing = Assert.Single((await DeliverableAsync()).Reviewers, reviewer => reviewer.IsRequired);
-        Assert.Equal(("Lina Haddad", "Sara Nasser"), (standing.Person.Name, standing.StandsInFor?.Name));
+        Assert.Equal(("Lina Haddad", "Sara Nasser"), (standing.Person.Name, Assert.Single(standing.StandsInFor).Name));
         await VerdictAsync(Cast.Lina, Verdict.RequestChanges);
         await ResubmitAsync();
 
         DeliverableView again = await DeliverableAsync();
         Assert.Equal(["Huda Karim", "Lina Haddad"], again.Reviewers.Select(reviewer => reviewer.Person.Name));
-        Assert.Equal(("Lina Haddad", "Sara Nasser"), (again.Reviewers[1].Person.Name, again.Reviewers[1].StandsInFor?.Name));
+        Assert.Equal(("Lina Haddad", "Sara Nasser"), (again.Reviewers[1].Person.Name, Assert.Single(again.Reviewers[1].StandsInFor).Name));
 
         ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct);
         Assert.Equal([Cast.Lina.Id], options.RequiredOn(again.Id, Cast.Mona.Id));
@@ -68,7 +71,54 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
 
         await ResubmitAsync();
 
-        Assert.All((await DeliverableAsync()).Reviewers, reviewer => Assert.Equal((false, null), (reviewer.IsRequired, reviewer.StandsInFor)));
+        Assert.All((await DeliverableAsync()).Reviewers, reviewer => Assert.Equal((false, 0), (reviewer.IsRequired, reviewer.StandsInFor.Count)));
+    }
+
+    [Fact]
+    public async Task Whoever_takes_over_from_a_stand_in_answers_for_everybody_the_stand_in_did_while_the_project_requires_them()
+    {
+        TestWorkspace.Member nora = await Cast.Workspace.AddPersonToAsync("Nora Aziz", (Cast.ArtId, TeamRole.Member));
+        await RequireAsync(Cast.Sara);
+        await RequestAsync(Asked(Cast.Huda));
+        await HandAsync(Cast.Sara, Cast.Lina);
+        await RequireAsync(Cast.Sara, Cast.Lina);
+        await HandAsync(Cast.Lina, nora);
+
+        Assert.Equal(["Lina Haddad", "Sara Nasser"], (await DeliverableAsync()).Reviewers[1].StandsInFor.Select(person => person.Name));
+        await VerdictAsync(nora, Verdict.RequestChanges);
+        await ResubmitAsync();
+        DeliverableView again = await DeliverableAsync();
+        Assert.Equal([("Huda Karim", false), ("Nora Aziz", true)], again.Reviewers.Select(reviewer => (reviewer.Person.Name, reviewer.IsRequired)));
+        Assert.Equal([nora.Id], (await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).RequiredOn(again.Id, Cast.Mona.Id));
+
+        await RequireAsync(nora);
+        await VerdictAsync(nora, Verdict.RequestChanges);
+        await ResubmitAsync();
+        ReviewerView named = (await DeliverableAsync()).Reviewers[1];
+        Assert.Equal(("Nora Aziz", true, 0), (named.Person.Name, named.IsRequired, named.StandsInFor.Count));
+    }
+
+    [Fact]
+    public async Task Whoever_a_next_round_leaves_out_is_named_before_it_is_asked()
+    {
+        await RequireAsync(Cast.Sara);
+        await RequestAsync(new DeliverableForm { ReviewerIds = [Cast.Huda.Id, Cast.Lina.Id], TeamId = Cast.EngineeringId });
+        await Cast.EngLead.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = Cast.TaskId, DeliverableId = (await DeliverableAsync()).Id, TargetId = Cast.Omar.Id }, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Omar.Id, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        Assert.Empty((await DeliverableAsync()).LeftOut);
+        await VerdictAsync(Cast.Huda, Verdict.RequestChanges);
+        await MakeGuestAsync(Cast.Lina);
+
+        DeliverableView sentBack = await DeliverableAsync();
+        Assert.Equal(["Lina Haddad", "Omar Salem"], sentBack.LeftOut.Select(person => person.Name));
+        Assert.Equal(["Sara Nasser"], sentBack.UnableRequired.Select(person => person.Name));
+        await ResubmitAsync();
+
+        DeliverableView again = await DeliverableAsync();
+        Assert.Equal(["Huda Karim"], again.Reviewers.Select(reviewer => reviewer.Person.Name));
+        Assert.Equal(["Sara Nasser"], again.UnableRequired.Select(person => person.Name));
+        Assert.Empty(again.LeftOut);
     }
 
     [Fact]
@@ -91,6 +141,7 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     [Fact]
     public async Task A_review_that_needs_a_deactivated_person_goes_to_its_Author_until_they_are_back()
     {
+        await DueSoonAsync();
         await RequestAsync(Asked(Cast.Sara, Cast.Huda));
 
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
@@ -99,6 +150,7 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         TaskDetail stalled = await DetailAsync();
         DeliverableView waiting = stalled.Review!.Deliverables[0];
         Assert.Equal((WorkStatus.InReview, true, null), (stalled.Status, waiting.IsStalled, stalled.Pause));
+        await AssertExtendedByHasanaAsync();
         Assert.Equal([("Huda Karim", false), ("Sara Nasser", true)], waiting.Reviewers.Select(reviewer => (reviewer.Person.Name, reviewer.IsDeactivated)));
         Assert.Equal(["Huda Karim"], waiting.WaitingOn.Select(person => person.Name));
         Assert.True((await DeliverableAsync(Cast.Huda)).CanAnswer);
@@ -132,8 +184,24 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task A_stall_whose_Author_is_deactivated_is_told_to_the_assignee()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await RequestAsync(Asked(Cast.Sara));
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await UntilAsync(async () => await Cast.Workspace.ToldAsync(Cast.Huda, NoticeKind.AskedPersonDeactivated) == 1);
+
+        DeliverableView stalled = await DeliverableAsync(Cast.Huda);
+        Assert.Equal((true, true), (stalled.IsStalled, stalled.IsAuthorDeactivated));
+        Assert.Equal(0, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.AskedPersonDeactivated));
+    }
+
+    [Fact]
     public async Task A_decision_asked_of_a_deactivated_person_goes_to_its_Author()
     {
+        await DueSoonAsync();
         await Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = Cast.TaskId, Question = "Which style?", DeciderId = Cast.Sara.Id }, Ct);
 
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
@@ -142,6 +210,7 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         TaskDetail detail = await DetailAsync();
         DecisionRequestView stalled = Assert.Single(detail.DecisionRequests!);
         Assert.Equal((WorkStatus.AwaitingDecision, true, null), (detail.Status, stalled.IsStalled, detail.Pause));
+        await AssertExtendedByHasanaAsync();
         DecisionRequestForm form = new() { TaskId = Cast.TaskId, DecisionRequestId = stalled.Id, Question = "Which style?", DeciderId = Cast.Sara.Id };
         PeopleRefusedException refused = await Assert.ThrowsAsync<PeopleRefusedException>(() => Cast.Mona.DecisionRequests.ChangeAsync(form, Ct));
         Assert.Equal((Refusal.AskedPersonDeactivated, "Sara Nasser"), (refused.Reason, Assert.Single(refused.Refusal.Names)));
@@ -192,6 +261,51 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         WorkReviewView review = (await DetailAsync()).Review!;
         Assert.Equal(["Sara Nasser"], review.UnableRequired.Select(person => person.Name));
         Assert.Equal(["Huda Karim", "Lina Haddad"], review.Deliverables[0].Reviewers.Select(reviewer => reviewer.Person.Name));
+
+        await VerdictAsync(Cast.Lina, Verdict.Approve);
+        await VerdictAsync(Cast.Huda, Verdict.Approve);
+        WorkReviewView approved = (await DetailAsync()).Review!;
+        Assert.Equal(ReviewOutcome.Approved, approved.Outcome);
+        Assert.Empty(approved.UnableRequired);
+        Assert.Equal(["Sara Nasser"], approved.Deliverables[0].UnableRequired.Select(person => person.Name));
+    }
+
+    [Fact]
+    public async Task A_cancelled_review_no_longer_names_a_Required_reviewer_who_can_no_longer_review()
+    {
+        await RequireAsync(Cast.Sara);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await RequestAsync(Asked(Cast.Huda));
+        Assert.Equal(["Sara Nasser"], (await DetailAsync()).Review!.UnableRequired.Select(person => person.Name));
+
+        await Cast.Mona.Reviews.CancelRequestAsync(Cast.TaskId, Ct);
+
+        Assert.Empty((await DetailAsync()).Review!.UnableRequired);
+    }
+
+    [Fact]
+    public async Task Exactly_those_who_cannot_open_the_task_are_told_apart()
+    {
+        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.EngineeringId, PersonId = Cast.Lina.Id, Role = TeamRole.Member }, Ct);
+        long studio = await Cast.Workspace.CreateTeamAsync("Studio", Cast.EngineeringId);
+        TestWorkspace.Member[] people =
+        [
+            Cast.Mona, Cast.Sara, Cast.Omar, Cast.EngLead, Cast.Huda,
+            await Cast.Workspace.AddPersonToAsync("Aya Below", (Cast.EngineeringId, TeamRole.Member)),
+            await Cast.Workspace.AddPersonToAsync("Badr Above", (Cast.EngineeringId, TeamRole.Member)),
+            await Cast.Workspace.AddPersonToAsync("Dana Shared", (Cast.EngineeringId, TeamRole.Member)),
+            await Cast.Workspace.AddPersonToAsync("Eman Dispatch", (Cast.EngineeringId, TeamRole.Dispatcher)),
+        ];
+        long parent = await Cast.Lina.QuickAddAsync(Cast.ProjectId, "Paint the hero");
+        long task = await Cast.Lina.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Ink the hero" }, Ct);
+        long below = await Cast.Lina.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Shade the hero" }, Ct);
+        await Cast.Workspace.FollowDirectlyAsync(below, people[5]);
+        await Cast.Workspace.FollowDirectlyAsync(parent, people[6]);
+
+        Assert.Equal(["Dana Shared", "Eman Dispatch", "Omar Salem", "Tariq Mansour"], await OutsidersAsync(task, people));
+        await Cast.Lina.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = Cast.ProjectId, PersonId = people[7].Id }, Ct);
+        await Cast.Lina.AssignTeamAsync(parent, studio);
+        Assert.Equal(["Omar Salem"], await OutsidersAsync(task, people));
     }
 
     [Fact]
@@ -225,6 +339,26 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         await RequestAsync(Asked(Cast.Sara));
 
         Assert.Equal(shouldCount, (await DetailAsync()).Review!.ShouldCountEarlierApprovals);
+    }
+
+    /// <summary>The names of those of <paramref name="people" /> marked as not reading the task, having checked that exactly they cannot open it.</summary>
+    private async Task<IEnumerable<string>> OutsidersAsync(long task, IReadOnlyList<TestWorkspace.Member> people)
+    {
+        ReviewRequestOptions options = await Cast.Lina.Reviews.GetRequestOptionsAsync(task, Ct);
+        Assert.All(people, person => Assert.Contains(person.Id, options.Candidates.Select(candidate => candidate.Id)));
+        foreach (TestWorkspace.Member person in people)
+            Assert.Equal(options.OutsiderIds.Contains(person.Id), await TestWorkspace.OutcomeAsync(() => person.Tasks.GetTaskAsync(task, Ct)) == Refusal.UnknownTask);
+
+        return options.Candidates.Where(candidate => options.OutsiderIds.Contains(candidate.Id) && people.Any(person => person.Id == candidate.Id)).Select(person => person.Name);
+    }
+
+    private Task DueSoonAsync() => Cast.Lina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Cast.TaskId, new DateOnly(2026, 12, 20)), Ct);
+
+    /// <summary>Checks that the Due date moved out as the review stopped waiting, recorded as made by Hasana.</summary>
+    private async Task AssertExtendedByHasanaAsync()
+    {
+        ActivityView moved = Assert.Single((await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Mona.Browser).GetLatestActivityAsync(Cast.TaskId, Ct)).Each(), entry => entry.Kind == ActivityKind.DueDateExtended);
+        Assert.Equal(ActorKind.Hasana, moved.Actor.Kind);
     }
 
     private static DeliverableForm Asked(params TestWorkspace.Member[] reviewers) => new() { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() };

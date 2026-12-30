@@ -16,8 +16,8 @@ public sealed class ReviewReviewer : IWorkRecord, IReminded
     /// <summary>Whether a rule of the project requires their Approve whatever the approval rule asks.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>The id of the Required reviewer they took the review over from; null for none.</summary>
-    public long? StandsInForId { get; set; }
+    /// <summary>The ids of the Required reviewers whose review they took over; empty for none.</summary>
+    public List<long> StandsInForIds { get; set; } = new();
 
     /// <summary>The team that routed this reviewer; null when named directly.</summary>
     public long? TeamId { get; set; }
@@ -34,9 +34,6 @@ public sealed class ReviewReviewer : IWorkRecord, IReminded
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Person { get; set; } = null!;
-
-    /// <summary>The Required reviewer with <see cref="StandsInForId" />.</summary>
-    public Person? StandsInFor { get; set; }
 
     public Team? Team { get; set; }
 

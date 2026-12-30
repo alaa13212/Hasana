@@ -15312,4 +15312,10 @@
   <data name="StalledUntilAuthorAsks" xml:space="preserve">
     <value>Waiting for {0} to ask somebody else.</value>
   </data>
+  <data name="StalledUntilSomebodyAsks" xml:space="preserve">
+    <value>Waiting for somebody else to be asked.</value>
+  </data>
+  <data name="ReviewersLeftOut" xml:space="preserve">
+    <value>Not asked again, can no longer review: {0}</value>
+  </data>
 </root>

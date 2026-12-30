@@ -10,6 +10,7 @@ public sealed class StalledReviewTests
     private const long MONA = 1;
     private const long SARA = 2;
     private const long OMAR = 3;
+    private const long LINA = 4;
     private const long TEAM = 10;
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -68,7 +69,7 @@ public sealed class StalledReviewTests
     public void A_stand_in_takes_the_place_of_the_Required_reviewer_while_they_may_review_and_the_project_requires_them()
     {
         (_, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA], [SARA], ApprovalRule.All, null));
-        deliverable.Hand(SARA, OMAR);
+        deliverable.Hand(new ReviewHandOff(SARA, OMAR, NOW) { RequiredIds = [SARA] });
 
         ReviewRequirement both = new([SARA], new HashSet<long> { SARA, OMAR });
         Assert.Equal([OMAR], both.SeatsOn(deliverable, MONA));
@@ -87,12 +88,24 @@ public sealed class StalledReviewTests
     {
         (_, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA], [SARA], ApprovalRule.All, null));
 
-        deliverable.Hand(SARA, OMAR);
-        deliverable.Hand(OMAR, TEAM);
-        Assert.Equal((TEAM, SARA, true), (deliverable.Reviewers[0].PersonId, deliverable.Reviewers[0].StandsInForId, deliverable.Reviewers[0].IsRequired));
+        deliverable.Hand(new ReviewHandOff(SARA, OMAR, NOW) { RequiredIds = [SARA] });
+        deliverable.Hand(new ReviewHandOff(OMAR, TEAM, NOW) { RequiredIds = [SARA] });
+        Assert.Equal((TEAM, SARA, true), (deliverable.Reviewers[0].PersonId, Assert.Single(deliverable.Reviewers[0].StandsInForIds), deliverable.Reviewers[0].IsRequired));
 
-        deliverable.Hand(TEAM, SARA);
-        Assert.Equal((SARA, null, true), (deliverable.Reviewers[0].PersonId, deliverable.Reviewers[0].StandsInForId, deliverable.Reviewers[0].IsRequired));
+        deliverable.Hand(new ReviewHandOff(TEAM, SARA, NOW) { RequiredIds = [SARA] });
+        Assert.Equal((SARA, 0, true), (deliverable.Reviewers[0].PersonId, deliverable.Reviewers[0].StandsInForIds.Count, deliverable.Reviewers[0].IsRequired));
+    }
+
+    [Fact]
+    public void Whoever_takes_a_review_over_from_a_stand_in_who_is_required_too_stands_in_for_both()
+    {
+        (_, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA], [SARA], ApprovalRule.All, null));
+
+        deliverable.Hand(new ReviewHandOff(SARA, OMAR, NOW) { RequiredIds = [SARA] });
+        deliverable.Hand(new ReviewHandOff(OMAR, LINA, NOW) { RequiredIds = [SARA, OMAR] });
+
+        Assert.Equal([SARA, OMAR], deliverable.Reviewers[0].StandsInForIds);
+        Assert.Equal([LINA], new ReviewRequirement([SARA, OMAR], new HashSet<long> { SARA, OMAR, LINA }).SeatsOn(deliverable, MONA));
     }
 
     private static (WorkReview Review, Deliverable Deliverable) AskedOfSaraAndOmar(DeliverableTerms terms)

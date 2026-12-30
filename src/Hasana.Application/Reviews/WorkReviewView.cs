@@ -18,8 +18,9 @@ public sealed record WorkReviewView(
     /// <summary>A review before anything is asked.</summary>
     public static WorkReviewView Empty { get; } = new(ReviewOutcome.Pending, IsWithdrawn: false, []);
 
-    /// <summary>The Required reviewers who can no longer review and so are not asked, unless somebody stands in for them.</summary>
-    public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
+    /// <summary>The Required reviewers whom a deliverable that waits goes without.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<PersonSummary> UnableRequired => Deliverables.Where(deliverable => deliverable.IsPending).SelectMany(deliverable => deliverable.UnableRequired).DistinctBy(person => person.Id).ToList();
 
     /// <summary>Whether the Approves given so far count once the work is submitted again.</summary>
     public bool ShouldCountEarlierApprovals { get; init; }
@@ -32,7 +33,6 @@ public sealed record WorkReviewView(
     public static WorkReviewView From(WorkReview review, WorkReviewReadout readout) =>
         new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel)
         {
-            UnableRequired = readout.UnableRequired,
             ShouldCountEarlierApprovals = readout.ShouldCountEarlierApprovals,
         };
 

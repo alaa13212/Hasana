@@ -427,8 +427,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        List<Delivery> deliveries = stalls.DistinctBy(stall => stall.AuthorId)
-            .Select(stall => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = stall.PersonId, TaskId = task.Id, At = now }, [stall.AuthorId]))
+        long[] authorIds = stalls.Select(stall => stall.AuthorId).Distinct().ToArray();
+        List<long> active = await db.People.Where(person => authorIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken);
+        List<Delivery> deliveries = stalls.Select(stall => (stall.PersonId, RecipientId: active.Contains(stall.AuthorId) ? stall.AuthorId : task.AssigneeId))
+            .DistinctBy(told => told.RecipientId)
+            .Where(told => told.RecipientId is not null)
+            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.PersonId, TaskId = task.Id, At = now }, [told.RecipientId!.Value]))
             .ToList();
         await DeliverAsync(deliveries, cancellationToken);
     }

@@ -32,7 +32,7 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
     private static WorkReviewView Stalled => ReviewOf(Deliverable(ReviewOutcome.Pending) with
     {
         IsStalled = true,
-        Reviewers = [new ReviewerView(OMAR, IsRequired: true) { StandsInFor = MONA }, new ReviewerView(SARA) { IsDeactivated = true }],
+        Reviewers = [new ReviewerView(OMAR, IsRequired: true) { StandsInFor = [MONA] }, new ReviewerView(SARA) { IsDeactivated = true }],
         WaitingOn = [OMAR],
     });
 
@@ -60,6 +60,65 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
 
         Reviewed(Stalled);
         Assert.Equal(waiting, Show().Find($"#deliverable-stalled-{DELIVERABLE}").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Waiting for somebody else to be asked.")]
+    [InlineData("ar", "بانتظار أن يُطلب من شخص آخر.")]
+    public void A_stall_names_no_deactivated_Author_as_the_one_to_ask(string code, string words)
+    {
+        UseLanguage(code);
+        Reviewed(ReviewOf(Stalled.Deliverables[0] with { IsAuthorDeactivated = true }));
+        Assert.Equal(words, Show().Find($"#deliverable-stalled-{DELIVERABLE}").TextContent.Trim());
+
+        Decided(Open with { IsStalled = true, IsAuthorDeactivated = true });
+        Assert.Equal(words, Show().Find($"#decision-stalled-{DECISION}").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Not asked again, can no longer review: \u2068Sara Nasser\u2069", "Required, but can no longer review: \u2068Mona Al-Saud\u2069", "Earlier approvals still count")]
+    [InlineData("ar", "لن يُطلب منهم مجددًا، إذ لم يعد بإمكانهم المراجعة: \u2068Sara Nasser\u2069", "مراجعون إلزاميون لم يعد بإمكانهم المراجعة: \u2068Mona Al-Saud\u2069", "تبقى الموافقات السابقة محسوبة")]
+    public void Asking_again_names_who_is_left_out_and_asks_only_the_others(string code, string leftOut, string unable, string approvals)
+    {
+        UseLanguage(code);
+        OfferedReviewType type = new(8, ReviewKind.WorkReview, "Art check", null, OMAR.Id, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, false, false);
+        Offer(new ReviewRequestOptions([OMAR], [], [], [type], []) { UnableRequired = [MONA] });
+        WorkReviewView sentBack = ReviewOf(Deliverable(ReviewOutcome.ChangesRequested) with
+        {
+            TypeId = type.Id,
+            CanResubmit = true,
+            Reviewers = [new ReviewerView(OMAR), new ReviewerView(SARA, Verdict.Approve) { IsDeactivated = true }],
+            LeftOut = [SARA],
+            UnableRequired = [MONA],
+        }) with
+        { ShouldCountEarlierApprovals = true };
+        Reviewed(sentBack);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#review-unable-required"));
+        Assert.Equal([approvals, unable, leftOut], pane.FindAll($"#ask-again-{DELIVERABLE} .field-hint").Select(hint => hint.TextContent.Trim()));
+        AssertFitsAPhone(pane);
+
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true, Review = sentBack }));
+        ask.Find($"#ask-type-{type.Id}").Click();
+        Assert.Equal((approvals, leftOut, unable), (ask.Find("#next-round-typed-approvals").TextContent, ask.Find("#next-round-typed-left-out").TextContent, ask.Find("#review-unable-0").TextContent.Trim()));
+        Assert.Empty(ask.FindAll("#next-round-typed-unable"));
+        ask.Find("#request-approval-form").Submit();
+        Assert.Equal([OMAR.Id], Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables).ReviewerIds);
+    }
+
+    [Fact]
+    public void An_Author_who_can_no_longer_review_is_not_named_as_missing_on_their_own_submission()
+    {
+        UseLanguage("en");
+        Offer(new ReviewRequestOptions([OMAR], [], [], [], []) { UnableRequired = [MONA] });
+        Reviewed(ReviewOf(Deliverable(ReviewOutcome.Pending)) with { CanChange = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#change-review-open").Click();
+
+        Assert.Empty(pane.FindAll("#review-unable-0"));
+        Assert.Equal([MONA], new ReviewRequestOptions([], [], [], [], []) { UnableRequired = [MONA] }.UnableOn(DELIVERABLE, SARA.Id));
     }
 
     [Fact]
@@ -101,7 +160,7 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         Assert.Equal(words, asking.Find("#review-unable-0").TextContent.Trim());
         AssertFitsAPhone(asking);
 
-        Reviewed(ReviewOf(Deliverable(ReviewOutcome.Pending)) with { UnableRequired = [MONA] });
+        Reviewed(ReviewOf(Deliverable(ReviewOutcome.Pending) with { IsPending = true, UnableRequired = [MONA] }));
         Assert.Equal(words, Show().Find("#review-unable-required").TextContent.Trim());
     }
 

@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -7,4 +8,13 @@ public readonly record struct ReviewReading(ReviewViewer Viewer, DateOnly Today,
 {
     /// <summary>Whether the reader keeps a draft of a Verdict on the deliverable; false for a Decision request.</summary>
     public bool HasDraft { get; init; }
+
+    /// <summary>The Required reviewers of the project that owns the task; none for a Decision request.</summary>
+    public IReadOnlyList<PersonSummary> Required { get; init; } = [];
+
+    /// <summary>The Required reviewers, by name, whom the round that waits goes without, or whom the next one would; none for a Decision request.</summary>
+    public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
+
+    /// <summary>The ids of the reviewers the next round would leave out for they can no longer review; none while a round waits.</summary>
+    public IReadOnlyCollection<long> LeftOutIds { get; init; } = [];
 }

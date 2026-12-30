@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.People;
 using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
@@ -37,8 +38,21 @@ public sealed record DeliverableView(
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
 
-    /// <summary>Whether it cannot be approved without a reviewer who is deactivated, until its Author asks somebody else.</summary>
+    /// <summary>Whether it cannot be approved without a reviewer who is deactivated, until somebody else is asked.</summary>
     public bool IsStalled { get; init; }
+
+    /// <summary>Whether the account of the current round's Author is deactivated.</summary>
+    public bool IsAuthorDeactivated { get; init; }
+
+    /// <summary>The Required reviewers who can no longer review and whom nobody stands in for: those the round that waits goes without, or the next one would when the reader may ask for it.</summary>
+    public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
+
+    /// <summary>The other reviewers who can no longer review, whom the next round the reader may ask for leaves out.</summary>
+    public IReadOnlyList<PersonSummary> LeftOut { get; init; } = [];
+
+    /// <summary>The reviewers the next round asks again.</summary>
+    [JsonIgnore]
+    public IEnumerable<ReviewerView> AskedAgain => Reviewers.Where(reviewer => !reviewer.IsDeactivated && LeftOut.Concat(UnableRequired).All(person => person.Id != reviewer.Person.Id));
 
     /// <summary>
     ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
@@ -55,7 +69,7 @@ public sealed record DeliverableView(
         ReviewRound current = deliverable.CurrentRound;
         return new DeliverableView(deliverable.Id, deliverable.Name, deliverable.IsOptional, deliverable.Rule, deliverable.Outcome, deliverable.IsOver,
             deliverable.Approvals, deliverable.ApprovalsNeeded,
-            reviewers.Select(reviewer => ReviewerView.From(deliverable, reviewer)).ToList(),
+            reviewers.Select(reviewer => ReviewerView.From(reviewer, new ReviewedDeliverable(deliverable, reading.Required))).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
             deliverable.Rounds.Select(round => ReviewRoundView.From(round, new RoundReading(rights.CanAttach && round == current, reading.Texts))).ToList(),
             rights.CanAnswer,
@@ -68,6 +82,9 @@ public sealed record DeliverableView(
         {
             HasDraft = reading.HasDraft,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
+            IsAuthorDeactivated = current.Author.IsDeactivated,
+            UnableRequired = reading.UnableRequired,
+            LeftOut = reviewers.Where(reviewer => reading.LeftOutIds.Contains(reviewer.PersonId) && reading.UnableRequired.All(person => person.Id != reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
         };
     }
 
@@ -133,7 +150,7 @@ public sealed record DeliverableView(
         };
     }
 
-    /// <summary>The deliverable submitted again as <paramref name="round" />, waiting for all its reviewers.</summary>
+    /// <summary>The deliverable submitted again as <paramref name="round" />, waiting for all its reviewers who can still review.</summary>
     public DeliverableView Resubmitted(ReviewRoundView round) => !CanResubmit ? this : this with
     {
         Rounds = [.. Rounds, round],
@@ -143,8 +160,9 @@ public sealed record DeliverableView(
         IsLate = false,
         DueDate = round.DueDate,
         Approvals = 0,
-        Reviewers = Reviewers.Select(reviewer => reviewer.Answering(null)).ToList(),
-        WaitingOn = Reviewers.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.Person).ToList(),
+        Reviewers = AskedAgain.Select(reviewer => reviewer.Answering(null)).ToList(),
+        WaitingOn = AskedAgain.Select(reviewer => reviewer.Person).ToList(),
+        LeftOut = [],
         CanResubmit = false,
         CanAttach = false,
     };

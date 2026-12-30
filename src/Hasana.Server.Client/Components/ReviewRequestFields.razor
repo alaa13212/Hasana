@@ -224,13 +224,15 @@
         if (part.IsOptional || part.IsPullRequest)
             return [];
 
-        long? authorId = Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id;
-        return Options.RequiredOn(AskedOf(part)?.Id, authorId).Where(id => id != Me?.Id).ToList();
+        return Options.RequiredOn(AskedOf(part)?.Id, AuthorIdOf(part)).Where(id => id != Me?.Id).ToList();
     }
+
+    /// <summary>The id of whoever submitted the current round of a deliverable being changed; the signed-in person's for one asked now.</summary>
+    private long? AuthorIdOf(DeliverableForm part) => Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id ?? Me?.Id;
 
     /// <summary>The Required reviewers who can no longer review and so are not asked about a deliverable that takes them.</summary>
     private IReadOnlyList<PersonSummary> UnableOn(DeliverableForm part) =>
-        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(AskedOf(part)?.Id).Where(person => person.Id != Me?.Id).ToList();
+        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(AskedOf(part)?.Id, AuthorIdOf(part)).Where(person => person.Id != Me?.Id).ToList();
 
     private void Seat(DeliverableForm part) => part.ReviewerIds = part.ReviewerIds.Union(RequiredOn(part)).ToList();
 
@@ -366,7 +368,9 @@
 
     private IReadOnlyList<PersonSummary> PeopleFor(DeliverableForm part)
     {
-        IReadOnlyList<PersonSummary> existing = AskedOf(part)?.Reviewers.Where(reviewer => !reviewer.IsGone).Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList() ?? [];
+        DeliverableView? asked = AskedOf(part);
+        IEnumerable<ReviewerView> askable = (part.Id is null ? asked?.AskedAgain : asked?.Reviewers.Where(reviewer => !reviewer.IsGone)) ?? [];
+        List<PersonSummary> existing = askable.Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList();
         return existing.Count == 0 ? Options.Candidates : Options.Candidates.Concat(existing).DistinctBy(person => person.Id).ToList();
     }
 

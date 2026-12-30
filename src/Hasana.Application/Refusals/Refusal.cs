@@ -333,7 +333,7 @@ public enum Refusal
     /// <summary>The person asking for a review is one of its reviewers.</summary>
     AuthorCannotReview,
 
-    /// <summary>The person named, or giving the verdict, is a Guest of the task's team, and Guests never review.</summary>
+    /// <summary>Someone asked to review, named as a Required reviewer of a project or template, or giving a verdict is a Guest of the team whose work it is, and Guests never review.</summary>
     GuestCannotReview,
 
     /// <summary>The approval rule is not all, any one or a number of the reviewers.</summary>

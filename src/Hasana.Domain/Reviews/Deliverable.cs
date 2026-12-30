@@ -39,7 +39,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
     public bool IsAwaited { get; set; }
 
-    /// <summary>Whether its Author was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    /// <summary>Whether its Author, or the assignee in place of a deactivated one, was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
     public bool IsStallTold { get; set; }
 
     /// <summary>The folded text of the row that search looks in.</summary>
@@ -113,10 +113,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         }
     }
 
-    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated.</summary>
+    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated; needs each reviewer's person loaded.</summary>
     public IEnumerable<long> WaitingOn => Unanswered.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.PersonId);
 
-    /// <summary>Whether the review waits for it and it cannot be approved without a reviewer who is deactivated, until its Author asks somebody else.</summary>
+    /// <summary>Whether the review waits for it and it cannot be approved without a reviewer who is deactivated, until somebody else is asked; needs each reviewer's person loaded.</summary>
     public bool IsStalled
     {
         get
@@ -156,8 +156,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     public bool CanBecomeOptional => IsOptional || !HasOpenObjection;
 
     /// <summary>
-    ///     Whether nobody is asked to answer: no reviewer or team is left, until someone is named, or the pull request GitHub decides is a
-    ///     draft.
+    ///     Whether nobody is asked to answer: no team and no reviewer who is not deactivated is left, until someone is named, or the pull request
+    ///     GitHub decides is a draft; needs each reviewer's person loaded.
     /// </summary>
     public bool HasNobodyToAnswer => IsMirrored ? PullRequest is { IsDraft: true } : TeamId is null && !WaitingOn.Any();
 
@@ -352,13 +352,14 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         return IsReviewer(targetId) ? VerdictDenial.AlreadyReviewer : null;
     }
 
-    /// <summary>Replaces <paramref name="personId" /> with <paramref name="targetId" />, who keeps any routed team and stands in for the Required reviewer it was asked of.</summary>
-    public void Hand(long personId, long targetId)
+    /// <summary>Replaces who hands the review on with who takes it, who keeps any routed team and stands in for every Required reviewer the other answered for, among them the other.</summary>
+    public void Hand(ReviewHandOff handOff)
     {
-        ReviewReviewer current = Reviewers.Single(reviewer => reviewer.PersonId == personId);
+        ReviewReviewer current = Reviewers.Single(reviewer => reviewer.PersonId == handOff.FromPersonId);
         Reviewers.Remove(current);
-        long? requiredId = current.StandsInForId ?? (current.IsRequired ? personId : null);
-        Reviewers.Add(new ReviewReviewer { PersonId = targetId, IsRequired = current.IsRequired, StandsInForId = requiredId == targetId ? null : requiredId, TeamId = current.TeamId });
+        IEnumerable<long> own = current.IsRequired && handOff.RequiredIds.Contains(current.PersonId) ? [current.PersonId] : [];
+        List<long> answeredFor = current.StandsInForIds.Union(own).Where(id => id != handOff.ToPersonId).ToList();
+        Reviewers.Add(new ReviewReviewer { PersonId = handOff.ToPersonId, IsRequired = current.IsRequired, StandsInForIds = answeredFor, TeamId = current.TeamId });
     }
 
     /// <summary>Why <paramref name="viewer" /> may not route this team review to <paramref name="targetId" />, or null when they may.</summary>

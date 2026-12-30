@@ -3,15 +3,17 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
 /// <summary>Gives each task that waited for the person to its Author, or back to them, as their account now stands.</summary>
-internal sealed class RecheckReviewsHandler(HasanaDbContext db, IWorkChanges changes, ITaskReviews reviews, IReviewFollowUp followUp) : IJobHandler<RecheckReviews>
+internal sealed class RecheckReviewsHandler(HasanaDbContext db, IWorkChanges changes, ITaskReviews reviews, IReviewFollowUp followUp, IChangeActor actor) : IJobHandler<RecheckReviews>
 {
     public async Task HandleAsync(RecheckReviews job, CancellationToken cancellationToken)
     {
+        actor.ActAs(SystemActor.HASANA);
         List<long> taskIds = await db.Tasks
             .Where(task => task.ClosedAt == null
                            && (task.Review!.Deliverables.Any(deliverable => deliverable.Reviewers.Any(reviewer => reviewer.PersonId == job.PersonId))

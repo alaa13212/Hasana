@@ -273,7 +273,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (candidates.All(person => person.Id != targetId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
-            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId, clock.GetUtcNow()));
+            IReadOnlyList<long> required = (await reviewers.ReadRequirementAsync(task, cancellationToken)).RequiredIds;
+            ReviewTransition transition = new ReviewedTask(task, state).HandWork(deliverable, new ReviewHandOff(callerId, targetId, clock.GetUtcNow()) { RequiredIds = required });
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceReviewHandedAsync(task, new ReviewHandOffNotice(deliverable.CurrentRound, targetId), cancellationToken);
         }, cancellationToken);
@@ -759,8 +760,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             return [];
 
         return review.Deliverables.SelectMany(deliverable => deliverable.Reviewers
-                .Where(reviewer => reviewer.StandsInForId is { } requiredId && requirement.RequiredIds.Contains(requiredId) && requirement.AbleIds.Contains(reviewer.PersonId))
-                .Select(reviewer => new StandIn(deliverable.Id, reviewer.StandsInForId!.Value, PersonSummary.From(reviewer.Person))))
+                .Where(reviewer => requirement.AbleIds.Contains(reviewer.PersonId))
+                .SelectMany(reviewer => reviewer.StandsInForIds.Where(requirement.RequiredIds.Contains).Select(requiredId => new StandIn(deliverable.Id, requiredId, PersonSummary.From(reviewer.Person)))))
             .ToList();
     }
 

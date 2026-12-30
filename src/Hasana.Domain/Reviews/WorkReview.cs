@@ -209,7 +209,7 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Replaces a reviewer on <paramref name="deliverable" /> with a teammate.</summary>
     public void Hand(Deliverable deliverable, ReviewHandOff handOff)
     {
-        deliverable.Hand(handOff.FromPersonId, handOff.ToPersonId);
+        deliverable.Hand(handOff);
         NoteChange();
     }
 

@@ -17,4 +17,8 @@ public static class PeopleWordsExtensions
     /// <summary>Tells that <paramref name="people" />, each a Required reviewer, can no longer review.</summary>
     public static LocalizedString UnableRequired(this IStringLocalizer<Strings> localizer, IEnumerable<PersonSummary> people) =>
         localizer["RequiredCannotReview", localizer.ListOf(people.Select(person => person.Name))];
+
+    /// <summary>Tells that <paramref name="people" /> can no longer review and are not asked again.</summary>
+    public static LocalizedString LeftOut(this IStringLocalizer<Strings> localizer, IEnumerable<PersonSummary> people) =>
+        localizer["ReviewersLeftOut", localizer.ListOf(people.Select(person => person.Name))];
 }

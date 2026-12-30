@@ -267,7 +267,7 @@ internal sealed class IntakeService(
     {
         Dictionary<long, int> waiting = [];
         List<Deliverable> deliverables = await db.Deliverables.AsNoTracking()
-            .Include(deliverable => deliverable.Reviewers)
+            .Include(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
             .Include(deliverable => deliverable.Rounds)
             .ThenInclude(round => round.Verdicts)
             .Where(deliverable => deliverable.Review.Task.ClosedAt == null

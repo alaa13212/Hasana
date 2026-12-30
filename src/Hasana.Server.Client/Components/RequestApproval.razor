@@ -54,6 +54,10 @@
             else
             {
                 <ReviewRequestFields @key="Model" TaskId="Detail.Id" Prefill="write => Prefill(Model, write)" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null" OnUploaded="StateHasChanged"/>
+                @if (AskedBefore(Picked.TypeId) is { IsPending: false } before)
+                {
+                    <NextRoundHints Id="next-round-typed" Deliverable="before" ShouldCount="Detail.Review is { ShouldCountEarlierApprovals: true }" IsRequiredNamed="false"/>
+                }
                 <TextField @key="@((Model, true))" Id="@NOTE_ID" Label="@Localizer["NoteToReviewers"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="((RequestApprovalForm)Model).Note"/>
             }
         </ChildContent>
@@ -191,10 +195,13 @@
         IsRequired = type.IsRequired,
     };
 
+    /// <summary>The task's deliverable of the Review type with <paramref name="typeId" />; null for none, or no type.</summary>
+    private DeliverableView? AskedBefore(long? typeId) => typeId is null ? null : Detail.Review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
+
     /// <summary>The form a Work review type starts from: the defaults of the type, or what the task's deliverable of that type asks now.</summary>
     private RequestApprovalForm ReviewOf(OfferedReviewType type)
     {
-        DeliverableView? asked = Detail.Review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == type.Id);
+        DeliverableView? asked = AskedBefore(type.Id);
         DeliverableForm part = asked is null
             ? new DeliverableForm
             {
@@ -208,7 +215,7 @@
             {
                 Name = asked.Name,
                 IsOptional = asked.IsOptional,
-                ReviewerIds = asked.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
                 ApprovalsAsked = asked.ApprovalsAsked,

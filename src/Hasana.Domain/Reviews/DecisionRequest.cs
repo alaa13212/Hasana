@@ -19,7 +19,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>Whether its Author was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    /// <summary>Whether its Author, or the assignee in place of a deactivated one, was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
     public bool IsStallTold { get; set; }
 
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
@@ -48,7 +48,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     /// <summary>Whether the decider's answer is waited for.</summary>
     public bool IsWaiting => CurrentRound is { EndedAt: null, Outcome: null };
 
-    /// <summary>Whether it waits for a decider who is deactivated, until its Author asks somebody else; its decider needs to be loaded.</summary>
+    /// <summary>Whether it waits for a decider who is deactivated, until somebody else is asked; its decider needs to be loaded.</summary>
     public bool IsStalled => IsWaiting && CurrentRound.Decider is { IsDeactivated: true };
 
     /// <summary>Whether the request is neither decided nor withdrawn: it waits for its decider, or for its Author to ask again.</summary>

@@ -39,16 +39,16 @@ public sealed record ReviewRequestOptions(
     /// <summary>The ids of those required on the deliverable with <paramref name="deliverableId" />, null for a new one, none of them its Author with <paramref name="authorId" />: each Required reviewer, or whoever stands in for them.</summary>
     public IReadOnlyList<long> RequiredOn(long? deliverableId, long? authorId)
     {
-        List<StandIn> standIns = StandIns.Where(standIn => standIn.DeliverableId == deliverableId && standIn.Person.Id != authorId && standIn.RequiredId != authorId).ToList();
+        List<StandIn> standIns = StandInsOn(deliverableId, authorId).ToList();
         return Required.Select(person => person.Id).Where(id => id != authorId && standIns.TrueForAll(standIn => standIn.RequiredId != id))
             .Concat(standIns.Select(standIn => standIn.Person.Id))
             .Distinct()
             .ToList();
     }
 
-    /// <summary>The Required reviewers who can no longer review the deliverable with <paramref name="deliverableId" />, null for a new one, and have nobody standing in for them.</summary>
-    public IReadOnlyList<PersonSummary> UnableOn(long? deliverableId) =>
-        UnableRequired.Where(person => StandIns.All(standIn => standIn.DeliverableId != deliverableId || standIn.RequiredId != person.Id)).ToList();
+    /// <summary>The Required reviewers who can no longer review the deliverable with <paramref name="deliverableId" />, null for a new one, none of them its Author with <paramref name="authorId" />, and have nobody standing in for them.</summary>
+    public IReadOnlyList<PersonSummary> UnableOn(long? deliverableId, long? authorId) =>
+        UnableRequired.Where(person => person.Id != authorId && StandInsOn(deliverableId, authorId).All(standIn => standIn.RequiredId != person.Id)).ToList();
 
     /// <summary><paramref name="asking" /> with everyone and everything the ids of <paramref name="form" /> stand for among the options.</summary>
     public DeliverableAsking Naming(DeliverableForm form, DeliverableAsking asking) => asking with
@@ -58,6 +58,10 @@ public sealed record ReviewRequestOptions(
         Name = Types.FirstOrDefault(type => type.Id == form.TypeId)?.Name ?? form.Name,
         Kind = Kinds.FirstOrDefault(kind => kind.Id == form.KindId) is { } kind ? DeliverableKindSummary.From(kind) : null,
     };
+
+    /// <summary>Those standing in on the deliverable with <paramref name="deliverableId" /> while its Author has <paramref name="authorId" />.</summary>
+    private IEnumerable<StandIn> StandInsOn(long? deliverableId, long? authorId) =>
+        StandIns.Where(standIn => standIn.DeliverableId == deliverableId && standIn.Person.Id != authorId && standIn.RequiredId != authorId);
 }
 
 /// <summary>Whom a review of a task may be asked of, and with which Review types, each as <see cref="ReviewRequestOptions" /> names it.</summary>

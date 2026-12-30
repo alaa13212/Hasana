@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -78,7 +79,6 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         WorkReview? review = await db.WorkReviews.AsNoTrackingWithIdentityResolution()
             .Include(item => item.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Team)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
-            .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.StandsInFor)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Author)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Verdicts.OrderBy(verdict => verdict.Id)).ThenInclude(verdict => verdict.Reviewer)
             .Include(item => item.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
@@ -95,25 +95,26 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         ReviewTexts texts = await ReadTextsAsync(review.Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Select(verdict => verdict.Comment), canEdit: false, cancellationToken);
         HashSet<long> drafted = await ReadDraftedAsync(review.Id, cancellationToken);
+        ReviewRequirement requirement = await reviewers.ReadRequirementAsync(task, cancellationToken);
+        IReadOnlyList<PersonSummary> required = requirement.RequiredIds.Count == 0
+            ? []
+            : PersonSummary.ByName(await db.People.AsNoTracking().Where(person => requirement.RequiredIds.Contains(person.Id)).ToListAsync(cancellationToken));
+        List<Person> askable = canChange ? review.Deliverables.Where(deliverable => deliverable is { IsPending: false, IsMirrored: false }).SelectMany(deliverable => deliverable.Reviewers).Select(reviewer => reviewer.Person).DistinctBy(person => person.Id).ToList() : [];
+        IReadOnlyList<long> unable = await reviewers.ReadUnableAsync(task, askable, cancellationToken);
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts) { HasDraft = drafted.Contains(deliverable.Id) });
+            IReadOnlyList<long> unableRequired = requirement.MissingOn(deliverable, viewer);
+            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts)
+            {
+                HasDraft = drafted.Contains(deliverable.Id),
+                Required = required,
+                UnableRequired = required.Where(person => unableRequired.Contains(person.Id)).ToList(),
+                LeftOutIds = deliverable.IsPending ? [] : unable,
+            });
         }).ToList();
         bool shouldCount = task.Project.ShouldCountStaleApprovals && review.ReturnedAt is null;
-        return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables, await ReadUnableAsync(task, review, cancellationToken), shouldCount));
-    }
-
-    /// <summary>The Required reviewers, by name, whom a deliverable of <paramref name="review" /> that waits goes without; none once <paramref name="task" /> is closed.</summary>
-    private async Task<IReadOnlyList<PersonSummary>> ReadUnableAsync(TaskItem task, WorkReview review, CancellationToken cancellationToken)
-    {
-        List<Deliverable> open = review.Deliverables.Where(deliverable => deliverable is { IsOptional: false, IsMirrored: false, PullRequest: null }).ToList();
-        if (task.IsClosed || open.Count == 0)
-            return [];
-
-        ReviewRequirement requirement = await reviewers.ReadRequirementAsync(task, cancellationToken);
-        long[] unable = open.SelectMany(deliverable => requirement.UnableOn(deliverable, deliverable.CurrentRound.AuthorId).Where(id => !deliverable.IsReviewer(id))).Distinct().ToArray();
-        return unable.Length == 0 ? [] : PersonSummary.ByName(await db.People.AsNoTracking().Where(person => unable.Contains(person.Id)).ToListAsync(cancellationToken));
+        return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables, shouldCount));
     }
 
     private static async Task<IReadOnlyDictionary<long, TaskReviewState>> StatesOfAsync(IReadOnlyCollection<TaskItem> tasks, ReviewSource source, CancellationToken cancellationToken)

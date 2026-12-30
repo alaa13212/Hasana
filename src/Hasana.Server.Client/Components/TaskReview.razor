@@ -81,9 +81,9 @@
                                     {
                                         <span class="text-muted">@Localizer["RequiredReviewer"]</span>
                                     }
-                                    @if (asked?.StandsInFor is { } required)
+                                    @if (asked is { StandsInFor.Count: > 0 })
                                     {
-                                        <span class="text-muted">@Localizer.WithUserText("StandsInFor", required.Name)</span>
+                                        <span class="text-muted">@Localizer.WithUserText("StandsInFor", new ListedText(asked.StandsInFor.Select(required => required.Name)))</span>
                                     }
                                     @if (asked is { IsDeactivated: true })
                                     {
@@ -146,7 +146,7 @@
                     }
                     @if (deliverable.IsStalled)
                     {
-                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author"/>
+                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated"/>
                     }
                     @if (read.CanAnswer)
                     {
@@ -387,11 +387,15 @@
                                MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
                 }
                 <TextField Id="@($"resubmit-note-{deliverable.Id}")" Label="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="resubmitForm.Note"/>
-                <EarlierApprovalsHint Deliverable="deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
+                <NextRoundHints Id="@($"next-round-{deliverable.Id}")" Deliverable="deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
             </InlineForm>
         }
         else if (deliverable.CanResubmit && IsChoosingAfterRejection)
         {
+            @if (deliverable.LeftOut.Count + deliverable.UnableRequired.Count > 0)
+            {
+                <div class="w-full"><NextRoundHints Id="@($"next-round-{deliverable.Id}")" Deliverable="deliverable" ShouldCount="ShouldCountEarlierApprovals"/></div>
+            }
             <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["ResubmitReview"]" OnClick="() => Resubmit(deliverable.Id)"/>
         }
         else if (deliverable.CanResubmit)

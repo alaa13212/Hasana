@@ -18,9 +18,12 @@ internal interface ITaskReviewers
     /// <summary>The ids of those of <paramref name="people" /> who may no longer review the work of the team with <paramref name="teamId" />.</summary>
     Task<IReadOnlyList<long>> ReadUnableAsync(long teamId, IReadOnlyCollection<Person> people, CancellationToken cancellationToken);
 
+    /// <summary>The ids of those of <paramref name="people" /> who may no longer review <paramref name="task" />, which needs its project loaded.</summary>
+    Task<IReadOnlyList<long>> ReadUnableAsync(TaskItem task, IReadOnlyCollection<Person> people, CancellationToken cancellationToken);
+
     /// <summary>
-    ///     Whose Approve the owning project of <paramref name="task" />, which needs it loaded, requires, and who may review the task; nobody may in the answer when the project
-    ///     requires nobody.
+    ///     Whose Approve the owning project of <paramref name="task" />, which needs it loaded, requires, and which of them and of the stand-ins on the task may review it; nobody
+    ///     may in the answer when the project requires nobody.
     /// </summary>
     Task<ReviewRequirement> ReadRequirementAsync(TaskItem task, CancellationToken cancellationToken);
 

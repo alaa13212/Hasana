@@ -10,7 +10,7 @@
     </Buttons>
     <ChildContent>
         <TextField Id="@NoteId" Label="@Localizer["WhatChanged"]" IsLabelHidden="true" Placeholder="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="_form.Note"/>
-        <EarlierApprovalsHint Deliverable="Deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
+        <NextRoundHints Id="@($"next-round-{DeliverableId}")" Deliverable="Deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
     </ChildContent>
 </RefusalForm>
 
