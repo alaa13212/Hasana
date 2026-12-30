@@ -50,7 +50,7 @@ public sealed class RuleTryScreenTests : RuleScreenContextBase
         Assert.Equal(answer, page.Find("#rule-try-answer[role=status]").TextContent);
         Assert.Equal(
             [("rule-conditions", passes), ("rule-action-0", runs), ("rule-branch-1", taken), ("rule-action-1", runs), ("rule-branch-2", taken), ("rule-action-2", runs)],
-            page.FindAll(".rule-step.is-run .rule-step-words").Select(step => (step.Id!, step.QuerySelector(".rule-step-runs")!.TextContent)));
+            page.FindAll(".rule-step.is-run .rule-step-words").Select(step => (step.Id!, step.QuerySelector(".rule-step-mark")!.TextContent)));
         Assert.Equal(["rule-branch-3", "rule-action-3"], page.FindAll(".rule-step.is-passed-over .rule-step-words").Select(step => step.Id));
         AssertFitsAPhone(page);
 
@@ -148,6 +148,94 @@ public sealed class RuleTryScreenTests : RuleScreenContextBase
         await page.Find("#rule-try-task").ClickAsync();
 
         Assert.Equal(none, page.WaitForElement("#rule-try-task-empty").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Stopping_takes_away_what_the_try_was_refused_for(string code)
+    {
+        UseLanguage(code);
+        Server.Refuse<IRuleTrialService, RuleTrial>(service => service.FindRouteAsync(default!, default), Refusal.UnknownTask);
+        IRenderedComponent<RulePage> page = Show();
+        await PickAsync(page);
+        Assert.NotEmpty(page.FindAll("#rule-try [role=alert]"));
+
+        await page.Find("#rule-try-stop").ClickAsync();
+
+        Assert.Empty(page.FindAll("#rule-try [role=alert]"));
+        Tell(new RuleTrial(RuleTrialOutcome.Passed, [IdOf(1)], DidMatchNone: false));
+        await PickAsync(page);
+        Assert.NotEmpty(page.FindAll(".is-run"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_try_stopped_while_it_is_read_tells_nothing_when_it_is_refused_later(string code)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<RuleTrial> held = Server.HoldNext<IRuleTrialService, RuleTrial>(service => service.FindRouteAsync(default!, default));
+        IRenderedComponent<RulePage> page = Show();
+        Task picking = PickAsync(page);
+        page.WaitForAssertion(() => Assert.Single(Tried()));
+
+        await page.WaitForElement("#rule-try-stop").ClickAsync();
+        held.SetException(new RefusedException(Refusal.UnknownTask));
+        await picking;
+
+        Assert.Empty(page.FindAll("#rule-try [role=alert], #rule-try-stop"));
+        await PickAsync(page);
+        Assert.NotEmpty(page.FindAll(".is-run"));
+    }
+
+    [Theory]
+    [InlineData("en", "There is no connection, so this is not possible now.", "No task the rule can be about matches")]
+    [InlineData("ar", "لا يوجد اتصال، فلا يمكن فعل هذا الآن.", "لا توجد مهمة تخصها القاعدة وتطابق")]
+    public async Task A_search_for_a_task_that_is_refused_says_why_and_one_that_finds_none_says_only_that(string code, string refused, string none)
+    {
+        UseLanguage(code);
+        Server.Refuse<IRuleTrialService, IReadOnlyList<SearchSuggestion>>(service => service.FindTasksAsync(default!, default), Refusal.NoConnection);
+        IRenderedComponent<RulePage> page = Show();
+
+        await page.Find("#rule-try-task").ClickAsync();
+
+        Assert.Equal(refused, page.WaitForElement("#rule-try-task-none").TextContent);
+        Assert.Empty(page.FindAll("#rule-try-task-empty"));
+        await page.Find("#rule-try-task-search").InputAsync("blue");
+        Assert.Equal(refused, page.Find("#rule-try-task-none").TextContent);
+
+        Server.Answer<IRuleTrialService, IReadOnlyList<SearchSuggestion>>(service => service.FindTasksAsync(default!, default), []);
+        await page.Find("#rule-try-task-search").InputAsync("green");
+        page.WaitForAssertion(() => Assert.StartsWith(none, page.Find("#rule-try-task-none").TextContent, StringComparison.Ordinal));
+        Assert.Contains("green", page.Find("#rule-try-task-none").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Letting_other_rules_set_it_off_is_tried_again(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = Show();
+        await PickAsync(page);
+
+        await page.Find("#rule-chained").ChangeAsync(true);
+
+        page.WaitForAssertion(() => Assert.Equal([false, true], Tried().Select(form => form.Rule.CanBeSetOffByRules)));
+        await page.Find("#rule-try-task").ClickAsync();
+        Assert.True(Server.Sent<IRuleTrialService, RuleTaskQuery>(service => service.FindTasksAsync(default!, default))[^1].CanBeSetOffByRules);
+    }
+
+    [Theory]
+    [InlineData("en", "Does not apply")]
+    [InlineData("ar", "خارج مسار المهمة")]
+    public async Task A_step_the_task_does_not_get_to_says_so_to_a_screen_reader(string code, string passedOver)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = Show();
+
+        await PickAsync(page);
+
+        Assert.Equal([passedOver, passedOver], page.FindAll(".rule-step.is-passed-over .rule-step-order .sr-only").Select(words => words.TextContent));
+        Assert.Empty(page.FindAll(".rule-step.is-run .sr-only.rule-step-mark"));
     }
 
     [Theory]

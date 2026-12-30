@@ -8,7 +8,7 @@ using Hasana.Domain.Rules;
 namespace Hasana.Application.Rules;
 
 /// <summary>A Rule as it is saved, all together.</summary>
-public sealed class RuleForm : RuleHolderFormBase, ICompositeForm, IRuleSteps<RuleActionForm, RuleBranchForm>, IConditionedForm
+public sealed class RuleForm : RuleHolderFormBase, IRuleTaskBounds, ICompositeForm, IRuleSteps<RuleActionForm, RuleBranchForm>, IConditionedForm
 {
     /// <summary>The Rule to change; null for a new one.</summary>
     public long? RuleId { get; set; }
@@ -131,6 +131,9 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm, IRuleSteps<Ru
     /// <summary>The Rule itself and each of its Branches.</summary>
     public IEnumerable<IConditionedForm> ConditionedParts() => this.BranchesInside().Prepend<IConditionedForm>(this);
 
+    /// <summary>What two states of the Rule have the same of when they are about the same tasks and send each the same way: all but the name, the trigger and the actions.</summary>
+    public string RouteKey() => string.Join('\n', ConditionedParts().Select(KeyOf).Prepend($"{CanRunOnSubtasks} {CanBeSetOffByRules}"));
+
     /// <summary>The ids of the people chosen, since the Rule was read, to be assigned tasks.</summary>
     public IReadOnlyCollection<long> ChosenPersonIds() =>
         AllActions.Where(action => action.IsPersonChosen).Select(action => action.PersonId)
@@ -148,6 +151,14 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm, IRuleSteps<Ru
         Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && RuleFilter.IsSame(Conditions, rule.Conditions)
         && (CanRunOnSubtasks, CanBeSetOffByRules) == (rule.CanRunOnSubtasks, rule.CanBeSetOffByRules)
         && this.IsDoingAs(rule);
+
+    /// <summary>What <paramref name="part" /> adds to <see cref="RouteKey" />.</summary>
+    private static string KeyOf(IConditionedForm part)
+    {
+        RuleBranchForm? branch = part as RuleBranchForm;
+        int hidden = part.Conditions?.AllConditions().Count(condition => condition.IsHidden) ?? 0;
+        return $"{part.BranchId} {branch?.IsOtherwise} {branch?.Branches.Count} {part.HasCompleteConditions} {hidden} {FilterAddress.Write(part.Conditions)}";
+    }
 
     /// <summary>Has <paramref name="mine" /> keep what the server says of <paramref name="kept" />, which asks the same.</summary>
     private static void TakeOver(FilterGroup? mine, FilterGroup? kept)

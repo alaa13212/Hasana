@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
@@ -17,10 +18,13 @@ internal interface IRuleConditions
     Task<ChosenRoute?> ChooseRouteAsync(Rule rule, long taskId, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="ChooseRouteAsync" /> with the rights <paramref name="reading" /> says, and why there is no route when there is none.</summary>
-    Task<FoundRoute> FindRouteAsync(Rule rule, RouteReading reading, CancellationToken cancellationToken);
+    Task<FoundRouteBase> FindRouteAsync(Rule rule, RouteReading reading, CancellationToken cancellationToken);
 
-    /// <summary>The tasks a Rule of <paramref name="holder" /> can be about, whoever may read them: those its project lists, closed ones too, those that wait in its Intake, or those on its person's My Tasks.</summary>
-    Task<IQueryable<TaskItem>> TasksOfAsync(RuleHolder holder, bool canRunOnSubtasks, CancellationToken cancellationToken);
+    /// <summary>
+    ///     The tasks a Rule within <paramref name="bounds" /> can be about, whoever may read them: those its project lists, closed ones too, those that wait in its Intake, or those on its person's
+    ///     My Tasks but for the ones a Rule gave them, unless other Rules set it off. Subtasks are among them only if it runs on those.
+    /// </summary>
+    Task<IQueryable<TaskItem>> TasksWithinAsync(IRuleTaskBounds bounds, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Has <paramref name="conditions" /> of a Rule of <paramref name="holder" /> keep the ids of the Custom fields and options they name and call those what they are called now, or for an Intake
@@ -38,7 +42,7 @@ internal interface IRuleConditions
     Task HideAsync(IReadOnlyDictionary<long, FilterGroup> conditions, CancellationToken cancellationToken);
 
     /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, for an Intake those that wait there, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
-    Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
+    Task<int?> CountOpenAsync(RuleMatchForm wanted, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.IncompleteRule" /> any of <paramref name="conditions" /> of a Rule of <paramref name="holder" /> with something left to choose, and with <see cref="Refusal.InvalidFilter" /> those that ask for the reader, or

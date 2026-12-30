@@ -16644,6 +16644,12 @@
   <data name="RuleTryNoTasks" xml:space="preserve">
     <value>لا توجد مهام لتجربتها عليها.</value>
   </data>
+  <data name="RuleTryNoMatch" xml:space="preserve">
+    <value>لا توجد مهمة تخصها القاعدة وتطابق «{0}».</value>
+  </data>
+  <data name="RuleTrialMarkPassedOver" xml:space="preserve">
+    <value>خارج مسار المهمة</value>
+  </data>
   <data name="RuleTryLimits" xml:space="preserve">
     <value>يوضح هذا المسار الذي تسلكه المهمة فقط. لا ينتظر ما يشغّل القاعدة، وقد لا يُسمح بإجراء ما عند تشغيلها.</value>
   </data>
@@ -16674,13 +16680,13 @@
   <data name="RuleTryNotAbout" xml:space="preserve">
     <value>لا تخص القاعدة هذه المهمة بوضعها الحالي. اختر مهمة أخرى.</value>
   </data>
-  <data name="RuleStepRuns" xml:space="preserve">
+  <data name="RuleTrialMarkRuns" xml:space="preserve">
     <value>تعمل</value>
   </data>
-  <data name="RuleStepTaken" xml:space="preserve">
+  <data name="RuleTrialMarkTaken" xml:space="preserve">
     <value>تسلكه المهمة</value>
   </data>
-  <data name="RuleStepPasses" xml:space="preserve">
+  <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>مستوفى</value>
   </data>
 </root>

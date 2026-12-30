@@ -16644,6 +16644,12 @@
   <data name="RuleTryNoTasks" xml:space="preserve">
     <value>There are no tasks to try it on.</value>
   </data>
+  <data name="RuleTryNoMatch" xml:space="preserve">
+    <value>No task the rule can be about matches “{0}”.</value>
+  </data>
+  <data name="RuleTrialMarkPassedOver" xml:space="preserve">
+    <value>Does not apply</value>
+  </data>
   <data name="RuleTryLimits" xml:space="preserve">
     <value>This shows only which way the task goes. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
   </data>
@@ -16674,13 +16680,13 @@
   <data name="RuleTryNotAbout" xml:space="preserve">
     <value>The rule is not about this task as it is now. Pick another task.</value>
   </data>
-  <data name="RuleStepRuns" xml:space="preserve">
+  <data name="RuleTrialMarkRuns" xml:space="preserve">
     <value>Runs</value>
   </data>
-  <data name="RuleStepTaken" xml:space="preserve">
+  <data name="RuleTrialMarkTaken" xml:space="preserve">
     <value>Taken</value>
   </data>
-  <data name="RuleStepPasses" xml:space="preserve">
+  <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>Passes</value>
   </data>
 </root>

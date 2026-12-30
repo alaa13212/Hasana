@@ -22,7 +22,7 @@ internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, I
         RefusalRules.Enforce(query);
         await access.RequireChangeAsync(query.Holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskItem> found = (await conditions.TasksOfAsync(query.Holder, query.CanRunOnSubtasks, cancellationToken)).AsNoTracking().Where(scope.Tasks);
+        IQueryable<TaskItem> found = (await conditions.TasksWithinAsync(query, cancellationToken)).AsNoTracking().Where(scope.Tasks);
         IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         if (terms.Count > 0)
             found = found.MatchingAll(task => task.NameSearchText, terms);
@@ -42,7 +42,7 @@ internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, I
         if (!await db.Tasks.Where(scope.Tasks).AnyAsync(task => task.Id == taskId, cancellationToken))
             throw new RefusedException(Refusal.UnknownTask);
 
-        if (!await (await conditions.TasksOfAsync(holder, rule.CanRunOnSubtasks, cancellationToken)).AnyAsync(task => task.Id == taskId, cancellationToken))
+        if (!await (await conditions.TasksWithinAsync(rule, cancellationToken)).AnyAsync(task => task.Id == taskId, cancellationToken))
             return RuleTrial.Without(RuleTrialOutcome.NotAbout);
 
         if (rule.ConditionedParts().Any(part => !part.HasCompleteConditions))
@@ -57,8 +57,12 @@ internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, I
 
         await conditions.FollowAsync(filters, holder, cancellationToken);
         RouteReading reading = new(taskId, await ReadScopeOfRuleAsync(form, cancellationToken) ?? scope) { TriedBy = scope };
-        (RuleTrialOutcome outcome, ChosenRoute? route) = await conditions.FindRouteAsync(rule.ToRuleWithoutActions(), reading, cancellationToken);
-        return route is null ? RuleTrial.Without(outcome) : RuleTrial.Of(route.Taken, route.Route);
+        return await conditions.FindRouteAsync(rule.ToRuleWithoutActions(), reading, cancellationToken) switch
+        {
+            FoundRouteBase.Chosen { Route: var route } => RuleTrial.Of(route.Taken, route.Route),
+            FoundRouteBase.Gone => RuleTrial.Without(RuleTrialOutcome.Gone),
+            _ => RuleTrial.Without(RuleTrialOutcome.NotPassed),
+        };
     }
 
     /// <summary>What the Rule of <paramref name="form" /> may read when it runs on the task; null for one of a person, who reads for it.</summary>

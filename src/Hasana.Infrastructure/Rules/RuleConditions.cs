@@ -38,23 +38,23 @@ internal sealed class RuleConditions(
 
     public async Task<ChosenRoute?> ChooseRouteAsync(Rule rule, long taskId, CancellationToken cancellationToken)
     {
-        FoundRoute found = await FindRouteAsync(rule, new RouteReading(taskId, await visibility.GetScopeAsync(cancellationToken)), cancellationToken);
-        if (found.Outcome == RuleTrialOutcome.Gone)
+        FoundRouteBase found = await FindRouteAsync(rule, new RouteReading(taskId, await visibility.GetScopeAsync(cancellationToken)), cancellationToken);
+        if (found is FoundRouteBase.Gone)
             logger.LogWarning("Rule {RuleId} of {Holder} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.Holder, taskId);
 
-        return found.Route;
+        return (found as FoundRouteBase.Chosen)?.Route;
     }
 
-    public async Task<FoundRoute> FindRouteAsync(Rule rule, RouteReading reading, CancellationToken cancellationToken)
+    public async Task<FoundRouteBase> FindRouteAsync(Rule rule, RouteReading reading, CancellationToken cancellationToken)
     {
         RuleFilters filters = RuleFilters.Of(rule);
         FilterGroup all = FilterGroup.Together(filters.All);
         await stale.MarkAsync(all, new ThingBounds(reading.TriedBy, rule.ProjectId), cancellationToken);
         if (all.AllConditions().Any(condition => RuleFilter.IsGone(condition, rule.Holder)))
-            return new FoundRoute(RuleTrialOutcome.Gone, null);
+            return new FoundRouteBase.Gone();
 
         if (filters.OnlyIf is { } onlyIf && await FindFirstMetAsync(new FiltersTried([onlyIf], rule.ProjectId, reading), cancellationToken) is null)
-            return new FoundRoute(RuleTrialOutcome.NotPassed, null);
+            return new FoundRouteBase.NotPassed();
 
         List<RuleAction> actions = [];
         List<RuleRouteStep> steps = [];
@@ -65,25 +65,29 @@ internal sealed class RuleConditions(
             actions.AddRange(rule.ActionsIn(at));
             IReadOnlyList<RuleBranch> set = rule.BranchesIn(at);
             if (set.Count == 0)
-                return FoundRoute.Of(new ChosenRoute(taken.Count == 0 ? null : new RuleRoute(steps, false), actions, taken));
+                return new FoundRouteBase.Chosen(new ChosenRoute(taken.Count == 0 ? null : new RuleRoute(steps, false), actions, taken));
 
             FiltersTried tried = new(set.Select(branch => filters.OfBranches.GetValueOrDefault(branch.Position)).ToList(), rule.ProjectId, reading);
             if (await FindFirstMetAsync(tried, cancellationToken) is not { } first)
-                return FoundRoute.Of(new ChosenRoute(new RuleRoute(steps, true), actions, taken));
+                return new FoundRouteBase.Chosen(new ChosenRoute(new RuleRoute(steps, true), actions, taken));
 
             steps.Add(new RuleRouteStep(first + 1, set[first].ConditionsText));
             taken.Add(set[first]);
         }
     }
 
-    public async Task<IQueryable<TaskItem>> TasksOfAsync(RuleHolder holder, bool canRunOnSubtasks, CancellationToken cancellationToken)
+    public async Task<IQueryable<TaskItem>> TasksWithinAsync(IRuleTaskBounds bounds, CancellationToken cancellationToken)
     {
-        (long? projectId, long? teamId, long? personId) = holder;
+        (long? projectId, long? teamId, long? personId) = bounds.Holder;
+        bool canRunOnSubtasks = bounds.CanRunOnSubtasks;
         if (teamId is { } intakeTeamId)
             return db.Tasks.WaitingIn(intakeTeamId, canRunOnSubtasks);
 
         if (personId is { } keeperId)
-            return (await listing.QueryAsync(keeperId, cancellationToken)).Where(task => canRunOnSubtasks || task.ParentId == null);
+        {
+            IQueryable<TaskItem> listed = (await listing.QueryAsync(keeperId, cancellationToken)).Where(task => canRunOnSubtasks || task.ParentId == null);
+            return bounds.CanBeSetOffByRules ? listed : listed.Where(db.IsNotGivenByRuleTo(keeperId));
+        }
 
         IQueryable<RuleListing> listings = db.RuleListings().Where(listed => listed.ProjectId == projectId && listed.CanRunOnSubtasks == canRunOnSubtasks);
         return db.Tasks.Where(task => listings.Any(listed => listed.TaskId == task.Id));
@@ -116,9 +120,9 @@ internal sealed class RuleConditions(
         }
     }
 
-    public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
+    public async Task<int?> CountOpenAsync(RuleMatchForm wanted, CancellationToken cancellationToken)
     {
-        (RuleHolder holder, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
+        (RuleHolder holder, FilterGroup? conditions) = (wanted.Holder, wanted.Conditions);
         FilterRules.EnforceTasks(conditions, canNameRoles: true);
         await KeepIdsAsync(conditions, holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -126,7 +130,7 @@ internal sealed class RuleConditions(
         if (conditions?.AllConditions().Any(condition => RuleFilter.IsGone(condition, holder)) == true)
             return null;
 
-        IQueryable<TaskItem> open = (await TasksOfAsync(holder, canRunOnSubtasks, cancellationToken)).Where(task => task.ClosedAt == null).Where(scope.Tasks);
+        IQueryable<TaskItem> open = (await TasksWithinAsync(wanted, cancellationToken)).Where(task => task.ClosedAt == null).Where(scope.Tasks);
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions?.WithoutRoles(), scope, holder.ProjectId) { IsMarked = true }, cancellationToken);
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }

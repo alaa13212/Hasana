@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Extensions
-@using Hasana.Application.Filtering
 @using Hasana.Application.Rules
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Browser
@@ -9,7 +8,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="rule-try" class="rule-try" role="group" aria-label="@Localizer["RuleTry"]" @oninput:stopPropagation>
-    <TaskPicker Id="@PICKER_ID" Label="@Localizer["RuleTry"]" ButtonClass="btn btn-sm rule-try-task" Placeholder="@Localizer["FindTask"]" EmptyText="@Localizer["RuleTryNoTasks"]" ChosenName="@_task?.Name" Find="FindAsync" OnPick="Pick">
+    <TaskPicker Id="@PICKER_ID" Label="@Localizer["RuleTry"]" ButtonClass="btn btn-sm rule-try-task" Placeholder="@Localizer["FindTask"]" EmptyText="@Localizer["RuleTryNoTasks"]" NoMatchKey="RuleTryNoMatch" ChosenName="@_task?.Name" Find="FindAsync" OnPick="Pick">
         <Face>
             @if (_task is { } task)
             {
@@ -51,7 +50,7 @@
     [Parameter, EditorRequired]
     public RenderFragment<RuleTrial?> ChildContent { get; set; } = null!;
 
-    protected override ReadSource? LoadsFor => _task is { } task ? new ReadSource(Content, task.Id, _picks, Content.CanRunOnSubtasks, WordsOf(Content)) : null;
+    protected override ReadSource? LoadsFor => _task is { } task ? new ReadSource(Content, task.Id, _picks, Content.RouteKey()) : null;
 
     protected override bool ShouldShowRecent => false;
 
@@ -67,12 +66,8 @@
         _tried = (source, trial);
     }
 
-    /// <summary>All that decides which tasks the Rule and each of its Branches take.</summary>
-    private static string WordsOf(RuleForm rule) => string.Join('\n', rule.ConditionedParts().Select(part =>
-        $"{part.BranchId} {(part as RuleBranchForm)?.IsOtherwise} {(part as RuleBranchForm)?.Branches.Count} {part.HasCompleteConditions} {part.Conditions?.AllConditions().Count(condition => condition.IsHidden)} {FilterAddress.Write(part.Conditions)}"));
-
     private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
-        Trials.FindTasksAsync(new RuleTaskQuery { Holder = Content.Holder, CanRunOnSubtasks = Content.CanRunOnSubtasks, Text = text }, CancellationToken.None);
+        Trials.FindTasksAsync(new RuleTaskQuery { Holder = Content.Holder, CanRunOnSubtasks = Content.CanRunOnSubtasks, CanBeSetOffByRules = Content.CanBeSetOffByRules, Text = text }, CancellationToken.None);
 
     private Task Pick(SearchSuggestion task)
     {
@@ -84,7 +79,7 @@
     private Task StopAsync()
     {
         _task = null;
-        ForgetRefusal();
+        StopReading();
         return Elements.FocusAsync(PICKER_ID);
     }
 

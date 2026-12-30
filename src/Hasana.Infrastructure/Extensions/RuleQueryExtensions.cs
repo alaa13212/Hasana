@@ -1,4 +1,6 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -96,6 +98,15 @@ internal static class RuleQueryExtensions
     /// <summary>Those of <paramref name="tasks" /> that wait in the Intake of the team with <paramref name="teamId" /> and that its Rules are about, subtasks among them if <paramref name="canRunOnSubtasks" />.</summary>
     public static IQueryable<TaskItem> WaitingIn(this IQueryable<TaskItem> tasks, long teamId, bool canRunOnSubtasks) =>
         tasks.Where(TaskItem.IS_IN_INTAKE).Where(task => task.AssigneeTeamId == teamId && (canRunOnSubtasks || task.ParentId == null));
+
+    /// <summary>Whether a task is not assigned to the person with <paramref name="personId" />, or was given to them last by someone other than a Rule.</summary>
+    public static Expression<Func<TaskItem, bool>> IsNotGivenByRuleTo(this HasanaDbContext db, long personId)
+    {
+        IReadOnlyList<ActivityKind> kinds = ActivityKindExtensions.GIVING_KINDS;
+        return task => task.AssigneeId != personId
+                       || db.TaskActivities.Where(entry => entry.TaskId == task.Id && entry.TargetId == personId && kinds.Contains(entry.Kind))
+                           .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).Select(entry => entry.RuleId).FirstOrDefault() == null;
+    }
 
     /// <summary>
     ///     The tasks the Rules of each project are about: those the project lists itself or, for Rules that run on subtasks, those below them too. Take it into a local variable before

@@ -356,6 +356,17 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             Refused = null;
     }
 
+    /// <summary>Gives up what is being read and forgets what the last read or change was refused for; the next source is read, the same one as before included.</summary>
+    protected void StopReading()
+    {
+        _loadVersion++;
+        CancelInFlightLoad();
+        _readFor = null;
+        Refused = null;
+        _isLoadRefusal = false;
+        IsMissing = false;
+    }
+
     /// <summary>Keeps what a change or a further read was <paramref name="refused" /> with; for having no connection, until there is one again.</summary>
     private void Keep(RefusedException refused)
     {

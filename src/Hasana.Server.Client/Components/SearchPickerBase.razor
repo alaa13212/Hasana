@@ -1,10 +1,11 @@
 @using Hasana.Application.Search
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @typeparam TItem
 @inject IStringLocalizer<Strings> Localizer
 
 <PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_finds.Items" ItemText="NameOf"
-                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_finds.IsReading" EmptyText="@EmptyText" NothingFound="NoMatch" IsSamePickTold="true"
+                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_finds.IsReading" EmptyText="@(_finds.Refusal is null ? EmptyText : null)" NothingFound="NothingFound" IsSamePickTold="true"
                 ValueChanged="OnPick">
     <Face>
         @if (Face is not null)
@@ -80,6 +81,9 @@
     private string? Class => Face is null ? "assignee-field-picker" : null;
 
     private string ButtonLabel => ChosenName is null ? Label : Localizer["SettingValue", Label.Isolated(), ChosenName.Isolated()];
+
+    /// <summary>Why there is nothing to pick from: the search was refused, or nothing matches <paramref name="text" />.</summary>
+    private RenderFragment NothingFound(string text) => _finds.Refusal is { } refusal ? @<text>@Localizer.Name(refusal)</text> : NoMatch(text);
 
     private Task SearchAsync(string text) => _finds.SearchAsync(() => Find(text));
 }

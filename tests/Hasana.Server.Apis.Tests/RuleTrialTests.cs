@@ -152,6 +152,30 @@ public sealed class RuleTrialTests(PostgresContainer postgres) : RuleTestsBase(p
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => TrialsOf(Cast.Sami).FindTasksAsync(new RuleTaskQuery { Holder = form.Holder }, Ct));
     }
 
+    [Fact]
+    public async Task A_task_a_rule_gave_a_person_is_one_for_their_own_rules_only_once_other_rules_set_them_off()
+    {
+        await Rules.MakeAsync(("Give", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.AssignTo(Cast.Mona));
+        long given = await Cast.Sami.QuickAddOwnAsync(Cast.ProjectId, "Given by a rule");
+        long takenBack = await Cast.Sami.QuickAddOwnAsync(Cast.ProjectId, "Given by hand since");
+        await Rules.StartAsync(given);
+        await Rules.StartAsync(takenBack);
+        await Cast.Mona.AssignAsync(takenBack, Cast.Sami.Id);
+        await Cast.Sami.AssignAsync(takenBack, Cast.Mona.Id);
+        RuleForm form = new() { Holder = RuleHolder.OfPerson(Cast.Mona.Id) };
+
+        Assert.Equal(($"{takenBack}", 1, RuleTrialOutcome.NotAbout), await ReadAsync());
+        form.CanBeSetOffByRules = true;
+        Assert.Equal(($"{takenBack} {given}", 2, RuleTrialOutcome.Passed), await ReadAsync());
+
+        async Task<(string Offered, int? Matches, RuleTrialOutcome OfGiven)> ReadAsync()
+        {
+            RuleTaskQuery query = new() { Holder = form.Holder, CanBeSetOffByRules = form.CanBeSetOffByRules };
+            RuleMatchForm match = new() { Holder = form.Holder, CanBeSetOffByRules = form.CanBeSetOffByRules };
+            return (string.Join(' ', (await TrialsOf(Cast.Mona).FindTasksAsync(query, Ct)).Select(task => task.Id)), (await Rules.Of(Cast.Mona).CountMatchesAsync(match, Ct)).Count, (await TryAsync(given, form)).Outcome);
+        }
+    }
+
     /// <summary>What the comments of the steps that <paramref name="trial" /> tells would run say, in order.</summary>
     private static IEnumerable<string?> SaidBy(RuleForm form, RuleTrial trial)
     {

@@ -117,7 +117,7 @@ internal sealed class RuleService(
     public async Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken)
     {
         await access.RequireChangeAsync(form.Holder, cancellationToken);
-        return new RuleMatches(await conditions.CountOpenAsync(new ConditionsWanted(form.Holder, form.Conditions, form.CanRunOnSubtasks), cancellationToken));
+        return new RuleMatches(await conditions.CountOpenAsync(form, cancellationToken));
     }
 
     public async Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken)
