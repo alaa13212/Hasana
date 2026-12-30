@@ -35,15 +35,15 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
 
     public async Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<TeamSummary> all = (await teams.GetTeamsAsync(cancellationToken)).ListInUse();
+        TeamList all = await teams.GetTeamsAsync(cancellationToken);
         List<PaletteEntry> entries = [];
-        if (all.Any(team => team.Rights.Has(TeamRight.WorkOnProjects)))
+        if (all.ListWorked().Count > 0)
         {
             entries.Add(PaletteEntry.OfWords(localizer, "CreateTask") with { Icon = IconName.Check, Shortcut = Shortcut.CreateTask, ActAsync = page.BeginTaskAsync });
             entries.Add(PaletteEntry.OfWords(localizer, "CreateProject") with { Icon = IconName.Projects, Href = DialogByAddress.PathOf(ProjectsPage.ROUTE) });
         }
 
-        if (all.Any(team => team.Rights.Has(TeamRight.Lead)))
+        if (all.ListInUse().Any(team => team.Rights.Has(TeamRight.Lead)))
             entries.Add(PaletteEntry.OfWords(localizer, "CreatePortfolio") with { Icon = IconName.Portfolio, Href = DialogByAddress.PathOf(PortfoliosPage.ROUTE) });
 
         return entries;

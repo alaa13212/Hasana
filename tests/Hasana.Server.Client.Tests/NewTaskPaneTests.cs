@@ -1,10 +1,15 @@
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.HomePages;
 using Hasana.Application.People;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Navigation;
@@ -32,7 +37,7 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Server.Answer<ITaskService, long>(service => service.CreateTaskAsync(default!, default), CREATED);
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects)));
+        DefaultServerAnswers.AnswerRights(Server, _ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects));
     }
 
     [Theory]
@@ -148,7 +153,7 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
     [Fact]
     public async Task Only_projects_the_person_works_on_are_offered()
     {
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        DefaultServerAnswers.AnswerRights(Server, _ => TeamRights.NONE);
         IRenderedComponent<ProjectPage> page = ShowProject();
         await BeginAsync(page);
 
@@ -156,6 +161,110 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#new-task-project-menu [role=option]"));
         Assert.Contains("No project here takes your tasks.", page.Find(PANE).TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", false, TeamSource.Hasana, "Ask a team lead to make you a member", null)]
+    [InlineData("ar", false, TeamSource.Hasana, "اطلب من قائد فريق", null)]
+    [InlineData("en", true, TeamSource.Hasana, "you can add yourself to a team", "/teams")]
+    [InlineData("ar", true, TeamSource.Hasana, "يمكنك إضافة نفسك إلى فريق", "/teams")]
+    [InlineData("en", false, TeamSource.ProviderGroups, "ask a workspace admin which group to join", null)]
+    [InlineData("ar", false, TeamSource.ProviderGroups, "اسأل مشرف مساحة العمل", null)]
+    [InlineData("en", true, TeamSource.ProviderGroups, "join a group there", "/admin/team-source")]
+    [InlineData("ar", true, TeamSource.ProviderGroups, "انضم هناك إلى مجموعة", "/admin/team-source")]
+    public async Task Without_a_project_to_add_to_it_says_how_the_person_can_join_a_team(string code, bool isAdmin, TeamSource source, string joining, string? address)
+    {
+        UseLanguage(code);
+        AnswerNoProjects(TeamRights.NONE, source);
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME with { IsWorkspaceAdmin = isAdmin });
+        await BeginAsync(page);
+
+        Assert.Contains(joining, page.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Equal(address is null ? [] : [address], page.FindAll("#no-project-help a").Select(link => link.GetAttribute("href")!));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "You can create one.")]
+    [InlineData("ar", "يمكنك إنشاء مشروع.")]
+    public async Task Whoever_works_in_a_team_without_projects_may_create_one(string code, string create)
+    {
+        UseLanguage(code);
+        AnswerNoProjects(TemplateAnswers.WORKS_ON_PROJECTS, TeamSource.Hasana);
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(page);
+
+        Assert.Contains(create, page.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Equal("/projects?create=true", page.Find("#no-project-create").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "Keep as a private note")]
+    [InlineData("ar", "الاحتفاظ به كملاحظة خاصة")]
+    public async Task What_was_typed_is_kept_in_a_private_note_that_the_Home_page_then_shows(string code, string keep)
+    {
+        UseLanguage(code);
+        AnswerNoProjects(TeamRights.NONE, TeamSource.Hasana);
+        Server.Answer<IPrivateNoteService, long>(service => service.AddNoteAsync(default), 9);
+        Server.Answer<IPrivateNoteService, SavedDescription>(service => service.RenameNoteAsync(default!, default), new SavedDescription("Draw the map", string.Empty, 1));
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(page);
+        await page.Find("#new-task-name").ChangeAsync("Draw the map");
+        Assert.Equal(keep, page.WaitForElement("#no-project-note").TextContent.Trim());
+
+        await page.Find("#no-project-note").ClickAsync();
+
+        PrivateNoteTitleForm sent = Assert.Single(Server.Sent<IPrivateNoteService, PrivateNoteTitleForm>(service => service.RenameNoteAsync(default!, default)));
+        Assert.Equal((9L, "Draw the map"), (sent.NoteId, sent.Title));
+        Assert.Equal(WidgetKind.PrivateNotes, Assert.Single(Server.Sent<IHomePageService, WidgetForm>(service => service.AddWidgetAsync(default!, default))).Kind);
+        Assert.EndsWith("/?note=9", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Empty(page.FindAll(PANE));
+    }
+
+    [Fact]
+    public async Task A_refused_note_says_why_and_leaves_what_was_typed_and_a_retry_adds_no_second_one()
+    {
+        AnswerNoProjects(TeamRights.NONE, TeamSource.Hasana);
+        Server.Answer<IPrivateNoteService, long>(service => service.AddNoteAsync(default), 9);
+        Server.Refuse<IPrivateNoteService, SavedDescription>(service => service.RenameNoteAsync(default!, default), Refusal.UnknownPrivateNote);
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(page);
+        await page.Find("#new-task-name").ChangeAsync("Draw the map");
+
+        await page.WaitForElement("#no-project-note").ClickAsync();
+        Assert.NotEmpty(page.FindAll("#no-project-help [role=alert]"));
+        Assert.Equal("Draw the map", page.Find("#new-task-name").GetAttribute("value") ?? page.Find("#new-task-name").TextContent);
+        await page.Find("#no-project-note").ClickAsync();
+
+        Assert.Single(Server.CallsTo<IPrivateNoteService>(service => service.AddNoteAsync(default)));
+        Assert.DoesNotContain("note=", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Leaving_for_another_page_asks_before_what_was_typed_is_lost()
+    {
+        AnswerNoProjects(TemplateAnswers.WORKS_ON_PROJECTS, TeamSource.Hasana);
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(page);
+        page.WaitForElement("#no-project-help");
+        await page.Find("#new-task-name").ChangeAsync("Draw the map");
+        string before = Services.GetRequiredService<NavigationManager>().Uri;
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/projects?create=true");
+
+        page.WaitForAssertion(() => Assert.Contains("no-project-leave-dialog", _elements.OpenedDialogs));
+        Assert.Equal(before, Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public async Task With_a_project_to_add_to_it_says_nothing_of_having_none()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        await BeginAsync(page);
+
+        Assert.Empty(page.FindAll("#no-project-help"));
     }
 
     [Fact]
@@ -192,14 +301,14 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
     [Fact]
     public async Task Creating_in_a_project_the_person_may_not_add_to_asks_for_another()
     {
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        DefaultServerAnswers.AnswerRights(Server, _ => TeamRights.NONE);
         IRenderedComponent<ProjectPage> page = ShowProject();
         TaskCompletionSource<IReadOnlyList<ProjectSummary>> reading = HoldProjects();
         await BeginAsync(page);
         page.Find("#new-task-name").Change("Draw the map");
         page.Find("#new-task-form").Submit();
 
-        reading.SetResult(DefaultServerAnswers.PROJECTS);
+        reading.SetResult([]);
 
         page.WaitForAssertion(() => Assert.Contains("Choose the project the task goes in.", page.Find(PANE).TextContent, StringComparison.Ordinal));
         Assert.Empty(Sent());
@@ -247,8 +356,15 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
         Assert.NotEmpty(page.FindAll(".placeholder"));
     }
 
+    /// <summary>Has the reader hold <paramref name="rights" /> in every team, none of which has a project.</summary>
+    private void AnswerNoProjects(TeamRights rights, TeamSource source)
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => rights) with { Source = source });
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), []);
+    }
+
     private TaskCompletionSource<IReadOnlyList<ProjectSummary>> HoldProjects() =>
-        Server.HoldNext<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default));
+        Server.HoldNext<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default));
 
     private IReadOnlyList<NewTaskForm> Sent() => Server.Sent<ITaskService, NewTaskForm>(service => service.CreateTaskAsync(default!, default));
 

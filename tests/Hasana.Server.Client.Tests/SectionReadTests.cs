@@ -32,7 +32,7 @@ public sealed class SectionReadTests : LocalisedContextBase
     private static readonly string[] SECTION_READS =
     [
         "DecisionRequestService/GetRouteCandidates",
-        "ProjectService/GetActiveProjects",
+        "ProjectService/GetWorkedProjects",
         "RecordedDecisionService/GetForTask",
         "ReviewService/GetHandCandidates",
         "ReviewService/GetRequestOptions",
@@ -128,7 +128,7 @@ public sealed class SectionReadTests : LocalisedContextBase
     public void A_refused_read_of_options_offers_none_and_leaves_the_pane_standing()
     {
         AnswerTask(BUSY_TASK);
-        Server.Refuse<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), Refusal.UnknownProject);
+        Server.Refuse<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), Refusal.UnknownProject);
         Server.Refuse<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default), Refusal.UnknownTask);
         Server.Refuse<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), Refusal.UnknownTask);
         Server.Refuse<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), Refusal.UnknownTask);

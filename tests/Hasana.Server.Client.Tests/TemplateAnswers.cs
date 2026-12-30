@@ -4,7 +4,6 @@ using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -60,7 +59,7 @@ internal static class TemplateAnswers
 
     /// <summary>Has the reader work on the projects of every team.</summary>
     public static void LetWorkOnProjects(FakeRemoteServer server) =>
-        server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => WORKS_ON_PROJECTS));
+        DefaultServerAnswers.AnswerRights(server, _ => WORKS_ON_PROJECTS);
 
     /// <summary>Has the server hold <paramref name="parts" /> in every template, beside the usual review rules.</summary>
     public static void AnswerParts(FakeRemoteServer server, ProjectTemplateParts parts)

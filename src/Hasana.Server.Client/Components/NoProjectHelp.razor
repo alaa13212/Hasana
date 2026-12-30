@@ -1,0 +1,141 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@using Hasana.Application.PrivateNotes
+@using Hasana.Application.Projects
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Domain.HomePages
+@using Hasana.Domain.Teams
+@inject ITeamService Teams
+@inject IProjectService Projects
+@inject IPrivateNoteService Notes
+@inject IHomePageService HomePages
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_teams is { } teams)
+{
+    <div id="@($"{Id}-help")" class="alert alert-soft flex flex-col items-start gap-2 text-sm" role="note">
+        <p>@string.Join(' ', SentenceKeys(teams).Select(key => Localizer[key].Value))</p>
+        <RefusalAlert Refusal="Refusal"/>
+        <div class="flex flex-wrap gap-2">
+            @if (_worksElsewhere)
+            {
+                <ActionButton Id="@($"{Id}-task")" Class="btn-sm" Text="@Localizer["CreateTask"]" OnClick="BeginElsewhereAsync"/>
+            }
+            else
+            {
+                @if (CanCreate(teams))
+                {
+                    <a id="@($"{Id}-create")" class="btn btn-sm" href="@DialogByAddress.PathOf(ProjectsPage.ROUTE)">@Localizer["CreateProject"]</a>
+                }
+                @if (IsAdmin)
+                {
+                    <a id="@($"{Id}-join")" class="btn btn-sm" href="@(IsByProvider(teams) ? TeamSourcePage.ROUTE : TeamsPage.ROUTE)">@Localizer[IsByProvider(teams) ? "TeamSource" : "Teams"]</a>
+                }
+            }
+            @if (!IsOfNote)
+            {
+                <ActionButton Id="@($"{Id}-note")" Class="btn-sm" Text="@Localizer["KeepAsPrivateNote"]" OnClick="KeepAsNoteAsync"/>
+            }
+        </div>
+    </div>
+    <LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !IsOfNote && !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
+}
+
+@code {
+    /// <summary>The teams with what the person may do in each; null until they are read.</summary>
+    private TeamList? _teams;
+
+    /// <summary>Whether the person works on projects, none of which takes a task of their own.</summary>
+    private bool _worksElsewhere;
+
+    /// <summary>The id of the note added for what was typed; null for none.</summary>
+    private long? _noteId;
+
+    /// <summary>Whether what was typed is kept, in a note or in the pane of a new task.</summary>
+    private bool _isKept;
+
+    /// <summary>What the element ids of the help and of its buttons and dialog start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "no-project";
+
+    /// <summary>Runs with the name typed when the person makes the task in a project that takes none of their own.</summary>
+    [Parameter]
+    public EventCallback<string> OnElsewhere { get; set; }
+
+    /// <summary>The name typed for the task, which the note takes.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
+    /// <summary>Whether the task is being made of a Private note.</summary>
+    [Parameter]
+    public bool IsOfNote { get; set; }
+
+    /// <summary>Whether only projects that take a task of the person's own would do.</summary>
+    [Parameter]
+    public bool IsForOwn { get; set; }
+
+    /// <summary>Runs once what was typed is kept in a Private note instead.</summary>
+    [Parameter]
+    public EventCallback OnLeave { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private bool IsAdmin => Me is { IsWorkspaceAdmin: true };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<TeamList> teams = Teams.GetTeamsAsync(cancellationToken);
+        _worksElsewhere = IsForOwn && (await Projects.GetWorkedProjectsAsync(cancellationToken)).Count > 0;
+        _teams = await teams;
+    }
+
+    private static bool CanCreate(TeamList teams) => teams.ListWorked().Count > 0;
+
+    private static bool IsByProvider(TeamList teams) => teams.Source == TeamSource.ProviderGroups;
+
+    /// <summary>The keys of the sentences that say what the person can do next.</summary>
+    private IEnumerable<string> SentenceKeys(TeamList teams)
+    {
+        if (_worksElsewhere)
+            return ["NoProjectTakesOwn", "NoProjectKeepNote"];
+
+        string joining = (IsByProvider(teams), IsAdmin) switch
+        {
+            (true, true) => "NoProjectJoinGroup",
+            (true, false) => "NoProjectAskAdmin",
+            (false, true) => "NoProjectAddYourself",
+            _ => "NoProjectAskLead",
+        };
+        return CanCreate(teams) ? ["NoProjectToAddTo", "NoProjectCreateOne", joining, "NoProjectKeepNote"] : ["NoProjectToAddTo", joining, "NoProjectKeepNote"];
+    }
+
+    private async Task BeginElsewhereAsync()
+    {
+        _isKept = true;
+        await OnElsewhere.InvokeAsync(Typed ?? string.Empty);
+    }
+
+    /// <summary>Adds a Private note titled with what was typed, has the Home page show the notes and goes there.</summary>
+    private async Task KeepAsNoteAsync()
+    {
+        await ActAsync(async () =>
+        {
+            _noteId ??= await Notes.AddNoteAsync(CancellationToken.None);
+            if (!string.IsNullOrWhiteSpace(Typed))
+                await Notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = _noteId.Value, Title = Typed.Trim() }, CancellationToken.None);
+
+            await HomePages.AddWidgetAsync(new WidgetForm { Kind = WidgetKind.PrivateNotes }, CancellationToken.None);
+            _isKept = true;
+        }, shouldReload: false);
+        if (!_isKept || _noteId is not { } noteId)
+            return;
+
+        await OnLeave.InvokeAsync();
+        Navigation.NavigateTo(Home.PathOfNote(noteId));
+    }
+}

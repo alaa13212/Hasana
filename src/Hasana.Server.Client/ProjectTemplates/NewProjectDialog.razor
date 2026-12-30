@@ -5,7 +5,6 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
-@using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
@@ -55,7 +54,7 @@
             else
             {
                 <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" IsFocused="true" @bind-Value="_blank.Name"/>
-                <NamedField TValue="long?" Id="project-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_blank.TeamId"/>
+                <NamedField TValue="long?" Id="project-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="WorkedTeams" ItemText="TeamText" @bind-Value="_blank.TeamId"/>
                 <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_blank.Kind"/>
                 <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_blank" People="_people"/>
             }
@@ -112,11 +111,8 @@
     /// <summary>An empty project, then every template.</summary>
     private IReadOnlyList<long?> Starts => [null, .. Usable.Select(template => (long?)template.Id)];
 
-    /// <summary>No team yet, then every team in use; <see cref="Team" /> alone until they are read.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. (_teams?.ListInUse() ?? (Team is null ? [] : [Team])).Select(team => (long?)team.Id)];
-
-    /// <summary>No team yet, then every team in use whose projects the person works on.</summary>
-    private IReadOnlyList<long?> WorkedTeams => [null, .. _teams?.ListInUse().Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => (long?)team.Id) ?? []];
+    /// <summary>No team yet, then every team in use whose projects the person works on; <see cref="Team" /> alone until they are read.</summary>
+    private IReadOnlyList<long?> WorkedTeams => [null, .. (_teams?.ListWorked() ?? (Team is null ? [] : [Team])).Select(team => (long?)team.Id)];
 
     /// <summary>No owner yet, then everyone who may be it.</summary>
     private IReadOnlyList<long?> Owners => [null, .. _owners.Select(person => (long?)person.Id)];

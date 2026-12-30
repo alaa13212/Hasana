@@ -172,6 +172,33 @@ public sealed class TaskCalendarTests(PostgresContainer postgres) : ArtTeamCalen
     }
 
     [Fact]
+    public async Task Whoever_works_on_a_teams_projects_is_told_of_those_in_use_alone()
+    {
+        long archived = await Cast.Mona.CreateProjectAsync("Archived", Cast.ArtId);
+        await Cast.Mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = archived, IsArchived = true }, Ct);
+        TestWorkspace.Member guest = await Cast.Workspace.AddPersonToAsync("Huda Karim", (Cast.ArtId, TeamRole.Guest));
+
+        foreach (TestWorkspace.Member worker in new[] { Cast.Mona, Cast.Lina, Cast.Dina })
+            Assert.Equal([Cast.ProjectId], (await worker.Projects.GetWorkedProjectsAsync(Ct)).Select(project => project.Id));
+        foreach (TestWorkspace.Member other in new[] { Cast.Omar, guest })
+            Assert.Empty(await other.Projects.GetWorkedProjectsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Only_a_lead_or_Dispatcher_creates_a_task_on_a_day_where_none_may_be_their_own()
+    {
+        NewTaskForm form = new() { Name = "Ink the hero", ProjectId = Cast.ProjectId, DueDate = THURSDAY, IsForTeam = true };
+        await Cast.Workspace.MakeLeadOnlyAsync(Cast.ArtId);
+        Assert.Empty(await TakingOwnAsync(Cast.Lina));
+
+        long created = await Cast.Lina.Tasks.CreateTaskAsync(form, Ct);
+
+        Assert.Equal(THURSDAY, (await Cast.Lina.Tasks.GetTaskAsync(created, Ct)).DueDate);
+        Assert.Contains(created, (await OfTeamAsync(Cast.Lina, Cast.ArtId)).Select(shown => shown.Task.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => Cast.Mona.Tasks.CreateTaskAsync(form, Ct));
+    }
+
+    [Fact]
     public async Task A_team_calendars_views_and_default_are_saved_by_its_lead_and_Dispatchers_and_those_above_and_shared()
     {
         SavedViewTarget page = new() { Page = SavedViewPage.TeamCalendar, TeamId = Cast.ArtId };

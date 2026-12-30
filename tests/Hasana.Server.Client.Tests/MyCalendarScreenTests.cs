@@ -11,6 +11,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -135,6 +136,43 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.Find(ADD_TENTH).ClickAsync();
 
         Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "There is no project you can add tasks to.")]
+    [InlineData("ar", "لا يوجد مشروع يمكنك إضافة مهام إليه.")]
+    public async Task Without_a_project_to_add_to_the_card_says_what_to_do_next(string code, string none)
+    {
+        UseLanguage(code);
+        AnswerTakingNone();
+        DefaultServerAnswers.AnswerRights(Server, _ => TeamRights.NONE);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await page.Find(ADD_TENTH).ClickAsync();
+
+        Assert.Contains(none, page.Find($"{FORM} #calendar-no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.NotEmpty(page.FindAll($"{FORM} #calendar-no-project-note"));
+        Assert.Empty(page.FindAll("#calendar-no-project-task"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No project takes a task of your own.")]
+    [InlineData("ar", "لا يوجد مشروع يقبل مهمة خاصة بك.")]
+    public async Task Someone_whose_projects_take_no_task_of_their_own_is_led_to_the_pane_of_a_new_task(string code, string none)
+    {
+        UseLanguage(code);
+        AnswerTakingNone();
+        DefaultServerAnswers.AnswerRights(Server, _ => new TeamRights(null, TeamRight.Dispatch | TeamRight.WorkOnProjects));
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await page.Find(ADD_TENTH).ClickAsync();
+        Assert.Contains(none, page.Find("#calendar-no-project-help").TextContent, StringComparison.Ordinal);
+        await page.Find("#calendar-own-name").ChangeAsync("Ink the hero");
+        await page.Find("#calendar-no-project-task").ClickAsync();
+
+        Assert.Equal("Ink the hero", page.WaitForElement("#new-task-name").GetAttribute("value"));
+        Assert.Empty(page.FindAll(FORM));
     }
 
     [Fact]
@@ -346,6 +384,8 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.FindAll("#calendar-own-project-menu [role=option] button")[0].ClickAsync();
         await page.Find(FORM).SubmitAsync();
     }
+
+    private void AnswerTakingNone() => Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
 
     private IReadOnlyList<QuickAddForm> Added() => Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default));
 }

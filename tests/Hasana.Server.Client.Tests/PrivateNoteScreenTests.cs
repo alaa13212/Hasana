@@ -7,7 +7,6 @@ using Hasana.Application.PrivateNotes;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
-using Hasana.Application.Teams;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
@@ -59,7 +58,7 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
         Server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), new WidgetArrangement([new WidgetPlace(WidgetKind.PrivateNotes)], true));
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects)));
+        DefaultServerAnswers.AnswerRights(Server, _ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects));
         Server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), () => _notes.Select(note => new PrivateNoteSummary(note.Id, note.Title, note.Title.Length == 0 ? note.Text.Description : string.Empty)).ToList());
         Server.Answer<IPrivateNoteService, long, PrivateNoteDetail>(service => service.GetNoteAsync(0, default), id => _notes.Single(note => note.Id == id));
         Server.Answer<IPrivateNoteService, long>(service => service.AddNoteAsync(default), () =>
@@ -237,6 +236,48 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value")));
         Assert.Equal($"private-note-{IDEAS}-open", _elements.Focused[^1]);
         Assert.Empty(_elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public async Task The_address_of_a_note_opens_it_and_brings_the_notes_into_view()
+    {
+        Show();
+        Assert.Empty(_elements.ScrolledInto);
+        await DisposeComponentsAsync();
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(Home.PathOfNote(IDEAS));
+        IRenderedComponent<Home> home = Show();
+
+        home.WaitForAssertion(() => Assert.Equal(["widget-privatenotes"], _elements.ScrolledInto));
+        Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task A_note_asked_for_on_the_open_page_opens_once_it_is_listed()
+    {
+        IRenderedComponent<Home> home = Show();
+        _notes.Insert(0, NoteOf(ADDED, ("Draw the map", string.Empty)));
+
+        await home.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(Home.PathOfNote(ADDED)));
+
+        home.WaitForAssertion(() => Assert.Equal("Draw the map", home.Find(TITLE).GetAttribute("value")));
+        home.WaitForAssertion(() => Assert.Equal(["widget-privatenotes"], _elements.ScrolledInto));
+        await home.Find($"#private-note-{PAPER}-open").ClickAsync();
+        await home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.PrivateNotes, ME.Id)));
+        Assert.Equal("Paper", home.Find(TITLE).GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Turning_a_note_into_a_task_without_a_project_to_add_to_does_not_send_the_person_to_their_notes()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerRights(Server, _ => TeamRights.NONE);
+        IRenderedComponent<Home> home = Show();
+
+        home.Find("#turn-private-note").Click();
+
+        Assert.Contains("keep this as a private note", home.WaitForElement("#no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.Empty(home.FindAll("#no-project-help a, #no-project-note"));
     }
 
     [Theory]

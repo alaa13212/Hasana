@@ -114,7 +114,7 @@ else
                                     @if (CanSetCapacity)
                                     {
                                         <span class="item-cell">
-                                            @if (_contents.Shown?.Capacities.GetValueOrDefault(member.PersonId) is { } capacities)
+                                            @if (member.Role != TeamRole.Guest && _contents.Shown?.Capacities.GetValueOrDefault(member.PersonId) is { } capacities)
                                             {
                                                 <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
                                             }

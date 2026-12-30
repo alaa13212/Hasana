@@ -39,7 +39,7 @@ internal sealed class TaskPaneService(
             RecentAssignees = await ReadAsync(task.CanAssign, () => tasks.GetRecentAssigneesAsync(taskId, false, cancellationToken)),
             RequestOptions = await ReadAsync(IsAskingOffered(task), () => reviews.GetRequestOptionsAsync(taskId, cancellationToken)),
             TagChoices = await ReadAsync(task.CanEdit, () => tags.GetTaskTagChoicesAsync(tagQuery, cancellationToken)),
-            Projects = await ReadAsync(task.CanAddToProject, () => projects.GetActiveProjectsAsync(cancellationToken)),
+            Projects = await ReadAsync(task.CanAddToProject, () => projects.GetWorkedProjectsAsync(cancellationToken)),
             RecordedDecisions = await ReadAsync(true, () => recordedDecisions.GetForTaskAsync(taskId, cancellationToken)),
             Comments = await ReadAsync(true, () => comments.GetCommentsAsync(taskId, cancellationToken)),
             Activity = await ReadAsync(true, () => activity.GetLatestActivityAsync(taskId, cancellationToken)),

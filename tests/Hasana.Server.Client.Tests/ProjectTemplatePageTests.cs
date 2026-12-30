@@ -9,6 +9,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
@@ -436,6 +437,22 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         NewProjectTemplateForm sent = Assert.Single(Server.Sent<IProjectTemplateService, NewProjectTemplateForm>(service => service.CreateTemplateAsync(default!, default)));
         Assert.Equal(("Sprint", (long?)DefaultServerAnswers.ART, ItemVisibility.Private, ProjectKind.Delivery), (sent.Name, sent.TeamId, sent.Visibility, sent.Kind));
         Assert.EndsWith("/project-templates/73", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Only_someone_who_works_on_a_teams_projects_is_offered_to_use_it(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), TemplateAnswers.TEMPLATES);
+        Server.Answer<IProjectTemplateService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), Array.Empty<PersonSummary>());
+        Assert.NotEmpty(Show().FindAll("#use-template-open"));
+        DefaultServerAnswers.AnswerRights(Server, _ => TeamRights.NONE);
+
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+
+        Assert.NotEmpty(page.FindAll("h1"));
+        Assert.Empty(page.FindAll("#use-template-open, #use-template"));
     }
 
     [Fact]

@@ -66,7 +66,7 @@
                         <AttentionWidget @ref="_waiting" Id="waiting" Lines="WaitingLines" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.PrivateNotes:
-                        <PrivateNotesWidget @ref="_privateNotes" OnTurn="start => _pane.BeginTaskAsync(start)"/>
+                        <PrivateNotesWidget @ref="_privateNotes" AskedNoteId="AskedNote" OnTurn="start => _pane.BeginTaskAsync(start)"/>
                         break;
                     case WidgetKind.Drafts:
                         <DraftsWidget @ref="_drafts"/>
@@ -117,6 +117,7 @@
     private const string ID = "home";
     private const string ADD_ID = "add-widget";
     private const string TASK_QUERY = "task";
+    private const string NOTE_QUERY = "note";
     private const string DATE_FORMAT = "dddd, d MMMM";
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
@@ -188,10 +189,17 @@
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
+    /// <summary>The id of the Private note the address opens; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = NOTE_QUERY)]
+    public long? AskedNote { get; set; }
+
     public Home() => _changes = new ShownWithChanges<WidgetArrangement>(StateHasChanged);
 
     /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
+
+    /// <summary>The address of the home page with the Private note <paramref name="noteId" /> open and in view.</summary>
+    public static string PathOfNote(long noteId) => $"{ROUTE}?{NOTE_QUERY}={noteId}";
 
     protected override IEnumerable<LiveItem> Watching => Person is { } person ? [new LiveItem(LiveItemKind.HomePage, person.Id)] : [];
 

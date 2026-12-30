@@ -6,7 +6,6 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -75,7 +74,7 @@ public sealed class PersonPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Answer(PAGE with { Email = "sara@alnoor.example", Teams = [new PersonTeam(DefaultServerAnswers.CHARACTERS, "Art")] });
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS));
+        DefaultServerAnswers.AnswerRights(Server, _ => TemplateAnswers.WORKS_ON_PROJECTS);
         Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([PersonSummary.Named(SARA, "Sara Nasser")], false));
         Server.Answer<ITaskService, long>(service => service.CreateTaskAsync(default!, default), 11);
         IRenderedComponent<PersonPage> page = Show();

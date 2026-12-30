@@ -14,6 +14,9 @@ public interface IProjectService
     /// <summary>Every project the person may read that is not archived, ordered by name: what the side navigation, the team page and project pickers offer.</summary>
     Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The projects of <see cref="GetActiveProjectsAsync" /> whose team takes work and has the caller work on its projects, which lets them add tasks there.</summary>
+    Task<IReadOnlyList<ProjectSummary>> GetWorkedProjectsAsync(CancellationToken cancellationToken);
+
     /// <summary>
     ///     Creates a project owned by a team, with the caller as its Project owner, and answers its id. Whoever works on the team's projects may; anyone else is
     ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />, and a person it is shared with who is not active with

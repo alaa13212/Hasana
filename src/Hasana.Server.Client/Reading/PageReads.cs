@@ -31,7 +31,7 @@ internal sealed class PageReads(
     public Task ReadAsync(OpenableAddress address) => address.IsNarrowed ? Task.CompletedTask : (address.Root, address.Id, address.Rest) switch
     {
         (MyTasksPage.ROUTE, null, null) => ReadMyTasksAsync(address.View),
-        (ProjectsPage.ROUTE, null, null) => projects.GetProjectsAsync(CancellationToken.None),
+        (ProjectsPage.ROUTE, null, null) => Task.WhenAll(teams.GetTeamsAsync(CancellationToken.None), projects.GetProjectsAsync(CancellationToken.None)),
         (ProjectLink.ROOT, { } projectId, null) => ReadProjectAsync(projectId, address.View),
         (ProjectLink.ROOT, { } projectId, ProjectLink.SETTINGS_SEGMENT) => projects.GetProjectSettingsAsync(projectId, CancellationToken.None),
         (PersonLink.ROOT, { } personId, null) => people.GetPageAsync(new PersonPageQuery { PersonId = personId }, CancellationToken.None),
