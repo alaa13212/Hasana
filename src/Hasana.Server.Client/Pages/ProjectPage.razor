@@ -380,6 +380,7 @@ else
 
     protected override void ShowKept()
     {
+        _hasReadFields = false;
         _changes.Resume(Before, KeptAs);
         if (IsOverview)
             _overview.Resume(Before, ProjectId);
