@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Rules;
 
@@ -14,6 +15,12 @@ internal interface IRuleConditions
     ///     not pass the Rule's own conditions, and when a condition, one of any Branch included, names something that is gone or cannot be read, which is logged.
     /// </summary>
     Task<ChosenRoute?> ChooseRouteAsync(Rule rule, long taskId, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ChooseRouteAsync" /> with the rights <paramref name="reading" /> says, and why there is no route when there is none.</summary>
+    Task<FoundRoute> FindRouteAsync(Rule rule, RouteReading reading, CancellationToken cancellationToken);
+
+    /// <summary>The tasks a Rule of <paramref name="holder" /> can be about, whoever may read them: those its project lists, closed ones too, those that wait in its Intake, or those on its person's My Tasks.</summary>
+    Task<IQueryable<TaskItem>> TasksOfAsync(RuleHolder holder, bool canRunOnSubtasks, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Has <paramref name="conditions" /> of a Rule of <paramref name="holder" /> keep the ids of the Custom fields and options they name and call those what they are called now, or for an Intake

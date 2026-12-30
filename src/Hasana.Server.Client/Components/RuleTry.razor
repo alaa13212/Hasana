@@ -1,0 +1,100 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
+@using Hasana.Application.Rules
+@using Hasana.Application.Search
+@using Hasana.Server.Client.Browser
+@inject IRuleTrialService Trials
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="rule-try" class="rule-try" role="group" aria-label="@Localizer["RuleTry"]" @oninput:stopPropagation>
+    <TaskPicker Id="@PICKER_ID" Label="@Localizer["RuleTry"]" ButtonClass="btn btn-sm rule-try-task" Placeholder="@Localizer["FindTask"]" EmptyText="@Localizer["RuleTryNoTasks"]" ChosenName="@_task?.Name" Find="FindAsync" OnPick="Pick">
+        <Face>
+            @if (_task is { } task)
+            {
+                <UserText Text="@task.Name" Class="truncate"/>
+            }
+            else
+            {
+                @Localizer["RuleTry"]
+            }
+            <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+        </Face>
+    </TaskPicker>
+    @if (_task is not null)
+    {
+        <ActionButton Id="rule-try-stop" Class="btn-ghost btn-sm" Text="@Localizer["RuleTryStop"]" OnClick="StopAsync"/>
+    }
+    <RefusalAlert Refusal="Refusal" IsSmall="true"/>
+    <p id="rule-try-answer" class="rule-try-answer" role="status">@(_task is null ? Localizer["RuleTryHint"] : Shown is { } trial ? AnswerOf(trial) : null)</p>
+    @if (_task is not null)
+    {
+        <p id="rule-try-limits" class="rule-try-limits">@Localizer["RuleTryLimits"]</p>
+    }
+</div>
+@ChildContent(Shown)
+
+@code {
+    private const string PICKER_ID = "rule-try-task";
+
+    private SearchSuggestion? _task;
+    /// <summary>How many times a task was picked.</summary>
+    private int _picks;
+    private (ReadSource Source, RuleTrial Trial)? _tried;
+
+    /// <summary>The Rule as it stands, which is tried again after each change of what narrows its tasks.</summary>
+    [Parameter, EditorRequired]
+    public RuleForm Content { get; set; } = null!;
+
+    /// <summary>The steps of the Rule, given what trying it told; null while nothing is known of the Rule as it stands.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<RuleTrial?> ChildContent { get; set; } = null!;
+
+    protected override ReadSource? LoadsFor => _task is { } task ? new ReadSource(Content, task.Id, _picks, Content.CanRunOnSubtasks, WordsOf(Content)) : null;
+
+    protected override bool ShouldShowRecent => false;
+
+    private RuleTrial? Shown => _tried is { } tried && !IsMissing && tried.Source.Equals(LoadsFor) ? tried.Trial : null;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_task is not { } task || LoadsFor is not { } source)
+            return;
+
+        RuleTrial trial = await Trials.FindRouteAsync(new RuleTrialForm { TaskId = task.Id, Rule = Content }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _tried = (source, trial);
+    }
+
+    /// <summary>All that decides which tasks the Rule and each of its Branches take.</summary>
+    private static string WordsOf(RuleForm rule) => string.Join('\n', rule.ConditionedParts().Select(part =>
+        $"{part.BranchId} {(part as RuleBranchForm)?.IsOtherwise} {(part as RuleBranchForm)?.Branches.Count} {part.HasCompleteConditions} {part.Conditions?.AllConditions().Count(condition => condition.IsHidden)} {FilterAddress.Write(part.Conditions)}"));
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        Trials.FindTasksAsync(new RuleTaskQuery { Holder = Content.Holder, CanRunOnSubtasks = Content.CanRunOnSubtasks, Text = text }, CancellationToken.None);
+
+    private Task Pick(SearchSuggestion task)
+    {
+        _task = task;
+        _picks++;
+        return OnParametersSetAsync();
+    }
+
+    private Task StopAsync()
+    {
+        _task = null;
+        ForgetRefusal();
+        return Elements.FocusAsync(PICKER_ID);
+    }
+
+    private string AnswerOf(RuleTrial trial) => Localizer[trial switch
+    {
+        { Outcome: not RuleTrialOutcome.Passed } => $"RuleTry{trial.Outcome}",
+        { DidMatchNone: true } => HasActions(trial) ? "RuleTryNoneMoreMatches" : "RuleTryNoneMatches",
+        _ => HasActions(trial) ? "RuleTryRuns" : "RuleTryNothing",
+    }];
+
+    /// <summary>Whether an action would run.</summary>
+    private bool HasActions(RuleTrial trial) => Content.Actions.Count > 0 || Content.BranchesInside().Any(branch => trial.TakenIds.Contains(branch.Id) && branch.Actions.Count > 0);
+}

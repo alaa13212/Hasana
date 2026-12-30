@@ -18,13 +18,13 @@
     <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Choices)" IsSelected="Selected == Content.Trigger"
               Marks="new FieldIdentifier(Content.Trigger, nameof(RuleTriggerForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(Content.Trigger)"/>
     <div class="rule-link">
-        <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="ConditionsOf(Content)" IsSelected="Selected == Content"
+        <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="ConditionsOf(Content)" IsSelected="Selected == Content" RunsAs="@RunsAs("RuleStepPasses", IsTaken(null))" IsPassedOver="IsPassedOver(null)"
                   Marks="new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions))" OnOpened="() => OnOpened.InvokeAsync(Content)"/>
     </div>
     <RuleStepList TAction="RuleActionForm" TBranch="RuleBranchForm" Part="_outline" Folded="_folded" ActionKey="action => action" IsBrokenInside="HasFaultInside" OnDropped="drop => MoveActionAsync(ActionsOf(drop.Branch), drop.From, drop.To)">
         <ActionStep Context="step">
             <RuleStep Id="@ActionId(step.Place)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(step.Index, step.Part.Steps.Actions.Count)" Sentence="Localizer.Draft(step.Action, Choices)"
-                      Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
+                      Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" RunsAs="@RunsAs("RuleStepRuns", IsTaken(step.Part.Branch))" IsPassedOver="IsPassedOver(step.Part.Branch)" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
                 <Handle>
                     @if (step.Part.Steps.Actions.Count > 1)
                     {
@@ -51,7 +51,7 @@
         </ActionStep>
         <BranchStep Context="step">
             <RuleStep Id="@BranchId(step.Branch.Position)" IsBranch="true" Icon="IconName.Split" Order="@Localizer.Name(step.Branch.Kind)" Sentence="ConditionsOf(step.Branch.Branch!)" Handle="step.Fold" IsSelected="Selected == step.Branch.Branch"
-                      IsBroken="step.Branch.Branch!.HasGone()" Marks="new FieldIdentifier(step.Branch.Branch!, nameof(RuleBranchForm.HasCompleteConditions))" OnOpened="OpeningOf(step.Branch.Branch!)">
+                      IsBroken="step.Branch.Branch!.HasGone()" RunsAs="@RunsAs("RuleStepTaken", IsTaken(step.Branch.Branch))" IsPassedOver="IsPassedOver(step.Branch.Branch)" Marks="new FieldIdentifier(step.Branch.Branch!, nameof(RuleBranchForm.HasCompleteConditions))" OnOpened="OpeningOf(step.Branch.Branch!)">
                 <Tools>@MenuOf(step.Branch)</Tools>
             </RuleStep>
         </BranchStep>
@@ -109,6 +109,7 @@
     private int _actionCount;
     private object? _openMenu;
     private object? _shown;
+    private RuleTrial? _unfoldedFor;
     private bool _isDisposed;
     private SearchNameLookup _names = null!;
 
@@ -123,6 +124,10 @@
     /// <summary>The trigger, action or Branch whose choices are open, or <see cref="Content" /> for its conditions; null for none.</summary>
     [Parameter]
     public object? Selected { get; set; }
+
+    /// <summary>What trying the Rule on a task told, by which its steps are marked; null for nothing.</summary>
+    [Parameter]
+    public RuleTrial? Trial { get; set; }
 
     /// <summary>Runs with the trigger, action or Branch the person presses, a new one included, or <see cref="Content" /> for its conditions.</summary>
     [Parameter]
@@ -151,6 +156,10 @@
             Unfold(Selected);
         }
 
+        if (Trial is not null && !Trial.TakenIds.SequenceEqual(_unfoldedFor?.TakenIds ?? []))
+            _folded.ExceptWith(Trial.TakenIds);
+
+        _unfoldedFor = Trial ?? _unfoldedFor;
         return _names.LoadAsync(new SearchNameForm { MoreFilters = Content.AllConditions().Select(conditions => conditions.WithoutRoles()).ToList() });
     }
 
@@ -167,6 +176,13 @@
 
     /// <summary>What a screen reader calls a button of <paramref name="part" />, told apart from the same one elsewhere; null where the words on it do.</summary>
     private string? NameIn(string key, RuleOutline<RuleActionForm, RuleBranchForm> part) => part.Branch is null ? null : Localizer["RuleStepWithin", Localizer[key].Value.Isolated(), Localizer.BranchName(part).Isolated()].Value;
+
+    /// <summary>Whether the tried task gets into <paramref name="branch" />, or for null into the Rule itself.</summary>
+    private bool IsTaken(RuleBranchForm? branch) => Trial is { Outcome: RuleTrialOutcome.Passed } trial && (branch is null || trial.TakenIds.Contains(branch.Id));
+
+    private bool IsPassedOver(RuleBranchForm? branch) => Trial is { IsDecided: true } && !IsTaken(branch);
+
+    private string? RunsAs(string key, bool isTaken) => isTaken ? Localizer[key].Value : null;
 
     private RenderFragment ConditionsOf(IConditioned part) => part.Conditions is { } conditions
         ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices)" Choices="Choices"/>

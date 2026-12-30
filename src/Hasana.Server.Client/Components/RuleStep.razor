@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"rule-step {(IsBranch ? "is-branch" : null)} {(IsSelected ? "is-selected" : null)}".TrimEnd())">
+<div class="@($"rule-step {(IsBranch ? "is-branch" : null)} {(IsSelected ? "is-selected" : null)} {(RunsAs is not null ? "is-run" : IsPassedOver ? "is-passed-over" : null)}".TrimEnd())">
     @Handle
     @if (OnOpened.HasDelegate)
     {
@@ -45,6 +45,14 @@
     [Parameter]
     public bool IsBroken { get; set; }
 
+    /// <summary>What a tried task makes of the step, such as "Runs"; null when it does not get there and while no task is tried.</summary>
+    [Parameter]
+    public string? RunsAs { get; set; }
+
+    /// <summary>Whether a tried task does not get to the step.</summary>
+    [Parameter]
+    public bool IsPassedOver { get; set; }
+
     /// <summary>Whether the step's choices are open.</summary>
     [Parameter]
     public bool IsSelected { get; set; }
@@ -71,6 +79,10 @@
             <span class="rule-step-text">
                 <span class="rule-step-order">
                     @Order
+                    @if (RunsAs is not null)
+                    {
+                        <span id="@($"{Id}-runs")" class="badge badge-soft badge-success badge-sm rule-step-runs"><Icon Name="IconName.Check" Class="size-3"/>@RunsAs</span>
+                    }
                     @if (IsBroken)
                     {
                         <span id="@($"{Id}-fixing")" class="badge badge-soft badge-error badge-sm">@Localizer["RuleNeedsFixing"]</span>

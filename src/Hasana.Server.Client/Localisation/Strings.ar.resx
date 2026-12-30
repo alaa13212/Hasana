@@ -16632,4 +16632,55 @@
   <data name="RuleBranchBranchesOther" xml:space="preserve">
     <value>{0} فرع بداخله</value>
   </data>
+  <data name="RuleTry" xml:space="preserve">
+    <value>جرّبها على مهمة</value>
+  </data>
+  <data name="RuleTryStop" xml:space="preserve">
+    <value>إنهاء التجربة</value>
+  </data>
+  <data name="RuleTryHint" xml:space="preserve">
+    <value>اعرف أي الخطوات ستعمل لمهمة ما، دون تغيير شيء.</value>
+  </data>
+  <data name="RuleTryNoTasks" xml:space="preserve">
+    <value>لا توجد مهام لتجربتها عليها.</value>
+  </data>
+  <data name="RuleTryLimits" xml:space="preserve">
+    <value>يوضح هذا المسار الذي تسلكه المهمة فقط. لا ينتظر ما يشغّل القاعدة، وقد لا يُسمح بإجراء ما عند تشغيلها.</value>
+  </data>
+  <data name="RuleTryRuns" xml:space="preserve">
+    <value>ستعمل الخطوات المعلَّمة بكلمة «تعمل».</value>
+  </data>
+  <data name="RuleTryNothing" xml:space="preserve">
+    <value>تسلك المهمة فرعًا بلا إجراءات، فلا يعمل شيء.</value>
+  </data>
+  <data name="RuleTryNoneMoreMatches" xml:space="preserve">
+    <value>ستعمل الخطوات المعلَّمة بكلمة «تعمل». ولا يطابق أي فرع بعدها، فلا يعمل شيء آخر.</value>
+  </data>
+  <data name="RuleTryNoneMatches" xml:space="preserve">
+    <value>لا يطابق أي فرع، فلا يعمل شيء.</value>
+  </data>
+  <data name="RuleTryNotPassed" xml:space="preserve">
+    <value>لا يعمل شيء: لا تستوفي المهمة شرط «فقط إذا».</value>
+  </data>
+  <data name="RuleTryUnfinished" xml:space="preserve">
+    <value>أكمل الشروط أولًا: ما زال فيها ما لم يُختر.</value>
+  </data>
+  <data name="RuleTryGone" xml:space="preserve">
+    <value>يذكر أحد الشروط شيئًا لم يعد موجودًا أو لا يمكنك رؤيته، لذا تتعذر تجربة القاعدة.</value>
+  </data>
+  <data name="RuleTryHidden" xml:space="preserve">
+    <value>يسأل أحد الشروط عن حقل خاص لا يمكنك رؤيته، لذا تتعذر تجربة القاعدة.</value>
+  </data>
+  <data name="RuleTryNotAbout" xml:space="preserve">
+    <value>لا تخص القاعدة هذه المهمة بوضعها الحالي. اختر مهمة أخرى.</value>
+  </data>
+  <data name="RuleStepRuns" xml:space="preserve">
+    <value>تعمل</value>
+  </data>
+  <data name="RuleStepTaken" xml:space="preserve">
+    <value>تسلكه المهمة</value>
+  </data>
+  <data name="RuleStepPasses" xml:space="preserve">
+    <value>مستوفى</value>
+  </data>
 </root>

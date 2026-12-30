@@ -16632,4 +16632,55 @@
   <data name="RuleBranchBranchesOther" xml:space="preserve">
     <value>{0} branches inside</value>
   </data>
+  <data name="RuleTry" xml:space="preserve">
+    <value>Try it on a task</value>
+  </data>
+  <data name="RuleTryStop" xml:space="preserve">
+    <value>Stop trying</value>
+  </data>
+  <data name="RuleTryHint" xml:space="preserve">
+    <value>See which steps would run for a task, without changing anything.</value>
+  </data>
+  <data name="RuleTryNoTasks" xml:space="preserve">
+    <value>There are no tasks to try it on.</value>
+  </data>
+  <data name="RuleTryLimits" xml:space="preserve">
+    <value>This shows only which way the task goes. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
+  </data>
+  <data name="RuleTryRuns" xml:space="preserve">
+    <value>The steps marked “Runs” would run.</value>
+  </data>
+  <data name="RuleTryNothing" xml:space="preserve">
+    <value>The task takes a branch without actions, so nothing runs.</value>
+  </data>
+  <data name="RuleTryNoneMoreMatches" xml:space="preserve">
+    <value>The steps marked “Runs” would run. No branch matches after them, so nothing more does.</value>
+  </data>
+  <data name="RuleTryNoneMatches" xml:space="preserve">
+    <value>No branch matches, so nothing runs.</value>
+  </data>
+  <data name="RuleTryNotPassed" xml:space="preserve">
+    <value>Nothing runs: the task does not pass “Only if”.</value>
+  </data>
+  <data name="RuleTryUnfinished" xml:space="preserve">
+    <value>Finish the conditions first: something in them is still to be chosen.</value>
+  </data>
+  <data name="RuleTryGone" xml:space="preserve">
+    <value>A condition names something that is gone or that you can’t see, so the rule cannot be tried.</value>
+  </data>
+  <data name="RuleTryHidden" xml:space="preserve">
+    <value>A condition asks for a private field that you can’t see, so the rule cannot be tried.</value>
+  </data>
+  <data name="RuleTryNotAbout" xml:space="preserve">
+    <value>The rule is not about this task as it is now. Pick another task.</value>
+  </data>
+  <data name="RuleStepRuns" xml:space="preserve">
+    <value>Runs</value>
+  </data>
+  <data name="RuleStepTaken" xml:space="preserve">
+    <value>Taken</value>
+  </data>
+  <data name="RuleStepPasses" xml:space="preserve">
+    <value>Passes</value>
+  </data>
 </root>

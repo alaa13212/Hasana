@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_finds.Items" ItemText="NameOf"
-                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_finds.IsReading" NothingFound="NoMatch" IsSamePickTold="true"
+                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_finds.IsReading" EmptyText="@EmptyText" NothingFound="NoMatch" IsSamePickTold="true"
                 ValueChanged="OnPick">
     <Face>
         @if (Face is not null)
@@ -68,6 +68,10 @@
     /// <summary>What the open list shows above the search; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Header { get; set; }
+
+    /// <summary>What an open list says when there is nothing to pick from before a word is typed; null to say that nothing matches.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
 
     /// <summary>The most characters that may be typed.</summary>
     [Parameter]

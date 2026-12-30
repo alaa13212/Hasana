@@ -8,6 +8,12 @@ namespace Hasana.Infrastructure.Filtering;
 /// <summary>What every condition of one filter is read against.</summary>
 internal sealed record FilterRun(ReadScope Scope, long? ProjectId, WorkingCalendar Calendar, IReadOnlyList<long> MyTeamIds)
 {
+    /// <summary>A second reader, as <see cref="FilterRequest.AlsoReadBy" />; null for none.</summary>
+    public ReadScope? AlsoReadBy { get; init; }
+
+    /// <summary>Everyone who must be allowed to read what a condition looks at.</summary>
+    public IReadOnlyList<ReadScope> Readers => AlsoReadBy is { } other ? [Scope, other] : [Scope];
+
     /// <summary>The ids of the people <paramref name="condition" /> names, <see cref="FilterValues.ME" /> being the reader.</summary>
     public List<long> PeopleOf(FilterCondition condition) => condition.Values.Select(IdOf).Distinct().ToList();
 

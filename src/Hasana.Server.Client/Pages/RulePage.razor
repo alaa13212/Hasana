@@ -58,7 +58,16 @@ else if (_content is { } content)
                         <RuleFixing Rule="broken"/>
                     }
                     <p id="rule-hint" class="section-hint">@Localizer["RulePressStep"]</p>
-                    <RuleSteps Content="content" Choices="ChoicesOf(rules)" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>
+                    @if (Home.IsTemplate)
+                    {
+                        @Steps((content, ChoicesOf(rules)))
+                    }
+                    else
+                    {
+                        <RuleTry Content="content" Context="trial">
+                            @Steps((content, ChoicesOf(rules)), trial)
+                        </RuleTry>
+                    }
                     <RuleReach Content="content"/>
                     <div class="form-save-bar">
                         @if (_theirs is { LastSave: { } save })
@@ -288,6 +297,10 @@ else if (Saved is { } rule)
             </SegmentedTabs>
         }
         </text>;
+
+    /// <summary>The steps of the Rule to change, marked as <paramref name="trial" /> tells; null for not at all.</summary>
+    private RenderFragment Steps((RuleForm Content, RuleChoices Choices) rule, RuleTrial? trial = null) =>
+        @<RuleSteps Content="rule.Content" Choices="rule.Choices" Trial="trial" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>;
 
     private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.HolderName, IsTyped: true)] :
         [.. Localizer.HolderCrumbs(rules), new Crumb(Home.ListPath, Localizer["Rules"], IsTyped: false)];
