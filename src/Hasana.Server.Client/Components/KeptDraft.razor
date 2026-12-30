@@ -26,6 +26,7 @@
     private DraftKeeper<SaveDraftForm, DraftView> _keeper = null!;
     private LiveWatches _watches = null!;
     private DraftContent _held = null!;
+    private bool _isOpened;
 
     /// <summary>The element id of the bar that says the draft is kept, which the ids of its button and notes start with.</summary>
     [Parameter, EditorRequired]
@@ -46,6 +47,10 @@
     /// <summary>Runs with what the editor should hold, once the stored draft was read, changed elsewhere or thrown away.</summary>
     [Parameter]
     public EventCallback<DraftContent> ContentChanged { get; set; }
+
+    /// <summary>Runs once, when the editor first shows able to take typing.</summary>
+    [Parameter]
+    public EventCallback OnOpened { get; set; }
 
     /// <summary>What an editor without a draft holds.</summary>
     [Parameter, EditorRequired]
@@ -106,6 +111,12 @@
         _keeper.Notice();
         if (firstRender)
             await _keeper.SaveWhenHiddenAsync(Document);
+
+        if (_isOpened || !_keeper.CanTakeTyping)
+            return;
+
+        _isOpened = true;
+        await OnOpened.InvokeAsync();
     }
 
     private async Task RestoreAsync()

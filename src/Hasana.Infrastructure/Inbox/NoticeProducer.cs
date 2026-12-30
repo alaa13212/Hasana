@@ -360,7 +360,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At, Verdict = verdict };
         long told = task.AssigneeId ?? verdict.Round.AuthorId;
         List<Delivery> mentions = await MentionDeliveriesAsync(new Mentioning(notice with { Kind = NoticeKind.MentionedYou }, given.Mentioned, [told]), cancellationToken);
-        await DeliverAsync([new Delivery(notice, [told]), .. mentions], cancellationToken);
+        List<Delivery> before = await MentionDeliveriesAsync(new Mentioning(notice, given.MentionedBefore, []), cancellationToken);
+        long[] toldBefore = before.SelectMany(delivery => delivery.PersonIds).Concat(given.ToldBeforeId is { } id ? [id] : [])
+            .Except(mentions.SelectMany(delivery => delivery.PersonIds)).Where(personId => personId != given.ToldOtherwiseId).ToArray();
+        await DeliverAsync([new Delivery(notice, [.. toldBefore.Union([told])]), .. mentions], cancellationToken);
     }
 
     public async Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken)

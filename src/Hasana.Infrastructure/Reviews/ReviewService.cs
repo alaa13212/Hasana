@@ -209,7 +209,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = RequireDeliverable(review, form.DeliverableId);
             long personId = session.RequirePersonId();
-            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision) { IsByAgent = session.IsAgent }) is { } denial)
+            if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision) { IsByAgent = session.IsAgent, IsChange = form.IsChange }) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
             await db.HoldPersonSharedAsync(personId, cancellationToken);
@@ -217,14 +217,25 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 throw new RefusedException(bar == ReviewerBar.Guest ? Refusal.GuestCannotReview : Refusal.PersonDeactivated);
 
             ReviewVerdict verdict = new() { ReviewerId = personId, IsByAgent = session.IsAgent, Kind = form.Verdict, Comment = words.Value, At = clock.GetUtcNow() };
-            ReviewTransition transition = new ReviewedTask(task, state).GiveVerdict(deliverable, verdict);
+            ReviewedTask reviewed = new(task, state);
+            ReviewVerdict? replaced = form.IsChange ? deliverable.AnswerOf(personId) : null;
+            ReviewTransition transition = form.IsChange
+                ? reviewed.ChangeVerdict(new VerdictChange(deliverable, verdict, await calendars.ReadCalendarAsync(clock, cancellationToken)))
+                : reviewed.GiveVerdict(deliverable, verdict);
+            bool isRejection = verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected
+                               && task.RequesterId != task.AssigneeId;
+            bool isRejectionTakenBack = replaced is { Kind: Verdict.Reject } && transition.PreviousStatus == WorkStatus.ReviewRejected && transition.Status != WorkStatus.ReviewRejected;
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-            await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions), cancellationToken);
+            await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions)
+            {
+                MentionedBefore = replaced?.Comment.Mentions(cancellationToken) ?? [],
+                ToldBeforeId = isRejectionTakenBack ? task.RequesterId : null,
+                ToldOtherwiseId = isRejection ? task.RequesterId : null,
+            }, cancellationToken);
             await drafts.ClearAsync(DraftPlace.OfVerdict(deliverable.Id), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
-            if (verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected
-                && task.RequesterId != task.AssigneeId)
+            if (isRejection)
                 await notices.ProduceToRequesterAsync(task, NoticeKind.WorkRejected, cancellationToken);
         }, cancellationToken);
     }
@@ -723,6 +734,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         VerdictDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
         VerdictDenial.AuthorCannotReview => Refusal.AuthorCannotReview,
         VerdictDenial.RejectNotOffered => Refusal.RejectNotOffered,
+        VerdictDenial.NothingToChange => Refusal.NoVerdictToChange,
+        VerdictDenial.SameVerdict => Refusal.SameVerdict,
+        VerdictDenial.ChangedAfterNewRound => Refusal.VerdictChangeAfterNewRound,
+        VerdictDenial.ChangedAfterStatusSet => Refusal.VerdictChangeAfterStatusSet,
+        VerdictDenial.ChangedAfterNextCopy => Refusal.VerdictChangeAfterNextCopy,
+        VerdictDenial.ChangedAfterReturn => Refusal.VerdictChangeAfterReturn,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 

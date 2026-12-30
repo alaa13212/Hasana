@@ -32,6 +32,9 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
     /// <summary>When a cancelled request or a status set by hand ended the round; null while it takes verdicts.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
+    /// <summary>Whether it was a status set by a Rule that ended the round, which a changed verdict opens again.</summary>
+    public bool IsEndedByRule { get; set; }
+
     /// <summary>Whether an Approve given on an earlier round still counts on this one.</summary>
     public bool ShouldKeepApprovals { get; set; }
 

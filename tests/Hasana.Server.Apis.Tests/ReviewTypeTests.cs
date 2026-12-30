@@ -493,6 +493,23 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(WorkStatus.AwaitingDecision, (await DetailAsync()).Status);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_approval_that_gave_the_task_back_cannot_be_changed(bool isCompletedByApproval)
+    {
+        await KeepStaleApprovalsAsync(isCompletedByApproval);
+        await HandToOmarAsync();
+        await AskPlainAsync(_cast.Omar, _cast.Mona.Id);
+        await VerdictAsync(_cast.Mona, Verdict.Approve);
+        Assert.Equal(_cast.Mona.Id, (await DetailAsync()).Assignee?.Id);
+
+        DeliverableView deliverable = Assert.Single((await _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct)).Review!.Deliverables);
+        Assert.False(deliverable.CanChangeVerdict);
+        await TestWorkspace.AssertRefusedAsync(Refusal.VerdictChangeAfterReturn, () => _cast.Mona.Reviews.GiveVerdictAsync(
+            new VerdictForm { TaskId = _cast.TaskId, DeliverableId = deliverable.Id, Round = 1, Verdict = Verdict.Reject, Comment = "Off brief", IsChange = true }, Ct));
+    }
+
     [Fact]
     public async Task A_return_closes_the_returning_persons_link_and_every_later_one()
     {

@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Tasks;
@@ -103,6 +104,37 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             deliverable.CurrentRound.AnswerSettledAsk(Askee.OfPerson(verdict.ReviewerId), verdict.At);
 
         return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At));
+    }
+
+    /// <summary>
+    ///     Records the verdict a reviewer gives in place of the one they gave before on the same round, and follows any resulting change in review
+    ///     status as if the first had not been given.
+    /// </summary>
+    public ReviewTransition ChangeVerdict(VerdictChange change)
+    {
+        (Deliverable deliverable, ReviewVerdict verdict, WorkingCalendar calendar) = change;
+        WorkReview review = Reviews.Work!;
+        WorkStatus before = Reviews.Status;
+        ReviewOutcome outcome = review.Outcome;
+        ReviewOutcome part = deliverable.Outcome;
+        bool didWait = Reviews.IsAwaited && !Task.IsClosed;
+        bool isPendingBefore = deliverable.IsPending;
+        ReviewVerdict replaced = deliverable.AnswerOf(verdict.ReviewerId)!;
+        IReadOnlyDictionary<Deliverable, DateTimeOffset> ended = review.OpenEndedByRule();
+        review.TakeBack(deliverable, verdict.ReviewerId);
+        bool isWaitedOn = Reviews.IsAwaited;
+        verdict.IsChange = true;
+        review.Answer(deliverable, verdict);
+        if (verdict.Kind == Verdict.Comment)
+            deliverable.CurrentRound.ReopenAnsweredAsk(Askee.OfPerson(verdict.ReviewerId));
+
+        foreach ((Deliverable other, DateTimeOffset end) in ended.Where(pair => review.Outcome == outcome && (pair.Key != deliverable || deliverable.Outcome == part)))
+            review.SetEndByRule(other, end);
+
+        if (!isPendingBefore && deliverable.IsPending)
+            deliverable.CurrentRound.StartDueOver(calendar);
+
+        return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At)) with { WaitedSince = isWaitedOn && !didWait ? replaced.At : null };
     }
 
     /// <summary>Records an attachment change on a deliverable's current round and follows any resulting change in review status.</summary>
@@ -224,6 +256,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             return false;
 
         Reviews.Work?.UndoEnd(ended);
+        Reviews.Work?.UndoFinality(change.FinalVerdictIds);
         foreach (DecisionRequest decision in withdrawn)
             decision.UndoWithdraw();
 

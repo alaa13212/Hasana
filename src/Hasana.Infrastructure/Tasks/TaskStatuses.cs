@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -42,6 +43,7 @@ internal sealed class TaskStatuses(
             activity.Record(task, new ActivityChange(ActivityKind.Declined, To: reason));
 
         ReviewTransition transition = new ReviewedTask(task, change.Reviews).SetStatusByHand(change.Status, clock.GetUtcNow());
+        long[] finalVerdictIds = FinaliseVerdicts(change.Reviews.Work, open);
         TaskItem? copy = await followUp.ApplyAsync(new TracedTransition(task, transition, record), cancellationToken);
         if (change.DeclineReason is not null && record is not { IsNoticeHeld: true })
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
@@ -63,6 +65,7 @@ internal sealed class TaskStatuses(
 
         record.NoteAfter(task);
         record.EndedRoundIds = open.Where(round => round.EndedAt is not null).Select(round => round.Id).ToArray();
+        record.FinalVerdictIds = finalVerdictIds;
         record.WithdrawnRequestIds = transition.WithdrawnRequests.Select(request => request.Id).ToArray();
         await changes.SaveSoFarAsync(cancellationToken);
         record.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId == task.Id).Select(entry => entry.Id).ToArray();
@@ -73,6 +76,21 @@ internal sealed class TaskStatuses(
 
     public Task<int> CountOpenSubtasksAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
         db.Tasks.CountAsync(task => task.ClosedAt == null && task.Ancestors.Any(above => taskIds.Contains(above.AncestorId)), cancellationToken);
+
+    /// <summary>
+    ///     Leaves the verdicts of <paramref name="review" /> final once a person set the status, and answers their ids; one a Rule set only notes which of the
+    ///     <paramref name="open" /> rounds it ended.
+    /// </summary>
+    private long[] FinaliseVerdicts(WorkReview? review, IReadOnlyList<ReviewRound> open)
+    {
+        if (actor.Kind.HasPerson())
+            return review?.Finalise(VerdictFinality.StatusSet) ?? [];
+
+        foreach (ReviewRound round in open.Where(round => round.EndedAt is not null))
+            round.IsEndedByRule = true;
+
+        return [];
+    }
 
     /// <summary>The path of the page that shows <paramref name="task" /> to the person who makes the change; null when they may not read it.</summary>
     private async Task<string?> FindPathAsync(TaskItem task, CancellationToken cancellationToken)

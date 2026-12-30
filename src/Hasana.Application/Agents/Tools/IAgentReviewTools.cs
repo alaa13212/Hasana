@@ -7,10 +7,10 @@ namespace Hasana.Application.Agents.Tools;
 public interface IAgentReviewTools
 {
     [AgentTool("give_verdict", "Give a verdict", Access = AgentAccess.ReadChangeAndReview)]
-    [Description("Gives the verdict of the person you act for on one deliverable of a task's review: Approve, RequestChanges, Reject or Comment, which decides nothing. It counts as their own, shows marked [bot], and the assignee, or the round's Author while there is none, is told; there is no Undo. " +
+    [Description("Gives the verdict of the person you act for on one deliverable of a task's review: Approve, RequestChanges, Reject or Comment, which decides nothing. It counts as their own, shows marked [bot], and the assignee, or the round's Author while there is none, is told. " +
                  "Read the task with get_task first, with the Author's note, and what is attached to the round. Every verdict but Approve needs a comment (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told). " +
                  "ReviewRoundOver says that the round you name is over or was followed by another, and ReviewedWorkChanged that its attachments, name or link changed since the revision you read: read the task again before you answer. " +
-                 "The person gives one Approve, RequestChanges or Reject a round, and any number of comments. Reject is refused as RejectNotOffered where isRejectOffered is false. A pull request takes its verdicts on GitHub. " +
+                 "The person gives one Approve, RequestChanges or Reject a round, and any number of comments. Where canChangeVerdict is true, isChange gives another verdict in place of theirs, and those told of the first are told; it is refused once another round started, a person set the status, the next copy of a repeating task was made or the approval gave the task back. Reject is refused as RejectNotOffered where isRejectOffered is false. A pull request takes its verdicts on GitHub. " +
                  AgentToolText.REVIEWED_TEXT +
                  AgentToolText.WRITTEN_MARKDOWN)]
     Task GiveVerdictAsync(AgentVerdictAnswer verdict, CancellationToken cancellationToken);

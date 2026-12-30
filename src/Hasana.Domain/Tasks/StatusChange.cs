@@ -54,6 +54,9 @@ public sealed class StatusChange : LateNewsChangeBase
     /// <summary>The ids of the Review rounds the change ended.</summary>
     public long[] EndedRoundIds { get; set; } = [];
 
+    /// <summary>The ids of the verdicts the change left final.</summary>
+    public long[] FinalVerdictIds { get; set; } = [];
+
     /// <summary>The ids of the Decision requests the change withdrew.</summary>
     public long[] WithdrawnRequestIds { get; set; } = [];
 

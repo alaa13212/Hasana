@@ -106,6 +106,7 @@ public sealed class RoundAsk : ITaskScoped
     public void Await(DateOnly due)
     {
         EndedAt = null;
+        AnsweredAt = null;
         Ending = null;
         DueDate = due;
     }

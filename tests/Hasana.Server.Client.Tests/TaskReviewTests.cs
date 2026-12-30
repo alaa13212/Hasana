@@ -28,6 +28,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
     private static readonly DateTimeOffset SUBMITTED = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly SignedInPerson SARA_READING = DefaultServerAnswers.ADMIN with { Id = DefaultServerAnswers.SARA.Id };
+
     public TaskReviewTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
@@ -427,6 +429,99 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Empty(Show().FindAll("#verdict-form-5"));
     }
 
+    [Theory]
+    [InlineData("en", "Change verdict", "Approve", "Reject", "Comment only", "Cancel", "“Comment only” takes your verdict back, and the review waits for you again.")]
+    [InlineData("ar", "تغيير القرار", "موافقة", "رفض", "تعليق فقط", "إلغاء", "خيار «تعليق فقط» يسحب قرارك، فتعود المراجعة إلى انتظارك.")]
+    public void A_reviewer_changes_their_verdict_to_any_other_one(string code, string change, string approve, string reject, string comment, string cancel, string hint)
+    {
+        UseLanguage(code);
+        Reviewed(AnsweredBySara());
+        IRenderedComponent<TaskPane> pane = Show(SARA_READING);
+        Assert.Empty(pane.FindAll("#verdict-form-5"));
+
+        Assert.Equal(change, pane.Find("#change-verdict-5").TextContent.Trim());
+        pane.Find("#change-verdict-5").Click();
+
+        Assert.Equal([approve, reject, comment, cancel], pane.FindAll("#verdict-form-5 button").Select(button => button.TextContent.Trim()));
+        Assert.Contains(hint, pane.Find("#verdict-form-5").TextContent, StringComparison.Ordinal);
+        Assert.Empty(pane.FindAll("#change-verdict-5"));
+        AssertFitsAPhone(pane);
+
+        pane.Find($"#verdict-{DELIVERABLE}-Approve").Click();
+
+        VerdictForm sent = Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default)));
+        Assert.Equal((Verdict.Approve, true, 1), (sent.Verdict, sent.IsChange, sent.Round));
+    }
+
+    [Fact]
+    public void A_reviewer_takes_their_verdict_back_with_a_comment()
+    {
+        UseLanguage("en");
+        Reviewed(AnsweredBySara());
+        IRenderedComponent<TaskPane> pane = Show(SARA_READING);
+        pane.Find("#change-verdict-5").Click();
+        pane.Find($"#verdict-{DELIVERABLE}-Comment").Click();
+        pane.Find("#verdict-comment-5").Input("I looked at the wrong file");
+
+        pane.Find($"#verdict-{DELIVERABLE}-Comment").Click();
+
+        VerdictForm sent = Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default)));
+        Assert.Equal((Verdict.Comment, true, "I looked at the wrong file"), (sent.Verdict, sent.IsChange, sent.Comment));
+    }
+
+    [Fact]
+    public void Cancel_leaves_the_verdict_as_it_is()
+    {
+        UseLanguage("en");
+        Reviewed(AnsweredBySara());
+        IRenderedComponent<TaskPane> pane = Show(SARA_READING);
+        pane.Find("#change-verdict-5").Click();
+
+        pane.Find($"#verdict-{DELIVERABLE}-cancel").Click();
+
+        StubBrowserElements elements = (StubBrowserElements)Services.GetRequiredService<IBrowserElements>();
+        pane.WaitForAssertion(() => Assert.Equal([$"verdict-{DELIVERABLE}-Approve", "change-verdict-5"], elements.FocusedIfLost.TakeLast(2)));
+        Assert.Empty(pane.FindAll("#verdict-form-5"));
+        Assert.Single(pane.FindAll("#change-verdict-5"));
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
+    }
+
+    [Fact]
+    public void A_verdict_that_is_too_late_to_change_offers_no_change()
+    {
+        UseLanguage("en");
+        Reviewed(AnsweredBySara() with { CanChangeVerdict = false });
+
+        Assert.Empty(Show(SARA_READING).FindAll("#change-verdict-5"));
+    }
+
+    [Theory]
+    [InlineData("en", Verdict.Approve, "changed their verdict", "Approved")]
+    [InlineData("en", Verdict.Comment, "took back their verdict", "Commented")]
+    [InlineData("ar", Verdict.Approve, "تغيير القرار", "تمت الموافقة")]
+    [InlineData("ar", Verdict.Comment, "سحب القرار", "تم التعليق")]
+    public void The_task_shows_the_new_verdict_and_the_activity_keeps_both(string code, Verdict second, string words, string badge)
+    {
+        UseLanguage(code);
+        Reviewed(AnsweredBySara() with
+        {
+            Rounds = [Round(1,
+                new VerdictView(DefaultServerAnswers.SARA, Verdict.RequestChanges, "Darker", SUBMITTED) { IsReplaced = true },
+                new VerdictView(DefaultServerAnswers.SARA, second, "Fine after all", SUBMITTED.AddHours(1)) { IsChange = true })],
+        });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        IElement sara = pane.Find($"#reviewer-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id}");
+        Assert.DoesNotContain("Darker", sara.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Fine after all", sara.TextContent, StringComparison.Ordinal);
+        Assert.Single(pane.FindAll("#task-feed li"), entry => entry.TextContent.Contains("Darker", StringComparison.Ordinal) && !entry.TextContent.Contains(words, StringComparison.Ordinal));
+        IElement changed = Assert.Single(pane.FindAll("#task-feed li"), entry => entry.TextContent.Contains("Fine after all", StringComparison.Ordinal));
+        Assert.Contains(words, changed.TextContent, StringComparison.Ordinal);
+        Assert.Equal(badge, changed.QuerySelector(".status-badge")!.TextContent.Trim());
+        AssertFitsAPhone(pane);
+    }
+
     [Fact]
     public void A_lone_reviewer_sees_the_form_without_a_row_saying_they_are_waited_on()
     {
@@ -762,6 +857,15 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     private static DeliverableView Deliverable(ReviewOutcome outcome) =>
         new(DELIVERABLE, string.Empty, false, ApprovalRule.All, outcome, false, 0, 2,
             [new ReviewerView(DefaultServerAnswers.OMAR), new ReviewerView(DefaultServerAnswers.SARA)], [DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [Round(1)]);
+
+    /// <summary>A deliverable Sara sent back and may still change their verdict on.</summary>
+    private static DeliverableView AnsweredBySara() => Deliverable(ReviewOutcome.ChangesRequested) with
+    {
+        Reviewers = [new ReviewerView(DefaultServerAnswers.OMAR), new ReviewerView(DefaultServerAnswers.SARA) { Standing = Verdict.RequestChanges }],
+        WaitingOn = [DefaultServerAnswers.OMAR],
+        Rounds = [Round(1, new VerdictView(DefaultServerAnswers.SARA, Verdict.RequestChanges, "Darker", SUBMITTED))],
+        CanChangeVerdict = true,
+    };
 
     /// <summary>A review of the deliverables, coming to what the first one comes to.</summary>
     private static WorkReviewView Review(params DeliverableView[] deliverables) =>

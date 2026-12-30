@@ -103,7 +103,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             if (IsMirrored)
                 return CurrentRound.MirroredOutcome;
 
-            List<Verdict> verdicts = CurrentRound.Verdicts.Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
+            List<Verdict> verdicts = CurrentRound.Verdicts.Where(verdict => !verdict.IsReplaced).Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
                 .Concat(Enumerable.Repeat(Verdict.Approve, Approvals)).ToList();
             ReviewOutcome outcome = VerdictRule.Decide(verdicts, ApprovalsNeeded);
             if (outcome == ReviewOutcome.Approved && (TeamId is not null || Reviewers.Count == 0 || (Rule == ApprovalRule.AtLeast && ApprovalsAsked > Reviewers.Count)))
@@ -144,12 +144,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenObjection => Outcome != ReviewOutcome.Approved
-                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind is Verdict.RequestChanges or Verdict.Reject)
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict is { IsReplaced: false, Kind: Verdict.RequestChanges or Verdict.Reject })
                                                            || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected });
 
     /// <summary>Whether someone rejected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenRejection => Outcome != ReviewOutcome.Approved
-                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.Kind == Verdict.Reject)
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict is { IsReplaced: false, Kind: Verdict.Reject })
                                                            || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.Rejected });
 
     /// <summary>Whether it may be optional from now: it already is, or no objection to it is open.</summary>
@@ -260,6 +260,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the person gave an Approve or objection on the current round that is not stale.</summary>
     public bool HasAnswered(long personId) => AnswerIn(CurrentRound, personId) is not null;
 
+    /// <summary>The Approve or objection the person gave on the current round that is not stale; null for none.</summary>
+    public ReviewVerdict? AnswerOf(long personId) => LastGivenIn(CurrentRound, personId) is { } given && IsStanding(CurrentRound, given) ? given : null;
+
     /// <summary>Why the verdict is not taken, or null when it is.</summary>
     public VerdictDenial? Check(VerdictAttempt attempt)
     {
@@ -269,13 +272,35 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         if (attempt.Verdict == Verdict.Reject && Verdicts.IsRejectHidden)
             return VerdictDenial.RejectNotOffered;
 
-        if (attempt.Round != CurrentRound.Number || IsOver)
+        if (attempt.IsChange && CheckChange(attempt.ReviewerId, attempt.Round) is { } denial)
+            return denial;
+
+        if (attempt.IsChange && AnswerOf(attempt.ReviewerId)!.Kind == attempt.Verdict)
+            return VerdictDenial.SameVerdict;
+
+        if (!attempt.IsChange && (attempt.Round != CurrentRound.Number || IsOver))
             return VerdictDenial.RoundOver;
 
-        if (attempt.Verdict != Verdict.Comment && HasAnswered(attempt.ReviewerId))
+        if (attempt is { IsChange: false, Verdict: not Verdict.Comment } && HasAnswered(attempt.ReviewerId))
             return VerdictDenial.AlreadyAnswered;
 
         return (attempt.IsByAgent || attempt.Verdict == Verdict.Approve) && attempt.Revision != CurrentRound.Revision ? VerdictDenial.WorkChanged : null;
+    }
+
+    /// <summary>Why the verdict <paramref name="personId" /> gave on the round with <paramref name="number" /> may no longer be changed, or null when it may.</summary>
+    public VerdictDenial? CheckChange(long personId, int number)
+    {
+        if (number != CurrentRound.Number)
+            return VerdictDenial.ChangedAfterNewRound;
+
+        return AnswerOf(personId) switch
+        {
+            null => IsOver ? VerdictDenial.RoundOver : VerdictDenial.NothingToChange,
+            { Finality: VerdictFinality.StatusSet } => VerdictDenial.ChangedAfterStatusSet,
+            { Finality: VerdictFinality.NextCopyMade } => VerdictDenial.ChangedAfterNextCopy,
+            { IsBeforeReturn: true } => VerdictDenial.ChangedAfterReturn,
+            _ => IsOver && !CurrentRound.IsEndedByRule ? VerdictDenial.RoundOver : null,
+        };
     }
 
     /// <summary>Why the deliverable may not change its link to <paramref name="link" />; null when it may.</summary>
@@ -313,7 +338,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             CheckAttach(viewer, CurrentRound.Number) is null,
             isAsked && !isRequired,
             isAsked,
-            TeamId is not null && !IsOver && viewer.CanRoute);
+            TeamId is not null && !IsOver && viewer.CanRoute,
+            IsReviewer(viewer.PersonId) && !viewer.IsBarredFromReview && CheckChange(viewer.PersonId, CurrentRound.Number) is null);
     }
 
     /// <summary>Why <paramref name="personId" /> may not decline to review, or null when they may.</summary>
@@ -454,7 +480,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
-        round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict.Kind != Verdict.Comment).MaxBy(verdict => verdict.Revision);
+        round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict is { IsReplaced: false, Kind: not Verdict.Comment }).MaxBy(verdict => verdict.Revision);
 
     /// <summary>The last Approve or objection the person gave on any round, stale or not.</summary>
     private ReviewVerdict? LastGivenBy(long personId) =>
@@ -464,14 +490,18 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>The person's Approve or objection on the round that is not stale: any objection, or an Approve given since its attachments last changed.</summary>
     private static Verdict? AnswerIn(ReviewRound round, long personId) =>
-        LastGivenIn(round, personId) is { } verdict && (verdict.Kind != Verdict.Approve || verdict.Revision == round.Revision) ? verdict.Kind : null;
+        LastGivenIn(round, personId) is { } verdict && IsStanding(round, verdict) ? verdict.Kind : null;
+
+    /// <summary>Whether <paramref name="verdict" />, the last its reviewer gave on the round, is not stale.</summary>
+    private static bool IsStanding(ReviewRound round, ReviewVerdict verdict) => verdict.Kind != Verdict.Approve || verdict.Revision == round.Revision;
 
     /// <summary>Whether the deliverable is not approved without the reviewer: a project rule requires them, or their objection to an earlier round stands.</summary>
     private bool IsNeeded(ReviewReviewer reviewer) => reviewer.IsRequired || EarlierAnswerOf(reviewer.PersonId) is Verdict.RequestChanges or Verdict.Reject;
 
     /// <summary>
     ///     The Approve or objection the person last gave, on an earlier round or as a stale Approve of the current one; null once they
-    ///     answered the current round, while it keeps no Approves, or when the last is an Approve of an earlier round the task returned on.
+    ///     answered the current round, while it keeps no Approves, or when the last is an Approve of an earlier round the task returned on or one
+    ///     given before a verdict on the current round they took back.
     /// </summary>
     private Verdict? EarlierAnswerOf(long personId)
     {
@@ -480,7 +510,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             return null;
 
         ReviewVerdict? last = LastGivenBy(personId);
-        return last is { IsBeforeReturn: true } && !current.Verdicts.Contains(last) ? null : last?.Kind;
+        bool isOfCurrent = last is not null && current.Verdicts.Contains(last);
+        bool isTakenBackSince = last is { Kind: Verdict.Approve } && current.Verdicts.Any(verdict => verdict.IsReplaced && verdict.ReviewerId == personId && (!isOfCurrent || verdict.Id > last.Id));
+        return isTakenBackSince || (last is { IsBeforeReturn: true } && !isOfCurrent) ? null : last?.Kind;
     }
 
     /// <summary>How the ask of <paramref name="askee" />, who is not waited for at <paramref name="now" />, ended on the current round.</summary>

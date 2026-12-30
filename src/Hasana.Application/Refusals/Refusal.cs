@@ -1782,4 +1782,22 @@ public enum Refusal
 
     /// <summary>A change of the organisation settings does not say, or says only in part, what the settings were when the admin read them.</summary>
     IncompleteSettingsBefore,
+
+    /// <summary>A reviewer changes a verdict but has given none on the round that still stands.</summary>
+    NoVerdictToChange,
+
+    /// <summary>A reviewer changes a verdict to the one they gave.</summary>
+    SameVerdict,
+
+    /// <summary>A reviewer changes a verdict on a round that was followed by another.</summary>
+    VerdictChangeAfterNewRound,
+
+    /// <summary>A reviewer changes a verdict since which a person set the task's status by hand.</summary>
+    VerdictChangeAfterStatusSet,
+
+    /// <summary>A reviewer changes a verdict since which the next copy of the repeating task was made.</summary>
+    VerdictChangeAfterNextCopy,
+
+    /// <summary>A reviewer changes an approval that gave the task back to the person who handed it off.</summary>
+    VerdictChangeAfterReturn,
 }
