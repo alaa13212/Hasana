@@ -1,0 +1,60 @@
+@inherits ActingComponentBase
+@using System.Linq.Expressions
+@using Hasana.Application.DailyChecks
+@using Hasana.Domain.DailyChecks
+@using Hasana.Server.Client.Extensions
+@inject IDailyCheckService Checks
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="picked-field">
+    <span class="label">@Localizer["DailyCheckLeftOut"]</span>
+    <PropertyPicker TValue="ChannelMember" Id="@Id" Class="assignee-field-picker" Label="@Localizer["DailyCheckLeftOut"]" ButtonLabel="@Localizer["SettingValue", Localizer["DailyCheckLeftOut"], Localizer["AddPerson"]]"
+                    Items="_members ?? []" ItemText="@(member => member?.Name ?? Localizer["AddPerson"])" SearchLabel="@Localizer["FindPerson"]" EmptyIcon="IconName.Plus" IsReading="_members is null && Refusal is null"
+                    EmptyText="@(Refusal is { } refusal ? Localizer.Name(refusal) : Localizer["NothingToPick"])" IsPicked="member => Value.Contains(member)" OnOpening="LoadAsync" ValueChanged="ToggleAsync"/>
+    <RemovableChips TItem="ChannelMember" Id="@Id" Items="Value" ItemKey="member => member.AccountId" ItemName="member => member.Name" OnRemove="ToggleAsync">
+        <UserText Text="@context.Name"/>
+    </RemovableChips>
+    <p class="field-hint">@Localizer["DailyCheckLeftOutHint"]</p>
+    <FieldMessages Id="@($"{Id}-refusal")" Field="Field"/>
+</div>
+
+@code {
+    private IReadOnlyList<ChannelMember>? _members;
+
+    /// <summary>The picker's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Daily check whose channel has the members offered.</summary>
+    [Parameter, EditorRequired]
+    public long CheckId { get; set; }
+
+    /// <summary>The members left out, those who have left the channel included.</summary>
+    [Parameter]
+    public IReadOnlyList<ChannelMember> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<ChannelMember>> ValueChanged { get; set; }
+
+    /// <summary>The form property the members go to.</summary>
+    [Parameter]
+    public Expression<Func<IReadOnlyList<ChannelMember>>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ChannelMember> members = await Checks.GetMembersAsync(CheckId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _members = members;
+    }
+
+    private async Task ToggleAsync(ChannelMember member)
+    {
+        await ValueChanged.InvokeAsync(Value.Contains(member) ? Value.Where(kept => kept != member).ToList() : [.. Value, member]);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

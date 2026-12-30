@@ -1,6 +1,7 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global -- the answer of Slack sets these, not this code.
 
 using System.Text.Json.Serialization;
+using Hasana.Domain.Slack;
 
 namespace Hasana.Infrastructure.Slack;
 
@@ -9,6 +10,9 @@ internal sealed record SlackAccount
 {
     /// <summary>Slack's id of the account of Slackbot.</summary>
     private const string SLACKBOT = "USLACKBOT";
+
+    /// <summary>What Slack gives as the end of a status that has none.</summary>
+    private const long NO_END = 0;
 
     [JsonPropertyName("id")]
     public string Id { get; init; } = string.Empty;
@@ -35,7 +39,20 @@ internal sealed record SlackAccount
     /// <summary>The name Slack shows for the account.</summary>
     [JsonIgnore]
     public string ShownName => new[] { Profile?.DisplayName, Profile?.RealName, RealName, UserName }.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? Id;
+
+    /// <summary>Slack's name of the emoji in the status the account has at <paramref name="moment" />; null without a status.</summary>
+    public string? StatusEmojiAt(DateTimeOffset moment) =>
+        Profile is { StatusEmoji: { Length: > 0 } emoji } && (Profile.StatusEndsAt is null or NO_END || Profile.StatusEndsAt > moment.ToUnixTimeSeconds()) ? SlackEmoji.NameIn(emoji) : null;
 }
 
-/// <summary>The names an account gave itself; empty where it gave none.</summary>
-internal sealed record SlackProfile([property: JsonPropertyName("display_name")] string? DisplayName, [property: JsonPropertyName("real_name")] string? RealName);
+/// <summary>The names an account gave itself, empty where it gave none, and its status.</summary>
+internal sealed record SlackProfile([property: JsonPropertyName("display_name")] string? DisplayName, [property: JsonPropertyName("real_name")] string? RealName)
+{
+    /// <summary>The emoji of the status, such as ":palm_tree:"; empty without one.</summary>
+    [JsonPropertyName("status_emoji")]
+    public string? StatusEmoji { get; init; }
+
+    /// <summary>When the status ends, in seconds since 1970; 0 for never.</summary>
+    [JsonPropertyName("status_expiration")]
+    public long? StatusEndsAt { get; init; }
+}

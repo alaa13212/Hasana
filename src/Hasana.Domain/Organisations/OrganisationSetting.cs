@@ -28,8 +28,17 @@ public enum OrganisationSetting
     /// <summary>Whether Daily checks are on.</summary>
     DailyChecks,
 
-    /// <summary>One Daily check: made, changed or deleted.</summary>
+    /// <summary>One Daily check: made, deleted, or its time or language changed.</summary>
     DailyCheck,
+
+    /// <summary>The members of a channel its Daily check never lists.</summary>
+    DailyCheckLeftOut,
+
+    /// <summary>The emoji in a Slack status that keep a member out of a Daily check.</summary>
+    DailyCheckLeaveEmoji,
+
+    /// <summary>The Skip dates of a Daily check.</summary>
+    DailyCheckSkipDates,
 
     /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
     TeamStanding,

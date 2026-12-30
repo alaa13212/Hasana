@@ -7,6 +7,15 @@ internal sealed record FakeSlackAccount(string RealName, string DisplayName = ""
 
     public bool IsClosed { get; init; }
 
+    /// <summary>The emoji of its status, such as ":palm_tree:"; empty without one.</summary>
+    public string StatusEmoji { get; init; } = string.Empty;
+
+    /// <summary>The words of its status.</summary>
+    public string StatusText { get; init; } = string.Empty;
+
+    /// <summary>When its status ends; null for never.</summary>
+    public DateTimeOffset? StatusEndsAt { get; init; }
+
     /// <summary>Whether it is of a Slack workspace that shares a channel with this one.</summary>
     public bool IsOfOtherWorkspace { get; init; }
 }

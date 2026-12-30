@@ -126,13 +126,21 @@ Hasana sends a person about one message a second, and waits as long as Slack ask
 
 A Daily check posts a report in one Slack channel on every Working day, at a time and in a language you choose. It lists the members of the channel with how many open tasks each has, how many of those are overdue, and whether at least one is due today or later. Daily checks are off until a workspace admin turns them on, on the **Slack** page:
 
-1. Turn on **Post daily checks**. The page then lists the permissions the app needs besides writing messages: `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, and `users:read` for people's names and to tell bots from people.
+1. Turn on **Post daily checks**. The page then lists the permissions the app needs besides writing messages: `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, and `users:read` for people's names and statuses and to tell bots from people.
 2. In Slack, open the app's page and add those under **OAuth & Permissions**, **Bot Token Scopes**. An app made from the manifest while Daily checks are on has them already.
 3. Install the app to the workspace again from the same page. If Slack gives you a new bot token, paste it on the **Slack** page in Hasana.
 4. In each channel, write `/invite @Hasana`. The app posts only where it is a member.
 5. Back in Hasana, choose **Check again**, which asks Slack whether a permission is still missing, then **New daily check**.
 
 The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account appears under their name in Hasana; anyone else under their name in Slack, or their Slack ID when Slack does not tell the name, with dashes for figures.
+
+The pencil beside a check also sets whom and when it skips:
+
+- **People left out** are never in its report, even after they leave the channel and come back.
+- **Leave emoji** keep out whoever has one of them in their Slack status when the report is made. A new check has the two that Slack offers for "Vacationing" and "Out sick", `:palm_tree:` and `:face_with_thermometer:`. Hasana compares only the emoji, by its name in Slack, and not the words beside it.
+- **Skip dates** have no report, such as public holidays, which Hasana does not know. A date that has passed leaves the list by itself.
+
+The report does not say who was skipped, and none is posted on a day when everybody is.
 
 A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and the **Slack** page shows which report failed. Turning Slack messages off in **Organisation settings** stops the reports too.
 
@@ -144,7 +152,7 @@ So a task that not everyone in Hasana may read appears as "a private task" with 
 
 Slack also keeps every report of a Daily check, with its figures, for as long as it keeps the messages of that channel. Hasana does not change or delete a report once it is posted, and keeps no figures itself.
 
-When a person links their account, Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected. For Daily checks, Hasana also asks Slack for the channels, their members and the members' names; it keeps the id and name of each channel with a check, and the ids of accounts already listed only while a long report is being posted.
+When a person links their account, Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected. For Daily checks, Hasana also asks Slack for the channels, their members and the members' names and statuses. It reads the statuses only to skip people on leave as a report is made, and keeps none of them. It keeps the id and name of each channel with a check and of each person left out of one, and the ids of accounts already listed only while a long report is being posted.
 
 ## Public forms
 

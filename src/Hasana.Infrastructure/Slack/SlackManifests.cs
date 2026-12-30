@@ -15,7 +15,7 @@ internal static class SlackManifests
 
     private static readonly JsonSerializerOptions JSON = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>The manifest of the app for the install at <paramref name="root" />, which can write to people and sign them in, and with <paramref name="hasDailyChecks" /> read channels, their members and people's names, and nothing else.</summary>
+    /// <summary>The manifest of the app for the install at <paramref name="root" />, which can write to people and sign them in, and with <paramref name="hasDailyChecks" /> read channels, their members and people's names and statuses, and nothing else.</summary>
     public static SlackManifest Of(string root, bool hasDailyChecks)
     {
         string[] permissions = hasDailyChecks ? [SlackPermissions.WRITE, .. SlackPermissions.FOR_DAILY_CHECKS] : [SlackPermissions.WRITE];

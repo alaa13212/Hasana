@@ -12,7 +12,7 @@ public static class SlackPermissions
     /// <summary>To see the private channels the app was invited to, and their members.</summary>
     public const string PRIVATE_CHANNELS = "groups:read";
 
-    /// <summary>To see people's names, and which accounts are bots.</summary>
+    /// <summary>To see people's names and statuses, and which accounts are bots.</summary>
     public const string PEOPLE = "users:read";
 
     /// <summary>What Daily checks need besides <see cref="WRITE" />.</summary>

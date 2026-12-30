@@ -14169,6 +14169,33 @@
   <data name="DailyCheckTimeHint" xml:space="preserve">
     <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فيأتي التقرير التالي في يوم العمل القادم.</value>
   </data>
+  <data name="DailyCheckLeftOut" xml:space="preserve">
+    <value>المستثنَون</value>
+  </data>
+  <data name="DailyCheckLeftOutHint" xml:space="preserve">
+    <value>لا يظهرون في هذا التقرير أبدًا، كمن يكتفي بقراءة القناة.</value>
+  </data>
+  <data name="DailyCheckLeaveEmoji" xml:space="preserve">
+    <value>رموز الإجازة</value>
+  </data>
+  <data name="DailyCheckLeaveEmojiHint" xml:space="preserve">
+    <value>من كان في حالته على Slack أحد هذه الرموز لا يظهر في التقرير. والعبرة بالرمز وحده لا بالكلام المكتوب بجانبه. وتصلح أيضًا الرموز الخاصة بمساحة العمل.</value>
+  </data>
+  <data name="AddEmoji" xml:space="preserve">
+    <value>إضافة رمز</value>
+  </data>
+  <data name="EmojiName" xml:space="preserve">
+    <value>اسمه في Slack، مثل ‎:palm_tree:‎</value>
+  </data>
+  <data name="SkipDates" xml:space="preserve">
+    <value>أيام بلا تقرير</value>
+  </data>
+  <data name="DailyCheckSkipDatesHint" xml:space="preserve">
+    <value>لا يُنشر تقرير في هذه التواريخ، كالعطل الرسمية. وتبقى أيام عمل في كل ما عدا ذلك.</value>
+  </data>
+  <data name="AddDate" xml:space="preserve">
+    <value>إضافة تاريخ</value>
+  </data>
   <data name="DailyCheckPermissionsComplete" xml:space="preserve">
     <value>لدى التطبيق الصلاحيات التي تحتاج إليها المتابعة اليومية.</value>
   </data>
@@ -14216,6 +14243,30 @@
   </data>
   <data name="OrganisationSettingDailyCheck" xml:space="preserve">
     <value>متابعة يومية في قناة</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeftOut" xml:space="preserve">
+    <value>المستثنَون من متابعة يومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeaveEmoji" xml:space="preserve">
+    <value>رموز الإجازة في متابعة يومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckSkipDates" xml:space="preserve">
+    <value>أيام بلا تقرير في متابعة يومية</value>
+  </data>
+  <data name="RefusalUnknownChannelMember" xml:space="preserve">
+    <value>أحد من استثنيتهم لم يعد في هذه القناة. أزله من القائمة وحاول من جديد.</value>
+  </data>
+  <data name="RefusalInvalidLeaveEmoji" xml:space="preserve">
+    <value>اكتب اسم الرمز كما يكتبه Slack، مثل ‎:palm_tree:‎.</value>
+  </data>
+  <data name="RefusalTooManyLeaveEmoji" xml:space="preserve">
+    <value>لا تزيد رموز الإجازة في المتابعة اليومية على 50 رمزًا.</value>
+  </data>
+  <data name="RefusalSkipDatePassed" xml:space="preserve">
+    <value>مضى هذا التاريخ. اختر اليوم أو تاريخًا بعده.</value>
+  </data>
+  <data name="RefusalTooManySkipDates" xml:space="preserve">
+    <value>لا تزيد الأيام بلا تقرير على 366 يومًا.</value>
   </data>
   <data name="RefusalDailyChecksOff" xml:space="preserve">
     <value>المتابعة اليومية متوقفة. شغّلها أولًا.</value>

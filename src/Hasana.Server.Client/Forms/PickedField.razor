@@ -15,33 +15,19 @@
             }
         </Leading>
     </PropertyPicker>
-    @if (Value.Count > 0)
-    {
-        <ul id="@($"{Id}-picked")" class="picked-chips">
-            @foreach (TItem item in Items.Where(item => Value.Contains(item.Id)))
-            {
-                <li @key="item.Id" class="picked-chip">
-                    @ItemIcon?.Invoke(item)
-                    <UserText Text="@item.Name"/>
-                    @if (Marked.Contains(item.Id))
-                    {
-                        <span class="badge badge-ghost badge-sm">@MarkedText</span>
-                    }
-                    @if (Locked.Contains(item.Id))
-                    {
-                        <span class="badge badge-ghost badge-sm">@LockedText</span>
-                    }
-                    else
-                    {
-                        <ActionButton Id="@($"{Id}-remove-{item.Id}")" Class="btn-ghost btn-xs btn-circle" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", item.Name.Isolated()]"
-                                      OnClick="() => ToggleAsync(item.Id)">
-                            <Icon Name="IconName.Close" Class="size-3"/>
-                        </ActionButton>
-                    }
-                </li>
-            }
-        </ul>
-    }
+    <RemovableChips TItem="TItem" Id="@Id" Items="Items.Where(item => Value.Contains(item.Id)).ToList()" ItemKey="item => item.Id.ToInvariantString()" ItemName="item => item.Name"
+                    CanRemove="item => !Locked.Contains(item.Id)" OnRemove="item => ToggleAsync(item.Id)">
+        @ItemIcon?.Invoke(context)
+        <UserText Text="@context.Name"/>
+        @if (Marked.Contains(context.Id))
+        {
+            <span class="badge badge-ghost badge-sm">@MarkedText</span>
+        }
+        @if (Locked.Contains(context.Id))
+        {
+            <span class="badge badge-ghost badge-sm">@LockedText</span>
+        }
+    </RemovableChips>
 </div>
 
 @code {

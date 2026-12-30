@@ -54,7 +54,7 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         }
 
         DailyCheckReport report = new(run.Check.Language);
-        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(accounts, run.Day, cancellationToken);
+        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(ListedAmong(accounts, run.Check), run.Day, cancellationToken);
         IReadOnlyList<DailyCheckReportPart> parts = report.Write(members.Where(member => !run.Check.ReportedAccounts.Contains(member.AccountId)));
         for (int index = 0; index < parts.Count; index++)
         {
@@ -72,21 +72,28 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
     /// <summary>The end of a lease that starts at <paramref name="now" />, in whole milliseconds.</summary>
     private static DateTimeOffset LeaseFrom(DateTimeOffset now) => DateTimeOffset.FromUnixTimeMilliseconds((now + LEASE).ToUnixTimeMilliseconds());
 
-    /// <summary>The checks that today still brings a report of, their time having come, while Daily checks and Slack messages are on and nothing keeps messages from Slack.</summary>
+    /// <summary>The people among <paramref name="accounts" /> whom <paramref name="check" /> does not skip by the status they have now.</summary>
+    private IReadOnlyList<SlackAccount> ListedAmong(IReadOnlyList<SlackAccount> accounts, DailyCheck check)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        return accounts.Where(account => !check.Skips(account.Id, account.StatusEmojiAt(now))).ToList();
+    }
+
+    /// <summary>The checks that today, which is none of their Skip dates, still brings a report of, their time having come, while Daily checks and Slack messages are on and nothing keeps messages from Slack.</summary>
     private IQueryable<DailyCheck> Open(WorkingCalendar calendar)
     {
         (DateTimeOffset now, DateOnly today, TimeOnly time) = (calendar.Now, calendar.Today, calendar.TimeOfDay);
-        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today) && check.PassedOverOn != today
+        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today) && check.PassedOverOn != today && !check.SkipDates.Contains(today)
                                              && db.Organisations.Any(organisation => organisation.IsSlackOn)
                                              && db.SlackConnections.Any(connection => connection.HasDailyChecks && connection.Problem == null && (connection.PausedUntil == null || connection.PausedUntil <= now)));
     }
 
-    /// <summary>The checks that no process has and whose report was posted in part and gets no more: its day has ended or was passed over, or Daily checks are off.</summary>
+    /// <summary>The checks that no process has and whose report was posted in part and gets no more: its day has ended, was passed over or became a Skip date, or Daily checks are off.</summary>
     private IQueryable<DailyCheck> Unfinished(WorkingCalendar calendar)
     {
         (DateTimeOffset now, DateOnly today) = (calendar.Now, calendar.Today);
         return db.DailyChecks.Where(check => check.ReportedAccounts.Length > 0 && (check.TakenUntil == null || check.TakenUntil <= now)
-                                             && (check.BegunOn != today || check.PassedOverOn == today || !db.SlackConnections.Any(connection => connection.HasDailyChecks)));
+                                             && (check.BegunOn != today || check.PassedOverOn == today || check.SkipDates.Contains(today) || !db.SlackConnections.Any(connection => connection.HasDailyChecks)));
     }
 
     /// <summary>Keeps the check with <paramref name="checkId" /> from other processes; null when it is not due any more.</summary>

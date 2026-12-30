@@ -461,8 +461,12 @@ The tie between a person and their one account in the Slack workspace the organi
 _Avoid_: Slack member, matched account
 
 **Daily check**:
-A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks.
+A report posted in one Slack channel on Working days that shows, for each member of the channel it does not skip, figures about their open tasks.
 _Avoid_: Daily report, standup, digest
+
+**Skip date**:
+A date on which a Daily check posts no report, such as a public holiday; it stays a Working day for everything else.
+_Avoid_: Holiday, day off, exception
 
 **Reminder hour**:
 The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.

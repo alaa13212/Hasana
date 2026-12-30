@@ -116,12 +116,8 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     public async Task A_check_made_after_its_time_posts_first_on_the_next_Working_day()
     {
         await MakeAtAsync(new TimeOnly(11, 0));
-        await PassAndRunAsync(HOUR);
-        Assert.Empty(ReportsIn());
 
-        await PassAndRunAsync(DAY);
-
-        Assert.Single(ReportsIn());
+        await AssertReportsFromNextDayAsync();
     }
 
     [Fact]
@@ -545,8 +541,8 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Empty(ReportsIn());
     }
 
-    private Task<DailyCheckSettings> ChangeTimeAsync(DailyCheckView check, TimeOnly time) =>
-        Checks.ChangeAsync(new DailyCheckForm { Id = check.Id, Before = check.Values, Time = time, Language = check.Values.Language }, Ct);
+    private Task<DailyCheckView> ChangeTimeAsync(DailyCheckView check, TimeOnly time) =>
+        ChangeAsync(check, form => form.Time = time);
 
     /// <summary>Huda's row in the report of a check made now.</summary>
     private async Task<string> HudasRowAsync()

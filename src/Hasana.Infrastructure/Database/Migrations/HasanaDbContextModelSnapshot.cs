@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230184501_AddDailyChecks";
+    public override string LastMigrationId => "20261230191033_AddDailyCheckSkips";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1090,6 +1090,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(10)")
                     .HasColumnName("language");
 
+                b.PrimitiveCollection<string[]>("LeaveEmoji")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("leave_emoji");
+
                 b.Property<DateTimeOffset?>("NextTryAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("next_try_at");
@@ -1106,6 +1111,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("SettledOn")
                     .HasColumnType("date")
                     .HasColumnName("settled_on");
+
+                b.PrimitiveCollection<DateOnly[]>("SkipDates")
+                    .IsRequired()
+                    .HasColumnType("date[]")
+                    .HasColumnName("skip_dates");
 
                 b.Property<DateTimeOffset?>("TakenUntil")
                     .HasColumnType("timestamp with time zone")
@@ -11071,6 +11081,37 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TaskRevision");
 
                 b.Navigation("TemplateChange");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyChecks.DailyCheck", b =>
+            {
+                b.OwnsMany("Hasana.Domain.DailyChecks.ChannelMember", "LeftOut", b1 =>
+                    {
+                        b1.Property<long>("DailyCheckId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<string>("AccountId")
+                            .IsRequired();
+
+                        b1.Property<string>("Name")
+                            .IsRequired();
+
+                        b1.HasKey("DailyCheckId", "__synthesizedOrdinal");
+
+                        b1.ToTable("daily_checks");
+
+                        b1
+                            .ToJson("left_out")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("DailyCheckId")
+                            .HasConstraintName("fk_daily_checks_daily_checks_daily_check_id");
+                    });
+
+                b.Navigation("LeftOut");
             });
 
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
