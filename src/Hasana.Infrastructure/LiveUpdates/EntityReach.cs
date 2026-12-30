@@ -230,6 +230,7 @@ internal static class EntityReach
         [typeof(ReplacedDescription)] = typeof(InboxItem),
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
+        [typeof(StandingReview)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(RuleSeat)] = typeof(Rule),
         [typeof(TaskAncestor)] = typeof(TaskItem),

@@ -104,7 +104,7 @@ internal sealed class TaskService(
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
         WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
-        if (!task.IsClosed && review is not null && review.Deliverables.Any(deliverable => deliverable.PullRequest is not null))
+        if (review is not null && review.Deliverables.Any(deliverable => deliverable.PullRequest is not null))
             await pullRequests.RequestRefreshAsync(task.Id, cancellationToken);
 
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);

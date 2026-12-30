@@ -123,6 +123,13 @@ public sealed class WorkReview : ITaskScoped
             NoteChange();
     }
 
+    /// <summary>Takes over what GitHub says of a deliverable's pull request and leaves its rounds as they are, counting a change when anything shown moved.</summary>
+    public void Show(Deliverable deliverable, PullRequestSnapshot snapshot)
+    {
+        if (deliverable.PullRequest!.TakeOver(snapshot))
+            NoteChange();
+    }
+
     /// <summary>Notes that GitHub could not be read for a deliverable's pull request.</summary>
     public void LoseSight(Deliverable deliverable)
     {

@@ -10,6 +10,15 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
     /// <summary>The Author's words to the reviewers; empty for none.</summary>
     public string Note { get; init; } = string.Empty;
 
+    /// <summary>Whether GitHub decides the round, not verdicts in Hasana.</summary>
+    public bool IsMirrored { get; init; }
+
+    /// <summary>When GitHub decided it, as read; null while it waits, and for a round decided in Hasana.</summary>
+    public DateTimeOffset? MirroredAt { get; init; }
+
+    /// <summary>Whether the merge of its pull request approved it.</summary>
+    public bool IsApprovedByMerge { get; init; }
+
     /// <summary>The verdicts that sent the work back with words, in the order given.</summary>
     public IReadOnlyList<VerdictView> Objections => Verdicts.Where(verdict => verdict is { IsObjection: true, CommentHtml.Length: > 0 }).ToList();
 
@@ -22,13 +31,16 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
             round.IsStartedByGitHub)
         {
             Note = round.Note,
+            IsMirrored = round.IsMirrored,
+            MirroredAt = round.MirroredAt,
+            IsApprovedByMerge = round.IsApprovedByMerge,
         };
 
     /// <summary>The view of the first round as <paramref name="author" /> starts it, before anyone answered.</summary>
     public static ReviewRoundView Started(PersonSummary author, DateTimeOffset at) => new(1, author, at, []);
 
     /// <summary>The round after this one as <paramref name="author" /> starts it, before anyone answered.</summary>
-    public ReviewRoundView Again(PersonSummary author, DateTimeOffset at) => new(Number + 1, author, at, [], DueDate: DueDate);
+    public ReviewRoundView Again(PersonSummary author, DateTimeOffset at) => new(Number + 1, author, at, [], DueDate: DueDate) { IsMirrored = IsMirrored };
 
     /// <summary>The round with <paramref name="note" /> of its Author's to the reviewers.</summary>
     public ReviewRoundView Noting(string note) => this with { Note = note };

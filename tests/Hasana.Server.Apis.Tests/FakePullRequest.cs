@@ -41,6 +41,13 @@ internal sealed class FakePullRequest(int number, string repository)
     /// <summary>Gives the latest review of an app account.</summary>
     public void BotReview(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: true));
 
+    /// <summary>Dismisses the latest review of <paramref name="login" />.</summary>
+    public void Dismiss(string login)
+    {
+        int index = _reviews.FindIndex(review => review.Login == login);
+        _reviews[index] = _reviews[index] with { State = "DISMISSED" };
+    }
+
     public JsonObject ToJson() => Recorded?.DeepClone().AsObject() ?? new JsonObject
     {
         ["title"] = Title,

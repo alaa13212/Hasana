@@ -731,7 +731,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     public void A_pull_request_GitHub_decides_says_where_the_verdict_comes_from(string code, string words)
     {
         UseLanguage(code);
-        PullRequestView pull = new("https://github.example/a/b/pull/3", "a/b", 3, "Rig", PullRequestState.Open, false, false, false, IsDeciding: true, ["octo"]);
+        PullRequestView pull = new("https://github.example/a/b/pull/3", "a/b", 3, "Rig", PullRequestState.Open, false, false, false, IsDeciding: true, ["octo"], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
         Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, Reviewers = [], WaitingOn = [], ApprovalsNeeded = 0, PullRequest = pull });
 
         IRenderedComponent<TaskPane> pane = Show();

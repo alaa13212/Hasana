@@ -427,7 +427,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// </summary>
     public bool CallsForNewRound(PullRequestSnapshot snapshot) =>
         IsMirrored && !IsOver
-        && ((PullRequest!.State == PullRequestState.Closed && snapshot.State == PullRequestState.Open)
+        && ((CurrentRound.MirroredOutcome == ReviewOutcome.Rejected && snapshot.State == PullRequestState.Open)
             || (CurrentRound.MirroredOutcome == ReviewOutcome.ChangesRequested && snapshot.State == PullRequestState.Open
                 && snapshot.Reviews.Any(review => review.Kind == Verdict.RequestChanges && IsAskedAgain(review, snapshot))));
 
@@ -441,16 +441,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         PullRequest pull = PullRequest!;
         ReviewRound round = CurrentRound;
         bool isMadeReady = pull.IsDraft && !snapshot.IsDraft;
-        (string, PullRequestState, bool, bool, bool, string, ReviewOutcome) before = Shown();
-
-        pull.Title = snapshot.Title.Length > PullRequest.MAX_TITLE_LENGTH ? snapshot.Title[..PullRequest.MAX_TITLE_LENGTH] : snapshot.Title;
-        pull.State = snapshot.State;
-        pull.IsDraft = snapshot.IsDraft && snapshot.State == PullRequestState.Open;
-        pull.IsUnreadable = false;
-        pull.ReadAt = snapshot.AskedAt;
-        pull.RequestedNames = snapshot.RequestedNames.ToList();
+        (bool, ReviewOutcome) before = (pull.IsAwaitingMerge, round.MirroredOutcome);
+        bool hasNews = pull.TakeOver(snapshot);
         if (!round.IsMirrored || IsOver)
-            return Shown() != before;
+            return hasNews;
 
         if (isMadeReady)
             round.StartDueOver(reading.Calendar);
@@ -459,11 +453,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         HashSet<string> recorded = earlier.Concat(round.GitHubReviews.Select(review => review.NodeId)).ToHashSet();
         List<SnapshotReview> seen = snapshot.Reviews.Where(review => !recorded.Contains(review.NodeId)).ToList();
         round.GitHubReviews.AddRange(seen.Select(review => new GitHubReview { NodeId = review.NodeId, Login = review.Login, Kind = review.Kind, At = review.At }));
-        round.MirroredOutcome = MirroredOutcomeOf(reading, earlier);
-        return seen.Count > 0 || Shown() != before;
-
-        (string, PullRequestState, bool, bool, bool, string, ReviewOutcome) Shown() =>
-            (pull.Title, pull.State, pull.IsDraft, pull.IsUnreadable, pull.IsAwaitingMerge, string.Join('\n', pull.RequestedNames), round.MirroredOutcome);
+        round.Mirror(MirroredOutcomeOf(reading, earlier), snapshot);
+        return hasNews || seen.Count > 0 || (pull.IsAwaitingMerge, round.MirroredOutcome) != before;
     }
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>

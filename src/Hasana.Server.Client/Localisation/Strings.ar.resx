@@ -4242,20 +4242,41 @@
   <data name="PullRequestAwaitingMerge" xml:space="preserve">
     <value>وُوفق عليه، بانتظار الدمج</value>
   </data>
-  <data name="PullRequestMerged" xml:space="preserve">
-    <value>دُمج على GitHub</value>
+  <data name="ReviewOnGitHub" xml:space="preserve">
+    <value>المراجعة على GitHub:</value>
   </data>
-  <data name="PullRequestClosedUnmerged" xml:space="preserve">
-    <value>أُغلق دون دمج</value>
+  <data name="ReviewDecisionApproved" xml:space="preserve">
+    <value>موافَق عليه</value>
   </data>
-  <data name="ApprovedOnGitHub" xml:space="preserve">
-    <value>وُوفق عليه على GitHub</value>
+  <data name="ReviewDecisionChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات</value>
   </data>
-  <data name="ChangesRequestedOnGitHub" xml:space="preserve">
-    <value>طُلبت تعديلات على GitHub</value>
+  <data name="ReviewDecisionReviewRequired" xml:space="preserve">
+    <value>بانتظار مراجعة</value>
   </data>
-  <data name="WaitingForGitHubReview" xml:space="preserve">
-    <value>بانتظار المراجعة على GitHub</value>
+  <data name="ReadFromGitHub" xml:space="preserve">
+    <value>آخر قراءة من GitHub</value>
+  </data>
+  <data name="RoundApprovedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، تمت الموافقة على GitHub</value>
+  </data>
+  <data name="RoundMergedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، تم الدمج على GitHub</value>
+  </data>
+  <data name="RoundClosedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، أُغلق طلب الدمج على GitHub دون دمج</value>
+  </data>
+  <data name="RoundSentBackOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، طُلبت تعديلات على GitHub</value>
+  </data>
+  <data name="RoundAwaitingMerge" xml:space="preserve">
+    <value>الجولة {0}، تمت الموافقة، بانتظار الدمج</value>
+  </data>
+  <data name="RoundOfDraft" xml:space="preserve">
+    <value>الجولة {0}، بانتظار اكتمال مسودة طلب الدمج</value>
+  </data>
+  <data name="RoundWaitingForGitHub" xml:space="preserve">
+    <value>الجولة {0}، بانتظار المراجعة على GitHub</value>
   </data>
   <data name="WaitingOnGitHub" xml:space="preserve">
     <value>على GitHub بانتظار</value>
