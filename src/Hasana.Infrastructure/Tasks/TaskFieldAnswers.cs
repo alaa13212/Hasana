@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Extensions;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
@@ -37,14 +36,14 @@ internal sealed class TaskFieldAnswers(HasanaDbContext db, IActivityLog activity
     /// <summary>The activity <paramref name="edit" /> makes, or null when the value reads the same after it.</summary>
     private static ActivityChange? ChangeOf(FieldEdit edit)
     {
-        string? before = edit.Before?.ReadAs(edit.Field.Options, CultureInfo.InvariantCulture);
-        string? after = edit.After.ReadAs(edit.Field.Options, CultureInfo.InvariantCulture);
+        string? before = edit.Before?.ReadPlain(edit.Field.Options);
+        string? after = edit.After.ReadPlain(edit.Field.Options);
         if (before == after)
             return null;
 
         return after is null
             ? new ActivityChange(ActivityKind.FieldCleared, From: edit.Field.Name, TargetId: edit.Field.Id)
-            : new ActivityChange(ActivityKind.FieldSet, From: edit.Field.Name, To: after.CutTo(TaskActivity.MAX_VALUE_LENGTH), TargetId: edit.Field.Id) { Replaced = before?.CutTo(TaskActivity.MAX_VALUE_LENGTH) };
+            : new ActivityChange(ActivityKind.FieldSet, From: edit.Field.Name, To: after.CutTo(TaskActivity.MAX_VALUE_LENGTH), TargetId: edit.Field.Id) { Replaced = before?.CutTo(TaskActivity.MAX_VALUE_LENGTH), ValueKind = edit.Field.Kind };
     }
 
     /// <summary>A change of a field's value on one task, from the value it had, if any, to the one it gets.</summary>

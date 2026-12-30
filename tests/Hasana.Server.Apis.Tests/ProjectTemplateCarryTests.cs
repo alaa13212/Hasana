@@ -231,6 +231,39 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
     }
 
     [Fact]
+    public async Task A_date_and_a_duration_of_a_template_task_are_kept_go_to_the_project_and_come_back_when_it_is_saved_as_a_template()
+    {
+        DateOnly day = new(2027, 1, 15);
+        const int ninetyMinutes = 5400;
+        ProjectTemplateForm setup = ProjectTemplateForm.From(Template);
+        setup.Fields =
+        [
+            .. setup.Fields,
+            new Application.ProjectTemplates.TemplateFieldForm { Name = "Ship by", Kind = CustomFieldKind.Date },
+            new Application.ProjectTemplates.TemplateFieldForm { Name = "Effort", Kind = CustomFieldKind.Duration },
+        ];
+        await Templates(Cast.Mona).ChangeTemplateAsync(setup, Ct);
+        long[] fieldIds = (await Templates(Cast.Mona).GetTemplateAsync(Template.Id, Ct)).Fields.Select(field => field.Id!.Value).ToArray();
+        await AddTaskTemplateAsync("Launch", form => form.Tasks[0].Fields =
+        [
+            new Application.TaskTemplates.TemplateFieldForm { FieldId = fieldIds[1], Date = day },
+            new Application.TaskTemplates.TemplateFieldForm { FieldId = fieldIds[2], Seconds = ninetyMinutes },
+        ]);
+
+        long projectId = (await UseAsync()).ProjectId;
+        long savedId = await Templates(Cast.Mona).SaveProjectAsTemplateAsync(new ProjectAsTemplateForm { ProjectId = projectId, Name = "Kept", TeamId = Cast.ArtId }, Ct);
+
+        foreach (TemplateTaskView task in new[] { await FirstOfAsync(Template.Id), await FirstTaskAsync(projectId), await FirstOfAsync(savedId) })
+            Assert.Equal([("Ship by", day, null), ("Effort", null, ninetyMinutes)], task.Fields.Select(field => (field.Name, field.Date, field.Seconds)));
+
+        async Task<TemplateTaskView> FirstOfAsync(long templateId)
+        {
+            long taskTemplateId = Assert.Single((await Parts(Cast.Mona).GetPartsAsync(templateId, Ct)).TaskTemplates).Id;
+            return (await TaskTemplates(Cast.Mona).GetTemplateAsync(taskTemplateId, Ct)).Tasks[0];
+        }
+    }
+
+    [Fact]
     public async Task A_saved_project_gives_its_template_its_forms_rules_and_task_templates()
     {
         long section = await Rules.AddSectionAsync("Doing");

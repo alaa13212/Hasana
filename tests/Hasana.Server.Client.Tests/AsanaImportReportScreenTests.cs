@@ -111,8 +111,8 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "File or link left off the task: Asana did not give it or Hasana did not download it lost.png Task: Film|Approval became an ordinary task; in Asana it was approved Launch|Tasks may be old: Asana did not share the task list again, so an earlier crawl's was used|Comments left out: Asana did not share them Cut Task: Film")]
-    [InlineData("ar", "ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana lost.png المهمة: Film|أصبحت الموافقة مهمة عادية، وكانت مقبولة في Asana Launch|قد تكون المهام قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق|لم تُستورد التعليقات لأن Asana لم تعرضها Cut المهمة: Film")]
+    [InlineData("en", "File or link left off the task: Asana did not give it or Hasana did not download it lost.png Task: Film|Approval became an ordinary task; in Asana it was approved Launch|Tasks may be old: Asana did not share the task list again, so an earlier crawl's was used|Comments left out: Asana did not share them Cut Task: Film|Duration left off the task: it is negative or over 100,000 hours Effort Task: Film|Duration left off: it is negative or over 100,000 hours Effort Task template: Poster")]
+    [InlineData("ar", "ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana lost.png المهمة: Film|أصبحت الموافقة مهمة عادية، وكانت مقبولة في Asana Launch|قد تكون المهام قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق|لم تُستورد التعليقات لأن Asana لم تعرضها Cut المهمة: Film|مدة لم تُضف إلى المهمة لأنها سالبة أو تتجاوز 100,000 ساعة Effort المهمة: Film|مدة حُذفت لأنها سالبة أو تتجاوز 100,000 ساعة Effort قالب المهمة: Poster")]
     public void What_a_task_lost_links_to_the_task(string code, string told)
     {
         IReadOnlyList<ImportReportRow> entries =
@@ -121,6 +121,8 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
             new(2, ImportReportKind.ApprovalApprovedMadeTask, "1001", "Spring release", "Launch", null) { Task = new ImportReportTask("Launch", "/projects/4?task=8") },
             new(3, ImportReportKind.TasksOutdated, "1001", "Spring release", null, null),
             new(4, ImportReportKind.CommentsUnavailable, "1001", "Spring release", "Cut", null) { Task = new ImportReportTask("Film", null) },
+            new(5, ImportReportKind.TaskDurationDropped, "1001", "Spring release", "Effort", null) { Task = new ImportReportTask("Film", null) },
+            new(6, ImportReportKind.TaskTemplateDurationDropped, "1001", "Spring release", "Effort", null) { Template = "Poster" },
         ];
 
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));

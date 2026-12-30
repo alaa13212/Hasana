@@ -11,7 +11,7 @@ public abstract class NewFieldFormBase
     public string Name { get; set; } = string.Empty;
 
     [DefinedValue(Refusal.UnknownFieldKind)]
-    public CustomFieldKind Kind { get; set; } = CustomFieldKind.Text;
+    public virtual CustomFieldKind Kind { get; set; } = CustomFieldKind.Text;
 
     [NotEmpty(Refusal.MissingFieldOptions, When = nameof(IsDropdown))]
     [ValidDisplayNames(Refusal.MissingFieldOptionName)]

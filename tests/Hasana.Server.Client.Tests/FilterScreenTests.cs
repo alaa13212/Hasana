@@ -23,7 +23,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         [new FilterChoice(5, "Spring release")],
         [],
         [new TagSummary(9, "Urgent", TagColour.Red)],
-        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])],
+        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"]), new FilterCustomField("Effort", CustomFieldKind.Duration, [])],
         [new FilterChoice(17, "Banner request")]);
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -51,7 +51,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal(button, page.Find("#filter-button").TextContent.Trim());
         Assert.Equal("false", page.Find("#filter-button").GetAttribute("aria-expanded"));
         page.Find("#filter-button").Click();
-        Assert.Equal(FilterFields.FieldsOf(FilterOf.Tasks).Count, page.FindAll("#filter-field-options [role=option]").Count);
+        Assert.Equal(FilterFields.FieldsOf(FilterOf.Tasks).Count + 1, page.FindAll("#filter-field-options [role=option]").Count);
         AssertFitsAPhone(page);
     }
 
@@ -96,6 +96,52 @@ public sealed class FilterScreenTests : LocalisedContextBase
         page.Find("#filter-new-values-Falcon").Click();
 
         Assert.Null(Query());
+    }
+
+    [Theory]
+    [InlineData("en", "1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
+    [InlineData("ar", "1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
+    public void A_duration_is_typed_as_hours_and_minutes_and_one_that_cannot_be_read_says_so(string code, string shown, string unreadable)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        PickField(page, "Effort");
+
+        page.Find("#filter-new input[type=text]").Input("soon");
+        page.Find("#filter-new input[type=text]").Change("soon");
+        Assert.Equal(unreadable, page.Find("#filter-new [role=alert]").TextContent);
+        Assert.Null(Query());
+        page.Find("#filter-new input[type=text]").Input("1.5h");
+        page.Find("#filter-new input[type=text]").Change("1.5h");
+
+        FilterCondition effort = Assert.Single(Written()!.Conditions);
+        Assert.Equal(("Effort", CustomFieldKind.Duration), (effort.CustomName, effort.CustomKind!.Value));
+        Assert.Equal(["5400"], effort.Values);
+        Assert.Contains(shown, Plain(page.Find("#filter-chip-0-button").TextContent), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Such as 1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
+    [InlineData("ar", "مثل 1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
+    public void The_editor_keeps_a_duration_until_another_can_be_read_and_drops_it_when_emptied(string code, string example, string unreadable)
+    {
+        UseLanguage(code);
+        FilterCondition effort = new() { Field = FilterField.CustomField, CustomName = "Effort", CustomKind = CustomFieldKind.Duration, Operator = FilterOperator.AtLeast, Values = ["3600"] };
+        IRenderedComponent<FilterValueEditor> editor = Render<FilterValueEditor>(parameters => parameters.Add(value => value.Id, "one").Add(value => value.Condition, effort)
+            .Add(value => value.Setup, new FilterEditorSetup(CHOICES, false)));
+
+        Assert.Equal(example, editor.Find("#one-value").GetAttribute("placeholder"));
+        editor.Find("#one-value").Change("soon");
+        Assert.Equal(unreadable, editor.Find("[role=alert]").TextContent);
+        Assert.Equal(["3600"], effort.Values);
+        editor.Find("#one-value").Change("1.5h");
+        Assert.Empty(editor.FindAll("[role=alert]"));
+        Assert.Equal(["5400"], effort.Values);
+        editor.Find("#one-value").Change(string.Empty);
+        Assert.Empty(effort.Values);
+        AssertFitsAPhone(editor);
     }
 
     [Fact]

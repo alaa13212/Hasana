@@ -11,7 +11,7 @@
     <ItemTemplate Context="line">
         <div class="list-col-grow flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div class="min-w-32 flex-1">
-                <p class="font-medium"><UserText Text="@Localizer.MeasureLabel(line.Measure)"/></p>
+                <p class="font-medium"><MeasureName Measure="line.Measure"/></p>
                 @if (IsOverride)
                 {
                     <p class="text-muted text-sm">@(line.Default is { } fallback ? Localizer["WeeklyCapacityDefaultOf", fallback] : Localizer["WeeklyCapacityNoDefault"])</p>

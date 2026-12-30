@@ -50,6 +50,12 @@ public abstract class RuleEffectBase
     /// <summary>The number a Number field is set to; null for another.</summary>
     public decimal? FieldNumber { get; private set; }
 
+    /// <summary>The day a Date field is set to; null for another.</summary>
+    public DateOnly? FieldDate { get; private set; }
+
+    /// <summary>The length in seconds a Duration field is set to; null for another.</summary>
+    public int? FieldSeconds { get; private set; }
+
     /// <summary>The id of the option a Dropdown field is set to; null for another.</summary>
     public long? OptionId { get; private set; }
 
@@ -88,7 +94,7 @@ public abstract class RuleEffectBase
             RolePeople = RulePeople.Of(FollowerRoleIds),
             Roles = Roles,
             FieldId = FieldId,
-            Value = new FieldAnswer(FieldText, FieldNumber, OptionId) is { IsEmpty: false } value ? value : null,
+            Value = new FieldAnswer(FieldText, FieldNumber, OptionId, FieldDate, FieldSeconds) is { IsEmpty: false } value ? value : null,
             TagId = TagId,
             Date = Date,
             CountedFrom = CountedFrom,
@@ -102,6 +108,7 @@ public abstract class RuleEffectBase
             (PersonId, TeamId, RoleId, Comment) = (value.PersonId, value.TeamId, value.RoleId, value.Comment);
             (FollowerIds, FollowerRoleIds, Roles) = (value.People?.Ids.ToArray() ?? [], value.RolePeople?.Ids.ToArray() ?? [], value.Roles);
             (FieldId, FieldText, FieldNumber, OptionId) = (value.FieldId, value.Value?.Text, value.Value?.Number, value.Value?.OptionId);
+            (FieldDate, FieldSeconds) = (value.Value?.Date, value.Value?.Seconds);
             (TagId, ProjectId, NewTasks) = (value.TagId, value.ProjectId, value.NewTasks);
             (Date, CountedFrom, DayOffset, DayUnit) = (value.Date, value.CountedFrom, value.Day?.Offset, value.Day?.Unit);
         }

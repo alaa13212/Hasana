@@ -19,21 +19,8 @@
             <div @key="group.ProjectId" class="template-grid">
                 @foreach (IFieldSummary field in group.Fields)
                 {
-                    TemplateFieldForm answer = AnswerTo(field);
                     <div @key="field.Id">
-                        @switch (field.Kind)
-                        {
-                            case CustomFieldKind.Dropdown:
-                                <OptionField TValue="long?" Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" Items="@([null, .. field.Options.Select(option => (long?)option.Id)])"
-                                             ItemText="@(optionId => field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"])" @bind-Value="answer.OptionId"/>
-                                break;
-                            case CustomFieldKind.Number:
-                                <NumberField TValue="decimal?" Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
-                                break;
-                            default:
-                                <TextField Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
-                                break;
-                        }
+                        <FieldAnswerField Id="@($"{Id}-field-{field.Id}")" Field="field" Answer="AnswerTo(field)"/>
                     </div>
                 }
             </div>

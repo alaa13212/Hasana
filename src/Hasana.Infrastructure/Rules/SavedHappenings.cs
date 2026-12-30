@@ -132,7 +132,7 @@ internal static class SavedHappenings
             Change = change,
         });
 
-    private static FieldAnswer? AnswerIn(TaskFieldValue? value) => value is null ? null : new FieldAnswer(value.Text, value.Number, value.OptionId);
+    private static FieldAnswer? AnswerIn(TaskFieldValue? value) => value is null ? null : FieldAnswer.From(value);
 
     private static IEnumerable<NotedHappening> OfTags(ChangeTracker tracker)
     {

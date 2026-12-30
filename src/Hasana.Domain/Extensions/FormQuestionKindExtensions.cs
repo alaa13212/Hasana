@@ -20,13 +20,15 @@ public static class FormQuestionKindExtensions
     {
         FormQuestionKind.ShortText => CustomFieldKind.Text,
         FormQuestionKind.Number => CustomFieldKind.Number,
+        FormQuestionKind.Date => CustomFieldKind.Date,
+        FormQuestionKind.Duration => CustomFieldKind.Duration,
         FormQuestionKind.SingleChoice or FormQuestionKind.YesNo => CustomFieldKind.Dropdown,
         _ => null,
     };
 
     /// <summary>Whether an answer may be a part of the task's name.</summary>
     public static bool CanNameTask(this FormQuestionKind kind) =>
-        kind is FormQuestionKind.ShortText or FormQuestionKind.Number or FormQuestionKind.SingleChoice or FormQuestionKind.YesNo or FormQuestionKind.Date;
+        kind is FormQuestionKind.ShortText or FormQuestionKind.Number or FormQuestionKind.SingleChoice or FormQuestionKind.YesNo or FormQuestionKind.Date or FormQuestionKind.Duration;
 
     /// <summary>The most characters any answer of <paramref name="kind" /> may have; 0 for a kind not answered in text.</summary>
     public static int TextRoom(this FormQuestionKind kind) => kind switch

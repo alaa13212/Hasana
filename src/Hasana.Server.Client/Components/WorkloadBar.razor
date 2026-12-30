@@ -15,7 +15,7 @@
     </svg>
     @if (Week.Total > 0)
     {
-        <bdi class="workload-count" dir="ltr">@(Capacity is { } capacity ? $"{Week.Total.ToCapacityText()}/{capacity.ToCapacityText()}" : Week.Total.ToCapacityText())</bdi>
+        <bdi class="workload-count" dir="@(Measure.IsDuration ? null : "ltr")">@(Capacity is { } capacity ? $"{AmountText(Week.Total)}/{AmountText(capacity)}" : AmountText(Week.Total))</bdi>
     }
     @if (Week.Unvalued > 0)
     {
@@ -48,8 +48,8 @@
     private string? LoadClass => IsOver ? "is-over" : Week is { Total: 0, Unvalued: 0 } ? "is-empty" : null;
 
     private string Description => Capacity is { } capacity
-        ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure).Isolated(), Week.Total.ToCapacityText(), capacity.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()]
-        : Localizer["WorkloadUncappedCell", Localizer.MeasureLabel(Measure).Isolated(), Week.Total.ToCapacityText(), Week.InView.ToCapacityText(), Week.Other.ToCapacityText(), Week.Private.ToCapacityText()];
+        ? Localizer["WorkloadFieldCell", Localizer.MeasureLabel(Measure).Isolated(), AmountText(Week.Total).Isolated(), AmountText(capacity).Isolated(), AmountText(Week.InView).Isolated(), AmountText(Week.Other).Isolated(), AmountText(Week.Private).Isolated()]
+        : Localizer["WorkloadUncappedCell", Localizer.MeasureLabel(Measure).Isolated(), AmountText(Week.Total).Isolated(), AmountText(Week.InView).Isolated(), AmountText(Week.Other).Isolated(), AmountText(Week.Private).Isolated()];
 
     /// <summary>Each kind of work up to the capacity, then what runs past it, as shares of a bar holding the capacity, or the peak with none, or all the work.</summary>
     private IEnumerable<(string Kind, decimal Start, decimal Length)> Segments()
@@ -70,6 +70,8 @@
         if (IsOver)
             yield return ("is-over", limit / scale, (Week.Total - limit) / scale);
     }
+
+    private string AmountText(decimal amount) => Localizer.AmountText(Measure, amount);
 
     private static string Percent(decimal share) => share.ToString("0.##%", CultureInfo.InvariantCulture).Replace(" ", string.Empty);
 }

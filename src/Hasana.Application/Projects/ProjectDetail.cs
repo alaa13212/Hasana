@@ -45,7 +45,7 @@ public sealed record ProjectDetail(
     /// <summary>The Custom fields on the project's list, in its order; none in a view that shows no fields.</summary>
     public IReadOnlyList<FieldColumn> Fields { get; init; } = [];
 
-    /// <summary>The Dropdown field the query groups the tasks by; null for none.</summary>
+    /// <summary>The field the query groups the tasks by; null for none.</summary>
     public GroupField? GroupField { get; init; }
 
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>

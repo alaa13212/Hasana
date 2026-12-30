@@ -436,7 +436,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     /// <summary>
     ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team or the Intake of a team a changed task is
-    ///     or was in, and every one when a Number field changed, as adding, renaming, listing or removing one changes what a Workload in its name sums on
+    ///     or was in, and every one when a Number or Duration field changed, as adding, renaming, listing or removing one changes what a Workload in its name sums on
     ///     any project. Runs after <see cref="AddMyWorkAsync" />, which reads the assignees and the teams of the deactivated.
     /// </summary>
     private static async Task AddWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken) =>
@@ -463,7 +463,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     /// <summary>
     ///     Adds the Workloads of the portfolios that list, at any depth, a project or portfolio the save reached, or a project listing an open, dated task
-    ///     of a changed task's assignee now or before or of a person deactivated or reactivated; every one when a Number field changed.
+    ///     of a changed task's assignee now or before or of a person deactivated or reactivated; every one when a Number or Duration field changed.
     /// </summary>
     private static async Task AddPortfolioWorkloadsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {

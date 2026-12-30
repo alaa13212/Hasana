@@ -1,4 +1,3 @@
-@using Hasana.Application.Extensions
 @using Hasana.Application.Intake
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
@@ -55,21 +54,9 @@
 @if (_field is { } field)
 {
     <FormDialog Id="@FIELD_ID" Title="@field.Name" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_answer" Send="form => SendValueAsync(form, HasValue(form), Selections.SetFieldValueAsync)" OnAccepted="SentAsync">
-        <BesideSubmit>@ClearButton("selection-field-empty", () => (_answer.OptionId, _answer.Number, _answer.Text) = (null, null, string.Empty))</BesideSubmit>
+        <BesideSubmit>@ClearButton("selection-field-empty", () => _answer.Take(default(FieldAnswer)))</BesideSubmit>
         <ChildContent>
-            @switch (field.Kind)
-            {
-                case CustomFieldKind.Dropdown:
-                    <OptionField TValue="long?" Id="selection-field-value" Label="@field.Name" Items="[null, .. field.Options.Select(option => (long?)option.Id)]"
-                                 ItemText="@(id => field.Options.NameOf(id) ?? Localizer["FieldNone"])" @bind-Value="_answer.OptionId"/>
-                    break;
-                case CustomFieldKind.Number:
-                    <NumberField TValue="decimal?" Id="selection-field-value" Label="@field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="_answer.Number"/>
-                    break;
-                default:
-                    <TextField Id="selection-field-value" Label="@field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="_answer.Text"/>
-                    break;
-            }
+            <FieldAnswerField Id="selection-field-value" Field="field" Answer="_answer"/>
         </ChildContent>
     </FormDialog>
 }
@@ -155,7 +142,7 @@
         _isClearing = true;
     }
 
-    private static bool HasValue(SelectionFieldForm answer) => answer.OptionId is not null || answer.Number is not null || !string.IsNullOrWhiteSpace(answer.Text);
+    private static bool HasValue(SelectionFieldForm answer) => !answer.ToAnswer().IsEmpty;
 
     private string TeamText(long? teamId) => _teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
 

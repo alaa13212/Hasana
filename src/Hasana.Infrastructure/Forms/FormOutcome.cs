@@ -97,6 +97,6 @@ internal sealed class FormOutcome
     {
         /// <summary>The value the answer gives a Custom field of the kind its question fills.</summary>
         public FieldAnswer ToFieldAnswer() =>
-            new(Question.Kind == FormQuestionKind.ShortText ? Answer.ToLine() : null, Answer.Number, Picked.Count == 0 ? null : Picked[0].FieldOptionId);
+            new(Question.Kind == FormQuestionKind.ShortText ? Answer.ToLine() : null, Answer.Number, Picked.Count == 0 ? null : Picked[0].FieldOptionId, Answer.Date, Answer.Seconds);
     }
 }

@@ -1,0 +1,18 @@
+@using Hasana.Domain.Capacity
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Measure.IsDuration)
+{
+    @Localizer.WithUserText("MeasureInHours", Measure.FieldName)
+}
+else
+{
+    <UserText Text="@Localizer.MeasureLabel(Measure)"/>
+}
+
+@code {
+    /// <summary>The Weekly capacity measure to name.</summary>
+    [Parameter, EditorRequired]
+    public WeeklyCapacityMeasure Measure { get; set; } = WeeklyCapacityMeasure.TASK_COUNT;
+}

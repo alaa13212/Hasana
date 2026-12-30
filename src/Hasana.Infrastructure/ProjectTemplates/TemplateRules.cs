@@ -2,7 +2,6 @@ using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
-using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.People;
 using Hasana.Domain.ProjectTemplates;
@@ -70,8 +69,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         foreach (RuleEffect effect in added.Where(effect => effect.Value is not null))
         {
             CustomField field = template.Fields.Single(item => item.Id == effect.FieldId).ToCustomField();
-            FieldAnswer value = effect.Value!.Value;
-            field.Accept(new SetFieldValueForm { Text = value.Text ?? string.Empty, Number = value.Number, OptionId = value.OptionId });
+            field.RequireFit(effect.Value!.Value);
         }
 
         await RequireProjectsAsync(template, added, cancellationToken);

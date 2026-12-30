@@ -23,7 +23,7 @@ public sealed class FilterCondition
     /// <summary>The ids of the options in <see cref="Values" /> by their name there, for a filter that follows them when they are renamed; null for one that goes by name.</summary>
     public Dictionary<string, long>? OptionIds { get; set; }
 
-    /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
+    /// <summary>The ids, enum names, option names, words, number or seconds of a duration compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
     public List<string> Values { get; set; } = new();
 
     /// <summary>The day or period compared with, for a date.</summary>
@@ -64,7 +64,7 @@ public sealed class FilterCondition
     /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
     public long? OptionIdOf(string name) => OptionIds is { } ids && ids.TryGetValue(name, out long id) ? id : null;
 
-    /// <summary>The number compared with; null while none is written.</summary>
+    /// <summary>The number, or the seconds of a duration, compared with; null while none is written.</summary>
     public decimal? Number() =>
         decimal.TryParse(Values.FirstOrDefault(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal number)
             ? Math.Clamp(number, int.MinValue, int.MaxValue)

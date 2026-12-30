@@ -1,8 +1,8 @@
 namespace Hasana.Domain.Capacity;
 
-/// <summary>One thing a Weekly capacity measures: task count, or the sum of one Number custom field name.</summary>
+/// <summary>One thing a Weekly capacity measures: task count, or the sum of one Number or, in hours, one Duration custom field name.</summary>
 /// <param name="Kind">What is counted.</param>
-/// <param name="FieldName">The Number custom field name for <see cref="WeeklyCapacityMeasureKind.NumberField" />; empty for task count.</param>
+/// <param name="FieldName">The custom field name; empty for task count.</param>
 public readonly record struct WeeklyCapacityMeasure(WeeklyCapacityMeasureKind Kind, string FieldName)
 {
     /// <summary>The longest field name a measure holds.</summary>
@@ -20,11 +20,17 @@ public readonly record struct WeeklyCapacityMeasure(WeeklyCapacityMeasureKind Ki
     /// <summary>Whether the measure counts tasks.</summary>
     public bool IsTaskCount => Kind == WeeklyCapacityMeasureKind.TaskCount;
 
+    /// <summary>Whether the measure sums a Duration field, in hours.</summary>
+    public bool IsDuration => Kind == WeeklyCapacityMeasureKind.DurationField;
+
     /// <summary>The Weekly capacity every member has for the measure until the workspace sets one: 6 tasks, and none for a field name.</summary>
     public decimal? BuiltInDefault => IsTaskCount ? DEFAULT_TASK_COUNT : null;
 
     /// <summary>The measure of the Number custom field name <paramref name="name" />.</summary>
-    public static WeeklyCapacityMeasure OfField(string name) => new(WeeklyCapacityMeasureKind.NumberField, name);
+    public static WeeklyCapacityMeasure OfNumber(string name) => new(WeeklyCapacityMeasureKind.NumberField, name);
+
+    /// <summary>The measure of the Duration custom field name <paramref name="name" />.</summary>
+    public static WeeklyCapacityMeasure OfDuration(string name) => new(WeeklyCapacityMeasureKind.DurationField, name);
 
     /// <summary>Whether <paramref name="other" /> measures the same thing, field names compared ignoring case.</summary>
     public bool IsSameAs(WeeklyCapacityMeasure other) =>

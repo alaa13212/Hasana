@@ -61,14 +61,9 @@ internal sealed class RuleEffects(
                 await FollowAsync(effect, taskId, cancellationToken);
                 break;
             case { Kind: RuleActionKind.SetField or RuleActionKind.ClearField, FieldId: { } fieldId }:
-                await fields.SetFieldValueAsync(new SetFieldValueForm
-                {
-                    TaskId = taskId,
-                    FieldId = fieldId,
-                    Text = effect.Value?.Text ?? string.Empty,
-                    Number = effect.Value?.Number,
-                    OptionId = effect.Value?.OptionId,
-                }, cancellationToken);
+                SetFieldValueForm form = new() { TaskId = taskId, FieldId = fieldId };
+                form.Take(effect.Value ?? default);
+                await fields.SetFieldValueAsync(form, cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddTag, TagId: { } tagId }:
                 await tags.AddTagAsync(new AddTagForm { TaskId = taskId, TagId = tagId }, cancellationToken);

@@ -1,0 +1,9 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<p class="@($"text-sm text-error {Class}".TrimEnd())" role="alert">@Localizer["DurationNeeded"]</p>
+
+@code {
+    /// <summary>Further classes of the message that what was typed is no duration.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

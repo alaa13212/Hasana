@@ -27,6 +27,12 @@ else
                     <NumberField TValue="decimal?" Id="rule-action-number" Label="@Localizer["RuleFieldAnswer"]" IsWhole="false" Value="Action.FieldNumber" ValueChanged="TypeNumberAsync"
                                  ValueExpression="() => Action.FieldNumber"/>
                     break;
+                case CustomFieldKind.Date:
+                    <DatePicker Id="rule-action-day" Label="@Localizer["RuleFieldAnswer"]" Value="Action.FieldDate" ValueChanged="PickDayAsync"/>
+                    break;
+                case CustomFieldKind.Duration:
+                    <DurationField Id="rule-action-duration" Label="@Localizer["RuleFieldAnswer"]" Value="Action.FieldSeconds" ValueChanged="TypeDurationAsync" ValueExpression="() => Action.FieldSeconds"/>
+                    break;
                 default:
                     <TextField Id="rule-action-text" Label="@Localizer["RuleFieldAnswer"]" MaxLength="CustomField.MAX_TEXT_LENGTH" Value="@Action.FieldText" ValueChanged="TypeTextAsync"
                                ValueExpression="() => Action.FieldText"/>
@@ -59,7 +65,10 @@ else
     private Task PickFieldAsync(long? fieldId)
     {
         if (fieldId != Action.FieldId)
+        {
             (Action.FieldId, Action.FieldText, Action.FieldNumber, Action.OptionId) = (fieldId, string.Empty, null, null);
+            (Action.FieldDate, Action.FieldSeconds) = (null, null);
+        }
 
         return OnChanged.InvokeAsync();
     }
@@ -73,6 +82,18 @@ else
     private Task TypeNumberAsync(decimal? number)
     {
         Action.FieldNumber = number;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickDayAsync(DateOnly? day)
+    {
+        Action.FieldDate = day;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task TypeDurationAsync(int? seconds)
+    {
+        Action.FieldSeconds = seconds;
         return OnChanged.InvokeAsync();
     }
 

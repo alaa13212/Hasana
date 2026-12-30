@@ -11,6 +11,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -422,7 +423,7 @@ internal sealed class ProjectTemplateService(
         foreach (TemplateViewForm answer in form.Views)
         {
             answer.Settings.FieldIds = answer.Settings.FieldIds.Intersect(fields.Keys).ToList();
-            if (answer.Settings.GroupFieldId is { } groupedBy && (!fields.TryGetValue(groupedBy, out CustomFieldKind kind) || kind != CustomFieldKind.Dropdown))
+            if (answer.Settings.GroupFieldId is { } groupedBy && (!fields.TryGetValue(groupedBy, out CustomFieldKind kind) || !CustomFieldKindExtensions.GROUPED_KINDS.Contains(kind)))
                 answer.Settings.Grouping = TaskGrouping.NONE;
 
             SavedView view = new() { Name = answer.Name.Trim(), IsDefault = answer.IsDefault, Page = SavedViewPage.Project, ProjectTemplateId = form.TemplateId, SavedAt = clock.GetUtcNow() };

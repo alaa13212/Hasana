@@ -5,16 +5,18 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>The fields made for the custom fields Asana lists on a project or a portfolio, a type Hasana lacks as Text and a duration as a Number named with its unit; <see cref="ReadIds" /> maps them once they are saved.</summary>
+/// <summary>The fields made for the custom fields Asana lists on a project or a portfolio, one of a kind they cannot have as Text, or a duration as a Number named with its unit; <see cref="ReadIds" /> maps them once they are saved.</summary>
 internal sealed class FieldPlan<TField, TOption> where TField : class, IValueField<TOption>, new() where TOption : class, IFieldOption, new()
 {
     private const string ENUM_TYPE = "enum";
 
     private const string NUMBER_TYPE = "number";
 
+    private const string DATE_TYPE = "date";
+
     private const string DURATION_FORMAT = "duration";
 
-    /// <summary>The end of a duration field's name.</summary>
+    /// <summary>The end of the name of a Number field that holds a duration.</summary>
     private const string DURATION_UNIT = " (minutes)";
 
     private const string UNNAMED_FIELD = "Field";
@@ -29,20 +31,26 @@ internal sealed class FieldPlan<TField, TOption> where TField : class, IValueFie
     /// <summary>The new fields with their options, in Asana's order.</summary>
     public IEnumerable<TField> Fields => _planned.Select(planned => planned.Field);
 
-    /// <summary>Plans the fields that <paramref name="record" />, a project or a portfolio, lists, as <paramref name="definitions" /> or else the list itself defines them.</summary>
-    public FieldPlan(JsonObject record, IReadOnlyDictionary<string, JsonObject> definitions)
+    /// <summary>Plans the fields that <paramref name="source" /> lists.</summary>
+    public FieldPlan(FieldSource source)
     {
-        foreach (JsonObject setting in record["custom_field_settings"].RecordsOf())
+        foreach (JsonObject setting in source.Record["custom_field_settings"].RecordsOf())
         {
             if (setting["custom_field"] is not JsonObject listed || listed.GidOf() is not { } gid || _planned.Any(planned => planned.Gid == gid))
                 continue;
 
-            JsonObject definition = definitions.GetValueOrDefault(gid) ?? listed;
+            JsonObject definition = source.Definitions.GetValueOrDefault(gid) ?? listed;
             List<PlannedOption> options = OptionsOf(definition);
-            string type = definition["type"].AsText() ?? definition["resource_subtype"].AsText() ?? string.Empty;
-            CustomFieldKind kind = type == ENUM_TYPE && options.Count > 0 ? CustomFieldKind.Dropdown : type == NUMBER_TYPE ? CustomFieldKind.Number : CustomFieldKind.Text;
-            bool isDuration = kind == CustomFieldKind.Number && (definition["format"].AsText() ?? listed["format"].AsText()) == DURATION_FORMAT;
-            string name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), isDuration ? DURATION_UNIT : string.Empty);
+            bool isDuration = (definition["format"].AsText() ?? listed["format"].AsText()) == DURATION_FORMAT;
+            CustomFieldKind kind = (definition["type"].AsText() ?? definition["resource_subtype"].AsText()) switch
+            {
+                ENUM_TYPE when options.Count > 0 => CustomFieldKind.Dropdown,
+                NUMBER_TYPE when isDuration && source.Kinds.Contains(CustomFieldKind.Duration) => CustomFieldKind.Duration,
+                NUMBER_TYPE => CustomFieldKind.Number,
+                DATE_TYPE when source.Kinds.Contains(CustomFieldKind.Date) => CustomFieldKind.Date,
+                _ => CustomFieldKind.Text,
+            };
+            string name = UniqueName(definition["name"].AsText() ?? listed["name"].AsText(), isDuration && kind == CustomFieldKind.Number ? DURATION_UNIT : string.Empty);
             TField field = new() { Name = name, Kind = kind, Position = _planned.Count + 1 };
             if (kind == CustomFieldKind.Dropdown)
                 field.Options.AddRange(options.Select(option => option.Option));

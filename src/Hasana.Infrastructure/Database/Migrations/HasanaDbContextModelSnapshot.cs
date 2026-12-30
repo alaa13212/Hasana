@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230081227_InboxNotices";
+    public override string LastMigrationId => "20261230082043_DateAndDurationFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -227,6 +227,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("to");
+
+                b.Property<int?>("ValueKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("value_kind");
 
                 b.HasKey("Id")
                     .HasName("pk_task_activities");
@@ -7090,6 +7094,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
 
+                b.Property<DateOnly?>("FieldDate")
+                    .HasColumnType("date")
+                    .HasColumnName("field_date");
+
                 b.Property<long?>("FieldId")
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
@@ -7097,6 +7105,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal?>("FieldNumber")
                     .HasColumnType("numeric")
                     .HasColumnName("field_number");
+
+                b.Property<int?>("FieldSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("field_seconds");
 
                 b.Property<string>("FieldText")
                     .HasMaxLength(2000)
@@ -7530,6 +7542,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
 
+                b.Property<DateOnly?>("FieldDate")
+                    .HasColumnType("date")
+                    .HasColumnName("field_date");
+
                 b.Property<long?>("FieldId")
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
@@ -7537,6 +7553,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal?>("FieldNumber")
                     .HasColumnType("numeric")
                     .HasColumnName("field_number");
+
+                b.Property<int?>("FieldSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("field_seconds");
 
                 b.Property<string>("FieldText")
                     .HasMaxLength(2000)
@@ -8182,6 +8202,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("custom_field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -8189,6 +8213,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("OptionId")
                     .HasColumnType("bigint")
                     .HasColumnName("option_id");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
@@ -8236,6 +8264,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -8243,6 +8275,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("OptionId")
                     .HasColumnType("bigint")
                     .HasColumnName("option_id");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
@@ -9403,6 +9439,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("custom_field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -9415,6 +9455,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)

@@ -87,7 +87,7 @@ internal sealed class SelectionReader(HasanaDbContext db, IVisibility visibility
         long[] ids = tasks.Readable.Keys.ToArray();
         List<long> listed = await db.TaskListings(db.Tasks.Where(task => ids.Contains(task.Id))).Where(listing => listing.ProjectId == field.ProjectId).Select(listing => listing.TaskId).ToListAsync(cancellationToken);
         Dictionary<long, FieldAnswer> given = await db.TaskFieldValues.Where(value => value.CustomFieldId == field.Id && ids.Contains(value.TaskId))
-            .ToDictionaryAsync(value => value.TaskId, value => new FieldAnswer(value.Text, value.Number, value.OptionId), cancellationToken);
+            .ToDictionaryAsync(value => value.TaskId, value => FieldAnswer.From(value), cancellationToken);
         return listed.Where(id => given.GetValueOrDefault(id) == wanted).ToHashSet();
     }
 

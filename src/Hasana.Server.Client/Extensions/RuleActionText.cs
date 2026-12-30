@@ -76,7 +76,7 @@ public static class RuleActionText
     /// <summary>The sentence of an action about a field, Tag, date, project or new task; null for another.</summary>
     private static RulePhrase? Told(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) => action switch
     {
-        { Kind: RuleActionKind.SetField } => new RulePhrase("RuleActionSetField", RuleText.FieldName(action.FieldId, choices), ValueWords(action, choices)),
+        { Kind: RuleActionKind.SetField } => new RulePhrase("RuleActionSetField", RuleText.FieldName(action.FieldId, choices), localizer.ValueWords(action, choices)),
         { Kind: RuleActionKind.ClearField } => new RulePhrase("RuleActionClear", RuleText.FieldName(action.FieldId, choices)),
         { Kind: RuleActionKind.AddTag } => new RulePhrase("RuleActionAdd", RuleText.TagName(action.TagId, choices)),
         { Kind: RuleActionKind.RemoveTag } => new RulePhrase("RuleActionRemove", RuleText.TagName(action.TagId, choices)),
@@ -88,10 +88,12 @@ public static class RuleActionText
     };
 
     /// <summary>The words for what a Custom field is set to, or that its option was removed.</summary>
-    private static object ValueWords(RuleEffect action, RuleChoices choices) => action.Value switch
+    private static object ValueWords(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) => action.Value switch
     {
         { Text: { } text } => new RulePhrase("RuleQuoted", text),
         { Number: { } number } => number.ToGroupedString(CultureInfo.CurrentCulture),
+        { Date: { } date } => date.ToWholeDate(),
+        { Seconds: { } seconds } => localizer.DurationText(seconds),
         { } value => RuleText.OptionName((action.FieldId, value.OptionId), choices),
         null => new RulePhrase("RuleSomethingRemoved"),
     };

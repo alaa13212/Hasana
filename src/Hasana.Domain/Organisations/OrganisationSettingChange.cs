@@ -13,6 +13,9 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 {
     private const int MAX_SETTING_LENGTH = 50;
 
+    /// <summary>Where the kind of measure stands in a recorded Weekly capacity.</summary>
+    private const int CAPACITY_KIND_PART = 2;
+
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
     /// <summary>The entry, without who or when, for a change to the keys of <paramref name="setting" />, which says no more of them than whether there were any; null when there were none before or after.</summary>
@@ -60,7 +63,7 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         To = [isOn.ToString()],
     };
 
-    /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, which is left out for none.</summary>
+    /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
     public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
     {
         Setting = OrganisationSetting.WeeklyCapacity,
@@ -68,8 +71,23 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         To = Describe(change.Measure, change.To),
     };
 
+    /// <summary>The measure of a Weekly capacity recorded as <paramref name="parts" />, one side of <see cref="OfWeeklyCapacity" />: of the kind recorded, or else task count or a Number field.</summary>
+    public static WeeklyCapacityMeasure MeasureOf(IReadOnlyList<string> parts)
+    {
+        string fieldName = parts[0];
+        if (parts.Count > CAPACITY_KIND_PART)
+            return new WeeklyCapacityMeasure(Enum.Parse<WeeklyCapacityMeasureKind>(parts[CAPACITY_KIND_PART]), fieldName);
+
+        return fieldName.Length == 0 ? WeeklyCapacityMeasure.TASK_COUNT : WeeklyCapacityMeasure.OfNumber(fieldName);
+    }
+
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
-        capacity is { } value ? [measure.FieldName, value.ToInvariantString()] : [measure.FieldName];
+        (measure.IsDuration, capacity) switch
+        {
+            (true, _) => [measure.FieldName, capacity?.ToInvariantString() ?? string.Empty, measure.Kind.ToString()],
+            (false, { } value) => [measure.FieldName, value.ToInvariantString()],
+            _ => [measure.FieldName],
+        };
 
     private static string[] Describe(SignInProvider? provider) => provider is null ? [] : [provider.Issuer, provider.ClientId, .. provider.AllowedDomains];
 }

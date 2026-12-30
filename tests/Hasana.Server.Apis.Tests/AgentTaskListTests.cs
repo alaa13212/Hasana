@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Inbox;
@@ -139,7 +138,7 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : AgentToolTe
         {
             TaskDetail task = await TaskAsync(taskId);
             Assert.Equal((Cast.Dina.Id, review, "Urgent", "Large"),
-                (task.Assignee!.Id, Assert.Single(task.Homes).SectionId!.Value, Assert.Single(task.Tags).Name, task.Fields.Single(field => field.FieldId == size).ReadAs(CultureInfo.InvariantCulture)));
+                (task.Assignee!.Id, Assert.Single(task.Homes).SectionId!.Value, Assert.Single(task.Tags).Name, task.Fields.Single(field => field.FieldId == size).ReadPlain()));
             IReadOnlyList<ActivityView> history = await Cast.Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(taskId, Ct);
             Assert.Contains(history, entry => entry.Kind == ActivityKind.Assigned && entry.Actor.Name == "Sami Nasser[bot]");
         }

@@ -55,20 +55,25 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
             !value.CustomField.IsOffList && value.CustomField.Kind == kind && value.CustomField.Name.ToLower() == name && projects.Contains(value.CustomField.ProjectId)
             && (db.TaskHomes.Any(home => home.TaskId == value.TaskId && home.ProjectId == value.CustomField.ProjectId)
                 || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && db.TaskHomes.Any(home => home.TaskId == above.AncestorId && home.ProjectId == value.CustomField.ProjectId))));
-        if (Valued(values, condition) is not { } passing)
+        if (Valued(values, new ConditionExpressions.DateTest(condition, run.Calendar)) is not { } passing)
             return null;
 
         return task => passing.Any(value => value.TaskId == task.Id);
     }
 
-    private static IQueryable<TaskFieldValue>? Valued(IQueryable<TaskFieldValue> values, FilterCondition condition)
+    private static IQueryable<TaskFieldValue>? Valued(IQueryable<TaskFieldValue> values, ConditionExpressions.DateTest test)
     {
+        FilterCondition condition = test.Condition;
         CustomFieldKind kind = condition.CustomKind!.Value;
+        if (kind == CustomFieldKind.Date)
+            return ConditionExpressions.Dated(test, ConditionExpressions.Days<TaskFieldValue>(value => value.Date)) is { } dated ? values.Where(dated) : null;
+
         if (condition.Operator == FilterOperator.IsNotEmpty)
         {
             return kind switch
             {
                 CustomFieldKind.Number => values.Where(value => value.Number != null),
+                CustomFieldKind.Duration => values.Where(value => value.Seconds != null),
                 CustomFieldKind.Dropdown => values.Where(value => value.OptionId != null),
                 _ => values.Where(value => value.Text != null && value.Text != ""),
             };
@@ -90,6 +95,19 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
                 FilterOperator.AtLeast => values.Where(value => value.Number >= number),
                 FilterOperator.AtMost => values.Where(value => value.Number <= number),
                 _ => values.Where(value => value.Number == number),
+            };
+        }
+
+        if (kind == CustomFieldKind.Duration)
+        {
+            if (condition.Number() is not { } seconds)
+                return null;
+
+            return condition.Operator switch
+            {
+                FilterOperator.AtLeast => values.Where(value => value.Seconds >= seconds),
+                FilterOperator.AtMost => values.Where(value => value.Seconds <= seconds),
+                _ => values.Where(value => value.Seconds == seconds),
             };
         }
 

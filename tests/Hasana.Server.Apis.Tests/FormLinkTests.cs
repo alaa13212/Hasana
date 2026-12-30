@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -474,7 +473,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
     }
 
     private static List<(string, string?)> Values(TaskDetail detail) => detail.Fields.Where(field => field.Text is not null || field.Number is not null || field.OptionId is not null)
-        .Select(field => (field.Name, field.ReadAs(CultureInfo.InvariantCulture))).ToList();
+        .Select(field => (field.Name, field.ReadPlain())).ToList();
 
     private CustomFieldSummary FieldNamed(string name) => _fields.Single(field => field.Name == name);
 

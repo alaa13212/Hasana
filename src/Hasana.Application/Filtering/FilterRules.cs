@@ -80,6 +80,7 @@ public static class FilterRules
 
         Func<string, bool> isValue = FilterFields.ShapeOf(condition).ValueType switch
         {
+            FilterValueType.Duration => IsDuration,
             FilterValueType.Status => IsName<WorkStatus>,
             FilterValueType.ReviewState => IsName<ReviewState>,
             FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
@@ -93,6 +94,8 @@ public static class FilterRules
     }
 
     private static bool IsName<T>(string value) where T : struct, Enum => Enum.TryParse(value, out T parsed) && Enum.IsDefined(parsed);
+
+    private static bool IsDuration(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) && Duration.IsValid(seconds);
 
     private static bool IsId(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 }

@@ -58,6 +58,9 @@ internal sealed class BuildScope
     /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
 
+    /// <summary>The lost durations the report lists already, by the Asana ids of their tasks and the ids of their fields.</summary>
+    public HashSet<(string Gid, long FieldId)> ReportedDurations { get; } = new();
+
     /// <summary>The Asana ids of the tasks the load has made so far; a task in several lists may be made more than once.</summary>
     public HashSet<string> MadeGids { get; } = new();
 

@@ -45,21 +45,24 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
 
         IReadOnlyList<WeeklyCapacityLine> lines = await Capacity(_mona).GetDefaultsAsync(Ct);
 
-        Assert.Equal([(WeeklyCapacityMeasure.TASK_COUNT, (decimal?)6m), (WeeklyCapacityMeasure.OfField("Story points"), null)], lines.Select(line => (line.Measure, line.Default)));
+        Assert.Equal([(WeeklyCapacityMeasure.TASK_COUNT, (decimal?)6m), (WeeklyCapacityMeasure.OfNumber("Story points"), null)], lines.Select(line => (line.Measure, line.Default)));
     }
 
     [Fact]
-    public async Task Each_Number_field_name_is_offered_once_whatever_the_project_or_case_and_text_and_dropdown_fields_are_not()
+    public async Task Each_Number_and_Duration_field_name_is_offered_once_a_kind_whatever_the_project_or_case_and_text_and_dropdown_fields_are_not()
     {
         long summer = await _mona.CreateProjectAsync("Summer release", _art);
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
         await CreateFieldAsync((summer, "story points"), CustomFieldKind.Number);
         await CreateFieldAsync((summer, "Hours"), CustomFieldKind.Number);
         await CreateFieldAsync((summer, "Notes"), CustomFieldKind.Text);
+        await CreateFieldAsync((_spring, "hours"), CustomFieldKind.Duration);
+        await CreateFieldAsync((summer, "Ship by"), CustomFieldKind.Date);
 
         IReadOnlyList<WeeklyCapacityLine> lines = await _admin.GetDefaultsAsync(Ct);
 
-        Assert.Equal(["", "Hours", "Story points"], lines.Select(line => line.Measure.FieldName));
+        Assert.Equal([WeeklyCapacityMeasure.TASK_COUNT, WeeklyCapacityMeasure.OfNumber("Hours"), WeeklyCapacityMeasure.OfDuration("hours"), WeeklyCapacityMeasure.OfNumber("Story points")],
+            lines.Select(line => line.Measure).OrderBy(measure => measure.FieldName, StringComparer.OrdinalIgnoreCase).ThenBy(measure => measure.Kind));
     }
 
     [Fact]
@@ -67,14 +70,14 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
     {
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
         await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 8m);
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("story POINTS"), 12.5m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("story POINTS"), 12.5m);
         await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, 3m)), Ct);
 
         IReadOnlyList<MemberWeeklyCapacities> read = await Capacity(_saad).GetForWorkspaceAsync(Ct);
 
         MemberWeeklyCapacities mona = Assert.Single(read, capacities => capacities.PersonId == _mona.Id);
         MemberWeeklyCapacities saad = Assert.Single(read, capacities => capacities.PersonId == _saad.Id);
-        Assert.Equal([(WeeklyCapacityMeasure.TASK_COUNT, (decimal?)8m, (decimal?)3m, (decimal?)3m), (WeeklyCapacityMeasure.OfField("Story points"), 12.5m, null, 12.5m)],
+        Assert.Equal([(WeeklyCapacityMeasure.TASK_COUNT, (decimal?)8m, (decimal?)3m, (decimal?)3m), (WeeklyCapacityMeasure.OfNumber("Story points"), 12.5m, null, 12.5m)],
             mona.Lines.Select(line => (line.Measure, line.Default, line.Override, line.Effective)));
         Assert.Equal([8m, 12.5m], saad.Lines.Select(line => line.Effective));
     }
@@ -83,11 +86,11 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
     public async Task A_default_may_be_zero_a_field_default_is_cleared_and_a_member_without_one_has_no_capacity()
     {
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), 0m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("Story points"), 0m);
 
         Assert.Equal(0m, (await _admin.GetDefaultsAsync(Ct)).Single(line => line.Measure.FieldName == "Story points").Default);
 
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), null);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("Story points"), null);
 
         MemberWeeklyCapacities mona = await ReadAsync(_mona);
         Assert.Null(mona.Lines.Single(line => line.Measure.FieldName == "Story points").Effective);
@@ -110,9 +113,9 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
         await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.TASK_COUNT, -1m));
         await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.TASK_COUNT, 2.5m));
         await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.TASK_COUNT, null));
-        await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.OfField("Story points"), -0.5m));
-        await AssertDefaultRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, (WeeklyCapacityMeasure.OfField("Notes"), 4m));
-        await AssertDefaultRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, (WeeklyCapacityMeasure.OfField("Hours"), 4m));
+        await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.OfNumber("Story points"), -0.5m));
+        await AssertDefaultRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, (WeeklyCapacityMeasure.OfNumber("Notes"), 4m));
+        await AssertDefaultRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, (WeeklyCapacityMeasure.OfNumber("Hours"), 4m));
 
         Assert.Equal([6m], (await _admin.GetDefaultsAsync(Ct)).Select(line => line.Default!.Value).Take(1));
     }
@@ -149,7 +152,7 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
     {
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
         await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, 3m)), Ct);
-        await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfField("Story points"), 7.5m)), Ct);
+        await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfNumber("Story points"), 7.5m)), Ct);
 
         await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, null)), Ct);
 
@@ -163,7 +166,7 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _admin.SetOverrideAsync(Override(TestWorkspace.UNKNOWN_ID, (WeeklyCapacityMeasure.TASK_COUNT, 1m)), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWeeklyCapacity, () => _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, -1m)), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWeeklyCapacity, () => _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, 1.5m)), Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfField("Hours"), 1m)), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfNumber("Hours"), 1m)), Ct));
     }
 
     [Fact]
@@ -172,11 +175,11 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
 
         await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 6m);
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), null);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("Story points"), null);
         await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 9m);
         await SetDefaultAsync(WeeklyCapacityMeasure.TASK_COUNT, 9.0m);
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("story POINTS"), 12.5m);
-        await SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), null);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("story POINTS"), 12.5m);
+        await SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("Story points"), null);
 
         IReadOnlyList<SettingChange> changes = await ReadChangesAsync();
         Assert.All(changes, change => Assert.Equal(OrganisationSetting.WeeklyCapacity, change.Setting));
@@ -188,7 +191,7 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
     {
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
 
-        await Task.WhenAll(Enumerable.Range(1, 6).Select(value => SetDefaultAsync(WeeklyCapacityMeasure.OfField("Story points"), value)));
+        await Task.WhenAll(Enumerable.Range(1, 6).Select(value => SetDefaultAsync(WeeklyCapacityMeasure.OfNumber("Story points"), value)));
 
         List<SettingChange> changes = (await ReadChangesAsync()).ToList();
         Assert.Equal(6, changes.Count);
@@ -251,9 +254,9 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
         await CreateFieldAsync((_spring, "Story points"), CustomFieldKind.Number);
         decimal tooMuch = WeeklyCapacityMeasure.MAX_VALUE + 1m;
 
-        await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.OfField("Story points"), tooMuch));
+        await AssertDefaultRefusedAsync(Refusal.InvalidWeeklyCapacity, (WeeklyCapacityMeasure.OfNumber("Story points"), tooMuch));
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWeeklyCapacity, () => _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.TASK_COUNT, tooMuch)), Ct));
-        await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfField("Story points"), WeeklyCapacityMeasure.MAX_VALUE)), Ct);
+        await _admin.SetOverrideAsync(Override(_mona.Id, (WeeklyCapacityMeasure.OfNumber("Story points"), WeeklyCapacityMeasure.MAX_VALUE)), Ct);
 
         Assert.Equal(WeeklyCapacityMeasure.MAX_VALUE, (await ReadAsync(_mona)).Lines[1].Override);
     }

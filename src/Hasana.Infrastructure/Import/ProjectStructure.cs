@@ -68,7 +68,7 @@ internal sealed class ProjectStructure
             Report.Add(new ReportedLoss(ImportReportKind.ProjectDescriptionShortened));
 
         AddSections(facts.Sections);
-        _fields = new FieldPlan<CustomField, CustomFieldOption>(facts.Record, facts.FieldDefinitions);
+        _fields = new FieldPlan<CustomField, CustomFieldOption>(new FieldSource(facts.Record, facts.FieldDefinitions, Enum.GetValues<CustomFieldKind>()));
         foreach (CustomField field in _fields.Fields)
             field.Project = Project;
     }

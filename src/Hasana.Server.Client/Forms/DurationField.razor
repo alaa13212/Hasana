@@ -1,0 +1,29 @@
+@inherits LabelledFieldBase
+@using System.Linq.Expressions
+
+<label class="label" for="@Id">@ShownLabel</label>
+<InputDuration id="@Id" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" aria-describedby="@MessageId" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
+
+@code {
+    /// <summary>The length in seconds; null for none.</summary>
+    [Parameter]
+    public int? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<int?> ValueChanged { get; set; }
+
+    /// <summary>The form property the length goes to.</summary>
+    [Parameter]
+    public Expression<Func<int?>> ValueExpression { get; set; } = null!;
+
+    /// <summary>Classes added to the input; null for none.</summary>
+    [Parameter]
+    public string? InputClass { get; set; }
+
+    /// <summary>The words shown in the input while it is empty; null for none.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    private string MessageId => $"{Id}-refusal";
+}

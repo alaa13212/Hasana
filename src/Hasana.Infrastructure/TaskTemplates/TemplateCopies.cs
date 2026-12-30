@@ -88,7 +88,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
                 if (fields.Find(value, projectIds) is not { } matched)
                     leftOut.Add(value, skippedIds);
                 else if (copy.FieldIds().All(fieldId => fieldId != matched.CustomFieldId))
-                    copy.Give(fields.FieldOf(matched), new FieldAnswer(matched.Text, matched.Number, matched.OptionId));
+                    copy.Give(fields.FieldOf(matched), FieldAnswer.From(matched));
             }
 
             foreach (TemplateTaskTag tag in original.Tags)

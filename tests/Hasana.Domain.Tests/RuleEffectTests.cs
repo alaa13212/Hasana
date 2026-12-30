@@ -13,10 +13,10 @@ public sealed class RuleEffectTests
     {
         RuleEffect set = RuleEffect.Of(RuleActionKind.SetField) with { FieldId = 1 };
 
-        Assert.True((set with { Value = new FieldAnswer(null, 2, null) }).IsComplete);
+        Assert.True((set with { Value = new FieldAnswer(null, 2, null, null, null) }).IsComplete);
         Assert.False(set.IsComplete);
-        Assert.False((set with { Value = new FieldAnswer("Two", 2, null) }).IsComplete);
-        Assert.False((set with { Value = new FieldAnswer(" ", null, null) }).IsComplete);
+        Assert.False((set with { Value = new FieldAnswer("Two", 2, null, null, null) }).IsComplete);
+        Assert.False((set with { Value = new FieldAnswer(" ", null, null, null, null) }).IsComplete);
     }
 
     [Fact]

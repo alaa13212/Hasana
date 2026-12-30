@@ -157,8 +157,15 @@ internal sealed class SelectionService(
             IReadOnlySet<long> atValue = await reader.FindAtValueAsync(tasks, form, cancellationToken);
             await tasks.ChangeEachAsync(
                 task => atValue.Contains(task.Id),
-                task => fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task.Id, FieldId = form.FieldId, Text = form.Text, Number = form.Number, OptionId = form.OptionId }, cancellationToken));
+                task => fields.SetFieldValueAsync(FormOf(task), cancellationToken));
         }, cancellationToken);
+
+        SetFieldValueForm FormOf(TaskItem task)
+        {
+            SetFieldValueForm single = new() { TaskId = task.Id, FieldId = form.FieldId };
+            single.Take(form.ToAnswer());
+            return single;
+        }
     }
 
     public Task MoveAsync(SelectionMoveForm form, CancellationToken cancellationToken) =>

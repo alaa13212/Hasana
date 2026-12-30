@@ -7,6 +7,7 @@ public static class FilterFields
 {
     private static readonly FilterFieldShape TEXT = new(FilterFieldKind.Text, FilterValueType.Words);
     private static readonly FilterFieldShape NUMBER = new(FilterFieldKind.Number, FilterValueType.Number);
+    private static readonly FilterFieldShape DURATION = new(FilterFieldKind.Number, FilterValueType.Duration);
     private static readonly FilterFieldShape DATE = new(FilterFieldKind.Date, FilterValueType.Date);
     private static readonly FilterFieldShape FLAG = new(FilterFieldKind.Flag, FilterValueType.Flag);
     private static readonly FilterFieldShape PERSON = new(FilterFieldKind.Choice, FilterValueType.Person);
@@ -63,6 +64,8 @@ public static class FilterFields
         _ => condition.CustomKind switch
         {
             CustomFieldKind.Number => NUMBER,
+            CustomFieldKind.Date => DATE,
+            CustomFieldKind.Duration => DURATION,
             CustomFieldKind.Dropdown => new(FilterFieldKind.Choice, FilterValueType.Option),
             _ => TEXT,
         },

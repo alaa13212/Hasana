@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Hasana.Application.TaskTemplates
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
@@ -11,7 +10,7 @@
         {
             <div @key="field.FieldId">
                 <dt><UserText Text="@field.Name"/></dt>
-                <dd><UserText Text="@(field.ReadAs(CultureInfo.CurrentCulture) ?? string.Empty)"/></dd>
+                <dd><UserText Text="@(Localizer.ValueText(field, field.Options) ?? string.Empty)"/></dd>
             </div>
         }
         @if (Task.Tags.Count > 0)

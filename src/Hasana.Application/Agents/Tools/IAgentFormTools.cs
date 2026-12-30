@@ -28,7 +28,7 @@ public interface IAgentFormTools
     [AgentTool("send_form", "Send a form")]
     [Description("Sends an open form as your person, by the key and version get_form gave, and answers the id of the task it made or was filled in on and the form's text for afterwards. Without taskId it makes one task, which waits where the form sends it, with your person as Requester. " +
                  "With taskId, for one task and only with a form its team offers, the answers go on that task and it is assigned to the team; a task that is with another team already is refused as AgentHandOffNotAllowed. " +
-                 "Each answer names its questionId and gives only what the question's kind takes: text (one line, or Markdown for a LongText), number, date (yyyy-MM-dd), optionIds for a choice or YesNo, or files (name and Base64 content) and http or https links, under the size limit and the malware scan of the app. " +
+                 "Each answer names its questionId and gives only what the question's kind takes: text (one line, or Markdown for a LongText), number, date (yyyy-MM-dd), duration in hours and minutes such as 1h 30m, optionIds for a choice or YesNo, or files (name and Base64 content) and http or https links, under the size limit and the malware scan of the app. " +
                  AgentToolText.WRITTEN_MARKDOWN +
                  "An answer to a question that is not shown does not count. Wrong or missing answers are refused with each question named, and a form changed since as FormChanged; nothing is made then. " +
                  "Your person and their agents send one form at most 60 times an hour, not counting forms filled in on a task; more is refused as FormSentTooOften, so try again later. " +

@@ -254,4 +254,10 @@ public enum ImportReportKind
 
     /// <summary>As <see cref="TasksOutdated" />, of the task's list of files and links.</summary>
     AttachmentsOutdated,
+
+    /// <summary>A duration of the task that a Duration field cannot hold, negative or too long, was left off.</summary>
+    TaskDurationDropped,
+
+    /// <summary>As <see cref="TaskDurationDropped" />, of a task of the task template.</summary>
+    TaskTemplateDurationDropped,
 }

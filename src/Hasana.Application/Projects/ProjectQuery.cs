@@ -38,7 +38,7 @@ public sealed class ProjectQuery
     /// <summary>The ids of the project's Custom fields whose values to read beside the tasks of a List or Board; one the project does not list is left aside.</summary>
     public List<long> FieldIds { get; set; } = [];
 
-    /// <summary>The id of the project's Dropdown field that a List or Board groups the tasks by, whose values and options to read; one the project does not list, or of another kind, is left aside.</summary>
+    /// <summary>The id of the project's Dropdown, Date or Duration field that a List or Board groups the tasks by, whose values and options to read; one the project does not list, or of another kind, is left aside.</summary>
     public long? GroupFieldId { get; set; }
 
     public TaskFilter? Filter { get; set; }

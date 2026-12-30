@@ -253,7 +253,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
             await TestWorkspace.AssertRefusedAsync(Refusal.WorkloadNotAllowed, () => ReadAsync(outsider));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Workloads(Cast.Mona).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(TestWorkspace.UNKNOWN_ID) }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfField("Hours")));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfNumber("Hours")));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure,
             () => Workloads(Cast.Mona).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), Kind = (WeeklyCapacityMeasureKind)9 }, Ct));
         foreach (WorkloadQuery query in new WorkloadQuery[]
@@ -334,13 +334,13 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         await Cast.Lead.Homes.AddHomeAsync(new AddHomeForm { TaskId = rig, ProjectId = Cast.SpringId }, Ct);
         await SetHoursAsync(Cast.Lead, (rig, springHours, 2));
 
-        WorkloadMember mona = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfField("HOURS")), Cast.Mona);
+        WorkloadMember mona = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfNumber("HOURS")), Cast.Mona);
 
         Assert.Equal([3m, 5m, 2m], new[] { ours, theirs, rig }.Select(id => mona.Tasks.Single(task => task.TaskId == id).Value));
         Assert.Equal((10m, 0m, 0), (mona.Weeks[0].InView, mona.Weeks[0].Other, mona.Weeks[0].Unvalued));
 
         await Cast.Dina.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = campaignHours, IsListed = false }, Ct);
-        WorkloadMember offList = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfField("Hours")), Cast.Mona);
+        WorkloadMember offList = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfNumber("Hours")), Cast.Mona);
 
         Assert.Equal(40m, offList.Tasks.Single(task => task.TaskId == theirs).Value);
     }
@@ -354,7 +354,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         long weekend = await TaskOfAsync(Cast.Mona, new Work("Weekend", Cast.Week.AddDays(19), Cast.Week.AddDays(19)));
         await SetHoursAsync(Cast.Lead, (weekend, hours, 4));
 
-        WorkloadMember mona = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfField("Hours")), Cast.Mona);
+        WorkloadMember mona = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfNumber("Hours")), Cast.Mona);
 
         Assert.Equal([10m, 2m, 4m, 0m], mona.Weeks.Take(4).Select(week => week.Total));
     }
@@ -368,7 +368,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         await TaskOfAsync(Cast.Mona, new Work("Unvalued", Cast.Week.AddDays(7), Cast.Week));
         await TaskOfAsync(Cast.Mona, new Work("Elsewhere", Cast.Week, Project: await Cast.Lead.CreateProjectAsync("Rigs", Cast.ArtId)));
 
-        WorkloadMember byHours = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfField("Hours")), Cast.Mona);
+        WorkloadMember byHours = Member(await ReadAsync(Cast.Lead, WeeklyCapacityMeasure.OfNumber("Hours")), Cast.Mona);
         WorkloadMember byCount = Member(await ReadAsync(Cast.Lead), Cast.Mona);
 
         Assert.Equal([2, 1, 0], byHours.Weeks.Take(3).Select(week => week.Unvalued));
@@ -380,7 +380,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     public async Task A_field_name_with_no_default_has_no_capacity_until_the_default_or_an_override_gives_one()
     {
         await FieldAsync(Cast.Lead, (Cast.SpringId, "Hours"));
-        WeeklyCapacityMeasure measure = WeeklyCapacityMeasure.OfField("Hours");
+        WeeklyCapacityMeasure measure = WeeklyCapacityMeasure.OfNumber("Hours");
         WorkloadDetail before = await ReadAsync(Cast.Lead, measure);
         IWeeklyCapacityService admin = Cast.Workspace.Server.Api<IWeeklyCapacityService>(Cast.Workspace.Admin.Browser);
 
@@ -417,7 +417,7 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Mona.Browser, AgentAccess.ReadOnly);
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
 
-        WorkloadMember seen = Member(await ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfField("Hours")), Cast.Sara);
+        WorkloadMember seen = Member(await ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfNumber("Hours")), Cast.Sara);
         WorkloadDetail byAgent = await agent.ReadAsync<WorkloadDetail>("get_workload", new { query = new { scope = new { kind = "Team", id = Cast.ArtId }, weeks = 1, kind = "NumberField", fieldName = "Hours" } });
 
         Assert.Equal([new WorkloadTask(null, null, null, Cast.Week, Cast.Week, WorkloadTaskKind.Private)], seen.Tasks);
@@ -456,6 +456,28 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Assert.Equal(3m, Member(workload, Cast.Mona).Weeks[0].Total);
     }
 
+    [Fact]
+    public async Task A_Duration_field_is_summed_in_hours_by_name_across_projects_apart_from_a_Number_field_of_the_name()
+    {
+        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
+        long effort = await DurationAsync(Cast.Lead, (Cast.SpringId, "Effort"));
+        long campaignEffort = await DurationAsync(Cast.Dina, (campaign, "effort"));
+        long number = await FieldAsync(Cast.Lead, (Cast.SpringId, "Points"));
+        long sketch = await TaskOfAsync(Cast.Mona, new Work("Sketch", Cast.Week));
+        await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Mona.Id, Role = TeamRole.Member }, Ct);
+        long poster = await TaskOfAsync(Cast.Mona, new Work("Poster", Cast.Week, Project: campaign, By: Cast.Dina));
+        await Cast.Lead.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = sketch, FieldId = effort, Seconds = 5400 }, Ct);
+        await Cast.Dina.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = poster, FieldId = campaignEffort, Seconds = 88200 }, Ct);
+        await SetHoursAsync(Cast.Lead, (sketch, number, 7));
+        await Cast.Workspace.Server.Api<IWeeklyCapacityService>(Cast.Workspace.Admin.Browser)
+            .SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = WeeklyCapacityMeasureKind.DurationField, FieldName = "Effort", Value = 40 }, Ct);
+
+        WorkloadMember mona = Member(await ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfDuration("EFFORT")), Cast.Mona);
+
+        Assert.Equal((26m, 40m), (mona.Weeks[0].Total, mona.Capacity));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWeeklyCapacityMeasure, () => ReadAsync(Cast.Mona, WeeklyCapacityMeasure.OfNumber("Effort")));
+    }
+
     private static WorkloadMember Member(WorkloadDetail workload, TestWorkspace.Member member) =>
         workload.Groups.SelectMany(group => group.Members).Single(row => row.Person.Id == member.Id);
 
@@ -468,6 +490,9 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
 
     private static Task<long> FieldAsync(TestWorkspace.Member maker, (long ProjectId, string Name) field) =>
         maker.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Number }, Ct);
+
+    private static Task<long> DurationAsync(TestWorkspace.Member maker, (long ProjectId, string Name) field) =>
+        maker.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = field.ProjectId, Name = field.Name, Kind = CustomFieldKind.Duration }, Ct);
 
     private static Task SetHoursAsync(TestWorkspace.Member setter, (long TaskId, long FieldId, decimal Number) value) =>
         setter.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = value.TaskId, FieldId = value.FieldId, Number = value.Number }, Ct);

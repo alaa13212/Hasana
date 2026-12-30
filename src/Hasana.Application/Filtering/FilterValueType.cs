@@ -7,6 +7,9 @@ public enum FilterValueType
 
     Number,
 
+    /// <summary>A length of time in hours and minutes, as its whole seconds.</summary>
+    Duration,
+
     Date,
 
     Flag,

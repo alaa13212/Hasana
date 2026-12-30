@@ -27,7 +27,7 @@
                         <span class="block text-xs">@Localizer.WithUserText("WorkloadHandOffByDragging", group.TeamName)</span>
                     }
                 </span>
-                <bdi class="workload-seat-load" dir="ltr">@LoadText(Workload.MemberAt(seat))</bdi>
+                <bdi class="workload-seat-load" dir="@(Workload.Measure.IsDuration ? null : "ltr")">@LoadText(Workload.MemberAt(seat))</bdi>
             </button>
         }
     }
@@ -70,6 +70,6 @@
     private string LoadText(WorkloadMember? member)
     {
         decimal total = member?.Weeks.FirstOrDefault(week => week.Start == Week)?.Total ?? 0;
-        return member?.Capacity is { } line ? $"{total.ToCapacityText()}/{line.ToCapacityText()}" : total.ToCapacityText();
+        return member?.Capacity is { } line ? $"{Localizer.AmountText(Workload.Measure, total)}/{Localizer.AmountText(Workload.Measure, line)}" : Localizer.AmountText(Workload.Measure, total);
     }
 }

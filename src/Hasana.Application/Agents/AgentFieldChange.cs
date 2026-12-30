@@ -7,7 +7,7 @@ namespace Hasana.Application.Agents;
 public record AgentFieldChange(long FieldId, string? Text = null, decimal? Number = null, string? Option = null)
 {
     /// <summary>The answer the agent gives for <paramref name="field" />; refuses with <see cref="Refusal.InvalidFieldValue" /> when the field has no option of the name.</summary>
-    public TForm AnswerFor<TForm>(IFieldSummary field) where TForm : FieldAnswerFormBase, new()
+    public virtual TForm AnswerFor<TForm>(IFieldSummary field) where TForm : FieldAnswerFormBase, new()
     {
         CustomFieldOptionSummary? option = Option is null
             ? null

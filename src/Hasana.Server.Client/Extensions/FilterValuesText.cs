@@ -29,7 +29,7 @@ public static class FilterValuesText
         return isShared && option.CustomKind is { } kind ? localizer.OptionText(new OptionWords("FilterFieldOfKind", name), localizer.Name(kind)) : name;
     }
 
-    /// <summary>The values <paramref name="condition" /> can be compared with, as <paramref name="setup" /> offers them; none for a field that takes words, a number, a date or a task.</summary>
+    /// <summary>The values <paramref name="condition" /> can be compared with, as <paramref name="setup" /> offers them; none for a field that takes words, a number, a duration, a date or a task.</summary>
     public static IReadOnlyList<ChecklistItem> ValuesOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, FilterEditorSetup setup)
     {
         FilterChoices choices = setup.Choices;

@@ -32,7 +32,7 @@
     [Parameter]
     public TaskGrouping Grouping { get; set; }
 
-    /// <summary>The Dropdown fields of the project or portfolio, in the order they are offered.</summary>
+    /// <summary>The fields of the project or portfolio its items can be grouped by, in the order they are offered.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<INamed> Fields { get; set; } = [];
 

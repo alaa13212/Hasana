@@ -357,7 +357,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId.UnlessNone() };
     }
 
-    private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
+    private static SetFieldValueForm ValueOf(TaskDetail task, AgentTaskFieldChange change)
     {
         TaskFieldView field = task.Fields.FirstOrDefault(candidate => candidate.FieldId == change.FieldId) ?? throw new RefusedException(Refusal.FieldNotOnTask);
         SetFieldValueForm form = change.AnswerFor<SetFieldValueForm>(field);

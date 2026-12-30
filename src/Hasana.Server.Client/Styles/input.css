@@ -10579,7 +10579,7 @@
 
     /* What is no row stays in sight as the columns scroll. */
     .has-fields .task-section > .section-heading,
-    .has-fields :is(.inline-add, .task-table-note, .list-empty) {
+    .task-table.has-fields :is(.inline-add, .task-table-note, .list-empty) {
         position: sticky;
         inset-inline-start: 0;
         z-index: 1;
@@ -10587,7 +10587,7 @@
     }
 
     /* What opens in the row lies over the names of the rows below. */
-    .has-fields .inline-add:has(.dropdown-content, .typed-people) {
+    .task-table.has-fields .inline-add:has(.dropdown-content, .typed-people) {
         z-index: 3;
     }
 
@@ -18339,6 +18339,14 @@
 
     .task-fields > .inline-add .input {
         inline-size: calc(100% + 0.5rem);
+    }
+
+    .task-fields > .field-row .date-picker .input {
+        inline-size: auto;
+    }
+
+    .task-fields > .inline-add .input,
+    .task-fields > .field-row .date-picker .input {
         block-size: 2rem;
         margin-inline-start: -0.5rem;
         padding-inline: 0.5rem;
@@ -18353,11 +18361,13 @@
         font-weight: 400;
     }
 
-    .task-fields > .inline-add .input:hover {
+    .task-fields > .inline-add .input:hover,
+    .task-fields > .field-row .date-picker .input:hover {
         background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
     }
 
-    .task-fields > .inline-add .input:focus {
+    .task-fields > .inline-add .input:focus,
+    .task-fields > .field-row .date-picker .input:focus-visible {
         border-color: var(--color-primary);
         background: var(--color-base-100);
     }

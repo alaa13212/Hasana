@@ -420,6 +420,18 @@
   <data name="NumberNeeded" xml:space="preserve">
     <value>استخدم رقمًا.</value>
   </data>
+  <data name="DurationNeeded" xml:space="preserve">
+    <value>اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.</value>
+  </data>
+  <data name="DurationExample" xml:space="preserve">
+    <value>مثل 1 س 30 د</value>
+  </data>
+  <data name="DurationHours" xml:space="preserve">
+    <value>{0} س</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>استخدم عددًا صحيحًا.</value>
   </data>
@@ -1545,6 +1557,12 @@
   <data name="CustomFieldKindDropdown" xml:space="preserve">
     <value>قائمة منسدلة</value>
   </data>
+  <data name="CustomFieldKindDate" xml:space="preserve">
+    <value>تاريخ</value>
+  </data>
+  <data name="CustomFieldKindDuration" xml:space="preserve">
+    <value>مدة</value>
+  </data>
   <data name="RefusalMissingFieldName" xml:space="preserve">
     <value>أدخل اسم الحقل في حدود 200 حرف.</value>
   </data>
@@ -1552,7 +1570,7 @@
     <value>يوجد هنا حقل آخر بهذا الاسم.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
-    <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
+    <value>اختر أحد الأنواع المعروضة.</value>
   </data>
   <data name="RefusalFieldOptionsOutsideDropdown" xml:space="preserve">
     <value>الخيارات للقائمة المنسدلة وحدها.</value>
@@ -6036,6 +6054,9 @@
   <data name="TaskCount" xml:space="preserve">
     <value>عدد المهام</value>
   </data>
+  <data name="MeasureInHours" xml:space="preserve">
+    <value>{0} (بالساعات)</value>
+  </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>الافتراضي {0}</value>
   </data>
@@ -6061,7 +6082,7 @@
     <value>استخدم رقمًا من 0، وعددًا صحيحًا للمهام.</value>
   </data>
   <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
-    <value>هذا ليس حقل أرقام في أي مشروع.</value>
+    <value>هذا ليس حقل أرقام ولا حقل مدة في أي مشروع.</value>
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
@@ -8322,6 +8343,9 @@
   <data name="FormQuestionKindDate" xml:space="preserve">
     <value>تاريخ</value>
   </data>
+  <data name="FormQuestionKindDuration" xml:space="preserve">
+    <value>مدة</value>
+  </data>
   <data name="FormQuestionKindHeading" xml:space="preserve">
     <value>عنوان ونص</value>
   </data>
@@ -9602,6 +9626,21 @@
   </data>
   <data name="TaskGroupSpanLater" xml:space="preserve">
     <value>لاحقًا</value>
+  </data>
+  <data name="TaskGroupLengthUpToOneHour" xml:space="preserve">
+    <value>حتى ساعة واحدة</value>
+  </data>
+  <data name="TaskGroupLengthUpToFourHours" xml:space="preserve">
+    <value>حتى 4 ساعات</value>
+  </data>
+  <data name="TaskGroupLengthUpToEightHours" xml:space="preserve">
+    <value>حتى 8 ساعات</value>
+  </data>
+  <data name="TaskGroupLengthUpToFortyHours" xml:space="preserve">
+    <value>حتى 40 ساعة</value>
+  </data>
+  <data name="TaskGroupLengthLonger" xml:space="preserve">
+    <value>أطول من 40 ساعة</value>
   </data>
   <data name="NoAssignee" xml:space="preserve">
     <value>غير مُسنَدة</value>
@@ -16181,6 +16220,12 @@
   </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana</value>
+  </data>
+  <data name="ImportReportKindTaskDurationDropped" xml:space="preserve">
+    <value>مدة لم تُضف إلى المهمة لأنها سالبة أو تتجاوز 100,000 ساعة</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDurationDropped" xml:space="preserve">
+    <value>مدة حُذفت لأنها سالبة أو تتجاوز 100,000 ساعة</value>
   </data>
   <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
     <value>أصبحت الموافقة مهمة عادية، وكانت معلّقة في Asana</value>

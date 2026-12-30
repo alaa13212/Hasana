@@ -115,6 +115,29 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Such as 1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
+    [InlineData("ar", "مثل 1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
+    public void A_duration_is_answered_as_hours_and_minutes(string code, string example, string unreadable)
+    {
+        UseLanguage(code);
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default),
+            BANNER_FORM with { Questions = [BANNER_FORM.Questions[0], new FormQuestionView(6, FormQuestionKind.Duration, FormAnswerPlace.Unlinked, "How long?", string.Empty, IsRequired: true)] });
+        IRenderedComponent<FormPage> page = Show();
+        Assert.Equal(example, page.Find("#question-6").GetAttribute("placeholder"));
+        page.Find("#question-1").Change("A banner");
+        page.Find("#question-6").Change("soon");
+
+        page.Find("#fill-form").Submit();
+        Assert.Contains(unreadable, page.Find("#fill-form").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Sent());
+        page.Find("#question-6").Change("90m");
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(5400, Assert.Single(Sent()).Answers[1].Seconds));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void The_calendar_of_a_date_question_is_called_by_the_questions_words(string code)
