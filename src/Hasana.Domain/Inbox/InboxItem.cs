@@ -62,7 +62,7 @@ public sealed class InboxItem
     /// <summary>The id of the new connection the notice is about; null for any other kind.</summary>
     public long? AgentConnectionId { get; set; }
 
-    /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
+    /// <summary>The id of the comment that mentions the recipient or their team, asks or answers a question, or is the last one the item tells of; null when no comment does.</summary>
     public long? CommentId { get; set; }
 
     /// <summary>The id of the comment on a Status update the item is about; null when it is about none.</summary>
@@ -71,8 +71,11 @@ public sealed class InboxItem
     /// <summary>The id of the verdict the item tells of or that mentions the recipient or their team; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
+    public long? GivenToId { get; set; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
@@ -164,6 +167,8 @@ public sealed class InboxItem
 
     public Team? Team { get; set; }
 
+    public Person? GivenTo { get; set; }
+
     public AsanaProject? AsanaProject { get; set; }
 
     public Project? Project { get; set; }
@@ -214,8 +219,10 @@ public sealed class InboxItem
     public bool IsMentionedInAnswer { get; set; }
 
     /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
-    public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
+    public NoticeTopic Topic => Queue switch
     {
+        _ when NoticeFacts.Of(Kind).IsMention => NoticeTopic.Mentions,
+        _ when Kind == NoticeKind.TaskCommented => NoticeTopic.Comments,
         InboxQueue.AssignedToMe => NoticeTopic.AssignedToMe,
         InboxQueue.TeamIntake => NoticeTopic.TeamIntake,
         InboxQueue.ReviewsForMe => NoticeTopic.ReviewsForMe,
@@ -288,6 +295,7 @@ public sealed class InboxItem
         CommentId = other.CommentId;
         VerdictId = other.VerdictId;
         TeamId = other.TeamId;
+        GivenToId = other.GivenToId;
         FileName = other.FileName;
         ProjectId = other.ProjectId;
         FormId = other.FormId;
@@ -395,6 +403,7 @@ public sealed class InboxItem
         Verdict = notice.Verdict is { Id: 0 } given ? given : null;
         VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null;
         TeamId = notice.TeamId;
+        GivenToId = notice.GivenToId;
         FileName = notice.FileName;
         RefusedItems = notice.RefusedItems;
         MappingRows = notice.MappingRows;

@@ -372,7 +372,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = secretTask, Body = $"[@x](hasana:person/{omar.Id})" }, Ct);
         await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = secretTask, Body = $"[@x](hasana:person/{_huda.Id})" }, Ct);
 
-        Assert.Equal(open, Assert.Single(await InboxOf(omar).GetItemsAsync(InboxQueue.Activity, Ct)).ProjectId);
+        Assert.Equal([(NoticeKind.TaskCommented, open), (NoticeKind.MentionedYou, open)], (await InboxOf(omar).GetItemsAsync(InboxQueue.Activity, Ct)).Select(item => (item.Kind, item.ProjectId!.Value)));
         Assert.Equal(secret, Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).ProjectId);
     }
 

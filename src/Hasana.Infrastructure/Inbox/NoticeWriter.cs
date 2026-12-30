@@ -23,6 +23,8 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string INTAKE_RULES_KEY = "RulesOfIntake";
     private const string INTAKE_SUFFIX = "OfIntake";
     private const string MINE_SUFFIX = "OfMine";
+    private const string TO_SELF_SUFFIX = "ToSelf";
+    private const string TO_TEAM_SUFFIX = "ToTeam";
     private const string GROUP_PREFIX = "Group";
     private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
@@ -47,13 +49,19 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording.IsOfMyRule)
             key += MINE_SUFFIX;
 
+        if (wording.IsGivenToActor)
+            key += TO_SELF_SUFFIX;
+
+        if (wording is { Kind: NoticeKind.TaskGivenAway, GivenTo: null })
+            key += TO_TEAM_SUFFIX;
+
         if (wording is { IsPrivate: true, AccessKind: null })
-            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
+            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated(), wording.GivenTo.Isolated());
 
         if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null, IsOfMyRule: false })
             key += INTAKE_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
+        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated(), wording.GivenTo.Isolated());
     }
 
     public string WriteGroup(GroupWording wording, Language language)

@@ -461,7 +461,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing takes the place of the earlier one.
+A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.

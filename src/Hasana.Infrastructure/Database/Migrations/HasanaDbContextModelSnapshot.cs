@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230060258_ProviderDisconnection";
+    public override string LastMigrationId => "20261230065411_InboxNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3437,6 +3437,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("form_id");
 
+                b.Property<long?>("GivenToId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("given_to_id");
+
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
@@ -3568,6 +3572,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_inbox_items_form_id");
+
+                b.HasIndex("GivenToId")
+                    .HasDatabaseName("ix_inbox_items_given_to_id");
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
@@ -9505,6 +9512,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("due_date");
 
+                b.Property<DateOnly?>("DueToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("due_told_for");
+
+                b.Property<long?>("DueToldToId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("due_told_to_id");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -11684,6 +11699,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_inbox_items_forms_form_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "GivenTo")
+                    .WithMany()
+                    .HasForeignKey("GivenToId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_inbox_items_people_given_to_id");
+
                 b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
                     .WithMany()
                     .HasForeignKey("GoalId")
@@ -11780,6 +11801,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Comment");
 
                 b.Navigation("Form");
+
+                b.Navigation("GivenTo");
 
                 b.Navigation("Goal");
 

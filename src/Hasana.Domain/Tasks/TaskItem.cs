@@ -7,6 +7,7 @@ using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
@@ -50,6 +51,14 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     private static readonly Expression<Func<TaskItem, bool>> MILESTONE_LATE_UNTOLD = task => task.MilestoneLateToldFor != task.DueDate;
 
     private static readonly Func<TaskItem, bool> IS_MILESTONE_LATE_UNTOLD = MILESTONE_LATE_UNTOLD.Compile();
+
+    /// <summary>Whether the assignee of an open task that is no Milestone is still to be told that it is due on the given day, or that it is late after they were told it was due.</summary>
+    private static readonly Expression<Func<TaskItem, DateOnly, bool>> DUE_NEWS = (task, today) =>
+        task.AssigneeId != null && task.ClosedAt == null && !task.IsMilestone
+        && ((task.DueDate == today && (task.DueToldFor != task.DueDate || task.DueToldToId != task.AssigneeId))
+            || (task.DueDate < today && task.DueToldFor == task.DueDate && task.DueToldToId == task.AssigneeId));
+
+    private static readonly Func<TaskItem, DateOnly, bool> HAS_DUE_NEWS = DUE_NEWS.Compile();
 
     /// <summary>The words of the description; null while nobody has read them.</summary>
     private string? _descriptionWords;
@@ -121,6 +130,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
+
+    /// <summary>The Due date an assignee was told was today, while they were not told yet that it passed; null for none.</summary>
+    public DateOnly? DueToldFor { get; private set; }
+
+    /// <summary>The id of the assignee told of <see cref="DueToldFor" />; null for none.</summary>
+    public long? DueToldToId { get; private set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -258,6 +273,20 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
     public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => LATE_MILESTONE.With(today).And(MILESTONE_LATE_UNTOLD);
+
+    /// <summary>The tasks whose assignee is still to be told on <paramref name="today" /> that they are due or late, those whose Due date is paused among them.</summary>
+    public static Expression<Func<TaskItem, bool>> DueNewsOn(DateOnly today) => DUE_NEWS.With(today);
+
+    /// <summary>The kind of the notice that tells the assignee on <paramref name="today" /> that the task is due or late, noted as told; null when they need not be told.</summary>
+    public NoticeKind? TakeDueNews(DateOnly today)
+    {
+        if (!HAS_DUE_NEWS(this, today))
+            return null;
+
+        bool isDue = DueDate == today;
+        (DueToldFor, DueToldToId) = isDue ? (DueDate, AssigneeId) : (null, null);
+        return isDue ? NoticeKind.TaskDue : NoticeKind.TaskLate;
+    }
 
     /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
     public override void Restore()

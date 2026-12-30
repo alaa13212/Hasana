@@ -15,15 +15,21 @@ public enum NoticeWeight
     /// <summary>Something they wait on moved.</summary>
     Awaited,
 
+    /// <summary>The Due date of a task they wait on changed.</summary>
+    AwaitedDate,
+
     /// <summary>They are mentioned.</summary>
     Mention,
 
     /// <summary>A team they lead or dispatch is mentioned.</summary>
     TeamMention,
 
-    /// <summary>The task's Due date changed.</summary>
+    /// <summary>Anything that is none of the others.</summary>
+    Other,
+
+    /// <summary>The Due date of a task they do not wait on changed.</summary>
     DateChange,
 
-    /// <summary>Anything else.</summary>
-    Other,
+    /// <summary>A task they have to do with was commented on.</summary>
+    Comment,
 }

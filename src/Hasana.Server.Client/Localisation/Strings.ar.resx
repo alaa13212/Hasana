@@ -10923,6 +10923,9 @@
   <data name="NoticeTopicMentions" xml:space="preserve">
     <value>ذكرك، أو ذكر فريق تقوده أو توزّع طلباته</value>
   </data>
+  <data name="NoticeTopicComments" xml:space="preserve">
+    <value>التعليقات على المهام المسندة إليك أو التي طلبتها أو تتابعها</value>
+  </data>
   <data name="NoticeTopicRestOfActivity" xml:space="preserve">
     <value>بقية النشاط</value>
   </data>

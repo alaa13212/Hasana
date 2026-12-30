@@ -9,6 +9,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -169,7 +170,7 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
         Assert.Equal("Mona Al-Saud changed the Due date on 2 tasks", Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "title")));
     }
 
-    /// <summary>Has Huda ask Art for <paramref name="count" /> tasks by a day after every other in these tests, which its lead assigns to Mona.</summary>
+    /// <summary>Has Huda ask Art for <paramref name="count" /> tasks by a day after every other in these tests, which its lead assigns to Mona, and archive what she is told of that.</summary>
     private async Task<List<long>> RequestAsync(int count)
     {
         TestWorkspace.Member lead = await Workspace.AddPersonToAsync("Lina Farouk", (ArtId, TeamRole.Lead));
@@ -181,6 +182,9 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
             await Huda.AssignTeamAsync(tasks[^1], ArtId);
             await lead.AssignAsync(tasks[^1], Mona.Id);
         }
+
+        foreach (InboxItemView told in await HudaInbox.GetItemsAsync(InboxQueue.WaitingOnOthers, Ct))
+            await HudaInbox.ArchiveAsync(told.Id);
 
         return tasks;
     }

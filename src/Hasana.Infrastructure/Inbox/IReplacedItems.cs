@@ -1,8 +1,9 @@
 using Hasana.Application.Inbox;
+using Hasana.Domain.Inbox;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>Puts a notice that Hasana repeats in the place of the earlier Inbox items about the same thing.</summary>
+/// <summary>Puts a notice in the place of the earlier Inbox items it succeeds, as <see cref="NoticeSuccession" /> says.</summary>
 internal interface IReplacedItems
 {
     /// <summary>The ids of the items outside the Archive that <paramref name="told" /> may take the place of, to be held before <see cref="PlaceAsync" />.</summary>

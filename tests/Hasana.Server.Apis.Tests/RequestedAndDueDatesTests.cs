@@ -78,7 +78,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
-    public async Task Accepting_defaults_due_date_to_requested_date_and_tells_requester_only_when_they_differ()
+    public async Task Accepting_defaults_due_date_to_requested_date_and_tells_requester_which_date_it_got_with_the_assignment()
     {
         long matching = await _mona.QuickAddAsync(_project, "Matching date");
         await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = matching, Date = REQUESTED }, Ct);
@@ -89,7 +89,7 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal(REQUESTED, matchingDetail.DueDate);
         Assert.Equal(REQUESTED, matchingDetail.OriginalDueDate);
         Assert.Equal(0, matchingDetail.PushCount);
-        Assert.DoesNotContain(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.DueDateChanged);
+        Assert.Equal([(NoticeKind.RequestAssigned, REQUESTED)], await ToldMonaAsync(matching));
 
         long differing = await _mona.QuickAddAsync(_project, "Differing date");
         await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = differing, Date = REQUESTED }, Ct);
@@ -100,8 +100,10 @@ public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsy
         Assert.Equal(LATER, differingDetail.DueDate);
         Assert.Equal(LATER, differingDetail.OriginalDueDate);
         Assert.Equal(0, differingDetail.PushCount);
-        Assert.Contains(await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct),
-            item => item.Kind == NoticeKind.DueDateChanged && item.TaskId == differing);
+        Assert.Equal([(NoticeKind.RequestAssigned, LATER)], await ToldMonaAsync(differing));
+
+        async Task<IEnumerable<(NoticeKind, DateOnly?)>> ToldMonaAsync(long taskId) =>
+            (await Inbox(_mona).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct)).Where(item => item.TaskId == taskId).Select(item => (item.Kind, item.Standing.DueDate));
     }
 
     [Fact]

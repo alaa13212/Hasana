@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -66,6 +67,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await dependencies.HoldAgainAsync(task, record, cancellationToken);
             await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
         }
+
+        if (!transition.PreviousStatus.IsReached() && task.Status.IsReached() && !task.IsMilestone && record is not { IsNoticeHeld: true })
+            await notices.ProduceToRequesterAsync(task, NoticeKind.TaskCompleted, cancellationToken);
 
         if (transition.PreviousStatus.IsClosed() || !task.IsClosed)
             return null;

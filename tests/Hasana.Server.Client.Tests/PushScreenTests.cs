@@ -355,7 +355,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
         Assert.Contains(heading, page.Find("#notice-choices").TextContent, StringComparison.Ordinal);
         Assert.Equal((first, last), (page.Find("label[for=push-choice-AssignedToMe]").TextContent.Trim(), page.Find("label[for=push-choice-RestOfActivity]").TextContent.Trim()));
-        Assert.Equal([true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#push-choice-{topic}").HasAttribute("checked")));
+        Assert.Equal([true, true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#push-choice-{topic}").HasAttribute("checked")));
         AssertFitsAPhone(page);
         Server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([new NoticeChoice { PersonId = 1, Topic = NoticeTopic.Mentions, IsOn = false }], hasSlack: false));
 

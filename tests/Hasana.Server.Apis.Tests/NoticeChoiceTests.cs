@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -6,6 +7,7 @@ using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Settings;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
@@ -29,6 +31,7 @@ public sealed class NoticeChoiceTests(PostgresContainer postgres) : PushTestsBas
                 new NoticeChoiceView(NoticeTopic.ReviewsForMe, true, null),
                 new NoticeChoiceView(NoticeTopic.WaitingOnOthers, true, null),
                 new NoticeChoiceView(NoticeTopic.Mentions, true, null),
+                new NoticeChoiceView(NoticeTopic.Comments, true, null),
                 new NoticeChoiceView(NoticeTopic.RestOfActivity, false, null),
             ],
             await HudaChoices.GetAsync(Ct));
@@ -151,6 +154,10 @@ public sealed class NoticeChoiceTests(PostgresContainer postgres) : PushTestsBas
                 break;
             case NoticeTopic.Mentions:
                 await MentionHudaAsync("see", task);
+                break;
+            case NoticeTopic.Comments:
+                await Workspace.Server.Api<IFollowerService>(Huda.Browser).FollowTaskAsync(task, Ct);
+                await MonaComments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "Darker" }, Ct);
                 break;
             default:
                 long project = await Mona.CreateProjectAsync($"Project {task}", ArtId);

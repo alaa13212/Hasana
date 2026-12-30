@@ -320,4 +320,22 @@ public enum NoticeKind
 
     /// <summary>A person was deactivated without whose Approve or decision a request cannot go on that the recipient made, or that is about their task while its Author is deactivated too.</summary>
     AskedPersonDeactivated,
+
+    /// <summary>Someone other than a Rule commented on a task the recipient is assigned, asked for or follows, without mentioning them.</summary>
+    TaskCommented,
+
+    /// <summary>The task the recipient asked for, no Milestone, was completed, by hand or by its review.</summary>
+    TaskCompleted,
+
+    /// <summary>The recipient's task was given to another person or sent to a team.</summary>
+    TaskGivenAway,
+
+    /// <summary>The task the recipient asked for left an Intake for the first time, given to a person.</summary>
+    RequestAssigned,
+
+    /// <summary>The Due date of a task assigned to the recipient is today.</summary>
+    TaskDue,
+
+    /// <summary>The Due date of a task assigned to the recipient, whom <see cref="TaskDue" /> told of it, has passed.</summary>
+    TaskLate,
 }

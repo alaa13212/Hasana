@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>Which earlier Inbox items a notice that Hasana repeats takes the place of: those that told the same person of the same thing.</summary>
+/// <summary>Which earlier Inbox items a notice takes the place of: those in which Hasana reminded the same person of the same thing, or that told them of an earlier comment on the same task.</summary>
 public static class NoticeSuccession
 {
     private static readonly NoticeKind[] STATUS_UPDATE = [NoticeKind.StatusUpdateDue, NoticeKind.StatusLate, NoticeKind.OwedStatusLate];
@@ -10,6 +10,7 @@ public static class NoticeSuccession
     private static readonly NoticeKind[] TEAM_REVIEW = [NoticeKind.TeamReviewDueSoon, NoticeKind.TeamReviewLate];
     private static readonly NoticeKind[] DECISION = [NoticeKind.DecisionDueSoon, NoticeKind.DecisionLate];
     private static readonly NoticeKind[] TEAM_DECISION = [NoticeKind.TeamDecisionDueSoon, NoticeKind.TeamDecisionLate];
+    private static readonly NoticeKind[] DUE_DATE = [NoticeKind.TaskDue, NoticeKind.TaskLate];
 
     private static readonly FrozenDictionary<NoticeKind, NoticeKind[]> REPLACED = new Dictionary<NoticeKind, NoticeKind[]>
     {
@@ -28,6 +29,9 @@ public static class NoticeSuccession
         { NoticeKind.DecisionLateForAuthor, [NoticeKind.DecisionLateForAuthor] },
         { NoticeKind.MilestoneLate, [NoticeKind.MilestoneLate] },
         { NoticeKind.PastTargetFinish, [NoticeKind.PastTargetFinish] },
+        { NoticeKind.TaskDue, DUE_DATE },
+        { NoticeKind.TaskLate, DUE_DATE },
+        { NoticeKind.TaskCommented, [NoticeKind.TaskCommented] },
         { NoticeKind.GoalStatusUpdateDue, [NoticeKind.GoalStatusUpdateDue] },
         { NoticeKind.GoalPeriodEnding, [NoticeKind.GoalPeriodEnding] },
         { NoticeKind.GoalPeriodEndingWithUpdateDue, [NoticeKind.GoalStatusUpdateDue, NoticeKind.GoalPeriodEnding, NoticeKind.GoalPeriodEndingWithUpdateDue] },
