@@ -1,4 +1,4 @@
-<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending" aria-busy="@(IsSending ? "true" : null)">@Text</button>
+<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@(IsSending || IsDisabled)" aria-busy="@(IsSending ? "true" : null)">@Text</button>
 
 @code {
     /// <summary>The button's element id; null for none.</summary>
@@ -20,4 +20,8 @@
     /// <summary>Whether the form is being sent, when the button is off.</summary>
     [Parameter]
     public bool IsSending { get; set; }
+
+    /// <summary>Whether the form cannot be sent now.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
 }

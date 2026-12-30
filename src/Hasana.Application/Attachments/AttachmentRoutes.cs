@@ -41,6 +41,8 @@ public static class AttachmentRoutes
 
     public const string COMMENT_PARAMETER = "isForComment";
 
+    public const string REVIEW_REQUEST_PARAMETER = "isForReviewRequest";
+
     public const string DELIVERABLE_PARAMETER = "deliverableId";
 
     public const string DECISION_PARAMETER = "decisionRequestId";
@@ -92,6 +94,9 @@ public static class AttachmentRoutes
 
         if (place.IsForComment)
             parameters.Add($"{COMMENT_PARAMETER}=true");
+
+        if (place.IsForReviewRequest)
+            parameters.Add($"{REVIEW_REQUEST_PARAMETER}=true");
 
         if (place.DeliverableId is { } deliverableId)
             parameters.Add($"{DELIVERABLE_PARAMETER}={deliverableId.ToInvariantString()}");

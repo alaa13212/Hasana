@@ -6,6 +6,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
@@ -16,6 +17,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
@@ -63,6 +65,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 added.Add(deliverable, start);
                 created.Add(deliverable);
             }
+
+            await AttachAsync(task, created.Zip(form.Deliverables).ToList(), cancellationToken);
 
             ReviewTransition transition = new ReviewedTask(task, asking.Reviews).RequestWork(added, now);
             await followUp.ApplyAsync(task, transition, cancellationToken);
@@ -124,6 +128,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     review.Add(additions[deliverableForm], linking[deliverableForm]);
                 }
             }, now);
+            await AttachAsync(task, additions.Select(addition => (addition.Value, addition.Key)).ToList(), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
@@ -409,8 +414,17 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             }
         }
 
+        await AttachAsync(task, [(deliverable, asked)], cancellationToken);
         await followUp.ApplyAsync(task, transition, cancellationToken);
         await TellAskedAsync(task, [deliverable], cancellationToken);
+    }
+
+    /// <summary>Puts the files the caller uploaded for each of the <paramref name="asked" /> deliverables of <paramref name="task" /> on its current round.</summary>
+    private async Task AttachAsync(TaskItem task, IReadOnlyList<(Deliverable Deliverable, DeliverableForm Form)> asked, CancellationToken cancellationToken)
+    {
+        List<Attachment> uploads = await db.TakeUnsentAsync(new UnsentFileHolder(task.Id, session.RequirePersonId()), asked.SelectMany(pair => pair.Form.Files).Select(file => file.AttachmentId), cancellationToken);
+        foreach ((Deliverable deliverable, DeliverableForm form) in asked)
+            deliverable.CurrentRound.Attachments.AddRange(uploads.Where(upload => form.Files.Any(file => file.AttachmentId == upload.Id)));
     }
 
     /// <summary>Refuses an optional deliverable asked with a type where it would leave the review with less to hold it up than a change may.</summary>

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -15,6 +16,10 @@ public sealed record WorkReviewView(
 {
     /// <summary>A review before anything is asked.</summary>
     public static WorkReviewView Empty { get; } = new(ReviewOutcome.Pending, IsWithdrawn: false, []);
+
+    /// <summary>The ids of the Review types whose deliverables wait.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<long> WaitingTypeIds => Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.TypeId).OfType<long>().ToList();
 
     /// <summary>The view of <paramref name="review" /> with what <paramref name="readout" /> read beside it.</summary>
     public static WorkReviewView From(WorkReview review, WorkReviewReadout readout) =>

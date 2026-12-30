@@ -3,6 +3,7 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -18,7 +19,7 @@
     @if (!IsButtonElsewhere)
     {
         <div class="request-approval">
-            <ActionButton Id="@OpenId" Class="btn-ghost btn-sm" LeadingIcon="IconName.Checks" Text="@Localizer["RequestApproval"]" OnClick="OpenAsync"/>
+            <ActionButton Id="@OpenId" Class="btn-ghost btn-sm" LeadingIcon="IconName.Checks" Text="@Localizer[NameKeyOf(Detail)]" OnClick="OpenAsync"/>
             @foreach (Choice choice in Choices.Where(choice => choice.TypeId is not null))
             {
                 <ActionButton @key="choice" Id="@($"ask-type-{choice.TypeId}")" Class="btn-ghost btn-sm" Text="@TextOf(choice)" OnClick="() => OpenAsync(choice)">
@@ -27,25 +28,33 @@
             }
         </div>
     }
-    <InlineForm TModel="object" @ref="_form" Id="@ID" Section="@Section" Class="request-form" IsOpenedElsewhere="true" Title="@Localizer["RequestApproval"]" SubmitText="@Localizer["SendRequest"]"
-                FocusId="@FocusId" Model="Model" Send="SendAsync" OnOpening="ReadOnOpeningAsync" OnAccepted="AcceptedAsync" OnClosed="Forget" IsUnsaved="IsUnsaved">
+    <InlineForm TModel="object" @ref="_form" Id="@ID" Section="@Section" Class="request-form" IsOpenedElsewhere="true" Title="@Localizer[NameKeyOf(Detail)]" SubmitText="@Localizer["SendRequest"]"
+                FocusId="@FocusId" Model="Model" CanSend="!IsTaken(Picked)" Send="SendAsync" OnOpening="ReadOnOpeningAsync" OnAccepted="AcceptedAsync" OnClosed="StartOver" IsUnsaved="IsUnsaved">
         <Header>
-            @if (Choices.Count > 1)
+            @if (Offered.Count > 1)
             {
-                <ChoiceChips TValue="Choice" Id="review-kind" Class="is-segmented" Label="@Localizer["ReviewKindLabel"]" Items="Choices" ItemText="TextOf" ItemKey="KeyOf"
+                <ChoiceChips TValue="Choice" Id="review-kind" Class="is-segmented" Label="@Localizer["ReviewKindLabel"]" Items="Offered" ItemText="TextOf" ItemKey="KeyOf"
                              IsPicked="choice => choice == Picked" ValueChanged="Pick"/>
+            }
+            @if (Picked is { Kind: ReviewKind.DecisionRequest, TypeId: not null })
+            {
+                <h3 id="request-type-name" class="mb-2 font-semibold"><UserText Text="@TextOf(Picked)"/></h3>
+            }
+            @if (IsTaken(Picked))
+            {
+                <p id="request-taken" class="text-warning mb-2 text-sm" role="status">@Localizer["ReviewRequestedMeanwhile"]</p>
             }
         </Header>
         <ChildContent>
             @if (Model is DecisionRequestForm decision)
             {
                 <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
-                                Prefill="write => GuardOf(decision).Prefill(() => Print(decision), write)"/>
+                                Prefill="write => Prefill(decision, write)"/>
             }
             else
             {
-                <ReviewRequestFields @key="Model" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null"/>
-                <TextField @key="@((Model, true))" Id="review-note" Label="@Localizer["NoteToReviewers"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="((RequestApprovalForm)Model).Note"/>
+                <ReviewRequestFields @key="Model" TaskId="Detail.Id" Prefill="write => Prefill(Model, write)" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null" OnUploaded="StateHasChanged"/>
+                <TextField @key="@((Model, true))" Id="@NOTE_ID" Label="@Localizer["NoteToReviewers"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="((RequestApprovalForm)Model).Note"/>
             }
         </ChildContent>
     </InlineForm>
@@ -55,17 +64,26 @@
     /// <summary>The element id of the form.</summary>
     public const string ID = "request-approval";
 
+    private const string ASK_KEY = "RequestApproval";
+    private const string DECIDE_KEY = "AskForDecision";
+    private const string NOTE_ID = "review-note";
+
     private InlineForm<object> _form = null!;
-    private RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
-    private DecisionRequestForm _decision = new();
+    private RequestApprovalForm _review = null!;
+    private DecisionRequestForm _decision = null!;
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
+
+    /// <summary>What the open form asks, which stays until the person picks another; null while it is closed.</summary>
     private Choice? _choice;
+
+    /// <summary>What the request sent last asks; null before one is sent.</summary>
+    private Choice? _sent;
 
     /// <summary>Whether the form was opened, until when a form whose button is in a menu reads nothing.</summary>
     private bool _didOpen;
 
     private readonly Dictionary<Choice, object> _typed = [];
-    private readonly Dictionary<DecisionRequestForm, LiveGuard<string>> _guards = [];
+    private readonly Dictionary<object, LiveGuard<string>> _guards = [];
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -93,30 +111,39 @@
     private PersonSummary Asker => PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty);
 
     /// <summary>The kinds left to ask, then the Review types the task offers that do not already wait.</summary>
-    private IReadOnlyList<Choice> Choices =>
-    [
-        .. Enum.GetValues<ReviewKind>().Where(kind => kind != ReviewKind.WorkReview || Detail.Review is null).Select(kind => new Choice(kind)),
-        .. _options.Types.Where(type => !type.IsPending).Select(type => new Choice(type.Kind, type.Id)),
-    ];
+    private IReadOnlyList<Choice> Choices => Everything.Where(choice => !IsTaken(choice)).ToList();
 
-    private Choice Picked => _choice is { } choice && Choices.Contains(choice) ? choice : Choices[0];
+    /// <summary>The kinds, then the Review types the task offers, those already asked among them.</summary>
+    private IEnumerable<Choice> Everything =>
+        [.. Enum.GetValues<ReviewKind>().Select(kind => new Choice(kind)), .. _options.Types.Select(type => new Choice(type.Kind, type.Id))];
 
-    private object Model => _typed.TryGetValue(Picked, out object? typed) ? typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
+    private Choice Picked => _choice ?? Choices[0];
 
-    /// <summary>What is left to answer first; null when the request can be sent as it is, or while what it offers is not read.</summary>
+    /// <summary>The choices the form shows: those left, the one it asks and those that hold answers of the person.</summary>
+    private IReadOnlyList<Choice> Offered => Everything.Union(_typed.Keys).Where(choice => choice == Picked || HoldsAnswers(choice) || Choices.Contains(choice)).ToList();
+
+    private object Model => ModelOf(Picked);
+
+    /// <summary>What is left to answer first, or the note of a review that can no longer be asked; null when the request can be sent as it is, or while what it offers is not read.</summary>
     private string? FocusId => Model switch
     {
         DecisionRequestForm => "decision-question",
+        _ when IsTaken(Picked) => NOTE_ID,
         RequestApprovalForm { Deliverables: [{ ReviewerIds.Count: 0, TeamId: null }] } when _didOpen && !ReferenceEquals(_options, ReviewRequestOptions.None) && _options is { SuggestedId: null, Required.Count: 0 } =>
             ReviewRequestFields.FIRST_REVIEWER_ID,
         _ => null,
     };
 
-    /// <summary>Whether the person may ask for an approval on <paramref name="task" />.</summary>
-    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed();
+    /// <summary>Whether the person may ask for a review on <paramref name="task" />; false while its review is known but not read.</summary>
+    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed() && !task.IsReviewUnread;
+
+    /// <summary>The key of the words that open the form for <paramref name="task" />, and head it: for a decision when only that is left to ask for.</summary>
+    public static string NameKeyOf(TaskDetail task) => task.IsOnlyDecisionLeft ? DECIDE_KEY : ASK_KEY;
 
     /// <summary>Opens the form, or moves focus to it when it is open.</summary>
     public Task OpenAsync() => _form.OpenAsync();
+
+    protected override void OnInitialized() => StartOver();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -126,9 +153,18 @@
         _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
     }
 
+    /// <summary>Whether a review was requested that leaves no room for <paramref name="choice" />.</summary>
+    private bool IsTaken(Choice choice) => choice.TypeId is { } typeId ? _options.Types.Any(type => type.Id == typeId && type.IsPending) : choice.Kind == ReviewKind.WorkReview && Detail.Review is not null;
+
+    private object ModelOf(Choice choice) => _typed.TryGetValue(choice, out object? typed) ? typed : choice.Kind == ReviewKind.DecisionRequest ? _decision : _review;
+
+    /// <summary>Whether the person changed the answers of <paramref name="choice" />.</summary>
+    private bool HoldsAnswers(Choice choice) => (choice.TypeId is null || _typed.ContainsKey(choice)) && IsChanged(ModelOf(choice));
+
     private Task ReadOnOpeningAsync()
     {
         _didOpen = true;
+        _choice ??= Picked;
         return OnParametersSetAsync();
     }
 
@@ -142,14 +178,13 @@
     {
         _choice = choice;
         OfferedReviewType? type = _options.Types.FirstOrDefault(offered => offered.Id == choice.TypeId);
-        if (type is not null)
-            _typed.TryAdd(choice, type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type));
+        if (type is not null && !_typed.ContainsKey(choice))
+            _typed[choice] = Guarded<object>(type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type));
     }
 
     private static DecisionRequestForm DecisionOf(OfferedReviewType type) => new()
     {
         TypeId = type.Id,
-        Question = type.Name,
         DeciderId = type.ReviewerId,
         TeamId = type.TeamId,
         AnswerBy = type.DueDate,
@@ -194,33 +229,58 @@
 
     private static string KeyOf(Choice choice) => choice.TypeId is { } typeId ? $"type-{typeId}" : choice.Kind.ToString();
 
-    private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
+    private static string Print(object form) => JsonSerializer.Serialize(form, form.GetType());
 
-    /// <summary>Whether the person changed the answers of a Decision request.</summary>
-    private bool IsUnsaved() => _typed.Values.Append(_decision).OfType<DecisionRequestForm>().Any(form => GuardOf(form).IsChanged(Print(form)));
+    /// <summary>Whether the person changed the answers of a request.</summary>
+    private bool IsUnsaved() => _guards.Keys.Any(IsChanged);
 
-    /// <summary>What compares <paramref name="form" /> with the answers it started with.</summary>
-    private LiveGuard<string> GuardOf(DecisionRequestForm form)
+    private bool IsChanged(object form) => _guards[form].IsChanged(Print(form));
+
+    /// <summary>Runs a write the screen itself makes in <paramref name="form" />.</summary>
+    private void Prefill(object form, Action write) => _guards[form].Prefill(() => Print(form), write);
+
+    /// <summary>Notes the answers <paramref name="form" /> starts with.</summary>
+    private T Guarded<T>(T form) where T : class
     {
-        if (_guards.TryGetValue(form, out LiveGuard<string>? known))
-            return known;
-
         LiveGuard<string> guard = _guards[form] = new LiveGuard<string>();
         guard.Filled(Print(form));
-        return guard;
+        return form;
     }
 
-    /// <summary>Starts every request over but the plain Work review.</summary>
-    private void Forget()
+    /// <summary>Starts every request over.</summary>
+    private void StartOver()
     {
         _choice = null;
         _typed.Clear();
         _guards.Clear();
-        _decision = new DecisionRequestForm();
+        _decision = NewDecision();
+        _review = NewReview();
+    }
+
+    private DecisionRequestForm NewDecision() => Guarded(new DecisionRequestForm());
+
+    private RequestApprovalForm NewReview() => Guarded(new RequestApprovalForm { Deliverables = [new DeliverableForm()] });
+
+    /// <summary>Starts over the request for <paramref name="sent" />, leaving the others.</summary>
+    private void StartOver(Choice sent)
+    {
+        _guards.Remove(ModelOf(sent));
+        if (_typed.Remove(sent))
+            return;
+
+        if (sent.Kind == ReviewKind.DecisionRequest)
+            _decision = NewDecision();
+        else
+            _review = NewReview();
     }
 
     private Task SendAsync(object request)
     {
+        if (IsTaken(Picked))
+            throw new RefusedException(Application.Refusals.Refusal.ReviewAlreadyRequested);
+
+        _sent = Picked;
+
         if (request is DecisionRequestForm decision)
         {
             decision.TaskId = Detail.Id;
@@ -244,11 +304,21 @@
     /// <summary>The deliverable at <paramref name="place" /> of a request that <paramref name="form" /> asks, as it shows until the server answers.</summary>
     private DeliverableView ViewOf(DeliverableForm form, int place) => DeliverableView.Asked(form, _options.Naming(form, new DeliverableAsking(-1 - place, Asker, Clock.GetUtcNow())));
 
-    private Task AcceptedAsync()
+    /// <summary>Starts over what was sent, and opens the form again on another request that holds answers of the person.</summary>
+    private async Task AcceptedAsync()
     {
-        Forget();
-        _review = new RequestApprovalForm { Deliverables = [new DeliverableForm()] };
-        return OnChanged.InvokeAsync();
+        if (_sent is { } sent)
+            StartOver(sent);
+
+        if (Offered.FirstOrDefault(HoldsAnswers) is { } left)
+        {
+            _choice = left;
+            await _form.OpenAsync();
+        }
+        else
+            StartOver();
+
+        await OnChanged.InvokeAsync();
     }
 
     /// <summary>One thing the form asks: a kind of review, or a Review type of that kind.</summary>

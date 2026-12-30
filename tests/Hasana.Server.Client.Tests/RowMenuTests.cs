@@ -197,6 +197,7 @@ public sealed class RowMenuTests : ShortcutContextBase
 
         page.WaitForAssertion(() => Assert.Contains("act-ShortcutCommentOnTask", KeysOf(page)));
         Assert.DoesNotContain("act-MarkComplete", KeysOf(page));
+        Assert.Equal(!isReviewed, KeysOf(page).Contains("act-RequestApproval"));
     }
 
     [Fact]

@@ -243,17 +243,15 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#request-approval-open").Click();
 
-        Assert.Equal(first, pane.Find(".asked-part > .asked-part-band > h4").TextContent);
-        Assert.All(pane.FindAll("#review-optional-0, #remove-deliverable-0"), control => Assert.True(control.HasAttribute("disabled")));
-        IReadOnlyList<string> alone = FieldsOfTheFirst(pane);
+        Assert.Empty(pane.FindAll(".asked-part, #review-name-0, #review-optional-0, #remove-deliverable-0, #deliverables-hint"));
         Assert.Equal(required, pane.Find("#review-reviewers-0-asked .is-locked .text-muted").TextContent);
         Assert.Empty(pane.FindAll($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
         Assert.Empty(pane.FindAll("#request-approval details"));
         Assert.Equal(add, pane.Find("#add-deliverable").TextContent.Trim());
         pane.Find("#add-deliverable").Click();
 
-        Assert.Equal(alone, FieldsOfTheFirst(pane));
-        Assert.Empty(pane.FindAll("#review-optional-0[disabled], #remove-deliverable-0[disabled]"));
+        Assert.NotEmpty(pane.FindAll("#deliverables-hint"));
+        Assert.NotEmpty(pane.FindAll("#review-name-0"));
         Assert.Equal([first, second], pane.FindAll(".asked-part > .asked-part-band > h4").Select(title => title.TextContent));
         Assert.Equal("deliverable-fields-1-title", pane.Find("#deliverable-fields-1").GetAttribute("aria-labelledby"));
         Assert.Equal(name, pane.Find("label[for=review-name-1]").TextContent);
@@ -647,9 +645,6 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         pane.Pick("review-reviewers-0", 1);
         pane.Pick("review-reviewers-0-add", 0);
     }
-
-    private static IReadOnlyList<string> FieldsOfTheFirst(IRenderedComponent<TaskPane> pane) =>
-        pane.FindAll("#deliverable-fields-0 [id]").Select(element => element.Id!).ToList();
 
     private static string HeaderOf(IRenderedComponent<TaskPane> pane) => WhiteSpace().Replace(pane.Find("#task-review-status").TextContent, " ").Trim();
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.GitHub;
@@ -26,6 +27,18 @@ public sealed class DeliverableForm
     /// <summary>The link a deliverable of a kind that carries one has.</summary>
     [MaxTextLength(Refusal.InvalidDeliverableLink, DeliverableLink.MAX_LENGTH)]
     public string Link { get; set; } = string.Empty;
+
+    /// <summary>The files the caller uploaded for the round this asks for; not read for a deliverable that is changed.</summary>
+    [LeftOut(Refusal.FilesStillUploading, When = nameof(IsUploading))]
+    public IReadOnlyList<DeliverableFile> Files { get; set; } = [];
+
+    /// <summary>Whether files for the deliverable are on their way.</summary>
+    [JsonIgnore]
+    public bool IsUploading => Uploads.IsAny;
+
+    /// <summary>The uploads for the kind the deliverable has now.</summary>
+    [JsonIgnore]
+    public DeliverableUploads Uploads { get; set; } = new();
 
     /// <summary>
     ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.

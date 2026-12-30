@@ -182,7 +182,7 @@
                 {
                     <InlineForm Id="change-review" Class="request-form" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request" Send="ChangeAsync"
                                 OnAccepted="ChangedAsync" OnClosed="() => Abandon(standing)" IsUnsaved="() => _guard.IsChanged(Print(_request.Deliverables))">
-                        <ReviewRequestFields Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
+                        <ReviewRequestFields TaskId="Detail.Id" Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
                     </InlineForm>
                 }
                 @if (LastRead.Review is { CanCancel: true })

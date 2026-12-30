@@ -98,9 +98,10 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         await RefusedAsync(Refusal.QuestionTooLong, form => form.Question = new string('q', 501));
         await RefusedAsync(Refusal.DecisionContextTooLong, form => form.Context = new string('c', 5001));
         await RefusedAsync(Refusal.MissingDecider, form => form.DeciderId = null);
-        await RefusedAsync(Refusal.MissingOptionName, form => form.Options = [new DecisionOptionForm()]);
-        await RefusedAsync(Refusal.OptionNameTooLong, form => form.Options = [new DecisionOptionForm { Name = new string('o', 201) }]);
-        await RefusedAsync(Refusal.TradeOffTooLong, form => form.Options = [new DecisionOptionForm { Name = "A", TradeOff = new string('t', 1001) }]);
+        await RefusedAsync(Refusal.MissingOptionName, form => form.Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm()]);
+        await RefusedAsync(Refusal.SingleOption, form => form.Options = [new DecisionOptionForm { Name = "Flat" }]);
+        await RefusedAsync(Refusal.OptionNameTooLong, form => form.Options = [new DecisionOptionForm { Name = new string('o', 201) }, new DecisionOptionForm { Name = "B" }]);
+        await RefusedAsync(Refusal.TradeOffTooLong, form => form.Options = [new DecisionOptionForm { Name = "A", TradeOff = new string('t', 1001) }, new DecisionOptionForm { Name = "B" }]);
         await RefusedAsync(Refusal.DuplicateOption, form => form.Options = [new DecisionOptionForm { Name = "Flat" }, new DecisionOptionForm { Name = "flat " }]);
 
         Assert.Empty((await DetailAsync()).DecisionRequests!);
