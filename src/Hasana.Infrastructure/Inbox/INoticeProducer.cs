@@ -78,6 +78,12 @@ internal interface INoticeProducer
     /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
+    /// <summary>Tells the reviewers of <paramref name="ask" />, apart from the caller, that the files of its round of <paramref name="task" /> changed and it waits for them anew.</summary>
+    Task ProduceReviewFilesChangedAsync(TaskItem task, ReviewAsk ask, CancellationToken cancellationToken);
+
+    /// <summary>Tells those <see cref="ProduceLandedAsync" /> tells, that the caller returned <paramref name="task" /> to the Intake of the team with <paramref name="teamId" />.</summary>
+    Task ProduceReturnedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
     /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, with those told of the ones it takes the place of, those its words mention, who are told only of the mention, and the Requester of work it rejected; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken);
 
@@ -203,10 +209,10 @@ internal interface INoticeProducer
     Task ProduceDueDateChangeUndoneAsync(TaskItem task, DueDateNotice change, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date past the
-    ///     Requested date.
+    ///     Tells the Requester of <paramref name="task" /> and the assignee team's leads, the caller too, that waiting moved its Due date by
+    ///     <paramref name="due" />, past the Requested date.
     /// </summary>
-    Task ProduceDueDateExtendedAsync(TaskItem task, CancellationToken cancellationToken);
+    Task ProduceDueDateExtendedAsync(TaskItem task, DateMove due, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of <paramref name="teamId" />, or the nearest ancestor leads if it has none, that <paramref name="task" /> passed the triage target.</summary>
     Task ProduceTriageTargetPassedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);

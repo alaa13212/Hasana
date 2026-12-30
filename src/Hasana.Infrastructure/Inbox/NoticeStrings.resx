@@ -1026,4 +1026,16 @@
   <data name="TaskLateHidden" xml:space="preserve">
     <value>A private task is late</value>
   </data>
+  <data name="ReviewFilesChanged" xml:space="preserve">
+    <value>{0} changed the files you are asked to review on {1}</value>
+  </data>
+  <data name="ReviewFilesChangedHidden" xml:space="preserve">
+    <value>{0} changed the files you are asked to review on a private task</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>{0} returned {1} to {2}'s Intake</value>
+  </data>
+  <data name="ReturnedToIntakeHidden" xml:space="preserve">
+    <value>{0} returned a private task to {1}'s Intake</value>
+  </data>
 </root>

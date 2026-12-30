@@ -1,5 +1,6 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
@@ -13,6 +14,7 @@ using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -175,6 +177,7 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
 
         Assert.Equal(("Which font?", SETTLED), await StandingAsync(_sara, NoticeKind.DecisionRequested));
         Assert.Equal(("Flat or painted?", SETTLED), await StandingAsync(lina, NoticeKind.TeamDecisionRequested));
+        Assert.Equal((false, false), (await IsNewAsync(_sara, NoticeKind.DecisionRequested), await IsNewAsync(lina, NoticeKind.TeamDecisionRequested)));
     }
 
     [Fact]
@@ -293,6 +296,153 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         await AssertHeardAsync(signal, () => ApproveAsync(_sara, "Layout"));
     }
 
+    [Fact]
+    public async Task Requests_stop_being_new_for_everyone_told_once_routed_answered_cancelled_or_withdrawn()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member rami = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        await AskTeamAsync(_mona);
+        Assert.Equal((true, true), (await IsNewAsync(rami, NoticeKind.TeamDecisionRequested), await IsNewAsync(rami, NoticeKind.TeamReviewRequested)));
+
+        await RouteAsync(lina, _sara);
+        Assert.Equal((false, false), (await IsNewAsync(rami, NoticeKind.TeamDecisionRequested), await IsNewAsync(rami, NoticeKind.TeamReviewRequested)));
+        Assert.Equal((true, true), (await IsNewAsync(_sara, NoticeKind.DecisionRequested), await IsNewAsync(_sara, NoticeKind.ReviewRequested)));
+
+        await DecideAsync("Flat or painted?", DecisionOutcome.Answered);
+        Assert.Equal((false, true), (await IsNewAsync(_sara, NoticeKind.DecisionRequested), await IsNewAsync(_sara, NoticeKind.ReviewRequested)));
+
+        await _sara.Reviews.HandAsync(new HandReviewForm { TaskId = _task, DeliverableId = (await DeliverableOfAsync("Layout")).Id, TargetId = _huda.Id }, Ct);
+        Assert.Equal((false, true), (await IsNewAsync(_sara, NoticeKind.ReviewRequested), await IsNewAsync(_huda, NoticeKind.ReviewRequested)));
+
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        Assert.False(await IsNewAsync(_huda, NoticeKind.ReviewRequested));
+    }
+
+    [Fact]
+    public async Task A_withdrawn_decision_stops_being_new()
+    {
+        await AskAsync("Which font?", LATER);
+
+        await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = (await RequestOfAsync("Which font?")).Id }, Ct);
+
+        Assert.False(await IsNewAsync(_sara, NoticeKind.DecisionRequested));
+    }
+
+    [Fact]
+    public async Task An_arrival_triaged_by_another_and_a_task_with_somebody_else_stop_being_new_but_word_of_a_task_taken_away_or_closed_by_another_stays_new()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member rami = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        await _mona.AssignTeamAsync(_task, _art);
+        Assert.True(await IsNewAsync(rami, NoticeKind.LandedInIntake));
+
+        await lina.AcceptAsync(_task, _sara.Id);
+        Assert.Equal((false, true), (await IsNewAsync(rami, NoticeKind.LandedInIntake), await IsNewAsync(_sara, NoticeKind.Assigned)));
+
+        await lina.AssignAsync(_task, _huda.Id);
+        Assert.Equal((false, true, true), (await IsNewAsync(_sara, NoticeKind.Assigned), await IsNewAsync(_sara, NoticeKind.TaskGivenAway), await IsNewAsync(_huda, NoticeKind.Assigned)));
+
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        Assert.True(await IsNewAsync(_huda, NoticeKind.Assigned));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_task_its_assignee_completes_or_passes_on_stops_being_new_for_them(bool isCompleted)
+    {
+        await _mona.AssignAsync(_task, _sara.Id);
+        Assert.True(await IsNewAsync(_sara, NoticeKind.Assigned));
+
+        await (isCompleted ? _sara.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct) : _sara.AssignAsync(_task, _huda.Id));
+
+        Assert.False(await IsNewAsync(_sara, NoticeKind.Assigned));
+    }
+
+    [Fact]
+    public async Task An_arrival_forwarded_to_a_team_below_is_dealt_with_for_every_lead_of_the_first_team_and_waits_for_the_other()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member rami = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        long ink = await _workspace.CreateTeamAsync("Ink", _art);
+        TestWorkspace.Member dana = await _workspace.AddPersonToAsync("Dana Aziz", (ink, TeamRole.Lead));
+        await _mona.AssignTeamAsync(_task, _art);
+
+        await _workspace.Server.Api<IIntakeService>(lina.Browser).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = ink }, Ct);
+
+        Assert.Equal((null, SETTLED), await StandingAsync(rami, NoticeKind.LandedInIntake));
+        Assert.False(await IsNewAsync(rami, NoticeKind.LandedInIntake));
+        Assert.True(await IsNewAsync(dana, NoticeKind.LandedInIntake));
+    }
+
+    [Theory]
+    [InlineData(Meanwhile.Snoozed)]
+    [InlineData(Meanwhile.Archived)]
+    [InlineData(Meanwhile.ToldAnew)]
+    public async Task An_item_put_away_or_told_anew_while_a_change_settles_it_stays_new(Meanwhile meanwhile)
+    {
+        await AskAsync("Which font?", LATER);
+        long request = (await RequestOfAsync("Which font?")).Id;
+        long item = (await ItemsAsync(_sara)).Single(told => told.Kind == NoticeKind.DecisionRequested).Id;
+        DateTimeOffset now = _workspace.Server.Clock.GetUtcNow();
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
+        InboxItem held = await db.InboxItems.SingleAsync(told => told.Id == item, Ct);
+        switch (meanwhile)
+        {
+            case Meanwhile.Snoozed:
+                held.Snooze(now, SnoozePeriod.OneDay);
+                break;
+            case Meanwhile.Archived:
+                held.Archive(now);
+                break;
+            case Meanwhile.ToldAnew:
+                held.Renew(now.AddMinutes(1));
+                break;
+        }
+
+        await db.SaveChangesAsync(Ct);
+
+        Task withdrawal = _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = request }, Ct);
+        await _workspace.Server.WaitForBlockedByAsync(db);
+        await rival.CommitAsync(Ct);
+        await withdrawal;
+
+        Assert.True(await db.InboxItems.AsNoTracking().Where(told => told.Id == item).Select(told => told.SeenAt == null).SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Settling_the_items_of_more_recipients_sends_no_more_queries()
+    {
+        QueryCount queries = new();
+        _workspace.Server.Intercept(queries);
+        await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        await AskTeamAsync(_mona);
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        int ofTwo = await queries.OfAsync(() => WithdrawAsync("Flat or painted?"));
+        TestWorkspace.Member[] others = [await _workspace.AddPersonToAsync("Dana Aziz", (_art, TeamRole.Lead)), await _workspace.AddPersonToAsync("Omar Salem", (_art, TeamRole.Lead)), await _workspace.AddPersonToAsync("Hadi Karam", (_art, TeamRole.Lead))];
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Ink or paint?", TeamId = _art, AnswerBy = LATER }, Ct);
+
+        int ofFive = await queries.OfAsync(() => WithdrawAsync("Ink or paint?"));
+
+        Assert.False(await IsNewAsync(others[^1], NoticeKind.TeamDecisionRequested));
+        Assert.Equal(ofTwo, ofFive);
+
+        async Task WithdrawAsync(string question) =>
+            await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = (await RequestOfAsync(question)).Id }, Ct);
+    }
+
+    [Fact]
+    public async Task An_open_Inbox_hears_live_that_an_item_is_dealt_with()
+    {
+        await RequestAsync(new DeliverableForm { Name = "Layout", ReviewerIds = [_sara.Id], DueDate = LATER });
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _sara.Id), signal.SignalAsync);
+
+        await AssertHeardAsync(signal, () => _mona.Reviews.CancelRequestAsync(_task, Ct));
+    }
+
     private static async Task AssertHeardAsync(ChangeSignal signal, Func<Task> change)
     {
         await signal.DrainAsync();
@@ -354,6 +504,9 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     private async Task<DeliverableView> DeliverableOfAsync(string name) =>
         (await _mona.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables.Single(deliverable => deliverable.Name == name);
 
+    /// <summary>Whether the only listed item of <paramref name="kind" /> is still new for <paramref name="member" />.</summary>
+    private async Task<bool> IsNewAsync(TestWorkspace.Member member, NoticeKind kind) => Assert.Single(await ItemsAsync(member), item => item.Kind == kind).IsNew;
+
     /// <summary>What the only listed item of <paramref name="kind" /> asks of <paramref name="member" /> and where it stands.</summary>
     private async Task<(string? Asked, InboxItemStanding Standing)> StandingAsync(TestWorkspace.Member member, NoticeKind kind) =>
         OnlyOf((await ItemsAsync(member)).Where(item => item.Kind == kind).ToList());
@@ -368,4 +521,12 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     }
 
     private IInboxService InboxOf(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
+
+    /// <summary>What happens to an Inbox item while a change settles it.</summary>
+    public enum Meanwhile
+    {
+        Snoozed,
+        Archived,
+        ToldAnew,
+    }
 }

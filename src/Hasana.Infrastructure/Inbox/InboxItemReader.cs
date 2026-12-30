@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IAppreciationNotices appreciations, ITaskRowFacetReader rowFacets) : IInboxItemReader
+internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IInboxNoteReader notes, IAppreciationNotices appreciations, ITaskRowFacetReader rowFacets) : IInboxItemReader
 {
     public IQueryable<InboxItem> ReadableBy(ReadScope scope) => ReadableWithBehindBy(scope).Where(item => item.InFrontId == null);
 
@@ -40,13 +40,14 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         (ReadScope scope, PrivateNames hidden) = reading;
         List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.GivenTo).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal).Include(item => item.ProjectTemplate).Include(item => item.TaskTemplate)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
-            .Include(item => item.AgentConnection!.AgentClient).Include(item => item.DecisionRounds).Include(item => item.Verdict).AsNoTracking().ToListAsync(cancellationToken);
+            .Include(item => item.AgentConnection!.AgentClient).Include(item => item.DecisionRounds).Include(item => item.Verdict).Include(item => item.Comment).Include(item => item.StatusUpdateComment).AsNoTracking().ToListAsync(cancellationToken);
         long[] taskIds = read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray();
         Dictionary<long, TaskPage> pages = (await db.ReadPagesOfReadableTasksAsync(scope, taskIds, cancellationToken)).ToDictionary(task => task.Id);
         IReadOnlyDictionary<long, IReadOnlyList<TagSummary>> tags = await rowFacets.ReadTagsAsync(scope, taskIds, cancellationToken);
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
-        IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
+        IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(read, cancellationToken);
+        IReadOnlyDictionary<long, string> written = hidden.IsEveryNameShown ? await notes.ReadAsync(read, cancellationToken) : new Dictionary<long, string>();
         KnownNames known = await db.ReadKnownNamesAsync(reading, read, cancellationToken);
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(known, language));
         IReadOnlyDictionary<long, NamesAndOthers> givers = await appreciations.ReadGiversAsync(read, cancellationToken);
@@ -56,6 +57,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             IsRuleKnown = item.RuleId is { } ruleId && known.RuleIds.Contains(ruleId),
             IsPrivate = hidden.ItemIds.Contains(item.Id),
             Group = groups.GetValueOrDefault(item.Id),
+            Note = written.GetValueOrDefault(item.Id),
             Givers = givers.GetValueOrDefault(item.Id),
             Tags = item.TaskId is { } taggedId ? tags.GetValueOrDefault(taggedId, []) : [],
             IsAccessAnswerable = item.AccessRequestId is { } requestId && answerable.Contains(requestId),
@@ -109,7 +111,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             IsRuleKnown = placed.IsRuleKnown,
             PageProjectName = placed.Page?.PageProjectName,
             Group = placed.Group,
-            Note = placed.Standing.Note,
+            Note = placed.Note ?? placed.Standing.Note,
             Tags = placed.Tags,
             IsAccessAnswerable = placed.IsAccessAnswerable,
         });
@@ -136,6 +138,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
         /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
         public InboxGroupView? Group { get; init; }
+
+        /// <summary>The start of what a person wrote with the change the item tells of; null for nothing.</summary>
+        public string? Note { get; init; }
 
         /// <summary>Who gave the Appreciations the item tells of; null for one of any other kind.</summary>
         public NamesAndOthers? Givers { get; init; }

@@ -16440,4 +16440,22 @@
   <data name="RemovedSection" xml:space="preserve">
     <value>A removed section</value>
   </data>
+  <data name="NoLongerBroken" xml:space="preserve">
+    <value>No longer needs fixing</value>
+  </data>
+  <data name="DueDateMoved" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="DueDateMovedToNone" xml:space="preserve">
+    <value>From {0} to no due date</value>
+  </data>
+  <data name="DueDateMovedFromNone" xml:space="preserve">
+    <value>From no due date to {0}</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>Returned</value>
+  </data>
+  <data name="ReturnedWithNote" xml:space="preserve">
+    <value>Returned: {0}</value>
+  </data>
 </root>

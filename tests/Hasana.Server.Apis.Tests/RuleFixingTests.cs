@@ -105,8 +105,8 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         Assert.Equal(2, (await ReadAsync(rule)).Faults.Count);
 
         await RemoveSectionForGoodAsync(sections[2]);
-        Assert.Equal((1, 1), await ToldAsync(Cast.Sami));
-        Assert.Equal((1, 1), await ToldAsync(Cast.Dina));
+        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
+        Assert.Equal((0, 1), await ToldAsync(Cast.Dina));
         Assert.Equal((0, 0), await ToldAsync(Cast.Mona));
         Assert.Equal((0, 0), await ToldAsync(Cast.Lina));
     }
@@ -119,21 +119,42 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
         await RemoveSectionForGoodAsync(doing);
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal([(true, false)], await SkippingNewsAsync());
 
         RuleForm form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Name = "Renamed";
         await Rules.MakeAsync(Cast.Mona, form);
         Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
+        Assert.Equal([(true, false)], await SkippingNewsAsync());
 
         form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Actions = [RuleCast.MoveTo(later)];
         await Rules.MakeAsync(Cast.Mona, form);
+        Assert.Equal([(false, true)], await SkippingNewsAsync());
         await AddAsync("Sketch");
         Assert.Equal([null], await Rules.SkippedAsync(rule));
         Assert.Empty((await ReadAsync(rule)).Faults);
 
         await RemoveSectionForGoodAsync(later);
-        Assert.Equal((2, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal([(true, false)], await SkippingNewsAsync());
+
+        async Task<IEnumerable<(bool IsNew, bool IsSettled)>> SkippingNewsAsync() => (await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct))
+            .Where(item => item.Kind == NoticeKind.RuleSkipsAction).Select(item => (item.IsNew, item.Standing.IsSettled));
+    }
+
+    [Fact]
+    public async Task What_told_of_a_broken_rule_is_dealt_with_once_the_rule_is_removed()
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        long rule = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
+        await RemoveSectionForGoodAsync(doing);
+        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
+
+        await Rules.Of(Cast.Mona).DeleteRuleAsync(rule, Ct);
+
+        InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.RuleStopped);
+        Assert.Equal((false, true), (told.IsNew, told.Standing.IsSettled));
     }
 
     [Fact]
@@ -189,8 +210,9 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         await AddAsync("Ink");
         Assert.Equal([null, null], await Rules.SkippedAsync(assigning));
         Assert.Empty((await ReadAsync(assigning)).Faults);
+        Assert.Equal((0, 0), await NewsAsync(Cast.Sami));
         await teams.RemoveMemberAsync(Cast.ArtId, Cast.Dina.Id, Ct);
-        Assert.Equal((4, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal(((2, 0), (2, 0)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
     }
 
     [Fact]
@@ -260,6 +282,32 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
 
         await Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes, IsListed = true }, Ct);
         Assert.Equal(["Urgent"], (await ReadAsync(rule)).Faults.Select(fault => fault.Name));
+    }
+
+    [Fact]
+    public async Task A_field_that_leaves_the_list_and_returns_settles_what_was_told_and_is_told_of_anew_in_its_place()
+    {
+        long notes = await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
+        await Rules.MakeAsync(("Fill", RuleCast.Added), RuleCast.AnswerField(notes, "Hello"));
+        await Rules.MakeAsync(("Also", RuleCast.Added), RuleCast.AnswerField(notes, "Hi"));
+
+        await ListAsync(false);
+        Assert.Equal([(true, false), (true, false)], await NewsAsync());
+
+        await ListAsync(true);
+        Assert.Equal([(false, true), (false, true)], await NewsAsync());
+
+        await ListAsync(false);
+        Assert.Equal([(true, false), (true, false)], await NewsAsync());
+
+        async Task ListAsync(bool isListed)
+        {
+            await Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes, IsListed = isListed }, Ct);
+            await Rules.RunAsync();
+        }
+
+        async Task<IEnumerable<(bool IsNew, bool IsSettled)>> NewsAsync() => (await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct))
+            .Where(item => item.Kind == NoticeKind.RuleSkipsAction).Select(item => (item.IsNew, item.Standing.IsSettled));
     }
 
     [Fact]

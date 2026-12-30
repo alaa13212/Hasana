@@ -63,6 +63,20 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
     }
 
     [Fact]
+    public async Task A_returned_task_goes_with_the_note_it_came_back_with()
+    {
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = ArtId, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
+        await Mona.AssignAsync(TaskId, Mona.Id);
+
+        await Mona.ReturnAsync(TaskId, "Needs a brief");
+        await PassAsync(MINUTE);
+
+        JsonObject message = Assert.Single(Service.MessagesOf(Phone));
+        InboxItemView told = Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+        Assert.Equal((NoticeKind.ReturnedToIntake, told.Text, "Needs a brief"), (told.Kind, Of(message, "title"), Of(message, "body")));
+    }
+
+    [Fact]
     public async Task A_message_carries_the_start_of_the_comment_as_it_reads_when_it_is_sent()
     {
         long comment = await MentionHudaAsync("one");

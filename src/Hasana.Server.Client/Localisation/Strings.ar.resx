@@ -16440,4 +16440,22 @@
   <data name="RemovedSection" xml:space="preserve">
     <value>قسم أُزيل</value>
   </data>
+  <data name="NoLongerBroken" xml:space="preserve">
+    <value>لم تعد تحتاج إلى إصلاح</value>
+  </data>
+  <data name="DueDateMoved" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="DueDateMovedToNone" xml:space="preserve">
+    <value>كان {0} وأصبح بدون تاريخ استحقاق</value>
+  </data>
+  <data name="DueDateMovedFromNone" xml:space="preserve">
+    <value>كان بدون تاريخ استحقاق وأصبح {0}</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>مُعادة</value>
+  </data>
+  <data name="ReturnedWithNote" xml:space="preserve">
+    <value>أُعيدت: {0}</value>
+  </data>
 </root>

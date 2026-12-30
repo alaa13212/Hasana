@@ -17,9 +17,10 @@ internal sealed class ReplacedItems(HasanaDbContext db) : IReplacedItems
         NoticeKind[] kinds = repeating.SelectMany(notice => NoticeSuccession.KindsReplacedBy(notice.Notice.Kind)).Distinct().ToArray();
         long[] taskIds = repeating.Select(notice => notice.Notice.TaskId).OfType<long>().Distinct().ToArray();
         long[] projectIds = repeating.Where(notice => notice.Notice.TaskId is null).Select(notice => notice.Notice.ProjectId).OfType<long>().Distinct().ToArray();
+        long[] ruleIds = repeating.Where(notice => NoticeFacts.Of(notice.Notice.Kind).Subject == InboxSubject.Rule).Select(notice => notice.Notice.RuleId).OfType<long>().Distinct().ToArray();
         long[] goalIds = repeating.Select(notice => notice.Notice.GoalId).OfType<long>().Distinct().ToArray();
         return await db.InboxItems.Where(item => recipientIds.Contains(item.RecipientId) && kinds.Contains(item.Kind) && item.ArchivedAt == null && item.InFrontId == null)
-            .Where(item => taskIds.Contains(item.TaskId!.Value) || projectIds.Contains(item.ProjectId!.Value) || goalIds.Contains(item.GoalId!.Value))
+            .Where(item => taskIds.Contains(item.TaskId!.Value) || projectIds.Contains(item.ProjectId!.Value) || goalIds.Contains(item.GoalId!.Value) || ruleIds.Contains(item.RuleId!.Value))
             .Select(item => item.Id).ToArrayAsync(cancellationToken);
     }
 
@@ -36,6 +37,9 @@ internal sealed class ReplacedItems(HasanaDbContext db) : IReplacedItems
         {
             List<InboxItem> earlier = held.Where(item => item != notice.Item && NoticeSuccession.IsReplacedBy(item, notice.Item)).ToList();
             held.RemoveAll(earlier.Contains);
+            foreach (InboxItem item in held.Where(item => item != notice.Item))
+                NoticeSuccession.TakeOverRounds(item, notice.Item);
+
             bool isTakingOver = notice.Item.Id == 0 && earlier.Count > 0;
             placed.Add(isTakingOver ? notice.In(earlier[0]) : notice);
             db.InboxItems.RemoveRange(earlier.Skip(isTakingOver ? 1 : 0));

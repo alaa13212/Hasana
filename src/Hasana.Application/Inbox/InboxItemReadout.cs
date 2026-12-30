@@ -12,7 +12,7 @@ public readonly record struct InboxItemReadout(string Text, long? PageProjectId,
     /// <summary>The name of the project <c>PageProjectId</c> names; null for none.</summary>
     public string? PageProjectName { get; init; }
 
-    /// <summary>The note the Review round it is about was asked with, or the reason someone gave for declining to review it; null for none.</summary>
+    /// <summary>The start of the comment, answer or reason it tells of, or the note the Review round it is about was asked with; null for none.</summary>
     public string? Note { get; init; }
 
     /// <summary>The Tags the recipient sees on the task it is about, by name; none for an item about no task.</summary>

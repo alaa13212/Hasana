@@ -35,7 +35,7 @@ public interface IInboxService
     Task MarkItemsSeenAsync(long[] itemIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Puts the caller's rows away for a while, each as <see cref="InboxRowPick" /> tells, or none of them; they come back as new. Refuses with
+    ///     Puts the caller's rows away for a while, each as <see cref="InboxRowPick" /> tells, or none of them; they come back as new, but for an item dealt with meanwhile, which comes back seen. Refuses with
     ///     <see cref="Refusal.UnknownInboxItem" />, with <see cref="Refusal.InboxItemChangedSince" /> when an item a row names changes meanwhile and, for more rows than a Selection holds, with
     ///     <see cref="Refusal.TooManySelected" />.
     /// </summary>

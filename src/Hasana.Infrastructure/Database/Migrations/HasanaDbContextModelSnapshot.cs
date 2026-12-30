@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230093017_NoteRuleActions";
+    public override string LastMigrationId => "20261230104153_InboxDueDateMoves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3560,6 +3560,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("WizardRoundId")
                     .HasColumnType("bigint")
                     .HasColumnName("wizard_round_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DueDateMove", "Hasana.Domain.Inbox.InboxItem.DueDateMove#DateMove", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<DateOnly?>("From")
+                            .HasColumnType("date")
+                            .HasColumnName("due_date_move_from");
+
+                        b1.Property<DateOnly?>("To")
+                            .HasColumnType("date")
+                            .HasColumnName("due_date_move_to");
+                    });
 
                 b.HasKey("Id")
                     .HasName("pk_inbox_items");

@@ -28,6 +28,10 @@
         {
             <p id="triage-no-people" class="text-muted text-sm">@Localizer["TriageNoPeople"]</p>
         }
+        @if (Detail.ReturnNote is { } returnNote)
+        {
+            <p id="triage-return-note" class="text-sm wrap-anywhere whitespace-pre-line">@Localizer.WithUserText("ReturnedWithNote", returnNote)</p>
+        }
         <div class="triage-actions">
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {

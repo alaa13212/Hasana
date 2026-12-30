@@ -362,6 +362,25 @@ public sealed class IntakePageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Returned", "Returned: Needs a brief")]
+    [InlineData("ar", "مُعادة", "أُعيدت: Needs a brief")]
+    public void A_returned_task_is_marked_in_its_row_and_its_triage_shows_the_note(string code, string mark, string note)
+    {
+        UseLanguage(code);
+        IntakeGroup group = DefaultServerAnswers.INTAKE_GROUPS[0];
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [group with { Tasks = [group.Tasks[0] with { ReturnNote = "Needs a brief" }] }]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), ReturnNote = "Needs a brief", Triage = new TriageRights(CanTriage: true, CanClaim: true) });
+
+        IRenderedComponent<IntakePage> page = Show();
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        Assert.Equal((mark, "Needs a brief"), (page.Find("#intake-returned-21").TextContent, page.Find("#intake-task-21 .intake-return-note").TextContent));
+        Assert.Equal(note, pane.Find("#task-triage #triage-return-note").TextContent);
+        AssertFitsAPhone(page);
+        AssertFitsAPhone(pane);
+    }
+
     [Fact]
     public void A_task_named_in_the_address_opens_beside_the_Intake()
     {

@@ -119,7 +119,8 @@ public sealed class IntakeNobodyLeadsTests(PostgresContainer postgres) : IAsyncL
         await _productLead.AcceptAsync(_task, _artist.Id);
         await _artist.ReturnAsync(_task, "I am away next week");
 
-        Assert.Equal((2, 0), (await ToldAsync(_productLead), await ToldAsync(_companyLead)));
+        Assert.Equal((1, 1), (await ToldAsync(_productLead), await _workspace.ToldAsync(_productLead, NoticeKind.ReturnedToIntake)));
+        Assert.Equal((0, 0), (await ToldAsync(_companyLead), await _workspace.ToldAsync(_companyLead, NoticeKind.ReturnedToIntake)));
     }
 
     private async Task<long> AddTaskAsync() => await _sender.QuickAddAsync(await _sender.CreateProjectAsync("Summer release", _sales), "Ink the hero");

@@ -68,6 +68,9 @@ public sealed record TaskDetailReadout
     /// <summary>Whether the task is a copy a repeating task made that waits in an Intake.</summary>
     public required bool IsRepeatCopyInIntake { get; init; }
 
+    /// <summary>The note the assignee returned the task to the Intake with; null when it is in none or nobody returned it since it was last assigned.</summary>
+    public required string? ReturnNote { get; init; }
+
     public required bool CanFollow { get; init; }
 
     /// <summary>Whether the caller works on the projects of the owning team.</summary>

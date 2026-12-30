@@ -590,6 +590,15 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken) =>
         ReadRightsOnceAsync(personId, () => ReadOwnStandingAsync(personId, cancellationToken));
 
+    /// <summary>The standing of each of the people with <paramref name="personIds" />, by their id, as <see cref="ReadStandingAsync" /> tells one, read afresh in one go.</summary>
+    public async Task<IReadOnlyDictionary<long, WorkspaceStanding>> ReadStandingsAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    {
+        List<Person> people = await People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
+        ILookup<long, TeamMembership> memberships = (await TeamMemberships.AsNoTracking().Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken))
+            .ToLookup(membership => membership.PersonId);
+        return people.ToDictionary(person => person.Id, person => WorkspaceStanding.Of(person, memberships[person.Id]));
+    }
+
     /// <summary>Has the facts that steps share read again.</summary>
     public void ForgetSharedReads()
     {

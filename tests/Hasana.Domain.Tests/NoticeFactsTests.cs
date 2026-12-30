@@ -1,3 +1,4 @@
+using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 
 namespace Hasana.Domain.Tests;
@@ -102,8 +103,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.WizardRoundFinished, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.FormFullToday, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectForms },
         { NoticeKind.TurnstileRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.OrganisationSettings },
-        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
-        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.Rule, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.Rule, InboxAnswerer.Nobody, InboxPlace.Rule },
         { NoticeKind.SlackRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.SlackSettings },
         { NoticeKind.SlackLinkRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.NoticeChannels },
         { NoticeKind.DescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
@@ -116,12 +117,14 @@ public sealed class NoticeFactsTests
         { NoticeKind.RequestAssigned, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.Request, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.TaskDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.TaskLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReviewFilesChanged, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReturnedToIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
     };
 
     [Theory]
     [MemberData(nameof(KINDS))]
     public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
-        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, IsReplacedText = false, CanGroup = false, ShouldStandAlone = false });
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, IsReplacedText = false, CanGroup = false, ShouldStandAlone = false, Reason = null, IsDecisionAnswer = false });
 
     [Fact]
     public void The_kinds_that_tell_of_a_mention_are_those_named_so() =>
@@ -134,6 +137,14 @@ public sealed class NoticeFactsTests
     [Fact]
     public void Only_a_replaced_task_description_gives_way_to_no_other_notice_of_its_task() =>
         Assert.Equal([NoticeKind.DescriptionReplaced], Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).ShouldStandAlone));
+
+    [Fact]
+    public void Only_these_kinds_tell_of_a_reason_or_of_an_answer_to_a_Decision_request()
+    {
+        Assert.Equal([(NoticeKind.Declined, ActivityKind.Declined), (NoticeKind.ReviewDeclined, ActivityKind.ReviewDeclined), (NoticeKind.ReturnedToIntake, ActivityKind.ReturnedToIntake)],
+            Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).Reason is not null).Select(kind => (kind, NoticeFacts.Of(kind).Reason!.Value)));
+        Assert.Equal([NoticeKind.DecisionMade, NoticeKind.DecisionRevisionAsked, NoticeKind.ProposalDeclined], Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).IsDecisionAnswer));
+    }
 
     [Fact]
     public void Only_these_kinds_fold_into_an_Inbox_group() =>
