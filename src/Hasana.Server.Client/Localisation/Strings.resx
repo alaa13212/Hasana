@@ -4237,10 +4237,10 @@
     <value>Merged</value>
   </data>
   <data name="PullRequestUnreadable" xml:space="preserve">
-    <value>GitHub cannot be read. This is the last state Hasana saw.</value>
+    <value>GitHub cannot be read. This is what it said {0}.</value>
   </data>
   <data name="ReviewOnGitHub" xml:space="preserve">
-    <value>Review on GitHub:</value>
+    <value>Review on GitHub</value>
   </data>
   <data name="ReviewDecisionApproved" xml:space="preserve">
     <value>Approved</value>
@@ -4252,7 +4252,61 @@
     <value>Waiting for a review</value>
   </data>
   <data name="ReadFromGitHub" xml:space="preserve">
-    <value>Last read from GitHub</value>
+    <value>read from GitHub</value>
+  </data>
+  <data name="PullRequestNamed" xml:space="preserve">
+    <value>Pull request {0}</value>
+  </data>
+  <data name="OpenOnGitHub" xml:space="preserve">
+    <value>Open on GitHub</value>
+  </data>
+  <data name="PullRequestNotReady" xml:space="preserve">
+    <value>Not ready yet</value>
+  </data>
+  <data name="NobodyAskedOnGitHub" xml:space="preserve">
+    <value>Nobody asked yet</value>
+  </data>
+  <data name="AskedOnGitHub" xml:space="preserve">
+    <value>Asked to review</value>
+  </data>
+  <data name="AskedAgainOnGitHub" xml:space="preserve">
+    <value>asked again</value>
+  </data>
+  <data name="PullRequestSize" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="PullRequestLines" xml:space="preserve">
+    <value>Lines added: {0}, removed: {1}</value>
+  </data>
+  <data name="PullRequestFilesZero" xml:space="preserve">
+    <value>in {0} files</value>
+  </data>
+  <data name="PullRequestFilesOne" xml:space="preserve">
+    <value>in {0} file</value>
+  </data>
+  <data name="PullRequestFilesTwo" xml:space="preserve">
+    <value>in {0} files</value>
+  </data>
+  <data name="PullRequestFilesFew" xml:space="preserve">
+    <value>in {0} files</value>
+  </data>
+  <data name="PullRequestFilesMany" xml:space="preserve">
+    <value>in {0} files</value>
+  </data>
+  <data name="PullRequestFilesOther" xml:space="preserve">
+    <value>in {0} files</value>
+  </data>
+  <data name="PullRequestBranches" xml:space="preserve">
+    <value>Branches</value>
+  </data>
+  <data name="BranchInto" xml:space="preserve">
+    <value>into</value>
+  </data>
+  <data name="PullRequestOpenedBy" xml:space="preserve">
+    <value>Opened by {0} {1}</value>
+  </data>
+  <data name="PullRequestOpened" xml:space="preserve">
+    <value>Opened {0}</value>
   </data>
   <data name="RoundApprovedOnGitHub" xml:space="preserve">
     <value>Round {0}, approved on GitHub</value>
@@ -4274,9 +4328,6 @@
   </data>
   <data name="RoundWaitingForGitHub" xml:space="preserve">
     <value>Round {0}, waiting for a review on GitHub</value>
-  </data>
-  <data name="WaitingOnGitHub" xml:space="preserve">
-    <value>Waiting on GitHub for</value>
   </data>
   <data name="MustBeMerged" xml:space="preserve">
     <value>Pull requests must be merged, not only approved</value>
@@ -16466,9 +16517,6 @@
   </data>
   <data name="RequiredAlwaysApprove" xml:space="preserve">
     <value>Required reviewers must always approve.</value>
-  </data>
-  <data name="VerdictFromGitHub" xml:space="preserve">
-    <value>The verdict comes from GitHub.</value>
   </data>
   <data name="ReviewDeclinedBy" xml:space="preserve">
     <value>{0} declined to review: {1}</value>

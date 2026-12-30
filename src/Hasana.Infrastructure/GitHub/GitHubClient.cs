@@ -28,7 +28,8 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
     private const string DECISION_FIELD = "reviewDecision";
 
     private const string PULL_REQUEST_FIELDS = $$"""
-        title state isDraft mergedAt closedAt {{DECISION_FIELD}}
+        title state isDraft createdAt mergedAt closedAt additions deletions changedFiles headRefName baseRefName {{DECISION_FIELD}}
+        author { login }
         latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { id state submittedAt author { __typename login } } }
         reviewRequests(first: 100) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } } }
         """;
@@ -270,8 +271,14 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         if (isDecidedByReviews && NodesOf(given).Count() < given.GetProperty("nodes").GetArrayLength())
             throw new InvalidOperationException("GitHub hides a review that may decide the outcome.");
 
-        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, closedAt, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, answer.AskedAt);
+        JsonElement author = pull.GetProperty("author");
+        PullRequestSize size = new(pull.GetProperty("additions").GetInt32(), pull.GetProperty("deletions").GetInt32(), pull.GetProperty("changedFiles").GetInt32());
+        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, author.ValueKind == JsonValueKind.Object ? author.GetProperty("login").GetString()!.CutTo(PullRequest.MAX_NAME_LENGTH) : null,
+            pull.GetProperty("createdAt").GetDateTimeOffset(), closedAt, pull.GetProperty("isDraft").GetBoolean(), BranchOf(pull, "headRefName"), BranchOf(pull, "baseRefName"), size,
+            decision, reviews, requested, answer.AskedAt);
     }
+
+    private static string BranchOf(JsonElement pull, string field) => pull.GetProperty(field).GetString()!.CutTo(PullRequest.MAX_BRANCH_LENGTH);
 
     /// <summary>The nodes of a GraphQL connection, without its null ones.</summary>
     private static IEnumerable<JsonElement> NodesOf(JsonElement connection) =>

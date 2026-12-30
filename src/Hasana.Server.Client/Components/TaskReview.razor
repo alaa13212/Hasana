@@ -58,13 +58,13 @@
                         <p id="deliverable-asked-@deliverable.Id" class="@($"review-asked {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@AskedWordsOf(deliverable)</p>
                     }
                     <RoundWords Id="@($"round-words-{deliverable.Id}")" Deliverable="deliverable"/>
-                    @if (deliverable.Kind is { } kind)
+                    @if (deliverable.Kind is { } kind && (deliverable.PullRequest is null || kind.Name.Length > 0))
                     {
                         <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
                     }
-                    @if (deliverable.PullRequest is not null)
+                    @if (deliverable.PullRequest is { } pull)
                     {
-                        <PullRequestLine Deliverable="deliverable"/>
+                        <PullRequestCard Id="@($"pull-request-{deliverable.Id}")" Pull="pull"/>
                     }
                     <AttachmentList Id="@($"round-files-{deliverable.Id}")" Items="deliverable.Rounds[^1].Attachments ?? []" OnChanged="OnChanged"/>
                     <ul class="reviewers">
@@ -143,10 +143,6 @@
                                 <span class="late-note">@Localizer["Late"]</span>
                             }
                         </p>
-                    }
-                    else if (deliverable.IsLeftToGitHub)
-                    {
-                        <p id="deliverable-github-@deliverable.Id" class="text-muted text-sm">@Localizer["VerdictFromGitHub"]</p>
                     }
                     else if (deliverable.IsUnasked)
                     {

@@ -355,6 +355,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         pull.State = "OPEN";
         await DeliverAsync("pull_request.closed", pull);
         Assert.Equal((2, ReviewOutcome.Pending), ((await OnlyAsync()).Rounds.Count, (await OnlyAsync()).Outcome));
+        Assert.Null((await OnlyAsync()).PullRequest!.ClosedAt);
 
         pull.Review("octocat", "CHANGES_REQUESTED");
         pull.Decision = "CHANGES_REQUESTED";
@@ -739,6 +740,44 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.True((await OnlyAsync()).PullRequest!.ReadAt >= readAt.AddMinutes(30));
         Assert.Equal((entries, version), ((await FeedAsync()).Count, await ReviewVersionAsync()));
+    }
+
+    [Theory]
+    [InlineData("MERGED", PullRequestState.Merged)]
+    [InlineData("CLOSED", PullRequestState.Closed)]
+    public async Task Everyone_who_reads_the_task_sees_who_opened_the_pull_request_its_size_its_branches_and_when_it_ended(string state, PullRequestState shown)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.OpenedAt = HasanaServer.START.AddDays(-2);
+        await RequestAsync(Linked(pull));
+
+        PullRequestView open = (await OnlyAsync(_sara)).PullRequest!;
+        Assert.Equal(("mona-dev", HasanaServer.START.AddDays(-2), (DateTimeOffset?)null), (open.OpenedBy, open.OpenedAt, open.ClosedAt));
+        Assert.Equal((new PullRequestSize(128, 34, 6), "feature/new-hero", "main"), (open.Size, open.SourceBranch, open.TargetBranch));
+
+        pull.Additions = 130;
+        pull.State = state;
+        pull.ClosedAt = HasanaServer.START.AddMinutes(5);
+        await DeliverAsync("pull_request.closed", pull);
+
+        PullRequestView ended = (await OnlyAsync(_sara)).PullRequest!;
+        Assert.Equal((shown, pull.ClosedAt, new PullRequestSize(130, 34, 6)), (ended.State, ended.ClosedAt!.Value, ended.Size));
+    }
+
+    [Fact]
+    public async Task A_pull_request_whose_opener_deleted_their_account_names_nobody_and_overlong_names_are_cut()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.OpenedBy = null;
+        pull.SourceBranch = new string('b', PullRequest.MAX_BRANCH_LENGTH + 1);
+
+        await RequestAsync(Linked(pull));
+
+        PullRequestView read = (await OnlyAsync()).PullRequest!;
+        Assert.Null(read.OpenedBy);
+        Assert.Equal(PullRequest.MAX_BRANCH_LENGTH, read.SourceBranch.Length);
     }
 
     [Fact]

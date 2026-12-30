@@ -4237,10 +4237,10 @@
     <value>مدموج</value>
   </data>
   <data name="PullRequestUnreadable" xml:space="preserve">
-    <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها Hasana.</value>
+    <value>تتعذّر القراءة من GitHub. هذا ما ورد منه {0}.</value>
   </data>
   <data name="ReviewOnGitHub" xml:space="preserve">
-    <value>المراجعة على GitHub:</value>
+    <value>المراجعة على GitHub</value>
   </data>
   <data name="ReviewDecisionApproved" xml:space="preserve">
     <value>موافَق عليه</value>
@@ -4252,7 +4252,61 @@
     <value>بانتظار مراجعة</value>
   </data>
   <data name="ReadFromGitHub" xml:space="preserve">
-    <value>آخر قراءة من GitHub</value>
+    <value>قُرئ من GitHub</value>
+  </data>
+  <data name="PullRequestNamed" xml:space="preserve">
+    <value>طلب الدمج {0}</value>
+  </data>
+  <data name="OpenOnGitHub" xml:space="preserve">
+    <value>فتح على GitHub</value>
+  </data>
+  <data name="PullRequestNotReady" xml:space="preserve">
+    <value>ليس جاهزًا بعد</value>
+  </data>
+  <data name="NobodyAskedOnGitHub" xml:space="preserve">
+    <value>لم يُطلب من أحد بعد</value>
+  </data>
+  <data name="AskedOnGitHub" xml:space="preserve">
+    <value>بانتظار المراجعة</value>
+  </data>
+  <data name="AskedAgainOnGitHub" xml:space="preserve">
+    <value>طُلبت المراجعة من جديد</value>
+  </data>
+  <data name="PullRequestSize" xml:space="preserve">
+    <value>الحجم</value>
+  </data>
+  <data name="PullRequestLines" xml:space="preserve">
+    <value>الأسطر المضافة: {0}، المحذوفة: {1}</value>
+  </data>
+  <data name="PullRequestFilesZero" xml:space="preserve">
+    <value>دون أي ملف</value>
+  </data>
+  <data name="PullRequestFilesOne" xml:space="preserve">
+    <value>في ملف واحد</value>
+  </data>
+  <data name="PullRequestFilesTwo" xml:space="preserve">
+    <value>في ملفين</value>
+  </data>
+  <data name="PullRequestFilesFew" xml:space="preserve">
+    <value>في {0} ملفات</value>
+  </data>
+  <data name="PullRequestFilesMany" xml:space="preserve">
+    <value>في {0} ملفًا</value>
+  </data>
+  <data name="PullRequestFilesOther" xml:space="preserve">
+    <value>في {0} ملف</value>
+  </data>
+  <data name="PullRequestBranches" xml:space="preserve">
+    <value>الفروع</value>
+  </data>
+  <data name="BranchInto" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="PullRequestOpenedBy" xml:space="preserve">
+    <value>فتحه {0} {1}</value>
+  </data>
+  <data name="PullRequestOpened" xml:space="preserve">
+    <value>فُتح {0}</value>
   </data>
   <data name="RoundApprovedOnGitHub" xml:space="preserve">
     <value>الجولة {0}، تمت الموافقة على GitHub</value>
@@ -4274,9 +4328,6 @@
   </data>
   <data name="RoundWaitingForGitHub" xml:space="preserve">
     <value>الجولة {0}، بانتظار المراجعة على GitHub</value>
-  </data>
-  <data name="WaitingOnGitHub" xml:space="preserve">
-    <value>على GitHub بانتظار</value>
   </data>
   <data name="MustBeMerged" xml:space="preserve">
     <value>يجب دمج طلبات السحب، لا الموافقة عليها فقط</value>
@@ -16466,9 +16517,6 @@
   </data>
   <data name="RequiredAlwaysApprove" xml:space="preserve">
     <value>موافقة المراجعين الإلزاميين لازمة دائمًا.</value>
-  </data>
-  <data name="VerdictFromGitHub" xml:space="preserve">
-    <value>يأتي الحكم من GitHub.</value>
   </data>
   <data name="ReviewDeclinedBy" xml:space="preserve">
     <value>اعتذر {0} عن المراجعة: {1}</value>

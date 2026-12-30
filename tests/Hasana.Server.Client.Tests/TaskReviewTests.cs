@@ -726,17 +726,18 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "The verdict comes from GitHub.")]
-    [InlineData("ar", "يأتي الحكم من GitHub.")]
-    public void A_pull_request_GitHub_decides_says_where_the_verdict_comes_from(string code, string words)
+    [MemberData(nameof(LANGUAGES))]
+    public void A_late_pull_request_GitHub_decides_shows_that_beside_its_Due_date_and_not_on_its_card(string code)
     {
         UseLanguage(code);
-        PullRequestView pull = new("https://github.example/a/b/pull/3", "a/b", 3, "Rig", PullRequestState.Open, false, false, false, IsDeciding: true, ["octo"], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
-        Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, Reviewers = [], WaitingOn = [], ApprovalsNeeded = 0, PullRequest = pull });
+        PullRequestView pull = new("https://github.example/a/b/pull/3", "a/b", 3, "Rig", PullRequestState.Open, false, "omar-dev", DateTimeOffset.UnixEpoch, null, "rig", "main", new PullRequestSize(1, 2, 3), false, false,
+            IsDeciding: true, ["octo"], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, IsLate = true, DueDate = new DateOnly(2026, 12, 1), Reviewers = [], WaitingOn = [], ApprovalsNeeded = 0, PullRequest = pull });
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal(words, pane.Find($"#deliverable-github-{DELIVERABLE}").TextContent.Trim());
+        Assert.NotNull(pane.Find($"#deliverable-due-{DELIVERABLE}.is-late"));
+        Assert.Empty(pane.FindAll($"#pull-request-{DELIVERABLE} :is(.badge-error, .late-note)"));
         Assert.Empty(pane.FindAll($"#deliverable-unasked-{DELIVERABLE}"));
         AssertFitsAPhone(pane);
     }
