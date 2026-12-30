@@ -24,7 +24,7 @@
             {
                 <label class="picker-search">
                     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
-                    <input @ref="_searchBox" id="@SearchId" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
+                    <input @ref="_searchBox" id="@SearchId" type="search" dir="auto" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
                            value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickOnEnterAsync"/>
                 </label>
             }

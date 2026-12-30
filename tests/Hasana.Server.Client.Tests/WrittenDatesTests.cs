@@ -35,6 +35,22 @@ public sealed class WrittenDatesTests : LocalisedContextBase
         Assert.Equal([due], RedIn(dates));
     }
 
+    [Theory]
+    [InlineData("en", "22 Feb 2028 –", "28 Feb 2029")]
+    [InlineData("ar", "22 فبراير 2028 –", "28 فبراير 2029")]
+    public void A_long_range_in_a_row_breaks_only_between_its_dates_and_its_hint_has_both(string code, string first, string last)
+    {
+        UseLanguage(code);
+        TaskRow task = LATE with { StartDate = new DateOnly(2028, 2, 22), DueDate = new DateOnly(2029, 2, 28), IsLate = false };
+
+        IRenderedComponent<TaskDue> dates = Render<TaskDue>(parameters => parameters.Add(shown => shown.Task, task));
+
+        Assert.Equal([first, last], dates.FindAll("bdi > span").Select(date => date.TextContent));
+        Assert.Equal($"{first} {last}", dates.Find("bdi").TextContent);
+        Assert.Empty(dates.FindAll(".truncate"));
+        Assert.Equal(2, dates.Find(".task-due").GetAttribute("title")!.Split('\n').Length);
+    }
+
     [Fact]
     public void A_range_of_one_day_is_one_date()
     {
