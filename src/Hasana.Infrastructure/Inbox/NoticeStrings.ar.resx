@@ -172,13 +172,13 @@
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1} إلى ما بعد التاريخ المطلوب</value>
   </data>
   <data name="PullRequestApproved" xml:space="preserve">
-    <value>وُوفق على طلب السحب في {1}</value>
+    <value>وُوفق على طلب الدمج في {1}</value>
   </data>
   <data name="PullRequestChangesRequested" xml:space="preserve">
-    <value>طُلبت تعديلات على طلب السحب في {1}</value>
+    <value>طُلبت تعديلات على طلب الدمج في {1}</value>
   </data>
   <data name="PullRequestClosed" xml:space="preserve">
-    <value>أُغلق طلب السحب في {1} دون دمج</value>
+    <value>أُغلق طلب الدمج في {1} دون تنفيذه</value>
   </data>
   <data name="FileInfected" xml:space="preserve">
     <value>وُجد برنامج ضار في الملف {4} الذي رفعته إلى {1}، فحُظر الملف</value>
@@ -727,13 +727,13 @@
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في مهمة خاصة إلى ما بعد التاريخ المطلوب</value>
   </data>
   <data name="PullRequestApprovedHidden" xml:space="preserve">
-    <value>وُوفق على طلب السحب في مهمة خاصة</value>
+    <value>وُوفق على طلب الدمج في مهمة خاصة</value>
   </data>
   <data name="PullRequestChangesRequestedHidden" xml:space="preserve">
-    <value>طُلبت تعديلات على طلب السحب في مهمة خاصة</value>
+    <value>طُلبت تعديلات على طلب الدمج في مهمة خاصة</value>
   </data>
   <data name="PullRequestClosedHidden" xml:space="preserve">
-    <value>أُغلق طلب السحب في مهمة خاصة دون دمج</value>
+    <value>أُغلق طلب الدمج في مهمة خاصة دون تنفيذه</value>
   </data>
   <data name="FileInfectedHidden" xml:space="preserve">
     <value>وُجد برنامج ضار في ملف رفعته إلى مهمة خاصة، فحُظر الملف</value>

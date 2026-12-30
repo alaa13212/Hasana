@@ -18,7 +18,7 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Review rules", "Edit review rules", "Approval completes the task", "Approvals are asked again after the work is submitted again", "No required reviewers", "An approved pull request need not be merged")]
-    [InlineData("ar", "قواعد المراجعة", "تعديل قواعد المراجعة", "الموافقة تُكمل المهمة", "تُطلب الموافقات من جديد بعد إعادة تقديم العمل", "لا يوجد مراجعون إلزاميون", "لا يلزم دمج طلب السحب الموافق عليه")]
+    [InlineData("ar", "قواعد المراجعة", "تعديل قواعد المراجعة", "الموافقة تُكمل المهمة", "تُطلب الموافقات من جديد بعد إعادة تقديم العمل", "لا يوجد مراجعون إلزاميون", "لا يلزم تنفيذ طلب الدمج الموافق عليه")]
     public void A_projects_review_rules_show_in_the_interface_language_and_fit_a_phone(
         string code, string heading, string edit, string completes, string stale, string none, string merge)
     {

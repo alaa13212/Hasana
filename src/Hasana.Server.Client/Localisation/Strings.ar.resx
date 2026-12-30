@@ -4150,7 +4150,7 @@
     <value>قطع الاتصال مع GitHub؟</value>
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
-    <value>تبقى طلبات السحب على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
+    <value>تبقى طلبات الدمج على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
   </data>
   <data name="GitHubReplace" xml:space="preserve">
     <value>استبدال الاتصال</value>
@@ -4195,7 +4195,7 @@
     <value>أو اربط تطبيقًا أنشأته</value>
   </data>
   <data name="GitHubPasteKeysHint" xml:space="preserve">
-    <value>امنحه صلاحية القراءة لطلبات السحب والبيانات الوصفية، واشترك في أحداث طلبات السحب ومراجعاتها.</value>
+    <value>امنحه صلاحية القراءة لطلبات الدمج والبيانات الوصفية، واشترك في أحداث طلبات الدمج ومراجعاتها.</value>
   </data>
   <data name="GitHubAppId" xml:space="preserve">
     <value>معرّف التطبيق</value>
@@ -4210,7 +4210,7 @@
     <value>سر Webhook</value>
   </data>
   <data name="PullRequestAddress" xml:space="preserve">
-    <value>طلب سحب على GitHub</value>
+    <value>طلب دمج على GitHub</value>
   </data>
   <data name="PullRequestAddressHint" xml:space="preserve">
     <value>الصق عنوانه ليتولى GitHub قرار المراجعة.</value>
@@ -4261,10 +4261,10 @@
     <value>على GitHub بانتظار</value>
   </data>
   <data name="MustBeMerged" xml:space="preserve">
-    <value>يجب دمج طلبات السحب، لا الموافقة عليها فقط</value>
+    <value>يجب تنفيذ طلبات الدمج، لا الموافقة عليها فقط</value>
   </data>
   <data name="NeedNotBeMerged" xml:space="preserve">
-    <value>لا يلزم دمج طلب السحب الموافق عليه</value>
+    <value>لا يلزم تنفيذ طلب الدمج الموافق عليه</value>
   </data>
   <data name="PauseWaitingOnMerge" xml:space="preserve">
     <value>بانتظار الدمج</value>
@@ -4273,19 +4273,19 @@
     <value>بانتظار الدمج</value>
   </data>
   <data name="RefusalInvalidPullRequestAddress" xml:space="preserve">
-    <value>أدخل عنوان طلب سحب على GitHub المتصل.</value>
+    <value>أدخل عنوان طلب دمج على GitHub المتصل.</value>
   </data>
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
     <value>GitHub غير متصل. يربطه مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مسؤولي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
+    <value>تعذّر على Hasana قراءة طلب الدمج هذا. تحقّق من عنوانه، أو اسأل أحد مسؤولي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
   </data>
   <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
-    <value>يمكن ربط 10 طلبات سحب جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
+    <value>يمكن ربط 10 طلبات دمج جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
   </data>
   <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
-    <value>طلبت قراءة طلبات سحب كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
+    <value>طلبت قراءة طلبات دمج كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>
@@ -4312,7 +4312,7 @@
     <value>اسم المؤسسة أطول من اللازم.</value>
   </data>
   <data name="RefusalGitHubDecidesReview" xml:space="preserve">
-    <value>قرار طلب السحب هذا يعود إلى GitHub، فلا يُسمّى له مراجعون هنا.</value>
+    <value>قرار طلب الدمج هذا يعود إلى GitHub، فلا يُسمّى له مراجعون هنا.</value>
   </data>
   <data name="ScanStateReady" xml:space="preserve">
     <value>جاهز</value>
@@ -15427,7 +15427,7 @@
     <value>اجعل الفرق مطابقة لمجموعات دليلك.</value>
   </data>
   <data name="SettingsAboutGitHub" xml:space="preserve">
-    <value>تابع طلبات السحب من المهام التي تخصها.</value>
+    <value>تابع طلبات الدمج من المهام التي تخصها.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
     <value>أرسل الإشعارات إلى الأشخاص في Slack.</value>
