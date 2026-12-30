@@ -20,6 +20,15 @@ internal sealed class FakePullRequest(int number, string repository)
 
     public bool IsDraft { get; set; }
 
+    /// <summary>The login of who opened it; null for a deleted account.</summary>
+    public string? OpenedBy { get; set; } = "mona-dev";
+
+    public DateTimeOffset OpenedAt { get; set; } = HasanaServer.START;
+
+    public string SourceBranch { get; set; } = "feature/new-hero";
+
+    public int Additions { get; set; } = 128;
+
     /// <summary>Whether the repository has no such pull request any more.</summary>
     public bool IsMissing { get; set; }
 
@@ -59,6 +68,13 @@ internal sealed class FakePullRequest(int number, string repository)
         ["title"] = Title,
         ["state"] = State,
         ["isDraft"] = IsDraft,
+        ["createdAt"] = Written(OpenedAt),
+        ["additions"] = Additions,
+        ["deletions"] = 34,
+        ["changedFiles"] = 6,
+        ["headRefName"] = SourceBranch,
+        ["baseRefName"] = "main",
+        ["author"] = OpenedBy is null ? null : new JsonObject { ["login"] = OpenedBy },
         ["mergedAt"] = State == "MERGED" ? Written(ClosedAt) : null,
         ["closedAt"] = State == "OPEN" ? null : Written(ClosedAt),
         ["reviewDecision"] = IsDecisionFailing ? null : Decision,

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230193958_KeepGitHubReviewState";
+    public override string LastMigrationId => "20261230205208_PullRequestFacts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1723,10 +1723,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("Additions")
+                    .HasColumnType("integer")
+                    .HasColumnName("additions");
+
+                b.Property<int>("ChangedFiles")
+                    .HasColumnType("integer")
+                    .HasColumnName("changed_files");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
                 b.Property<string>("Decision")
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("decision");
+
+                b.Property<int>("Deletions")
+                    .HasColumnType("integer")
+                    .HasColumnName("deletions");
 
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
@@ -1747,6 +1763,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Number")
                     .HasColumnType("integer")
                     .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<string>("OpenedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("opened_by");
 
                 b.Property<string>("Owner")
                     .IsRequired()
@@ -1773,11 +1798,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text[]")
                     .HasColumnName("requested_names");
 
+                b.Property<string>("SourceBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("source_branch");
+
                 b.Property<string>("State")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("state");
+
+                b.Property<string>("TargetBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("target_branch");
 
                 b.Property<string>("Title")
                     .IsRequired()

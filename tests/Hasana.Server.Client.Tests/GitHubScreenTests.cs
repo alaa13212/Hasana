@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
@@ -186,18 +187,128 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Draft", "Waiting on GitHub for")]
-    [InlineData("ar", "مسودة", "على GitHub بانتظار")]
-    public void The_task_shows_the_pull_request_its_state_and_who_GitHub_waits_on(string code, string draft, string waiting)
+    [InlineData("en", PullRequestState.Open, true, "Draft", "Not ready yet")]
+    [InlineData("ar", PullRequestState.Open, true, "مسودة", "ليس جاهزًا بعد")]
+    [InlineData("en", PullRequestState.Open, false, "Open", "Nobody asked yet")]
+    [InlineData("ar", PullRequestState.Open, false, "مفتوح", "لم يُطلب من أحد بعد")]
+    [InlineData("en", PullRequestState.Merged, false, "Merged", null)]
+    [InlineData("ar", PullRequestState.Merged, false, "مدموج", null)]
+    [InlineData("en", PullRequestState.Closed, true, "Closed", null)]
+    [InlineData("ar", PullRequestState.Closed, true, "مغلق", null)]
+    public void The_card_says_the_state_in_words_and_its_own_icon_and_when_it_ended(string code, PullRequestState state, bool isDraft, string word, string? review)
+    {
+        UseLanguage(code);
+        DateTimeOffset? closedAt = state == PullRequestState.Open ? null : DateTimeOffset.UnixEpoch;
+
+        IRenderedComponent<TaskReview> screen = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { State = state, IsDraft = isDraft, ClosedAt = closedAt })));
+
+        Assert.Equal(word, screen.Find("#pull-request-5-state > span").TextContent);
+        Assert.Equal(closedAt is null ? 0 : 1, screen.FindAll("#pull-request-5-state > time").Count);
+        Assert.Equal(review, screen.FindAll("#pull-request-5-review dd").SingleOrDefault()?.TextContent.Trim());
+        Assert.Empty(screen.FindAll("#pull-request-5 .reviewers"));
+        AssertFitsAPhone(screen);
+    }
+
+    [Fact]
+    public void Draft_open_merged_and_closed_each_have_an_icon_of_their_own()
+    {
+        UseLanguage("en");
+        PullRequestView[] pulls = [Pull(), Pull() with { IsDraft = true }, Pull() with { State = PullRequestState.Merged }, Pull() with { State = PullRequestState.Closed }];
+
+        IEnumerable<string> icons = pulls.Select(pull => Card(pull).Find("#pull-state svg").InnerHtml);
+
+        Assert.Equal(pulls.Length, icons.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("en", "Lines added: 12,840, removed: 34", "in 6 files", "Opened by omar-dev", "read from GitHub")]
+    [InlineData("ar", "الأسطر المضافة: 12,840، المحذوفة: 34", "في 6 ملفات", "فتحه omar-dev", "قُرئ من GitHub")]
+    public void The_card_opens_on_GitHub_and_shows_its_size_its_branches_who_opened_it_and_when_it_was_read(string code, string lines, string files, string opened, string read)
     {
         UseLanguage(code);
 
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { IsDraft = true, RequestedNames = ["octocat"] })));
+        IRenderedComponent<PullRequestCard> card = Card(Pull());
 
-        string shown = review.Find("#pull-request-5").TextContent;
-        Assert.Equal(URL, review.Find("#pull-request-5 a").GetAttribute("href"));
-        Assert.All(["alnoor/site#7", "Draw the new hero", draft, waiting, "octocat"], words => Assert.Contains(words, shown));
-        AssertFitsAPhone(review);
+        Assert.Equal((URL, "Draw the new hero"), (card.Find("#pull-link").GetAttribute("href"), card.Find("#pull-link").TextContent));
+        Assert.Contains("alnoor/site#7", card.Find(".pull-request-head").TextContent);
+        Assert.All([lines, files, "+12,840"], words => Assert.Contains(words, card.Find("#pull-size").TextContent));
+        Assert.Equal(["feature/keep-cart", "main"], card.FindAll("#pull-branches [title]").Select(branch => branch.GetAttribute("title")));
+        Assert.All([opened, read], words => Assert.Contains(words, card.Find(".pull-request-foot").TextContent));
+        AssertFitsAPhone(card);
+    }
+
+    [Theory]
+    [InlineData("en", "Opened ")]
+    [InlineData("ar", "فُتح ")]
+    public void A_card_whose_opener_is_unknown_says_only_when_it_was_opened(string code, string words)
+    {
+        UseLanguage(code);
+
+        Assert.StartsWith(words, Card(Pull() with { OpenedBy = null }).Find(".pull-request-foot > span").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Changes requested", "Changes requested", "Approved", "Asked to review", "asked again")]
+    [InlineData("ar", "طُلبت تعديلات", "طُلبت تعديلات", "تمت الموافقة", "بانتظار المراجعة", "طُلبت المراجعة من جديد")]
+    public void The_card_lists_each_reviewer_once_with_their_verdict_and_those_still_asked(string code, string state, string changes, string approved, string asked, string again)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<PullRequestCard> card = Card(Pull() with
+        {
+            ReviewState = ReviewDecision.ChangesRequested,
+            Reviews = [new GitHubReviewView("sara-k", Verdict.RequestChanges, DateTimeOffset.UnixEpoch), new GitHubReviewView("yousef99", Verdict.Approve, DateTimeOffset.UnixEpoch)],
+            RequestedNames = ["sara-k", "store-reviews"],
+        });
+
+        Assert.Equal(state, card.Find("#pull-review dd").TextContent.Trim());
+        Assert.Equal([("sara-k", changes), ("yousef99", approved), ("store-reviews", asked)],
+            card.FindAll(".reviewer").Select(line => (line.QuerySelector("bdi")!.TextContent, line.QuerySelector(".reviewer-answer")!.TextContent.Trim())));
+        Assert.Equal([true, false, false], card.FindAll(".reviewer").Select(line => line.TextContent.Contains(again, StringComparison.Ordinal)));
+        Assert.Equal(2, card.FindAll(".reviewer time").Count);
+        AssertFitsAPhone(card);
+    }
+
+    [Theory]
+    [InlineData("en", "Waiting for a review")]
+    [InlineData("ar", "بانتظار مراجعة")]
+    public void The_card_waits_for_a_review_while_somebody_is_asked_or_one_approval_is_not_enough(string code, string words)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(words, Card(Pull() with { RequestedNames = ["octocat"] }).Find("#pull-review dd").TextContent.Trim());
+        Assert.Equal(words, Card(Pull() with { Reviews = [new GitHubReviewView("octocat", Verdict.Approve, DateTimeOffset.UnixEpoch)] }).Find("#pull-review dd").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "GitHub cannot be read. This is what it said")]
+    [InlineData("ar", "تتعذّر القراءة من GitHub. هذا ما ورد منه")]
+    public void An_unreadable_card_says_how_old_its_facts_are(string code, string words)
+    {
+        UseLanguage(code);
+
+        IElement alert = Card(Pull() with { IsUnreadable = true }).Find("#pull-unreadable[role=alert]");
+
+        Assert.StartsWith(words, alert.TextContent.Trim());
+        Assert.NotNull(alert.QuerySelector("time"));
+        Assert.Empty(Card(Pull()).FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_line_of_the_kind_shows_above_a_card_only_when_the_team_named_it(string code)
+    {
+        UseLanguage(code);
+        DeliverableKindSummary unnamed = new(2, string.Empty, DeliverableCarries.PullRequest, DeliverableIcon.PullRequest);
+
+        Assert.Empty(ShownAs(unnamed).FindAll("#deliverable-kind-5"));
+        Assert.Contains("Site change", ShownAs(unnamed with { Name = "Site change" }).Find("#deliverable-kind-5").TextContent);
+
+        IRenderedComponent<TaskReview> ShownAs(DeliverableKindSummary kind)
+        {
+            TaskDetail task = Asked(Pull());
+            return Render<TaskReview>(parameters => parameters.AddTask(task with { Review = task.Review! with { Deliverables = [task.Review.Deliverables[0] with { Kind = kind }] } }));
+        }
     }
 
     [Theory]
@@ -219,8 +330,8 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Approved", "Last read from GitHub")]
-    [InlineData("ar", "موافَق عليه", "آخر قراءة من GitHub")]
+    [InlineData("en", "Approved", "read from GitHub")]
+    [InlineData("ar", "موافَق عليه", "قُرئ من GitHub")]
     public void The_pull_request_shows_its_own_review_state_the_reviews_that_stand_and_when_it_was_read_after_the_Review_is_over(string code, string state, string read)
     {
         UseLanguage(code);
@@ -353,7 +464,9 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Assert.Equal((URL, 0), (sent.PullRequestUrl, sent.ReviewerIds.Count));
     }
 
-    private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, false, false, true, [], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
+    private IRenderedComponent<PullRequestCard> Card(PullRequestView pull) => Render<PullRequestCard>(parameters => parameters.Add(card => card.Id, "pull").Add(card => card.Pull, pull));
+
+    private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, "omar-dev", DateTimeOffset.UnixEpoch, null, "feature/keep-cart", "main", new PullRequestSize(12840, 34, 6), false, false, true, [], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
 
     private static TaskDetail Asked(PullRequestView pull) => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {

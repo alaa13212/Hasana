@@ -126,6 +126,14 @@ public enum IconName
     Image,
 
     PullRequest,
+    PullRequestDraft,
+    PullRequestClosed,
+    PullRequestMerged,
+
+    /// <summary>GitHub's mark, a filled shape.</summary>
+    GitHub,
+
+    ArrowForward,
 
     Portfolio,
 

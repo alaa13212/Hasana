@@ -19,6 +19,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Views;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Pins;
@@ -106,7 +107,9 @@ public sealed class NamedItemsTests
         [typeof(VerdictNames)] = Of((nameof(VerdictNames.Approve), OF_COPY), (nameof(VerdictNames.RequestChanges), OF_COPY), (nameof(VerdictNames.Reject), OF_COPY)),
         [typeof(VerdictView)] = Of((nameof(VerdictView.CommentHtml), MENTIONS)),
         [typeof(GitHubReviewView)] = Of((nameof(GitHubReviewView.Login), OF_COPY)),
-        [typeof(PullRequestView)] = Of((nameof(PullRequestView.Url), OF_COPY), (nameof(PullRequestView.Repository), OF_COPY), (nameof(PullRequestView.Title), OF_COPY), (nameof(PullRequestView.RequestedNames), OF_COPY)),
+        [typeof(PullRequestView)] = Of((nameof(PullRequestView.Url), OF_COPY), (nameof(PullRequestView.Repository), OF_COPY), (nameof(PullRequestView.Title), OF_COPY), (nameof(PullRequestView.RequestedNames), OF_COPY),
+            (nameof(PullRequestView.OpenedBy), OF_COPY), (nameof(PullRequestView.SourceBranch), OF_COPY), (nameof(PullRequestView.TargetBranch), OF_COPY)),
+        [typeof(PullRequestSize)] = Of(),
         [typeof(DeliverableKindSummary)] = Of((nameof(DeliverableKindSummary.Name), OF_COPY)),
         [typeof(ReviewDue)] = Of(),
         [typeof(DecisionRequestView)] = Of((nameof(DecisionRequestView.TypeName), OF_COPY)),

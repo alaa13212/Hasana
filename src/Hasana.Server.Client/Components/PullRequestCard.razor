@@ -1,0 +1,138 @@
+@using System.Globalization
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.GitHub
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<article id="@Id" class="pull-request" aria-label="@Localizer["PullRequestNamed", Pull.Title.Isolated()]">
+    <div class="pull-request-head">
+        <Icon Name="IconName.GitHub"/>
+        <a id="@($"{Id}-link")" class="pull-request-title" href="@Pull.Url" target="_blank" rel="noopener noreferrer" title="@Localizer["OpenOnGitHub"]"><UserText Text="@Pull.Title"/></a>
+        <p class="pull-request-standing">
+            <span id="@($"{Id}-state")" class="pull-request-state" data-state="@(IsDraft ? "Draft" : Pull.State)">
+                <Icon Name="StateIcon" Class="size-4"/>
+                <span>@Localizer[IsDraft ? "PullRequestDraft" : EnumStringExtensions.KeyOf(Pull.State)]</span>
+                @if (Pull.ClosedAt is { } closedAt)
+                {
+                    <RelativeTime At="closedAt"/>
+                }
+            </span>
+            <bdi dir="ltr">@($"{Pull.Repository}#{Pull.Number}")</bdi>
+        </p>
+    </div>
+    @if (Pull.IsUnreadable)
+    {
+        <p id="@($"{Id}-unreadable")" class="pull-request-unreadable" role="alert">
+            <Icon Name="IconName.CloudOff" Class="size-4 shrink-0"/>
+            <span>@Localizer.WithUserText("PullRequestUnreadable", TimeOf(Pull.ReadAt))</span>
+        </p>
+    }
+    <dl class="pull-request-facts">
+        @if (Pull.State == PullRequestState.Open || Pull.ReviewState != ReviewDecision.ReviewRequired)
+        {
+            <div id="@($"{Id}-review")">
+                <dt>@Localizer["ReviewOnGitHub"]</dt>
+                <dd>@VerdictOf(ReviewVerdict, Localizer[ReviewKey])</dd>
+            </div>
+        }
+        <div id="@($"{Id}-size")">
+            <dt>@Localizer["PullRequestSize"]</dt>
+            <dd>
+                <bdi dir="ltr" aria-hidden="true"><span class="text-success">+@Pull.Size.Additions.ToString("N0", CultureInfo.CurrentCulture)</span> <span class="text-error">&minus;@Pull.Size.Deletions.ToString("N0", CultureInfo.CurrentCulture)</span></bdi>
+                <span class="sr-only">@Localizer["PullRequestLines", Pull.Size.Additions.ToString("N0", CultureInfo.CurrentCulture), Pull.Size.Deletions.ToString("N0", CultureInfo.CurrentCulture)]</span>
+                <span class="text-muted">@Localizer["PullRequestFiles".PluralKey(Pull.Size.ChangedFiles), Pull.Size.ChangedFiles.ToString("N0", CultureInfo.CurrentCulture)]</span>
+            </dd>
+        </div>
+        <div id="@($"{Id}-branches")">
+            <dt>@Localizer["PullRequestBranches"]</dt>
+            <dd class="is-directed">
+                <bdi dir="ltr" class="pull-request-branch" title="@Pull.SourceBranch">@Pull.SourceBranch</bdi>
+                <Icon Name="IconName.ArrowForward" Class="size-4 shrink-0"/>
+                <span class="sr-only">@Localizer["BranchInto"]</span>
+                <bdi dir="ltr" class="pull-request-branch" title="@Pull.TargetBranch">@Pull.TargetBranch</bdi>
+            </dd>
+        </div>
+    </dl>
+    @if (Pull.Reviews.Count + AskedNames.Count > 0)
+    {
+        <ul class="reviewers" aria-label="@Localizer["Reviewers"]">
+            @foreach (GitHubReviewView review in Pull.Reviews)
+            {
+                @LineOf(review.Login, review)
+            }
+            @foreach (string name in AskedNames.Where(name => Pull.Reviews.All(review => review.Login != name)))
+            {
+                @LineOf(name, null)
+            }
+        </ul>
+    }
+    <p class="pull-request-foot text-muted">
+        <span>@(Pull.OpenedBy is { } openedBy ? Localizer.WithUserText("PullRequestOpenedBy", openedBy, TimeOf(Pull.OpenedAt)) : Localizer.WithUserText("PullRequestOpened", TimeOf(Pull.OpenedAt)))</span>
+        <span aria-hidden="true">·</span>
+        <span>@Localizer["ReadFromGitHub"] <RelativeTime At="Pull.ReadAt"/></span>
+    </p>
+</article>
+
+@code {
+    /// <summary>The element id, which those of its parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public PullRequestView Pull { get; set; } = null!;
+
+    private bool IsDraft => Pull is { IsDraft: true, State: PullRequestState.Open };
+
+    private IconName StateIcon => Pull.State switch
+    {
+        PullRequestState.Merged => IconName.PullRequestMerged,
+        PullRequestState.Closed => IconName.PullRequestClosed,
+        _ => IsDraft ? IconName.PullRequestDraft : IconName.PullRequest,
+    };
+
+    /// <summary>The names whose review GitHub still waits for; none once it is merged or closed.</summary>
+    private IReadOnlyList<string> AskedNames => Pull.State == PullRequestState.Open ? Pull.RequestedNames : [];
+
+    /// <summary>The verdict its reviews on GitHub come to; null while there is none.</summary>
+    private Verdict? ReviewVerdict => Pull.ReviewState switch
+    {
+        ReviewDecision.Approved => Verdict.Approve,
+        ReviewDecision.ChangesRequested => Verdict.RequestChanges,
+        _ => null,
+    };
+
+    /// <summary>The key of the words for how its review on GitHub stands.</summary>
+    private string ReviewKey =>
+        Pull.ReviewState != ReviewDecision.ReviewRequired ? EnumStringExtensions.KeyOf(Pull.ReviewState)
+        : IsDraft ? "PullRequestNotReady"
+        : Pull.Reviews.Count + AskedNames.Count == 0 ? "NobodyAskedOnGitHub"
+        : EnumStringExtensions.KeyOf(ReviewDecision.ReviewRequired);
+
+    private static RenderFragment TimeOf(DateTimeOffset at) => @<RelativeTime At="at"/>;
+
+    private static RenderFragment VerdictOf(Verdict? verdict, string words) =>
+        @<span class="pull-request-verdict" data-verdict="@verdict">
+            <Icon Name="@(verdict switch { Verdict.Approve => IconName.Check, Verdict.RequestChanges => IconName.Pencil, _ => IconName.Clock })" Class="size-4 shrink-0"/>
+            <span>@words</span>
+        </span>;
+
+    /// <summary>The line of a reviewer: their name, when they answered and their verdict; <paramref name="review" /> is null for one who is only asked.</summary>
+    private RenderFragment LineOf(string name, GitHubReviewView? review) =>
+        @<li class="reviewer">
+            <span class="avatar-initials avatar-initials-sm" data-initials="@name.Initials()" aria-hidden="true"></span>
+            <div class="reviewer-name">
+                <span class="font-medium"><UserText Text="@name"/></span>
+                @if (review is not null)
+                {
+                    <RelativeTime At="review.At"/>
+                    @if (AskedNames.Contains(name))
+                    {
+                        <span class="text-muted">@Localizer["AskedAgainOnGitHub"]</span>
+                    }
+                }
+            </div>
+            <div class="reviewer-answer">@VerdictOf(review?.Kind, review is null ? Localizer["AskedOnGitHub"] : Localizer[$"GivenVerdict{review.Kind}"])</div>
+        </li>;
+}
