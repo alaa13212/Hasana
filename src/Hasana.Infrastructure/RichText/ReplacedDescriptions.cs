@@ -45,7 +45,7 @@ internal sealed class ReplacedDescriptions(HasanaDbContext db, IVisibility visib
     {
         (IDescribed item, string previous, WrittenText written, _) = replacement;
         if (actor.IsAgent)
-            return previous.WordsRarerIn(item.Description).Count == 0 ? [] : [await FindLastWriterAsync(item, previous, cancellationToken)];
+            return previous.StandsIn(item.Description) ? [] : [await FindLastWriterAsync(item, previous, cancellationToken)];
 
         if (written.StartedFrom is not { } startedFrom)
             return [];

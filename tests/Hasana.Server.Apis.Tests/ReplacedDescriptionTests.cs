@@ -83,7 +83,7 @@ public sealed class ReplacedDescriptionTests(PostgresContainer postgres) : IAsyn
     {
         int read = await EditorOf(_sara).SaveAsync("Call", null);
         int omars = await EditorOf(_omar).SaveAsync("Call the phone", read);
-        await EditorOf(_huda).SaveAsync("Call the door", omars);
+        await EditorOf(_huda).SaveAsync("Call a door", omars);
 
         await EditorOf(_sara).SaveAsync("Call me", read);
 
@@ -170,6 +170,17 @@ public sealed class ReplacedDescriptionTests(PostgresContainer postgres) : IAsyn
         await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "And anew" } });
         Assert.Single(await ToldAsync(_huda));
         Assert.Empty(await ToldAsync(_sara));
+    }
+
+    [Fact]
+    public async Task An_Agent_that_only_puts_the_words_in_another_order_tells_whoever_saved_them()
+    {
+        await EditorOf(_omar).SaveAsync("Ali pays Omar", null);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_sara.Browser)).AccessToken);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Omar pays Ali" } });
+
+        Assert.Single(await ToldAsync(_omar));
     }
 
     [Fact]

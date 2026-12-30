@@ -6,7 +6,9 @@ public sealed class EarlierDescriptionTests
 {
     [Theory]
     [InlineData("Call", "Call the phone", "Call the phone", "Call", true)]
-    [InlineData("Call", "Call the phone", "Call the door", "Call me", false)]
+    [InlineData("Call", "Call the phone", "Call a door", "Call me", false)]
+    [InlineData("Call", "Call Ali 0501234567", "Call Ali on 0501234567", "Call me", true)]
+    [InlineData("Call", "Call Phone: 0501234567", "Call Mobile: 0501234567", "Call me", true)]
     [InlineData("Call", "Call the phone now", "Call the phone later", "Call me", true)]
     [InlineData("Call", "Call Omar", "Please Call Omar today", "Call me", true)]
     [InlineData("Call", "Call the phone", "Call the phone", "Call at the old phone", false)]

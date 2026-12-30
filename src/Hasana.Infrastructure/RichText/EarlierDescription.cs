@@ -16,8 +16,8 @@ internal sealed record EarlierDescription
     public required string After { get; init; }
 
     /// <summary>
-    ///     Whether <paramref name="next" />, written over <paramref name="previous" />, dropped any of the words this added that still stood there. One word left of
-    ///     several added together does not stand.
+    ///     Whether <paramref name="next" />, written over <paramref name="previous" />, dropped any of the words this added that still stood there. A word that
+    ///     still stands beside another added with it is not dropped.
     /// </summary>
     public bool IsLostBetween(string previous, string next, CancellationToken cancellationToken)
     {
@@ -28,9 +28,11 @@ internal sealed record EarlierDescription
         Dictionary<string, int> before = CountPieces(Before);
         Dictionary<string, int> standing = CountPieces(previous);
         Dictionary<string, int> kept = CountPieces(next);
-        return AddedPieces(cancellationToken).Any(piece => standing.GetValueOrDefault(piece) > before.GetValueOrDefault(piece)
-                                                           && standing.GetValueOrDefault(piece) > kept.GetValueOrDefault(piece)
-                                                           && piece.Words().Any(dropped.Contains));
+        return AddedTogether(cancellationToken).Any(together =>
+        {
+            HashSet<string> keptBeside = together.Pairs().Where(pair => standing.ContainsKey(pair) && kept.GetValueOrDefault(pair) >= standing[pair]).SelectMany(pair => pair.Words()).ToHashSet();
+            return together.Any(word => dropped.Contains(word) && standing[word] > before.GetValueOrDefault(word) && !keptBeside.Contains(word));
+        });
     }
 
     /// <summary>How many times <paramref name="text" /> has each of its words and each two words next to each other.</summary>
@@ -40,31 +42,25 @@ internal sealed record EarlierDescription
         return words.Concat(words.Pairs()).CountBy(piece => piece).ToDictionary();
     }
 
-    /// <summary>What this added: each word added alone, and each two next to each other of those added together.</summary>
-    private IEnumerable<string> AddedPieces(CancellationToken cancellationToken)
+    /// <summary>The words this added, those next to each other in one list.</summary>
+    private List<List<string>> AddedTogether(CancellationToken cancellationToken)
     {
         string[] after = After.Words();
         Dictionary<string, int> ids = new();
         int[] beforeIds = Before.Words().Select(IdOf).ToArray();
         int[] afterIds = after.Select(IdOf).ToArray();
-        List<string> together = [];
-        int last = 0;
+        List<List<string>> runs = [];
+        int? last = null;
         foreach (int index in beforeIds.EditsTo(afterIds, cancellationToken).Where(edit => edit.Kind == ListEditKind.Add).Select(edit => edit.Index))
         {
-            if (together.Count > 0 && index != last + 1)
-            {
-                foreach (string piece in PiecesOf(together))
-                    yield return piece;
+            if (index != last + 1)
+                runs.Add([]);
 
-                together = [];
-            }
-
-            together.Add(after[index]);
+            runs[^1].Add(after[index]);
             last = index;
         }
 
-        foreach (string piece in PiecesOf(together))
-            yield return piece;
+        return runs;
 
         int IdOf(string word)
         {
@@ -72,6 +68,4 @@ internal sealed record EarlierDescription
             return ids[word];
         }
     }
-
-    private static IEnumerable<string> PiecesOf(List<string> together) => together.Count == 1 ? together : together.Pairs();
 }
