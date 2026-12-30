@@ -258,7 +258,7 @@ public sealed class SlackScreenTests : LocalisedContextBase
         IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
         Assert.Equal([push, "Slack"], page.FindAll(".choice-grid th[scope=col]").Select(heading => heading.TextContent));
         Assert.Equal(named, page.Find("label[for=slack-choice-Mentions]").TextContent.Trim());
-        Assert.Equal([true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#slack-choice-{topic}").HasAttribute("checked")));
+        Assert.Equal([true, true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#slack-choice-{topic}").HasAttribute("checked")));
         AssertFitsAPhone(page);
 
         page.Find("#slack-choice-Mentions").Change(false);

@@ -92,5 +92,5 @@ public sealed class RefusalRulesTests
     [InlineData(CustomFieldKind.Date, false)]
     [InlineData(CustomFieldKind.Duration, false)]
     public void A_Portfolio_field_is_a_text_a_number_or_a_Dropdown(CustomFieldKind kind, bool isTaken) =>
-        Assert.Equal(isTaken ? [] : [new FieldRefusal(nameof(NewPortfolioFieldForm.Kind), Refusal.UnknownFieldKind)], RefusalRules.Check(new NewPortfolioFieldForm { Name = "Phase", Kind = kind }));
+        Assert.Equal(isTaken ? [] : [new FieldRefusal(nameof(NewPortfolioFieldForm.Kind), Refusal.UnknownFieldKind)], RefusalRules.Check(new NewPortfolioFieldForm { Name = "Phase", Kind = kind, OptionNames = kind == CustomFieldKind.Dropdown ? ["Design"] : [] }));
 }

@@ -600,7 +600,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         long project = ProjectId(await Mapping.GetAsync(new AsanaMappingQuery(), Ct), "Spring release");
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project, TeamId = TestWorkspace.UNKNOWN_ID }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTeam, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = project }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaProject, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = TestWorkspace.UNKNOWN_ID, TeamId = _art }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAsanaProject, () => Mapping.SignOffAsync(new ProjectSignOff { ProjectId = TestWorkspace.UNKNOWN_ID }, Ct));
     }
