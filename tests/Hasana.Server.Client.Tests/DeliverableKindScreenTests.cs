@@ -567,7 +567,8 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
             Outcome = ReviewOutcome.ChangesRequested,
             Rule = ApprovalRule.AtLeast,
             ApprovalsAsked = 2,
-            PullRequest = new PullRequestView(PULL_URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, isUnreadable, false, true, []),
+            PullRequest = new PullRequestView(PULL_URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, "omar-dev", DateTimeOffset.UnixEpoch, null, "hero", "main",
+                new PullRequestSize(1, 2, 3), isUnreadable, false, true, [], ReviewDecision.ChangesRequested, [], DateTimeOffset.UnixEpoch),
         };
         IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(detail with { Review = detail.Review with { Deliverables = [sentBack] } });
 
