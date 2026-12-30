@@ -388,6 +388,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.DisconnectAsync(default), new SignInProviderSettings(null, true, false));
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
+        server.Answer<IPasswordResetService, PasswordResetDetails>(service => service.OpenAsync(default!, default), new PasswordResetDetails(false));
         server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
 
         server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false, true));
@@ -451,6 +452,7 @@ internal static class DefaultServerAnswers
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
         server.Answer<ITurnstileService, TurnstileSettings>(service => service.GetSettingsAsync(default), new TurnstileSettings(null, TurnstileKeyState.Unchecked));
+        server.Answer<IOrganisationSettingsService, MissingAuthenticatorCodes>(service => service.GetMissingAuthenticatorCodesAsync(default), new MissingAuthenticatorCodes(0, false));
         server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), 0);
         server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding());
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));

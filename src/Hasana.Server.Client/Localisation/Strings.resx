@@ -108,8 +108,14 @@
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>Enter one email address, such as name@example.com.</value>
   </data>
+  <data name="RefusalMissingEmail" xml:space="preserve">
+    <value>Enter your email.</value>
+  </data>
   <data name="RefusalShortPassword" xml:space="preserve">
     <value>Use at least 14 characters.</value>
+  </data>
+  <data name="RefusalMissingPassword" xml:space="preserve">
+    <value>Enter your password.</value>
   </data>
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>That email and password don't match an account.</value>
@@ -972,6 +978,27 @@
   <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
     <value>Require authenticator codes</value>
   </data>
+  <data name="AddOwnAuthenticatorCode" xml:space="preserve">
+    <value>Add yours</value>
+  </data>
+  <data name="PeopleHeldBackZero" xml:space="preserve">
+    <value>Everyone has an authenticator code.</value>
+  </data>
+  <data name="PeopleHeldBackOne" xml:space="preserve">
+    <value>One person has no authenticator code. Turning this on holds them back at once, until they add one.</value>
+  </data>
+  <data name="PeopleHeldBackTwo" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackFew" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackMany" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackOther" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
   <data name="SettingOn" xml:space="preserve">
     <value>On</value>
   </data>
@@ -1034,6 +1061,9 @@
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>This account has no authenticator code.</value>
+  </data>
+  <data name="RefusalOwnAuthenticatorCodeMissing" xml:space="preserve">
+    <value>Add your own authenticator code before you require them.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
@@ -12047,6 +12077,12 @@
   </data>
   <data name="PasswordSavedUseProvider" xml:space="preserve">
     <value>Your password is saved. Sign in with your organisation account to go on.</value>
+  </data>
+  <data name="PasswordSavedUseCode" xml:space="preserve">
+    <value>Password saved. Sign in with it and your authenticator code.</value>
+  </data>
+  <data name="AskForNewResetLink" xml:space="preserve">
+    <value>Ask for a new link</value>
   </data>
   <data name="AcceptInviteIntroProvider" xml:space="preserve">
     <value>Choose a password for your Hasana account, then sign in with your organisation account.</value>

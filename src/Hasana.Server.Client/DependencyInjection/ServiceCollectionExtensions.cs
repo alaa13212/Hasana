@@ -62,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFilterChoiceMemory, FilterChoiceMemory>();
         services.AddScoped<IPageInView, PageInView>();
         services.AddScoped<IPaletteActions, PaletteActions>();
+        services.AddSingleton<ISigningOut, SigningOut>();
         services.AddScoped<ISignOut, SignOut>();
         services.AddSingleton<IConnection, Connection>();
         services.AddSingleton<IBrowserCopies, BrowserCopies>();
@@ -110,8 +111,9 @@ public static class ServiceCollectionExtensions
         {
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();
             IDeviceCopies copies = provider.GetRequiredService<IDeviceCopies>();
+            ISigningOut signingOut = provider.GetRequiredService<ISigningOut>();
             Uri hubUrl = navigation.ToAbsoluteUri(LiveUpdateMessages.PATH);
-            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies, signingOut), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
         });
         return services;
     }

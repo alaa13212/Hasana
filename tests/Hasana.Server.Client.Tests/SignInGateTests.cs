@@ -17,6 +17,8 @@ public sealed class SignInGateTests : LocalisedContextBase
 
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
 
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
     public SignInGateTests() => Services.AddSingleton<TimeProvider>(_clock);
 
     [Theory]
@@ -48,6 +50,30 @@ public sealed class SignInGateTests : LocalisedContextBase
         _clock.Advance(SignInStateBase.ASK_EVERY);
 
         gate.WaitForAssertion(() => Assert.EndsWith(SignInPage.ROUTE, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("/projects/1?task=1", "/sign-in?return-to=%2Fprojects%2F1%3Ftask%3D1")]
+    [InlineData("/", "/sign-in")]
+    public void The_page_asked_for_without_a_session_is_kept_for_after_signing_in(string asked, string sentTo)
+    {
+        Return(null);
+        Navigation.NavigateTo(asked);
+
+        Render<SignInGate>(parameters => parameters.Add(shown => shown.Route, Home.ROUTE).Add(shown => shown.ChildContent, _ => CONTENT));
+
+        Assert.EndsWith(sentTo, Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Someone_who_must_add_a_code_first_keeps_the_page_they_signed_in_for()
+    {
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true, ShouldAddAuthenticatorCode: true));
+        Navigation.NavigateTo("/sign-in?return-to=%2Fprojects%2F1");
+
+        Render<SignInGate>(parameters => parameters.Add(shown => shown.Route, SignInPage.ROUTE).Add(shown => shown.ChildContent, _ => CONTENT));
+
+        Assert.EndsWith("/authenticator-code?return-to=%2Fprojects%2F1", Navigation.Uri, StringComparison.Ordinal);
     }
 
     [Fact]

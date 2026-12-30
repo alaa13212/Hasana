@@ -44,6 +44,21 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_page_asked_for_goes_to_the_provider_and_opens_once_back()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo("/sign-in?return-to=%2Fprojects%2F1");
+        Render<SignInPage>().Find("#provider-sign-in").Click();
+        Assert.Equal("/projects/1", Assert.Single(Server.Sent<ISignInService, ProviderSignInStart>(service => service.StartProviderSignInAsync(default!, default))).ReturnPath);
+        Server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default), new FinishedProviderSignIn(null, "/projects/1"));
+        ComeBackFromTheProvider("?code=the-code&state=the-state");
+
+        Render<ProviderCallbackPage>();
+
+        Assert.Equal("/projects/1", Navigation.History.First().Uri);
+    }
+
+    [Fact]
     public void Opening_sign_in_never_starts_the_provider_by_itself()
     {
         UseLanguage("en");
@@ -112,6 +127,8 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
         Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.ProviderSignInNeeded);
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("#password").Change("correct horse battery staple");
 
         page.Find("form").Submit();
 

@@ -44,7 +44,7 @@ else
     {
         string route = RouteOf(State!);
         if (route != Route)
-            Navigation.NavigateTo(route, replace: true);
+            Navigation.NavigateTo(AddressOf(route), replace: true);
 
         _shownState = null;
         ShowIfItBelongsHere();
@@ -54,8 +54,8 @@ else
     protected override void OnParametersSet()
     {
         ShowIfItBelongsHere();
-        if (_shownState is { Person: not null } shown && IsAway(shown) && !IsOn(SignInPage.ROUTE))
-            Navigation.NavigateTo(RouteOf(shown), replace: true);
+        if (_shownState is { Person: not null } shown && IsAway(shown) && !Navigation.IsOn(SignInPage.ROUTE))
+            Navigation.NavigateTo(AddressOf(RouteOf(shown)), replace: true);
     }
 
     private void ShowIfItBelongsHere()
@@ -75,11 +75,17 @@ else
         if (state.Person is null)
             return Visitor is null ? SignInPage.ROUTE : Route;
 
-        return state.ShouldAddAuthenticatorCode && !IsOn(AuthenticatorCodePage.ROUTE) ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
+        return state.ShouldAddAuthenticatorCode && !Navigation.IsOn(AuthenticatorCodePage.ROUTE) ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }
 
     /// <summary>Whether someone left the page meant for them: without a session for the sign-in page, or before adding the authenticator code they must.</summary>
     private bool IsAway(SignInState state) => RouteOf(state) != Route;
 
-    private bool IsOn(string route) => Navigation.PagePath() == route.TrimStart('/');
+    /// <summary>The address of <paramref name="route" /> that leads on to the page asked for: that page itself for the shell.</summary>
+    private string AddressOf(string route) => route switch
+    {
+        Home.ROUTE => Navigation.AskedPath(),
+        SetupPage.ROUTE => route,
+        _ => Navigation.HoldUpAddress(route),
+    };
 }

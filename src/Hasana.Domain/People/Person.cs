@@ -21,6 +21,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Whether the sign-in provider last gave another email for a person than <see cref="Email" />.</summary>
     public static readonly Expression<Func<Person, bool>> HAS_OUTDATED_EMAIL = person => person.ProviderEmail != null && person.ProviderEmail != person.Email;
 
+    /// <summary><see cref="IsWithoutAuthenticatorCode" />, as the database reads it.</summary>
+    public static readonly Expression<Func<Person, bool>> IS_WITHOUT_AUTHENTICATOR_CODE = person => person.PasswordHash != null && person.EncryptedAuthenticatorSecret == null;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -90,6 +93,9 @@ public sealed class Person : INamed, ISearchable
 
     public bool HasAuthenticatorCode => EncryptedAuthenticatorSecret is not null;
 
+    /// <summary>Whether the person has a password account without an authenticator code.</summary>
+    public bool IsWithoutAuthenticatorCode => HasPasswordAccount && !HasAuthenticatorCode;
+
     /// <summary>Whether the person or a workspace admin removed the person's picture, after which none shows until the person chooses one.</summary>
     public bool HasRemovedPicture { get; private set; }
 
@@ -113,7 +119,7 @@ public sealed class Person : INamed, ISearchable
     ///     on, and they have a password account without one.
     /// </summary>
     public bool MustAddAuthenticatorCode(bool isRequired, bool isPasswordSignInOn) =>
-        isRequired && isPasswordSignInOn && HasPasswordAccount && !HasAuthenticatorCode;
+        isRequired && isPasswordSignInOn && IsWithoutAuthenticatorCode;
 
     /// <summary>Picks the picture from <paramref name="source" /> to show, also after a removal.</summary>
     public void PickPicture(PersonPictureSource source) => (HasRemovedPicture, PickedPictureSource) = (false, source);

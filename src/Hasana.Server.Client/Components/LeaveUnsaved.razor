@@ -2,12 +2,14 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Layout
+@using Hasana.Server.Client.Navigation
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
+@inject ISigningOut SigningOut
 @inject IStringLocalizer<Strings> Localizer
 
-<NavigationLock ConfirmExternalNavigation="(IsLostOnClosing ?? IsUnsaved)()" OnBeforeInternalNavigation="HoldAsync"/>
+<NavigationLock ConfirmExternalNavigation="!SigningOut.IsUnderWay && (IsLostOnClosing ?? IsUnsaved)()" OnBeforeInternalNavigation="HoldAsync"/>
 <Modal Id="@DialogId" Title="@Localizer["LeaveUnsavedTitle"]" OnClosed="StayAsync">
     <p>@Localizer["LeaveUnsavedIntro"]</p>
     <div class="dialog-actions">
@@ -65,6 +67,8 @@
     {
         Guards?.Remove(this);
         PageGuards?.Remove(this);
+        SigningOut.Guards.Remove(this);
+        SigningOut.Changed -= FollowSigningOut;
         Navigation.LocationChanged -= Forget;
     }
 
@@ -124,13 +128,18 @@
     {
         Guards?.Add(this);
         PageGuards?.Add(this);
+        SigningOut.Guards.Add(this);
+        SigningOut.Changed += FollowSigningOut;
         Navigation.LocationChanged += Forget;
     }
+
+    /// <summary>Lets the browser close the page without asking once the person signs out.</summary>
+    private void FollowSigningOut(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private async Task HoldAsync(LocationChangingContext leaving)
     {
         string target = leaving.TargetLocation;
-        _isGivenUp = _isLeaving || target == _agreedTarget;
+        _isGivenUp = _isLeaving || SigningOut.IsUnderWay || target == _agreedTarget;
         if (_isGivenUp || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
             return;
 

@@ -13,6 +13,7 @@ using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -20,6 +21,8 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
 {
+    private const string SETTINGS_CALL = $"/{RemoteRoutes.PREFIX}/OrganisationSettingsService/Get";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -254,7 +257,10 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     public async Task A_workspace_admin_held_back_after_an_admin_sign_in_link_adds_a_code_without_a_password()
     {
         await using Install install = await OwnInstallAsync();
+        string secret = await install.AdminAddsACodeAsync();
         await install.AdminRequiresCodesAsync();
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await install.AdminCodes.RemoveAsync(new RemoveAuthenticatorCodeForm { Code = install.CodeFor(secret) }, Ct);
         (_, string token) = await AdminSignInLinkTests.IssueAsync(install.Server);
         CookieContainer browser = new();
         await install.Server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
@@ -397,7 +403,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task The_requirement_holds_a_member_who_signs_in_afterwards_and_the_workspace_admin_too()
+    public async Task The_requirement_holds_a_member_who_signs_in_afterwards_and_not_the_workspace_admin_who_had_to_add_a_code()
     {
         await using Install install = await OwnInstallAsync();
         await install.AdminRequiresCodesAsync();
@@ -406,7 +412,56 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await signIn.SignInAsync(install.OmarSignIn(), Ct);
 
         Assert.True((await signIn.GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
-        Assert.True((await install.Server.Api<ISignInService>(install.AdminBrowser).GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
+        Assert.False((await install.Server.Api<ISignInService>(install.AdminBrowser).GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
+    }
+
+    [Fact]
+    public async Task A_workspace_admin_without_a_code_cannot_require_them_and_sees_whom_it_holds_back()
+    {
+        await using Install install = await OwnInstallAsync();
+        OrganisationSettings settings = await install.AdminSettings.GetAsync(Ct);
+
+        await AssertRefusedAsync(Refusal.OwnAuthenticatorCodeMissing, () => install.AdminSettings.ChangeAsync(Form(settings, isRequired: true), Ct));
+
+        Assert.False((await install.AdminSettings.GetAsync(Ct)).IsAuthenticatorCodeRequired);
+        Assert.Equal(new MissingAuthenticatorCodes(2, IsOwnMissing: true), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
+        await install.AdminAddsACodeAsync();
+        Assert.Equal(new MissingAuthenticatorCodes(1, IsOwnMissing: false), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
+        await install.OmarAddsACodeAsync();
+        Assert.Equal(new MissingAuthenticatorCodes(0, IsOwnMissing: false), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
+        await AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => install.OmarSettings.GetMissingAuthenticatorCodesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_call_held_back_for_a_missing_code_is_marked_so_and_no_other_refused_call_is()
+    {
+        await using Install install = await OwnInstallAsync();
+        await install.AdminRequiresCodesAsync();
+        using HttpClient omar = install.Server.CreateDefaultClient(new CookieContainerHandler(install.OmarBrowser));
+        using HttpClient admin = install.Server.CreateDefaultClient(new CookieContainerHandler(install.AdminBrowser));
+
+        HttpResponseMessage held = await omar.PostAsJsonAsync(SETTINGS_CALL, Array.Empty<object>(), Ct);
+        HttpResponseMessage allowed = await admin.PostAsJsonAsync(SETTINGS_CALL, Array.Empty<object>(), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, held.StatusCode);
+        Assert.True(held.Headers.Contains(IAuthenticatorCodeGate.HELD_BACK_HEADER));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.False(allowed.Headers.Contains(IAuthenticatorCodeGate.HELD_BACK_HEADER));
+    }
+
+    [Fact]
+    public async Task A_code_typed_with_the_space_the_app_shows_is_taken_everywhere()
+    {
+        await using Install install = await SharedInstallAsync();
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+        await install.OmarCodes.AddAsync(install.AddForm(setup.Secret, Spaced(install.CodeFor(setup.Secret))), Ct);
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+
+        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(Spaced(install.CodeFor(setup.Secret))), Ct);
+        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
+        await install.OmarCodes.RemoveAsync(new RemoveAuthenticatorCodeForm { Code = Spaced(install.CodeFor(setup.Secret)) }, Ct);
+
+        Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
     }
 
     [Fact]
@@ -435,8 +490,10 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await install.Server.RequestPasswordResetAsync(install.OmarEmail);
 
         CookieContainer browser = new();
-        await install.Server.Api<IPasswordResetService>(browser).ResetAsync(
-            new PasswordResetForm { Token = outbox.LastTokenTo(install.OmarEmail), Password = "a brand new passphrase" }, Ct);
+        IPasswordResetService resets = install.Server.Api<IPasswordResetService>(browser);
+        Assert.True((await resets.OpenAsync(outbox.LastTokenTo(install.OmarEmail), Ct)).HasAuthenticatorCode);
+        SavedPassword saved = await resets.ResetAsync(new PasswordResetForm { Token = outbox.LastTokenTo(install.OmarEmail), Password = "a brand new passphrase" }, Ct);
+        Assert.Equal(SavedPassword.FOR_SIGN_IN_WITH_CODE, saved);
 
         ISignInService signIn = install.Server.Api<ISignInService>(browser);
         Assert.Null((await signIn.GetStateAsync(Ct)).Person);
@@ -507,6 +564,9 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.True((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
     }
 
+    /// <summary><paramref name="code" /> as an authenticator app shows it, such as 860 455.</summary>
+    private static string Spaced(string code) => $"{code[..3]} {code[3..]}";
+
     private static OrganisationSettingsForm Form(OrganisationSettings settings, bool isRequired)
     {
         OrganisationSettingsForm form = settings.ToForm();
@@ -545,7 +605,11 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
 
         public CookieContainer AdminBrowser { get; } = adminBrowser;
 
+        public CookieContainer OmarBrowser { get; } = omarBrowser;
+
         public IAuthenticatorCodeService OmarCodes { get; } = server.Api<IAuthenticatorCodeService>(omarBrowser);
+
+        public IAuthenticatorCodeService AdminCodes { get; } = server.Api<IAuthenticatorCodeService>(adminBrowser);
 
         public IPersonLanguageService OmarLanguage { get; } = server.Api<IPersonLanguageService>(omarBrowser);
 
@@ -627,8 +691,18 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
 
         public async Task AdminRequiresCodesAsync()
         {
+            if (!(await AdminCodes.GetStatusAsync(Ct)).HasCode)
+                await AdminAddsACodeAsync();
+
             OrganisationSettings settings = await AdminSettings.GetAsync(Ct);
             await AdminSettings.ChangeAsync(Form(settings, isRequired: true), Ct);
+        }
+
+        public async Task<string> AdminAddsACodeAsync()
+        {
+            AuthenticatorSetup setup = await AdminCodes.StartSetupAsync(Ct);
+            await AdminCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Password = SetupTests.PASSWORD, Code = CodeFor(setup.Secret) }, Ct);
+            return setup.Secret;
         }
     }
 }

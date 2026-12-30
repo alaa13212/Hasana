@@ -45,8 +45,10 @@ internal sealed class PasswordLinkCompletion(
             await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
         else if (held is { } signIn)
             await session.ContinueAsync(signIn.Version);
+        else
+            return SavedPassword.FOR_SIGN_IN_WITH_CODE;
 
-        return SavedPassword.FOR_PASSWORD_SIGN_IN;
+        return SavedPassword.FOR_SESSION_HERE;
     }
 
     /// <summary>Saves <paramref name="hash" /> and the use of <paramref name="link" />, and ends what it ends, while the person and the admin it needs are held; null, with nothing saved, when that admin is no active workspace admin, the person's email is outdated and the link needs a current one, or another request used the link first.</summary>

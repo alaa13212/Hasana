@@ -67,9 +67,10 @@ public readonly record struct AuthenticatorSecret(string Text)
         return $"{OTPAUTH_PREFIX}{name}:{Uri.EscapeDataString(StartOf(account, ACCOUNT_LENGTH))}?secret={Text}&issuer={name}";
     }
 
-    /// <summary>The step whose code is <paramref name="code" />, within the drift of <paramref name="now" />; null when none matches.</summary>
-    public long? MatchingStep(string code, DateTimeOffset now)
+    /// <summary>The step whose code is <paramref name="typed" />, white space aside, within the drift of <paramref name="now" />; null when none matches.</summary>
+    public long? MatchingStep(string typed, DateTimeOffset now)
     {
+        string code = string.Concat(typed.Where(character => !char.IsWhiteSpace(character)));
         long current = StepAt(now);
         for (long step = current - DRIFT_STEPS; step <= current + DRIFT_STEPS; step++)
         {

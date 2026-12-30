@@ -1,12 +1,12 @@
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Navigation;
 
-internal sealed class SignOut(ISignInService signIn, IBrowserPush push, IDeviceStore device, IUnsentTexts unsent, NavigationManager navigation) : ISignOut
+internal sealed class SignOut(ISignInService signIn, IBrowserPush push, IDeviceStore device, IUnsentTexts unsent, ISigningOut signingOut, NavigationManager navigation) : ISignOut
 {
     public event EventHandler? Asked;
 
@@ -16,14 +16,24 @@ internal sealed class SignOut(ISignInService signIn, IBrowserPush push, IDeviceS
         if (unsent.Items.Count > 0)
             Asked?.Invoke(this, EventArgs.Empty);
         else
-            await LeaveAsync();
+            await signingOut.Guards.AskBeforeAsync(LeaveAsync);
     }
 
     public async Task LeaveAsync()
     {
-        await signIn.SignOutAsync(CancellationToken.None);
+        signingOut.Begin();
+        try
+        {
+            await signIn.SignOutAsync(CancellationToken.None);
+        }
+        catch
+        {
+            signingOut.GiveUp();
+            throw;
+        }
+
         await device.ClearAsync();
         await push.EndAsync();
-        navigation.GoToSignIn();
+        navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
     }
 }

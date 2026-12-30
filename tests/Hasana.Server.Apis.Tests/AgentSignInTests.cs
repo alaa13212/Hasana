@@ -1,8 +1,9 @@
 using System.Net;
 using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
-using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
 using static Hasana.Server.Apis.Tests.TestWorkspace;
 
@@ -152,10 +153,9 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
         await using TestWorkspace workspace = await StartAloneAsync(postgres);
         Member sara = await workspace.AddPersonAsync("Sara Qahtani");
         Connected agent = await workspace.Server.Agents.ConnectAsync(sara.Browser);
-        IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
-        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
-        form.IsAuthenticatorCodeRequired = true;
-        await settings.ChangeAsync(form, Ct);
+        await using (HasanaDbContext db = workspace.OpenDatabase())
+            await db.Organisations.ExecuteUpdateAsync(setters => setters.SetProperty(organisation => organisation.IsAuthenticatorCodeRequired, true), Ct);
+
         Attempt attempt = NewAttempt(agent.ClientId);
 
         await Assert.ThrowsAnyAsync<Exception>(() => workspace.Server.Agents.Consent(sara.Browser)

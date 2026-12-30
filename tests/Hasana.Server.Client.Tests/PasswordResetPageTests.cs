@@ -105,6 +105,56 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "This reset link does not work. It was used or expired, so ask for a new one.", "Ask for a new link")]
+    [InlineData("ar", "رابط إعادة التعيين هذا لا يعمل، فقد استُخدم أو انتهت صلاحيته. اطلب رابطًا جديدًا.", "اطلب رابطًا جديدًا")]
+    public void A_dead_link_says_so_on_opening_with_the_way_to_a_new_one(string code, string refusal, string ask)
+    {
+        UseLanguage(code);
+        Server.Refuse<IPasswordResetService>(service => service.OpenAsync(default!, default), Refusal.InvalidPasswordResetLink);
+
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent.Trim());
+        Assert.Empty(page.FindAll("form"));
+        Assert.Equal((ask, ForgotPasswordPage.ROUTE), (page.Find("#ask-new-link").TextContent, page.Find("#ask-new-link").GetAttribute("href")));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_dead_link_leads_to_an_admin_without_email_and_to_changing_the_password_with_a_session()
+    {
+        UseLanguage("en");
+        Server.Refuse<IPasswordResetService>(service => service.OpenAsync(default!, default), Refusal.InvalidPasswordResetLink);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
+        Assert.Single(OpenLink().FindAll("#forgot-ask-admin"));
+
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true));
+
+        Assert.Equal(ChangePasswordPage.ROUTE, OpenLink().Find("#change-password").GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("en", "Save password", "Password saved. Sign in with it and your authenticator code.")]
+    [InlineData("ar", "حفظ كلمة المرور", "حُفظت كلمة المرور. سجّل الدخول بها وبرمز المصادقة.")]
+    public void With_an_authenticator_code_the_saved_password_is_said_with_the_way_to_sign_in(string code, string submit, string saved)
+    {
+        UseLanguage(code);
+        Server.Answer<IPasswordResetService, PasswordResetDetails>(service => service.OpenAsync(default!, default), new PasswordResetDetails(true));
+        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.FOR_SIGN_IN_WITH_CODE);
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+
+        page.Find("#password").Change("a brand new passphrase");
+        page.Find("form").Submit();
+
+        Assert.Equal(saved, page.Find("#password-saved").TextContent);
+        Assert.Equal(SignInPage.ROUTE, page.Find("#sign-in").GetAttribute("href"));
+        Assert.Empty(page.FindAll("form"));
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Password sign-in is off. Sign in with your organisation account.")]
     [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.")]
     public void With_password_sign_in_off_the_reset_pages_offer_the_provider_instead_of_a_password(string code, string notice)

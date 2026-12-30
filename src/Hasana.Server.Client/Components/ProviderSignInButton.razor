@@ -29,6 +29,10 @@
     [Parameter]
     public bool ShouldStartAtOnce { get; set; }
 
+    /// <summary>The path to go to once signed in; null for home.</summary>
+    [Parameter]
+    public string? ReturnPath { get; set; }
+
     protected override Task OnInitializedAsync() => ShouldStartAtOnce ? StartAsync() : Task.CompletedTask;
 
     /// <summary>Sends the browser to the sign-in provider, which sends it back to the provider callback page.</summary>
@@ -38,7 +42,7 @@
         _isStarting = true;
         try
         {
-            string address = await SignInService.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = Navigation.BaseUri }, CancellationToken.None);
+            string address = await SignInService.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = Navigation.BaseUri, ReturnPath = ReturnPath }, CancellationToken.None);
             Navigation.NavigateTo(address, forceLoad: true);
         }
         catch (RefusedException refused)

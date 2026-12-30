@@ -27,8 +27,14 @@ public enum Refusal
     /// <summary>The email is not a single bare address, such as huda@example.com.</summary>
     InvalidEmail,
 
+    /// <summary>No email was typed to sign in with.</summary>
+    MissingEmail,
+
     /// <summary>The password is shorter than the minimum length.</summary>
     ShortPassword,
+
+    /// <summary>No password was typed to sign in with.</summary>
+    MissingPassword,
 
     /// <summary>No password account has this email and password.</summary>
     WrongEmailOrPassword,
@@ -278,6 +284,9 @@ public enum Refusal
 
     /// <summary>The password account has no authenticator code.</summary>
     AuthenticatorCodeNotSet,
+
+    /// <summary>The workspace admin who turns on required authenticator codes has a password account without one.</summary>
+    OwnAuthenticatorCodeMissing,
 
     /// <summary>The person has no password account, so no password to reset or change and no authenticator code.</summary>
     NoPasswordAccount,

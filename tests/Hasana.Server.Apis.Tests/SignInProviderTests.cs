@@ -163,6 +163,22 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     [Theory]
+    [InlineData("/projects/1?task=1", "/projects/1?task=1")]
+    [InlineData("https://elsewhere.example/projects/1", null)]
+    [InlineData(null, null)]
+    public async Task A_provider_sign_in_hands_back_the_page_asked_for_when_it_is_inside_Hasana(string? asked, string? handedBack)
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
+        string address = await signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = HasanaServer.BROWSER_ADDRESS, ReturnPath = asked }, Ct);
+
+        FinishedProviderSignIn finished = await signIn.FinishProviderSignInAsync(server.Provider.SignIn(address, SARA), Ct);
+
+        Assert.Equal(new FinishedProviderSignIn(null, handedBack), finished);
+    }
+
+    [Theory]
     [InlineData("forged state", null)]
     [InlineData(null, "access_denied")]
     public async Task A_forged_or_failed_answer_is_refused(string? state, string? error)
