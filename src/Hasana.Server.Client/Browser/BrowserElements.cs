@@ -29,6 +29,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string PRESS_SHOWN = "pressShown";
     private const string REVEAL = "reveal";
     private const string GO_TO = "goTo";
+    private const string GO_TO_REFUSAL = "goToRefusal";
     private const string WHEN_IN_SIGHT = "whenInSight";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
@@ -77,6 +78,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task RevealAsync(string elementId) => CallAsync(REVEAL, elementId);
 
     public Task GoToAsync(string elementId) => CallAsync(GO_TO, elementId);
+
+    public Task GoToRefusalAsync(string formId) => CallAsync(GO_TO_REFUSAL, formId);
 
     public Task<bool> WaitUntilInSightAsync(string elementId) => AskAsync(WHEN_IN_SIGHT, elementId);
 

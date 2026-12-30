@@ -88,7 +88,7 @@
     private static void RequireOptions(CustomFieldKind kind, int count)
     {
         if (kind == CustomFieldKind.Dropdown && count == 0)
-            throw new RefusedException(Refusal.InvalidFieldOptions);
+            throw new RefusedException(Refusal.MissingFieldOptions);
     }
 
     private Task ChangeAsync(IEnumerable<TemplateFieldDraft> drafts)

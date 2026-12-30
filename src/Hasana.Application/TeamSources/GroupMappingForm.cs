@@ -14,6 +14,7 @@ public sealed class GroupMappingForm
     public bool IsWorkspaceAdmin { get; set; }
 
     /// <summary>The id of the team the group's members belong to, unless they are workspace admins.</summary>
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam, Unless = nameof(IsWorkspaceAdmin))]
     public long? TeamId { get; set; }
 
     /// <summary>The role the group's members hold in the team, unless they are workspace admins.</summary>

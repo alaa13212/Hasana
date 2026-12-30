@@ -81,9 +81,9 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
 
         await AssertRefusedAsync(Refusal.MissingFieldName, new NewCustomFieldForm { Name = " " });
         await AssertRefusedAsync(Refusal.DuplicateFieldName, new NewCustomFieldForm { Name = " size " });
-        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown });
-        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "low"] });
-        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = [""] });
+        await AssertRefusedAsync(Refusal.MissingFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown });
+        await AssertRefusedAsync(Refusal.DuplicateFieldOption, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "low"] });
+        await AssertRefusedAsync(Refusal.MissingFieldOptionName, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = [""] });
         await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Number, OptionNames = ["Low"] });
         await AssertRefusedAsync(Refusal.UnknownFieldKind, new NewCustomFieldForm { Name = "Level", Kind = (CustomFieldKind)99 });
     }
@@ -270,9 +270,9 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         await RefusedEditAsync(Refusal.DuplicateFieldName, new EditCustomFieldForm { FieldId = size, Name = "notes", Options = [small, large] });
         await RefusedEditAsync(Refusal.FieldOptionRemoved, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small] });
         await RefusedEditAsync(Refusal.FieldOptionRemoved, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(foreign, "Low")] });
-        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, "small")] });
-        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, " ")] });
-        await RefusedEditAsync(Refusal.InvalidFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, small] });
+        await RefusedEditAsync(Refusal.DuplicateFieldOption, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, "small")] });
+        await RefusedEditAsync(Refusal.MissingFieldOptionName, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, new(null, " ")] });
+        await RefusedEditAsync(Refusal.DuplicateFieldOption, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [small, large, small] });
         await RefusedEditAsync(Refusal.UnknownField, new EditCustomFieldForm { FieldId = TestWorkspace.UNKNOWN_ID, Name = "Size" });
     }
 

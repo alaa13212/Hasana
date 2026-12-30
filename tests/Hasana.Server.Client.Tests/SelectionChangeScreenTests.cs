@@ -367,7 +367,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         BlockingTask[] all = [new(21, "Set up the rig", Refusal.NotTheAssignee)];
-        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, all), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
+        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, [new(21, "Set up the rig", Refusal.HandOffNotAllowed)]), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, 1));
         await _mouse.ToggleAsync("intake-task-21");
         await OpenAsync(page, "more");

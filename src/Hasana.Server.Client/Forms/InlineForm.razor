@@ -209,7 +209,6 @@
         catch (RefusedException)
         {
             _isSending = false;
-            _toFocus = SubmitId;
             StateHasChanged();
             throw;
         }

@@ -198,7 +198,7 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(options[1].Id, Assert.Single(Assert.Single(changed.Projects).Values).OptionId);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateFieldName, () => FieldAsync("note", CustomFieldKind.Text));
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFieldOptions, () => DropdownAsync("Stage"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingFieldOptions, () => DropdownAsync("Stage"));
         await TestWorkspace.AssertRefusedAsync(Refusal.FieldOptionRemoved,
             () => Fields(_mona).EditFieldAsync(new EditPortfolioFieldForm { FieldId = risk, Name = "Risk", Options = [new FieldOptionAnswer(options[0].Id, "Low")] }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioChangeNotAllowed, () => Fields(_omar).CreateFieldAsync(new NewPortfolioFieldForm { PortfolioId = _launches, Name = "Mine" }, Ct));

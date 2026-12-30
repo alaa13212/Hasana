@@ -2,10 +2,14 @@
 @implements IDisposable
 @using Hasana.Application.Refusals
 @using Hasana.Application.Validation
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
+@inject IBrowserElements Elements
+@inject IConnection Connection
 @inject IStringLocalizer<Strings> Localizer
 
-<EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="FormAttributes"
+<EditForm id="@FormId" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="FormAttributes"
           @onmousedown="() => _isPressing = true" @onmouseup="Release" @onmouseleave="Release">
     @if (Frame is not null)
     {
@@ -25,15 +29,20 @@
     private static string[] PressEndingEvents => ["ondragend", "oncontextmenu", "onkeydown"];
 
     private readonly List<FieldIdentifier> _changedWhilePressing = new();
+    private readonly string _ownId = $"form-{Guid.NewGuid():N}";
     private EditContext _editContext = null!;
     private ValidationMessageStore _messages = null!;
+    private ConnectionReturn _connectionReturn = null!;
     private bool _isSending;
     private bool _isPressing;
+
+    /// <summary>Whether focus goes to the first refused answer after the next render.</summary>
+    private bool _isRefusalUnseen;
 
     /// <summary>Whether the answers are saved as they show.</summary>
     private bool _isSaved;
 
-    /// <summary>The form's element id; null for none.</summary>
+    /// <summary>The form's element id; null for one of its own making.</summary>
     [Parameter]
     public string? Id { get; set; }
 
@@ -105,7 +114,10 @@
     [Parameter]
     public Func<RefusedException, IEnumerable<(FieldIdentifier Answer, Refusal Reason)>>? FindRefusedAnswers { get; set; }
 
-    /// <summary>Runs with the marks when answers break their rules, or when <see cref="FindRefusedAnswers" /> names some the server refused.</summary>
+    /// <summary>
+    ///     Runs with the marks when answers break their rules, or when <see cref="FindRefusedAnswers" /> names some the server refused, and shows them; without it
+    ///     focus goes to the first refused answer, or to the refusal of the whole form.
+    /// </summary>
     [Parameter]
     public EventCallback<EditContext> OnMarked { get; set; }
 
@@ -120,6 +132,8 @@
     /// <summary>Runs with true as the answers are sent and with false once the server answered, for a submit button that stands outside the form.</summary>
     [Parameter]
     public EventCallback<bool> OnSending { get; set; }
+
+    private string FormId => Id ?? _ownId;
 
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
@@ -178,6 +192,7 @@
     {
         _editContext.OnValidationRequested -= CheckAnswers;
         _editContext.OnFieldChanged -= CheckChangedAnswer;
+        _connectionReturn.Dispose();
     }
 
     /// <summary>
@@ -194,7 +209,7 @@
         _changedWhilePressing.Clear();
         if (!await _editContext.ValidateAsync())
         {
-            await OnMarked.InvokeAsync(_editContext);
+            await ShowMarksAsync();
             return;
         }
 
@@ -220,11 +235,14 @@
                 _messages.Add(answer, Localizer.Name(reason));
 
             _editContext.NotifyValidationStateChanged();
-            await OnMarked.InvokeAsync(_editContext);
+            await ShowMarksAsync();
             return;
         }
 
         Mark(refused);
+        if (!OnMarked.HasDelegate)
+            GoToRefusal();
+
         await OnRefused.InvokeAsync(refused.Reason);
     }
 
@@ -237,8 +255,41 @@
         _messages = new ValidationMessageStore(_editContext);
         _editContext.OnValidationRequested += CheckAnswers;
         _editContext.OnFieldChanged += CheckChangedAnswer;
+        _connectionReturn = new ConnectionReturn(Connection, () => InvokeAsync(ForgetNoConnection));
         if (Returned is { } refused)
             Mark(refused);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isRefusalUnseen)
+            return;
+
+        _isRefusalUnseen = false;
+        await Elements.GoToRefusalAsync(FormId);
+    }
+
+    /// <summary>Shows the refused answers, as <see cref="OnMarked" /> does or by moving focus to the first.</summary>
+    private Task ShowMarksAsync()
+    {
+        if (OnMarked.HasDelegate)
+            return OnMarked.InvokeAsync(_editContext);
+
+        GoToRefusal();
+        return Task.CompletedTask;
+    }
+
+    private void GoToRefusal()
+    {
+        _isRefusalUnseen = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Takes the refusal for having no connection away, whose only place is the whole form.</summary>
+    private void ForgetNoConnection()
+    {
+        _messages.Clear(WholeForm);
+        _editContext.NotifyValidationStateChanged();
     }
 
     /// <summary>Shows why the answers were <paramref name="refused" /> at the answer it is about, or for the whole form when it is about none.</summary>
@@ -247,6 +298,7 @@
         string? field = RefusalRules.FieldOf(Model.GetType(), refused.Reason);
         _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Words(refused));
         _editContext.NotifyValidationStateChanged();
+        _connectionReturn.AwaitAfter(refused);
     }
 
     private void CheckAnswers(object? sender, ValidationRequestedEventArgs args)
@@ -254,10 +306,10 @@
         _messages.Clear();
         foreach (object form in RefusalRules.FormsOf(Model))
         {
-            foreach ((FieldIdentifier answer, Refusal reason) in RefusalRules.Check(form).Select(refusal => (new FieldIdentifier(form, refusal.Field), refusal.Refusal)))
+            foreach ((FieldIdentifier answer, FieldRefusal refusal) in RefusalRules.Check(form).Select(refusal => (new FieldIdentifier(form, refusal.Field), refusal)))
             {
                 if (IsInStep is null || IsInStep(answer))
-                    _messages.Add(answer, Localizer.Name(reason));
+                    _messages.Add(answer, Localizer.Words(refusal));
             }
         }
 
@@ -287,7 +339,7 @@
         _messages.Clear(WholeForm);
         IEnumerable<FieldRefusal> refusals = IsMarkedOnSend ? [] : RefusalRules.Check(answer.Model).Where(refusal => refusal.Field == answer.FieldName);
         foreach (FieldRefusal refusal in refusals)
-            _messages.Add(answer, Localizer.Name(refusal.Refusal));
+            _messages.Add(answer, Localizer.Words(refusal));
 
         _editContext.NotifyValidationStateChanged();
     }

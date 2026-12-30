@@ -10,6 +10,6 @@ public abstract class NewItemFormBase : SharedItemFormBase
     public abstract string Name { get; set; }
 
     /// <summary>The id of the owning team; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 }

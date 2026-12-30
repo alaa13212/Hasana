@@ -816,6 +816,9 @@
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>Enter the team's name.</value>
   </data>
+  <data name="RefusalMissingTeam" xml:space="preserve">
+    <value>Choose a team.</value>
+  </data>
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>This team no longer exists. Reload the page.</value>
   </data>
@@ -830,6 +833,9 @@
   </data>
   <data name="RefusalParentTeamRetired" xml:space="preserve">
     <value>The team above it is retired. Bring that team back first, or place this one elsewhere.</value>
+  </data>
+  <data name="RefusalMissingPerson" xml:space="preserve">
+    <value>Choose a person.</value>
   </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>Choose a person from the list.</value>
@@ -920,6 +926,9 @@
   </data>
   <data name="RefusalUnknownSection" xml:space="preserve">
     <value>This section no longer exists. Reload the page.</value>
+  </data>
+  <data name="RefusalMissingTask" xml:space="preserve">
+    <value>Choose a task.</value>
   </data>
   <data name="RefusalUnknownTask" xml:space="preserve">
     <value>This task no longer exists. Reload the page.</value>
@@ -1516,7 +1525,22 @@
     <value>Pick Text, Number or Dropdown.</value>
   </data>
   <data name="RefusalInvalidFieldOptions" xml:space="preserve">
-    <value>A Dropdown needs at least one option, each named once; other fields have none.</value>
+    <value>Only a Dropdown has options.</value>
+  </data>
+  <data name="RefusalMissingFieldOptions" xml:space="preserve">
+    <value>Add at least one option.</value>
+  </data>
+  <data name="RefusalMissingFieldOptionName" xml:space="preserve">
+    <value>Name this option.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOption" xml:space="preserve">
+    <value>Two options have the same name.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOptionNamed" xml:space="preserve">
+    <value>Two options are called {0}.</value>
+  </data>
+  <data name="RefusalMissingField" xml:space="preserve">
+    <value>Choose a field.</value>
   </data>
   <data name="RefusalUnknownField" xml:space="preserve">
     <value>This field no longer exists. Reload the page.</value>
@@ -2063,6 +2087,9 @@
   </data>
   <data name="ActivityReturnedToIntake" xml:space="preserve">
     <value>returned the task to the Intake: {0}</value>
+  </data>
+  <data name="RefusalHandOffNotAllowed" xml:space="preserve">
+    <value>Only the task's assignee can hand it off.</value>
   </data>
   <data name="RefusalNotTheAssignee" xml:space="preserve">
     <value>Only the task's assignee can return it to the Intake.</value>
@@ -13310,6 +13337,9 @@
   </data>
   <data name="PaletteTab" xml:space="preserve">
     <value>Tab</value>
+  </data>
+  <data name="RefusalMissingTemplateProject" xml:space="preserve">
+    <value>Choose the project the template goes in.</value>
   </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>Choose the project the task goes in.</value>

@@ -7,6 +7,6 @@ namespace Hasana.Application.People;
 public abstract class MemberFormBase
 {
     /// <summary>The id of the person; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownPerson)]
+    [Chosen(Refusal.MissingPerson, Refusal.UnknownPerson)]
     public long? PersonId { get; set; }
 }

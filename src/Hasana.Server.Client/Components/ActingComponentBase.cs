@@ -40,6 +40,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private long _gatheredAfter;
     /// <summary>The read of what is shown; null before the first.</summary>
     private RecentReading? _shownRead;
+    private ConnectionReturn? _connectionReturn;
     private ReadSource? _readFor;
     private CopyReading? _reading;
     private CopyReading? _late;
@@ -108,6 +109,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isDisposed = true;
         Connection.Changed -= ReloadOnReturn;
+        _connectionReturn?.Dispose();
         Days.DayChanged -= ReadForNewDay;
         CancelInFlightLoad();
         foreach (IAsyncDisposable owned in _ownedUntilDisposed)
@@ -206,7 +208,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             }
             catch (RefusedException refused)
             {
-                Refused = refused;
+                Keep(refused);
                 if (_isDisposed)
                     Toasts.Say(Words["ChangeTakenBack", Words.Words(refused)]);
                 else
@@ -269,7 +271,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
         catch (RefusedException refused)
         {
-            Refused = refused;
+            Keep(refused);
         }
     }
 
@@ -352,6 +354,26 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         if (!_isLoadRefusal)
             Refused = null;
+    }
+
+    /// <summary>Keeps what a change or a further read was <paramref name="refused" /> with; for having no connection, until there is one again.</summary>
+    private void Keep(RefusedException refused)
+    {
+        Refused = refused;
+        if (_isDisposed)
+            return;
+
+        _connectionReturn ??= new ConnectionReturn(Connection, () => InvokeAsync(ForgetNoConnection));
+        _connectionReturn.AwaitAfter(refused);
+    }
+
+    private void ForgetNoConnection()
+    {
+        if (_isDisposed || Refusal != Application.Refusals.Refusal.NoConnection)
+            return;
+
+        ForgetRefusal();
+        StateHasChanged();
     }
 
     /// <summary>Reloads once <paramref name="change" /> has finished, unless a read has begun since the reload was asked for.</summary>

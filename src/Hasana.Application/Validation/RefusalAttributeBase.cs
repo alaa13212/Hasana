@@ -20,6 +20,12 @@ public abstract class RefusalAttributeBase(Refusal refusal) : ValidationAttribut
     public bool HoldsFor(object form) =>
         (When is null || IsTrue(form, When)) && (Unless is null || !IsTrue(form, Unless));
 
+    /// <summary>Whether a form refused with <paramref name="refusal" /> is refused for this answer.</summary>
+    public virtual bool IsAbout(Refusal refusal) => refusal == Refusal;
+
+    /// <summary>The name in <paramref name="value" /> that breaks this rule; null where the refusal names none.</summary>
+    public virtual string? NameBreaking(object? value) => null;
+
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
         HoldsFor(validationContext.ObjectInstance) ? base.IsValid(value, validationContext) : ValidationResult.Success;
 

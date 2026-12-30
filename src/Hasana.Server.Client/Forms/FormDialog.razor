@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Returned="@(_returned is var (answers, refused) && ReferenceEquals(answers, Model) ? refused : null)" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
+            <RefusalForm @key="Model" Returned="@(_returned is var (answers, refused) && ReferenceEquals(answers, Model) ? refused : null)" Id="@FormId" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -166,6 +166,8 @@
 
     private bool IsOff => OffReason is not null;
 
+    private string FormId => $"{Id}-form";
+
     private string TitleId => $"{Id}-title";
 
     /// <summary>The element id of the button that opens the dialog with <paramref name="id" />.</summary>
@@ -228,6 +230,8 @@
         }
 
         await Elements.ShowDialogAsync(Id);
+        if (Renew is not null)
+            await Elements.GoToRefusalAsync(FormId);
     }
 
     private async Task AcceptedAsync()

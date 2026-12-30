@@ -241,6 +241,53 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         Assert.Equal(("art-leads", false, (long?)DefaultServerAnswers.RIGGING, TeamRole.Dispatcher), (sent.Group, sent.IsWorkspaceAdmin, sent.TeamId, sent.Role));
     }
 
+    [Theory]
+    [InlineData("en", "Choose a team.")]
+    [InlineData("ar", "اختر فريقًا.")]
+    public void A_mapping_without_a_team_is_refused_beside_the_team_and_keeps_the_group(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        page.Find("#mapping-group").Change("art-leads");
+        page.Find("#map-group form").Submit();
+
+        Assert.Equal(refusal, page.Find("#mapping-team-refusal").TextContent);
+        Assert.Equal("art-leads", page.Find("#mapping-group").GetAttribute("value"));
+        Assert.Empty(Server.Sent<ITeamSourceService, GroupMappingForm>(service => service.MapGroupAsync(default!, default)));
+    }
+
+    [Fact]
+    public void A_team_deleted_meanwhile_is_refused_beside_the_team_as_gone()
+    {
+        UseLanguage("en");
+        Server.Refuse<ITeamSourceService>(service => service.MapGroupAsync(default!, default), Refusal.UnknownTeam);
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        page.Find("#mapping-group").Change("art-leads");
+        page.Pick("mapping-team", 3);
+        page.Find("#map-group form").Submit();
+
+        Assert.Equal("This team no longer exists. Reload the page.", page.Find("#mapping-team-refusal").TextContent);
+    }
+
+    [Fact]
+    public void Why_a_switch_was_refused_goes_once_a_mapping_is_saved()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { IsProviderConnected = true });
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+        Server.Refuse<ITeamSourceService>(service => service.SwitchAsync(default!, default), Refusal.NoAdminGroupMapped);
+        page.Find("#switch-team-source-confirm").Click();
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+
+        page.Find("#mapping-group").Change("admins");
+        page.Find("#mapping-is-admin").Change(true);
+        page.Find("#map-group form").Submit();
+
+        Assert.Empty(page.FindAll("[role=alert]"));
+    }
+
     [Fact]
     public void A_group_mapped_to_workspace_admin_needs_no_team()
     {

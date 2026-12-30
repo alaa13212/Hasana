@@ -210,11 +210,11 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Only_the_assignee_hands_off_an_open_task_to_another_team_that_exists()
     {
         foreach (TestWorkspace.Member member in new[] { _mona, _lina, _dana, _workspace.Admin })
-            await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => member.HandOffAsync(_task, _design));
+            await TestWorkspace.AssertRefusedAsync(Refusal.HandOffNotAllowed, () => member.HandOffAsync(_task, _design));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatTeam, () => _omar.HandOffAsync(_task, _engineering));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.HandOffAsync(_task, TestWorkspace.UNKNOWN_ID));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => _omar.Tasks.HandOffAsync(new SendToTeamForm { TaskId = _task }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTeam, () => _omar.Tasks.HandOffAsync(new SendToTeamForm { TaskId = _task }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.HandOffAsync(TestWorkspace.UNKNOWN_ID, _design));
 
         await _omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
@@ -310,7 +310,7 @@ public sealed class HandOffTests(PostgresContainer postgres) : IAsyncLifetime
 
             Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _design)), TestWorkspace.OutcomeAsync(() => _omar.HandOffAsync(task, _art)));
 
-            Assert.Equal([null, Refusal.NotTheAssignee], outcomes.Order());
+            Assert.Equal([null, Refusal.HandOffNotAllowed], outcomes.Order());
             Assert.Single(await ActivityAsync(task), entry => entry.Kind == ActivityKind.HandedOff);
             Assert.Equal(["Mona Al-Saud", "Omar Salem"], Chain(await _mona.Tasks.GetTaskAsync(task, Ct)));
         }

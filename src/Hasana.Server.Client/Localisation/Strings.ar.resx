@@ -816,6 +816,9 @@
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>أدخل اسم الفريق.</value>
   </data>
+  <data name="RefusalMissingTeam" xml:space="preserve">
+    <value>اختر فريقًا.</value>
+  </data>
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>هذا الفريق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
@@ -830,6 +833,9 @@
   </data>
   <data name="RefusalParentTeamRetired" xml:space="preserve">
     <value>الفريق الأعلى منه موقوف. أعد ذلك الفريق أولًا، أو ضع هذا الفريق في مكان آخر.</value>
+  </data>
+  <data name="RefusalMissingPerson" xml:space="preserve">
+    <value>اختر شخصًا.</value>
   </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>اختر شخصًا من القائمة.</value>
@@ -920,6 +926,9 @@
   </data>
   <data name="RefusalUnknownSection" xml:space="preserve">
     <value>هذا القسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalMissingTask" xml:space="preserve">
+    <value>اختر مهمة.</value>
   </data>
   <data name="RefusalUnknownTask" xml:space="preserve">
     <value>هذه المهمة لم تعد موجودة. أعد تحميل الصفحة.</value>
@@ -1516,7 +1525,22 @@
     <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
   </data>
   <data name="RefusalInvalidFieldOptions" xml:space="preserve">
-    <value>تحتاج القائمة المنسدلة إلى خيار واحد على الأقل بأسماء غير مكررة، ولا خيارات لغيرها.</value>
+    <value>الخيارات للقائمة المنسدلة وحدها.</value>
+  </data>
+  <data name="RefusalMissingFieldOptions" xml:space="preserve">
+    <value>أضف خيارًا واحدًا على الأقل.</value>
+  </data>
+  <data name="RefusalMissingFieldOptionName" xml:space="preserve">
+    <value>سمِّ هذا الخيار.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOption" xml:space="preserve">
+    <value>هناك خياران بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOptionNamed" xml:space="preserve">
+    <value>هناك خياران باسم {0}.</value>
+  </data>
+  <data name="RefusalMissingField" xml:space="preserve">
+    <value>اختر حقلًا.</value>
   </data>
   <data name="RefusalUnknownField" xml:space="preserve">
     <value>هذا الحقل لم يعد موجودًا. أعد تحميل الصفحة.</value>
@@ -2063,6 +2087,9 @@
   </data>
   <data name="ActivityReturnedToIntake" xml:space="preserve">
     <value>أعاد المهمة إلى طلبات الفريق: {0}</value>
+  </data>
+  <data name="RefusalHandOffNotAllowed" xml:space="preserve">
+    <value>لا يسلّم المهمة لفريق آخر إلا من أُسندت إليه.</value>
   </data>
   <data name="RefusalNotTheAssignee" xml:space="preserve">
     <value>لا يعيد المهمة إلى طلبات الفريق إلا من أُسندت إليه.</value>
@@ -13310,6 +13337,9 @@
   </data>
   <data name="PaletteTab" xml:space="preserve">
     <value>علامة تبويب</value>
+  </data>
+  <data name="RefusalMissingTemplateProject" xml:space="preserve">
+    <value>اختر المشروع الذي يوضع فيه القالب.</value>
   </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>اختر المشروع الذي توضع فيه المهمة.</value>

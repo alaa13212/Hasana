@@ -12,11 +12,11 @@ public sealed class ProjectFromTemplateForm
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The id of the team that owns the project; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 
     /// <summary>The id of the Project owner; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownPerson)]
+    [Chosen(Refusal.MissingPerson, Refusal.UnknownPerson)]
     public long? OwnerId { get; set; }
 
     /// <summary>The start date of a Delivery project; null for none.</summary>

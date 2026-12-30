@@ -1,5 +1,8 @@
 using Bunit;
 using Hasana.Application.Refusals;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Offline;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -7,8 +10,13 @@ public sealed class RefusalFormTests : LocalisedContextBase
 {
     private readonly NameForm _form = new() { Name = "Huda" };
     private readonly List<NameForm> _sent = new();
+    private readonly StubBrowserElements _elements = new();
 
-    public RefusalFormTests() => UseLanguage("en");
+    public RefusalFormTests()
+    {
+        UseLanguage("en");
+        Services.AddSingleton<IBrowserElements>(_elements);
+    }
 
     [Fact]
     public void An_answer_is_checked_as_soon_as_it_changes()
@@ -34,6 +42,66 @@ public sealed class RefusalFormTests : LocalisedContextBase
 
         Assert.Empty(_sent);
         Assert.NotEmpty(host.Find("#name-refusal").TextContent);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Huda")]
+    public void A_refused_submit_goes_to_what_was_refused(string name)
+    {
+        _form.Name = name;
+        IRenderedComponent<NameFormHost> host = Render(_ => throw new RefusedException(Refusal.WrongEmailOrPassword));
+
+        host.Find("form").Submit();
+
+        Assert.Equal(host.Find("form").Id, Assert.Single(_elements.RefusalsGoneTo));
+        Assert.NotEmpty(host.FindAll("form [data-refusal]"));
+    }
+
+    [Fact]
+    public void Accepted_answers_and_ones_checked_while_typing_leave_the_focus_where_it_is()
+    {
+        IRenderedComponent<NameFormHost> host = Render(Accept);
+
+        host.Find("#name").Change("   ");
+        host.Find("#name").Change("Huda");
+        host.Find("form").Submit();
+
+        Assert.Empty(_elements.RefusalsGoneTo);
+    }
+
+    [Fact]
+    public async Task A_refusal_for_no_connection_goes_once_there_is_one_and_what_was_typed_stays_unsent()
+    {
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        int sentCount = 0;
+        IRenderedComponent<NameFormHost> host = Render(_ =>
+        {
+            sentCount++;
+            connection.Lose();
+            throw new RefusedException(Refusal.NoConnection);
+        });
+        host.Find("#name").Change("Huda Al-Harbi");
+        host.Find("form").Submit();
+        Assert.NotEmpty(host.FindAll("[role=alert]"));
+
+        await host.InvokeAsync(connection.Answer);
+
+        Assert.Empty(host.FindAll("[role=alert]"));
+        Assert.Equal(("Huda Al-Harbi", 1), (host.Find("#name").GetAttribute("value"), sentCount));
+    }
+
+    [Fact]
+    public async Task Another_refusal_stays_when_the_connection_comes_back()
+    {
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        IRenderedComponent<NameFormHost> host = Render(_ => throw new RefusedException(Refusal.WrongEmailOrPassword));
+        host.Find("form").Submit();
+
+        await host.InvokeAsync(connection.Lose);
+        await host.InvokeAsync(connection.Answer);
+
+        Assert.NotEmpty(host.FindAll("[role=alert]"));
     }
 
     [Fact]

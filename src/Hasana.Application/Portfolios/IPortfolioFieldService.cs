@@ -12,7 +12,7 @@ public interface IPortfolioFieldService
 {
     /// <summary>
     ///     Creates a field after a portfolio's others and answers its id; refuses with <see cref="Refusal.UnknownPortfolio" />, with
-    ///     <see cref="Refusal.InvalidFieldOptions" />, with <see cref="Refusal.TooManyFieldOptions" /> and with <see cref="Refusal.DuplicateFieldName" /> for a name another of its fields has.
+    ///     <see cref="Refusal.MissingFieldOptions" />, with <see cref="Refusal.InvalidFieldOptions" />, with <see cref="Refusal.TooManyFieldOptions" /> and with <see cref="Refusal.DuplicateFieldName" /> for a name another of its fields has.
     /// </summary>
     Task<long> CreateFieldAsync(NewPortfolioFieldForm form, CancellationToken cancellationToken);
 

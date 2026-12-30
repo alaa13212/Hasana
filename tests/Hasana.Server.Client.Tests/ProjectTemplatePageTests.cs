@@ -247,7 +247,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         UseLanguage(code);
         _template = _template with
         {
-            Fields = [new TemplateFieldForm { Id = 5, Name = "المنصة", Kind = CustomFieldKind.Dropdown }, new TemplateFieldForm { Id = 6, Name = "Points", Kind = CustomFieldKind.Number }],
+            Fields = [new TemplateFieldForm { Id = 5, Name = "المنصة", Kind = CustomFieldKind.Dropdown, OptionNames = ["Web"] }, new TemplateFieldForm { Id = 6, Name = "Points", Kind = CustomFieldKind.Number }],
         };
         IRenderedComponent<ProjectTemplatePage> page = Show();
         page.Find("#template-view-1-open").Click();

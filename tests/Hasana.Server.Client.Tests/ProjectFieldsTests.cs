@@ -228,6 +228,48 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         Assert.Equal((5L, (long?)9L), (sent.ProjectId, sent.FieldId));
     }
 
+    [Theory]
+    [InlineData("en", "Choose a field.")]
+    [InlineData("ar", "اختر حقلًا.")]
+    public void Copying_no_field_asks_for_one(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Answer<ICustomFieldService, IReadOnlyList<CloneableField>>(service => service.GetCloneableFieldsAsync(0, default),
+            [new CloneableField(9, "Risk", CustomFieldKind.Text, "Ideas")]);
+        IRenderedComponent<ProjectFields> list = Show();
+
+        list.Find("#copy-field-form").Submit();
+
+        Assert.Equal(refusal, list.Find("#copy-field-source-refusal").TextContent);
+        Assert.Empty(Server.Sent<ICustomFieldService, CloneFieldForm>(service => service.CloneCustomFieldAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "", "Add at least one option.")]
+    [InlineData("en", "Web|", "Name this option.")]
+    [InlineData("en", "Web|Print| web ", "Two options are called \u2068Web\u2069.")]
+    [InlineData("ar", "", "أضف خيارًا واحدًا على الأقل.")]
+    [InlineData("ar", "Web|", "سمِّ هذا الخيار.")]
+    [InlineData("ar", "Web|Print| web ", "هناك خياران باسم \u2068Web\u2069.")]
+    public void Each_mistake_in_the_options_of_a_Dropdown_has_its_own_words(string code, string options, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectFields> list = Show();
+        list.Find("#new-field-name").Change("Channel");
+        list.Find("#new-field-kind").Change(((int)CustomFieldKind.Dropdown).ToString());
+        string[] names = options.Length == 0 ? [] : options.Split('|');
+        for (int index = 0; index < names.Length; index++)
+        {
+            list.Find("#new-field-options-add").Click();
+            list.Find($"#new-field-options-{index}").Change(names[index]);
+        }
+
+        list.Find("#new-field-form").Submit();
+
+        Assert.Equal(refusal, list.Find("#new-field-options-refusal").TextContent);
+        Assert.Empty(Server.Sent<ICustomFieldService, NewCustomFieldForm>(service => service.CreateCustomFieldAsync(default!, default)));
+    }
+
     [Fact]
     public void What_the_server_refuses_is_shown()
     {
