@@ -13045,7 +13045,7 @@
         visibility: hidden;
     }
 
-    .check-reason {
+    .blocked-reason {
         max-inline-size: min(18rem, 100vw - 2rem);
         padding: 0.5rem 0.75rem;
         border: 1px solid var(--color-base-300);
@@ -13060,7 +13060,7 @@
     }
 
     @supports (position-area: block-end) {
-        .check-reason {
+        .blocked-reason {
             position-area: block-end span-inline-end;
             position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
             inset: auto;
@@ -17208,9 +17208,14 @@
             min-inline-size: 2.75rem;
         }
 
-        .workload-task {
+        .workload-task,
+        .workload-task-label {
             align-items: center;
             min-block-size: 2.75rem;
+        }
+
+        .workload-task-label {
+            align-content: center;
         }
     }
 

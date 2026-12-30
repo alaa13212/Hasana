@@ -81,8 +81,8 @@
     public Func<WorkloadTask, bool> IsMovable { get; set; } = IsInView;
 
     /// <summary>
-    ///     Runs when a bar is clicked, with the first day of the week shown that holds the day clicked, or of the week the bar starts in when a key pressed
-    ///     it.
+    ///     Runs when a bar is clicked, with the first day of the week shown that holds the day clicked, or of the week the bar starts in when its name or a
+    ///     key was pressed.
     /// </summary>
     [Parameter]
     public EventCallback<DateOnly> OnWeekPicked { get; set; }
@@ -98,8 +98,7 @@
     protected override void OnParametersSet()
     {
         _bars = Stack();
-        if (_shown is { } shown && !_bars.Contains(shown))
-            _shown = null;
+        _shown = _shown is { } shown ? _bars.Where(bar => IsSameTask(bar.Task, shown.Task)).MinBy(bar => Math.Abs(bar.Row - shown.Row)) : null;
     }
 
     /// <summary>
@@ -108,9 +107,20 @@
     /// </summary>
     private List<TaskBar> Stack()
     {
-        List<TaskBar> bars = new();
+        List<StackedTask> stacked = StackTasks();
+        return stacked.Select((task, index) => BarOf(task, stacked.Skip(index + 1).FirstOrDefault(next => next.Row == task.Row))).ToList();
+    }
+
+    /// <summary>The bar of <paramref name="task" />, whose name runs up to <paramref name="next" />, the next in its row, or to the end of the weeks when null.</summary>
+    private TaskBar BarOf(StackedTask task, StackedTask? next) =>
+        new(task.Task, task.From, task.To, task.Row, task.IsNamedBefore ? task.From - task.HeldFrom : (next?.HeldFrom ?? Days + 1) - task.From, task.IsNamedBefore);
+
+    /// <summary>The tasks in the weeks shown, each in the first row whose bars and names leave its own days clear.</summary>
+    private List<StackedTask> StackTasks()
+    {
+        List<StackedTask> stacked = new();
         if (WeekStarts.Count == 0)
-            return bars;
+            return stacked;
 
         DateOnly first = WeekStarts[0];
         List<int> rowEnds = new();
@@ -123,8 +133,7 @@
 
             int daysLeft = Days - from;
             bool isNamedBefore = daysLeft < LEAST_NAME_DAYS && from > daysLeft;
-            int nameDays = isNamedBefore ? Math.Min(from, LEAST_NAME_DAYS) : daysLeft;
-            int heldFrom = isNamedBefore ? from - nameDays : from;
+            int heldFrom = isNamedBefore ? Math.Max(0, from - LEAST_NAME_DAYS) : from;
             int heldTo = isNamedBefore ? to : Math.Max(to, from + LEAST_NAME_DAYS - 1);
             int row = rowEnds.FindIndex(end => end < heldFrom);
             if (row < 0)
@@ -134,15 +143,14 @@
             }
 
             rowEnds[row] = heldTo;
-            int previous = bars.FindLastIndex(bar => bar.Row == row + 1);
-            if (previous >= 0 && !bars[previous].IsNamedBefore)
-                bars[previous] = bars[previous] with { NameDays = heldFrom - bars[previous].From + 1 };
-
-            bars.Add(new TaskBar(task, from + 1, to + 2, row + 1, nameDays, isNamedBefore));
+            stacked.Add(new StackedTask(task, from + 1, to + 2, row + 1, heldFrom + 1));
         }
 
-        return bars;
+        return stacked;
     }
+
+    /// <summary>Whether both are the same task, whose dates or name may have changed between them; private ones are when nothing did.</summary>
+    private static bool IsSameTask(WorkloadTask task, WorkloadTask other) => task.TaskId is { } id ? id == other.TaskId : task == other;
 
     /// <summary>The days shown, counted from 0, that are not in the work week.</summary>
     private IEnumerable<int> DaysOff() =>
@@ -154,7 +162,9 @@
     /// <summary>The task's name, or that it is private when the reader may not read it.</summary>
     private string NameOf(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? Localizer["PrivateTask"] : task.Name!;
 
-    private string FullName(WorkloadTask task) => task.ProjectName is { } project ? NameOf(task).Isolated() + SEPARATOR + project.Isolated() : NameOf(task);
+    /// <summary>The task's name and its project's, read in the page's direction.</summary>
+    private string FullName(WorkloadTask task) =>
+        (task.ProjectName is { } project ? NameOf(task).Isolated() + SEPARATOR + project.Isolated() : NameOf(task).Isolated()).IsolatedIn(Language.Current.Direction);
 
     /// <summary>Shows the whole name of <paramref name="bar" />, or cuts it again when it already shows, and raises <see cref="OnWeekPicked" /> with <paramref name="week" /> and <see cref="OnTaskPicked" /> with its task.</summary>
     private async Task ShowAsync(TaskBar bar, DateOnly week)
@@ -181,6 +191,13 @@
 
     /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1, with the days its name may take, before the bar or from its start.</summary>
     private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row, int NameDays, bool IsNamedBefore);
+
+    /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, and the line its row is kept clear from for it and its name, all counted from 1.</summary>
+    private sealed record StackedTask(WorkloadTask Task, int From, int To, int Row, int HeldFrom)
+    {
+        /// <summary>Whether the name stands before the bar.</summary>
+        public bool IsNamedBefore => HeldFrom < From;
+    }
 
     /// <summary>The part of a bar in one week: the week's first day and the grid lines of the day columns the part starts and ends at.</summary>
     private sealed record BarWeek(DateOnly Week, int From, int To);
