@@ -1734,4 +1734,7 @@ public enum Refusal
 
     /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
     InvitedPersonDeactivated,
+
+    /// <summary>Someone asked to review or decide is deactivated.</summary>
+    AskedPersonDeactivated,
 }

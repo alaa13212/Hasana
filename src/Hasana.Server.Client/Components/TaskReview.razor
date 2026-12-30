@@ -81,6 +81,14 @@
                                     {
                                         <span class="text-muted">@Localizer["RequiredReviewer"]</span>
                                     }
+                                    @if (asked?.StandsInFor is { } required)
+                                    {
+                                        <span class="text-muted">@Localizer.WithUserText("StandsInFor", required.Name)</span>
+                                    }
+                                    @if (asked is { IsDeactivated: true })
+                                    {
+                                        <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                                    }
                                     @if (isFromEarlierRound)
                                     {
                                         <span class="text-muted">@Localizer["ApprovedEarlier"]</span>
@@ -99,7 +107,7 @@
                                     {
                                         <span class="late-note">@Localizer["Late"]</span>
                                     }
-                                    @if (decided is not null || isFromEarlierRound || (asked is not null && !deliverable.IsOver))
+                                    @if (decided is not null || isFromEarlierRound || (asked is { IsGone: false } && !deliverable.IsOver))
                                     {
                                         <VerdictBadge Verdict="decided?.Verdict ?? asked?.Standing" Names="deliverable.Verdicts"/>
                                     }
@@ -136,6 +144,10 @@
                     {
                         <p id="deliverable-unasked-@deliverable.Id" class="text-sm font-medium">@Localizer["NobodyAskedToReview"]</p>
                     }
+                    @if (deliverable.IsStalled)
+                    {
+                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author"/>
+                    }
                     @if (read.CanAnswer)
                     {
                         <div hidden="@(!deliverable.CanAnswer)">
@@ -159,7 +171,11 @@
                 </div>
             }
 
-            <RefusalAlert Refusal="Refusal"/>
+            @if (review.UnableRequired.Count > 0)
+            {
+                <p id="review-unable-required" class="text-muted text-sm">@Localizer.UnableRequired(review.UnableRequired)</p>
+            }
+            <RefusalAlert Refused="Refused"/>
             <StatusGuard @ref="_statusGuard" OnApproved="SetStatusAsync"/>
             <div class="review-actions" hidden="@IsAnySettling(review)">
                 @if (IsChoosingAfterRejection)
@@ -180,7 +196,7 @@
                 }
                 @if (LastRead.Review is { CanChange: true } standing)
                 {
-                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" Model="_request" Send="ChangeAsync"
+                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(review.Deliverables.Any(deliverable => deliverable.IsStalled) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
                                 OnAccepted="ChangedAsync" OnClosed="() => Abandon(standing)" IsUnsaved="() => _guard.IsChanged(Print(_request.Deliverables))">
                         <ReviewRequestFields TaskId="Detail.Id" Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
                     </InlineForm>
@@ -229,6 +245,8 @@
 
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };
+
+    private bool ShouldCountEarlierApprovals => Detail.Review is { ShouldCountEarlierApprovals: true };
 
     /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
     private string ActionClass => IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
@@ -303,7 +321,7 @@
             TypeId = deliverable.TypeId,
             Name = deliverable.Name,
             IsOptional = deliverable.IsOptional,
-            ReviewerIds = deliverable.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+            ReviewerIds = deliverable.Reviewers.Where(reviewer => !reviewer.IsGone).Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
             TeamId = deliverable.Team?.Id,
             Rule = deliverable.Rule,
             ApprovalsAsked = deliverable.ApprovalsAsked,
@@ -369,6 +387,7 @@
                                MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
                 }
                 <TextField Id="@($"resubmit-note-{deliverable.Id}")" Label="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="resubmitForm.Note"/>
+                <EarlierApprovalsHint Deliverable="deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
             </InlineForm>
         }
         else if (deliverable.CanResubmit && IsChoosingAfterRejection)
@@ -377,14 +396,14 @@
         }
         else if (deliverable.CanResubmit)
         {
-            <AskAgain DeliverableId="deliverable.Id" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged"/>
+            <AskAgain Deliverable="deliverable" ShouldCountEarlierApprovals="ShouldCountEarlierApprovals" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged"/>
         }
     };
 
     /// <summary>How a reviewer passes a deliverable's review on: to a teammate, or back to whoever asked.</summary>
     private RenderFragment AsidesOf(DeliverableView deliverable) => __builder =>
     {
-        @if (deliverable.CanHand)
+        @if (deliverable.CanHand && _handCandidates.GetValueOrDefault(deliverable.Id) is { Count: > 0 })
         {
             <AskedPicker Id="@($"hand-review-{deliverable.Id}")" Label="@Localizer["HandReview"]" ButtonClass="btn btn-ghost btn-sm" Parties="PartiesOf(_handCandidates, deliverable.Id)" OnPick="picked => Hand(deliverable.Id, picked)">
                 <Face><span>@Localizer["HandReview"]</span></Face>

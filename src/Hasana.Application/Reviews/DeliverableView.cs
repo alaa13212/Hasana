@@ -37,6 +37,9 @@ public sealed record DeliverableView(
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
 
+    /// <summary>Whether it cannot be approved without a reviewer who is deactivated, until its Author asks somebody else.</summary>
+    public bool IsStalled { get; init; }
+
     /// <summary>
     ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
     ///     with their authors, verdicts and attachments loaded.
@@ -64,6 +67,7 @@ public sealed record DeliverableView(
             deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
         {
             HasDraft = reading.HasDraft,
+            IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
         };
     }
 
@@ -121,10 +125,11 @@ public sealed record DeliverableView(
             Rule = form.Rule,
             ApprovalsAsked = form.ApprovalsAsked,
             Reviewers = reviewers,
-            WaitingOn = IsPending ? reviewers.Where(reviewer => reviewer.Standing is null).Select(reviewer => reviewer.Person).ToList() : WaitingOn,
+            WaitingOn = IsPending ? reviewers.Where(reviewer => reviewer is { Standing: null, IsDeactivated: false }).Select(reviewer => reviewer.Person).ToList() : WaitingOn,
             Team = asking.Team,
             DueDate = form.DueDate ?? DueDate,
             Link = form.Link,
+            IsStalled = false,
         };
     }
 
@@ -139,15 +144,15 @@ public sealed record DeliverableView(
         DueDate = round.DueDate,
         Approvals = 0,
         Reviewers = Reviewers.Select(reviewer => reviewer.Answering(null)).ToList(),
-        WaitingOn = Reviewers.Select(reviewer => reviewer.Person).ToList(),
+        WaitingOn = Reviewers.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.Person).ToList(),
         CanResubmit = false,
         CanAttach = false,
     };
 
     /// <summary>The deliverable once its review was taken back, which nobody answers.</summary>
-    public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
+    public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
 
-    private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsLate = false, WaitingOn = [] };
+    private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [] };
 
     private DeliverableView LeftBy(long readerId) => this with
     {

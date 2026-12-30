@@ -1080,6 +1080,9 @@
   <data name="PrivateProject" xml:space="preserve">
     <value>مشروع خاص</value>
   </data>
+  <data name="InPrivateProject" xml:space="preserve">
+    <value>في مشروع خاص لا يمكنك فتحه</value>
+  </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>مهمة فرعية من {0}</value>
   </data>
@@ -15272,5 +15275,41 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivated" xml:space="preserve">
+    <value>هذا الشخص معطَّل. اطلب من شخص آخر.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivatedNamed" xml:space="preserve">
+    <value>حسابات معطَّلة: {0}. اطلب من شخص آخر.</value>
+  </data>
+  <data name="RefusalGuestCannotReviewNamed" xml:space="preserve">
+    <value>ضيوف الفريق لا يراجعون أعماله: {0}.</value>
+  </data>
+  <data name="RefusalGuestCannotDecideNamed" xml:space="preserve">
+    <value>ضيوف الفريق لا يتخذون القرارات في أعماله: {0}.</value>
+  </data>
+  <data name="WillSeeTask" xml:space="preserve">
+    <value>سيتمكن من رؤية هذه المهمة</value>
+  </data>
+  <data name="EarlierApprovalsCount" xml:space="preserve">
+    <value>تبقى الموافقات السابقة محسوبة</value>
+  </data>
+  <data name="EverybodyAskedAnew" xml:space="preserve">
+    <value>تُطلب الموافقة من الجميع من جديد</value>
+  </data>
+  <data name="CannotReviewAnymore" xml:space="preserve">
+    <value>لم يعد بإمكانه المراجعة</value>
+  </data>
+  <data name="RequiredCannotReview" xml:space="preserve">
+    <value>مراجعون إلزاميون لم يعد بإمكانهم المراجعة: {0}</value>
+  </data>
+  <data name="StandsInFor" xml:space="preserve">
+    <value>ينوب عن {0}</value>
+  </data>
+  <data name="StalledUntilAsked" xml:space="preserve">
+    <value>لا يمكن المتابعة حتى تطلب من شخص آخر.</value>
+  </data>
+  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+    <value>بانتظار أن يطلب {0} من شخص آخر.</value>
   </data>
 </root>

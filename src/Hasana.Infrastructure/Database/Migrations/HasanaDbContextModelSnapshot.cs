@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230002108_RestorableSections";
+    public override string LastMigrationId => "20261230024406_StandInsForReviewers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5983,6 +5983,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
 
+                b.Property<bool>("IsStallTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stall_told");
+
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
@@ -6169,6 +6173,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
 
+                b.Property<bool>("IsStallTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stall_told");
+
                 b.Property<long?>("KindId")
                     .HasColumnType("bigint")
                     .HasColumnName("kind_id");
@@ -6336,6 +6344,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("late_reminded_for");
 
+                b.Property<long?>("StandsInForId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("stands_in_for_id");
+
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
@@ -6345,6 +6357,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PersonId")
                     .HasDatabaseName("ix_review_reviewers_person_id");
+
+                b.HasIndex("StandsInForId")
+                    .HasDatabaseName("ix_review_reviewers_stands_in_for_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_review_reviewers_team_id");
@@ -12635,6 +12650,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_review_reviewers_people_person_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "StandsInFor")
+                    .WithMany()
+                    .HasForeignKey("StandsInForId")
+                    .HasConstraintName("fk_review_reviewers_people_stands_in_for_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
@@ -12643,6 +12663,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Deliverable");
 
                 b.Navigation("Person");
+
+                b.Navigation("StandsInFor");
 
                 b.Navigation("Team");
             });

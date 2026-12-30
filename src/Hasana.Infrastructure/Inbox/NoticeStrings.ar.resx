@@ -882,4 +882,10 @@
   <data name="GiversAndOthersOther" xml:space="preserve">
     <value>{0}، {1} و{2:N0} شخص آخر</value>
   </data>
+  <data name="AskedPersonDeactivated" xml:space="preserve">
+    <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن {1}</value>
+  </data>
+  <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
+    <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن مهمة خاصة</value>
+  </data>
 </root>

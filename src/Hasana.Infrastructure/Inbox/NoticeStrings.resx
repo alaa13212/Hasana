@@ -882,4 +882,10 @@
   <data name="GiversAndOthersOther" xml:space="preserve">
     <value>{0}, {1} and {2:N0} others</value>
   </data>
+  <data name="AskedPersonDeactivated" xml:space="preserve">
+    <value>{0} was deactivated; ask somebody else about {1}</value>
+  </data>
+  <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
+    <value>{0} was deactivated; ask somebody else about a private task</value>
+  </data>
 </root>

@@ -19,6 +19,9 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
+    /// <summary>Whether its Author was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    public bool IsStallTold { get; set; }
+
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
     [ConcurrencyCheck]
     public int Version { get; set; }
@@ -44,6 +47,9 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
 
     /// <summary>Whether the decider's answer is waited for.</summary>
     public bool IsWaiting => CurrentRound is { EndedAt: null, Outcome: null };
+
+    /// <summary>Whether it waits for a decider who is deactivated, until its Author asks somebody else; its decider needs to be loaded.</summary>
+    public bool IsStalled => IsWaiting && CurrentRound.Decider is { IsDeactivated: true };
 
     /// <summary>Whether the request is neither decided nor withdrawn: it waits for its decider, or for its Author to ask again.</summary>
     public bool IsOpen => CurrentRound is { EndedAt: null, Outcome: null or DecisionOutcome.RevisionAsked };
@@ -71,6 +77,9 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
 
         if (round.AnswerBy != terms.AnswerDue.Date)
             round.SetAnswerDue(terms.AnswerDue);
+
+        if (round.DeciderId != terms.DeciderId)
+            round.Decider = null;
 
         round.Question = terms.Question;
         round.Context = terms.Context;
@@ -116,8 +125,16 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         DecisionRound round = CurrentRound;
         AskEnd end = round.DecidedAt is { } decidedAt ? new AskEnd(AskEnding.Answered, decidedAt)
             : round.EndedAt is { } withdrawnAt ? new AskEnd(AskEnding.Cancelled, withdrawnAt)
-            : new AskEnd(moment.Task.IsClosed ? AskEnding.Settled : AskEnding.TakenBack, moment.At);
-        round.FollowAsks(new AskStanding(IsWaiting && !moment.Task.IsClosed ? [new Askee(round.DeciderId, round.TeamId)] : [], moment, _ => end));
+            : new AskEnd(moment.Task.IsClosed || IsStalled ? AskEnding.Settled : AskEnding.TakenBack, moment.At);
+        round.FollowAsks(new AskStanding(IsWaiting && !IsStalled && !moment.Task.IsClosed ? [new Askee(round.DeciderId, round.TeamId)] : [], moment, _ => end));
+    }
+
+    /// <summary>Who stalls the request and whom to tell, once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
+    public Stall? TakeStall(bool isTaskClosed)
+    {
+        bool isNew = IsStalled && !isTaskClosed && !IsStallTold;
+        IsStallTold = IsStalled && !isTaskClosed;
+        return isNew ? new Stall(CurrentRound.DeciderId!.Value, CurrentRound.AuthorId) : null;
     }
 
     /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>
@@ -127,7 +144,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     public IReadOnlyList<Reminder> TakeReminders(WorkingCalendar calendar)
     {
         DecisionRound round = CurrentRound;
-        if (!IsWaiting || ReminderWindow.Of(round.AnswerBy, calendar) is not { } window)
+        if (!IsWaiting || IsStalled || ReminderWindow.Of(round.AnswerBy, calendar) is not { } window)
             return [];
 
         List<Reminder> reminders = new();

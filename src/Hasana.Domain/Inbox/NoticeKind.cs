@@ -305,4 +305,7 @@ public enum NoticeKind
 
     /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late, and the recipient owes the Status update.</summary>
     OwedStatusLate,
+
+    /// <summary>A person whose Approve or decision the recipient's request cannot go on without was deactivated.</summary>
+    AskedPersonDeactivated,
 }

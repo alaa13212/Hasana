@@ -30,6 +30,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         activity.Record(task, transition.Activity);
         bool didAwait = task.IsWithReviewers;
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
+        if (transition.Reviews.TakeStalls(task) is { Count: > 0 } stalls)
+            await notices.ProduceStalledAsync(task, stalls, cancellationToken);
+
         if (task.IsWithReviewers && !didAwait)
             await places.ForgetBackAsync([task], cancellationToken);
 

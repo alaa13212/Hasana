@@ -13,7 +13,7 @@ namespace Hasana.Application.Refusals;
 /// <summary>
 ///     Carries a <see cref="RefusedException" /> across the HTTP API as its <see cref="Refusal" /> code, an <see cref="AnswersRefusedException" /> as its refused answers, a
 ///     <see cref="TemplateAssigneesRefusedException" /> as its refused assignees, a <see cref="SelectionRefusedException" /> as the tasks in the way, a
-///     <see cref="FormRequiredException" /> as the forms to fill in, a <see cref="TeamRemovalRefusedException" /> as what the team still has and an <see cref="UnconfirmedInviteException" /> as the person to confirm. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
+///     <see cref="FormRequiredException" /> as the forms to fill in, a <see cref="TeamRemovalRefusedException" /> as what the team still has, a <see cref="PeopleRefusedException" /> as the people it names and an <see cref="UnconfirmedInviteException" /> as the person to confirm. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
 /// </summary>
 internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
 {
@@ -24,6 +24,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
     private const string FORM_REQUIRED_TYPE = "form-required";
     private const string TEAM_REMOVAL_TYPE = "team-removal-refused";
     private const string UNCONFIRMED_INVITE_TYPE = "unconfirmed-invite";
+    private const string PEOPLE_TYPE = "people-refused";
 
     public bool TryToError(Exception exception, [NotNullWhen(true)] out RemoteError? error)
     {
@@ -35,6 +36,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             FormRequiredException required => new RemoteError(FORM_REQUIRED_TYPE, RemoteJson.ToElement(required.Forms)),
             TeamRemovalRefusedException removal => new RemoteError(TEAM_REMOVAL_TYPE, RemoteJson.ToElement(removal.Refusal)),
             UnconfirmedInviteException unconfirmed => new RemoteError(UNCONFIRMED_INVITE_TYPE, RemoteJson.ToElement(unconfirmed.Holder)),
+            PeopleRefusedException people => new RemoteError(PEOPLE_TYPE, RemoteJson.ToElement(people.Refusal)),
             RemoteCallTooLargeException => new RemoteError(TYPE, RemoteJson.ToElement(Refusal.TooMuchSent)),
             RefusedException refused => new RemoteError(TYPE, RemoteJson.ToElement(refused.Reason)),
             _ => null,
@@ -53,6 +55,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             FORM_REQUIRED_TYPE => new FormRequiredException(error.Data.Deserialize<IReadOnlyList<OfferedForm>>(RemoteJson.OPTIONS)!),
             TEAM_REMOVAL_TYPE => new TeamRemovalRefusedException(error.Data.Deserialize<TeamRemovalRefusal>(RemoteJson.OPTIONS)!),
             UNCONFIRMED_INVITE_TYPE => new UnconfirmedInviteException(error.Data.Deserialize<PersonSummary>(RemoteJson.OPTIONS)!),
+            PEOPLE_TYPE => new PeopleRefusedException(error.Data.Deserialize<PeopleRefusal>(RemoteJson.OPTIONS)!),
             _ => null,
         };
         return exception is not null;

@@ -3,10 +3,8 @@
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
-@using Hasana.Application.Teams
 @inject IProjectService ProjectService
 @inject IProjectTemplateService Templates
-@inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="review-rules-section" Heading="@Localizer["ReviewRules"]" Hint="@(TemplateId is null ? null : Localizer["TemplateReviewRulesHint"].Value)">
@@ -19,7 +17,7 @@
                 <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
                 <ToggleField Id="merge-required" Label="@Localizer["MustBeMerged"]" @bind-Value="_form.ShouldRequireMerge"/>
                 <PeopleField Id="required-reviewers" Label="@Localizer["RequiredReviewers"]" People="_people" Value="_form.RequiredReviewerIds"
-                             ValueChanged="ids => _form.RequiredReviewerIds = ids"/>
+                             ValueChanged="ids => _form.RequiredReviewerIds = ids" Marked="_unableIds" MarkedText="@Localizer["CannotReviewAnymore"]"/>
             </FormDialog>
         }
     </Actions>
@@ -44,6 +42,10 @@
                         @foreach (PersonSummary person in rules.RequiredReviewers)
                         {
                             <span @key="person.Id" class="badge badge-ghost"><UserText Text="@person.Name"/></span>
+                            @if (_unableIds.Contains(person.Id))
+                            {
+                                <span class="text-muted">@Localizer["CannotReviewAnymore"]</span>
+                            }
                         }
                     }
                 </li>
@@ -57,7 +59,12 @@
     private readonly ReviewRulesForm _form = new();
     private readonly ShownWithChanges<ProjectReviewRules> _rules;
     private ReviewRulesForm? _filledFrom;
+
+    /// <summary>Those who may review, and those required already.</summary>
     private IReadOnlyList<PersonSummary> _people = [];
+
+    /// <summary>The ids of the Required reviewers who can no longer review.</summary>
+    private IReadOnlyList<long> _unableIds = [];
 
     /// <summary>The id of the project whose rules are shown, unless <see cref="TemplateId" /> is set.</summary>
     [Parameter]
@@ -79,9 +86,10 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        Task<IReadOnlyList<PersonSummary>> people = TeamService.GetPeopleAsync(cancellationToken);
-        await Task.WhenAll(people, _rules.ReadAsync(() => TemplateId is { } templateId ? Templates.GetReviewRulesAsync(templateId, cancellationToken) : ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken)));
-        _people = await people;
+        Task<IReadOnlyList<PersonSummary>> candidates = TemplateId is { } id ? Templates.GetReviewerCandidatesAsync(id, cancellationToken) : ProjectService.GetReviewerCandidatesAsync(ProjectId, cancellationToken);
+        await Task.WhenAll(candidates, _rules.ReadAsync(() => TemplateId is { } templateId ? Templates.GetReviewRulesAsync(templateId, cancellationToken) : ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken)));
+        _people = (await candidates).Concat(_rules.Read!.RequiredReviewers).DistinctBy(person => person.Id).OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _unableIds = _rules.Read!.UnableReviewerIds;
         ReviewRulesForm standing = ReviewRulesForm.Of(ProjectId, _rules.Read!);
         _form.Follow(_filledFrom ?? _form, standing);
         _filledFrom = standing;

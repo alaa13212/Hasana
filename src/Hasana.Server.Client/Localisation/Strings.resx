@@ -1080,6 +1080,9 @@
   <data name="PrivateProject" xml:space="preserve">
     <value>Private project</value>
   </data>
+  <data name="InPrivateProject" xml:space="preserve">
+    <value>In a private project you cannot open</value>
+  </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>Subtask of {0}</value>
   </data>
@@ -15272,5 +15275,41 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivated" xml:space="preserve">
+    <value>This person is deactivated. Ask somebody else.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivatedNamed" xml:space="preserve">
+    <value>Deactivated: {0}. Ask somebody else.</value>
+  </data>
+  <data name="RefusalGuestCannotReviewNamed" xml:space="preserve">
+    <value>Guests of the team don't review its work: {0}.</value>
+  </data>
+  <data name="RefusalGuestCannotDecideNamed" xml:space="preserve">
+    <value>Guests of the team don't decide on its work: {0}.</value>
+  </data>
+  <data name="WillSeeTask" xml:space="preserve">
+    <value>Will be able to see this task</value>
+  </data>
+  <data name="EarlierApprovalsCount" xml:space="preserve">
+    <value>Earlier approvals still count</value>
+  </data>
+  <data name="EverybodyAskedAnew" xml:space="preserve">
+    <value>Everybody is asked anew</value>
+  </data>
+  <data name="CannotReviewAnymore" xml:space="preserve">
+    <value>Can no longer review</value>
+  </data>
+  <data name="RequiredCannotReview" xml:space="preserve">
+    <value>Required, but can no longer review: {0}</value>
+  </data>
+  <data name="StandsInFor" xml:space="preserve">
+    <value>Stands in for {0}</value>
+  </data>
+  <data name="StalledUntilAsked" xml:space="preserve">
+    <value>This cannot go on until you ask somebody else.</value>
+  </data>
+  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+    <value>Waiting for {0} to ask somebody else.</value>
   </data>
 </root>

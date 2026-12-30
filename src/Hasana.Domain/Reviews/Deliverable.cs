@@ -39,6 +39,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
     public bool IsAwaited { get; set; }
 
+    /// <summary>Whether its Author was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    public bool IsStallTold { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -110,13 +113,19 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         }
     }
 
-    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for.</summary>
-    public IEnumerable<long> WaitingOn
+    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated.</summary>
+    public IEnumerable<long> WaitingOn => Unanswered.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.PersonId);
+
+    /// <summary>Whether the review waits for it and it cannot be approved without a reviewer who is deactivated, until its Author asks somebody else.</summary>
+    public bool IsStalled
     {
         get
         {
-            bool isRuleMet = Approvals >= RuleNeeds;
-            return Reviewers.Where(reviewer => StandingOf(reviewer.PersonId) is null && (IsNeeded(reviewer) || !isRuleMet)).Select(reviewer => reviewer.PersonId);
+            if (IsOptional || IsMirrored || !IsPending)
+                return false;
+
+            List<ReviewReviewer> gone = Unanswered.Where(reviewer => reviewer.IsDeactivated).ToList();
+            return gone.Count > 0 && (gone.Any(IsNeeded) || Approvals + WaitingOn.Count() + (TeamId is null ? 0 : 1) < RuleNeeds);
         }
     }
 
@@ -159,6 +168,16 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     private IReadOnlyList<Askee> Askees => IsMirrored
         ? [Askee.GIT_HUB]
         : [.. WaitingOn.Select(Askee.OfPerson), .. TeamId is { } teamId ? [Askee.OfTeam(teamId)] : Array.Empty<Askee>()];
+
+    /// <summary>The reviewers whose Approve or objection is still missing, deactivated or not.</summary>
+    private IEnumerable<ReviewReviewer> Unanswered
+    {
+        get
+        {
+            bool isRuleMet = Approvals >= RuleNeeds;
+            return Reviewers.Where(reviewer => StandingOf(reviewer.PersonId) is null && (IsNeeded(reviewer) || !isRuleMet));
+        }
+    }
 
     private int RuleNeeds =>
         Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
@@ -213,6 +232,14 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, ReviewRound: round));
 
         return reminders;
+    }
+
+    /// <summary>Who stalls the deliverable and whom to tell, once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
+    public Stall? TakeStall(bool isTaskClosed)
+    {
+        bool isNew = IsStalled && !isTaskClosed && !IsStallTold;
+        IsStallTold = IsStalled && !isTaskClosed;
+        return isNew ? new Stall(Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId, CurrentRound.AuthorId) : null;
     }
 
     /// <summary>
@@ -325,12 +352,13 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         return IsReviewer(targetId) ? VerdictDenial.AlreadyReviewer : null;
     }
 
-    /// <summary>Replaces <paramref name="personId" /> with <paramref name="targetId" />, keeping any required slot and routed team.</summary>
+    /// <summary>Replaces <paramref name="personId" /> with <paramref name="targetId" />, who keeps any routed team and stands in for the Required reviewer it was asked of.</summary>
     public void Hand(long personId, long targetId)
     {
         ReviewReviewer current = Reviewers.Single(reviewer => reviewer.PersonId == personId);
         Reviewers.Remove(current);
-        Reviewers.Add(new ReviewReviewer { PersonId = targetId, IsRequired = current.IsRequired, TeamId = current.TeamId });
+        long? requiredId = current.StandsInForId ?? (current.IsRequired ? personId : null);
+        Reviewers.Add(new ReviewReviewer { PersonId = targetId, IsRequired = current.IsRequired, StandsInForId = requiredId == targetId ? null : requiredId, TeamId = current.TeamId });
     }
 
     /// <summary>Why <paramref name="viewer" /> may not route this team review to <paramref name="targetId" />, or null when they may.</summary>

@@ -48,7 +48,7 @@
         <ChildContent>
             @if (Model is DecisionRequestForm decision)
             {
-                <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
+                <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" OutsiderIds="_options.OutsiderIds" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
                                 Prefill="write => Prefill(decision, write)"/>
             }
             else

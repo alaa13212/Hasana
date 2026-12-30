@@ -266,6 +266,9 @@ internal interface INoticeProducer
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
+    /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, once for the task, that it cannot go on without a person who was deactivated.</summary>
+    Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>
     Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
 

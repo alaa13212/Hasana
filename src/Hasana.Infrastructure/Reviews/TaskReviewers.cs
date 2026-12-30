@@ -6,20 +6,48 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : ITaskReviewers
 {
-    public async Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken) =>
+        ReadEligibleAsync([task.Project.TeamId, task.AssigningTeamId], cancellationToken);
+
+    public Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(long teamId, CancellationToken cancellationToken) => ReadEligibleAsync([teamId], cancellationToken);
+
+    public async Task<IReadOnlyList<long>> ReadUnableAsync(long teamId, IReadOnlyCollection<Person> people, CancellationToken cancellationToken)
     {
-        List<long> barred = await ReadBarredGuestsAsync(task, db.TeamMemberships, cancellationToken);
-        List<Person> people = await db.People.AsNoTracking()
-            .Where(person => person.DeactivatedAt == null && !barred.Contains(person.Id))
-            .OrderBy(person => person.Name).ThenBy(person => person.Id)
+        long[] ids = people.Select(person => person.Id).ToArray();
+        List<long> barred = await ReadBarredGuestsAsync([teamId], db.TeamMemberships.Where(membership => ids.Contains(membership.PersonId)), cancellationToken);
+        return people.Where(person => person.IsDeactivated || barred.Contains(person.Id)).Select(person => person.Id).ToList();
+    }
+
+    public async Task<ReviewRequirement> ReadRequirementAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        List<long> required = await db.ProjectRequiredReviewers.AsNoTracking()
+            .Where(rule => rule.ProjectId == task.ProjectId)
+            .OrderBy(rule => rule.PersonId)
+            .Select(rule => rule.PersonId)
             .ToListAsync(cancellationToken);
-        return people.Select(PersonSummary.From).ToList();
+        return new ReviewRequirement(required, required.Count == 0 ? new HashSet<long>() : (await ReadEligibleAsync(task, cancellationToken)).Select(person => person.Id).ToHashSet());
+    }
+
+    public async Task RequireAbleAsync(AskedPeople asked, CancellationToken cancellationToken)
+    {
+        if (asked.PersonIds.Count == 0)
+            return;
+
+        await db.HoldPeopleSharedAsync(asked.PersonIds.ToArray(), cancellationToken);
+        List<Person> people = await db.People.AsNoTracking().Where(person => asked.PersonIds.Contains(person.Id)).OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken);
+        if (people.Count != asked.PersonIds.Distinct().Count())
+            throw new RefusedException(Refusal.UnknownPerson);
+
+        RefuseFor(Refusal.AskedPersonDeactivated, people.Where(person => person.IsDeactivated));
+        List<long> barred = await ReadBarredGuestsAsync(asked.TeamIds, db.TeamMemberships.Where(membership => asked.PersonIds.Contains(membership.PersonId)), cancellationToken);
+        RefuseFor(asked.GuestRefusal, people.Where(person => barred.Contains(person.Id)));
     }
 
     public async Task<ReviewerBar?> FindBarAsync(TaskItem task, long personId, CancellationToken cancellationToken)
@@ -27,7 +55,7 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
         if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
             return ReviewerBar.Deactivated;
 
-        List<long> barred = await ReadBarredGuestsAsync(task, db.TeamMemberships.Where(membership => membership.PersonId == personId), cancellationToken);
+        List<long> barred = await ReadBarredGuestsAsync([task.Project.TeamId, task.AssigningTeamId], db.TeamMemberships.Where(membership => membership.PersonId == personId), cancellationToken);
         return barred.Count > 0 ? ReviewerBar.Guest : null;
     }
 
@@ -136,9 +164,7 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
 
     public async Task<string> PrepareRoutingAsync(TaskItem task, RoutingValidation validation, CancellationToken cancellationToken)
     {
-        if (!await db.People.AnyAsync(person => person.Id == validation.TargetId && person.DeactivatedAt == null, cancellationToken))
-            throw new RefusedException(Refusal.UnknownPerson);
-
+        await RequireAbleAsync(new AskedPeople([validation.TargetId], [], Refusal.ReviewReviewerNotAllowed), cancellationToken);
         IReadOnlyList<PersonSummary> candidates = await ReadTeamCandidatesAsync(task,
             new TeamRoutingTarget(validation.TeamId, validation.AuthorId, validation.ExcludedIds),
             cancellationToken);
@@ -148,10 +174,28 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
         return await db.Teams.Where(team => team.Id == validation.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
     }
 
-    /// <summary>The ids of the people who, by one of <paramref name="memberships" />, are Guests of the owning or assigning team of <paramref name="task" /> and so may not review it.</summary>
-    private async Task<List<long>> ReadBarredGuestsAsync(TaskItem task, IQueryable<TeamMembership> memberships, CancellationToken cancellationToken)
+    /// <summary>Refuses with <paramref name="reason" /> and the names of <paramref name="people" /> when there are any.</summary>
+    private static void RefuseFor(Refusal reason, IEnumerable<Person> people)
     {
-        long[] teamIds = [task.Project.TeamId, task.AssigningTeamId];
+        List<string> names = people.Select(person => person.Name).ToList();
+        if (names.Count > 0)
+            throw new PeopleRefusedException(new PeopleRefusal(reason, names));
+    }
+
+    /// <summary>The active people who are not Guests of one of the teams with <paramref name="teamIds" /> who may not review its work, by name.</summary>
+    private async Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(long[] teamIds, CancellationToken cancellationToken)
+    {
+        List<long> barred = await ReadBarredGuestsAsync(teamIds, db.TeamMemberships, cancellationToken);
+        List<Person> people = await db.People.AsNoTracking()
+            .Where(person => person.DeactivatedAt == null && !barred.Contains(person.Id))
+            .OrderBy(person => person.Name).ThenBy(person => person.Id)
+            .ToListAsync(cancellationToken);
+        return people.Select(PersonSummary.From).ToList();
+    }
+
+    /// <summary>The ids of the people who, by one of <paramref name="memberships" />, are Guests of one of the teams with <paramref name="teamIds" /> and so may not review its work.</summary>
+    private async Task<List<long>> ReadBarredGuestsAsync(long[] teamIds, IQueryable<TeamMembership> memberships, CancellationToken cancellationToken)
+    {
         List<TeamMembership> guests = await memberships.AsNoTracking()
             .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role == TeamRole.Guest)
             .ToListAsync(cancellationToken);

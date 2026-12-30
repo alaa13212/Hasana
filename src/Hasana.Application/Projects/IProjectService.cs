@@ -86,9 +86,13 @@ public interface IProjectService
 
     /// <summary>
     ///     Replaces the project's review rules; refuses with <see cref="Refusal.ReviewRulesNotAllowed" /> unless the caller leads the owning
-    ///     team or one above it, and with <see cref="Refusal.UnknownPerson" /> for a required reviewer who is not active.
+    ///     team or one above it, with <see cref="Refusal.UnknownPerson" /> for a required reviewer nobody is, and with a <see cref="PeopleRefusedException" /> naming those it adds who may not review in
+    ///     the project.
     /// </summary>
     Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken);
+
+    /// <summary>The people who may review in the project, by name, for whoever may change its review rules; nobody for others. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetReviewerCandidatesAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Completes a Delivery project, even with open tasks, or reopens it, recording either in its Project activity; asking for what it already is changes nothing.

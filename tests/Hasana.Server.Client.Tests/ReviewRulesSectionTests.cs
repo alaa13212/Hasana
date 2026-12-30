@@ -72,6 +72,25 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
         Assert.All(sent, form => Assert.Equal([SARA.Id], form.RequiredReviewerIds));
     }
 
+    [Theory]
+    [InlineData("en", "Can no longer review")]
+    [InlineData("ar", "لم يعد بإمكانه المراجعة")]
+    public void Only_people_who_may_review_are_offered_and_a_Required_reviewer_who_no_longer_may_stays_with_a_mark(string code, string mark)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetReviewerCandidatesAsync(0, default), [DefaultServerAnswers.OMAR]);
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default),
+            new ProjectReviewRules(true, false, [SARA], true) { UnableReviewerIds = [SARA.Id] });
+        IRenderedComponent<ReviewRulesSection> section = Show();
+
+        Assert.Contains(mark, section.Find("#review-rules").TextContent, StringComparison.Ordinal);
+        Assert.Contains(mark, section.Find("#required-reviewers-picked").TextContent, StringComparison.Ordinal);
+        section.Find("#required-reviewers").Click();
+
+        Assert.Equal([false, true], section.FindAll("#required-reviewers-options .picker-option").Select(option => option.TextContent.Contains(mark, StringComparison.Ordinal)));
+        AssertFitsAPhone(section);
+    }
+
     [Fact]
     public void Someone_who_may_not_change_the_rules_only_reads_them()
     {

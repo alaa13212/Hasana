@@ -10,15 +10,20 @@
     </Buttons>
     <ChildContent>
         <TextField Id="@NoteId" Label="@Localizer["WhatChanged"]" IsLabelHidden="true" Placeholder="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="_form.Note"/>
+        <EarlierApprovalsHint Deliverable="Deliverable" ShouldCount="ShouldCountEarlierApprovals"/>
     </ChildContent>
 </RefusalForm>
 
 @code {
     private readonly ResubmitForm _form = new();
 
-    /// <summary>The id of the deliverable asked about again.</summary>
+    /// <summary>The deliverable asked about again.</summary>
     [Parameter, EditorRequired]
-    public long DeliverableId { get; set; }
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    /// <summary>Whether the Approves given so far count in the next round.</summary>
+    [Parameter]
+    public bool ShouldCountEarlierApprovals { get; set; }
 
     /// <summary>Asks for the next round, with the person's words to the reviewers.</summary>
     [Parameter, EditorRequired]
@@ -27,6 +32,8 @@
     /// <summary>Runs once the server took the request.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    private long DeliverableId => Deliverable.Id;
 
     private string NoteId => $"resubmit-note-{DeliverableId}";
 

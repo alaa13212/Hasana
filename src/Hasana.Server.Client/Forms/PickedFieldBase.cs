@@ -31,4 +31,12 @@ public abstract class PickedFieldBase : ComponentBase
     /// <summary>The words beside a picked item that cannot be taken off.</summary>
     [Parameter]
     public string LockedText { get; set; } = string.Empty;
+
+    /// <summary>The ids of the items that carry a mark.</summary>
+    [Parameter]
+    public IReadOnlyList<long> Marked { get; set; } = [];
+
+    /// <summary>The words of the mark.</summary>
+    [Parameter]
+    public string MarkedText { get; set; } = string.Empty;
 }

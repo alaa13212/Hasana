@@ -11,6 +11,9 @@ namespace Hasana.Infrastructure.Visibility;
 
 internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : ITaskReaders
 {
+    /// <summary>How many people one query asks about at most.</summary>
+    private const int MAX_SCOPES_AT_ONCE = 50;
+
     public async Task<IReadOnlySet<long>> FindOutsidersAsync(long[] personIds, long taskId, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> task = db.Tasks.Where(item => item.Id == taskId);
@@ -18,7 +21,10 @@ internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : 
             return new HashSet<long>();
 
         IReadOnlyList<ReadScope> scopes = await visibility.GetScopesOfAsync(personIds, cancellationToken);
-        List<long> readers = await scopes.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken);
+        List<long> readers = new();
+        foreach (ReadScope[] some in scopes.Chunk(MAX_SCOPES_AT_ONCE))
+            readers.AddRange(await some.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken));
+
         return personIds.Except(readers).ToHashSet();
     }
 

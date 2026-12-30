@@ -534,6 +534,9 @@ A person named to give a verdict on a Deliverable, never its Author. Outside the
 **Required reviewer**:
 A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own submission, nor on a Pull request.
 
+**Stand-in**:
+A teammate who took a Required reviewer's review over, and whose Approve counts as theirs on that Deliverable, in its later rounds too.
+
 **Round**:
 One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over. On a Deliverable's round the Author may write the reviewers a note, such as what changed.
 

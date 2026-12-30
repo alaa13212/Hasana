@@ -1,3 +1,4 @@
+using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
@@ -6,11 +7,12 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.People;
 
-internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPerson, IAccessRequestSettling accessRequests, TimeProvider clock) : IPersonService
+internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPerson, IAccessRequestSettling accessRequests, IJobQueue jobs, TimeProvider clock) : IPersonService
 {
     public async Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken)
     {
@@ -47,6 +49,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
             person.DeactivatedAt = null;
             person.SessionVersion++;
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+            await jobs.EnqueueAsync(new RecheckReviews(personId), cancellationToken);
         });
     }
 
@@ -73,5 +76,6 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        await jobs.EnqueueAsync(new RecheckReviews(personId), cancellationToken);
     }
 }
