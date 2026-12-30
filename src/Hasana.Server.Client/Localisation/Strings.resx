@@ -3831,6 +3831,9 @@
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>From {0}</value>
   </data>
+  <data name="DeliverableKindInheritedHint" xml:space="preserve">
+    <value>This kind comes from {0}. What you save here replaces it for this team and the teams below.</value>
+  </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>Turned off</value>
   </data>
@@ -4004,6 +4007,18 @@
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
     <value>Pull requests keep their last state until an app is connected again. The app itself stays on GitHub.</value>
+  </data>
+  <data name="GitHubReplace" xml:space="preserve">
+    <value>Replace the connection</value>
+  </data>
+  <data name="GitHubReplaceTitle" xml:space="preserve">
+    <value>Replace the connection?</value>
+  </data>
+  <data name="GitHubReplaceMessage" xml:space="preserve">
+    <value>These keys take the place of those Hasana uses now for the app {0}.</value>
+  </data>
+  <data name="GitHubReplaceAppMessage" xml:space="preserve">
+    <value>Once GitHub brings you back with the new app, Hasana stops using the app {0} and uses the new one.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>Webhooks are delivered to this address:</value>

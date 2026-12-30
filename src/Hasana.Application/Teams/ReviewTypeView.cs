@@ -18,9 +18,9 @@ public sealed record ReviewTypeView(
     DecisionNames Outcomes,
     long? DeliverableKindId = null)
 {
-    /// <summary>The view of <paramref name="type" />, which needs its team loaded.</summary>
-    public static ReviewTypeView From(ReviewType type) => new(type.Id, type.TeamId, type.Team.Name, type.Kind, type.Name, type.Verdicts, type.DefaultReviewer, type.DueWorkingDays,
-        type.Rule, type.ApprovalsAsked, type.IsRequired, type.Outcomes, type.DeliverableKindId);
+    /// <summary>The view of <paramref name="type" />, which needs its team loaded, preselecting the kind with <paramref name="deliverableKindId" />.</summary>
+    public static ReviewTypeView From(ReviewType type, long? deliverableKindId) => new(type.Id, type.TeamId, type.Team.Name, type.Kind, type.Name, type.Verdicts, type.DefaultReviewer, type.DueWorkingDays,
+        type.Rule, type.ApprovalsAsked, type.IsRequired, type.Outcomes, deliverableKindId);
 
     /// <summary>The type <paramref name="form" /> adds to its own team, under <paramref name="id" /> until the server gives it one.</summary>
     public static ReviewTypeView From(ReviewTypeForm form, long id) =>

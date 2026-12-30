@@ -205,7 +205,6 @@
         }
         catch (RefusedException refused)
         {
-            _isClosedToSend = false;
             _sentAwayCount--;
             await ReturnAsync(model, refused);
             throw;

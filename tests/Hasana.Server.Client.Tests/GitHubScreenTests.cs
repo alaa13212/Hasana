@@ -39,6 +39,66 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Replace the connection")]
+    [InlineData("ar", "استبدال الاتصال")]
+    public void A_connected_page_folds_the_ways_to_connect_and_asks_before_new_keys_replace_the_connection(string code, string heading)
+    {
+        UseLanguage(code);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.SaveKeysAsync(default!, default), CONNECTED with { App = CONNECTED.App! with { Slug = "hasana-new" } });
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        Assert.Equal(heading, page.Find("#github-replace > summary").TextContent);
+        Assert.False(page.Find("#github-replace").HasAttribute("open"));
+        Assert.NotNull(page.Find("#github-replace #github-manifest-form"));
+        page.Find("#github-app-id").Change("77");
+        page.Find("#github-private-key").Change("-----BEGIN RSA PRIVATE KEY-----");
+        page.Find("#github-webhook-secret").Change("secret");
+        Assert.Empty(page.FindAll("#github-keys-form button[type=submit]"));
+        Assert.Contains("hasana-alnoor", page.Find("#github-replace-keys-dialog").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#github-replace-keys-confirm").Click();
+
+        Assert.Equal(77, Assert.Single(Server.Sent<IGitHubService, GitHubKeysForm>(service => service.SaveKeysAsync(default!, default))).AppId);
+        page.WaitForAssertion(() => Assert.Contains("hasana-new", page.Find("#github-status").TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "Create GitHub App", "Once GitHub brings you back")]
+    [InlineData("ar", "إنشاء تطبيق GitHub", "عندما يعيدك GitHub")]
+    public void A_connected_page_asks_before_a_new_app_replaces_the_connection(string code, string button, string message)
+    {
+        UseLanguage(code);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED);
+        Server.Answer<IGitHubService, GitHubManifest>(service => service.StartManifestAsync(default!, default), new GitHubManifest("https://github.com/settings/apps/new?state=abc", "{}"));
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        Assert.Empty(page.FindAll("#github-manifest-form button[type=submit]"));
+        Assert.Equal(button, page.Find("#github-replace-app").TextContent.Trim());
+        string asked = page.Find("#github-replace-app-dialog").TextContent;
+        Assert.All([message, "hasana-alnoor"], words => Assert.Contains(words, asked));
+        Assert.Empty(Server.Sent<IGitHubService, GitHubManifestForm>(service => service.StartManifestAsync(default!, default)));
+
+        page.Find("#github-replace-app-confirm").Click();
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#github-manifest-post")));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_unconnected_page_shows_both_ways_to_connect_and_saves_keys_without_asking(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED with { App = null });
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        Assert.Empty(page.FindAll("#github-replace, #github-replace-keys, #github-replace-app"));
+        Assert.NotNull(page.Find("#github-manifest-form"));
+        Assert.NotNull(page.Find("#github-keys-form button[type=submit]"));
+    }
+
     [Fact]
     public void Bot_reviews_switch_before_the_server_answers_and_back_when_that_is_refused()
     {

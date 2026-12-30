@@ -146,6 +146,26 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_pull_request_kind_turned_on_above_is_offered_below_until_a_team_there_turns_it_off()
+    {
+        await ConnectAsync();
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        long design = await _workspace.CreateTeamAsync("Design", studio);
+        TestWorkspace.Member head = await _workspace.AddPersonToAsync("Dana Omar", (studio, TeamRole.Lead));
+        TestWorkspace.Member yara = await _workspace.AddPersonToAsync("Yara Saleh", (design, TeamRole.Lead));
+        long task = await yara.QuickAddAsync(await yara.CreateProjectAsync("Autumn release", design), "Draw the logo");
+        long above = await _workspace.KindIdAsync(studio, DeliverableCarries.PullRequest);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = studio, Id = above, IsOffered = true }, Ct);
+
+        Assert.Contains(above, (await yara.Reviews.GetRequestOptionsAsync(task, Ct)).Kinds.Select(kind => kind.Id));
+
+        long own = await _workspace.KindIdAsync(design, DeliverableCarries.PullRequest);
+        await yara.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = design, Id = own, IsOffered = false }, Ct);
+
+        Assert.DoesNotContain((await yara.Reviews.GetRequestOptionsAsync(task, Ct)).Kinds, kind => kind.Carries == DeliverableCarries.PullRequest);
+    }
+
+    [Fact]
     public async Task A_link_that_names_no_pull_request_on_the_connected_GitHub_is_refused_saying_why()
     {
         FakePullRequest pull = GitHub.Pull(7);

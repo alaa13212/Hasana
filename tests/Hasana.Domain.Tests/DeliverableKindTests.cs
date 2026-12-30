@@ -85,4 +85,20 @@ public sealed class DeliverableKindTests
 
         Assert.Equal([2L, 3L, 4L], kept.Select(kind => kind.Id).Order());
     }
+
+    [Theory]
+    [InlineData(false, false, false, new[] { 2L, 3L })]
+    [InlineData(true, false, false, new[] { 1L })]
+    [InlineData(true, true, false, new[] { 1L, 2L })]
+    [InlineData(true, true, true, new[] { 2L, 3L })]
+    [InlineData(false, true, false, new[] { 2L, 3L })]
+    public void A_built_in_kind_a_team_never_saved_gives_way_to_the_one_a_team_above_saved(bool isStudioSet, bool isArtSet, bool isSoundSet, long[] expected)
+    {
+        TeamTree tree = new([new TeamNode(1, null), new TeamNode(2, 1), new TeamNode(3, 1)]);
+        List<DeliverableKind> kinds = [Pull(1, isStudioSet), Pull(2, isArtSet), Pull(3, isSoundSet)];
+
+        Assert.Equal(expected, kinds.WithoutShadowed(tree).Select(kind => kind.Id));
+    }
+
+    private static DeliverableKind Pull(long teamId, bool isSet) => new() { Id = teamId, TeamId = teamId, Carries = DeliverableCarries.PullRequest, IsBuiltIn = true, IsSetByTeam = isSet };
 }

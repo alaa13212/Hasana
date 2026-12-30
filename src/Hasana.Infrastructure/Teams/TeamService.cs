@@ -168,11 +168,13 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             .OrderByDescending(change => change.ChangedAt)
             .ThenByDescending(change => change.Id)
             .ToListAsync(cancellationToken);
+        IReadOnlyList<DeliverableKind> kinds = await ReadDeliverableKindsAsync(teamId, cancellationToken);
+        IReadOnlyList<DeliverableKind> counting = kinds.WithoutShadowed(await db.ReadTeamTreeAsync(cancellationToken));
         return TeamPolicies.From(team, new TeamPoliciesReadout(
             dispatchers,
             changes,
-            await ReadReviewTypesAsync(teamId, cancellationToken),
-            await ReadDeliverableKindsAsync(teamId, cancellationToken),
+            await ReadReviewTypesAsync(teamId, counting, cancellationToken),
+            DeliverableKindView.ListOf(counting, kinds.Where(kind => kind.TeamId == teamId).ToList()),
             await db.Forms.OfferedBy(teamId).AnyAsync(cancellationToken)));
     }
 
@@ -261,6 +263,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             kind.LinkHost = kind.Carries == DeliverableCarries.Link ? host : string.Empty;
             kind.Icon = form.Icon;
             kind.IsOffered = form.IsOffered;
+            kind.IsSetByTeam = true;
         }), cancellationToken);
     }
 
@@ -318,18 +321,18 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             throw new RefusedException(Refusal.UnknownDeliverableKind);
     }
 
-    private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, IReadOnlyList<DeliverableKind> countingKinds, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(teamId);
-        List<ReviewType> types = await db.ReviewTypes.AsNoTracking().Include(type => type.Team)
+        List<ReviewType> types = await db.ReviewTypes.AsNoTracking().Include(type => type.Team).Include(type => type.DeliverableKind)
             .Where(type => teamIds.Contains(type.TeamId))
             .ToListAsync(cancellationToken);
         return types
             .OrderBy(type => Array.IndexOf(teamIds, type.TeamId))
             .ThenBy(type => type.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(type => type.Id)
-            .Select(ReviewTypeView.From)
+            .Select(type => ReviewTypeView.From(type, countingKinds.IdStandingFor(type.DeliverableKind)))
             .ToList();
     }
 
@@ -338,19 +341,19 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             ? throw new RefusedException(Refusal.DeliverableKindNotAddable)
             : new DeliverableKind { TeamId = form.TeamId, Carries = form.Carries };
 
-    private async Task<IReadOnlyList<DeliverableKindView>> ReadDeliverableKindsAsync(long teamId, CancellationToken cancellationToken)
+    /// <summary>The kinds of the team with <paramref name="teamId" /> and the teams above it, its own first.</summary>
+    private async Task<IReadOnlyList<DeliverableKind>> ReadDeliverableKindsAsync(long teamId, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(teamId);
         List<DeliverableKind> kinds = await db.DeliverableKinds.AsNoTracking().Include(kind => kind.Team)
             .Where(kind => teamIds.Contains(kind.TeamId))
             .ToListAsync(cancellationToken);
-        return kinds.WithoutShadowed(tree)
+        return kinds
             .OrderBy(kind => Array.IndexOf(teamIds, kind.TeamId))
             .ThenBy(kind => kind.IsBuiltIn ? 0 : 1)
             .ThenBy(kind => kind.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(kind => kind.Id)
-            .Select(DeliverableKindView.From)
             .ToList();
     }
 

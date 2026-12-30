@@ -412,7 +412,7 @@ A saved task of one project or Project template, with its subtasks, that new tas
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; each hand-off adds the one who made it, while Forwards, returns and Claims add nobody. The person just before the assignee decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review.
+The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review; with nobody assigned, the Requester decides, else the person asking.
 
 **Follower**:
 A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
@@ -526,7 +526,7 @@ A Review asking whether the task's output is good to use or merge, in one or mor
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. An optional one is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Deliverable kind**:
-A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it. A Deliverable with no kind is plain work named by its Author.
+A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one until they save their own. A Deliverable with no kind is plain work named by its Author.
 
 **Reviewer**:
 A person named to give a verdict on a Deliverable, never its Author. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer, **Decline to review**.
