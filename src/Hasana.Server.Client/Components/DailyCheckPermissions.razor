@@ -24,7 +24,7 @@ else
             <p id="daily-check-permissions" class="alert alert-soft alert-warning" role="status"><span>@Localizer["DailyCheckPermissionsMissing"] <SlackPermissionNames Names="_missing"/></span></p>
         }
         <DailyCheckSteps CanReplaceKeys="CanReplaceKeys"/>
-        <ActionButton Id="daily-check-ask-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["DailyCheckAskAgain"]" OnClick="LoadAsync"/>
+        <ActionButton Id="daily-check-ask-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["DailyCheckAskAgain"]" OnClick="AskAgainAsync"/>
     </div>
 }
 
@@ -40,7 +40,18 @@ else
     [Parameter]
     public bool AreStepsNeeded { get; set; }
 
+    /// <summary>Runs once Slack has said again what the app lacks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnAskedAgain { get; set; }
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _missing = await Checks.FindMissingPermissionsAsync(cancellationToken);
+
+    private async Task AskAgainAsync()
+    {
+        await LoadAsync();
+        if (Refusal is null)
+            await OnAskedAgain.InvokeAsync();
+    }
 }

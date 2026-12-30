@@ -40,6 +40,7 @@
         OrganisationSetting.TeamStanding => Localizer.WithUserText("TeamStandingOf", value[0], Localizer.Name(Enum.Parse<TeamStanding>(value[1]))),
         OrganisationSetting.SignInProvider => Provider(value),
         OrganisationSetting.DailyCheck => Check(value),
+        OrganisationSetting.SlackTie => value.Count == 0 ? Words(Localizer["NoValue"]) : Localizer.WithUserText("NamedValue", value[0], value[1]),
         OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
         OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
             Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),

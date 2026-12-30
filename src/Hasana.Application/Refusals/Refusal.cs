@@ -1699,7 +1699,7 @@ public enum Refusal
     /// <summary>The caller signed in to another Slack workspace than the connected one.</summary>
     OtherSlackWorkspace,
 
-    /// <summary>Another person is linked to the Slack account.</summary>
+    /// <summary>Another person has the Slack account, by their Slack link or a tie.</summary>
     SlackAccountTaken,
 
     /// <summary>More tasks are named than are added at once.</summary>
@@ -1872,4 +1872,13 @@ public enum Refusal
 
     /// <summary>The Slack workspace does not let the app do what Hasana asked.</summary>
     SlackRequestRefused,
+
+    /// <summary>Slack has no such account, or no person uses it.</summary>
+    UnknownSlackAccount,
+
+    /// <summary>The person to tie to a Slack account has one already.</summary>
+    PersonHasSlackAccount,
+
+    /// <summary>The tie to a Slack account was removed.</summary>
+    UnknownSlackTie,
 }

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230191058_AddDailyCheckProblems";
+    public override string LastMigrationId => "20261230200935_AddSlackTies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8108,6 +8108,45 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("slack_links");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AccountName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("account_name");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("SlackUserId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("slack_user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_slack_ties");
+
+                b.HasIndex("PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_ties_person_id");
+
+                b.HasIndex("SlackUserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_ties_slack_user_id");
+
+                b.ToTable("slack_ties");
+            });
+
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
             {
                 var id = b.Property<long>("Id")
@@ -13573,6 +13612,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_slack_links_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_slack_ties_people_person_id");
 
                 b.Navigation("Person");
             });

@@ -7,13 +7,16 @@ namespace Hasana.Infrastructure.Slack;
 /// <summary>Slack's codes for why it did not do as asked, by whom they are about.</summary>
 internal static class SlackErrors
 {
+    /// <summary>The code that says there is no such account.</summary>
+    public const string NO_ACCOUNT = "user_not_found";
+
     /// <summary>The codes that say the app's client ID or secret is wrong.</summary>
     public static readonly FrozenSet<string> OF_CLIENT = new[] { "invalid_client", "invalid_client_id", "bad_client_secret", "unauthorized_client" }.ToFrozenSet();
 
     /// <summary>The codes that say only one account gets no messages.</summary>
     public static readonly FrozenSet<string> OF_PERSON = new[]
     {
-        "channel_not_found", "is_archived", "user_disabled", "user_not_found", "user_not_visible", "cannot_dm_bot", "restricted_action_read_only_channel",
+        "channel_not_found", "is_archived", "user_disabled", NO_ACCOUNT, "user_not_visible", "cannot_dm_bot", "restricted_action_read_only_channel",
     }.ToFrozenSet();
 
     /// <summary>The codes of trouble that passes.</summary>

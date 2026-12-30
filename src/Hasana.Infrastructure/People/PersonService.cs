@@ -177,6 +177,7 @@ internal sealed class PersonService(
         await db.PasswordResets.Where(reset => reset.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await db.AdminSignInLinks.Where(link => link.PersonId == personId && link.UsedAt == null).ExecuteDeleteAsync(cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
+        await db.SlackTies.Where(tie => tie.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         if (isAdminLeaving)

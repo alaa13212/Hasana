@@ -33,7 +33,7 @@ internal sealed class FakeSlack : HttpMessageHandler
     public ConcurrentDictionary<string, FakeSlackAccount> Accounts { get; } = new();
 
     /// <summary>The permissions of the tokens.</summary>
-    public IReadOnlyList<string> Permissions { get; set; } = ["chat:write", "channels:read", "groups:read", "users:read"];
+    public IReadOnlyList<string> Permissions { get; set; } = ["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"];
 
     /// <summary>How many entries of a list a page has.</summary>
     public int PageSize { get; set; } = 100;
@@ -167,14 +167,14 @@ internal sealed class FakeSlack : HttpMessageHandler
         _ => null,
     };
 
-    private static JsonNode DescribeAccount(string id, FakeSlackAccount account) => new JsonObject
+    private JsonNode DescribeAccount(string id, FakeSlackAccount account) => new JsonObject
     {
         ["id"] = id,
         ["name"] = id.ToLowerInvariant(),
         ["real_name"] = account.RealName,
         ["is_bot"] = account.IsBot,
         ["deleted"] = account.IsClosed,
-        ["profile"] = new JsonObject { ["display_name"] = account.DisplayName, ["real_name"] = account.RealName },
+        ["profile"] = new JsonObject { ["display_name"] = account.DisplayName, ["real_name"] = account.RealName, ["email"] = Permissions.Contains("users:read.email") ? account.Email : null },
     };
 
     /// <summary>The page of <paramref name="list" /> that <paramref name="form" /> asks for.</summary>

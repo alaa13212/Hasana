@@ -2,7 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ol id="daily-check-steps" class="list-decimal space-y-1 ps-6">
-    <li>@Localizer["DailyCheckStepPermissions"] <SlackPermissionNames Names="SlackPermissions.FOR_REPORTS"/></li>
+    <li>@Localizer["DailyCheckStepPermissions"] <SlackPermissionNames Names="SlackPermissions.FOR_DAILY_CHECKS"/></li>
     <li>@Localizer["DailyCheckStepInstall"]</li>
     @if (CanReplaceKeys)
     {

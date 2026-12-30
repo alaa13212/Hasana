@@ -303,6 +303,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         await PassAndRunAsync(HOUR);
 
         Assert.Equal([HEADING, "Huda Karim|1|0|❌", $"{RAMIS_ACCOUNT}|–|–|–"], RowsOf(Assert.Single(ReportsIn())));
+        Assert.Contains($"ChannelId={CHANNEL}", Workspace.Server.Log.Single($"SlackUserId={RAMIS_ACCOUNT}"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -37,5 +37,5 @@ internal sealed record SlackAccount
     public string ShownName => new[] { Profile?.DisplayName, Profile?.RealName, RealName, UserName }.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? Id;
 }
 
-/// <summary>The names an account gave itself; empty where it gave none.</summary>
-internal sealed record SlackProfile([property: JsonPropertyName("display_name")] string? DisplayName, [property: JsonPropertyName("real_name")] string? RealName);
+/// <summary>The names an account gave itself, empty where it gave none, and its email, null when Slack does not tell it.</summary>
+internal sealed record SlackProfile([property: JsonPropertyName("display_name")] string? DisplayName, [property: JsonPropertyName("real_name")] string? RealName, [property: JsonPropertyName("email")] string? Email);

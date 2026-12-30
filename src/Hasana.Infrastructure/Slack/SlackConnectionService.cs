@@ -101,7 +101,10 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
             if (didHaveDailyChecks && after is null)
                 changes.Add(admin, OrganisationSettingChange.OfDailyChecks(false));
             if (!shouldKeepLinks)
+            {
                 await DeleteDailyChecksAsync(admin, cancellationToken);
+                await DeleteTiesAsync(admin, cancellationToken);
+            }
 
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
@@ -122,8 +125,18 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
         db.DailyChecks.RemoveRange(checks);
     }
 
+    /// <summary>Deletes every tie, unsaved, and records it in the change list.</summary>
+    private async Task DeleteTiesAsync(Person admin, CancellationToken cancellationToken)
+    {
+        List<SlackTie> ties = await db.SlackTies.Include(tie => tie.Person).OrderBy(tie => tie.Id).ToListAsync(cancellationToken);
+        foreach (SlackTie tie in ties)
+            changes.Add(admin, OrganisationSettingChange.OfSlackTie(tie, isMade: false));
+
+        db.SlackTies.RemoveRange(ties);
+    }
+
     private SlackSettings SettingsOf(SlackConnection? connection) => SlackSettings.From(connection, address.IsHttps ? SlackManifests.Of(address.Root!, connection is { HasDailyChecks: true }) : null);
 
-    /// <summary>The connection after a change, null for none, and whether the Slack links and Daily checks stay.</summary>
+    /// <summary>The connection after a change, null for none, and whether the Slack links, ties and Daily checks stay.</summary>
     private readonly record struct ChangedConnection(SlackConnection? Connection, bool ShouldKeepLinks);
 }

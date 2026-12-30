@@ -19,8 +19,7 @@ internal sealed class DailyCheckService(
     HasanaDbContext db,
     ISlackClient client,
     ISlackDirectory directory,
-    ISlackTokens tokens,
-    ISlackFailures failures,
+    IDailyCheckConnection slack,
     ICurrentPerson currentPerson,
     IChangeList changes,
     IDailyCheckDays days,
@@ -53,21 +52,21 @@ internal sealed class DailyCheckService(
     public async Task<IReadOnlyList<string>> FindMissingPermissionsAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        SlackConnection connection = await GetConnectionAsync(cancellationToken);
-        SlackReply<SlackTokenAnswer> reply = await client.AskAboutTokenAsync(await OpenTokenAsync(connection, cancellationToken), cancellationToken);
+        SlackConnection connection = await slack.GetConnectionAsync(cancellationToken);
+        SlackReply<SlackTokenAnswer> reply = await client.AskAboutTokenAsync(await slack.OpenTokenAsync(connection, cancellationToken), cancellationToken);
         if (reply is not { Answer.IsOk: true, Permissions: { } granted })
-            throw await RefusalOfAsync(connection, reply.Answer?.Error, cancellationToken);
+            throw await slack.RefusalOfAsync(connection, reply.Answer?.Error, cancellationToken);
 
-        return SlackPermissions.FOR_REPORTS.Except(granted).ToList();
+        return SlackPermissions.FOR_DAILY_CHECKS.Except(granted).ToList();
     }
 
     public async Task<IReadOnlyList<SlackChannel>> GetChannelsAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        SlackConnection connection = await GetOnConnectionAsync(cancellationToken);
-        SlackFinding<IReadOnlyList<FoundSlackChannel>> channels = await directory.ReadChannelsAsync(await OpenTokenAsync(connection, cancellationToken), cancellationToken);
+        SlackConnection connection = await slack.GetOnConnectionAsync(cancellationToken);
+        SlackFinding<IReadOnlyList<FoundSlackChannel>> channels = await directory.ReadChannelsAsync(await slack.OpenTokenAsync(connection, cancellationToken), cancellationToken);
         if (channels.Found is not { } found)
-            throw await RefusalOfAsync(connection, channels.Error, cancellationToken);
+            throw await slack.RefusalOfAsync(connection, channels.Error, cancellationToken);
 
         return found.Where(channel => channel is { Name: not null, IsArchived: false }).OrderBy(channel => channel.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(channel => new SlackChannel(channel.Id, channel.Name!, channel.HasApp)).ToList();
@@ -77,17 +76,17 @@ internal sealed class DailyCheckService(
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
-        SlackConnection asked = await GetOnConnectionAsync(cancellationToken);
-        SlackReply<SlackChannelAnswer> reply = await client.ReadChannelAsync(await OpenTokenAsync(asked, cancellationToken), form.ChannelId, cancellationToken);
+        SlackConnection asked = await slack.GetOnConnectionAsync(cancellationToken);
+        SlackReply<SlackChannelAnswer> reply = await client.ReadChannelAsync(await slack.OpenTokenAsync(asked, cancellationToken), form.ChannelId, cancellationToken);
         if (reply.Answer is not { IsOk: true })
-            throw await RefusalOfAsync(asked, reply.Answer?.Error, cancellationToken);
+            throw await slack.RefusalOfAsync(asked, reply.Answer?.Error, cancellationToken);
         if (reply.Answer.Channel is not { Name: { } name, IsArchived: false } channel)
             throw new RefusedException(Refusal.UnknownSlackChannel);
 
         long madeId = 0;
         await db.ChangeHoldingSlackAsync(async () =>
         {
-            SlackConnection connection = await GetOnConnectionAsync(cancellationToken);
+            SlackConnection connection = await slack.GetOnConnectionAsync(cancellationToken);
             if (connection.WorkspaceId != asked.WorkspaceId)
                 throw new RefusedException(Refusal.UnknownSlackChannel);
             if (await db.DailyChecks.AnyAsync(check => check.ChannelId == channel.Id, cancellationToken))
@@ -148,41 +147,8 @@ internal sealed class DailyCheckService(
         return new DailyCheckSettings(connection is { HasDailyChecks: true }, isSlackOn, checks.Select(DailyCheckView.From).ToList(), connection is { Problem: not null });
     }
 
-    /// <summary>The connection to Slack; refuses without one, and while Slack refuses it.</summary>
-    private async Task<SlackConnection> GetConnectionAsync(CancellationToken cancellationToken)
-    {
-        SlackConnection connection = await db.SlackConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.SlackNotConnected);
-        return connection.Problem is null ? connection : throw new RefusedException(Refusal.SlackNotWorking);
-    }
-
-    /// <summary>As <see cref="GetConnectionAsync" />, refusing also while Daily checks are off.</summary>
-    private async Task<SlackConnection> GetOnConnectionAsync(CancellationToken cancellationToken)
-    {
-        SlackConnection connection = await GetConnectionAsync(cancellationToken);
-        return connection.HasDailyChecks ? connection : throw new RefusedException(Refusal.DailyChecksOff);
-    }
-
     private async Task<DailyCheck> GetCheckAsync(long checkId, CancellationToken cancellationToken) =>
         await db.DailyChecks.SingleOrDefaultAsync(check => check.Id == checkId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownDailyCheck);
 
     private async Task<WorkingCalendar> ReadCalendarAsync(CancellationToken cancellationToken) => new(await db.CalendarSettings().SingleAsync(cancellationToken), clock);
-
-    private async Task<string> OpenTokenAsync(SlackConnection connection, CancellationToken cancellationToken) =>
-        await tokens.OpenAsync(connection, cancellationToken) ?? throw new RefusedException(Refusal.SlackNotWorking);
-
-    /// <summary>What to refuse with when Slack refused with <paramref name="error" />, null when it gave no answer; stops everything when it refuses the token itself.</summary>
-    private async Task<RefusedException> RefusalOfAsync(SlackConnection connection, string? error, CancellationToken cancellationToken)
-    {
-        if (error is null)
-            return new RefusedException(Refusal.SlackUnreachable);
-        if (SlackErrors.OF_PERMISSION.Contains(error))
-            return new RefusedException(Refusal.SlackPermissionMissing);
-        if (SlackErrors.OF_CHANNEL.ContainsKey(error))
-            return new RefusedException(Refusal.UnknownSlackChannel);
-        if (SlackErrors.FindTokenProblem(error) is not { } problem)
-            return new RefusedException(Refusal.SlackRequestRefused);
-
-        await failures.StopAsync(connection, problem, cancellationToken);
-        return new RefusedException(Refusal.SlackNotWorking);
-    }
 }

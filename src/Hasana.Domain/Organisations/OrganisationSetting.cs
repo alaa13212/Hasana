@@ -31,6 +31,9 @@ public enum OrganisationSetting
     /// <summary>One Daily check: made, changed or deleted.</summary>
     DailyCheck,
 
+    /// <summary>The tie of one person to a Slack account for Daily checks: made or removed.</summary>
+    SlackTie,
+
     /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
     TeamStanding,
 
