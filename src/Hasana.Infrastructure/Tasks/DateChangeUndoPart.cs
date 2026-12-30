@@ -22,16 +22,15 @@ internal sealed class DateChangeUndoPart(
 {
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Dates;
 
-    public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UndoPartInfo>> FindAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        List<DateChange> group = await db.DateChanges.AsNoTracking()
-            .Where(item => item.Token == token)
+        List<DateChange> found = await db.DateChanges.AsNoTracking()
+            .Where(item => tokens.Contains(item.Token))
             .OrderBy(item => item.TaskId)
             .ToListAsync(cancellationToken);
-        if (group.Count == 0)
-            return null;
-
-        return new UndoPartInfo(group[0].ActorId, group[0].ExpiresAt, group.Select(item => item.TaskId).Union(group.Select(item => item.HeldBlockingTaskId).OfType<long>()).ToArray()) { CauseId = group[0].CauseId };
+        return found.GroupBy(item => item.Token)
+            .Select(group => UndoPartInfo.From(group.First(), group.Select(item => item.TaskId).Union(group.Select(item => item.HeldBlockingTaskId).OfType<long>()).ToArray()))
+            .ToList();
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)
@@ -64,9 +63,9 @@ internal sealed class DateChangeUndoPart(
         db.HeldConflicts.RemoveRange(await db.HeldConflicts.Where(held => held.Token == token).ToListAsync(cancellationToken));
     }
 
-    public async Task SendHeldAsync(Guid token, CancellationToken cancellationToken)
+    public async Task SendHeldAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        List<DateChange> held = await db.DateChanges.Where(item => item.Token == token && item.IsNoticeHeld).ToListAsync(cancellationToken);
+        List<DateChange> held = await db.DateChanges.Where(item => tokens.Contains(item.Token) && item.IsNoticeHeld).ToListAsync(cancellationToken);
         foreach (DateChange change in held)
             await TellHeldAsync(change, cancellationToken);
     }
@@ -92,7 +91,7 @@ internal sealed class DateChangeUndoPart(
     private async Task TellHeldAsync(DateChange change, CancellationToken cancellationToken)
     {
         await notices.ProduceHeldAsync(change, cancellationToken);
-        await milestones.TellHeldAsync(change, cancellationToken);
+        await milestones.TellHeldAsync([change], cancellationToken);
         await dependencies.TellHeldWaitingAsync(change, cancellationToken);
     }
 

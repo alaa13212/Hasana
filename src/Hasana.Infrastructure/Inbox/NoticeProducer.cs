@@ -195,8 +195,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceBlockingTasksAddedAsync(IReadOnlyCollection<Dependency> links, IReadOnlySet<Dependency> inConflict, CancellationToken cancellationToken) =>
         ProduceToOneEachAsync(links.Select(link => new OnePersonNotice(link.BlockedTask, inConflict.Contains(link) ? NoticeKind.BlockingTaskAddedInConflict : NoticeKind.BlockingTaskAdded, link.BlockedTask.AssigneeId)), cancellationToken);
 
-    public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
-        ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskCompleted, blocked.AssigneeId), cancellationToken);
+    public Task ProduceBlockingTaskCompletedAsync(IReadOnlyCollection<TaskItem> blocked, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(blocked.Select(task => new OnePersonNotice(task, NoticeKind.BlockingTaskCompleted, task.AssigneeId)), cancellationToken);
 
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
@@ -228,7 +228,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     }
 
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
-        ProduceToOneAsync(new OnePersonNotice(task, kind, task.RequesterId), cancellationToken);
+        ProduceToRequestersAsync([task], kind, cancellationToken);
+
+    public Task ProduceToRequestersAsync(IReadOnlyCollection<TaskItem> tasks, NoticeKind kind, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(tasks.Select(task => new OnePersonNotice(task, kind, task.RequesterId)), cancellationToken);
 
     public async Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken)
     {

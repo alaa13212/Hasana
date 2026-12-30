@@ -9,6 +9,6 @@ internal interface IReviewFollowUp
     /// <summary>Records <paramref name="transition" /> of <paramref name="task" /> and pauses or resumes its Due date and returns it along its Request chain, within the open change.</summary>
     Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="ApplyAsync(TaskItem, ReviewTransition, CancellationToken)" />, noting on the transition's record what undoing it puts back and holding there the notices it holds.</summary>
-    Task ApplyAsync(TracedTransition traced, CancellationToken cancellationToken);
+    /// <summary>As <see cref="ApplyAsync(TaskItem, ReviewTransition, CancellationToken)" />, noting on the transition's record what undoing it puts back and holding there the notices it holds; answers the next copy it made of the task, null for none.</summary>
+    Task<TaskItem?> ApplyAsync(TracedTransition traced, CancellationToken cancellationToken);
 }

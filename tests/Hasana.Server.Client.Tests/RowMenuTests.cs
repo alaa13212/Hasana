@@ -224,6 +224,49 @@ public sealed class RowMenuTests : ShortcutContextBase
     }
 
     [Fact]
+    public async Task A_task_is_marked_a_Milestone_at_once_unless_that_takes_dates_from_it_which_the_pane_asks_about()
+    {
+        TellRights(TaskActs.Change | TaskActs.MarkMilestone);
+        Server.Answer<ITaskService>(service => service.SetMilestoneAsync(default!, default));
+        Answer(MINE_TO_CHANGE with { CanMarkMilestone = true });
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+        await page.Find("#row-menu-act-MarkMilestone").ClickAsync();
+        Assert.True(Assert.Single(Server.Sent<ITaskService, MilestoneForm>(service => service.SetMilestoneAsync(default!, default))).IsMilestone);
+
+        Answer(MINE_TO_CHANGE with { CanMarkMilestone = true, DueDate = new DateOnly(2026, 12, 25), StartDate = new DateOnly(2026, 12, 20) });
+        await AskAsync(page);
+        await page.Find("#row-menu-act-MarkMilestone").ClickAsync();
+
+        Assert.Single(Server.CallsTo<ITaskService>(service => service.SetMilestoneAsync(default!, default)));
+        page.WaitForAssertion(() => Assert.Equal(["mark-milestone-dialog"], Elements.OpenedDialogs));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_row_says_its_task_is_a_Milestone_only_once_the_task_read_again_allows_it(bool isDatedSince)
+    {
+        TellRights(TaskActs.Change | TaskActs.MarkMilestone);
+        Server.Answer<ITaskService>(service => service.SetMilestoneAsync(default!, default));
+        TaskCompletionSource<TaskDetail> reading = Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+
+        _ = page.InvokeAsync(() => page.Find("#row-menu-act-MarkMilestone").Click());
+        Assert.Empty(Said);
+        reading.SetResult(MINE_TO_CHANGE with { CanMarkMilestone = true, DueDate = new DateOnly(2026, 12, 25), StartDate = isDatedSince ? new DateOnly(2026, 12, 20) : null });
+
+        if (isDatedSince)
+            page.WaitForAssertion(() => Assert.Single(page.FindAll("#mark-milestone-dialog")));
+        else
+            page.WaitForAssertion(() => Assert.Contains("is now a milestone", Said, StringComparison.Ordinal));
+
+        Assert.Equal(isDatedSince, Said.Length == 0);
+        Assert.Equal(isDatedSince ? 0 : 1, Server.CallsTo<ITaskService>(service => service.SetMilestoneAsync(default!, default)).Count);
+    }
+
+    [Fact]
     public async Task A_like_picked_shows_before_the_server_answers()
     {
         Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));

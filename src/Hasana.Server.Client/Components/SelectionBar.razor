@@ -112,7 +112,7 @@
             }
         </Details>
     </ConfirmDialog>
-    <SelectionForms @ref="_forms" TaskIds="TaskIds" SendDates="form => SendAsync(DatesChangeOf(form), () => ChangeDatesAsync(form))" OnChanged="() => ChangeNowAsync(() => Task.CompletedTask)" OnBlocked="tasks => ShowBlockingAsync(tasks)"/>
+    <SelectionForms @ref="_forms" TaskIds="TaskIds" SendDates="form => SendAsync(DatesChangeOf(form), () => ChangeDatesAsync(form))" SendDecline="DeclineAsync" OnChanged="() => ChangeNowAsync(() => Task.CompletedTask)" OnBlocked="tasks => ShowBlockingAsync(tasks)"/>
 }
 <SelectionBlockers Tasks="_blocking"/>
 
@@ -456,8 +456,32 @@
 
     private Task SetStatusAsync(WorkStatus status)
     {
-        SelectionStatusForm form = new() { TaskIds = [.. TaskIds], Status = status };
-        return ChangeNowAsync(SelectionChange.Of(form.TaskIds, row => row.MovedTo(status)), () => Selections.SetStatusAsync(form, CancellationToken.None));
+        SelectionStatusForm form = new() { TaskIds = [.. TaskIds], Status = status, IsNoticeHeld = true };
+        return ChangeNowAsync(SelectionChange.Of(form.TaskIds, row => row.MovedTo(status)), async () =>
+            OfferUndo(status, await Selections.SetStatusAsync(form, CancellationToken.None)));
+    }
+
+    /// <summary>Declines every task and offers to undo it.</summary>
+    private async Task DeclineAsync(SelectionDeclineForm form)
+    {
+        form.IsNoticeHeld = true;
+        OfferUndo(WorkStatus.Rejected, await Selections.DeclineAsync(form, CancellationToken.None));
+    }
+
+    /// <summary>Tells what giving the tasks the status <paramref name="status" /> changed, and offers to undo it where that can be.</summary>
+    private void OfferUndo(WorkStatus status, SelectionStatusResult changed)
+    {
+        if (changed.ChangedCount == 0)
+            return;
+
+        string key = status switch
+        {
+            WorkStatus.Done => "SelectionCompleted",
+            WorkStatus.InProgress => "SelectionStarted",
+            WorkStatus.Rejected => "SelectionDeclined",
+            _ => changed.IsEachClosedBefore ? "SelectionReopened" : "SelectionNotStarted",
+        };
+        UndoOffers.Offer(UndoOffer.OfStatus(Localizer[key.PluralKey(changed.ChangedCount), changed.ChangedCount], changed) with { Status = status });
     }
 
     private Task AddTagAsync(long tagId) => ChangeUnlessBlockedAsync(() => TagOf(tagId)?.BlockingAdd ?? [], () => Selections.AddTagAsync(Tagging(tagId), CancellationToken.None));

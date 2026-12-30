@@ -12,7 +12,7 @@ public sealed record UndoOffer
     /// <summary>The name of the task changed; null for a change of an arrangement.</summary>
     public string? TaskName { get; init; }
 
-    /// <summary>What the change of an arrangement or of a Selection, or a merge, did, in words; null for another change of a task.</summary>
+    /// <summary>What the change of an arrangement or of a Selection, or a merge, did, or what a message of words alone says; null for another change of a task.</summary>
     public string? Words { get; init; }
 
     /// <summary>Puts back what the change of an arrangement took away; null when it took nothing, and for a change of a task.</summary>
@@ -24,6 +24,18 @@ public sealed record UndoOffer
     /// <summary>What undoes the change of a task; null when the message only lists kept dependents, and for a change of an arrangement.</summary>
     public Guid? UndoToken { get; init; }
 
+    /// <summary>What undoes the change of each task of a Selection whose status changed; empty for any other change.</summary>
+    public IReadOnlyList<Guid> UndoTokens { get; init; } = [];
+
+    /// <summary>How many tasks of a Selection whose status changed keep it when the others are undone.</summary>
+    public int KeptCount { get; private init; }
+
+    /// <summary>How many subtasks the completed tasks left open.</summary>
+    public int OpenSubtaskCount { get; private init; }
+
+    /// <summary>The next copy that completing the task made; null for none.</summary>
+    public NextCopy? NextCopy { get; private init; }
+
     /// <summary>The Date change made, when the change moved dates or shifted dependents.</summary>
     public DateChangeResult? Dates { get; init; }
 
@@ -33,7 +45,7 @@ public sealed record UndoOffer
     /// <summary>The assignment made, when the change assigned the task.</summary>
     public AssignmentChangeResult? Assignment { get; init; }
 
-    /// <summary>The status given, when the change started, stopped, completed, reopened, declined or merged the task.</summary>
+    /// <summary>The status given, when the change started, stopped, completed, reopened, declined or merged the task or did so to a Selection.</summary>
     public WorkStatus? Status { get; init; }
 
     /// <summary>The status the task had before it was given <see cref="Status" />; null when that is not known.</summary>
@@ -52,10 +64,13 @@ public sealed record UndoOffer
     public Func<Task, Task>? OnUndo { get; init; }
 
     /// <summary>Whether anything is offered to be undone.</summary>
-    public bool CanUndo => UndoToken is not null || PutBack is not null || Answer is not null;
+    public bool CanUndo => UndoToken is not null || UndoTokens.Count > 0 || PutBack is not null || Answer is not null;
 
     /// <summary>An offer for a change of how the Home page, My Tasks or a project is arranged, which <paramref name="putBack" /> undoes; null for one that changed nothing.</summary>
     public static UndoOffer OfArrangement(string words, Func<Task>? putBack) => new() { Words = words, PutBack = putBack };
+
+    /// <summary>A message that says <paramref name="words" /> and offers nothing to undo.</summary>
+    public static UndoOffer OfWords(string words) => new() { Words = words };
 
     /// <summary>What undoes the change on the server, once that answered it; null for an offer of nothing to undo.</summary>
     public async Task<Guid?> ReadTokenAsync() => UndoToken ?? (Answer is null ? null : (await Answer)?.UndoToken);
@@ -79,7 +94,11 @@ public sealed record UndoOffer
 
     /// <summary>An offer for starting, stopping, completing, reopening, declining or merging a task.</summary>
     public static UndoOffer OfStatus(string taskName, StatusChangeResult change) =>
-        new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status, StatusBefore = change.StatusBefore };
+        new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status, StatusBefore = change.StatusBefore, NextCopy = change.NextCopy, OpenSubtaskCount = change.OpenSubtaskCount };
+
+    /// <summary>An offer for giving the tasks of a Selection a status, which <paramref name="words" /> tell of.</summary>
+    public static UndoOffer OfStatus(string words, SelectionStatusResult change) =>
+        new() { Words = words, UndoTokens = change.UndoTokens, KeptCount = change.KeptCount, OpenSubtaskCount = change.OpenSubtaskCount };
 
     /// <summary>An offer for a Workload move: dates, assignment, or both under one token.</summary>
     public static UndoOffer OfWorkloadMove(string taskName, WorkloadMoveResult move)

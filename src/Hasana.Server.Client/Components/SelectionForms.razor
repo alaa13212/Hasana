@@ -45,7 +45,7 @@
 <FormDialog Id="@IdOf(SelectionFormKind.HandOff)" Title="@Localizer["HandOff"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_handOff" Send="form => SendAsync(form, Selections.HandOffAsync)" OnAccepted="SentAsync">
     <NamedField TValue="long?" Id="selection-hand-off-team" Kind="NamedKind.Team" Label="@Localizer["HandOffTo"]" Items="TeamIds" ItemText="TeamText" @bind-Value="_handOff.TeamId"/>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.Decline)" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_decline" Send="form => SendAsync(form, Selections.DeclineAsync)" OnAccepted="SentAsync">
+<FormDialog Id="@IdOf(SelectionFormKind.Decline)" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_decline" Send="form => SendAsync(form, (decline, _) => SendDecline(decline))" OnAccepted="SentAsync">
     <TextField Id="selection-decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
 </FormDialog>
 <FormDialog Id="@IdOf(SelectionFormKind.ReturnToIntake)" Title="@Localizer["ReturnToIntake"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_return" Send="form => SendAsync(form, Selections.ReturnToIntakeAsync)"
@@ -102,6 +102,10 @@
     /// <summary>Changes the dates of the tasks.</summary>
     [Parameter, EditorRequired]
     public Func<SelectionDatesForm, Task> SendDates { get; set; } = null!;
+
+    /// <summary>Declines the tasks.</summary>
+    [Parameter, EditorRequired]
+    public Func<SelectionDeclineForm, Task> SendDecline { get; set; } = null!;
 
     /// <summary>Runs after a form changed the tasks and its dialog closed.</summary>
     [Parameter, EditorRequired]

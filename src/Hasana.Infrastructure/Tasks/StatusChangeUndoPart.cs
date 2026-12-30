@@ -36,10 +36,10 @@ internal sealed class StatusChangeUndoPart(
 
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Status;
 
-    public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UndoPartInfo>> FindAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        StatusChange? change = await db.StatusChanges.AsNoTracking().SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
-        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]) { CauseId = change.CauseId };
+        List<StatusChange> found = await db.StatusChanges.AsNoTracking().Where(item => tokens.Contains(item.Token)).ToListAsync(cancellationToken);
+        return found.Select(UndoPartInfo.From).ToList();
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)
@@ -76,18 +76,15 @@ internal sealed class StatusChangeUndoPart(
         db.StatusChanges.Remove(change);
     }
 
-    public async Task SendHeldAsync(Guid token, CancellationToken cancellationToken)
-    {
-        if (await FindTrackedAsync(token, cancellationToken) is { } change)
-            await SendWhileStandingAsync(change, cancellationToken);
-    }
+    public async Task SendHeldAsync(Guid[] tokens, CancellationToken cancellationToken) =>
+        await SendWhileStandingAsync(await db.StatusChanges.Where(item => tokens.Contains(item.Token)).OrderBy(item => item.Id).ToListAsync(cancellationToken), cancellationToken);
 
     public async Task ExpireAsync(Guid token, CancellationToken cancellationToken)
     {
         if (await FindTrackedAsync(token, cancellationToken) is not { } change)
             return;
 
-        await SendWhileStandingAsync(change, cancellationToken);
+        await SendWhileStandingAsync([change], cancellationToken);
         if (change.IsNoticeHeld && await FindLaterExpiryAsync(change, cancellationToken) is { } later)
         {
             await jobs.EnqueueAtAsync(new TaskUndoExpiry(token), later, cancellationToken);
@@ -100,27 +97,30 @@ internal sealed class StatusChangeUndoPart(
     private Task<StatusChange?> FindTrackedAsync(Guid token, CancellationToken cancellationToken) =>
         db.StatusChanges.SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
 
-    /// <summary>Sends what <paramref name="change" /> holds; while its task has been opened or closed again since, tells only of a late Milestone and keeps the other notices held.</summary>
-    private async Task SendWhileStandingAsync(StatusChange change, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Sends what <paramref name="changes" /> hold, in the same queries however many there are; of one whose task has been opened or closed again since, tells only of a late
+    ///     Milestone and keeps the other notices held.
+    /// </summary>
+    private async Task SendWhileStandingAsync(IReadOnlyList<StatusChange> changes, CancellationToken cancellationToken)
     {
-        if (!change.IsNoticeHeld)
+        List<StatusChange> held = changes.Where(change => change.IsNoticeHeld).ToList();
+        if (held.Count == 0)
             return;
 
-        await milestones.TellHeldAsync(change, cancellationToken);
-        if (await HasOpenedOrClosedSinceAsync(change, cancellationToken))
-            return;
+        await milestones.TellHeldAsync(held, cancellationToken);
+        long[] taskIds = held.Select(change => change.TaskId).Distinct().ToArray();
+        IReadOnlyDictionary<long, long> lastEntries = await ReadLastOpenedOrClosedAsync(taskIds, cancellationToken);
+        Dictionary<long, TaskItem> changed = await db.Tasks.Include(row => row.Project).Where(row => taskIds.Contains(row.Id)).ToDictionaryAsync(row => row.Id, cancellationToken);
+        List<StatusChange> standing = held.Where(change => changed.ContainsKey(change.TaskId) && lastEntries.GetValueOrDefault(change.TaskId) <= change.ActivityIds.Max()).ToList();
+        foreach (StatusChange change in standing)
+            change.IsNoticeHeld = false;
 
-        if (await db.Tasks.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == change.TaskId, cancellationToken) is not { } task)
-            return;
+        await notices.ProduceToRequestersAsync(TasksOf(change => change.IsDecline), NoticeKind.Declined, cancellationToken);
+        await notices.ProduceToRequestersAsync(TasksOf(change => change.IsMerge), NoticeKind.MergedAsDuplicate, cancellationToken);
+        await dependencies.TellReleasedAsync(standing, cancellationToken);
+        return;
 
-        change.IsNoticeHeld = false;
-        if (change.IsDecline)
-            await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
-
-        if (change.IsMerge)
-            await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
-
-        await dependencies.TellReleasedAsync(change, cancellationToken);
+        List<TaskItem> TasksOf(Func<StatusChange, bool> isOfKind) => standing.Where(isOfKind).Select(change => changed[change.TaskId]).ToList();
     }
 
     /// <summary>When the last offer to undo a later status change of the same task ends; null when none is open.</summary>
@@ -139,9 +139,14 @@ internal sealed class StatusChangeUndoPart(
     private Task<bool> HasLaterStatusAsync(StatusChange change, CancellationToken cancellationToken) =>
         EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged, cancellationToken);
 
-    /// <summary>Whether the task was opened or closed since <paramref name="change" />, even if it came back.</summary>
-    private Task<bool> HasOpenedOrClosedSinceAsync(StatusChange change, CancellationToken cancellationToken) =>
-        EntriesAfter(change).AnyAsync(entry => entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) != WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!), cancellationToken);
+    /// <summary>The id of the last activity entry that opened or closed each of the tasks with <paramref name="taskIds" />, by the id of the task, leaving out those never closed.</summary>
+    private async Task<IReadOnlyDictionary<long, long>> ReadLastOpenedOrClosedAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        await db.TaskActivities
+            .Where(entry => taskIds.Contains(entry.TaskId) && entry.Kind == ActivityKind.StatusChanged
+                            && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) != WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!))
+            .GroupBy(entry => entry.TaskId)
+            .Select(entries => new { TaskId = entries.Key, LastId = entries.Max(entry => entry.Id) })
+            .ToDictionaryAsync(last => last.TaskId, last => last.LastId, cancellationToken);
 
     /// <summary>The activity entries of the task recorded after those of <paramref name="change" />.</summary>
     private IQueryable<TaskActivity> EntriesAfter(StatusChange change)

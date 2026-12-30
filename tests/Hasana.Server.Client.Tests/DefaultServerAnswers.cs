@@ -398,7 +398,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), new SelectionStanding([], [], 0));
         server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default), []);
-        server.Answer<ISelectionService>(service => service.SetStatusAsync(default!, default));
+        server.Answer<ISelectionService, SelectionStatusResult>(service => service.SetStatusAsync(default!, default), SelectionStatusResult.NONE);
         server.Answer<ISelectionService>(service => service.AddTagAsync(default!, default));
         server.Answer<ISelectionService>(service => service.RemoveTagAsync(default!, default));
         server.Answer<ISelectionService>(service => service.FollowAsync(default!, default));
@@ -413,7 +413,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService>(service => service.RemoveFromProjectAsync(default!, default));
         server.Answer<ISelectionService>(service => service.ForwardAsync(default!, default));
         server.Answer<ISelectionService>(service => service.ClaimAsync(default!, default));
-        server.Answer<ISelectionService>(service => service.DeclineAsync(default!, default));
+        server.Answer<ISelectionService, SelectionStatusResult>(service => service.DeclineAsync(default!, default), SelectionStatusResult.NONE);
         server.Answer<ISelectionService>(service => service.ReturnToIntakeAsync(default!, default));
         server.Answer<ISelectionService>(service => service.HandOffAsync(default!, default));
         server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
@@ -673,6 +673,8 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult());
         server.Answer<ITaskUndoService>(service => service.UndoAsync(default, default));
         server.Answer<ITaskUndoService>(service => service.CloseAsync(default, default));
+        server.Answer<ITaskUndoService, int>(service => service.UndoEachAsync(default!, default), 0);
+        server.Answer<ITaskUndoService>(service => service.CloseEachAsync(default!, default));
         server.Answer<ITaskService>(service => service.ReturnTaskAsync(default!, default));
         server.Answer<ITaskService>(service => service.HandOffAsync(default!, default));
         server.Answer<ITaskService>(service => service.RenameTaskAsync(default!, default));

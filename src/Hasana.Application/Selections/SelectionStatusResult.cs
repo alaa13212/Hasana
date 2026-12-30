@@ -1,0 +1,33 @@
+using Hasana.Application.Tasks;
+
+namespace Hasana.Application.Selections;
+
+/// <summary>What setting the status of a Selection or declining it changed, with the tokens that undo it.</summary>
+/// <param name="ChangedCount">How many of the tasks had another status before.</param>
+public sealed record SelectionStatusResult(int ChangedCount)
+{
+    /// <summary>The result of a change that every task had already.</summary>
+    public static readonly SelectionStatusResult NONE = new(0);
+
+    /// <summary>What undoes the change of each task that offers Undo, in the order they changed, for <see cref="ITaskUndoService.UndoEachAsync" />.</summary>
+    public IReadOnlyList<Guid> UndoTokens { get; init; } = [];
+
+    /// <summary>Whether every changed task was closed before.</summary>
+    public bool IsEachClosedBefore { get; init; }
+
+    /// <summary>How many subtasks at any depth, those the caller may not read included, the completed tasks left open.</summary>
+    public int OpenSubtaskCount { get; init; }
+
+    /// <summary>How many of the changed tasks offer no Undo.</summary>
+    public int KeptCount => ChangedCount - UndoTokens.Count;
+
+    /// <summary>What the changes of <paramref name="readout" /> did together.</summary>
+    public static SelectionStatusResult From(SelectionStatusReadout readout) => readout.Changes.Count == 0
+        ? NONE
+        : new SelectionStatusResult(readout.Changes.Count)
+        {
+            UndoTokens = readout.Changes.Select(change => change.UndoToken).OfType<Guid>().ToList(),
+            IsEachClosedBefore = readout.IsEachClosedBefore,
+            OpenSubtaskCount = readout.OpenSubtaskCount,
+        };
+}

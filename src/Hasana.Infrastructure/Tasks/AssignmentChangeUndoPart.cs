@@ -29,10 +29,10 @@ internal sealed class AssignmentChangeUndoPart(
 
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Assignment;
 
-    public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UndoPartInfo>> FindAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        AssignmentChange? change = await db.AssignmentChanges.AsNoTracking().SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
-        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]) { CauseId = change.CauseId };
+        List<AssignmentChange> found = await db.AssignmentChanges.AsNoTracking().Where(item => tokens.Contains(item.Token)).ToListAsync(cancellationToken);
+        return found.Select(UndoPartInfo.From).ToList();
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)
@@ -66,9 +66,10 @@ internal sealed class AssignmentChangeUndoPart(
         db.AssignmentChanges.Remove(change);
     }
 
-    public async Task SendHeldAsync(Guid token, CancellationToken cancellationToken)
+    public async Task SendHeldAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        if (await db.AssignmentChanges.SingleOrDefaultAsync(item => item.Token == token && item.IsNoticeHeld, cancellationToken) is { } change)
+        List<AssignmentChange> held = await db.AssignmentChanges.Where(item => tokens.Contains(item.Token) && item.IsNoticeHeld).OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        foreach (AssignmentChange change in held)
             await notices.ProduceHeldAsync(change, cancellationToken);
     }
 

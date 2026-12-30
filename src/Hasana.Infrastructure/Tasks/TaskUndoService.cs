@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Changes;
@@ -23,34 +24,39 @@ internal sealed class TaskUndoService(
     public Task UndoAsync(Guid undoToken, CancellationToken cancellationToken) =>
         UndoWithRuleAsync(undoToken, new UndoRule(Refusal.UndoExpired, Refusal.UndoNotYours, IsDatesOnly: false), cancellationToken);
 
+    public async Task<int> UndoEachAsync(IReadOnlyList<Guid> undoTokens, CancellationToken cancellationToken)
+    {
+        int refusedCount = 0;
+        foreach (Guid token in EachOnce(undoTokens).Reverse())
+        {
+            try
+            {
+                await UndoAsync(token, cancellationToken);
+            }
+            catch (RefusedException)
+            {
+                refusedCount++;
+            }
+        }
+
+        return refusedCount;
+    }
+
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) =>
         UndoWithRuleAsync(undoToken, new UndoRule(Refusal.DateUndoExpired, Refusal.DateUndoNotYours, IsDatesOnly: true), cancellationToken);
 
-    public async Task CloseAsync(Guid undoToken, CancellationToken cancellationToken)
-    {
-        long me = session.RequirePersonId();
-        List<FoundPart> found = await FindPartsAsync(undoToken, cancellationToken);
-        if (found.Count == 0 || found[0].Info.ActorId != me)
-            return;
+    public Task CloseAsync(Guid undoToken, CancellationToken cancellationToken) => CloseTogetherAsync([undoToken], cancellationToken);
 
-        long[] taskIds = found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
-        await changes.ChangeTasksAsync(taskIds, async () =>
-        {
-            gathered.GoBackTo(found[0].Info.CauseId);
-            foreach (ITaskUndoPart part in _orderedParts)
-                await part.SendHeldAsync(undoToken, cancellationToken);
-        }, cancellationToken);
-    }
+    public Task CloseEachAsync(IReadOnlyList<Guid> undoTokens, CancellationToken cancellationToken) => CloseTogetherAsync(EachOnce(undoTokens).ToArray(), cancellationToken);
 
     public async Task ExpireAsync(Guid undoToken, CancellationToken cancellationToken)
     {
-        List<FoundPart> found = await FindPartsAsync(undoToken, cancellationToken);
+        List<FoundPart> found = await FindPartsAsync([undoToken], cancellationToken);
         if (found.Count == 0)
             return;
 
         long actorId = found[0].Info.ActorId;
-        long[] taskIds = found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
-        await changes.ChangeTasksAsync(taskIds, async () =>
+        await changes.ChangeTasksAsync(TaskIdsOf(found), async () =>
         {
             actor.RecordAs(actorId);
             gathered.GoBackTo(found[0].Info.CauseId);
@@ -58,6 +64,10 @@ internal sealed class TaskUndoService(
                 await part.ExpireAsync(undoToken, cancellationToken);
         }, cancellationToken);
     }
+
+    /// <summary><paramref name="undoTokens" /> with each once; refuses more than there are tasks in a Selection.</summary>
+    private static IEnumerable<Guid> EachOnce(IReadOnlyList<Guid> undoTokens) =>
+        undoTokens.Count <= SelectionLimits.MAX_COUNT ? undoTokens.Distinct() : throw new RefusedException(Refusal.TooManySelected);
 
     private async Task UndoWithRuleAsync(Guid undoToken, UndoRule rule, CancellationToken cancellationToken)
     {
@@ -83,27 +93,43 @@ internal sealed class TaskUndoService(
     private async Task<long[]> RequireOwnTaskIdsAsync(Guid undoToken, UndoRule rule, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        List<FoundPart> found = (await FindPartsAsync(undoToken, cancellationToken)).Where(item => item.Info.ExpiresAt > now).ToList();
+        List<FoundPart> found = (await FindPartsAsync([undoToken], cancellationToken)).Where(item => item.Info.ExpiresAt > now).ToList();
         if (found.Count == 0 || rule.IsDatesOnly && found.Any(item => item.Part.UndoOrder != TaskUndoOrder.Dates))
             throw new RefusedException(rule.Expired);
 
         if (found[0].Info.ActorId != session.RequirePersonId())
             throw new RefusedException(rule.NotYours);
 
-        return found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
+        return TaskIdsOf(found);
     }
 
-    private async Task<List<FoundPart>> FindPartsAsync(Guid token, CancellationToken cancellationToken)
+    /// <summary>Sends the notices the caller's changes named by <paramref name="undoTokens" /> still hold, those of one cause in one change.</summary>
+    private async Task CloseTogetherAsync(Guid[] undoTokens, CancellationToken cancellationToken)
+    {
+        long me = session.RequirePersonId();
+        List<FoundPart> found = await FindPartsAsync(undoTokens, cancellationToken);
+        foreach (IGrouping<Guid?, FoundPart> cause in found.Where(item => item.Info.ActorId == me).GroupBy(item => item.Info.CauseId))
+        {
+            Guid[] closed = cause.Select(item => item.Info.Token).Distinct().ToArray();
+            await changes.ChangeTasksAsync(TaskIdsOf(cause), async () =>
+            {
+                gathered.GoBackTo(cause.Key);
+                foreach (ITaskUndoPart part in _orderedParts)
+                    await part.SendHeldAsync(closed, cancellationToken);
+            }, cancellationToken);
+        }
+    }
+
+    private async Task<List<FoundPart>> FindPartsAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
         List<FoundPart> found = [];
         foreach (ITaskUndoPart part in _orderedParts)
-        {
-            if (await part.FindAsync(token, cancellationToken) is { } info)
-                found.Add(new FoundPart(part, info));
-        }
+            found.AddRange((await part.FindAsync(tokens, cancellationToken)).Select(info => new FoundPart(part, info)));
 
         return found;
     }
+
+    private static long[] TaskIdsOf(IEnumerable<FoundPart> found) => found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
 
     private readonly record struct FoundPart(ITaskUndoPart Part, UndoPartInfo Info);
 

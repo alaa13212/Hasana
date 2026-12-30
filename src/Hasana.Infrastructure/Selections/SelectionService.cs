@@ -5,7 +5,6 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.MyWork;
@@ -65,19 +64,20 @@ internal sealed class SelectionService(
         });
     }
 
-    public async Task SetStatusAsync(SelectionStatusForm form, CancellationToken cancellationToken)
+    public async Task<SelectionStatusResult> SetStatusAsync(SelectionStatusForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         if (form.Status.IsOnReviewPath())
             throw new RefusedException(Refusal.StatusNotSetByHand);
 
+        SelectionStatusResult result = SelectionStatusResult.NONE;
         await ChangeAsync(form.TaskIds, async tasks =>
         {
             SelectedReviews reviewed = new(tasks, await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken));
             SelectedTasks.RefuseWhenBlocked(reviewed.BlockingOf(form.Status));
-            foreach (long taskId in reviewed.IdsNotAt(form.Status).Order())
-                await SetStatusAsync(taskId, new SelectedStatus(form.Status, reviewed.States[taskId]), cancellationToken);
+            result = await SetStatusesAsync(reviewed, new SelectedStatus(form.Status) { IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
     public Task AddTagAsync(SelectionTagForm form, CancellationToken cancellationToken) =>
@@ -215,17 +215,18 @@ internal sealed class SelectionService(
     public Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken) =>
         ChangeAcceptingAsync(new Accepting(form.TaskIds, form.DueDate), tasks => tasks.ChangeEachAsync(_ => false, task => hands.ChangeAsync(new TaskHandIntentionBase.Claim(task.Id) { DueDate = form.DueDate }, cancellationToken)), cancellationToken);
 
-    public Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken)
+    public async Task<SelectionStatusResult> DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return ChangeAsync(form.TaskIds, async tasks =>
+        SelectionStatusResult result = SelectionStatusResult.NONE;
+        await ChangeAsync(form.TaskIds, async tasks =>
         {
             SelectedRights rights = await reader.ReadRightsAsync(tasks, cancellationToken);
             SelectedTasks.RefuseWhenBlocked(rights.BlockingOf(SelectionAction.Decline));
-            IReadOnlyDictionary<long, TaskReviewState> states = await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken);
-            foreach (long taskId in tasks.Ids.Order())
-                await SetStatusAsync(taskId, new SelectedStatus(WorkStatus.Rejected, states[taskId]) { DeclineReason = form.Reason.Trim() }, cancellationToken);
+            SelectedReviews reviewed = new(tasks, await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken));
+            result = await SetStatusesAsync(reviewed, new SelectedStatus(WorkStatus.Rejected) { DeclineReason = form.Reason.Trim(), IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
     public Task ReturnToIntakeAsync(SelectionReturnForm form, CancellationToken cancellationToken)
@@ -277,14 +278,28 @@ internal sealed class SelectionService(
         return tasks.BlockingBy(task => notAllowed.Contains(task.Id) ? Refusal.FollowingNotAllowed : null);
     }
 
-    /// <summary>Sets the status of one task with its follow-ups, and saves it when it closed or reopened, which the follow-ups of the next task read.</summary>
-    private async Task SetStatusAsync(long taskId, SelectedStatus change, CancellationToken cancellationToken)
+    /// <summary>Makes <paramref name="change" /> to each task that has another status, with its follow-ups, saving one that closed or reopened, which the follow-ups of the next task read.</summary>
+    private async Task<SelectionStatusResult> SetStatusesAsync(SelectedReviews reviewed, SelectedStatus change, CancellationToken cancellationToken)
     {
-        TaskItem task = await reader.FindReadableAsync(taskId, cancellationToken);
-        bool isClosedBefore = task.IsClosed;
-        await statuses.SetByHandAsync(new StatusByHand(task, change.Reviews, change.Status) { IsInSelection = true, DeclineReason = change.DeclineReason }, cancellationToken);
-        if (task.IsClosed != isClosedBefore)
-            await changes.SaveSoFarAsync(cancellationToken);
+        long[] taskIds = reviewed.IdsNotAt(change.Status).Order().ToArray();
+        List<StatusChangeResult> made = [];
+        bool isEachClosedBefore = true;
+        foreach (long taskId in taskIds)
+        {
+            TaskItem task = await reader.FindReadableAsync(taskId, cancellationToken);
+            bool isClosedBefore = task.IsClosed;
+            isEachClosedBefore &= isClosedBefore;
+            StatusByHand byHand = new(task, reviewed.States[taskId], change.Status) { IsInSelection = true, DeclineReason = change.DeclineReason, IsNoticeHeld = change.IsNoticeHeld };
+            made.Add(await statuses.SetByHandAsync(byHand, cancellationToken));
+            if (task.IsClosed != isClosedBefore)
+                await changes.SaveSoFarAsync(cancellationToken);
+        }
+
+        return SelectionStatusResult.From(new SelectionStatusReadout(made)
+        {
+            IsEachClosedBefore = isEachClosedBefore,
+            OpenSubtaskCount = change.Status == WorkStatus.Done ? await statuses.CountOpenSubtasksAsync(taskIds, cancellationToken) : 0,
+        });
     }
 
     /// <summary>The tasks to give to a person, and the Due date for those that wait in an Intake; null when none is named.</summary>
@@ -297,10 +312,13 @@ internal sealed class SelectionService(
         public Func<TaskItem, bool> IsLeft { get; init; } = _ => false;
     }
 
-    /// <summary>The status to give a task of a Selection, whose reviews stand as <paramref name="Reviews" /> says.</summary>
-    private readonly record struct SelectedStatus(WorkStatus Status, TaskReviewState Reviews)
+    /// <summary>The status to give the tasks of a Selection.</summary>
+    private readonly record struct SelectedStatus(WorkStatus Status)
     {
-        /// <summary>Why the task is declined in triage; null for any other change.</summary>
+        /// <summary>Why the tasks are declined in triage; null for any other change.</summary>
         public string? DeclineReason { get; init; }
+
+        /// <summary>Whether the notices wait until the person closes the offer to undo the change.</summary>
+        public bool IsNoticeHeld { get; init; }
     }
 }

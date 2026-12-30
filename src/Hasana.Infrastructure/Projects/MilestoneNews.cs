@@ -44,18 +44,23 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
         }
     }
 
-    public async Task TellHeldAsync(LateNewsChangeBase change, CancellationToken cancellationToken)
+    public async Task TellHeldAsync(IReadOnlyList<LateNewsChangeBase> held, CancellationToken cancellationToken)
     {
-        if (change.HeldMilestoneLateFor is not { } late || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
+        List<LateNewsChangeBase> late = held.Where(change => change.HeldMilestoneLateFor is not null).ToList();
+        if (late.Count == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
             return;
 
-        TaskItem? milestone = await db.Tasks.SingleOrDefaultAsync(task => task.Id == change.TaskId, cancellationToken);
-        if (milestone is null || milestone.DueDate != late || !milestone.HasMilestoneLateNewsOn(calendar.Today))
-            return;
+        long[] taskIds = late.Select(change => change.TaskId).Distinct().ToArray();
+        Dictionary<long, TaskItem> milestones = await db.Tasks.Include(task => task.Project).Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
+        ILookup<long, LateNewsChangeBase> others = (await ReadHoldingAsync(taskIds, cancellationToken)).Except(held).ToLookup(change => change.TaskId);
+        foreach (LateNewsChangeBase change in late)
+        {
+            if (!milestones.TryGetValue(change.TaskId, out TaskItem? milestone) || milestone.DueDate != change.HeldMilestoneLateFor || !milestone.HasMilestoneLateNewsOn(calendar.Today))
+                continue;
 
-        IReadOnlyList<LateNewsChangeBase> holding = await ReadHoldingAsync([milestone.Id], cancellationToken);
-        if (holding.All(other => other == change || other.HeldMilestoneLateFor != late))
-            await TellLateAsync(milestone, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
+            if (others[milestone.Id].All(other => other.HeldMilestoneLateFor != change.HeldMilestoneLateFor))
+                await TellLateAsync(milestone, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
+        }
     }
 
     private static bool IsReached(EntityEntry<TaskItem> entry) =>

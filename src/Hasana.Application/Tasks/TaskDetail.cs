@@ -114,7 +114,7 @@ public sealed record TaskDetail(
         return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, canChange, [], row.Assignee, rights is { CanAssign: true }, [], [], [], [],
             IsFollowing: rights?.Allows(TaskActs.StopFollowing) == true, CanAddToProject: rights?.Allows(TaskActs.AddToProject) == true, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount },
             CanReturn: AssignmentRule.MayPassOn(row.Assignee?.Id, readerId) && !row.Status.IsClosed(), Review: row.IsReviewed ? WorkReviewView.Empty : null,
-            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
+            IsToReassign: row.IsToReassign, DueDate: row.DueDate, OriginalDueDate: row.OriginalDueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
             StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
         {
             Likes = row.Likes,

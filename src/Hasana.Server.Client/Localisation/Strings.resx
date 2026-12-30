@@ -6018,6 +6018,21 @@
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>Marked complete</value>
   </data>
+  <data name="TaskCompletedAndCopied" xml:space="preserve">
+    <value>Marked complete.</value>
+  </data>
+  <data name="NextCopyDue" xml:space="preserve">
+    <value>Next one: {0}</value>
+  </data>
+  <data name="MilestoneDropsStart" xml:space="preserve">
+    <value>The Start date {0} will be removed.</value>
+  </data>
+  <data name="MilestoneDropsOriginal" xml:space="preserve">
+    <value>The original due date {0} will be removed.</value>
+  </data>
+  <data name="MilestoneDropsDates" xml:space="preserve">
+    <value>The Start date {0} and the original due date {1} will be removed.</value>
+  </data>
   <data name="TaskMarkedInProgress" xml:space="preserve">
     <value>Marked in progress</value>
   </data>
@@ -11210,6 +11225,156 @@
   </data>
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>Dates changed on {0} tasks</value>
+  </data>
+  <data name="SelectionCompletedOne" xml:space="preserve">
+    <value>{0} task marked complete</value>
+  </data>
+  <data name="SelectionCompletedTwo" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedFew" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedMany" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedOther" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionStartedOne" xml:space="preserve">
+    <value>{0} task marked in progress</value>
+  </data>
+  <data name="SelectionStartedTwo" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedFew" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedMany" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedOther" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionNotStartedOne" xml:space="preserve">
+    <value>{0} task marked not started</value>
+  </data>
+  <data name="SelectionNotStartedTwo" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedFew" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedMany" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedOther" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionReopenedOne" xml:space="preserve">
+    <value>{0} task reopened</value>
+  </data>
+  <data name="SelectionReopenedTwo" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedFew" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedMany" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedOther" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionDeclinedOne" xml:space="preserve">
+    <value>{0} request declined</value>
+  </data>
+  <data name="SelectionDeclinedTwo" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedFew" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedMany" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedOther" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionStaysCompletedOne" xml:space="preserve">
+    <value>{0} task stays completed: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedTwo" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedFew" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedMany" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedOther" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedOne" xml:space="preserve">
+    <value>{0} request stays declined: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedTwo" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedFew" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedMany" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedOther" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenOne" xml:space="preserve">
+    <value>{0} task stays open: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenTwo" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenFew" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenMany" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenOther" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionNotUndoneOne" xml:space="preserve">
+    <value>{0} task could not be put back and stays as it is</value>
+  </data>
+  <data name="SelectionNotUndoneTwo" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneFew" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneMany" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneOther" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SubtasksStillOpenOne" xml:space="preserve">
+    <value>{0} subtask is still open</value>
+  </data>
+  <data name="SubtasksStillOpenTwo" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenFew" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenMany" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenOther" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
   </data>
   <data name="SelectedItems" xml:space="preserve">
     <value>Selected items</value>
