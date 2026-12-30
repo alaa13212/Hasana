@@ -145,6 +145,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
         await _workspace.Server.Agents.ConnectAsync(_workspace.Admin.Browser);
         long client = Assert.Single((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Connections).ClientId;
         long mapping = Assert.Single((await As<ITeamSourceService>(_workspace.Admin).MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct)).Mappings).Id;
+        await _workspace.Server.SignInThroughProviderAsync(_sara.Browser, new ProviderAccount("sara-at-provider", _sara.Email, Groups: ["directory-admins"]));
 
         Refusal?[] outcomes =
         [

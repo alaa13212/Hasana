@@ -8,6 +8,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ internal sealed class ProviderSignIns(
     IProviderClient client,
     IPendingProviderSignIn pending,
     ICurrentSession session,
+    ICurrentPerson currentPerson,
     IGroupMemberships groupMemberships,
     IAgentApprovals approvals,
     IProviderPictures pictures,
@@ -29,7 +31,7 @@ internal sealed class ProviderSignIns(
 {
     public async Task<string> StartAsync(ProviderSignInStart start, AgentApproval? approval, CancellationToken cancellationToken)
     {
-        OpenedProvider opened = await connections.OpenForStartAsync(cancellationToken);
+        OpenedProvider opened = await OpenForAskerAsync(() => connections.OpenForStartAsync(cancellationToken), cancellationToken);
         string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
         ProviderSignInTicket ticket = new()
         {
@@ -81,6 +83,7 @@ internal sealed class ProviderSignIns(
 
         await db.People.Where(candidate => candidate.Id == person.Id && candidate.ProviderSubject == identity.Subject)
             .NoteRefreshTokenAsync(identity.RefreshToken is not null, cancellationToken);
+        await groupMemberships.RecordLastAsync(person, identity.Groups, cancellationToken);
         ProviderSignedIn signedIn = new(person.Id, opened, identity);
         if (ticket.Approval is not { } approval)
         {
@@ -114,10 +117,26 @@ internal sealed class ProviderSignIns(
     {
         SignInProvider connected = await connections.FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
         if (ticket.Issuer == connected.Issuer)
-            return await connections.OpenAsync(connected, cancellationToken);
+            return await OpenForAskerAsync(() => connections.OpenAsync(connected, cancellationToken), cancellationToken);
 
         logger.LogWarning("Provider sign-in refused, it began with another provider than the connected one: Issuer={Issuer} ConnectedIssuer={ConnectedIssuer}", ticket.Issuer, connected.Issuer);
         throw new RefusedException(Refusal.ProviderSignInFailed);
+    }
+
+    /// <summary>What <paramref name="open" /> opens; a provider that cannot be read refuses anyone but a signed-in workspace admin with <see cref="Refusal.ProviderNotAnswering" />.</summary>
+    private async Task<OpenedProvider> OpenForAskerAsync(Func<Task<OpenedProvider>> open, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await open();
+        }
+        catch (RefusedException refused) when (refused.Reason == Refusal.ProviderUnreachable)
+        {
+            if (await currentPerson.IsWorkspaceAdminAsync(cancellationToken))
+                throw;
+
+            throw new RefusedException(Refusal.ProviderNotAnswering);
+        }
     }
 
     /// <summary>

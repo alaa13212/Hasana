@@ -148,6 +148,7 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(LastProviderGroups),
         typeof(RuleDateCause),
         typeof(RuleIntakeCause),
         typeof(RuleDateRun),

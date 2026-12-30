@@ -19,10 +19,18 @@
     {
         <section class="flex flex-col gap-2">
             <p id="team-source-status">@Localizer[_settings.Shown.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
-            <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
-                          IsDisabled="!IsProviderSource && !_settings.Shown.IsProviderConnected" OnClick="SwitchAsync"/>
-            <p id="switch-team-source-hint" class="field-hint">@Localizer[SwitchHint]</p>
-            @if (_settings.Shown is { Source: TeamSource.Hasana, IsProviderConnected: true })
+            <ConfirmButton Id="switch-team-source" Class="btn-outline self-start" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
+                           Title="@Localizer[IsProviderSource ? "UseHasanaForTeamsTitle" : "UseProviderGroupsTitle"]" IsDisabled="!CanSwitch" OnConfirm="SwitchAsync">
+                <Message>@Localizer[IsProviderSource ? "UseHasanaForTeamsNote" : "UseProviderGroupsNote"]</Message>
+            </ConfirmButton>
+            <p id="switch-team-source-hint" class="field-hint">
+                @Localizer[SwitchHint]
+                @if (!CanSwitch)
+                {
+                    @(" ")<a class="link" href="@SignInProviderPage.ROUTE">@Localizer["SignInProvider"]</a>
+                }
+            </p>
+            @if (!IsProviderSource && CanSwitch)
             {
                 <p id="switch-team-source-passwords" class="field-hint">@Localizer["SwitchToProviderGroupsPasswords"]</p>
             }
@@ -51,8 +59,11 @@
                         <span class="list-col-grow">@MappingText(mapping)</span>
                         @if (mapping.Id > 0)
                         {
-                            <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                          AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
+                            <ConfirmButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]"
+                                           Title="@Localizer["RemoveMappingTitle", mapping.Group.Isolated()]" OnConfirm="() => UnmapAsync(mapping)">
+                                <Message>@LossText(mapping)</Message>
+                                <Details><p class="mt-3">@Localizer[IsProviderSource ? "RemoveMappingWhileFollowed" : "RemoveMappingWhileManaged"]</p></Details>
+                            </ConfirmButton>
                         }
                     </ItemTemplate>
                 </ItemList>
@@ -60,7 +71,11 @@
         </PageSection>
 
         <PageSection Heading="@Localizer["UnmappedGroups"]">
-            @if (_settings.Shown.UnmappedGroups.Count == 0)
+            @if (!_settings.Shown.IsProviderConnected || _settings.Shown is { Mappings.Count: 0, UnmappedGroups.Count: 0 })
+            {
+                <EmptyLine Text="@Localizer["NoGroupsSeen"]"/>
+            }
+            else if (_settings.Shown.UnmappedGroups.Count == 0)
             {
                 <EmptyLine Text="@Localizer["NoUnmappedGroups"]"/>
             }
@@ -96,10 +111,13 @@
 
     private bool IsProviderSource => _settings.Shown?.Source == TeamSource.ProviderGroups;
 
+    private bool CanSwitch => IsProviderSource || _settings.Shown is { IsProviderConnected: true, IsAskerInAdminGroup: true };
+
     private string SwitchHint => (_settings.Shown, IsProviderSource) switch
     {
         (_, true) => "SwitchToHasanaHint",
         ({ IsProviderConnected: false }, _) => "ConnectProviderFirstHint",
+        ({ IsAskerInAdminGroup: false }, _) => "RefusalNotInAdminGroup",
         _ => "SwitchToProviderGroupsHint",
     };
 
@@ -123,6 +141,11 @@
     private RenderFragment MappingText(MappedGroup mapping) => mapping.Role is { } role
         ? Localizer.WithUserText("GroupMappedToRole", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty)
         : Localizer.WithUserText("GroupMappedToAdmin", mapping.Group);
+
+    /// <summary>What the group of <paramref name="mapping" /> stops giving without it.</summary>
+    private RenderFragment LossText(MappedGroup mapping) => mapping.Role is { } role
+        ? Localizer.WithUserText("RemoveRoleMappingNote", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty)
+        : Localizer.WithUserText("RemoveAdminMappingNote", mapping.Group);
 
     private Task MapAsync(GroupMappingForm form)
     {

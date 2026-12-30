@@ -4,12 +4,14 @@ namespace Hasana.Application.TeamSources;
 
 /// <summary>Where team memberships come from, the group mappings, the groups seen recently and not yet mapped, and the teams with no members.</summary>
 /// <param name="IsProviderConnected">Whether a sign-in provider is connected, which the provider's groups need.</param>
+/// <param name="IsAskerInAdminGroup">Whether the last sign-in through the provider of the admin asking brought a group mapped to workspace admin.</param>
 public sealed record TeamSourceSettings(
     TeamSource Source,
     bool IsProviderConnected,
     IReadOnlyList<MappedGroup> Mappings,
     IReadOnlyList<string> UnmappedGroups,
-    IReadOnlyList<MemberlessTeam> MemberlessTeams)
+    IReadOnlyList<MemberlessTeam> MemberlessTeams,
+    bool IsAskerInAdminGroup)
 {
     /// <summary>The settings with another Team source.</summary>
     public TeamSourceSettings With(TeamSource source) => this with { Source = source };

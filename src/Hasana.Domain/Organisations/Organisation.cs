@@ -4,6 +4,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
+using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Domain.Organisations;
@@ -78,6 +79,9 @@ public sealed class Organisation
 
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
+
+    /// <summary>The issuer of the sign-in provider that was disconnected last, whose accounts people stay linked to; null while none was.</summary>
+    [StringLength(SignInProvider.MAX_ISSUER_LENGTH)] public string? DisconnectedIssuer { get; set; }
 
     /// <summary>The brand colour of the light mode as <c>#rrggbb</c>; null for Hasana's own.</summary>
     [StringLength(BrandColour.HEX_LENGTH)] public string? Colour { get; set; }

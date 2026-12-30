@@ -54,12 +54,12 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.")]
-    [InlineData("ar", "تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها ليس عنوان https. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.")]
+    [InlineData("en", "Organisation sign-in is not answering. Try again later, or tell a workspace admin.")]
+    [InlineData("ar", "تسجيل الدخول بحساب المنظمة لا يستجيب. حاول لاحقًا، أو أخبر أحد مسؤولي مساحة العمل.")]
     public void A_provider_that_setup_goes_on_to_and_that_fails_leaves_the_sign_in_page_with_its_message_to_try_again(string code, string refusal)
     {
         UseLanguage(code);
-        Server.Refuse<ISignInService>(service => service.StartProviderSignInAsync(default!, default), Refusal.ProviderUnreachable);
+        Server.Refuse<ISignInService>(service => service.StartProviderSignInAsync(default!, default), Refusal.ProviderNotAnswering);
         SignInPage.GoToProvider(Navigation);
 
         IRenderedComponent<SignInPage> page = Render<SignInPage>();

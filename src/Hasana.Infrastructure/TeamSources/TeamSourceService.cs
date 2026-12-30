@@ -17,8 +17,8 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
 {
     public async Task<TeamSourceSettings> GetAsync(CancellationToken cancellationToken)
     {
-        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        return await ReadAsync(cancellationToken);
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        return await ReadAsync(admin, cancellationToken);
     }
 
     public async Task<TeamSourceSettings> SwitchAsync(TeamSourceSwitch change, CancellationToken cancellationToken)
@@ -29,7 +29,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
         if (organisation.TeamSource != change.Source)
         {
-            await RefuseUnlessReadyAsync(change.Source, cancellationToken);
+            await RefuseUnlessReadyAsync(admin, change.Source, cancellationToken);
             changes.Add(admin, new OrganisationSettingChange
             {
                 Setting = OrganisationSetting.TeamSource,
@@ -41,7 +41,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return await ReadAsync(cancellationToken);
+        return await ReadAsync(admin, cancellationToken);
     }
 
     public async Task<TeamSourceSettings> MapGroupAsync(GroupMappingForm form, CancellationToken cancellationToken)
@@ -70,12 +70,14 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         }
 
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
-        return await ReadAsync(cancellationToken);
+        return await ReadAsync(admin, cancellationToken);
     }
 
     public async Task<TeamSourceSettings> UnmapGroupAsync(long mappingId, CancellationToken cancellationToken)
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.HoldOrganisationAsync(cancellationToken);
         GroupMapping mapping = await db.GroupMappings.Include(candidate => candidate.Team).SingleOrDefaultAsync(candidate => candidate.Id == mappingId, cancellationToken)
                                ?? throw new RefusedException(Refusal.UnknownGroupMapping);
         if (mapping.IsWorkspaceAdmin && await IsLastAdminGroupUnderProviderAsync(mapping.Id, cancellationToken))
@@ -84,7 +86,8 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         changes.Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
         db.GroupMappings.Remove(mapping);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
-        return await ReadAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return await ReadAsync(admin, cancellationToken);
     }
 
     /// <summary>Whether the provider's groups are the Team source and no other group than <paramref name="mappingId" /> is mapped to workspace admin.</summary>
@@ -95,8 +98,8 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
     private static OrganisationSettingChange MappingChange(string[] from, string[] to) =>
         new() { Setting = OrganisationSetting.GroupMapping, From = from, To = to };
 
-    /// <summary>Refuses the provider's groups as the source while no provider is connected or no group makes anyone a workspace admin.</summary>
-    private async Task RefuseUnlessReadyAsync(TeamSource source, CancellationToken cancellationToken)
+    /// <summary>Refuses the provider's groups as the source while no provider is connected, no group makes anyone a workspace admin or <paramref name="admin" /> is not known to be in one that does.</summary>
+    private async Task RefuseUnlessReadyAsync(Person admin, TeamSource source, CancellationToken cancellationToken)
     {
         if (source != TeamSource.ProviderGroups)
             return;
@@ -104,9 +107,15 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             throw new RefusedException(Refusal.NoSignInProvider);
         if (!await db.GroupMappings.AnyAsync(mapping => mapping.TeamId == null, cancellationToken))
             throw new RefusedException(Refusal.NoAdminGroupMapped);
+        if (!await IsInAdminGroupAsync(admin, cancellationToken))
+            throw new RefusedException(Refusal.NotInAdminGroup);
     }
 
-    private async Task<TeamSourceSettings> ReadAsync(CancellationToken cancellationToken)
+    /// <summary>Whether the last provider sign-in of <paramref name="person" /> brought a group that is mapped to workspace admin now.</summary>
+    private Task<bool> IsInAdminGroupAsync(Person person, CancellationToken cancellationToken) =>
+        db.LastProviderGroups.AnyAsync(last => last.PersonId == person.Id && db.GroupMappings.Any(mapping => mapping.TeamId == null && last.Groups.Contains(mapping.Group)), cancellationToken);
+
+    private async Task<TeamSourceSettings> ReadAsync(Person admin, CancellationToken cancellationToken)
     {
         DateTimeOffset recentSince = clock.GetUtcNow() - SeenGroup.RECENT;
         List<MappedGroup> mappings = await db.GroupMappings.AsNoTracking()
@@ -125,6 +134,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             await db.SignInProviders.AnyAsync(cancellationToken),
             mappings.OrderBy(mapping => mapping.Group, StringComparer.Ordinal).ThenBy(mapping => mapping.Id).ToList(),
             seen.Where(group => !mapped.Contains(group)).Order(StringComparer.Ordinal).ToList(),
-            memberless);
+            memberless,
+            await IsInAdminGroupAsync(admin, cancellationToken));
     }
 }

@@ -2,6 +2,7 @@
 @layout SettingsArea
 @inherits ActingComponentBase
 @using Hasana.Domain.SignIn
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject ISignInProviderService ProviderService
@@ -30,19 +31,23 @@
                 <LeaverNotice/>
             }
             <ProviderCallbackAddress/>
-            <RefusalForm Model="_form" Send="ConnectAsync" SubmitText="@Localizer["Save"]" OnAccepted="ForgetSecret">
+            <RefusalForm Model="_form" Send="ConnectAsync" SubmitText="@Localizer["Save"]" OnAccepted="ShowSaved" OnAnswerChanged="() => _isSaved = false">
                 <FormSection>
                     <TextField Id="issuer" Label="@Localizer["ProviderIssuer"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                                Hint="@Localizer["ProviderIssuerHint"]" MaxLength="SignInProvider.MAX_ISSUER_LENGTH" @bind-Value="_form.Issuer"/>
                     <TextField Id="client-id" Label="@Localizer["ProviderClientId"]" Direction="TextDirection.Ltr"
                                MaxLength="SignInProvider.MAX_CLIENT_ID_LENGTH" @bind-Value="_form.ClientId"/>
                     <TextField Id="client-secret" Label="@Localizer["ProviderClientSecret"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
-                               AutoComplete="off" Hint="@Localizer["ProviderClientSecretHint"]" MaxLength="SignInProviderForm.MAX_CLIENT_SECRET_LENGTH"
+                               AutoComplete="off" Hint="@SecretHint" MaxLength="SignInProviderForm.MAX_CLIENT_SECRET_LENGTH"
                                @bind-Value="_form.ClientSecret"/>
                     <TextField Id="allowed-domains" Label="@Localizer["AllowedDomains"]" Direction="TextDirection.Ltr"
                                Hint="@($"{Localizer["AllowedDomainsHint"]} {Localizer["AllowedDomainsRemovalHint"]}")" @bind-Value="_form.AllowedDomains"/>
                 </FormSection>
             </RefusalForm>
+            @if (_isSaved)
+            {
+                <p id="provider-saved" class="text-success" role="status">@Localizer["ChangesSaved"]</p>
+            }
             @if (_settings.Shown.Provider is not null)
             {
                 <ProviderSignInButton Id="try-provider-sign-in" Text="@Localizer["TryProviderSignIn"]" CssClass="btn-outline"/>
@@ -58,18 +63,52 @@
             }
             else if (_settings.Shown.Provider is not null)
             {
-                <ActionButton Id="turn-password-sign-in-off" Class="btn-outline btn-error" Text="@Localizer["TurnPasswordSignInOff"]"
-                              IsDisabled="!_settings.Shown.CanTurnPasswordSignInOff" OnClick="() => SwitchPasswordSignInAsync(false)"/>
+                <ConfirmButton Id="turn-password-sign-in-off" Class="btn-outline btn-error self-start" Text="@Localizer["TurnPasswordSignInOff"]" Title="@Localizer["TurnPasswordSignInOffTitle"]"
+                               IsDisabled="!_settings.Shown.CanTurnPasswordSignInOff" OnConfirm="() => SwitchPasswordSignInAsync(false)">
+                    <Message>@Localizer["TurnPasswordSignInOffNote"]</Message>
+                    <Details>
+                        @if (_settings.Shown.PasswordOnlyCount is > 0 and var count)
+                        {
+                            <p id="password-only-count" class="mt-3">@Localizer["PasswordOnlyPeople".PluralKey(count), count]</p>
+                        }
+                    </Details>
+                </ConfirmButton>
                 @if (!_settings.Shown.CanTurnPasswordSignInOff)
                 {
                     <p class="field-hint">@Localizer["TurnPasswordSignInOffHint"]</p>
                 }
             }
-            @if (Refusal is { } switchRefusal)
+            @if (!_isDisconnecting && Refusal is { } switchRefusal)
             {
                 <RefusalAlert Refusal="switchRefusal" IsSmall="true"/>
             }
         </PageSection>
+
+        @if (_settings.Shown.Provider is { } connected)
+        {
+            <PageSection Id="provider-disconnection" Heading="@Localizer["DisconnectProvider"]">
+                <p>@Localizer["DisconnectProviderHint"]</p>
+                <ConfirmButton Id="disconnect-provider" Class="btn-outline btn-error self-start" Text="@Localizer["DisconnectProvider"]" Title="@Localizer["DisconnectProviderTitle"]"
+                               IsDisabled="_settings.Shown.DisconnectRefusals.Count > 0" OnConfirm="DisconnectAsync">
+                    <Message>@Localizer.WithUserText("DisconnectProviderNote", new LeftToRightText(connected.Issuer))</Message>
+                    <Details>
+                        @if (_settings.Shown.ProviderOnlyCount is > 0 and var count)
+                        {
+                            <p id="provider-only-count" class="mt-3">@Localizer["ProviderOnlyPeople".PluralKey(count), count]</p>
+                        }
+                        <p class="mt-3">@Localizer["DisconnectProviderReturn"]</p>
+                    </Details>
+                </ConfirmButton>
+                @foreach (Refusal missing in _settings.Shown.DisconnectRefusals)
+                {
+                    <p class="field-hint">@Localizer.Name(missing)</p>
+                }
+                @if (_isDisconnecting && Refusal is { } disconnectRefusal)
+                {
+                    <RefusalAlert Refusal="disconnectRefusal" IsSmall="true"/>
+                }
+            </PageSection>
+        }
     }
 </SettingsLayout>
 
@@ -81,6 +120,12 @@
 
     private readonly SignInProviderForm _form = new();
     private readonly ShownWithChanges<SignInProviderSettings> _settings;
+    private bool _isSaved;
+
+    /// <summary>Whether the last change was to disconnect the provider.</summary>
+    private bool _isDisconnecting;
+
+    private string SecretHint => _form.Connected is null ? Localizer["ProviderClientSecretHint"] : $"{Localizer["ProviderClientSecretHint"]} {Localizer["ProviderClientSecretKeptHint"]}";
 
     private string PasswordSignInStatus => _settings.Shown switch
     {
@@ -99,12 +144,30 @@
         Fill(_settings.Read!);
     }
 
-    private async Task ConnectAsync(SignInProviderForm form) => Show(await ProviderService.ConnectAsync(form, CancellationToken.None));
+    private async Task ConnectAsync(SignInProviderForm form)
+    {
+        _isSaved = false;
+        Show(await ProviderService.ConnectAsync(form, CancellationToken.None));
+    }
 
-    private void ForgetSecret() => _form.ClientSecret = string.Empty;
+    private void ShowSaved() => (_form.ClientSecret, _isSaved) = (string.Empty, true);
 
-    private Task SwitchPasswordSignInAsync(bool isOn) =>
-        ActAsync(() => _settings.ExchangeAsync(settings => settings.WithPasswordSignIn(isOn), () => ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None)), shouldReload: false);
+    private Task DisconnectAsync()
+    {
+        _isDisconnecting = true;
+        _isSaved = false;
+        return ActAsync(async () =>
+        {
+            Show(await ProviderService.DisconnectAsync(CancellationToken.None));
+            _form.Issuer = _form.ClientId = _form.ClientSecret = _form.AllowedDomains = string.Empty;
+        }, shouldReload: false);
+    }
+
+    private Task SwitchPasswordSignInAsync(bool isOn)
+    {
+        _isDisconnecting = false;
+        return ActAsync(() => _settings.ExchangeAsync(settings => settings.WithPasswordSignIn(isOn), () => ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None)), shouldReload: false);
+    }
 
     /// <summary>Shows <paramref name="settings" /> and fills the form with the connected provider, its secret left out.</summary>
     private void Show(SignInProviderSettings settings)
@@ -115,6 +178,7 @@
 
     private void Fill(SignInProviderSettings settings)
     {
+        _form.Connected = settings.Provider;
         if (settings.Provider is not { } provider)
             return;
 

@@ -12,7 +12,7 @@ internal interface IProviderConnections
 
     /// <summary>
     ///     Checks <paramref name="form" />, reads the provider's configuration and records the connection in the context,
-    ///     unsaved. A provider with another issuer unlinks every person, who joins again by verified email.
+    ///     unsaved. A provider with another issuer than the one before, connected or disconnected, unlinks every person, who joins again by verified email.
     /// </summary>
     Task<SignInProvider> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken);
 

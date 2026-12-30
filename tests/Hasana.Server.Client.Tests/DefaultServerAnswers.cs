@@ -385,6 +385,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default), new SignInProviderSettings(null, true, false));
+        server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.DisconnectAsync(default), new SignInProviderSettings(null, true, false));
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
         server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
@@ -480,10 +481,10 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureTeamsAndProjects(FakeRemoteServer server)
     {
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.SwitchAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.MapGroupAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
-        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], []));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.SwitchAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.MapGroupAsync(default!, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true));
+        server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.UnmapGroupAsync(0, default), new TeamSourceSettings(TeamSource.Hasana, true, [], [], [], true));
 
         server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), TEAM_LIST);
         server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([], 0, [], [], 0));

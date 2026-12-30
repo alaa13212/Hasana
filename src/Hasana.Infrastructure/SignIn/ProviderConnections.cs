@@ -27,33 +27,33 @@ internal sealed class ProviderConnections(
 
     /// <summary>
     ///     Checks <paramref name="form" />, reads the provider's configuration and records the connection in the context,
-    ///     unsaved, holding it in the open transaction. A provider with another issuer unlinks every person, who joins again by verified email.
+    ///     unsaved, holding it in the open transaction. A provider with another issuer than the one before, connected or disconnected, unlinks every person, who joins again by verified email.
     /// </summary>
     public async Task<SignInProvider> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken)
     {
+        form.Connected = await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is { } known ? ConnectedProvider.From(known, known.HasListedRefreshTokens) : null;
         RefusalRules.Enforce(form);
 
-        string encryptedSecret = secrets.Encrypt(form.ClientSecret.Trim(), SecretPlace.PROVIDER_CLIENT_SECRET);
+        string? newSecret = form.IsSecretKept ? null : secrets.Encrypt(form.ClientSecret.Trim(), SecretPlace.PROVIDER_CLIENT_SECRET);
         OpenIdConnectConfiguration configuration = await client.DiscoverAsync(form.Issuer, cancellationToken);
         await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await FindAsync(cancellationToken);
+        if (newSecret is null && (provider?.Issuer != configuration.Issuer || provider.ClientId != form.ClientId.Trim()))
+            throw new RefusedException(Refusal.MissingClientSecret);
+
+        string? linkedIssuer = provider?.Issuer ?? await db.Organisations.Select(organisation => organisation.DisconnectedIssuer).SingleOrDefaultAsync(cancellationToken);
+        if (linkedIssuer is not null && linkedIssuer != configuration.Issuer)
+            await UnlinkEveryoneAsync(cancellationToken);
+
         if (provider is null)
         {
             provider = new SignInProvider();
             db.SignInProviders.Add(provider);
         }
-        else if (provider.Issuer != configuration.Issuer)
-        {
-            await db.People.Where(person => person.ProviderSubject != null)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(person => person.ProviderSubject, (string?)null)
-                    .SetProperty(person => person.ProviderEmail, (string?)null)
-                    .SetProperty(person => person.DidProviderGiveRefreshToken, person => person.DidProviderGiveRefreshToken == true ? null : person.DidProviderGiveRefreshToken), cancellationToken);
-        }
 
         provider.Issuer = configuration.Issuer;
         provider.ClientId = form.ClientId.Trim();
-        provider.EncryptedClientSecret = encryptedSecret;
+        provider.EncryptedClientSecret = newSecret ?? provider.EncryptedClientSecret;
         provider.AllowedDomains = EmailDomain.ParseList(form.AllowedDomains).ToArray();
         provider.HasListedRefreshTokens = ProviderClient.OffersRefreshTokens(configuration);
         provider.ConnectedAt = clock.GetUtcNow();
@@ -76,6 +76,16 @@ internal sealed class ProviderConnections(
     /// </summary>
     public async Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken) =>
         await OpenWithAsync(await RequireAsync(cancellationToken), startConfiguration.ReadAsync, cancellationToken);
+
+    private async Task UnlinkEveryoneAsync(CancellationToken cancellationToken)
+    {
+        await db.People.Where(person => person.ProviderSubject != null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(person => person.ProviderSubject, (string?)null)
+                .SetProperty(person => person.ProviderEmail, (string?)null)
+                .SetProperty(person => person.DidProviderGiveRefreshToken, person => person.DidProviderGiveRefreshToken == true ? null : person.DidProviderGiveRefreshToken), cancellationToken);
+        await db.LastProviderGroups.ExecuteDeleteAsync(cancellationToken);
+    }
 
     private async Task<SignInProvider> RequireAsync(CancellationToken cancellationToken) =>
         await FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);

@@ -134,7 +134,9 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
     {
         ITeamSourceService teams = Server.Api<ITeamSourceService>(_workspace.Admin.Browser);
         await teams.MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);
+        await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, new ProviderAccount("huda-at-provider", _workspace.Admin.Email, Groups: ["admins"]));
         await teams.SwitchAsync(new TeamSourceSwitch { Source = source }, Ct);
+        await AdminSignInLinkTests.SignInAsync(Server, _workspace.Admin.Browser);
         (ProviderAccount joined, ProviderAccount moved) = isMovedToKept ? (AT_PARTNER, AT_KEPT) : (AT_KEPT, AT_PARTNER);
         CookieContainer sara = await SignInAsync(joined with { Groups = [] });
         CookieContainer saraAgain = new();

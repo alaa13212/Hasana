@@ -42,7 +42,7 @@ public sealed class SlowProviderTests(PostgresContainer postgres, SlowProviderTe
     }
 
     [Theory]
-    [InlineData(Step.Configuration, Refusal.ProviderUnreachable)]
+    [InlineData(Step.Configuration, Refusal.ProviderNotAnswering)]
     [InlineData(Step.Tokens, Refusal.ProviderSignInFailed)]
     public async Task A_sign_in_the_provider_does_not_answer_is_refused(Step step, Refusal expected)
     {
