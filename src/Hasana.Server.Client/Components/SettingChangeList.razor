@@ -89,7 +89,7 @@
     {
         WeeklyCapacityMeasure measure = OrganisationSettingChange.MeasureOf(parts);
         string number = parts.ElementAtOrDefault(1) ?? string.Empty;
-        return Localizer.WithUserText("NamedValue", Localizer.MeasureLabel(measure), number.Length > 0 ? Localizer.AmountText(measure, number.ParseInvariant<decimal>()) : Localizer["NoValue"].Value);
+        return Localizer.WithUserText("NamedValue", (RenderFragment)(@<MeasureName Measure="measure"/>), number.Length > 0 ? Localizer.AmountText(measure, number.ParseInvariant<decimal>()) : Localizer["NoValue"].Value);
     }
 
     private RenderFragment Switch(IReadOnlyList<string> value) =>
