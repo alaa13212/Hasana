@@ -226,7 +226,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
             await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions)
             {
-                ToldBeforeIds = form.IsChange ? await ReadToldBeforeAsync(task, deliverable.CurrentRound.ReplacedOf(personId), cancellationToken) : [],
+                ToldBeforeIds = form.IsChange ? await ReadToldBeforeAsync(new VerdictReplaced(task, transition, deliverable.CurrentRound.ReplacedOf(personId)), cancellationToken) : [],
                 RejectedForId = isRejection ? task.RequesterId : null,
             }, cancellationToken);
             await drafts.ClearAsync(DraftPlace.OfVerdict(deliverable.Id), cancellationToken);
@@ -362,11 +362,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             cancellationToken);
     }
 
-    /// <summary>The ids of those told of any of <paramref name="replaced" />, verdicts on <paramref name="task" />, who may still read it.</summary>
-    private async Task<IReadOnlyList<long>> ReadToldBeforeAsync(TaskItem task, IReadOnlyList<ReviewVerdict> replaced, CancellationToken cancellationToken)
+    /// <summary>The ids of those told of a verdict replaced, and of the Requester told that it completed a task the change opens again, who may still read the task.</summary>
+    private async Task<IReadOnlyList<long>> ReadToldBeforeAsync(VerdictReplaced change, CancellationToken cancellationToken)
     {
+        (TaskItem task, ReviewTransition transition, IReadOnlyList<ReviewVerdict> replaced) = change;
+        long[] requester = transition.PreviousStatus.IsReached() && !transition.Status.IsClosed() && task.RequesterId is { } requesterId ? [requesterId] : [];
         long[] verdictIds = replaced.Select(verdict => verdict.Id).ToArray();
         long[] toldIds = await db.InboxItems.Where(item => verdictIds.Contains(item.VerdictId!.Value)).Select(item => item.RecipientId).Distinct().ToArrayAsync(cancellationToken);
+        toldIds = [.. toldIds.Union(requester)];
         return toldIds.Except(await readers.FindOutsidersAsync(toldIds, task.Id, cancellationToken)).ToList();
     }
 
@@ -841,4 +844,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     /// <summary>A round asked with a type, of the deliverable already asked with it if the review has one.</summary>
     private readonly record struct TypedRound(ReviewType Type, Deliverable? Asked);
+
+    /// <summary>The verdicts a change took the place of, and the transition it made on their task.</summary>
+    private readonly record struct VerdictReplaced(TaskItem Task, ReviewTransition Transition, IReadOnlyList<ReviewVerdict> Replaced);
 }

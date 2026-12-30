@@ -210,6 +210,19 @@ public sealed class VerdictChangeTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task The_Requester_told_of_the_completion_is_told_of_the_change_that_opens_the_task()
+    {
+        await AskedByHudaAsync();
+        await RequestAsync(_cast.Sara);
+        await GiveAsync(_cast.Sara, Verdict.Approve);
+        Assert.Single(await ItemsAsync(_cast.Huda), item => item.Kind == NoticeKind.TaskCompleted);
+
+        await ChangeAsync(_cast.Sara, Verdict.RequestChanges);
+
+        Assert.Single(await ItemsAsync(_cast.Huda), item => item.Kind == NoticeKind.ReviewChangesRequested);
+    }
+
+    [Fact]
     public async Task The_Requester_is_told_once_when_a_verdict_changes_to_Reject()
     {
         await AskedByHudaAsync();
