@@ -15,6 +15,7 @@ public sealed record SettingsGroup(string NameKey, IReadOnlyList<MenuPlace> Plac
     [
         new("Preferences", PreferencesPage.ROUTE, IconName.Language) { Id = "settings-preferences" },
         new("NoticeChannels", NoticeChannelsPage.ROUTE, IconName.Bell) { Id = "settings-notice-channels" },
+        new("ChangePassword", ChangePasswordPage.ROUTE, IconName.Lock) { Id = "settings-change-password" },
         new("AuthenticatorCode", AuthenticatorCodePage.ROUTE, IconName.Key) { Id = "settings-authenticator-code" },
         new("ConnectedAgents", ConnectedAgentsPage.ROUTE, IconName.PlugConnected) { Id = "settings-connected-agents" },
     ]);
@@ -42,6 +43,12 @@ public sealed record SettingsGroup(string NameKey, IReadOnlyList<MenuPlace> Plac
         ]),
     ];
 
-    /// <summary>The groups <paramref name="person" /> may open, their own first.</summary>
-    public static IReadOnlyList<SettingsGroup> For(SignedInPerson person) => person.IsWorkspaceAdmin ? [YOURS, .. FOR_ADMINS] : [YOURS];
+    /// <summary>The groups <paramref name="person" /> may open, their own first, without a password to change where <paramref name="state" />, null while unknown, says they sign in without one.</summary>
+    public static IReadOnlyList<SettingsGroup> For(SignedInPerson person, SignInState? state)
+    {
+        if (person.IsWorkspaceAdmin)
+            return [YOURS, .. FOR_ADMINS];
+
+        return state is { IsPasswordForOthersOnly: true } ? [YOURS with { Places = [.. YOURS.Places.Where(place => place.Href != ChangePasswordPage.ROUTE)] }] : [YOURS];
+    }
 }

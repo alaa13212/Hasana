@@ -3,7 +3,7 @@ using Hasana.Domain.SignIn;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>Limits how fast passwords are tried at sign-in for one email.</summary>
+/// <summary>Limits how fast passwords are tried for one email, at sign-in and to change the password.</summary>
 internal interface IPasswordAttempts
 {
     /// <summary>

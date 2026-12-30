@@ -6,13 +6,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.TeamSources;
 
-internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson currentPerson, TimeProvider clock) : ITeamSourceService
+internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson currentPerson, IChangeList changes, TimeProvider clock) : ITeamSourceService
 {
     public async Task<TeamSourceSettings> GetAsync(CancellationToken cancellationToken)
     {
@@ -29,7 +30,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         if (organisation.TeamSource != change.Source)
         {
             await RefuseUnlessReadyAsync(change.Source, cancellationToken);
-            Add(admin, new OrganisationSettingChange
+            changes.Add(admin, new OrganisationSettingChange
             {
                 Setting = OrganisationSetting.TeamSource,
                 From = [organisation.TeamSource.ToString()],
@@ -59,13 +60,13 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         {
             GroupMapping added = new() { Group = group, TeamId = teamId, Role = role };
             db.GroupMappings.Add(added);
-            Add(admin, MappingChange([], added.Describe(team?.Name)));
+            changes.Add(admin, MappingChange([], added.Describe(team?.Name)));
         }
         else if (existing.Role != role)
         {
             string[] before = existing.Describe(team?.Name);
             existing.Role = role;
-            Add(admin, MappingChange(before, existing.Describe(team?.Name)));
+            changes.Add(admin, MappingChange(before, existing.Describe(team?.Name)));
         }
 
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
@@ -80,7 +81,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
         if (mapping.IsWorkspaceAdmin && await IsLastAdminGroupUnderProviderAsync(mapping.Id, cancellationToken))
             throw new RefusedException(Refusal.NoAdminGroupMapped);
 
-        Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
+        changes.Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
         db.GroupMappings.Remove(mapping);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         return await ReadAsync(cancellationToken);
@@ -103,13 +104,6 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             throw new RefusedException(Refusal.NoSignInProvider);
         if (!await db.GroupMappings.AnyAsync(mapping => mapping.TeamId == null, cancellationToken))
             throw new RefusedException(Refusal.NoAdminGroupMapped);
-    }
-
-    /// <summary>Adds <paramref name="change" /> to the change list as made now by <paramref name="admin" />.</summary>
-    private void Add(Person admin, OrganisationSettingChange change)
-    {
-        change.RecordAuthor(admin, clock.GetUtcNow());
-        db.OrganisationSettingChanges.Add(change);
     }
 
     private async Task<TeamSourceSettings> ReadAsync(CancellationToken cancellationToken)

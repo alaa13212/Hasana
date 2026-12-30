@@ -146,6 +146,23 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "You signed in with an admin link, so you can remove it without giving a code. The change list shows that you removed it.")]
+    [InlineData("ar", "سجّلت الدخول برابط المسؤول، لذا يمكنك إزالته دون إدخال رمز. وسيظهر في سجل التغييرات أنك أزلته.")]
+    public void An_admin_signed_in_with_an_admin_link_removes_their_code_without_giving_it(string code, string said)
+    {
+        UseLanguage(code);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(true, true, false, false) { IsCodeAsked = false });
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        Assert.Equal(said, page.Find("#remove-without-code").TextContent);
+        Assert.Empty(page.FindAll("#remove-code"));
+        page.Find("form").Submit();
+
+        Assert.Empty(Assert.Single(Server.Sent<IAuthenticatorCodeService, RemoveAuthenticatorCodeForm>(service => service.RemoveAsync(default!, default))).Code);
+    }
+
+    [Theory]
     [InlineData("en", false, "#add-effects", "When you add the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]
     [InlineData("ar", false, "#add-effects", "عند إضافة رمز المصادقة يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.")]
     [InlineData("en", true, "#remove-effects", "When you remove the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]

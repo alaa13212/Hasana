@@ -8,6 +8,8 @@ using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
@@ -20,12 +22,15 @@ internal sealed class AuthenticatorCodeService(
     IAuthenticatorCodeChecks checks,
     IPersonAccess access,
     IOrganisationSecrets secrets,
+    ICurrentPerson currentPerson,
+    IChangeList changes,
     TimeProvider clock) : IAuthenticatorCodeService
 {
     public async Task<AuthenticatorCodeStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         Person person = await GetPersonAsync(cancellationToken);
-        return new AuthenticatorCodeStatus(person.HasPasswordAccount, person.HasAuthenticatorCode, await checks.ShouldAddAsync(person, cancellationToken), await IsPasswordAskedAsync());
+        SessionSignIn signIn = await session.GetSignInAsync();
+        return AuthenticatorCodeStatus.From(person, new AskedOfPerson(await checks.ShouldAddAsync(person, cancellationToken), signIn.Method == SignInMethod.Password, IsCodeAsked(person, signIn)));
     }
 
     public async Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken)
@@ -63,11 +68,25 @@ internal sealed class AuthenticatorCodeService(
     public async Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken)
     {
         Person person = await GetPersonAsync(cancellationToken);
-        await db.RequireCurrentSignInAsync(person.Id, await session.GetSignInAsync(), cancellationToken);
-        await checks.AcceptAsync(person, form.Code, cancellationToken);
-        await ChangeEndingAccessAsync(person, () => db.People.Where(candidate => candidate.Id == person.Id).ExecuteUpdateAsync(update => update
-            .SetProperty(candidate => candidate.EncryptedAuthenticatorSecret, (string?)null)
-            .SetProperty(candidate => candidate.AuthenticatorLastStep, (long?)null), cancellationToken), cancellationToken);
+        SessionSignIn signIn = await session.GetSignInAsync();
+        await db.RequireCurrentSignInAsync(person.Id, signIn, cancellationToken);
+        if (IsCodeAsked(person, signIn))
+        {
+            await checks.AcceptAsync(person, form.Code, cancellationToken);
+            await ChangeEndingAccessAsync(person, () => checks.RemoveAsync(person.Id, cancellationToken), cancellationToken);
+            return;
+        }
+
+        if (!person.HasAuthenticatorCode)
+            throw new RefusedException(Refusal.AuthenticatorCodeNotSet);
+
+        await ChangeEndingAccessAsync(person, async () =>
+        {
+            await checks.RemoveAsync(person.Id, cancellationToken);
+            changes.Add(person, OrganisationSettingChange.OfPerson(OrganisationSetting.AuthenticatorCode,
+                new RecordedPersonChange(person.Name, RecordedPersonState.AuthenticatorCodeSet, RecordedPersonState.AuthenticatorCodeRemoved)));
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -95,8 +114,9 @@ internal sealed class AuthenticatorCodeService(
         return hasCode ? Refusal.AuthenticatorCodeAlreadySet : Refusal.AuthenticatorCodeNotSet;
     }
 
-    /// <summary>Whether the session was started with a password, which adding a code then asks for again.</summary>
-    private async Task<bool> IsPasswordAskedAsync() => (await session.GetSignInAsync()).Method == SignInMethod.Password;
+    /// <summary>Whether <paramref name="person" /> gives their code to remove it, as all do but a workspace admin whose session came from an admin sign-in link.</summary>
+    private static bool IsCodeAsked(Person person, SessionSignIn signIn) =>
+        signIn.Method != SignInMethod.AdminSignInLink || person is not { IsWorkspaceAdmin: true, IsDeactivated: false };
 
     private static void RequirePasswordAccount(Person person)
     {

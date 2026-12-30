@@ -16,7 +16,7 @@
     </a>
     <nav class="settings-nav" aria-label="@Localizer["Settings"]">
         <a class="settings-nav-title" href="@SettingsPage.ROUTE">@Localizer["Settings"]</a>
-        @foreach (SettingsGroup group in SettingsGroup.For(person))
+        @foreach (SettingsGroup group in SettingsGroup.For(person, State))
         {
             <ul @key="group.NameKey" class="menu app-nav">
                 <li class="menu-title">@Localizer[group.NameKey]</li>
@@ -34,4 +34,8 @@
     /// <summary>The person signed in, whose rights decide which settings are listed; null while they must first add an authenticator code.</summary>
     [CascadingParameter]
     private SignedInPerson? Person { get; set; }
+
+    /// <summary>How people sign in, which decides whether changing a password is listed; null where unknown.</summary>
+    [CascadingParameter]
+    private SignInState? State { get; set; }
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
+using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Organisations;
@@ -27,4 +28,32 @@ public sealed class OrganisationSettingChange : SettingChangeBase
             To = [to.ToString()],
         };
     }
+
+    /// <summary>The entry, without who or when, for a change to the access of one person.</summary>
+    public static OrganisationSettingChange OfPerson(OrganisationSetting setting, RecordedPersonChange change) => new()
+    {
+        Setting = setting,
+        From = [change.Name, change.From.ToString()],
+        To = [change.Name, change.To.ToString()],
+    };
+
+    /// <summary>The entry, without who or when, for connecting <paramref name="after" /> in place of <paramref name="before" />, null for none; it says of the client secret only that another was given, when nothing else changed.</summary>
+    public static OrganisationSettingChange OfProvider(SignInProvider? before, SignInProvider after)
+    {
+        string[] from = before is null ? [] : Describe(before);
+        string[] to = Describe(after);
+        return from.SequenceEqual(to)
+            ? new OrganisationSettingChange { Setting = OrganisationSetting.SignInProviderSecret, From = [RecordedKeys.Set.ToString()], To = [RecordedKeys.Replaced.ToString()] }
+            : new OrganisationSettingChange { Setting = OrganisationSetting.SignInProvider, From = from, To = to };
+    }
+
+    /// <summary>The entry, without who or when, for turning password sign-in on or off.</summary>
+    public static OrganisationSettingChange OfPasswordSignIn(bool isOn) => new()
+    {
+        Setting = OrganisationSetting.PasswordSignIn,
+        From = [(!isOn).ToString()],
+        To = [isOn.ToString()],
+    };
+
+    private static string[] Describe(SignInProvider provider) => [provider.Issuer, provider.ClientId, .. provider.AllowedDomains];
 }

@@ -28,6 +28,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.Mentions;
 using Hasana.Application.MyWork;
 using Hasana.Application.Palette;
+using Hasana.Application.PasswordChanges;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
@@ -434,6 +435,10 @@ internal static class DefaultServerAnswers
         server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Array.Empty<ListedPerson>());
         server.Answer<IPersonService>(service => service.DeactivateAsync(0, default));
         server.Answer<IPersonService>(service => service.ReactivateAsync(0, default));
+        server.Answer<IPersonService>(service => service.MakeWorkspaceAdminAsync(0, default));
+        server.Answer<IPersonService>(service => service.RemoveWorkspaceAdminAsync(0, default));
+        server.Answer<IPersonService>(service => service.RemoveAuthenticatorCodeAsync(0, default));
+        server.Answer<IPasswordChangeService>(service => service.ChangeAsync(default!, default));
 
         server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), Array.Empty<WaitingInvite>());
         server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Haddad", TOKEN, false));

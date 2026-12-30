@@ -19,12 +19,19 @@
         else if (_status.HasCode)
         {
             <p id="authenticator-status">@Localizer["AuthenticatorIsSet"]</p>
+            @if (!_status.IsCodeAsked)
+            {
+                <p id="remove-without-code">@Localizer["RemoveAuthenticatorCodeByLink"]</p>
+            }
             <p id="remove-effects">@Localizer["RemoveAuthenticatorCodeEffects"]</p>
             <RefusalForm Model="_remove" Send="RemoveAsync" SubmitText="@Localizer["RemoveAuthenticatorCode"]" OnAccepted="ReloadAsync">
-                <FormSection>
-                    <TextField Id="remove-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
-                               AutoComplete="one-time-code" @bind-Value="_remove.Code"/>
-                </FormSection>
+                @if (_status.IsCodeAsked)
+                {
+                    <FormSection>
+                        <TextField Id="remove-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
+                                   AutoComplete="one-time-code" @bind-Value="_remove.Code"/>
+                    </FormSection>
+                }
             </RefusalForm>
         }
         else

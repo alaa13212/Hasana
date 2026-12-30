@@ -57,6 +57,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         "InviteService/Invite",
         "InviteService/Resend",
         "PaletteService/Find",
+        "PasswordResetService/CopyLink",
         "PublicFormService/GetPublicForm",
         "SavedSearchService/GetSavedSearch",
         "SavedSearchService/GetSavedSearches",

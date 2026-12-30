@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230002108_RestorableSections";
+    public override string LastMigrationId => "20261230023836_CopyResetLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3987,6 +3987,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<long?>("CopiedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("copied_by_id");
+
                 b.Property<DateTimeOffset?>("EmailedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("emailed_at");
@@ -4011,6 +4015,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_password_resets");
+
+                b.HasIndex("CopiedById")
+                    .HasDatabaseName("ix_password_resets_copied_by_id");
 
                 b.HasIndex("PersonId")
                     .IsUnique()
@@ -11655,12 +11662,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.PasswordResets.PasswordReset", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "CopiedBy")
+                    .WithMany()
+                    .HasForeignKey("CopiedById")
+                    .HasConstraintName("fk_password_resets_people_copied_by_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Person")
                     .WithMany()
                     .HasForeignKey("PersonId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_password_resets_people_person_id");
+
+                b.Navigation("CopiedBy");
 
                 b.Navigation("Person");
             });

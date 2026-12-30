@@ -6,13 +6,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Turnstile;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Turnstile;
 
-internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, TimeProvider clock) : ITurnstileService
+internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IChangeList changes) : ITurnstileService
 {
     /// <summary>What Cloudflare is asked about to learn whether it knows a secret; it gives no visitor this token.</summary>
     private const string NO_TOKEN = "hasana-checks-the-secret";
@@ -62,10 +63,7 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
             TurnstileKeys? before = await db.TurnstileKeys.SingleOrDefaultAsync(cancellationToken);
             after = change(before);
             if (OrganisationSettingChange.OfKeys(OrganisationSetting.TurnstileKeys, new RecordedKeysChange(before is not null, after is not null)) is { } entry)
-            {
-                entry.RecordAuthor(admin, clock.GetUtcNow());
-                db.OrganisationSettingChanges.Add(entry);
-            }
+                changes.Add(admin, entry);
 
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });

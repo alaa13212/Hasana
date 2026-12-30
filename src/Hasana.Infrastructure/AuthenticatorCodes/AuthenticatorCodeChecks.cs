@@ -58,6 +58,12 @@ internal sealed class AuthenticatorCodeChecks(
         throw new RefusedException(await unprotected.AnyAsync(cancellationToken) ? Refusal.WrongPassword : Refusal.AuthenticatorCodeAlreadySet);
     }
 
+    public Task RemoveAsync(long personId, CancellationToken cancellationToken) => db.People.Where(candidate => candidate.Id == personId).ExecuteUpdateAsync(update => update
+        .SetProperty(candidate => candidate.EncryptedAuthenticatorSecret, (string?)null)
+        .SetProperty(candidate => candidate.AuthenticatorLastStep, (long?)null)
+        .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, 0)
+        .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
+
     public async Task<bool> ShouldAddAsync(Person person, CancellationToken cancellationToken)
     {
         if (person.HasAuthenticatorCode || !person.HasPasswordAccount)

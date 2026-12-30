@@ -27,4 +27,25 @@ public enum OrganisationSetting
 
     /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
     TeamStanding,
+
+    /// <summary>The issuer, client id and email domains of the sign-in provider.</summary>
+    SignInProvider,
+
+    /// <summary>The client secret of the sign-in provider, when nothing else of it changed.</summary>
+    SignInProviderSecret,
+
+    /// <summary>Whether people may sign in with a password.</summary>
+    PasswordSignIn,
+
+    /// <summary>Whether a person was deactivated or reactivated.</summary>
+    PersonStanding,
+
+    /// <summary>Whether a person is a workspace admin.</summary>
+    WorkspaceAdmin,
+
+    /// <summary>A password reset link a workspace admin made to pass on to its person.</summary>
+    PasswordResetLink,
+
+    /// <summary>A person's authenticator code, removed without giving it.</summary>
+    AuthenticatorCode,
 }

@@ -15,7 +15,7 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
     /// <summary>How long an unused link works.</summary>
     private static readonly TimeSpan LIFETIME = TimeSpan.FromHours(1);
 
-    public async Task<IssuedAdminSignInLink> IssueAsync(string? email, CancellationToken cancellationToken)
+    public async Task<IssuedAdminSignInLink?> IssueAsync(string? email, CancellationToken cancellationToken)
     {
         IQueryable<Person> admins = db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN);
         if (email is not null)
@@ -25,17 +25,19 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
         }
 
         string token = RandomTokens.Create();
-        AdminSignInLink link = null!;
+        AdminSignInLink? link = null;
         await db.ChangeTogetherAsync(async () =>
         {
             await db.HoldWorkspaceAdminsAsync(cancellationToken);
-            Person admin = await admins.OrderBy(person => person.Id).FirstOrDefaultAsync(cancellationToken)
-                           ?? throw new InvalidOperationException(email is null ? "The install has no active workspace admin." : $"No active workspace admin has the email {email}.");
+            Person? admin = await admins.OrderBy(person => person.Id).FirstOrDefaultAsync(cancellationToken);
+            if (admin is null)
+                return;
+
             link = new AdminSignInLink { Person = admin, TokenHash = TokenHashes.Of(token), ExpiresAt = clock.GetUtcNow() + LIFETIME };
             db.AdminSignInLinks.Add(link);
             await db.SaveChangesAsync(cancellationToken);
         });
-        return new IssuedAdminSignInLink($"/{OpenedAdminSignInLink.PATH}{token}", link.Person.Name, link.Person.Email, link.ExpiresAt);
+        return link is null ? null : new IssuedAdminSignInLink($"/{OpenedAdminSignInLink.PATH}{token}", link.Person.Name, link.Person.Email, link.ExpiresAt);
     }
 
     /// <summary>

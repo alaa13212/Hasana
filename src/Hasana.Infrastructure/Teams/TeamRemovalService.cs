@@ -8,6 +8,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Goals;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ internal sealed class TeamRemovalService(
     IDepartedGoalOwners goalOwners,
     ILiveReach reach,
     ICurrentPerson currentPerson,
+    IChangeList changeList,
     TimeProvider clock) : ITeamRemovalService
 {
     public async Task<TeamRemovalCheck> CheckAsync(long teamId, TeamRemoval removal, CancellationToken cancellationToken)
@@ -110,9 +112,7 @@ internal sealed class TeamRemovalService(
     private void Record(HeldTeam held, TeamStanding standing)
     {
         TeamStanding before = held.Team.IsRetired ? TeamStanding.Retired : TeamStanding.InUse;
-        OrganisationSettingChange change = new() { Setting = OrganisationSetting.TeamStanding, From = [held.Team.Name, before.ToString()], To = [held.Team.Name, standing.ToString()] };
-        change.RecordAuthor(held.Admin, clock.GetUtcNow());
-        db.OrganisationSettingChanges.Add(change);
+        changeList.Add(held.Admin, new OrganisationSettingChange { Setting = OrganisationSetting.TeamStanding, From = [held.Team.Name, before.ToString()], To = [held.Team.Name, standing.ToString()] });
     }
 
     /// <summary>The team being changed, the workspace admin who changes it and the ids of its members.</summary>

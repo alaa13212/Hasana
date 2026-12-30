@@ -11,6 +11,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -160,7 +161,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal([Refusal.WorkspaceAdminsOnly, .. Enumerable.Repeat<Refusal?>(Refusal.NotWorkspaceAdmin, outcomes.Length - 1)], outcomes);
         TeamSourceSettings source = await As<ITeamSourceService>(_workspace.Admin).GetAsync(Ct);
         Assert.Equal((TeamSource.Hasana, mapping), (source.Source, Assert.Single(source.Mappings).Id));
-        Assert.Single(await As<IOrganisationSettingsService>(_workspace.Admin).GetChangesAsync(Ct));
+        Assert.Equal([OrganisationSetting.GroupMapping, OrganisationSetting.SignInProvider], (await As<IOrganisationSettingsService>(_workspace.Admin).GetChangesAsync(Ct)).Select(change => change.Setting));
         Assert.Null((await As<IGitHubService>(_workspace.Admin).GetSettingsAsync(Ct)).App);
         Assert.NotEqual("Sara's own", (await As<IOrganisationBrandingService>(_workspace.Admin).GetAsync(Ct)).Name);
         Assert.Empty((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Blocked);

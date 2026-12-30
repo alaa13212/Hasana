@@ -138,6 +138,10 @@
     [Parameter, EditorRequired]
     public SignedInPerson Me { get; set; } = null!;
 
+    /// <summary>How people sign in, which decides whether changing a password is listed; null where unknown.</summary>
+    [CascadingParameter]
+    private SignInState? State { get; set; }
+
     private bool IsTyped => !string.IsNullOrWhiteSpace(_text);
 
     /// <summary>Whether something the list shows is still being read.</summary>
@@ -153,7 +157,7 @@
         .. MenuPlace.EVERYONE.Select(place => PaletteEntry.OfPage(Localizer, place)),
         .. INBOX_VIEWS.Select(view => PaletteEntry.OfInboxView(Localizer, view)),
         PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE },
-        .. SettingsGroup.For(Me).SelectMany(group => group.Places).Select(place => PaletteEntry.OfPage(Localizer, place)),
+        .. SettingsGroup.For(Me, State).SelectMany(group => group.Places).Select(place => PaletteEntry.OfPage(Localizer, place)),
     ];
 
     private IEnumerable<PaletteEntry> AccountEntries =>

@@ -15,7 +15,7 @@ internal interface IAuthenticatorCodeChecks
 
     /// <summary>
     ///     Accepts <paramref name="password" /> as <paramref name="person" />'s current one for adding an authenticator code, leaving
-    ///     the attempt counted until the code is added; refuses with <see cref="Refusal.WrongPassword" /> when it is not, and with
+    ///     the attempt counted until <see cref="AddAsync" />; refuses with <see cref="Refusal.WrongPassword" /> when it is not, and with
     ///     <see cref="Refusal.TooManyPasswordAttempts" /> after five wrong ones in a row, whatever the password, for fifteen minutes.
     /// </summary>
     Task AcceptPasswordAsync(Person person, string password, CancellationToken cancellationToken);
@@ -25,6 +25,9 @@ internal interface IAuthenticatorCodeChecks
     ///     when another was added and <see cref="Refusal.WrongPassword" /> when the password accepted for it was replaced.
     /// </summary>
     Task AddAsync(Person person, CheckedAuthenticator authenticator, CancellationToken cancellationToken);
+
+    /// <summary>Removes the authenticator code of the person with <paramref name="personId" /> and starts the count of attempts again.</summary>
+    Task RemoveAsync(long personId, CancellationToken cancellationToken);
 
     /// <summary>Whether <paramref name="person" /> is held back until they add an authenticator code.</summary>
     Task<bool> ShouldAddAsync(Person person, CancellationToken cancellationToken);

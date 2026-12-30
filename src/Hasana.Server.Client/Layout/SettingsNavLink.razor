@@ -12,13 +12,17 @@
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
+    /// <summary>How people sign in, which decides whether changing a password is listed; null where unknown.</summary>
+    [CascadingParameter]
+    private SignInState? State { get; set; }
+
     /// <summary>Whether the page open is one of the settings.</summary>
     private bool IsOnSettings
     {
         get
         {
             string path = $"/{Navigation.PagePath()}";
-            return path.Equals(SettingsPage.ROUTE, StringComparison.OrdinalIgnoreCase) || SettingsGroup.For(Person).Any(group => group.Places.Any(place => place.IsAt(path)));
+            return path.Equals(SettingsPage.ROUTE, StringComparison.OrdinalIgnoreCase) || SettingsGroup.For(Person, State).Any(group => group.Places.Any(place => place.IsAt(path)));
         }
     }
 
