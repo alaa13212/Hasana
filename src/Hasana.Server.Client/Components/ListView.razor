@@ -16,7 +16,7 @@
 }
 <div id="task-list" @ref="Root" class="@(ShownColumns.Fields.Count > 0 ? "task-table has-fields" : "task-table")" style="@(ShownColumns.Fields.Count > 0 ? $"--field-count: {ShownColumns.Fields.Count}" : null)" data-drag-by-handle>
     <TaskRowEditing @ref="Editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="AllTasks" OnChanged="OnChanged">
-    @{ FirstRows first = new(RowsInView<TaskRow>.STEP); }
+    @{ FirstRows first = new(FirstRows.STEP); }
     <TaskTableHead LeadText="@Localizer["Assignee"]" Fields="ShownColumns.Fields"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -200,6 +200,8 @@
 
     protected override string ElementIdOf(TaskRow task) => RowId(task);
 
+    protected override bool HasRow(TaskRow task, string elementId) => base.HasRow(task, elementId) || SubtaskRowsOf(task).Any(row => row.ElementId == elementId);
+
     private static string RowId(TaskRow task) => $"task-{task.Id}";
 
     private IEnumerable<ShortcutTarget> SubtaskRowsOf(TaskRow task) =>
@@ -245,20 +247,20 @@
     };
 
     private RenderFragment Rows(RowList list) =>
-        @<RowsInView TItem="TaskRow" ListId="@list.Id" Items="list.Tasks" ItemsOf="RowsOf" FirstCount="list.FirstCount" Lists="Lists" OnDrawn="MarkDrawn" Context="tasks">@Drawn(tasks, list.CanDrag)</RowsInView>;
+        @<RowsInView TItem="TaskRow" ListId="@list.Id" Items="list.Tasks" ItemsOf="RowsOf" FirstCount="list.FirstCount" Lists="Lists" OnDrawn="MarkDrawn" Context="tasks">@Drawn(tasks, list)</RowsInView>;
 
-    private RenderFragment Drawn(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
+    private RenderFragment Drawn(IReadOnlyList<TaskRow> tasks, RowList list) => __builder =>
     {
         DateOnly? today = Calendar?.Today;
-        @foreach (TaskRow task in tasks)
+        @foreach ((int index, TaskRow task) in tasks.Index())
         {
             TaskRowInputs inputs = InputsOf(task, today) with { Rights = RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
-            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" aria-posinset="@((index + 1).ToInvariantString())" aria-setsize="@list.Tasks.Count.ToInvariantString()" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">
                             <span class="task-lane" @onclick:stopPropagation>
-                                @if (canDrag && !row.Task.IsBeingAdded)
+                                @if (list.CanDrag && !row.Task.IsBeingAdded)
                                 {
                                     <DragHandle Id="@HandleIdOf(row.Task)" Name="@row.Task.Name" OnNudged="places => NudgeItemAsync(row.Task, places)"/>
                                 }
@@ -288,7 +290,7 @@
                     </div>
                     @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" Columns="row.ShownColumns" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Source="Source" LastRead="_subtasks.GetValueOrDefault(row.Task.Id)" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" Columns="row.ShownColumns" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>

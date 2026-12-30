@@ -1,6 +1,6 @@
 namespace Hasana.RemoteService;
 
-/// <summary>Gives out <paramref name="content" /> with a pause after every <see cref="PIECE_BYTES" />, in which a browser can answer the person.</summary>
+/// <summary>Gives out <paramref name="content" /> with a pause after every <see cref="PIECE_BYTES" />.</summary>
 internal sealed class PausingStream(ArraySegment<byte> content) : MemoryStream(content.Array!, content.Offset, content.Count, false)
 {
     /// <summary>How many bytes are given out between two pauses.</summary>
@@ -15,6 +15,8 @@ internal sealed class PausingStream(ArraySegment<byte> content) : MemoryStream(c
             await Task.Yield();
             _sincePause = 0;
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         int count = Read(buffer.Span);
         _sincePause += count;

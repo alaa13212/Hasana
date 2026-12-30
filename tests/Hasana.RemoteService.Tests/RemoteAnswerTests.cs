@@ -121,6 +121,19 @@ public sealed class RemoteAnswerTests
         Assert.True(context.HasPaused);
     }
 
+    [Fact]
+    public async Task Reading_a_very_large_answer_ends_once_it_is_cancelled()
+    {
+        using CancellationTokenSource leaving = new();
+        NotingContext context = new() { OnPaused = leaving.Cancel };
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        Task<RemoteAnswer<string[]>?> reading = RemoteAnswerReader.ReadAsync<string[]>(Encoding.UTF8.GetBytes($$"""{"status":"Ok","result":["{{LONG}}","{{LONG}}"]}"""), leaving.Token);
+        SynchronizationContext.SetSynchronizationContext(before);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+    }
+
     [Theory]
     [InlineData("""{"result":""", ""","status":"Ok"}""")]
     [InlineData("""{"status":"Ok","result":""", ""","message":"Later"}""")]
@@ -162,9 +175,13 @@ public sealed class RemoteAnswerTests
     {
         public bool HasPaused { get; private set; }
 
+        /// <summary>Runs at each pause; null for nothing.</summary>
+        public Action? OnPaused { get; init; }
+
         public override void Post(SendOrPostCallback d, object? state)
         {
             HasPaused = true;
+            OnPaused?.Invoke();
             base.Post(d, state);
         }
     }

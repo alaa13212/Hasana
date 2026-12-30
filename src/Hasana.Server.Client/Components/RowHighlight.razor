@@ -26,6 +26,7 @@
     private string? _openElementId;
     private int _place = NOWHERE;
     private bool _isShown;
+    private bool _isDisposed;
     private Task _lastMove = Task.CompletedTask;
     private RowSelection? _selection;
     private RowActions _actions = null!;
@@ -57,7 +58,11 @@
 
     public ISelectedRows? Selected => _selection?.Selected;
 
-    public void Dispose() => Shortcuts.Leave(this);
+    public void Dispose()
+    {
+        _isDisposed = true;
+        Shortcuts.Leave(this);
+    }
 
     public Task StepAsync(bool isUp)
     {
@@ -202,9 +207,12 @@
         if (OnReach is not null)
             await OnReach(elementId);
 
-        if (_elementId == elementId)
+        if (IsHighlighted(elementId))
             await Browser.HighlightAsync(elementId, shouldReach);
     }
+
+    /// <summary>Whether the row with <paramref name="elementId" /> is still the one highlighted.</summary>
+    private bool IsHighlighted(string elementId) => !_isDisposed && _isShown && _elementId == elementId;
 
     private async Task OpenMenuAsync(RowMenuPlace place)
     {
@@ -284,7 +292,7 @@
         _place = Math.Clamp(place, 0, Rows.Count - 1);
         ShortcutTarget row = Rows[_place];
         await HighlightAsync(row.ElementId, true);
-        if (IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
+        if (IsHighlighted(row.ElementId) && PlaceNow() != NOWHERE && IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
             await row.OpenAsync();
     }
 }

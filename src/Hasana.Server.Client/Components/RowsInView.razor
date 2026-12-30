@@ -1,32 +1,24 @@
 @typeparam TItem
 @implements IDisposable
-@using System.Globalization
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @inject IBrowserDocument Document
-@inject IBrowserElements Elements
-@inject IStringLocalizer<Strings> Localizer
 
 @ChildContent(_drawnCount == Items.Count ? Items : Items.Take(_drawnCount).ToList())
 @if (_drawnCount < Items.Count)
 {
-    int left = Items.Count - _drawnCount;
-    <WhenNeared Class="rows-left" Style="@($"--rows: {left.ToInvariantString()}")" IsListItem="IsListItem" OnNeared="DrawMore">
-        <ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm" Text="@Localizer["ShowMoreLeft", left.ToString("N0", CultureInfo.CurrentCulture)]" data-works-offline OnClick="ShowMore"/>
+    <WhenNeared Class="rows-left" Style="@($"--rows: {(Items.Count - _drawnCount).ToInvariantString()}")" IsListItem="IsListItem" OnNeared="DrawMore">
+        <MoreButton ListId="@ListId" LeftCount="Items.Count - _drawnCount" FirstNewPlace="_drawnCount" OnClick="() => DrawMore()"/>
     </WhenNeared>
 }
 
 @code {
-    /// <summary>How many rows are drawn at a time.</summary>
-    public const int STEP = 20;
-
     private int _drawnCount;
     private int _lastCount;
     private bool _wereAllDrawn;
     private bool _isDisposed;
     private bool _hasDrawnMore;
     private object? _drawnOf;
-    private int? _placeToFocus;
 
     /// <summary>The element id of the list, which holds nothing but these rows.</summary>
     [Parameter, EditorRequired]
@@ -42,7 +34,7 @@
 
     /// <summary>How many rows are drawn before they come near the window.</summary>
     [Parameter]
-    public int FirstCount { get; set; } = STEP;
+    public int FirstCount { get; set; } = FirstRows.STEP;
 
     /// <summary>What the rows are of; for another one only the first are drawn again.</summary>
     [Parameter]
@@ -92,26 +84,20 @@
             _drawnCount = 0;
             _wereAllDrawn = false;
         }
-        else if (_wereAllDrawn && Items.Count - _lastCount <= STEP)
+        else if (_wereAllDrawn && Items.Count - _lastCount <= FirstRows.STEP)
             _drawnCount = Items.Count;
 
         _drawnOf = ItemsOf;
-        Count(Math.Max(_drawnCount, FirstCount));
+        DrawFirst(Math.Max(_drawnCount, FirstCount));
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
-        if (_hasDrawnMore)
-        {
-            _hasDrawnMore = false;
-            OnDrawn?.Invoke();
-        }
-
-        if (_placeToFocus is not { } place)
+        if (!_hasDrawnMore)
             return;
 
-        _placeToFocus = null;
-        await Elements.FocusRowAsync(ListId, place);
+        _hasDrawnMore = false;
+        OnDrawn?.Invoke();
     }
 
     private int? PlaceOf(Func<TItem, bool> isSought)
@@ -127,21 +113,15 @@
 
     private void DrawMore()
     {
-        Count(_drawnCount + STEP);
+        DrawFirst(_drawnCount + FirstRows.STEP);
         _hasDrawnMore = true;
         StateHasChanged();
     }
 
-    /// <summary>Draws more rows and moves focus to the first of them.</summary>
-    private void ShowMore()
+    /// <summary>Draws the first <paramref name="count" /> rows, or all when there are fewer.</summary>
+    private void DrawFirst(int count)
     {
-        _placeToFocus = _drawnCount;
-        DrawMore();
-    }
-
-    private void Count(int drawn)
-    {
-        _drawnCount = Math.Min(drawn, Items.Count);
+        _drawnCount = Math.Min(count, Items.Count);
         _lastCount = Items.Count;
         _wereAllDrawn = _drawnCount == Items.Count;
     }

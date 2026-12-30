@@ -74,7 +74,7 @@
     /// <summary>Deals the rows drawn at once to the week the agenda opens on and those after it, then to the unscheduled tasks, and last to the weeks before.</summary>
     private void DealFirstRows()
     {
-        FirstRows first = new(RowsInView<AgendaEntry>.STEP);
+        FirstRows first = new(FirstRows.STEP);
         List<AgendaWeek> before = _weeks.TakeWhile(week => week.Id != OpeningId).ToList();
         _firstCounts = _weeks.Skip(before.Count).ToDictionary(week => week.Id, week => first.Take(week.Entries.Count));
         _firstUnscheduledCount = first.Take(_unscheduled.Count);

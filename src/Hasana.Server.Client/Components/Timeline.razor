@@ -51,7 +51,7 @@
         <div @ref="_main" class="timeline-main">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@scale.Opening.ToInvariantString()"
                  style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_rows.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
-                <TimelineGrid Detail="Detail" IsFiltered="IsFiltered" Blocks="_blocks" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
+                <TimelineGrid Detail="Detail" IsFiltered="IsFiltered" Rows="_rows" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
                 <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
                     <TimelineHeader Scale="scale" Lines="_lines" CanMove="Detail.CanEdit"/>
                     <div class="timeline-body">
@@ -59,32 +59,29 @@
                         {
                             <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
                         }
-                        @for (int place = 0; place < _blocks.Count; place++)
-                        {
-                            <TimelineBlock @key="place" Rows="_blocks[place]" IsDrawnFirst="place == 0" Context="rows">
-                                @foreach (TimelineRow row in rows)
-                                {
-                                    <div @key="row.Key" class="@row.Class" style="@row.Place">
-                                        @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
-                                        {
-                                            <RenderedOnChange Inputs="InputsOf(row, task, scale)" Context="shown">
-                                                <TimelineBar @ref="_bars[shown.Task.Row.Id]" Task="shown.Task" Scale="shown.Scale!" IsOpen="shown.IsOpen" IsWaitingOnPrivate="shown.IsWaitingOnPrivate" CanChange="shown.CanChange"
-                                                             CanDraw="shown.CanDraw" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
-                                                <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", shown.Task.Row.Name.Isolated()]" @onclick="() => ShowBarAsync(shown.Task)">
-                                                    <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
-                                                    <span class="timeline-task-name"><UserText Text="@shown.Task.Row.Name"/></span>
-                                                    <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
-                                                </button>
-                                            </RenderedOnChange>
-                                        }
-                                        else
-                                        {
-                                            <TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered" IsHeading="true"/>
-                                        }
-                                    </div>
-                                }
-                            </TimelineBlock>
-                        }
+                        <TimelineBlocks Rows="_rows" Context="rows">
+                            @foreach (TimelineRow row in rows)
+                            {
+                                <div @key="row.Key" class="@row.Class" style="@row.Place">
+                                    @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
+                                    {
+                                        <RenderedOnChange Inputs="InputsOf(row, task, scale)" Context="shown">
+                                            <TimelineBar @ref="_bars[shown.Task.Row.Id]" Task="shown.Task" Scale="shown.Scale!" IsOpen="shown.IsOpen" IsWaitingOnPrivate="shown.IsWaitingOnPrivate" CanChange="shown.CanChange"
+                                                         CanDraw="shown.CanDraw" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
+                                            <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", shown.Task.Row.Name.Isolated()]" @onclick="() => ShowBarAsync(shown.Task)">
+                                                <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
+                                                <span class="timeline-task-name"><UserText Text="@shown.Task.Row.Name"/></span>
+                                                <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
+                                            </button>
+                                        </RenderedOnChange>
+                                    }
+                                    else
+                                    {
+                                        <TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered" IsHeading="true"/>
+                                    }
+                                </div>
+                            }
+                        </TimelineBlocks>
                         <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="OpenCard"/>
                         <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
                         @foreach (TimelineLine line in _lines)
@@ -149,7 +146,6 @@ else
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
-    private IReadOnlyList<TimelineRow[]> _blocks = [];
     private IReadOnlyList<TimelineLine> _lines = [];
     private MovedDates? _movedDates;
     private IReadOnlyList<TimelineTask> _unscheduled = [];
@@ -465,7 +461,6 @@ else
 
         _laidOut = (Detail, calendar, calendar.Today);
         _rows = TimelineRow.ListOf(Detail);
-        _blocks = _rows.Chunk(TimelineBlock.SIZE).ToList();
         _unscheduled = new TimelineTasks(Detail).Unscheduled.ToList();
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });
         _scale = new TimelineScale(calendar, _zoom, TimelineLine.ListOf(Detail.Dates).Select(line => line.Date).Concat(tasks));

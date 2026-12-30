@@ -68,7 +68,8 @@ public interface IBrowserElements
 
     /// <summary>
     ///     Scrolls the element with <paramref name="elementId" /> to its opening once, as soon as it is in sight and has one: the element its
-    ///     <c>data-opens-on</c> names at its top, or as many pixels as its <c>data-opens-at</c> says past its left edge.
+    ///     <c>data-opens-on</c> names at its top, or as many pixels as its <c>data-opens-at</c> says past its left edge. An element opened
+    ///     at its top stays there while those beside it change their height, until the person presses, scrolls or types.
     /// </summary>
     Task ScrollToOpeningAsync(string elementId);
 

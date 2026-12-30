@@ -69,8 +69,8 @@ public sealed class LargeTimelineTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowTimeline();
         string opening = page.Find("#timeline-agenda").GetAttribute("data-opens-on")!;
 
-        Assert.Equal(RowsInView<object>.STEP, page.FindAll($"#{opening} .agenda-task").Count);
-        Assert.Equal(RowsInView<object>.STEP, page.FindAll("#timeline-agenda .agenda-task").Count);
+        Assert.Equal(FirstRows.STEP, page.FindAll($"#{opening} .agenda-task").Count);
+        Assert.Equal(FirstRows.STEP, page.FindAll("#timeline-agenda .agenda-task").Count);
         Assert.NotEmpty(page.FindAll("#timeline-agenda .rows-left"));
     }
 

@@ -266,8 +266,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The element id of the row or card of <paramref name="task" />.</summary>
     protected abstract string ElementIdOf(TaskRow task);
 
+    /// <summary>Whether the row or card with <paramref name="elementId" /> is drawn with that of <paramref name="task" />.</summary>
+    protected virtual bool HasRow(TaskRow task, string elementId) => ElementIdOf(task) == elementId;
+
     /// <summary>Draws the row or card with <paramref name="elementId" /> where it is not drawn yet.</summary>
-    protected Task ReachAsync(string elementId) => Lists.ReachAsync(task => ElementIdOf(task) == elementId);
+    protected Task ReachAsync(string elementId) => Lists.ReachAsync(task => HasRow(task, elementId));
 
     /// <summary>Marks the highlighted and the selected rows or cards among those drawn since.</summary>
     protected void MarkDrawn() => Highlight.MarkDrawn();

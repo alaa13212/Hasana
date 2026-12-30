@@ -254,7 +254,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         Assert.Contains($"{LONG - first:N0}", page.Find(".rows-left").TextContent);
 
         await NearAsync(page);
-        Assert.Equal(first + RowsInView<TaskRow>.STEP, DrawnRows(page));
+        Assert.Equal(first + FirstRows.STEP, DrawnRows(page));
 
         while (page.FindAll(".rows-left").Count > 0)
             await NearAsync(page);
@@ -275,7 +275,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         Assert.Equal([$"task-{CHANGED}"], page.FindAll(".task-item").Select(row => row.Id));
 
         page.Find($"#section-fold-{DefaultServerAnswers.SECTION}").Click();
-        Assert.Equal(RowsInView<TaskRow>.STEP, DrawnRows(page));
+        Assert.Equal(FirstRows.STEP, DrawnRows(page));
     }
 
     [Fact]
@@ -287,8 +287,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
         await page.WaitForElement($"#{list}-more").ClickAsync();
 
-        Assert.Equal(2 * RowsInView<TaskRow>.STEP, DrawnRows(page));
-        Assert.Equal([(list, RowsInView<TaskRow>.STEP - 1)], Elements.FocusedRows);
+        Assert.Equal(2 * FirstRows.STEP, DrawnRows(page));
+        Assert.Equal([(list, FirstRows.STEP - 1)], Elements.FocusedRows);
     }
 
     [Theory]
@@ -305,7 +305,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         Document.Drawn = drawn.Task;
 
         Task step = page.InvokeAsync(() => page.FindComponent<RowHighlight>().Instance.StepAsync(false));
-        Assert.Equal(first + RowsInView<TaskRow>.STEP, DrawnRows(page));
+        Assert.Equal(first + FirstRows.STEP, DrawnRows(page));
 
         Document.Drawn = Task.CompletedTask;
         await page.InvokeAsync(drawn.SetResult);
@@ -320,7 +320,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     {
         _rowCount = LONG;
         IRenderedComponent<ProjectPage> page = ShowRows(false);
-        TaskRow last = page.FindComponents<RowsInView<TaskRow>>().Single(list => list.Instance.ListId == $"tasks-{DefaultServerAnswers.SECTION}").Instance.Items[RowsInView<TaskRow>.STEP - 2];
+        TaskRow last = page.FindComponents<RowsInView<TaskRow>>().Single(list => list.Instance.ListId == $"tasks-{DefaultServerAnswers.SECTION}").Instance.Items[FirstRows.STEP - 2];
 
         await page.Find($"#task-handle-{last.Id}").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
 

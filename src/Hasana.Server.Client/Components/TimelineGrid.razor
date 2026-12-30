@@ -6,35 +6,31 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="timeline-grid">
-    <div id="timeline-grid" role="table" aria-rowcount="@((HEAD_ROWS + Blocks.Sum(block => block.Length)).ToInvariantString())" aria-label="@Localizer["ViewTimeline"]" dir="@Language.Current.HtmlDirection">
+    <div id="timeline-grid" role="table" aria-rowcount="@((HEAD_ROWS + Rows.Count).ToInvariantString())" aria-label="@Localizer["ViewTimeline"]" dir="@Language.Current.HtmlDirection">
         <div class="timeline-grid-head" role="row" aria-rowindex="1">
             <span role="columnheader">@Localizer["TaskNameColumn"]</span>
             <span role="columnheader">@Localizer["Assignee"]</span>
             <span role="columnheader">@Localizer["DueDate"]</span>
         </div>
         <div class="timeline-body" role="rowgroup">
-            @for (int place = 0; place < Blocks.Count; place++)
-            {
-                int before = place * TimelineBlock.SIZE;
-                <TimelineBlock @key="place" Rows="Blocks[place]" IsDrawnFirst="place == 0" Context="rows">
-                    @foreach ((int index, TimelineRow row) in rows.Index())
+            <TimelineBlocks Rows="Rows" Context="rows">
+                @foreach (TimelineRow row in rows)
+                {
+                    string rowIndex = (HEAD_ROWS + row.CountAbove + 1).ToInvariantString();
+                    @if (row is { Kind: TimelineRowKind.Task, Task: { } listed })
                     {
-                        string rowIndex = (HEAD_ROWS + before + index + 1).ToInvariantString();
-                        @if (row is { Kind: TimelineRowKind.Task, Task: { } listed })
-                        {
-                            <div @key="row.Key" id="@($"timeline-grid-task-{listed.Row.Id}")" class="@($"{row.Class} {(listed.Row.Status.IsClosed() ? "is-completed" : null)}")" role="row" aria-rowindex="@rowIndex" style="@row.Place">
-                                <RenderedOnChange Inputs="new TimelineRowInputs(listed, listed.Row.Id == OpenTaskId)" Context="shown">@Cells(shown)</RenderedOnChange>
-                            </div>
-                        }
-                        else
-                        {
-                            <div @key="row.Key" class="@row.Class" role="row" aria-rowindex="@rowIndex" style="@row.Place">
-                                <div role="cell"><TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered"/></div>
-                            </div>
-                        }
+                        <div @key="row.Key" id="@($"timeline-grid-task-{listed.Row.Id}")" class="@($"{row.Class} {(listed.Row.Status.IsClosed() ? "is-completed" : null)}")" role="row" aria-rowindex="@rowIndex" style="@row.Place">
+                            <RenderedOnChange Inputs="new TimelineRowInputs(listed, listed.Row.Id == OpenTaskId)" Context="shown">@Cells(shown)</RenderedOnChange>
+                        </div>
                     }
-                </TimelineBlock>
-            }
+                    else
+                    {
+                        <div @key="row.Key" class="@row.Class" role="row" aria-rowindex="@rowIndex" style="@row.Place">
+                            <div role="cell"><TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered"/></div>
+                        </div>
+                    }
+                }
+            </TimelineBlocks>
         </div>
     </div>
 </div>
@@ -51,9 +47,9 @@
     [Parameter]
     public bool IsFiltered { get; set; }
 
-    /// <summary>The rows of the canvas the grid stands beside, in blocks of <see cref="TimelineBlock.SIZE" />.</summary>
+    /// <summary>The rows of the canvas the grid stands beside.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<TimelineRow[]> Blocks { get; set; } = [];
+    public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
 
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
