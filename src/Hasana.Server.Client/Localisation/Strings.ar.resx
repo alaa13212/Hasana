@@ -9486,6 +9486,9 @@
   <data name="GroupToChange" xml:space="preserve">
     <value>لنقل مهمة إلى مجموعة أخرى، غيّر قيمتها في المهمة نفسها.</value>
   </data>
+  <data name="GroupItemToChange" xml:space="preserve">
+    <value>لنقل عنصر إلى مجموعة أخرى، غيّر قيمته في عمود {0}.</value>
+  </data>
   <data name="GroupedByCompletion" xml:space="preserve">
     <value>تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.</value>
   </data>

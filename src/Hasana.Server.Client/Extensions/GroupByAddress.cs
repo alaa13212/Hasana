@@ -6,7 +6,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>How a project's address writes what its tasks are grouped by, in its <see cref="ProjectLink.GROUP_BY_QUERY" /> value: a word, or the id of a Custom field.</summary>
+/// <summary>How an address writes what a project's tasks are grouped by, in its <see cref="ProjectLink.GROUP_BY_QUERY" /> value, or a portfolio's items: a word, or the id of a field.</summary>
 public static class GroupByAddress
 {
     /// <summary>The grouping <paramref name="text" /> names; no grouping for none and for anything unknown.</summary>

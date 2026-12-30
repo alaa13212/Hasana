@@ -1,0 +1,40 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<GroupMenu Choices="NONE_ONLY" Fields="Fields" Grouping="Picked is { } picked ? TaskGrouping.ByField(picked.Id) : TaskGrouping.NONE" IsKeptOpen="CanSave" OnGroup="grouping => OnPick.InvokeAsync(grouping.FieldId)">
+    <Actions>
+        @if (CanSave && Picked?.Id != SavedFieldId)
+        {
+            <ActionButton Id="save-grouping" Class="btn-ghost btn-sm justify-start" Text="@Localizer["SaveAsDefaultForAll"]" OnClick="OnSave"/>
+        }
+    </Actions>
+</GroupMenu>
+
+@code {
+    private static readonly IReadOnlyList<TaskGroupBy> NONE_ONLY = [TaskGroupBy.None];
+
+    /// <summary>The portfolio's Dropdown fields, in the order they are offered.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortfolioFieldSummary> Fields { get; set; } = [];
+
+    /// <summary>The field the items are grouped by now; null for no grouping.</summary>
+    [Parameter]
+    public PortfolioFieldSummary? Picked { get; set; }
+
+    /// <summary>The id of the field the portfolio opens grouped by; null for no grouping.</summary>
+    [Parameter]
+    public long? SavedFieldId { get; set; }
+
+    /// <summary>Whether the person may save the grouping the portfolio opens with for everyone.</summary>
+    [Parameter]
+    public bool CanSave { get; set; }
+
+    /// <summary>Runs with the id of the field the person picks to group by, null for no grouping.</summary>
+    [Parameter]
+    public EventCallback<long?> OnPick { get; set; }
+
+    /// <summary>Runs when the person saves the grouping picked as the one the portfolio opens with.</summary>
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+}

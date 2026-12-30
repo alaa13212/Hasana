@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230060258_ProviderDisconnection";
+    public override string LastMigrationId => "20261230064854_PortfolioGrouping";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4376,6 +4376,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<long?>("GroupFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("group_field_id");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -4403,6 +4407,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_portfolios");
+
+                b.HasIndex("GroupFieldId")
+                    .HasDatabaseName("ix_portfolios_group_field_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_portfolios_team_id");
@@ -12003,6 +12010,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioField", null)
+                    .WithMany()
+                    .HasForeignKey("GroupFieldId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_portfolios_portfolio_fields_group_field_id");
+
                 b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")

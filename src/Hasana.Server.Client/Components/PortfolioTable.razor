@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DragByHandle Id="portfolio-drag" OnDropped="OnDropped">
+<DragByHandle Id="portfolio-drag" Lists="@DropLists" OnDropped="OnDropped">
 <div class="portfolio-scroll" role="region" tabindex="0" aria-label="@Label">
     <table id="portfolio-table" class="portfolio-table table">
         <thead>
@@ -23,9 +23,21 @@
                 }
             </tr>
         </thead>
-        <tbody data-drop-list>
-            @ChildContent
-        </tbody>
+        @if (Groups is null)
+        {
+            <tbody data-drop-list>
+                @ChildContent(null)
+            </tbody>
+        }
+        @foreach (PortfolioItemGroup group in Groups ?? [])
+        {
+            <tbody @key="group.Key" data-drop-list data-group="@group.Key">
+                <tr class="portfolio-group">
+                    <th scope="rowgroup" colspan="@Shape.ColumnCount"><TaskGroupTitle Id="@($"portfolio-group-{group.Key}")" Group="group"/></th>
+                </tr>
+                @ChildContent(group)
+            </tbody>
+        }
     </table>
 </div>
 </DragByHandle>
@@ -39,11 +51,17 @@
     [Parameter, EditorRequired]
     public PortfolioTableShape Shape { get; set; } = null!;
 
+    /// <summary>The groups the rows stand in, each under its heading; null for no grouping.</summary>
+    [Parameter]
+    public IReadOnlyList<PortfolioItemGroup>? Groups { get; set; }
+
     /// <summary>Runs with where a row was dropped.</summary>
     [Parameter]
     public EventCallback<ItemDrop> OnDropped { get; set; }
 
-    /// <summary>The table's rows.</summary>
+    /// <summary>The rows of a group, or every row for null.</summary>
     [Parameter, EditorRequired]
-    public RenderFragment ChildContent { get; set; } = null!;
+    public RenderFragment<PortfolioItemGroup?> ChildContent { get; set; } = null!;
+
+    private string DropLists => Groups is null ? DragByHandle.ONE_LIST : string.Join(',', Groups.Select(group => group.Key));
 }

@@ -213,6 +213,74 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task An_editor_saves_the_Dropdown_a_portfolio_opens_grouped_by_for_every_reader_and_saves_it_ungrouped_again()
+    {
+        long risk = await DropdownAsync("Risk", "Low", "High");
+        Assert.Null((await ReadAsync(_omar)).GroupFieldId);
+
+        await GroupAsync(_mona, risk);
+        Assert.Equal(risk, (await ReadAsync(_omar)).GroupFieldId);
+        Assert.Equal(risk, (await ReadAsync(_lina)).GroupFieldId);
+
+        await GroupAsync(_lina, null);
+        Assert.Null((await ReadAsync(_omar)).GroupFieldId);
+    }
+
+    [Fact]
+    public async Task A_grouping_is_refused_by_a_field_that_is_no_Dropdown_or_another_portfolios_and_from_anyone_who_may_not_change_the_portfolio()
+    {
+        long note = await FieldAsync("Note", CustomFieldKind.Text);
+        long budget = await FieldAsync("Budget", CustomFieldKind.Number);
+        long risk = await DropdownAsync("Risk", "Low", "High");
+        long elsewhere = await Fields(_mona).CreateFieldAsync(new NewPortfolioFieldForm { PortfolioId = _spring, Name = "Stage", Kind = CustomFieldKind.Dropdown, OptionNames = ["Early"] }, Ct);
+
+        foreach (long refused in (long[])[note, budget, elsewhere, long.MaxValue])
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => GroupAsync(_mona, refused));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioChangeNotAllowed, () => GroupAsync(_omar, risk));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio, () => Portfolios(_omar).SetGroupingAsync(new PortfolioGroupingForm { PortfolioId = _board }, Ct));
+        Assert.Null((await ReadAsync(_omar)).GroupFieldId);
+    }
+
+    [Fact]
+    public async Task Deleting_the_field_a_portfolio_opens_grouped_by_leaves_it_ungrouped()
+    {
+        long risk = await DropdownAsync("Risk", "Low", "High");
+        await GroupAsync(_mona, risk);
+
+        await Fields(_mona).DeleteFieldAsync(risk, Ct);
+
+        Assert.Null((await ReadAsync(_omar)).GroupFieldId);
+        await GroupAsync(_mona, await DropdownAsync("Stage", "Early"));
+        await Portfolios(_lina).DeletePortfolioAsync(_launches, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPortfolio, () => ReadAsync(_mona));
+    }
+
+    [Fact]
+    public async Task Grouping_by_a_field_as_it_is_deleted_leaves_the_portfolio_ungrouped()
+    {
+        long risk = await DropdownAsync("Risk", "Low", "High");
+
+        await Task.WhenAll(GroupUnlessGoneAsync(), Fields(_lina).DeleteFieldAsync(risk, Ct));
+
+        PortfolioDetail seen = await ReadAsync(_omar);
+        Assert.Null(seen.GroupFieldId);
+        Assert.Empty(seen.Fields);
+
+        async Task GroupUnlessGoneAsync()
+        {
+            try
+            {
+                await GroupAsync(_mona, risk);
+            }
+            catch (RefusedException refused)
+            {
+                Assert.Equal(Refusal.UnknownField, refused.Reason);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Taking_an_item_out_of_the_portfolio_drops_its_values()
     {
         long note = await FieldAsync("Note", CustomFieldKind.Text);
@@ -238,7 +306,7 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_column_a_field_an_option_and_a_value_each_reach_a_reader_watching_the_portfolio()
+    public async Task A_column_a_field_an_option_a_grouping_and_a_value_each_reach_a_reader_watching_the_portfolio()
     {
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, _launches), signal.SignalAsync);
@@ -249,6 +317,7 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         CustomFieldOptionSummary low = (await ReadAsync(_mona)).Fields[0].Options[0];
         await AssertReachesAsync(signal, () => Fields(_mona).EditFieldAsync(
             new EditPortfolioFieldForm { FieldId = risk, Name = "Risk", Options = [new FieldOptionAnswer(low.Id, "Slight")] }, Ct));
+        await AssertReachesAsync(signal, () => GroupAsync(_mona, risk));
         long item = ItemOf(await ReadAsync(_mona), _release);
         await AssertReachesAsync(signal, () => SetAsync(new PortfolioFieldValueForm { ItemId = item, FieldId = risk, OptionId = low.Id }));
         await AssertReachesAsync(signal, () => SetAsync(new PortfolioFieldValueForm { ItemId = item, FieldId = risk }));
@@ -308,6 +377,9 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
 
     private Task ShowAsync(TestWorkspace.Member person, PortfolioColumn column) =>
         Portfolios(person).SetColumnShownAsync(new PortfolioColumnForm { PortfolioId = _launches, Column = column, IsShown = true }, Ct);
+
+    private Task GroupAsync(TestWorkspace.Member person, long? fieldId) =>
+        Portfolios(person).SetGroupingAsync(new PortfolioGroupingForm { PortfolioId = _launches, FieldId = fieldId }, Ct);
 
     private Task<long> FieldAsync(string name, CustomFieldKind kind) =>
         Fields(_mona).CreateFieldAsync(new NewPortfolioFieldForm { PortfolioId = _launches, Name = name, Kind = kind }, Ct);

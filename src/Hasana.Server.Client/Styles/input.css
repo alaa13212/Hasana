@@ -12408,7 +12408,7 @@
         margin-inline-start: auto;
     }
 
-    /* The name of a group of tasks inside a section. */
+    /* The name of a group of tasks inside a section, or of a portfolio's items. */
     .task-group-title {
         display: flex;
         align-items: baseline;
@@ -12426,6 +12426,45 @@
 
     .board-column .task-group-title {
         padding-inline: 0.75rem;
+    }
+
+    /* The heading of a group of a portfolio's items stays in view as the table scrolls sideways under it. */
+    .portfolio-table .portfolio-group > th {
+        background: var(--color-base-200);
+        text-align: start;
+    }
+
+    .portfolio-group .task-group-title {
+        position: sticky;
+        inset-inline-start: 0.75rem;
+        inline-size: fit-content;
+        max-inline-size: min(100%, 80vw);
+        padding-block: 0.25rem;
+        white-space: normal;
+    }
+
+    .timeline-section .task-group-title {
+        min-inline-size: 0;
+        padding-block: 0;
+    }
+
+    .timeline-section .task-group-title > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @media (width < 48rem) {
+        .portfolio-table tr.portfolio-group:not(.is-nested) {
+            display: block;
+            padding: 0.5rem 0 0;
+            border: 0;
+            background: none;
+        }
+
+        .portfolio-table tbody .portfolio-group > th {
+            display: block;
+            background: none;
+        }
     }
 
     /* Under a finger, which always sees the buttons, removing the section is in its menu alone. */

@@ -27,6 +27,9 @@ public sealed record PortfolioDetail(
     /// <summary>The goals the portfolio is connected to that the caller may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalRow> Goals { get; init; } = [];
 
+    /// <summary>The id of the Dropdown field the items are grouped by when the portfolio opens; null for no grouping.</summary>
+    public long? GroupFieldId { get; init; }
+
     /// <summary>What the projects under the portfolio that the caller may read sum up to.</summary>
     public PortfolioRollup Rollup { get; init; } = PortfolioRollup.None;
 
@@ -37,6 +40,7 @@ public sealed record PortfolioDetail(
             portfolio.Columns, readout.Fields)
         {
             Goals = readout.Goals,
+            GroupFieldId = portfolio.GroupFieldId,
             Rollup = readout.Rollup,
         };
 
@@ -94,6 +98,9 @@ public sealed record PortfolioDetail(
         IEnumerable<PortfolioColumn> others = Columns.Where(column => column != form.Column);
         return this with { Columns = (form.IsShown ? others.Append(form.Column) : others).Order().ToList() };
     }
+
+    /// <summary>The page once <paramref name="form" /> saves the grouping it opens with.</summary>
+    public PortfolioDetail With(PortfolioGroupingForm form) => this with { GroupFieldId = form.FieldId };
 
     private static IReadOnlyList<TRow> Moved<TRow>(IReadOnlyList<TRow> rows, MovePortfolioItemForm move) where TRow : class, IPortfolioRow
     {

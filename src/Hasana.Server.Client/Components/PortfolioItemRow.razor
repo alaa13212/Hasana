@@ -5,7 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<tr id="@Id" data-drag-id="@(CanMove ? ListingId : null)" class="@($"{(Depth > 0 ? "is-nested" : null)} {(_isUnfolded ? "is-unfolded" : null)}".Trim())" style="--depth: @Depth">
+<tr id="@Id" data-drag-id="@(CanMove ? ListingId : null)" class="@($"{(Depth > 0 ? "is-nested" : null)} {(IsUnfolded ? "is-unfolded" : null)}".Trim())" style="--depth: @Depth">
     <th scope="row" class="portfolio-name row-linked">
         <div class="portfolio-name-content">
             @if (CanMove)
@@ -41,7 +41,7 @@
     @if (Depth == 0 && HasMoreFields)
     {
         <td class="portfolio-more">
-            <ActionButton Id="@($"{Id}-more")" Class="btn-ghost btn-sm" Text="@Localizer["MoreFields"]" aria-expanded="@(_isUnfolded ? "true" : "false")" OnClick="ToggleFields">
+            <ActionButton Id="@($"{Id}-more")" Class="btn-ghost btn-sm" Text="@Localizer["MoreFields"]" aria-expanded="@(IsUnfolded ? "true" : "false")" OnClick="ToggleFields">
                 @Localizer["MoreFields"]
                 <Icon Name="IconName.ChevronDown" Class="size-4"/>
             </ActionButton>
@@ -61,8 +61,6 @@
 </tr>
 
 @code {
-    private bool _isUnfolded;
-
     /// <summary>The row's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -88,6 +86,10 @@
     /// <summary>What the table the row stands in shows.</summary>
     [Parameter, EditorRequired]
     public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>The rows of the table the person opened.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioOpenRows Opened { get; set; } = null!;
 
     /// <summary>How many portfolios were opened in place to reach the row, which indents its name.</summary>
     [Parameter]
@@ -133,6 +135,8 @@
     [Parameter]
     public EventCallback<PortfolioFieldValueForm> OnSetValue { get; set; }
 
+    private bool IsUnfolded => Depth == 0 && Opened.UnfoldedItemIds.Contains(ListingId);
+
     private bool CanMove => CanEdit && Depth == 0;
 
     /// <summary>Whether the item's card on a phone has anything to show beyond its summary.</summary>
@@ -152,5 +156,9 @@
     private string ClassOf(PortfolioColumn column) =>
         $"{(PortfolioTableShape.IsInSummary(column) ? null : "is-more")} {(IsColumnApplicable(column) ? null : "is-inapplicable")}".Trim();
 
-    private void ToggleFields() => _isUnfolded = !_isUnfolded;
+    private void ToggleFields()
+    {
+        if (!Opened.UnfoldedItemIds.Remove(ListingId))
+            Opened.UnfoldedItemIds.Add(ListingId);
+    }
 }
