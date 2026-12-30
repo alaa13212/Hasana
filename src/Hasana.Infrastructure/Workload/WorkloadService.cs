@@ -88,7 +88,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
 
     /// <summary>
     ///     The <paramref name="counted" /> tasks, earliest first, each named after a readable project it is listed in (one in view first, then its Home) and
-    ///     with its value of the window's number field.
+    ///     with its value of the window's field, a duration in hours.
     /// </summary>
     private async Task<IReadOnlyList<AssignedTask>> ReadTasksAsync(IQueryable<TaskItem> counted, TaskWindow window, CancellationToken cancellationToken)
     {
@@ -98,7 +98,8 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         IQueryable<long> viewed = window.ViewedProjectIds;
         IQueryable<TaskListing> listings = db.TaskListings();
         bool isMeasured = !window.Measure.IsTaskCount;
-        IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && field.Kind == CustomFieldKind.Number).WhereNameIs(field => field.Name, window.Measure.FieldName);
+        CustomFieldKind kind = window.Measure.IsDuration ? CustomFieldKind.Duration : CustomFieldKind.Number;
+        IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && field.Kind == kind).WhereNameIs(field => field.Name, window.Measure.FieldName);
         IQueryable<TaskFieldValue> values = db.TaskFieldValues;
         var rows = await counted
             .OrderBy(task => task.StartDate ?? task.DueDate).ThenBy(task => task.DueDate).ThenBy(task => task.Id)
@@ -122,12 +123,12 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                             .Where(field => listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == field.ProjectId))
                             .OrderBy(field => field.ProjectId == task.ProjectId ? 0 : 1).ThenBy(field => field.ProjectId)
                             .Select(field => field.Id).FirstOrDefault())
-                        .Select(value => value.Number).FirstOrDefault()
+                        .Select(value => value.Number ?? value.Seconds).FirstOrDefault()
                     : null,
             })
             .ToListAsync(cancellationToken);
         return rows.Select(row => new AssignedTask(row.AssigneeId, row.AssigneeTeamId, WorkloadTask.From(
-            new WorkloadTaskReadout(row.Id, row.Name, row.ProjectName, row.StartDate, row.DueDate, KindOf(row.IsReadable, row.IsInView), row.Value)))).ToList();
+            new WorkloadTaskReadout(row.Id, row.Name, row.ProjectName, row.StartDate, row.DueDate, KindOf(row.IsReadable, row.IsInView), window.Measure.IsDuration ? row.Value / Duration.SECONDS_IN_HOUR : row.Value)))).ToList();
     }
 
     private static WorkloadTaskKind KindOf(bool isReadable, bool isInView)

@@ -17,4 +17,14 @@ internal readonly record struct FieldReader(IReadOnlyDictionary<string, FieldMap
                 yield return (field.Id, answer);
         }
     }
+
+    /// <summary>The Asana names of the fields whose durations in <paramref name="record" /> no field can hold; each with the id of its field.</summary>
+    public IEnumerable<(long FieldId, string? Name)> LostDurationsIn(JsonObject record)
+    {
+        foreach (JsonObject value in record["custom_fields"].RecordsOf())
+        {
+            if (value.GidOf() is { } gid && Fields.TryGetValue(gid, out FieldMap? field) && field.IsLost(value))
+                yield return (field.Id, value["name"].AsText() ?? gid);
+        }
+    }
 }

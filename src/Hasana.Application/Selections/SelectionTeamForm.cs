@@ -9,6 +9,6 @@ public sealed class SelectionTeamForm : ISelectionForm
     public List<long> TaskIds { get; set; } = [];
 
     /// <summary>The id of the team; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 }

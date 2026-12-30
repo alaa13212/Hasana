@@ -40,13 +40,12 @@ internal sealed record SelectedRights(SelectedTasks Tasks, long? PersonId, Intak
         SelectionAction.AddToProject => AddableIds.Contains(task.Id) ? null : Refusal.ProjectChangeNotAllowed,
         SelectionAction.Forward or SelectionAction.Decline => !task.IsInIntake ? Refusal.NotInIntake : Intake.TriagedIds.Contains(task.Id) ? null : Refusal.TriageNotAllowed,
         SelectionAction.Claim => !task.IsInIntake ? Refusal.NotInIntake : Intake.ClaimableIds.Contains(task.Id) ? null : Refusal.ClaimNotAllowed,
-        SelectionAction.ReturnToIntake => RefusalToPassOn(task, Refusal.ClosedTaskNotReturned),
-        SelectionAction.HandOff => RefusalToPassOn(task, Refusal.ClosedTaskNotHandedOff),
+        SelectionAction.ReturnToIntake => !MayPassOn(task) ? Refusal.NotTheAssignee : task.IsClosed ? Refusal.ClosedTaskNotReturned : null,
+        SelectionAction.HandOff => !MayPassOn(task) ? Refusal.HandOffNotAllowed : task.IsClosed ? Refusal.ClosedTaskNotHandedOff : null,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "These rights do not decide this action."),
     };
 
-    private Refusal? RefusalToPassOn(TaskItem task, Refusal whenClosed) =>
-        !AssignmentRule.MayPassOn(task.AssigneeId, PersonId) ? Refusal.NotTheAssignee : task.IsClosed ? whenClosed : null;
+    private bool MayPassOn(TaskItem task) => AssignmentRule.MayPassOn(task.AssigneeId, PersonId);
 
     private bool MayChangeRequestedDate(TaskItem task) => task.MayChangeRequestedDate(new TaskChanger(PersonId, Tasks.ChangeableIds.Contains(task.Id)));
 }

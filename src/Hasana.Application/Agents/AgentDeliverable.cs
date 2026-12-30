@@ -13,6 +13,9 @@ public sealed record AgentDeliverable(long Id, string Name, ReviewOutcome Outcom
     /// <summary>What the Author of its current round tells the reviewers; null for nothing.</summary>
     public string? Note { get; init; }
 
+    /// <summary>Whether the agent's person may give another verdict in place of the one they gave on the current round.</summary>
+    public bool CanChangeVerdict { get; init; }
+
     /// <summary>Whether Reject is among its verdicts.</summary>
     public bool IsRejectOffered { get; init; }
 
@@ -24,6 +27,7 @@ public sealed record AgentDeliverable(long Id, string Name, ReviewOutcome Outcom
             deliverable.Kind is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null, deliverable.Link.Length == 0 ? null : deliverable.Link)
         {
             Note = string.IsNullOrEmpty(round?.Note) ? null : round.Note,
+            CanChangeVerdict = deliverable.CanChangeVerdict,
             IsRejectOffered = deliverable.Verdicts is not { IsRejectHidden: true },
         };
     }

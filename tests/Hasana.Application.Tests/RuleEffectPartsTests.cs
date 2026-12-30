@@ -20,7 +20,7 @@ public sealed class RuleEffectPartsTests
         RolePeople = RulePeople.Of([14, 13]),
         Roles = RuleRoles.Requester,
         FieldId = 6,
-        Value = new FieldAnswer("Ready", 2.5m, 7),
+        Value = new FieldAnswer("Ready", 2.5m, 7, new DateOnly(2027, 1, 15), 5400),
         TagId = 8,
         Date = RuleDate.Start,
         CountedFrom = RuleDate.Requested,

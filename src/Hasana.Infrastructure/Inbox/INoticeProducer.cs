@@ -78,7 +78,7 @@ internal interface INoticeProducer
     /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, and those its words mention; nobody is told of their own.</summary>
+    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, with those told of the ones it takes the place of, those its words mention, who are told only of the mention, and the Requester of work it rejected; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
@@ -92,6 +92,18 @@ internal interface INoticeProducer
 
     /// <summary>Tells those whom the context of a Decision request on <paramref name="task" />, or the words of its decider, mention.</summary>
     Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells those <paramref name="mentioned" /> in the new <paramref name="comment" /> as <see cref="ProduceMentionsAsync" /> does, and, unless a Rule wrote it, the assignee, the
+    ///     Requester and the Followers of its task whom that does not tell, apart from its author.
+    /// </summary>
+    Task ProduceCommentAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Has each item that joins <paramref name="comment" />, just deleted or restored within an open change holding its task, tell of the newest comment it joins that
+    ///     stands; one left with none stays as it is.
+    /// </summary>
+    Task RetellCommentAsync(Comment comment, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the people among <paramref name="mentioned" />, new to <paramref name="comment" />, and the leads and Dispatchers of the teams there, apart from its author
@@ -123,7 +135,7 @@ internal interface INoticeProducer
     /// <summary>Tells the people among <paramref name="mentioned" />, new to the text of <paramref name="update" />, apart from the caller.</summary>
     Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
-    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those among <paramref name="mentioned" />, whom it mentions, of it, apart from the caller.</summary>
+    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those among <paramref name="mentioned" />, whom it mentions, of it, apart from the caller; an author it mentions is told only of the mention.</summary>
     Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>Tells the people among <paramref name="mentioned" />, new to <paramref name="comment" /> on a Status update since it was edited, apart from the caller.</summary>
@@ -156,6 +168,15 @@ internal interface INoticeProducer
     ///     <see cref="IMilestoneNews.TellHeldAsync" /> and <see cref="IDependencyEdits.TellHeldWaitingAsync" />.
     /// </summary>
     Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells the person <paramref name="given" /> was taken from who has it now, and, the first time it leaves an Intake for a person, its Requester
+    ///     who that is; neither when they are the caller, nor a Requester it was given to.
+    /// </summary>
+    Task ProduceGivenAsync(GivenTask given, CancellationToken cancellationToken);
+
+    /// <summary>Tells the assignee of <paramref name="task" /> that it is due or late, as <paramref name="kind" /> says.</summary>
+    Task ProduceDueAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 
     /// <summary>Sends the notices <paramref name="change" /> holds, within an open change holding its task.</summary>
     Task ProduceHeldAsync(AssignmentChange change, CancellationToken cancellationToken);
@@ -287,7 +308,14 @@ internal readonly record struct ReviewAsk(ReviewRound Round, IReadOnlyList<long>
 internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewRound> Rounds);
 
 /// <summary>A verdict just given, and those its words mention.</summary>
-internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned);
+internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned)
+{
+    /// <summary>The ids of those told of the verdicts it takes the place of who may still read the task; none for a first one.</summary>
+    public IReadOnlyList<long> ToldBeforeIds { get; init; } = [];
+
+    /// <summary>The id of the Requester, who is told that the verdict rejected the work; null when it did not.</summary>
+    public long? RejectedForId { get; init; }
+}
 
 /// <summary>Those a text of <paramref name="Round" /> mentions, and the ids of the people told of the same change already.</summary>
 internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold)

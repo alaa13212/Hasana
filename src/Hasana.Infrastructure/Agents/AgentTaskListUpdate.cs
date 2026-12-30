@@ -143,7 +143,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         SelectedProjects projects = await reader.ReadProjectsAsync(tasks, cancellationToken);
         IReadOnlyList<SelectionField> listed = await reader.ReadFieldsAsync(projects.Listed.Keys.ToList(), cancellationToken);
         List<Func<Task>> parts = [];
-        foreach (AgentFieldChange change in values)
+        foreach (AgentTaskFieldChange change in values)
         {
             if (listed.FirstOrDefault(field => field.Field.Id == change.FieldId) is not { } found)
             {

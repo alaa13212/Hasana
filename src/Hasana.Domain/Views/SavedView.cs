@@ -69,7 +69,7 @@ public sealed class SavedView
     /// <summary>What a project's tasks are grouped by inside each section.</summary>
     public TaskGroupBy GroupBy { get; set; }
 
-    /// <summary>The id of the Dropdown field grouped by, of the project or of the project template that gives the view; null for any other grouping.</summary>
+    /// <summary>The id of the Dropdown, Date or Duration field grouped by, of the project or of the project template that gives the view; null for any other grouping.</summary>
     public long? GroupFieldId { get; set; }
 
     /// <summary>Whether a project's tasks show without their Tags.</summary>

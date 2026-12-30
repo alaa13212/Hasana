@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -86,7 +85,7 @@ public sealed class RuleFieldActionTests(PostgresContainer postgres) : RuleActio
     private async Task<long> OptionAsync(long fieldId, string name) => (await ReadFieldAsync(fieldId)).Options.Single(option => option.Name == name).Id;
 
     private async Task<IReadOnlyList<string?>> ValuesAsync(long taskId) =>
-        (await Cast.Mona.Tasks.GetTaskAsync(taskId, Ct)).Fields.Select(field => field.ReadAs(CultureInfo.InvariantCulture)).ToList();
+        (await Cast.Mona.Tasks.GetTaskAsync(taskId, Ct)).Fields.Select(field => field.ReadPlain()).ToList();
 
     private async Task<IReadOnlyList<string>> TagsAsync(long taskId) => (await Cast.Mona.Tasks.GetTaskAsync(taskId, Ct)).Tags.Select(tag => tag.Name).ToList();
 }

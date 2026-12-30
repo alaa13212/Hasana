@@ -101,12 +101,14 @@ else
 
     private const string FIELD_QUERY = "field";
 
+    private const string DURATION_QUERY = "duration";
+
     private readonly ShownWithChanges<WorkloadDetail> _workload;
     private readonly ShownWithChanges<TeamList> _teams;
     private WorkloadWeekPick? _picked;
     private WorkloadIntakePick? _intakePicked;
     private SuggestedMove? _suggested;
-    private (WorkloadScope Scope, string? Week, string? Field)? _loaded;
+    private (WorkloadScope Scope, string? Week, WeeklyCapacityMeasure Measure)? _loaded;
 
     /// <summary>The id of the team whose Workload the page shows; null on a portfolio's.</summary>
     [Parameter]
@@ -120,9 +122,13 @@ else
     [Parameter, SupplyParameterFromQuery(Name = WEEK_QUERY)]
     public string? Week { get; set; }
 
-    /// <summary>The number field name the address measures in; null for task count.</summary>
+    /// <summary>The Number field name the address measures in; null for another measure.</summary>
     [Parameter, SupplyParameterFromQuery(Name = FIELD_QUERY)]
     public string? Field { get; set; }
+
+    /// <summary>The Duration field name the address measures in; null for another measure.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = DURATION_QUERY)]
+    public string? DurationField { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -130,6 +136,8 @@ else
     /// <summary>The organisation's working calendar; null while it is read.</summary>
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
+
+    private WeeklyCapacityMeasure Measure => WeeklyCapacityMeasureText.MeasureOfAddress(Field, DurationField);
 
     private IReadOnlyList<TeamSummary> Teams => _teams.Shown?.Teams ?? [];
 
@@ -172,7 +180,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (_loaded == (Scope, Week, Field))
+        if (_loaded == (Scope, Week, Measure))
             return;
 
         if (_loaded?.Scope != Scope)
@@ -181,8 +189,8 @@ else
             ClosePane();
         }
 
-        _loaded = (Scope, Week, Field);
-        _workload.Resume(Before, (Scope, Week, Field));
+        _loaded = (Scope, Week, Measure);
+        _workload.Resume(Before, (Scope, Week, Measure));
         if (TeamId is not null)
             _teams.Resume(Before, TeamsPage.ROUTE);
 
@@ -192,7 +200,7 @@ else
     /// <summary>Reads the Workload, closing the Intake pane when its task no longer waits on the row.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        WorkloadQuery query = new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field));
+        WorkloadQuery query = new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(Measure);
         Task teams = TeamId is null ? Task.CompletedTask : _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
         await _workload.ReadAsync(async () =>
         {
@@ -215,7 +223,11 @@ else
 
     /// <summary>The address of the weeks shown in <paramref name="measure" />.</summary>
     private string AddressOf(WeeklyCapacityMeasure measure) =>
-        Navigation.GetUriWithQueryParameter(FIELD_QUERY, measure.AddressName());
+        Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [FIELD_QUERY] = measure.Kind == WeeklyCapacityMeasureKind.NumberField ? measure.FieldName : null,
+            [DURATION_QUERY] = measure.IsDuration ? measure.FieldName : null,
+        });
 
     /// <summary>Shows the pane of <paramref name="pick" /> in place of any other, or closes it when null.</summary>
     private void Pick(WorkloadWeekPick? pick)

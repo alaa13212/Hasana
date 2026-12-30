@@ -4,6 +4,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -90,7 +91,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
     /// <summary>Saves the portfolio with its fields and members, holding the people it is shared with, then adds its items with their values, which refer to the saved fields.</summary>
     private async Task AddAsync(Arrival arrival, IReadOnlyDictionary<string, JsonObject> definitions, CancellationToken cancellationToken)
     {
-        FieldPlan<PortfolioField, PortfolioFieldOption> fields = new(arrival.Facts.Record, definitions);
+        FieldPlan<PortfolioField, PortfolioFieldOption> fields = new(new FieldSource(arrival.Facts.Record, definitions, CustomFieldKindExtensions.PORTFOLIO_KINDS));
         arrival.Portfolio.Fields.AddRange(fields.Fields);
         ShareTarget target = new()
         {

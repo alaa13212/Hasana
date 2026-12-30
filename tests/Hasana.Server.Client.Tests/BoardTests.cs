@@ -51,8 +51,8 @@ public sealed class BoardTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal("In progress", page.Find("#board-task-21 .badge").TextContent);
-        Assert.Equal("2 subtasks", page.Find("#board-task-21 .card-subtasks").GetAttribute("title"));
-        Assert.Equal("2 subtasks", page.Find("#board-task-21 .card-subtasks .sr-only").TextContent);
+        Assert.Equal("2 subtasks", page.Find("#board-task-21 .subtask-count").GetAttribute("title"));
+        Assert.Equal("2 subtasks", page.Find("#board-task-21 .subtask-count-words").TextContent);
         Assert.Equal(["21", "22"], page.FindAll("#board .board-card").Select(card => card.GetAttribute("data-drag-id")));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
     }

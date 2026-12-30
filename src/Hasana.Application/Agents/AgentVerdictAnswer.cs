@@ -27,6 +27,9 @@ public sealed record AgentVerdictAnswer
     [Description("The person's words as Markdown. Needed for every verdict but Approve.")]
     public string? Comment { get; init; }
 
+    [Description("Whether it takes the place of the verdict the person gave before on this round; false for a first verdict or an added comment. A Comment then takes that verdict back.")]
+    public bool IsChange { get; init; }
+
     /// <summary>The form the person themselves would send.</summary>
     public VerdictForm ToForm() => new()
     {
@@ -35,6 +38,7 @@ public sealed record AgentVerdictAnswer
         Round = Round,
         Revision = Revision,
         Verdict = Verdict,
+        IsChange = IsChange,
         Comment = Comment ?? string.Empty,
     };
 }

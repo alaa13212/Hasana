@@ -2,9 +2,13 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Range.End is null)
+@if (Range is { Start: null, End: null })
 {
     @Localizer.ProjectDates(Range, Calendar)
+}
+else if (Range.End is null)
+{
+    <span>@Localizer.WithUserText("ProjectStartsOn", Dates)</span>
 }
 else if (Range.Start is null)
 {
@@ -28,5 +32,5 @@ else
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    private RenderFragment Dates => @<WrittenDates Range="Range" IsLate="IsLate"/>;
+    private RenderFragment Dates => @<WrittenDates Range="Range" IsLate="IsLate" IsExact="Range.End is null"/>;
 }

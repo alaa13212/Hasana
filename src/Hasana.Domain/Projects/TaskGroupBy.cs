@@ -18,6 +18,6 @@ public enum TaskGroupBy
     /// <summary>The day the task was completed.</summary>
     CompletedOn,
 
-    /// <summary>One of the project's Dropdown fields.</summary>
+    /// <summary>One of the project's Dropdown, Date or Duration fields.</summary>
     Field,
 }

@@ -61,7 +61,7 @@
                             <span class="workload-person"><UserText Text="@member.Person.Name"/></span>
                             @if (member.Capacity is { } capacity)
                             {
-                                <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", capacity.ToCapacityText()]</span>
+                                <span class="workload-capacity">@Localizer["WeeklyCapacityAWeek", Localizer.AmountText(Workload.Measure, capacity).Isolated()]</span>
                             }
                         </span>
                     </button>

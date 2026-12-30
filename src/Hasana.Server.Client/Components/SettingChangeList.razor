@@ -1,3 +1,4 @@
+@using Hasana.Domain.Capacity
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
@@ -83,9 +84,13 @@
     private RenderFragment Count(string key, IReadOnlyList<string> value) =>
         @<span>@Localizer[key, value[0].ParseInvariant<int>()]</span>;
 
-    /// <summary>The Organisation default of a Weekly capacity as the change list recorded it: the field name, empty for task count, and the number, if any.</summary>
-    private RenderFragment Capacity(IReadOnlyList<string> parts) => Localizer.WithUserText("NamedValue", Localizer.MeasureLabel(WeeklyCapacityMeasureText.MeasureOfAddress(parts[0])),
-        parts.Count > 1 ? parts[1].ParseInvariant<decimal>().ToCapacityText() : Localizer["NoValue"].Value);
+    /// <summary>The Organisation default of a Weekly capacity as the change list recorded it: the field name, empty for task count, the number, if any, and the kind of measure for a Duration field.</summary>
+    private RenderFragment Capacity(IReadOnlyList<string> parts)
+    {
+        WeeklyCapacityMeasure measure = OrganisationSettingChange.MeasureOf(parts);
+        string number = parts.ElementAtOrDefault(1) ?? string.Empty;
+        return Localizer.WithUserText("NamedValue", (RenderFragment)(@<MeasureName Measure="measure"/>), number.Length > 0 ? Localizer.AmountText(measure, number.ParseInvariant<decimal>()) : Localizer["NoValue"].Value);
+    }
 
     private RenderFragment Switch(IReadOnlyList<string> value) =>
         @<span>@Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]</span>;

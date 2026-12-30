@@ -3,6 +3,7 @@
 @using Hasana.Application.Validation
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" @bind-Model="_form" Renew="() => new TForm()" IsClosedOnSend="IsClosedOnSend" DialogSection="@DialogSection"
@@ -10,7 +11,7 @@
     <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     @if (!IsKindFixed)
     {
-        <EnumField TEnum="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" @bind-Value="_form.Kind"/>
+        <OptionField TValue="CustomFieldKind" Id="new-field-kind" Label="@Localizer["FieldKindLabel"]" Items="Kinds" ItemText="Localizer.Name" @bind-Value="_form.Kind"/>
     }
     @if (_form.Kind == CustomFieldKind.Dropdown)
     {
@@ -37,6 +38,10 @@
     /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>The kinds the field may have.</summary>
+    [Parameter]
+    public IReadOnlyList<CustomFieldKind> Kinds { get; set; } = Enum.GetValues<CustomFieldKind>();
 
     /// <summary>Whether the field is of the kind it is given as the dialog opens.</summary>
     [Parameter]

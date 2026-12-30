@@ -1,0 +1,38 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+@switch (Field.Kind)
+{
+    case CustomFieldKind.Dropdown:
+        <OptionField TValue="long?" Id="@Id" Label="@Field.Name" Items="[null, .. Field.Options.Select(option => (long?)option.Id)]" ItemText="@(id => Field.Options.NameOf(id) ?? Localizer["FieldNone"])"
+                     @bind-Value="Answer.OptionId"/>
+        break;
+    case CustomFieldKind.Number:
+        <NumberField TValue="decimal?" Id="@Id" Label="@Field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="Answer.Number"/>
+        break;
+    case CustomFieldKind.Date:
+        <DatePicker Id="@Id" Label="@Field.Name" IsClearable="true" Placeholder="@Localizer["EmptyField"]" @bind-Value="Answer.Date"/>
+        break;
+    case CustomFieldKind.Duration:
+        <DurationField Id="@Id" Label="@Field.Name" Placeholder="@Localizer["EmptyField"]" @bind-Value="Answer.Seconds"/>
+        break;
+    default:
+        <TextField Id="@Id" Label="@Field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="Answer.Text"/>
+        break;
+}
+
+@code {
+    /// <summary>The control's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Custom field to answer.</summary>
+    [Parameter, EditorRequired]
+    public IFieldSummary Field { get; set; } = null!;
+
+    /// <summary>The answer, which the control changes.</summary>
+    [Parameter, EditorRequired]
+    public FieldAnswerFormBase Answer { get; set; } = null!;
+}

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230060258_ProviderDisconnection";
+    public override string LastMigrationId => "20261230082043_DateAndDurationFields";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -227,6 +227,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("to");
+
+                b.Property<int?>("ValueKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("value_kind");
 
                 b.HasKey("Id")
                     .HasName("pk_task_activities");
@@ -3437,6 +3441,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("form_id");
 
+                b.Property<long?>("GivenToId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("given_to_id");
+
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
@@ -3481,6 +3489,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("MappingRows")
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
+
+                b.PrimitiveCollection<long[]>("OtherCommentIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("other_comment_ids");
 
                 b.Property<long?>("PortfolioId")
                     .HasColumnType("bigint")
@@ -3568,6 +3581,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_inbox_items_form_id");
+
+                b.HasIndex("GivenToId")
+                    .HasDatabaseName("ix_inbox_items_given_to_id");
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
@@ -4376,6 +4392,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<long?>("GroupFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("group_field_id");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -4403,6 +4423,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_portfolios");
+
+                b.HasIndex("GroupFieldId")
+                    .HasDatabaseName("ix_portfolios_group_field_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_portfolios_team_id");
@@ -6396,6 +6419,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_offered");
 
+                b.Property<bool>("IsSetByTeam")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_set_by_team");
+
                 b.Property<string>("LinkHost")
                     .IsRequired()
                     .HasMaxLength(253)
@@ -6504,6 +6531,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
+
+                b.Property<bool>("IsEndedByRule")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_ended_by_rule");
 
                 b.Property<bool>("IsMirrored")
                     .HasColumnType("boolean")
@@ -6692,6 +6723,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(5000)")
                     .HasColumnName("comment");
 
+                b.Property<int?>("Finality")
+                    .HasColumnType("integer")
+                    .HasColumnName("finality");
+
                 b.Property<bool>("IsBeforeReturn")
                     .HasColumnType("boolean")
                     .HasColumnName("is_before_return");
@@ -6699,6 +6734,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_by_agent");
+
+                b.Property<bool>("IsChange")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_change");
+
+                b.Property<bool>("IsReplaced")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_replaced");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -7051,6 +7094,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
 
+                b.Property<DateOnly?>("FieldDate")
+                    .HasColumnType("date")
+                    .HasColumnName("field_date");
+
                 b.Property<long?>("FieldId")
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
@@ -7058,6 +7105,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal?>("FieldNumber")
                     .HasColumnType("numeric")
                     .HasColumnName("field_number");
+
+                b.Property<int?>("FieldSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("field_seconds");
 
                 b.Property<string>("FieldText")
                     .HasMaxLength(2000)
@@ -7491,6 +7542,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
 
+                b.Property<DateOnly?>("FieldDate")
+                    .HasColumnType("date")
+                    .HasColumnName("field_date");
+
                 b.Property<long?>("FieldId")
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
@@ -7498,6 +7553,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal?>("FieldNumber")
                     .HasColumnType("numeric")
                     .HasColumnName("field_number");
+
+                b.Property<int?>("FieldSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("field_seconds");
 
                 b.Property<string>("FieldText")
                     .HasMaxLength(2000)
@@ -8143,6 +8202,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("custom_field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -8150,6 +8213,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("OptionId")
                     .HasColumnType("bigint")
                     .HasColumnName("option_id");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
@@ -8197,6 +8264,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -8204,6 +8275,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("OptionId")
                     .HasColumnType("bigint")
                     .HasColumnName("option_id");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
@@ -8735,6 +8810,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateOnly?>("DueDateAfter")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_after");
+
+                b.Property<DateOnly?>("DueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_before");
+
                 b.Property<DateTimeOffset?>("DueDateChangedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("due_date_changed_at");
@@ -8742,6 +8825,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("LateDays")
                     .HasColumnType("integer")
                     .HasColumnName("late_days");
+
+                b.Property<DateOnly?>("OriginalDueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("original_due_date_before");
 
                 b.Property<DateTimeOffset>("PausedAt")
                     .HasColumnType("timestamp with time zone")
@@ -9134,6 +9221,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.PrimitiveCollection<long[]>("FinalVerdictIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("final_verdict_ids");
+
                 b.Property<DateOnly?>("HeldMilestoneLateFor")
                     .HasColumnType("date")
                     .HasColumnName("held_milestone_late_for");
@@ -9347,6 +9439,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("custom_field_id");
 
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
                 b.Property<decimal?>("Number")
                     .HasColumnType("numeric")
                     .HasColumnName("number");
@@ -9359,6 +9455,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
+
+                b.Property<int?>("Seconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("seconds");
 
                 b.Property<string>("Text")
                     .HasMaxLength(2000)
@@ -9505,6 +9605,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("due_date");
 
+                b.Property<DateOnly?>("DueToldFor")
+                    .HasColumnType("date")
+                    .HasColumnName("due_told_for");
+
+                b.Property<long?>("DueToldToId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("due_told_to_id");
+
                 b.Property<long?>("ImportLoadId")
                     .HasColumnType("bigint")
                     .HasColumnName("import_load_id");
@@ -9512,6 +9620,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
+
+                b.Property<bool>("IsLateTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_late_told");
 
                 b.Property<bool>("IsMilestone")
                     .HasColumnType("boolean")
@@ -11684,6 +11796,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_inbox_items_forms_form_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "GivenTo")
+                    .WithMany()
+                    .HasForeignKey("GivenToId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_inbox_items_people_given_to_id");
+
                 b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
                     .WithMany()
                     .HasForeignKey("GoalId")
@@ -11780,6 +11898,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Comment");
 
                 b.Navigation("Form");
+
+                b.Navigation("GivenTo");
 
                 b.Navigation("Goal");
 
@@ -12003,6 +12123,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
+                b.HasOne("Hasana.Domain.Portfolios.PortfolioField", null)
+                    .WithMany()
+                    .HasForeignKey("GroupFieldId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_portfolios_portfolio_fields_group_field_id");
+
                 b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
                     .WithMany()
                     .HasForeignKey("ImportLoadId")

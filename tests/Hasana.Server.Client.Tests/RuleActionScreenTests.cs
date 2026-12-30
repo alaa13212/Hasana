@@ -1,3 +1,4 @@
+using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Comments;
@@ -30,6 +31,8 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     private const long PHASE = 61;
     private const long HOURS = 62;
     private const long NOTE = 63;
+    private const long SHIP_BY = 64;
+    private const long EFFORT = 65;
     private const long BUILD = 71;
     private const long URGENT = 81;
     private const long PRINT = 91;
@@ -42,6 +45,8 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
             new CustomFieldSummary(PHASE, "Phase", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(BUILD, "Build")]),
             new CustomFieldSummary(HOURS, "Hours", CustomFieldKind.Number, []),
             new CustomFieldSummary(NOTE, "Note", CustomFieldKind.Text, []),
+            new CustomFieldSummary(SHIP_BY, "Ship by", CustomFieldKind.Date, []),
+            new CustomFieldSummary(EFFORT, "Effort", CustomFieldKind.Duration, []),
         ],
         [new TagSummary(URGENT, "Urgent", default)])
     {
@@ -175,17 +180,40 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         Pick(page, ("field", "Phase"));
         page.Find("#rule-action-option").Change("1");
         AssertDoes(page, option);
-        Assert.Equal(set with { FieldId = PHASE, Value = new FieldAnswer(null, null, BUILD) }, Save(page));
+        Assert.Equal(set with { FieldId = PHASE, Value = new FieldAnswer(null, null, BUILD, null, null) }, Save(page));
 
         Pick(page, ("field", "Hours"));
         page.Find("#rule-action-number").Change("2.5");
         AssertDoes(page, number);
-        Assert.Equal(set with { FieldId = HOURS, Value = new FieldAnswer(null, 2.5m, null) }, Save(page));
+        Assert.Equal(set with { FieldId = HOURS, Value = new FieldAnswer(null, 2.5m, null, null, null) }, Save(page));
 
         Pick(page, ("field", "Note"));
         page.Find("#rule-action-text").Change("Ready");
         AssertDoes(page, text);
-        Assert.Equal(set with { FieldId = NOTE, Value = new FieldAnswer("Ready", null, null) }, Save(page));
+        Assert.Equal(set with { FieldId = NOTE, Value = new FieldAnswer("Ready", null, null, null, null) }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Set the field “Ship by” to", "Set the field “Effort” to 1h 30m")]
+    [InlineData("ar", "حدِّد الحقل «Ship by» بالقيمة", "حدِّد الحقل «Effort» بالقيمة 1 س 30 د")]
+    public void A_field_is_set_to_a_day_or_a_duration(string code, string date, string duration)
+    {
+        UseLanguage(code);
+        RuleEffect set = RuleEffect.Of(RuleActionKind.SetField);
+        IRenderedComponent<RulePage> page = OpenAction("SetField");
+        Pick(page, ("field", "Ship by"));
+        page.Find("#rule-action-day").Click();
+        IElement day = page.FindAll("[data-date]:not([disabled])")[^1];
+        DateOnly picked = DateOnly.Parse(day.GetAttribute("data-date")!, CultureInfo.InvariantCulture);
+        day.Click();
+        AssertDoes(page, date);
+        Assert.Equal(set with { FieldId = SHIP_BY, Value = default(FieldAnswer) with { Date = picked } }, Save(page));
+
+        Pick(page, ("field", "Effort"));
+        page.Find("#rule-action-duration").Change("90m");
+        AssertDoes(page, duration);
+        Assert.Equal(set with { FieldId = EFFORT, Value = default(FieldAnswer) with { Seconds = 5400 } }, Save(page));
         AssertFitsAPhone(page);
     }
 

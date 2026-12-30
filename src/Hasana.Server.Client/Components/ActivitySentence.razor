@@ -70,8 +70,8 @@
         ActivityKind.SubtaskSectionRemoved => Localizer.WithUserText("ActivitySubtaskSectionRemoved", Entry.From!),
         ActivityKind.SubtaskSectioned when Entry.To is null => Localizer.WithUserText("ActivitySubtaskUnsectioned", Named(Entry.From!)),
         ActivityKind.SubtaskSectioned => Localizer.WithUserText("ActivitySubtaskSectioned", Named(Entry.From!), Entry.To),
-        ActivityKind.FieldSet when Entry.Replaced is { } replaced => Localizer.WithUserText("ActivityFieldReplaced", Entry.From!, replaced, Entry.To!),
-        ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, Entry.To!),
+        ActivityKind.FieldSet when Entry.Replaced is { } replaced => Localizer.WithUserText("ActivityFieldReplaced", Entry.From!, ValueText(replaced), ValueText(Entry.To!)),
+        ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, ValueText(Entry.To!)),
         ActivityKind.FieldCleared => Localizer.WithUserText("ActivityFieldCleared", Entry.From!),
         ActivityKind.TagAdded => Localizer.WithUserText("ActivityTagAdded", Entry.To!),
         ActivityKind.TagRemoved => Localizer.WithUserText("ActivityTagRemoved", Entry.From!),
@@ -110,6 +110,7 @@
         ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
         ActivityKind.DueDateExtended => Localizer.WithUserText("ActivityDueDateExtended", Day(Entry.From), Day(Entry.To)),
+        ActivityKind.DueDatePutBack => Localizer.WithUserText("ActivityDueDatePutBack", Day(Entry.From), Day(Entry.To)),
         ActivityKind.WizardRoundAdded => Localizer.WithUserText("ActivityWizardRoundAdded", Entry.To!),
         ActivityKind.WizardRoundAsked => Localizer.WithUserText("ActivityWizardRoundAsked", LinkedText.Of(Entry.Target!), Entry.To!),
         ActivityKind.WizardRoundAskWithdrawn => Localizer.WithUserText("ActivityWizardRoundAskWithdrawn", LinkedText.Of(Entry.Target!), Entry.From!),
@@ -117,6 +118,14 @@
         ActivityKind.WizardRoundReopened => Localizer.WithUserText("ActivityWizardRoundReopened", Entry.To!),
         ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
+    };
+
+    /// <summary>A Custom field's value as the activity holds <paramref name="value" />, a date or a duration in the reader's language.</summary>
+    private string ValueText(string value) => Entry.ValueKind switch
+    {
+        CustomFieldKind.Date when value.TryParseIsoDate(out DateOnly date) => date.ToWholeDate(),
+        CustomFieldKind.Duration when Duration.Read(value) is { } seconds => Localizer.DurationText(seconds),
+        _ => value,
     };
 
     private RenderFragment DateChange(string prefix)

@@ -8,16 +8,18 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Navigation
 @inject IBrowserFiles Files
 @inject IAttachmentService Attachments
 @inject IChangeFeed LiveFeed
+@inject ISigningOut SigningOut
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 @inject ILogger<EditorFiles> Logger
 
-@if (_waiting.Count > 0)
+@if (IsSending())
 {
-    <NavigationLock ConfirmExternalNavigation="true"/>
+    <ClosingLock IsLost="IsSending"/>
     <ul id="@Id" class="editor-uploads">
         @foreach (OfferedFile file in _waiting)
         {
@@ -92,6 +94,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        SigningOut.RemoveUploads(IsSending);
         if (_scans is not null)
             await _scans.DisposeAsync();
     }
@@ -138,6 +141,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        SigningOut.AddUploads(IsSending);
         if (Me is not { } me || Place is not { IsTextPicture: true })
             return;
 
@@ -151,6 +155,9 @@
         if (Limit is { } limit && Count + _underWay == 0)
             _failed.RemoveAll(file => file.Refusal == limit.TooMany);
     }
+
+    /// <summary>Whether a file is on its way or waits for its turn.</summary>
+    private bool IsSending() => _waiting.Count > 0;
 
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)

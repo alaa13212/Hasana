@@ -1,16 +1,22 @@
 @implements IDisposable
 @using Hasana.Application.Filtering
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<input id="@Id" class="input input-sm w-full" type="@(IsNumber ? "number" : "text")" step="@(IsNumber ? "any" : null)" dir="auto" autocomplete="off" maxlength="@FilterRules.MAX_VALUE_LENGTH" aria-label="@Label"
-       placeholder="@Localizer[IsNumber ? "FilterTypeNumber" : "FilterTypeWords"]" value="@_typed" @oninput="TypeAsync" @onchange="KeepAsync"/>
+<input id="@Id" class="input input-sm w-full" type="@(IsNumber ? "number" : "text")" step="@(IsNumber ? "any" : null)" dir="@(IsDuration ? null : "auto")" autocomplete="off" maxlength="@FilterRules.MAX_VALUE_LENGTH" aria-label="@Label"
+       placeholder="@Localizer[PlaceholderKey]" value="@_typed" @oninput="TypeAsync" @onchange="LeaveAsync"/>
+@if (_isUnreadable)
+{
+    <DurationNeeded Class="px-3"/>
+}
 
 @code {
     private readonly TypingPause _typing = new();
     private string _typed = string.Empty;
+    private bool _isUnreadable;
 
     /// <summary>The box's element id.</summary>
     [Parameter, EditorRequired]
@@ -20,7 +26,7 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The condition whose words or number are typed.</summary>
+    /// <summary>The condition whose words, number or duration are typed.</summary>
     [Parameter, EditorRequired]
     public FilterCondition Condition { get; set; } = null!;
 
@@ -28,13 +34,17 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private bool IsNumber => FilterFields.KindOf(Condition) == FilterFieldKind.Number;
+    private bool IsNumber => FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Number;
+
+    private bool IsDuration => FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Duration;
+
+    private string PlaceholderKey => IsDuration ? "DurationExample" : IsNumber ? "FilterTypeNumber" : "FilterTypeWords";
 
     private string Kept => Condition.Values.FirstOrDefault() ?? string.Empty;
 
     public void Dispose() => _typing.Dispose();
 
-    protected override void OnInitialized() => _typed = Kept;
+    protected override void OnInitialized() => _typed = IsDuration && Condition.Number() is { } seconds ? Localizer.DurationText(seconds) : Kept;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -45,18 +55,28 @@
     private async Task TypeAsync(ChangeEventArgs change)
     {
         _typed = (string?)change.Value ?? string.Empty;
+        _isUnreadable = false;
         if (await _typing.WaitAsync(Clock))
             await KeepAsync();
     }
 
+    private Task LeaveAsync()
+    {
+        _isUnreadable = ReadTyped() is null;
+        return KeepAsync();
+    }
+
+    /// <summary>Has the condition compare with what is typed, once it can be read.</summary>
     private Task KeepAsync()
     {
         _typing.Cancel();
-        string typed = _typed.Trim();
-        if (typed == Kept)
+        if (ReadTyped() is not { } typed || typed == Kept)
             return Task.CompletedTask;
 
         Condition.Values = typed.Length == 0 ? [] : [typed];
         return OnChanged.InvokeAsync();
     }
+
+    /// <summary>What is typed as the condition holds it, empty for nothing; null for a duration that cannot be read.</summary>
+    private string? ReadTyped() => IsDuration ? FilterValues.OfDuration(_typed) : _typed.Trim();
 }

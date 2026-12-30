@@ -24,11 +24,11 @@ The record of organisation setting, sign-in, team policy and Intake Rule changes
 The number of open tasks a member carries before triage shows them as full; an organisation setting. Unrelated to Weekly capacity.
 
 **Weekly capacity**:
-The most a member should carry in one week on a Workload, in tasks or in the sum of one number field name; an organisation default per measure that may be set otherwise for one member.
+The most a member should carry in one week on a Workload, in tasks or in the sum of one Number or Duration field name; an organisation default per measure that may be set otherwise for one member.
 _Avoid_: Workload capacity, capacity on its own
 
 **Workload**:
-A view of a team's or a portfolio's members by week, showing each member's dated, assigned, open tasks against their Weekly capacity. It counts all of a member's dated tasks, those outside the view as other work, by task count or by a number field name matched across projects.
+A view of a team's or a portfolio's members by week, showing each member's dated, assigned, open tasks against their Weekly capacity. It counts all of a member's dated tasks, those outside the view as other work, by task count or by a Number or Duration field name matched across projects.
 
 **Activity grid**:
 A square for each day of a year, darker the more work was finished that day, for the organisation, a team, a portfolio or a project; never for a person. It counts the work its subject holds now, private work included as a number only. Pages head it Finished work.
@@ -317,7 +317,7 @@ A project, and optionally a section of it, that a task is listed in. A task has 
 _Avoid_: Multi-homing, location
 
 **Custom field**:
-A named field of kind Text, Number or Dropdown that belongs to one project and whose value is set per task. A task shows the listed fields of the Homes its reader may read.
+A named field of kind Text, Number, Dropdown, Date (a day) or Duration (hours and minutes) that belongs to one project and whose value is set per task. A task shows the listed fields of the Homes its reader may read.
 _Avoid_: Property, attribute
 
 **Tag**:
@@ -412,7 +412,7 @@ A saved task of one project or Project template, with its subtasks, that new tas
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; each hand-off adds the one who made it, while Forwards, returns and Claims add nobody. The person just before the assignee decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review.
+The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review; with nobody assigned, the Requester decides, else the person asking.
 
 **Follower**:
 A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
@@ -461,7 +461,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing takes the place of the earlier one.
+A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
@@ -526,7 +526,7 @@ A Review asking whether the task's output is good to use or merge, in one or mor
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. An optional one is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Deliverable kind**:
-A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it. A Deliverable with no kind is plain work named by its Author.
+A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one until they save their own. A Deliverable with no kind is plain work named by its Author.
 
 **Reviewer**:
 A person named to give a verdict on a Deliverable, never its Author. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer, **Decline to review**.
@@ -544,7 +544,7 @@ One submission of a Deliverable, or one asking of a Decision request, within a R
 An Approve given on a round before the current one, or before an Attachment of the current round was put on or taken off, so for work that changed since. The project says whether it still counts. Objections never go stale.
 
 **Verdict**:
-A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round (again once an Approve is stale), or a Comment, any number. Any Reject rejects the Deliverable; otherwise any Request changes sends it back. A Pull request takes none in Hasana.
+A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one standing per reviewer per round, which they may change until somebody acts on it, or a Comment, any number. Any Reject rejects the Deliverable; otherwise any Request changes sends it back. A Pull request takes none in Hasana.
 
 **Approval rule**:
 How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.

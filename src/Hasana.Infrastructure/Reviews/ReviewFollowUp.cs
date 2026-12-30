@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -36,21 +37,31 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (task.IsWithReviewers && !didAwait)
             await places.ForgetBackAsync([task], cancellationToken);
 
+        DateOnly? due = task.DueDate;
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
         bool isPaused = transition.IsAwaited && !task.IsClosed && !task.IsMilestone;
+        if (pause is null && transition.WaitedSince is { } since && await FindEndedAsync(task.Id, since, cancellationToken) is { } ended && (isPaused || !ended.IsDueDateChangedSince(task)))
+        {
+            ended.Reopen(task, clock.GetUtcNow());
+            pause = ended;
+        }
+
         if (pause is null && isPaused)
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
         else if (pause is not null && !isPaused)
         {
-            await ResumeAsync(new Resumption(task, pause, transition.IsCalledOff), cancellationToken);
+            await ResumeAsync(new Resumption(task, pause, due, transition.IsCalledOff), cancellationToken);
             if (record is not null)
                 record.EndedPauseId = pause.Id;
         }
 
+        if (task.DueDate != due)
+            activity.Record(task, new ActivityChange(task.DueDate < due ? ActivityKind.DueDatePutBack : ActivityKind.DueDateExtended, due.ToIsoDate(), task.DueDate.ToIsoDate()));
+
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
 
-        bool hasLeftWaiting = didAwait && !task.IsWithReviewers && !task.IsClosed;
+        bool hasLeftWaiting = (didAwait || transition.WaitedSince is not null) && !task.IsWithReviewers && !task.IsClosed;
         if (hasLeftWaiting && !transition.IsCalledOff)
             await places.BringBackAsync(task, cancellationToken);
 
@@ -67,10 +78,16 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
         }
 
+        if (new StatusStep(transition.PreviousStatus, task.Status, task.IsMilestone).IsCompletion && record is not { IsNoticeHeld: true })
+            await notices.ProduceToRequesterAsync(task, NoticeKind.TaskCompleted, cancellationToken);
+
         if (transition.PreviousStatus.IsClosed() || !task.IsClosed)
             return null;
 
         TaskItem? nextCopy = await repeats.MakeNextAsync(task, cancellationToken);
+        if (nextCopy is not null)
+            transition.Reviews.Work?.Finalise(VerdictFinality.NextCopyMade);
+
         await dependencies.ReleaseAsync(task, record, cancellationToken);
         return nextCopy;
     }
@@ -88,6 +105,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId) { AssigneeTeamId = back.TeamId });
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
+            await notices.ProduceGivenAsync(GivenTask.Of(task, new AssignmentPlacement(back.TeamId)), cancellationToken);
             activity.RecordStartMoved(task, task.SendToIntake(back.TeamId, clock.GetUtcNow()));
             return;
         }
@@ -96,31 +114,36 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (back.PersonId != actor.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 
+        AssignmentPlacement placement = new(back.TeamId, back.PersonId);
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
-        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId), clock.GetUtcNow());
+        await notices.ProduceGivenAsync(GivenTask.Of(task, placement), cancellationToken);
+        task.Place(placement, clock.GetUtcNow());
         task.LeaveIntake();
     }
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
         db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);
 
+    /// <summary>The last pause of the task when a verdict given at <paramref name="answeredAt" /> came in it and it has ended since; null otherwise.</summary>
+    private async Task<DueDatePause?> FindEndedAsync(long taskId, DateTimeOffset answeredAt, CancellationToken cancellationToken)
+    {
+        DueDatePause? last = await db.DueDatePauses.Where(pause => pause.TaskId == taskId).OrderByDescending(pause => pause.PausedAt).ThenByDescending(pause => pause.Id).FirstOrDefaultAsync(cancellationToken);
+        return last is null || last.PausedAt > answeredAt || last.ResumedAt < answeredAt ? null : last;
+    }
+
     /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>
     private async Task ResumeAsync(Resumption resumption, CancellationToken cancellationToken)
     {
-        (TaskItem task, DueDatePause pause, bool isCalledOff) = resumption;
+        (TaskItem task, DueDatePause pause, DateOnly? due, bool isCalledOff) = resumption;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         int days = pause.Resume(calendar, isCalledOff ? 0 : DueDatePause.LEAST_DAYS_WHEN_ANSWERED);
-        if (task.IsClosed || days == 0)
-            return;
-
-        DueDateChange change = task.ExtendDueDate(days, calendar);
-        if (change.From != change.To)
-            activity.Record(task, new ActivityChange(ActivityKind.DueDateExtended, change.From.ToIsoDate(), change.To.ToIsoDate()));
-
-        if (change.DidPassRequested)
+        (DateOnly?, DateOnly?) before = (task.DueDate, task.OriginalDueDate);
+        DueDateChange change = task.IsClosed || days == 0 ? default : task.ExtendDueDate(days, calendar);
+        pause.NoteEnd(task, before);
+        if (change.DidPassRequested && !(due > task.RequestedDate))
             await notices.ProduceDueDateExtendedAsync(task, cancellationToken);
     }
 
-    /// <summary>A pause of a task to end, and whether what was asked was called off.</summary>
-    private readonly record struct Resumption(TaskItem Task, DueDatePause Pause, bool IsCalledOff);
+    /// <summary>A pause of a task to end, the Due date the task had before the change that ends it, and whether what was asked was called off.</summary>
+    private readonly record struct Resumption(TaskItem Task, DueDatePause Pause, DateOnly? DueDate, bool IsCalledOff);
 }

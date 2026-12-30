@@ -38,6 +38,18 @@ public sealed class SignInTests(PostgresContainer postgres)
         Assert.Null((await signIn.GetStateAsync(Ct)).Person);
     }
 
+    [Theory]
+    [InlineData(" ", SetupTests.PASSWORD, Refusal.MissingEmail)]
+    [InlineData(SetupTests.ADMIN_EMAIL, "", Refusal.MissingPassword)]
+    public async Task An_empty_email_or_password_is_refused_as_missing(string email, string password, Refusal expected)
+    {
+        await using HasanaSession server = postgres.SharedSession();
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => server.Api<ISignInService>(new CookieContainer()).SignInAsync(new PasswordSignIn { Email = email, Password = password }, Ct));
+
+        Assert.Equal(expected, refusal.Reason);
+    }
+
     [Fact]
     public async Task Signing_out_without_a_session_does_nothing()
     {

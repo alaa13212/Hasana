@@ -24,6 +24,8 @@ internal static class ActivityQueryExtensions
     private static readonly ActivityKind[] FIELD_KINDS = KindsNaming(ActivityTarget.CustomField);
     private static readonly ActivityKind[] TAG_KINDS = KindsNaming(ActivityTarget.Tag);
     private static readonly ActivityKind[] SUBTASK_KINDS = KindsNaming(ActivityTarget.Subtask);
+    private static readonly ActivityKind[] GIVING_KINDS = [.. ActivityKindExtensions.GIVING_KINDS];
+    private static readonly ActivityKind[] INTAKE_KINDS = [.. ActivityKindExtensions.INTAKE_KINDS];
     private static readonly ActivityKind[] MAIN_KINDS = [.. ActivityKindExtensions.MAIN_KINDS];
     private static readonly ActivityKind[] REVIEW_KINDS = [.. ActivityKindExtensions.REVIEW_KINDS];
 
@@ -52,6 +54,17 @@ internal static class ActivityQueryExtensions
 
         List<TEntry> read = await entries.OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).Take(size + 1).ToListAsync(cancellationToken);
         return new ActivityPage<TEntry>(read.Take(size).ToList(), read.Count > size);
+    }
+
+    /// <summary>Those of the entries of the task with <paramref name="taskId" /> made before the one with <paramref name="entryId" />; all of the task's when that is null.</summary>
+    public static IQueryable<TaskActivity> OfTaskBefore(this IQueryable<TaskActivity> entries, long taskId, long? entryId) =>
+        entries.Where(entry => entry.TaskId == taskId && (entryId == null || entry.Id < entryId));
+
+    /// <summary>Whether <paramref name="entries" />, all of one task, tell that it was given to a person after it waited in an Intake.</summary>
+    public static Task<bool> HaveGivenOutOfIntakeAsync(this IQueryable<TaskActivity> entries, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskActivity> landings = entries.Where(entry => INTAKE_KINDS.Contains(entry.Kind) && entry.AssigneeId == null && entry.AssigneeTeamId != null);
+        return entries.AnyAsync(entry => GIVING_KINDS.Contains(entry.Kind) && landings.Any(landing => landing.Id < entry.Id), cancellationToken);
     }
 
     /// <summary>Those of the entries that <paramref name="mode" /> of a task's feed shows.</summary>

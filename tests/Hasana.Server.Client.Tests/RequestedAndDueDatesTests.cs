@@ -132,6 +132,19 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "moved the Due date back from", "by changing their verdict")]
+    [InlineData("ar", "إعادة تاريخ الاستحقاق من", "بتغيير القرار")]
+    public void Activity_sentence_of_a_Due_date_put_back_says_a_changed_verdict_did_it(string code, string moved, string by)
+    {
+        UseLanguage(code);
+
+        string sentence = TextOf(RenderShift(ActivityKind.DueDatePutBack, null));
+
+        Assert.Contains(moved, sentence);
+        Assert.Contains(by, sentence);
+    }
+
+    [Theory]
     [InlineData("en", "shifted the Due date from", "because “Sketch the hero” moved", "Private task")]
     [InlineData("ar", "أزاح تاريخ الاستحقاق من", "لأن «Sketch the hero» تأخرت", "مهمة خاصة")]
     public void Activity_sentence_names_the_task_moved_by_hand_behind_a_shift_or_Private_task(string code, string shifted, string because, string privateTask)

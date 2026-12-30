@@ -10,7 +10,7 @@ public abstract class WeeklyCapacityFormBase
     [DefinedValue(Refusal.UnknownWeeklyCapacityMeasure)]
     public WeeklyCapacityMeasureKind Kind { get; set; }
 
-    /// <summary>The Number custom field name; empty for task count.</summary>
+    /// <summary>The custom field name; empty for task count.</summary>
     public string FieldName { get; set; } = string.Empty;
 
     /// <summary>The capacity from 0, whole for task count; null removes it, which task count's default cannot do.</summary>

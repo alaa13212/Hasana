@@ -222,7 +222,7 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
 
         Assert.NotEmpty(page.FindAll($"{OFFER}-add"));
         Assert.NotEmpty(page.Find(OFFER).QuerySelectorAll(".text-error, [role=alert]"));
-        Assert.Equal("quick-add-31-lines-add", _elements.Focused[^1]);
+        Assert.Equal("quick-add-31-lines-form", Assert.Single(_elements.RefusalsGoneTo));
         Assert.False(page.Find($"{OFFER}-keep").HasAttribute("disabled"));
     }
 

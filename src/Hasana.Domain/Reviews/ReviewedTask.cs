@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Tasks;
@@ -103,6 +104,41 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             deliverable.CurrentRound.AnswerSettledAsk(Askee.OfPerson(verdict.ReviewerId), verdict.At);
 
         return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At));
+    }
+
+    /// <summary>
+    ///     Records the verdict a reviewer gives in place of the one they gave before on the same round, and follows any resulting change in review
+    ///     status as if the first had not been given; a task that opens again has the Decision requests back that were withdrawn as it closed.
+    /// </summary>
+    public ReviewTransition ChangeVerdict(VerdictChange change)
+    {
+        (Deliverable deliverable, ReviewVerdict verdict, WorkingCalendar calendar) = change;
+        WorkReview review = Reviews.Work!;
+        WorkStatus before = Reviews.Status;
+        ReviewOutcome outcome = review.Outcome;
+        ReviewOutcome part = deliverable.Outcome;
+        bool didWait = Reviews.IsAwaited && !Task.IsClosed;
+        DateTimeOffset? closedAt = Task.ClosedAt;
+        bool isPendingBefore = deliverable.IsPending;
+        ReviewVerdict replaced = deliverable.AnswerOf(verdict.ReviewerId)!;
+        IReadOnlyDictionary<Deliverable, DateTimeOffset> ended = review.OpenEndedByRule();
+        review.TakeBack(deliverable, verdict.ReviewerId);
+        bool isWaitedOn = Reviews.IsAwaited;
+        verdict.IsChange = true;
+        review.Answer(deliverable, verdict);
+        if (verdict.Kind == Verdict.Comment)
+            deliverable.CurrentRound.ReopenAnsweredAsk(Askee.OfPerson(verdict.ReviewerId));
+
+        foreach ((Deliverable other, DateTimeOffset end) in ended.Where(pair => review.Outcome == outcome && (pair.Key != deliverable || deliverable.Outcome == part)))
+            review.SetEndByRule(other, end);
+
+        if (!isPendingBefore && deliverable.IsPending)
+            deliverable.CurrentRound.StartDueOver(calendar);
+
+        if (closedAt is not null && Reviews.Status != before && !Reviews.Status.IsClosed())
+            UndoWithdraw(Reviews.DecisionRequests.Where(decision => decision.CurrentRound.EndedAt == closedAt));
+
+        return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At)) with { WaitedSince = isWaitedOn && !didWait ? replaced.At : null };
     }
 
     /// <summary>Records an attachment change on a deliverable's current round and follows any resulting change in review status.</summary>
@@ -213,7 +249,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     /// <summary>
     ///     Puts the task back as it stood before <paramref name="change" />, opening again the Review rounds it ended and the Decision requests it
-    ///     withdrew, at <paramref name="now" />; answers whether it did, which a change to those reviews since stops.
+    ///     withdrew and letting the verdicts it left final be changed, at <paramref name="now" />; answers whether it did, which a change to those reviews since stops.
     /// </summary>
     public bool Undo(StatusChange change, DateTimeOffset now)
     {
@@ -224,9 +260,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
             return false;
 
         Reviews.Work?.UndoEnd(ended);
-        foreach (DecisionRequest decision in withdrawn)
-            decision.UndoWithdraw();
-
+        Reviews.Work?.UndoFinality(change.FinalVerdictIds);
+        UndoWithdraw(withdrawn);
         Task.UndoStatusChange(change);
         Reviews.NoteAwaitedOn(Task, now);
         return true;
@@ -276,6 +311,13 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// <summary>Whether <paramref name="to" /> is what the review panel offers after a rejection: rework as In progress, or closing as Rejected.</summary>
     private bool IsRejectionAnswer(WorkStatus to) =>
         (Task.Status == WorkStatus.ReviewRejected && to == WorkStatus.InProgress) || (to == WorkStatus.Rejected && Reviews.Work is { HasOpenRejection: true });
+
+    /// <summary>Opens the withdrawn <paramref name="requests" /> again.</summary>
+    private static void UndoWithdraw(IEnumerable<DecisionRequest> requests)
+    {
+        foreach (DecisionRequest decision in requests)
+            decision.UndoWithdraw();
+    }
 
     /// <summary>A transition that leaves the status of the task, whose reviews stand as <paramref name="state" /> says.</summary>
     private ReviewTransition Unchanged(TaskReviewState state, IReadOnlyList<ActivityChange> entries) =>

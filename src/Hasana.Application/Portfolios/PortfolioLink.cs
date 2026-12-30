@@ -15,6 +15,12 @@ public static class PortfolioLink
     /// <summary>The <see cref="VIEW_QUERY" /> of the Timeline.</summary>
     public const string TIMELINE_VIEW = "timeline";
 
+    /// <summary>The query naming what a portfolio's items are grouped by: the id of one of its Dropdown fields, or <see cref="NO_GROUP" />; without it the portfolio's saved grouping holds.</summary>
+    public const string GROUP_BY_QUERY = "by";
+
+    /// <summary>The <see cref="GROUP_BY_QUERY" /> of no grouping.</summary>
+    public const string NO_GROUP = "none";
+
     /// <summary>The path of a portfolio's page.</summary>
     public static string PathOf(long portfolioId) => $"{ROOT}/{portfolioId}";
 

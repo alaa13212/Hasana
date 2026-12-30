@@ -108,8 +108,14 @@
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>Enter one email address, such as name@example.com.</value>
   </data>
+  <data name="RefusalMissingEmail" xml:space="preserve">
+    <value>Enter your email.</value>
+  </data>
   <data name="RefusalShortPassword" xml:space="preserve">
     <value>Use at least 14 characters.</value>
+  </data>
+  <data name="RefusalMissingPassword" xml:space="preserve">
+    <value>Enter your password.</value>
   </data>
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>That email and password don't match an account.</value>
@@ -413,6 +419,18 @@
   </data>
   <data name="NumberNeeded" xml:space="preserve">
     <value>Use a number.</value>
+  </data>
+  <data name="DurationNeeded" xml:space="preserve">
+    <value>Write hours and minutes, such as 1h 30m, 1.5h or 90m.</value>
+  </data>
+  <data name="DurationExample" xml:space="preserve">
+    <value>Such as 1h 30m</value>
+  </data>
+  <data name="DurationHours" xml:space="preserve">
+    <value>{0}h</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0}m</value>
   </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>Use a whole number.</value>
@@ -816,6 +834,9 @@
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>Enter the team's name.</value>
   </data>
+  <data name="RefusalMissingTeam" xml:space="preserve">
+    <value>Choose a team.</value>
+  </data>
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>This team no longer exists. Reload the page.</value>
   </data>
@@ -830,6 +851,9 @@
   </data>
   <data name="RefusalParentTeamRetired" xml:space="preserve">
     <value>The team above it is retired. Bring that team back first, or place this one elsewhere.</value>
+  </data>
+  <data name="RefusalMissingPerson" xml:space="preserve">
+    <value>Choose a person.</value>
   </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>Choose a person from the list.</value>
@@ -921,6 +945,9 @@
   <data name="RefusalUnknownSection" xml:space="preserve">
     <value>This section no longer exists. Reload the page.</value>
   </data>
+  <data name="RefusalMissingTask" xml:space="preserve">
+    <value>Choose a task.</value>
+  </data>
   <data name="RefusalUnknownTask" xml:space="preserve">
     <value>This task no longer exists. Reload the page.</value>
   </data>
@@ -971,6 +998,27 @@
   </data>
   <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
     <value>Require authenticator codes</value>
+  </data>
+  <data name="AddOwnAuthenticatorCode" xml:space="preserve">
+    <value>Add yours</value>
+  </data>
+  <data name="PeopleHeldBackZero" xml:space="preserve">
+    <value>Everyone has an authenticator code.</value>
+  </data>
+  <data name="PeopleHeldBackOne" xml:space="preserve">
+    <value>One person has no authenticator code. Turning this on holds them back at once, until they add one.</value>
+  </data>
+  <data name="PeopleHeldBackTwo" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackFew" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackMany" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
+  </data>
+  <data name="PeopleHeldBackOther" xml:space="preserve">
+    <value>{0} people have no authenticator code. Turning this on holds them back at once, until each adds one.</value>
   </data>
   <data name="SettingOn" xml:space="preserve">
     <value>On</value>
@@ -1034,6 +1082,9 @@
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>This account has no authenticator code.</value>
+  </data>
+  <data name="RefusalOwnAuthenticatorCodeMissing" xml:space="preserve">
+    <value>Add your own authenticator code before you require them.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
@@ -1506,6 +1557,12 @@
   <data name="CustomFieldKindDropdown" xml:space="preserve">
     <value>Dropdown</value>
   </data>
+  <data name="CustomFieldKindDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="CustomFieldKindDuration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
   <data name="RefusalMissingFieldName" xml:space="preserve">
     <value>Enter the field's name, up to 200 characters.</value>
   </data>
@@ -1513,10 +1570,25 @@
     <value>Another field here already has this name.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
-    <value>Pick Text, Number or Dropdown.</value>
+    <value>Pick one of the kinds offered.</value>
   </data>
-  <data name="RefusalInvalidFieldOptions" xml:space="preserve">
-    <value>A Dropdown needs at least one option, each named once; other fields have none.</value>
+  <data name="RefusalFieldOptionsOutsideDropdown" xml:space="preserve">
+    <value>Only a Dropdown has options.</value>
+  </data>
+  <data name="RefusalMissingFieldOptions" xml:space="preserve">
+    <value>Add at least one option.</value>
+  </data>
+  <data name="RefusalMissingFieldOptionName" xml:space="preserve">
+    <value>Name this option.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOption" xml:space="preserve">
+    <value>Two options have the same name.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOptionNamed" xml:space="preserve">
+    <value>Two options are called {0}.</value>
+  </data>
+  <data name="RefusalMissingField" xml:space="preserve">
+    <value>Choose a field.</value>
   </data>
   <data name="RefusalUnknownField" xml:space="preserve">
     <value>This field no longer exists. Reload the page.</value>
@@ -2064,6 +2136,9 @@
   <data name="ActivityReturnedToIntake" xml:space="preserve">
     <value>returned the task to the Intake: {0}</value>
   </data>
+  <data name="RefusalHandOffNotAllowed" xml:space="preserve">
+    <value>Only the task's assignee can hand it off.</value>
+  </data>
   <data name="RefusalNotTheAssignee" xml:space="preserve">
     <value>Only the task's assignee can return it to the Intake.</value>
   </data>
@@ -2087,6 +2162,9 @@
   </data>
   <data name="AskAnother" xml:space="preserve">
     <value>Ask someone else too</value>
+  </data>
+  <data name="AddDecider" xml:space="preserve">
+    <value>Add another decider</value>
   </data>
   <data name="AskToApprove" xml:space="preserve">
     <value>Ask {0} to approve this by {1}</value>
@@ -2288,6 +2366,39 @@
   </data>
   <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
     <value>You already gave your verdict on this round.</value>
+  </data>
+  <data name="RefusalNoVerdictToChange" xml:space="preserve">
+    <value>You have no verdict on this round to change.</value>
+  </data>
+  <data name="RefusalSameVerdict" xml:space="preserve">
+    <value>That is the verdict you gave. Pick another.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNewRound" xml:space="preserve">
+    <value>It is too late to change your verdict: another round has started.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterStatusSet" xml:space="preserve">
+    <value>It is too late to change your verdict: someone has changed the task’s status since.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNextCopy" xml:space="preserve">
+    <value>It is too late to change your verdict: the next copy of this repeating task was made.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterReturn" xml:space="preserve">
+    <value>It is too late to change your approval: it gave the task back to the person who handed it off. They can ask for another review.</value>
+  </data>
+  <data name="ChangeVerdict" xml:space="preserve">
+    <value>Change verdict</value>
+  </data>
+  <data name="ChangeVerdictOn" xml:space="preserve">
+    <value>Change verdict on {0}</value>
+  </data>
+  <data name="ChangeVerdictHint" xml:space="preserve">
+    <value>“Comment only” takes your verdict back, and the review waits for you again.</value>
+  </data>
+  <data name="VerdictChanged" xml:space="preserve">
+    <value>changed their verdict</value>
+  </data>
+  <data name="VerdictTakenBack" xml:space="preserve">
+    <value>took back their verdict</value>
   </data>
   <data name="RefusalUnknownVerdict" xml:space="preserve">
     <value>Pick a verdict.</value>
@@ -2792,6 +2903,18 @@
   </data>
   <data name="RefusalDecisionNotWaiting" xml:space="preserve">
     <value>This request no longer waits for a decision.</value>
+  </data>
+  <data name="RefusalAnswerDueInPast" xml:space="preserve">
+    <value>Pick today or a later day.</value>
+  </data>
+  <data name="AnswerEndingWithdrawn" xml:space="preserve">
+    <value>The question was withdrawn. Your answer was not sent.</value>
+  </data>
+  <data name="AnswerEndingAnswered" xml:space="preserve">
+    <value>The question was already answered. Your answer was not sent.</value>
+  </data>
+  <data name="AnswerEndingNotAsked" xml:space="preserve">
+    <value>The question no longer waits for your answer, which was not sent.</value>
   </data>
   <data name="RefusalDecisionChanged" xml:space="preserve">
     <value>The request changed while you were reading it. Read it again, then answer.</value>
@@ -3678,6 +3801,9 @@
   <data name="ActivityDueDateExtended" xml:space="preserve">
     <value>moved the Due date from {0} to {1} for the time it was paused</value>
   </data>
+  <data name="ActivityDueDatePutBack" xml:space="preserve">
+    <value>moved the Due date back from {0} to {1} by changing their verdict</value>
+  </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>Submitted on time</value>
   </data>
@@ -3830,6 +3956,9 @@
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>From {0}</value>
+  </data>
+  <data name="DeliverableKindInheritedHint" xml:space="preserve">
+    <value>This kind comes from {0}. What you save here replaces it for this team and the teams below.</value>
   </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>Turned off</value>
@@ -4004,6 +4133,18 @@
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
     <value>Pull requests keep their last state until an app is connected again. The app itself stays on GitHub.</value>
+  </data>
+  <data name="GitHubReplace" xml:space="preserve">
+    <value>Replace the connection</value>
+  </data>
+  <data name="GitHubReplaceTitle" xml:space="preserve">
+    <value>Replace the connection?</value>
+  </data>
+  <data name="GitHubReplaceMessage" xml:space="preserve">
+    <value>These keys take the place of those Hasana uses now for the app {0}.</value>
+  </data>
+  <data name="GitHubReplaceAppMessage" xml:space="preserve">
+    <value>Once GitHub brings you back with the new app, Hasana stops using the app {0} and uses the new one.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>Webhooks are delivered to this address:</value>
@@ -5913,6 +6054,9 @@
   <data name="TaskCount" xml:space="preserve">
     <value>Task count</value>
   </data>
+  <data name="MeasureInHours" xml:space="preserve">
+    <value>{0} (hours)</value>
+  </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>Default {0}</value>
   </data>
@@ -5938,7 +6082,7 @@
     <value>Use a number from 0, and a whole number for tasks.</value>
   </data>
   <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
-    <value>That is not a Number field in any project.</value>
+    <value>That is not a Number or Duration field in any project.</value>
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin or a lead of one of the member's teams can set their weekly capacity.</value>
@@ -6587,6 +6731,12 @@
   </data>
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>A decision cannot be dated after today.</value>
+  </data>
+  <data name="DecisionsPickedDecider" xml:space="preserve">
+    <value>Picked person {0}</value>
+  </data>
+  <data name="DecisionsUnknownDecider" xml:space="preserve">
+    <value>Unknown person</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
     <value>A recorded decision names at most 50 people, links at most 100 tasks and supersedes at most 50 decisions.</value>
@@ -8193,6 +8343,9 @@
   <data name="FormQuestionKindDate" xml:space="preserve">
     <value>Date</value>
   </data>
+  <data name="FormQuestionKindDuration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
   <data name="FormQuestionKindHeading" xml:space="preserve">
     <value>Heading and text</value>
   </data>
@@ -9474,6 +9627,21 @@
   <data name="TaskGroupSpanLater" xml:space="preserve">
     <value>Later</value>
   </data>
+  <data name="TaskGroupLengthUpToOneHour" xml:space="preserve">
+    <value>Up to 1 hour</value>
+  </data>
+  <data name="TaskGroupLengthUpToFourHours" xml:space="preserve">
+    <value>Up to 4 hours</value>
+  </data>
+  <data name="TaskGroupLengthUpToEightHours" xml:space="preserve">
+    <value>Up to 8 hours</value>
+  </data>
+  <data name="TaskGroupLengthUpToFortyHours" xml:space="preserve">
+    <value>Up to 40 hours</value>
+  </data>
+  <data name="TaskGroupLengthLonger" xml:space="preserve">
+    <value>Longer than 40 hours</value>
+  </data>
   <data name="NoAssignee" xml:space="preserve">
     <value>No assignee</value>
   </data>
@@ -9485,6 +9653,9 @@
   </data>
   <data name="GroupToChange" xml:space="preserve">
     <value>To move a task to another group, change its value in the task.</value>
+  </data>
+  <data name="GroupItemToChange" xml:space="preserve">
+    <value>To move an item to another group, change its value in the {0} column.</value>
   </data>
   <data name="GroupedByCompletion" xml:space="preserve">
     <value>Tasks stand by the day they were completed, so they can't move to another group.</value>
@@ -10923,6 +11094,9 @@
   <data name="NoticeTopicMentions" xml:space="preserve">
     <value>Mentions of you, or of a team you lead or dispatch for</value>
   </data>
+  <data name="NoticeTopicComments" xml:space="preserve">
+    <value>Comments on tasks assigned to you, asked for by you or followed</value>
+  </data>
   <data name="NoticeTopicRestOfActivity" xml:space="preserve">
     <value>The rest of Activity</value>
   </data>
@@ -12047,6 +12221,12 @@
   </data>
   <data name="PasswordSavedUseProvider" xml:space="preserve">
     <value>Your password is saved. Sign in with your organisation account to go on.</value>
+  </data>
+  <data name="PasswordSavedUseCode" xml:space="preserve">
+    <value>Password saved. Sign in with it and your authenticator code.</value>
+  </data>
+  <data name="AskForNewResetLink" xml:space="preserve">
+    <value>Ask for a new link</value>
   </data>
   <data name="AcceptInviteIntroProvider" xml:space="preserve">
     <value>Choose a password for your Hasana account, then sign in with your organisation account.</value>
@@ -13311,6 +13491,9 @@
   <data name="PaletteTab" xml:space="preserve">
     <value>Tab</value>
   </data>
+  <data name="RefusalMissingTemplateProject" xml:space="preserve">
+    <value>Choose the project the template goes in.</value>
+  </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>Choose the project the task goes in.</value>
   </data>
@@ -13970,6 +14153,9 @@
   </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>Hasana doesn’t understand this date. Try 28 dec, friday or +3.</value>
+  </data>
+  <data name="DateAfterToday" xml:space="preserve">
+    <value>Pick today or an earlier day.</value>
   </data>
   <data name="DatesTaking" xml:space="preserve">
     <value>{0} – {1}, {2}</value>
@@ -16034,6 +16220,12 @@
   </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>File or link left off the task: Asana did not give it or Hasana did not download it</value>
+  </data>
+  <data name="ImportReportKindTaskDurationDropped" xml:space="preserve">
+    <value>Duration left off the task: it is negative or over 100,000 hours</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDurationDropped" xml:space="preserve">
+    <value>Duration left off: it is negative or over 100,000 hours</value>
   </data>
   <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
     <value>Approval became an ordinary task; in Asana it was pending</value>

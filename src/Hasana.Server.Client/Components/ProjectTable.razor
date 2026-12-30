@@ -12,7 +12,7 @@
             <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
             @if (project.Kind == ProjectKind.Backlog)
             {
-                <span class="project-kind badge badge-ghost badge-sm">@Localizer.Name(project.Kind)</span>
+                <span class="project-kind badge badge-ghost badge-sm" title="@Localizer.Name(project.Kind)">@Localizer.Name(project.Kind)</span>
             }
             <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
         </span>

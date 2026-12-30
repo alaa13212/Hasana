@@ -16,14 +16,16 @@
         }
     </div>
     @ChildContent
-    <ul>
-        @foreach (AgendaEntry entry in Entries)
-        {
-            long taskId = entry.Task.Row.Id;
-            <li @key="entry.Task.Key">
-                <TimelineAgendaTask Id="@($"{Id}-task-{entry.Task.Key}")" Task="entry.Task" Span="entry.Span" IsInConflict="entry.Task.Owed is null && TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
-            </li>
-        }
+    <ul id="@ListId">
+        <RowsInView TItem="AgendaEntry" ListId="@ListId" Items="Entries" FirstCount="FirstCount" Context="entries">
+            @foreach (AgendaEntry entry in entries)
+            {
+                long taskId = entry.Task.Row.Id;
+                <li @key="entry.Task.Key">
+                    <TimelineAgendaTask Id="@($"{Id}-task-{entry.Task.Key}")" Task="entry.Task" Span="entry.Span" IsInConflict="entry.Task.Owed is null && TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
+                </li>
+            }
+        </RowsInView>
     </ul>
 </section>
 
@@ -56,6 +58,10 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<AgendaEntry> Entries { get; set; } = [];
 
+    /// <summary>How many of the tasks are drawn before they come near the window.</summary>
+    [Parameter]
+    public int FirstCount { get; set; } = FirstRows.STEP;
+
     /// <summary>The ids of the tasks whose dates break a dependency.</summary>
     [Parameter]
     public IReadOnlySet<long> TaskIdsInConflict { get; set; } = new HashSet<long>();
@@ -63,4 +69,6 @@
     /// <summary>Runs with the id of the task that is tapped.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    private string ListId => $"{Id}-tasks";
 }

@@ -317,6 +317,23 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Choose the project the task goes in.")]
+    [InlineData("ar", "اختر المشروع الذي توضع فيه المهمة.")]
+    public async Task Adding_to_no_project_asks_for_one_beside_the_choice(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await OpenAsync(page, "move");
+        await page.Find("#selection-add-to-project").ClickAsync();
+
+        await page.Find("#selection-form-project-form").SubmitAsync();
+
+        Assert.Equal(refusal, page.Find("#selection-project-refusal").TextContent);
+        Assert.Empty(Server.CallsTo<ISelectionService>(service => service.AddToProjectAsync(default!, default)));
+        Assert.DoesNotContain("selection-form-project", _elements.ClosedDialogs);
+    }
+
     [Fact]
     public async Task Only_the_projects_the_person_may_work_on_are_offered()
     {
@@ -363,11 +380,27 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public async Task All_get_a_duration_typed_as_hours_and_minutes(string code)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0) { Links = [LinkOf(12), LinkOf(13)], Fields = [new SelectionField("Launch", new CustomFieldSummary(9, "Effort", CustomFieldKind.Duration, []))] });
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await OpenAsync(page, "more");
+        await page.Find("#selection-field-9").ClickAsync();
+        await page.Find("#selection-field-value").ChangeAsync("1h 30m");
+        await page.Find("#selection-form-field-form").SubmitAsync();
+
+        SelectionFieldForm answer = Assert.Single(Server.Sent<ISelectionService, SelectionFieldForm>(service => service.SetFieldValueAsync(default!, default)));
+        Assert.Equal((9, 5400), (answer.FieldId, answer.Seconds));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public async Task Requests_are_triaged_together_and_what_no_task_allows_is_not_offered(string code)
     {
         UseLanguage(code);
         BlockingTask[] all = [new(21, "Set up the rig", Refusal.NotTheAssignee)];
-        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, all), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
+        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, [new(21, "Set up the rig", Refusal.HandOffNotAllowed)]), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, 1));
         await _mouse.ToggleAsync("intake-task-21");
         await OpenAsync(page, "more");

@@ -28,13 +28,13 @@ public sealed class WorkloadQuery
     [Description("How many weeks, at most 26.")]
     public int Weeks { get; set; } = DEFAULT_WEEKS;
 
-    /// <summary>Whether the Workload counts tasks or sums a number field.</summary>
+    /// <summary>Whether the Workload counts tasks or sums a Number or a Duration field.</summary>
     [DefinedValue(Refusal.UnknownWeeklyCapacityMeasure)]
-    [Description("Whether to count tasks or to sum a number field.")]
+    [Description("Whether to count tasks or to sum a Number field or, in hours, a Duration one.")]
     public WeeklyCapacityMeasureKind Kind { get; set; }
 
-    /// <summary>The Number custom field name summed, matched across projects ignoring case; empty for task count.</summary>
-    [Description("The name of the Number custom field to sum, with NumberField.")]
+    /// <summary>The custom field name summed, matched across projects ignoring case; empty for task count.</summary>
+    [Description("The name of the custom field to sum, with NumberField or DurationField.")]
     public string FieldName { get; set; } = string.Empty;
 
     /// <summary>The measure the Workload is in.</summary>

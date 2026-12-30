@@ -1,6 +1,7 @@
 using Hasana.Application.Capacity;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -10,19 +11,19 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Which Weekly capacity applies: a member's override, else the Organisation default, else the built-in one.</summary>
 internal static class WeeklyCapacityExtensions
 {
-    /// <summary>Task count, then each Number custom field name of the workspace by name, one for names that differ only in case.</summary>
+    /// <summary>Task count, then each Number and Duration custom field name of the workspace by name, one of a kind for names that differ only in case.</summary>
     public static async Task<IReadOnlyList<WeeklyCapacityMeasure>> ReadWeeklyCapacityMeasuresAsync(this HasanaDbContext db, CancellationToken cancellationToken)
     {
-        List<string> names = await db.CustomFields.AsNoTracking()
-            .Where(field => field.Kind == CustomFieldKind.Number)
-            .Select(field => field.Name)
+        var named = await db.CustomFields.AsNoTracking()
+            .Where(field => CustomFieldKindExtensions.SUMMED_KINDS.Contains(field.Kind))
+            .Select(field => new { field.Kind, field.Name })
             .Distinct()
             .ToListAsync(cancellationToken);
-        IEnumerable<WeeklyCapacityMeasure> fields = names
-            .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.Min(StringComparer.Ordinal)!)
-            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(WeeklyCapacityMeasure.OfField);
+        IEnumerable<WeeklyCapacityMeasure> fields = named
+            .GroupBy(field => (field.Kind, Name: field.Name.ToLowerInvariant()))
+            .Select(group => (group.Key.Kind, Name: group.Select(field => field.Name).Min(StringComparer.Ordinal)!))
+            .OrderBy(field => field.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(field => field.Kind)
+            .Select(field => field.Kind == CustomFieldKind.Duration ? WeeklyCapacityMeasure.OfDuration(field.Name) : WeeklyCapacityMeasure.OfNumber(field.Name));
         return [WeeklyCapacityMeasure.TASK_COUNT, .. fields];
     }
 

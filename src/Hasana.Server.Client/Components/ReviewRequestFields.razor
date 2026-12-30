@@ -39,6 +39,7 @@
             <p id="@($"review-unable-{index}")" class="field-hint text-muted">@Localizer.UnableRequired(unable)</p>
         }
         <FieldMessages Id="@($"review-reviewers-{index}-refusal")" Field="FieldIdentifier.Create(() => part.ReviewerIds)"/>
+        <FieldMessages Id="@($"review-due-{index}-refusal")" Field="FieldIdentifier.Create(() => part.DueDate)"/>
         @if (part.TeamId is not null)
         {
             <p id="review-team-hint-@index" class="field-hint text-muted">@Localizer["AskedTeamHint"]</p>
@@ -189,7 +190,7 @@
                        LockedText="@Localizer["RequiredReviewer"]"/>;
 
     private RenderFragment DueOf(int index, DeliverableForm part) =>
-        @<div><DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" @bind-Value="part.DueDate"/></div>;
+        @<div><DatePicker Id="@($"review-due-{index}")" Label="@Localizer["ReviewDueDate"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" Value="part.DueDate" ValueChanged="date => DateOn(part, date)"/></div>;
 
     protected override void OnParametersSet()
     {
@@ -218,6 +219,14 @@
     {
         foreach (DeliverableForm part in Request.Deliverables.Where(part => part.DueDate is null).ToList())
             Prefill(() => part.DueDate = DefaultDue);
+    }
+
+    /// <summary>Takes the Review due date picked, which may be past only when it is the one the deliverable being changed has.</summary>
+    private void DateOn(DeliverableForm part, DateOnly? date)
+    {
+        part.DueDate = date;
+        part.EarliestDue = Calendar is { } calendar ? new EarliestDue(calendar.Today, part.Id is null ? null : AskedOf(part)?.DueDate) : null;
+        Form.NotifyFieldChanged(FieldIdentifier.Create(() => part.DueDate));
     }
 
     private DateOnly? DefaultDue => Calendar?.AddWorkingDays(Calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);

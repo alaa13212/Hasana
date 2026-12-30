@@ -11,10 +11,19 @@ internal sealed record FieldMap(long Id, CustomFieldKind Kind, IReadOnlyDictiona
     /// <summary>What <paramref name="value" />, which Asana holds for the field, answers it with, times being those of <paramref name="calendar" />.</summary>
     public FieldAnswer AnswerOf(JsonObject value, WorkingCalendar calendar) => Kind switch
     {
-        CustomFieldKind.Number => new FieldAnswer(null, value["number_value"].AsNumber(), null),
-        CustomFieldKind.Dropdown => new FieldAnswer(null, null, OptionOf(value["enum_value"] as JsonObject)),
-        _ => new FieldAnswer((value["text_value"].AsText() ?? value.FieldTextIn(calendar) ?? string.Empty).Trim().CutTo(CustomField.MAX_TEXT_LENGTH).NullIfBlank(), null, null),
+        CustomFieldKind.Number => default(FieldAnswer) with { Number = value["number_value"].AsNumber() },
+        CustomFieldKind.Date => default(FieldAnswer) with { Date = DayOf(value["date_value"], calendar) },
+        CustomFieldKind.Duration => default(FieldAnswer) with { Seconds = SecondsOf(value) },
+        CustomFieldKind.Dropdown => default(FieldAnswer) with { OptionId = OptionOf(value["enum_value"] as JsonObject) },
+        _ => default(FieldAnswer) with { Text = (value["text_value"].AsText() ?? value.FieldTextIn(calendar) ?? string.Empty).Trim().CutTo(CustomField.MAX_TEXT_LENGTH).NullIfBlank() },
     };
+
+    /// <summary>Whether <paramref name="value" />, which Asana holds for the field, is a duration that a Duration field cannot hold.</summary>
+    public bool IsLost(JsonObject value) => Kind == CustomFieldKind.Duration && value["number_value"] is not null && SecondsOf(value) is null;
+
+    private static int? SecondsOf(JsonObject value) => value["number_value"].AsNumber() is { } minutes ? Duration.OfMinutes(minutes) : null;
+
+    private static DateOnly? DayOf(JsonNode? date, WorkingCalendar calendar) => date?["date_time"].AsMoment() is { } moment ? calendar.DayOf(moment) : date?["date"].AsDay();
 
     private long? OptionOf(JsonObject? chosen)
     {

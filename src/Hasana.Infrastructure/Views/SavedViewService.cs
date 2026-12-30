@@ -159,7 +159,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         if (view.ProjectId is not { } projectId)
             return;
 
-        if (view.GroupFieldId is { } groupedBy && !await db.DropdownsListedBy(projectId).AnyAsync(field => field.Id == groupedBy, cancellationToken))
+        if (view.GroupFieldId is { } groupedBy && !await db.GroupFieldsListedBy(projectId).AnyAsync(field => field.Id == groupedBy, cancellationToken))
             (view.GroupBy, view.GroupFieldId) = TaskGrouping.NONE;
 
         if (view.FieldIds is not { Count: > 0 } fieldIds)

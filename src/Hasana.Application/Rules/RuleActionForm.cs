@@ -35,6 +35,12 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>The number a Number field is set to.</summary>
     public decimal? FieldNumber { get; set; }
 
+    /// <summary>The day a Date field is set to.</summary>
+    public DateOnly? FieldDate { get; set; }
+
+    /// <summary>The length a Duration field is set to, in seconds.</summary>
+    public int? FieldSeconds { get; set; }
+
     /// <summary>The date of the task that <see cref="RuleStepFormBase.Day" /> is counted from; null for the day the Rule runs.</summary>
     public RuleDate? CountedFrom { get; set; }
 
@@ -59,7 +65,7 @@ public sealed class RuleActionForm : RuleStepFormBase
         RolePeople = RulePeople.Of(FollowerRoleIds),
         Roles = Roles,
         FieldId = FieldId,
-        Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId) is { IsEmpty: false } value ? value : null,
+        Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId, FieldDate, FieldSeconds) is { IsEmpty: false } value ? value : null,
         TagId = TagId,
         Date = Date,
         CountedFrom = CountedFrom,
@@ -98,6 +104,7 @@ public sealed class RuleActionForm : RuleStepFormBase
         (PersonId, TeamId, RoleId, Comment) = (effect.PersonId, effect.TeamId, effect.RoleId, effect.Comment ?? string.Empty);
         (FollowerIds, FollowerRoleIds, Roles) = (effect.People?.Ids.ToList() ?? [], effect.RolePeople?.Ids.ToList() ?? [], effect.Roles);
         (FieldId, FieldText, FieldNumber, OptionId) = (effect.FieldId, effect.Value?.Text ?? string.Empty, effect.Value?.Number, effect.Value?.OptionId);
+        (FieldDate, FieldSeconds) = (effect.Value?.Date, effect.Value?.Seconds);
         (TagId, ProjectId) = (effect.TagId, effect.ProjectId);
         (Date, CountedFrom, Day) = (effect.Date, effect.CountedFrom, effect.Day);
         NewTasks = effect.NewTasks?.Tasks.Select(RuleNewTaskForm.From).ToList() ?? [];

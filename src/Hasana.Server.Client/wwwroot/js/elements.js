@@ -3,6 +3,9 @@ import { isPhone, keepOpening } from "./page.js";
 /** What a click acts on itself. */
 const INTERACTIVE = "a, button, input, summary, audio, video";
 
+/** What an answer of a form is given in. */
+const ANSWERS = "input, select, textarea, button, [contenteditable='true']";
+
 /** A dialog that stands over what is being written and gives focus back to it. */
 export const INTERLUDE = "[data-interlude]";
 
@@ -14,6 +17,9 @@ const GAP_PX = 6;
 
 /** Marks a menu that is a sheet from the bottom on a phone. */
 const PHONE_SHEET = "data-phone-sheet";
+
+/** What a person does that may scroll what they see. */
+const ACTS = ["pointerdown", "touchstart", "wheel", "keydown"];
 
 /** Moves focus to the text input with this id and selects all its text, unless on a phone; returns whether it did. */
 export function writeUnlessPhone(elementId) {
@@ -323,7 +329,8 @@ export function scrollSidewaysBy(elementId, left) {
 
 /**
  * Scrolls the element with this id to its opening once, as soon as it is in sight and has one: the element its data-opens-on
- * names at its top, or as many pixels as its data-opens-at says past its left edge.
+ * names at its top, or as many pixels as its data-opens-at says past its left edge. An element opened at its top stays there
+ * while those beside it change their height, until the person presses, scrolls or types.
  */
 export function scrollToOpening(elementId) {
     const element = document.getElementById(elementId);
@@ -344,9 +351,44 @@ export function scrollToOpening(elementId) {
         sizes.disconnect();
         openings.disconnect();
         if (item)
-            element.scrollTo({ top: startOf(firstInSight(item)) });
+            stayAt(item);
         else
             element.scrollTo({ left: Number(opensAt) });
+    }
+
+    function stayAt(item) {
+        const heights = new ResizeObserver(scroll);
+        const acting = new AbortController();
+        let settled;
+        for (const child of element.children)
+            heights.observe(child);
+
+        for (const act of ACTS)
+            document.addEventListener(act, stop, { capture: true, passive: true, signal: acting.signal });
+
+        element.addEventListener("scroll", stopWhenMoved, { passive: true, signal: acting.signal });
+        scroll();
+
+        function scroll() {
+            if (!item.isConnected) {
+                stop();
+                return;
+            }
+
+            element.scrollTo({ top: startOf(firstInSight(item)) });
+            settled = { top: element.scrollTop, height: element.scrollHeight };
+        }
+
+        /** Stops when a screen reader or a search of the page scrolled, not the browser making up for a changed height. */
+        function stopWhenMoved() {
+            if (element.scrollHeight === settled.height && Math.abs(element.scrollTop - settled.top) > 1)
+                stop();
+        }
+
+        function stop() {
+            heights.disconnect();
+            acting.abort();
+        }
     }
 
     function startOf(child) {
@@ -424,6 +466,71 @@ export function goTo(elementId) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     const margin = parseFloat(getComputedStyle(element).scrollMarginBlockStart);
     box.scrollBy({ top: element.getBoundingClientRect().top - box.getBoundingClientRect().top - margin, behavior });
+}
+
+/** Moves focus to the first refused answer of the form with this id, or to the refusal itself when it names no answer, and scrolls both into sight; nothing while the person writes elsewhere, or once they have left a form that saves by itself. */
+export function goToRefusal(formId) {
+    const form = document.getElementById(formId);
+    const refusal = form && [...form.querySelectorAll("[data-refusal]")].find(isShown);
+    if (!refusal || isElsewhere(form))
+        return;
+
+    const answer = refusedAnswer(form, refusal);
+    if (!answer)
+        refusal.tabIndex = -1;
+
+    (answer ?? refusal).focus({ preventScroll: true });
+    for (const part of [refusal, answer]) {
+        if (part && !isInSight(part))
+            part.scrollIntoView({ block: "center" });
+    }
+}
+
+/** Moves focus from a refusal of the form with this id to its submit button, or to its first answer when it shows none; nothing while focus is elsewhere. */
+export function leaveRefusal(formId) {
+    const form = document.getElementById(formId);
+    const active = document.activeElement;
+    if (!form?.contains(active) || !active.matches("[data-refusal]"))
+        return;
+
+    const controls = [...form.querySelectorAll(ANSWERS)].filter(takesFocus);
+    (controls.find(control => control.matches("[type='submit']")) ?? controls[0])?.focus({ preventScroll: true });
+}
+
+/** Whether the middle of this element is in the window with nothing over it, such as a header that stays in place. */
+function isInSight(element) {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
+
+/** Whether the person has gone on from this form: to another place to write in, or out of a form that saves as they leave it. */
+function isElsewhere(form) {
+    const active = document.activeElement;
+    if (form.contains(active))
+        return false;
+
+    return form.classList.contains("autosave") || Boolean(active) && (active.isContentEditable || active.matches("input, select, textarea"));
+}
+
+/** The control whose answer this refusal is about: the one it describes, the one it is named after, or the one just before it, and of several the first left empty; undefined when it is about no single answer. */
+function refusedAnswer(form, refusal) {
+    if (!refusal.id)
+        return undefined;
+
+    const named = form.querySelector(`[aria-describedby~="${CSS.escape(refusal.id)}"]`) ?? document.getElementById(refusal.id.replace(/-refusal$/, ""));
+    const within = named ? [named, ...named.querySelectorAll(ANSWERS)].filter(takesFocus) : [];
+    const written = refusal.closest(".editor-field")?.querySelector("[contenteditable='true']");
+    const entries = within.filter(control => !control.matches("button"));
+    return entries.find(control => control.value === "") ?? entries[0] ?? within[0] ?? written
+        ?? [...form.querySelectorAll(ANSWERS)].filter(control => takesFocus(control) && control.compareDocumentPosition(refusal) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+}
+
+function takesFocus(control) {
+    return control.matches(ANSWERS) && !control.disabled && isShown(control);
+}
+
+function isShown(element) {
+    return element.checkVisibility({ visibilityProperty: true });
 }
 
 /** Resolves to whether any of the element with this id came in sight: false when there is none, or once it is taken away. */

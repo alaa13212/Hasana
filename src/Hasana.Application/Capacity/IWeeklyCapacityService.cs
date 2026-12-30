@@ -8,7 +8,7 @@ namespace Hasana.Application.Capacity;
 [RemoteService]
 public interface IWeeklyCapacityService
 {
-    /// <summary>The Organisation default of every measure, task count first and then each Number custom field name; no override applies.</summary>
+    /// <summary>The Organisation default of every measure, task count first and then each Number and Duration custom field name; no override applies.</summary>
     [Authorize]
     Task<IReadOnlyList<WeeklyCapacityLine>> GetDefaultsAsync(CancellationToken cancellationToken);
 

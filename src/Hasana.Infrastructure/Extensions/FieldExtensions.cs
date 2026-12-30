@@ -18,7 +18,7 @@ internal static class FieldExtensions
 
     /// <summary>
     ///     Gives a new field the options of another, named <paramref name="names" />, in that order and however many; refuses with
-    ///     <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, gets some.
+    ///     <see cref="Refusal.MissingFieldOptions" /> when a Dropdown gets none and with <see cref="Refusal.FieldOptionsOutsideDropdown" /> when another kind gets some.
     /// </summary>
     public static void CopyOptions<TOption>(this IValueField<TOption> field, IReadOnlyList<string> names) where TOption : IFieldOption, new()
     {
@@ -29,7 +29,7 @@ internal static class FieldExtensions
 
     /// <summary>
     ///     Renames the field, whose options are loaded, and renames, reorders and adds to its options as <paramref name="form" /> gives them; refuses with
-    ///     <see cref="Refusal.InvalidFieldOptions" /> as <see cref="CopyOptions{TOption}" /> does and with <see cref="Refusal.FieldOptionRemoved" /> when one it has is missing, and with <see cref="Refusal.TooManyFieldOptions" /> when it adds options past the limit.
+    ///     <see cref="Refusal.MissingFieldOptions" /> and <see cref="Refusal.FieldOptionsOutsideDropdown" /> as <see cref="CopyOptions{TOption}" /> does, with <see cref="Refusal.FieldOptionRemoved" /> when one it has is missing, and with <see cref="Refusal.TooManyFieldOptions" /> when it adds options past the limit.
     /// </summary>
     public static void Edit<TOption>(this IValueField<TOption> field, EditFieldFormBase form) where TOption : class, IFieldOption, new()
     {
@@ -56,14 +56,17 @@ internal static class FieldExtensions
     /// <summary>The value <paramref name="form" /> gives for the field, whose options are loaded; refuses with <see cref="Refusal.InvalidFieldValue" /> when it answers for another kind.</summary>
     public static FieldAnswer Accept<TOption>(this IValueField<TOption> field, FieldAnswerFormBase form) where TOption : IFieldOption
     {
-        string? text = string.IsNullOrWhiteSpace(form.Text) ? null : form.Text.Trim();
-        bool isForeign = field.Kind switch
-        {
-            CustomFieldKind.Text => form.Number is not null || form.OptionId is not null,
-            CustomFieldKind.Number => text is not null || form.OptionId is not null,
-            _ => text is not null || form.Number is not null || form.OptionId is { } id && field.Options.All(option => option.Id != id),
-        };
-        return isForeign ? throw new RefusedException(Refusal.InvalidFieldValue) : new FieldAnswer(text, form.Number, form.OptionId);
+        FieldAnswer answer = form.ToAnswer();
+        field.RequireFit(answer);
+        return answer;
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.InvalidFieldValue" /> when <paramref name="answer" /> holds a value the field, whose options are loaded, cannot have.</summary>
+    public static void RequireFit<TOption>(this IValueField<TOption> field, FieldAnswer answer) where TOption : IFieldOption
+    {
+        bool isForeign = !answer.IsEmpty && !answer.Fits(field.Kind);
+        if (isForeign || answer.OptionId is { } optionId && field.Options.All(option => option.Id != optionId))
+            throw new RefusedException(Refusal.InvalidFieldValue);
     }
 
     /// <summary><paramref name="fields" /> with their options loaded, in the order they are offered.</summary>
@@ -78,10 +81,13 @@ internal static class FieldExtensions
             throw new RefusedException(Refusal.DuplicateFieldName);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, has options.</summary>
+    /// <summary>Refuses with <see cref="Refusal.MissingFieldOptions" /> a Dropdown without options, and with <see cref="Refusal.FieldOptionsOutsideDropdown" /> another kind with some.</summary>
     public static void RequireOptionsFit(this CustomFieldKind kind, int optionCount)
     {
-        if ((kind == CustomFieldKind.Dropdown) != (optionCount > 0))
-            throw new RefusedException(Refusal.InvalidFieldOptions);
+        if (kind == CustomFieldKind.Dropdown && optionCount == 0)
+            throw new RefusedException(Refusal.MissingFieldOptions);
+
+        if (kind != CustomFieldKind.Dropdown && optionCount > 0)
+            throw new RefusedException(Refusal.FieldOptionsOutsideDropdown);
     }
 }

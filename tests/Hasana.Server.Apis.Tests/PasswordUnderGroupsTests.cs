@@ -177,7 +177,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         Assert.NotNull((await StateAsync(browser)).Person);
         _server.Clock.Advance(RECHECK);
         Assert.NotNull((await StateAsync(browser)).Person);
-        Assert.False((await ResetAsync(SetupTests.ADMIN_EMAIL)).Saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForSessionHere, (await ResetAsync(SetupTests.ADMIN_EMAIL)).Saved);
         await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => HasanaServer.StartProviderSignInAsync(_server.Api<ISignInService>()));
     }
 
@@ -296,7 +296,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         (SavedPassword saved, CookieContainer browser) = await ResetAsync(MEMBER_EMAIL);
 
-        Assert.True(saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForProvider, saved);
         Assert.Null((await StateAsync(browser)).Person);
         await SetSourceAsync(TeamSource.Hasana);
         await _server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = MEMBER_EMAIL, Password = NEW_PASSWORD }, Ct);
@@ -311,7 +311,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         (SavedPassword saved, CookieContainer browser) = await ResetAsync(SetupTests.ADMIN_EMAIL);
 
-        Assert.Equal(!isDown, saved.ShouldUseProvider);
+        Assert.Equal(isDown ? SavedPassword.ForSessionHere : SavedPassword.ForProvider, saved);
         Assert.Equal(isDown, (await StateAsync(browser)).Person is not null);
     }
 
@@ -323,7 +323,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         (SavedPassword saved, CookieContainer browser) = await ResetAsync(SetupTests.ADMIN_EMAIL);
 
-        Assert.False(saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForSignInWithCode, saved);
         Assert.Null((await StateAsync(browser)).Person);
     }
 
@@ -337,7 +337,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         SavedPassword saved = await ResetInAsync(_mona, MEMBER_EMAIL);
 
-        Assert.False(saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForSessionHere, saved);
         _server.Clock.Advance(RECHECK);
         Assert.NotNull((await StateAsync(_mona)).Person);
         Assert.Null((await StateAsync(elsewhere)).Person);
@@ -350,7 +350,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         SavedPassword saved = await ResetInAsync(_huda, SetupTests.ADMIN_EMAIL);
 
-        Assert.True(saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForProvider, saved);
         _server.Clock.Advance(RECHECK);
         Assert.Null((await StateAsync(_huda)).Person);
     }
@@ -363,7 +363,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
         SavedPassword saved = await _server.Api<IInviteService>(browser).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
 
-        Assert.True(saved.ShouldUseProvider);
+        Assert.Equal(SavedPassword.ForProvider, saved);
         Assert.Null((await StateAsync(browser)).Person);
         await RefusedSignInAsync(Refusal.ProviderSignInNeeded, new PasswordSignIn { Email = InviteTests.INVITED_EMAIL, Password = InviteTests.INVITED_PASSWORD });
     }

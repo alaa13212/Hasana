@@ -25,6 +25,9 @@ public sealed class VerdictForm
     [MaxTextLength(Refusal.VerdictCommentTooLong, ReviewVerdict.MAX_TYPED_COMMENT_LENGTH)]
     public string Comment { get; set; } = string.Empty;
 
+    /// <summary>Whether it takes the place of the verdict the reviewer gave before on the round; a Comment then takes that back.</summary>
+    public bool IsChange { get; set; }
+
     /// <summary>Whether the verdict is Approve, the one that needs no comment.</summary>
     public bool IsApproval => Verdict == Verdict.Approve;
 }

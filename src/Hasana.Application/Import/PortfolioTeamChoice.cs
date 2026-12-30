@@ -8,6 +8,6 @@ public sealed class PortfolioTeamChoice
 {
     public long PortfolioId { get; set; }
 
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 }

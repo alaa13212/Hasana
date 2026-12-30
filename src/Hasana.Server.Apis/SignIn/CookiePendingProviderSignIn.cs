@@ -12,17 +12,26 @@ internal sealed class CookiePendingProviderSignIn(IHttpContextAccessor accessor,
     private const string COOKIE_NAME = "hasana.provider-sign-in";
     private const string PURPOSE = "Hasana.ProviderSignIn";
 
+    /// <summary>The most characters every browser takes for a cookie's name and value together.</summary>
+    private const int MAX_COOKIE_LENGTH = 4096;
+
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("A provider sign-in exists only inside an HTTP request.");
 
     private IDataProtector Protector => protection.CreateProtector(PURPOSE);
 
-    public void Keep(ProviderSignInTicket ticket) =>
-        Http.Response.Cookies.Append(COOKIE_NAME, Protector.Protect(JsonSerializer.Serialize(ticket)), new CookieOptions
+    public void Keep(ProviderSignInTicket ticket)
+    {
+        string sealedTicket = Seal(ticket);
+        if (COOKIE_NAME.Length + 1 + sealedTicket.Length > MAX_COOKIE_LENGTH)
+            sealedTicket = Seal(ticket with { ReturnPath = null });
+
+        Http.Response.Cookies.Append(COOKIE_NAME, sealedTicket, new CookieOptions
         {
             HttpOnly = true,
             SameSite = SameSiteMode.Strict,
             MaxAge = ProviderSignInTicket.LIFETIME,
         });
+    }
 
     public ProviderSignInTicket? Take()
     {
@@ -39,4 +48,6 @@ internal sealed class CookiePendingProviderSignIn(IHttpContextAccessor accessor,
             return null;
         }
     }
+
+    private string Seal(ProviderSignInTicket ticket) => Protector.Protect(JsonSerializer.Serialize(ticket));
 }

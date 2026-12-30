@@ -104,6 +104,36 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "3 people have no authenticator code. Turning this on holds them back at once, until each adds one.", "Add your own authenticator code before you require them. Add yours")]
+    [InlineData("ar", "3 أشخاص ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.", "أضف رمز المصادقة الخاص بك قبل أن تشترط الرموز. أضف رمزك")]
+    public void Beside_the_requirement_stands_whom_it_holds_back_and_an_admin_without_a_code_adds_theirs_first(string code, string held, string own)
+    {
+        UseLanguage(code);
+        AnswerMissing(new MissingAuthenticatorCodes(3, IsOwnMissing: true));
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal(held, page.Find("#held-back-count").TextContent);
+        Assert.Equal(own, page.Find("#own-code-missing").TextContent);
+        Assert.Equal(AuthenticatorCodePage.ROUTE, page.Find("#own-code-missing a").GetAttribute("href"));
+        Assert.True(page.Find("#authenticator-code-required").HasAttribute("disabled"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Codes_that_are_required_already_can_be_lifted_and_count_nobody()
+    {
+        UseLanguage("en");
+        AnswerMissing(new MissingAuthenticatorCodes(3, IsOwnMissing: true));
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), SETTINGS with { IsAuthenticatorCodeRequired = true });
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.False(page.Find("#authenticator-code-required").HasAttribute("disabled"));
+        Assert.Empty(page.FindAll("#held-back-count, #own-code-missing"));
+    }
+
+    [Theory]
     [InlineData("en", "Push messages", "Reminder hour")]
     [InlineData("ar", "الإشعارات الفورية", "ساعة التذكير")]
     public void Push_for_everyone_and_the_Reminder_hour_are_settings_the_form_sends(string code, string push, string hour)
@@ -685,6 +715,9 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     private OrganisationSettingsForm SentForm() => Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)));
+
+    private void AnswerMissing(MissingAuthenticatorCodes missing) =>
+        Server.Answer<IOrganisationSettingsService, MissingAuthenticatorCodes>(service => service.GetMissingAuthenticatorCodesAsync(default), missing);
 
     private IRenderedComponent<OrganisationSettingsPage> RenderAs(SignedInPerson person) =>
         Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(person));

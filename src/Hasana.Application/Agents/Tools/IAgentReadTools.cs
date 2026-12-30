@@ -49,7 +49,7 @@ public interface IAgentReadTools
     [AgentTool("get_workload", "Get a team's or a portfolio's Workload", Access = AgentAccess.ReadOnly)]
     [Description("A Workload, opened on a scope of kind Team or Portfolio with its id. A team's groups the team and the teams below under it, for members of the team or a team above and workspace admins; " +
                  "a portfolio's groups, under each team they are assigned in, everyone holding an open task with a Due date in the projects you may read in the portfolio or in portfolios nested in it at any depth, for whoever may read the portfolio. " +
-                 "In task count or, with kind NumberField and a fieldName, in the sum of the Number custom fields of that name (a task takes its value from the first of its projects that has the field, spread evenly over the working days it spans). " +
+                 "In task count or, with kind NumberField and a fieldName, in the sum of the Number custom fields of that name, or with kind DurationField in the hours of the Duration ones (a task takes its value from the first of its projects that has the field, spread evenly over the working days it spans). " +
                  "For each member their Weekly capacity in that measure (none for a field name without one), the load of each week (inView: in projects of the Workload's view; other; private; unvalued: how many tasks have no value for the field) and those tasks with their dates, value and a project you may read that lists them. " +
                  "A task you may not read has its dates and no id, name or project. A team's groups also list the dated tasks waiting in its Intake.")]
     Task<WorkloadDetail> GetWorkloadAsync(WorkloadQuery query, CancellationToken cancellationToken);

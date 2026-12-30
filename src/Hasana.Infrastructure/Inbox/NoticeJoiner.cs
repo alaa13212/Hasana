@@ -23,7 +23,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
 
     /// <summary>The changes that move a task's Due date.</summary>
     private static readonly ActivityKind[] DUE_DATE_MOVES =
-        [ActivityKind.DueDateChanged, ActivityKind.MilestoneDateChanged, ActivityKind.DueDateExtended, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink];
+        [ActivityKind.DueDateChanged, ActivityKind.MilestoneDateChanged, ActivityKind.DueDateExtended, ActivityKind.DueDatePutBack, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink];
 
     public async Task<JoinedNotices> JoinAsync(WaitingNotices notices, CancellationToken cancellationToken)
     {

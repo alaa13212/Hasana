@@ -63,7 +63,7 @@ internal sealed class TaskNameLabels(HasanaDbContext db, IWorkChanges changes, I
                 return false;
 
             CustomField field = fields.Single(item => item.Id == option.CustomFieldId);
-            FieldAnswer answer = new(null, null, option.Id);
+            FieldAnswer answer = default(FieldAnswer) with { OptionId = option.Id };
             return Answers.TryAdd(field, answer) || Answers[field] == answer;
         }
     }

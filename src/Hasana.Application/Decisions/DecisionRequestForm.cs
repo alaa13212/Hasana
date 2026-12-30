@@ -1,12 +1,13 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Validation;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
 
 /// <summary>What asking a Decision request asks, and changing it or asking again later.</summary>
-public sealed class DecisionRequestForm : ICompositeForm
+public sealed class DecisionRequestForm : DueFormBase, ICompositeForm
 {
     public long TaskId { get; set; }
 
@@ -35,6 +36,7 @@ public sealed class DecisionRequestForm : ICompositeForm
     public long? TeamId { get; set; }
 
     /// <summary>The date a decision is wanted by; null for two working days from today, or for the date a changed request has.</summary>
+    [LeftOut(Refusal.AnswerDueInPast, When = nameof(IsDueInPast))]
     public DateOnly? AnswerBy { get; set; }
 
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
@@ -49,4 +51,6 @@ public sealed class DecisionRequestForm : ICompositeForm
 
     /// <summary>Whether no team is named to route the decision.</summary>
     public bool HasNoTeam => TeamId is null;
+
+    protected override DateOnly? AskedDue => AnswerBy;
 }

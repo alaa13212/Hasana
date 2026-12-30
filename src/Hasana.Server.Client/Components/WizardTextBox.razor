@@ -11,7 +11,7 @@
             @Label
         }
     </label>
-    <textarea id="@Id" class="textarea wizard-text" rows="1" dir="auto" maxlength="@WizardAnswerForm.MAX_TEXT_LENGTH" aria-labelledby="@($"{Id}-label {LabelledBy}")" value="@_text" @oninput="TypeAsync"></textarea>
+    <textarea id="@Id" class="textarea wizard-text" rows="1" dir="auto" placeholder="@TextField.BLANK_PLACEHOLDER" maxlength="@WizardAnswerForm.MAX_TEXT_LENGTH" aria-labelledby="@($"{Id}-label {LabelledBy}")" value="@_text" @oninput="TypeAsync"></textarea>
 </div>
 
 @code {

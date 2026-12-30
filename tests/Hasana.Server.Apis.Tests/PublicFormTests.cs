@@ -459,14 +459,12 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     public async Task Someone_signed_in_who_must_still_add_an_authenticator_code_sends_nothing()
     {
         PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(await OpenToAnyoneAsync()));
-        OrganisationSettingsForm form = (await Settings.GetAsync(Ct)).ToForm();
-        form.IsAuthenticatorCodeRequired = true;
-        await Settings.ChangeAsync(form, Ct);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await db.Organisations.ExecuteUpdateAsync(setters => setters.SetProperty(organisation => organisation.IsAuthenticatorCodeRequired, true), Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthenticatorCodeNotSet, () => Cast.Workspace.Server.Api<IPublicFormService>(Cast.Omar.Browser).SendPublicFormAsync(filled, Ct));
         await SendFilledAsync(filled);
 
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         Assert.True((await db.Tasks.SingleAsync(Ct)).IsOutside);
     }
 

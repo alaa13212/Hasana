@@ -4,13 +4,14 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted comments.</summary>
-internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes, ITaskRemoval removal, IDeletedContainers containers, IRichText richText) : CommentDeletionsBase<Comment>, IDeletedKindHandler
+internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes, ITaskRemoval removal, IDeletedContainers containers, IRichText richText, INoticeProducer notices) : CommentDeletionsBase<Comment>, IDeletedKindHandler
 {
     /// <summary>How many characters of a comment the deleted list shows.</summary>
     public const int EXCERPT_LENGTH = 80;
@@ -45,6 +46,8 @@ internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes,
     protected override Task HoldAsync(long placeId, Func<Task> decide, CancellationToken cancellationToken) => changes.ChangeTasksAsync([placeId], decide, cancellationToken);
 
     protected override Task<bool> PlaceStandsAsync(long placeId, CancellationToken cancellationToken) => db.Tasks.AnyAsync(task => task.Id == placeId, cancellationToken);
+
+    protected override Task TellRestoredAsync(Comment comment, CancellationToken cancellationToken) => notices.RetellCommentAsync(comment, cancellationToken);
 
     protected override LiveItem LiveItemOf(long placeId) => new(LiveItemKind.Task, placeId);
 

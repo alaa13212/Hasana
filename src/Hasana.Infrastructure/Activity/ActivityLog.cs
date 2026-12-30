@@ -33,6 +33,7 @@ internal sealed class ActivityLog(HasanaDbContext db, IChangeActor actor, TimePr
             From = change.From,
             To = change.To,
             Replaced = change.Replaced,
+            ValueKind = change.ValueKind,
             TargetId = change.TargetId,
             Reason = change.Reason,
             AssigneeId = change.AssigneeId,

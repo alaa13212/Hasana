@@ -9,7 +9,7 @@ public interface IAgentRuleTools
     [AgentTool("list_rules", "List Rules", Access = AgentAccess.ReadOnly)]
     [Description("The Rules of a project, or with teamId those of that team's Intake, in the order they run; give exactly one of the two. Each has what starts it (trigger), the filter a task must pass (conditions), what it does in order (actions), whether it is on, its last save and its latest run. " +
                  "A health other than Works is the mark Needs fixing: SkipsActions skips the actions that miss something, Stops does not run at all, and faults say what is missed, in which step and why. " +
-                 "names says what the ids in its steps are called; one that isPrivate is something you may not read, one without a name that is not isPrivate is gone, the value set on a private field is left out, and a condition on a CustomField without a customName is on a private field. Rules are paused while their project is completed. No tool makes, changes, orders, switches or deletes a Rule.")]
+                 "names says what the ids in its steps are called; one that isPrivate is something you may not read, one without a name that is not isPrivate is gone, the value set on a private field is left out, and a condition on a CustomField without a customName is on a private field. A Duration field's values, in a condition or set by an action, are in seconds. Rules are paused while their project is completed. No tool makes, changes, orders, switches or deletes a Rule.")]
     Task<AgentRules> ListRulesAsync(
         CancellationToken cancellationToken,
         [Description("The project whose Rules to list.")] long? projectId = null,

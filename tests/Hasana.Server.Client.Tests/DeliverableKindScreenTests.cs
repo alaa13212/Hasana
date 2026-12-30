@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -54,6 +55,62 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         DeliverableKindForm sent = Assert.Single(saved);
         Assert.Equal((TEAM, (long?)null, "Loom video", "loom.com", DeliverableIcon.Video, true), (sent.TeamId, sent.Id, sent.Name, sent.LinkHost, sent.Icon, sent.IsOffered));
         AssertFitsAPhone(section);
+    }
+
+    [Theory]
+    [InlineData("en", "This kind comes from Studio.")]
+    [InlineData("ar", "هذا النوع من Studio.")]
+    public void A_lead_changes_an_inherited_built_in_kind_for_their_own_team(string code, string hint)
+    {
+        UseLanguage(code);
+        List<DeliverableKindForm> saved = [];
+        DeliverableKindView inherited = LINK with { TeamId = 1, TeamName = "Studio", OwnId = 21 };
+        IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM)
+            .Add(component => component.CanEdit, true)
+            .Add(component => component.Kinds, new[] { inherited })
+            .Add(component => component.Save, form =>
+            {
+                saved.Add(form);
+                return Task.CompletedTask;
+            }));
+
+        Assert.StartsWith(hint, section.Find("#deliverable-kind-21-inherited").TextContent.Replace("\u2068", "").Replace("\u2069", ""));
+        section.Find("#deliverable-kind-21-fields-offered").Change(false);
+        section.Find("#edit-deliverable-kind-21-form").Submit();
+
+        DeliverableKindForm sent = Assert.Single(saved);
+        Assert.Equal((21L, TEAM, false), (sent.Id, sent.TeamId, sent.IsOffered));
+        DeliverableKindView own = inherited.With(sent);
+        Assert.Equal((21L, TEAM, null, false), (own.Id, own.TeamId, own.OwnId, own.IsOffered));
+    }
+
+    [Theory]
+    [InlineData("en", Refusal.InvalidLinkHost, "Enter a website such as figma.com")]
+    [InlineData("ar", Refusal.InvalidLinkHost, "أدخل موقعًا مثل figma.com")]
+    [InlineData("en", Refusal.DuplicateDeliverableKindName, "The team already has a kind of deliverable with that name.")]
+    [InlineData("ar", Refusal.DuplicateDeliverableKindName, "لدى الفريق نوع مخرجات بهذا الاسم بالفعل.")]
+    public void An_inherited_kind_the_server_refuses_to_save_opens_again_with_its_answers_and_the_reason(string code, Refusal refusal, string reason)
+    {
+        UseLanguage(code);
+        DeliverableKindView inherited = LINK with { TeamId = 1, TeamName = "Studio", OwnId = 21 };
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default), teamId => new TeamPolicies(teamId, false, false, 2, [], [], [], [inherited]));
+        TaskCompletionSource<object?> saving = Server.Hold<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default));
+        IRenderedComponent<TeamPoliciesPane> pane = Render<TeamPoliciesPane>(parameters => parameters.Add(component => component.TeamId, TEAM).Add(component => component.CanEdit, true));
+        pane.Find("#deliverable-kind-21-fields-name").Change("Web page");
+        pane.Find("#deliverable-kind-21-fields-host").Change("example.com");
+
+        pane.Find("#edit-deliverable-kind-21-form").Submit();
+
+        pane.WaitForAssertion(() => Assert.Contains("Web page", pane.Find("#deliverable-kind-21 .font-medium").TextContent));
+        saving.SetException(new RefusedException(refusal));
+        pane.WaitForAssertion(() => Assert.Contains(reason, pane.Find("#edit-deliverable-kind-21-form").TextContent));
+        pane.Find("#edit-deliverable-kind-21").TriggerEvent("onclose", EventArgs.Empty);
+        Assert.Contains(reason, pane.Find("#edit-deliverable-kind-21-form").TextContent);
+        Assert.Equal("Web page", pane.Find("#deliverable-kind-21-fields-name").GetAttribute("value"));
+        Assert.DoesNotContain("Web page", pane.Find("#deliverable-kind-21 .font-medium").TextContent);
+        StubBrowserElements elements = (StubBrowserElements)Services.GetRequiredService<IBrowserElements>();
+        Assert.Equal("edit-deliverable-kind-21", Assert.Single(elements.OpenedDialogs));
     }
 
     [Theory]

@@ -3,12 +3,14 @@
 @using Hasana.Application.SignIn
 @using Hasana.RemoteService
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Offline
 @inject IConnection Connection
 @inject IDeviceStore Device
 @inject IUnsentTexts Unsent
 @inject IBrowserOffline Browser
 @inject ISignInService SignIn
+@inject ISigningOut SigningOut
 @inject IShortcuts Shortcuts
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
@@ -146,7 +148,7 @@
         _isAsking = true;
         try
         {
-            if ((await SignIn.GetStateAsync(CancellationToken.None)).Person?.Id != Me.Id)
+            if ((await SignIn.GetStateAsync(CancellationToken.None)).Person?.Id != Me.Id && !SigningOut.IsUnderWay)
                 Navigation.GoToSignIn();
         }
         catch (Exception exception) when (exception is RefusedException or RemoteServiceException)

@@ -9,7 +9,7 @@ public class DependencyLinkForm
     public long TaskId { get; set; }
 
     /// <summary>The id of the other task; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTask)]
+    [Chosen(Refusal.MissingTask, Refusal.UnknownTask)]
     public long? OtherTaskId { get; set; }
 
     public DependencyDirection Direction { get; set; }

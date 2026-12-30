@@ -53,7 +53,7 @@ else
             }
             else
             {
-                <span class="text-muted whitespace-nowrap" title="@Localizer["ProjectDatesOf", DatesText.Isolated()]"><ProjectDatesText Range="Dates" IsLate="IsLate"/></span>
+                <span class="project-dates-shown text-muted" title="@Localizer["ProjectDatesOf", DatesText.Isolated()]"><ProjectDatesText Range="Dates" IsLate="IsLate"/></span>
                 @if (IsLate)
                 {
                     <span class="project-late sr-only">@Localizer["ProjectLate"]</span>

@@ -1,8 +1,9 @@
 @using Hasana.Application.Portfolios
+@using Hasana.Domain.Extensions
 @inject IPortfolioFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
-<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" ButtonClass="@ButtonClass" IsClosedOnSend="Create is not null" Send="CreateAsync" OnAccepted="OnAccepted"/>
+<NewFieldDialog TForm="NewPortfolioFieldForm" Kinds="CustomFieldKindExtensions.PORTFOLIO_KINDS" Title="@Localizer["NewPortfolioField"]" ButtonClass="@ButtonClass" IsClosedOnSend="Create is not null" Send="CreateAsync" OnAccepted="OnAccepted"/>
 
 @code {
     /// <summary>The id of the portfolio that gets the field.</summary>

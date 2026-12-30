@@ -469,6 +469,42 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         await AssertToldAsync(_cast.Mona, (InboxQueue.Activity, NoticeKind.DecisionLateForAuthor));
     }
 
+    [Fact]
+    public async Task A_past_answer_by_date_is_refused_unless_the_request_had_it_already()
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerDueInPast, () => AskAsync(Day(7)));
+        await AskAsync(Day(8));
+        GoTo(13);
+        DecisionRequestForm change = new() { TaskId = _task, DecisionRequestId = (await DetailAsync()).DecisionRequests![0].Id, Question = "Which font?", DeciderId = _cast.Sara.Id, AnswerBy = Day(8) };
+
+        await Decisions(_cast.Mona).ChangeAsync(change, Ct);
+        change.AnswerBy = Day(9);
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerDueInPast, () => Decisions(_cast.Mona).ChangeAsync(change, Ct));
+
+        DecisionRoundView round = (await DetailAsync()).DecisionRequests![0].Rounds[^1];
+        Assert.Equal(("Which font?", Day(8)), (round.Question, round.AnswerDue.Date));
+    }
+
+    [Fact]
+    public async Task A_past_Review_due_date_is_refused_unless_the_deliverable_had_it_already()
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerDueInPast, () => RequestAsync(new DeliverableForm { ReviewerIds = [_cast.Sara.Id], DueDate = Day(7) }));
+        await RequestAsync(new DeliverableForm { ReviewerIds = [_cast.Sara.Id], DueDate = Day(8) });
+        GoTo(13);
+        DeliverableForm kept = new() { Id = (await OnlyAsync()).Id, Name = "Code", ReviewerIds = [_cast.Huda.Id], DueDate = Day(8) };
+
+        await ChangeAsync(kept);
+        kept.DueDate = Day(9);
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerDueInPast, () => ChangeAsync(kept));
+        kept.DueDate = Day(8);
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerDueInPast, () => ChangeAsync(kept, new DeliverableForm { Name = "Video", ReviewerIds = [_cast.Sara.Id], DueDate = Day(12) }));
+
+        DeliverableView deliverable = await OnlyAsync();
+        Assert.Equal((Day(8), "Huda Karim"), (deliverable.DueDate, Assert.Single(deliverable.Reviewers).Person.Name));
+
+        Task ChangeAsync(params DeliverableForm[] deliverables) => _cast.Mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = deliverables.ToList() }, Ct);
+    }
+
     /// <summary>The given day of December 2026; the tests start on Tuesday the 8th in a Sunday to Thursday work week.</summary>
     private static DateOnly Day(int day) => new(2026, 12, day);
 

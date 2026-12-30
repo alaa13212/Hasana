@@ -1,10 +1,14 @@
 using Bunit;
 using Hasana.Application.Filtering;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
@@ -133,6 +137,77 @@ public sealed class MixedDirectionTests : LocalisedContextBase
 
         Assert.All(picker.FindAll("option"), option => Assert.Equal("auto", option.GetAttribute("dir")));
         Assert.Equal([TYPED, "Art"], picker.FindAll("option").Select(option => option.TextContent));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_text_box_follows_what_is_typed_and_can_be_told_empty_by_its_placeholder(bool isWrapping, bool isMultiline)
+    {
+        IRenderedComponent<TextField> field = RenderField(parameters => parameters
+            .Add(component => component.IsWrapping, isWrapping)
+            .Add(component => component.IsMultiline, isMultiline));
+
+        Assert.Equal("auto", field.Find("#name").GetAttribute("dir"));
+        Assert.Equal(" ", field.Find("#name").GetAttribute("placeholder"));
+    }
+
+    [Fact]
+    public void The_boxes_for_a_listed_name_a_wizard_answer_and_a_link_s_words_can_be_told_empty_by_their_placeholder()
+    {
+        IReadOnlyList<string> names = [string.Empty];
+        IRenderedComponent<NameListField<string>> list = Render<NameListField<string>>(parameters => parameters
+            .Add(component => component.Id, "names")
+            .Add(component => component.Legend, "Reasons")
+            .Add(component => component.Value, names)
+            .Add(component => component.ValueExpression, () => names)
+            .Add(component => component.NameOf, name => name)
+            .Add(component => component.Rename, (_, name) => name)
+            .Add(component => component.NewItem, () => string.Empty)
+            .Add(component => component.AddText, "Add reason")
+            .Add(component => component.RowLabel, number => $"Reason {number}")
+            .AddCascadingValue(new EditContext(new object())));
+        IRenderedComponent<WizardTextBox> answer = Render<WizardTextBox>(parameters => parameters
+            .Add(component => component.Id, "answer")
+            .Add(component => component.Label, "Note")
+            .Add(component => component.LabelledBy, "question")
+            .Add(component => component.Value, string.Empty));
+        IRenderedComponent<LinkBox> link = Render<LinkBox>(parameters => parameters
+            .Add(component => component.Id, "link")
+            .Add(component => component.Link, new LinkText(string.Empty, string.Empty)));
+
+        Assert.All([list.Find("#names-0"), answer.Find("#answer"), link.Find("#link-words")], box =>
+        {
+            Assert.Equal("auto", box.GetAttribute("dir"));
+            Assert.Equal(" ", box.GetAttribute("placeholder"));
+        });
+    }
+
+    [Fact]
+    public void A_text_box_with_a_set_direction_and_a_placeholder_keeps_them()
+    {
+        IRenderedComponent<TextField> field = RenderField(parameters => parameters
+            .Add(component => component.Direction, TextDirection.Ltr)
+            .Add(component => component.Placeholder, "sara@alnoor.example"));
+
+        Assert.Equal("ltr", field.Find("#name").GetAttribute("dir"));
+        Assert.Equal("sara@alnoor.example", field.Find("#name").GetAttribute("placeholder"));
+    }
+
+    private IRenderedComponent<TextField> RenderField(Action<ComponentParameterCollectionBuilder<TextField>> build)
+    {
+        string? typed = TYPED;
+        return Render<TextField>(parameters =>
+        {
+            parameters
+                .Add(component => component.Id, "name")
+                .Add(component => component.Label, "Name")
+                .Add(component => component.Value, typed)
+                .Add(component => component.ValueExpression, () => typed)
+                .AddCascadingValue(new EditContext(new object()));
+            build(parameters);
+        });
     }
 
     private static string TextOf(IRenderedComponent<IComponent> line) => string.Concat(line.Nodes.Select(node => node.TextContent));

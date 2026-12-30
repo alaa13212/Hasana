@@ -38,6 +38,9 @@ public sealed record DeliverableView(
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
 
+    /// <summary>Whether the reader may give another verdict in place of the one they gave on the current round.</summary>
+    public bool CanChangeVerdict { get; init; }
+
     /// <summary>Whether it cannot be approved without a reviewer who is deactivated, until somebody else is asked.</summary>
     public bool IsStalled { get; init; }
 
@@ -92,6 +95,7 @@ public sealed record DeliverableView(
             deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
         {
             HasDraft = reading.HasDraft,
+            CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
             UnableRequired = reading.UnableRequired,
@@ -113,22 +117,23 @@ public sealed record DeliverableView(
     /// <summary>The deliverable whose current round has <paramref name="note" /> of its Author's to the reviewers.</summary>
     public DeliverableView Noting(string note) => this with { Rounds = [.. Rounds.SkipLast(1), Rounds[^1].Noting(note)] };
 
-    /// <summary>The deliverable with <paramref name="verdict" /> given by its reader, who answers no more unless it is a comment alone; as it is when it holds that verdict.</summary>
+    /// <summary>The deliverable with <paramref name="verdict" /> given by its reader, who answers no more unless it is a comment, which as a change takes back what they gave; as it is when it holds that verdict.</summary>
     public DeliverableView Answered(VerdictView verdict)
     {
-        if (!CanAnswer || Rounds[^1].Verdicts.Any(given => given.Reviewer.Id == verdict.Reviewer.Id && given.Verdict == verdict.Verdict && given.At >= verdict.At))
+        if (!(verdict.IsChange ? CanChangeVerdict : CanAnswer) || Rounds[^1].Verdicts.Any(given => given.Reviewer.Id == verdict.Reviewer.Id && given.Verdict == verdict.Verdict && given.At >= verdict.At))
             return this;
 
         ReviewRoundView round = Rounds[^1].Answered(verdict);
         DeliverableView answered = this with { Rounds = [.. Rounds.SkipLast(1), round] };
-        if (verdict.Verdict == Verdict.Comment)
+        if (verdict is { Verdict: Verdict.Comment, IsChange: false })
             return answered;
 
-        List<ReviewerView> reviewers = Reviewers.Select(reviewer => reviewer.Person.Id == verdict.Reviewer.Id ? reviewer.Answering(verdict.Verdict) : reviewer).ToList();
+        List<ReviewerView> reviewers = Reviewers.Select(reviewer => reviewer.Person.Id == verdict.Reviewer.Id ? reviewer.Answering(verdict.Verdict == Verdict.Comment ? null : verdict.Verdict) : reviewer).ToList();
         int approvals = reviewers.Count(reviewer => reviewer.Standing == Verdict.Approve);
-        List<Verdict> counted = [.. round.Verdicts.Select(given => given.Verdict).Where(given => given is Verdict.RequestChanges or Verdict.Reject), .. Enumerable.Repeat(Verdict.Approve, approvals)];
+        List<Verdict> counted = [.. round.Verdicts.Where(given => given.IsObjection).Select(given => given.Verdict), .. Enumerable.Repeat(Verdict.Approve, approvals)];
         ReviewOutcome outcome = VerdictRule.Decide(counted, ApprovalsNeeded);
-        return (answered with { Reviewers = reviewers, Approvals = approvals }).Decided(Team is not null && outcome == ReviewOutcome.Approved ? ReviewOutcome.Pending : outcome).LeftBy(verdict.Reviewer.Id);
+        DeliverableView counting = answered with { Reviewers = reviewers, Approvals = approvals };
+        return (verdict.IsChange ? counting.Waiting() : counting).Decided(Team is not null && outcome == ReviewOutcome.Approved ? ReviewOutcome.Pending : outcome).LeftBy(verdict.Verdict == Verdict.Comment ? null : verdict.Reviewer.Id);
     }
 
     /// <summary>The deliverable once its reader declined to review it, as <paramref name="decline" /> says.</summary>
@@ -186,9 +191,20 @@ public sealed record DeliverableView(
 
     private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [] };
 
+    /// <summary>The deliverable as its round waits for every reviewer without a verdict that counts, until it is decided.</summary>
+    private DeliverableView Waiting() => this with
+    {
+        Outcome = ReviewOutcome.Pending,
+        IsOver = false,
+        IsPending = true,
+        CanResubmit = false,
+        CanChangeVerdict = false,
+        WaitingOn = Reviewers.Where(reviewer => reviewer is { Standing: null, IsDeactivated: false }).Select(reviewer => reviewer.Person).ToList(),
+    };
+
     private DeliverableView Without(long readerId) => LeftBy(readerId) with { Reviewers = Reviewers.Where(reviewer => reviewer.Person.Id != readerId).ToList() };
 
-    private DeliverableView LeftBy(long readerId) => this with
+    private DeliverableView LeftBy(long? readerId) => this with
     {
         WaitingOn = WaitingOn.Where(person => person.Id != readerId).ToList(),
         CanAnswer = false,

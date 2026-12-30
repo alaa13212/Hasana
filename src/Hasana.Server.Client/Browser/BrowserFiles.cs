@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Hasana.Application.Attachments;
+using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Extensions;
@@ -51,6 +52,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         NameParameter = AttachmentRoutes.NAME_PARAMETER,
         ContentType = AttachmentRoutes.UPLOAD_CONTENT_TYPE,
         destination.SizeLimit,
+        HeldBackHeader = IAuthenticatorCodeGate.HELD_BACK_HEADER,
     };
 
     private SentFile Read(Response response)
@@ -62,6 +64,12 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         if (response.Status == (int)HttpStatusCode.Unauthorized)
         {
             navigation.GoToSignIn();
+            return file;
+        }
+
+        if (response.IsHeldBack)
+        {
+            navigation.GoToAuthenticatorCode();
             return file;
         }
 
@@ -95,6 +103,6 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         return null;
     }
 
-    /// <summary>What came back for one file.</summary>
-    private sealed record Response(string Name, long Size, int Status, string Body);
+    /// <summary>What came back for one file; <paramref name="IsHeldBack" /> when the person must add an authenticator code first.</summary>
+    private sealed record Response(string Name, long Size, int Status, string Body, bool IsHeldBack = false);
 }

@@ -162,6 +162,16 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         }, cancellationToken);
     }
 
+    public Task SetGroupingAsync(PortfolioGroupingForm form, CancellationToken cancellationToken) =>
+        access.ChangeAsync(form.PortfolioId, async portfolio =>
+        {
+            if (form.FieldId is { } fieldId
+                && !await db.PortfolioFields.AnyAsync(field => field.Id == fieldId && field.PortfolioId == portfolio.Id && field.Kind == CustomFieldKind.Dropdown, cancellationToken))
+                throw new RefusedException(Refusal.UnknownField);
+
+            portfolio.GroupFieldId = form.FieldId;
+        }, cancellationToken);
+
     public async Task SetVisibilityAsync(PortfolioVisibilityForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

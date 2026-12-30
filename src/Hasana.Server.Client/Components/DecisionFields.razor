@@ -14,6 +14,7 @@
     @Localizer.WithUserText("AskToDecide", DeciderPicker, DuePicker)
 </div>
 <FieldMessages Id="@($"{Id}-decider-refusal")" Field="FieldIdentifier.Create(() => Form.DeciderId)"/>
+<FieldMessages Id="@($"{Id}-answer-by-refusal")" Field="AnswerByField"/>
 @if (Form.TeamId is not null)
 {
     <p id="@($"{Id}-team-hint")" class="field-hint text-muted">@Localizer["AskedTeamHint"]</p>
@@ -69,6 +70,10 @@
     [Parameter]
     public int AnswerDays { get; set; } = ReviewDue.DEFAULT_WORKING_DAYS;
 
+    /// <summary>The date the request being changed is wanted by, which stays allowed once it is past; null for a new round.</summary>
+    [Parameter]
+    public DateOnly? StandingDue { get; set; }
+
     /// <summary>Runs a write these fields make in the form themselves.</summary>
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
@@ -88,6 +93,8 @@
 
     private FieldIdentifier OptionsField => FieldIdentifier.Create(() => Form.Options);
 
+    private FieldIdentifier AnswerByField => FieldIdentifier.Create(() => Form.AnswerBy);
+
     private IReadOnlyList<AskedParty> Parties => [.. AskedParty.From(Deciders, OutsiderIds), .. Teams.Select(AskedParty.From)];
 
     private AskedParty? Asked => Parties.FirstOrDefault(party => party.Id == (party.IsTeam ? Form.TeamId : Form.DeciderId));
@@ -102,7 +109,7 @@
         </div>;
 
     private RenderFragment DuePicker =>
-        @<div><DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" @bind-Value="Form.AnswerBy"/></div>;
+        @<div><DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" Value="Form.AnswerBy" ValueChanged="DateOn"/></div>;
 
     /// <summary>Puts the person suggested in a form that names nobody, and the default date in one that names none, once each is read.</summary>
     protected override void OnParametersSet()
@@ -140,6 +147,13 @@
     {
         if (!Form.HasSingleOption)
             Context.NotifyFieldChanged(OptionsField);
+    }
+
+    private void DateOn(DateOnly? date)
+    {
+        Form.AnswerBy = date;
+        Form.EarliestDue = Calendar is { } calendar ? new EarliestDue(calendar.Today, StandingDue) : null;
+        Context.NotifyFieldChanged(AnswerByField);
     }
 
     private void Ask(AskedParty? asked)

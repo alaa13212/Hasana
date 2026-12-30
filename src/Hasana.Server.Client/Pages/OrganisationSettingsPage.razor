@@ -37,7 +37,15 @@
                              @bind-Value="_form.GoalYearStartMonth"/>
                 <p class="field-hint">@Localizer["GoalYearStartHint"]</p>
                 <ToggleField Id="authenticator-code-required" Label="@Localizer.Name(OrganisationSetting.AuthenticatorCodeRequirement)"
-                             @bind-Value="_form.IsAuthenticatorCodeRequired"/>
+                             IsDisabled="IsOwnCodeMissing" @bind-Value="_form.IsAuthenticatorCodeRequired"/>
+                @if (IsOwnCodeMissing)
+                {
+                    <p id="own-code-missing" class="field-hint">@Localizer.Name(RefusalCode.OwnAuthenticatorCodeMissing) <a class="link" href="@AuthenticatorCodePage.ROUTE">@Localizer["AddOwnAuthenticatorCode"]</a></p>
+                }
+                @if (!_settings!.IsAuthenticatorCodeRequired && _missingCodes is { HeldBackCount: > 0 and int count })
+                {
+                    <p id="held-back-count" class="@(_form.IsAuthenticatorCodeRequired ? "alert alert-soft alert-warning" : "field-hint")" role="status">@Localizer["PeopleHeldBack".PluralKey(count), count]</p>
+                }
                 <ToggleField Id="push-on" Label="@Localizer.Name(OrganisationSetting.PushMessages)" @bind-Value="_form.IsPushOn"/>
                 <p class="field-hint">@Localizer["PushMessagesHint"]</p>
                 <ToggleField Id="slack-on" Label="@Localizer.Name(OrganisationSetting.SlackMessages)" @bind-Value="_form.IsSlackOn"/>
@@ -90,14 +98,22 @@
     /// <summary>How many Forms turning Public forms on makes public, none while it is on.</summary>
     private int _formsBecomingPublic;
 
+    /// <summary>Who has no authenticator code, as last read; null until then.</summary>
+    private MissingAuthenticatorCodes? _missingCodes;
+
+    /// <summary>Whether the admin must add their own authenticator code before they can require codes.</summary>
+    private bool IsOwnCodeMissing => _settings is { IsAuthenticatorCodeRequired: false } && _missingCodes is { IsOwnMissing: true };
+
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
         Task<OrganisationSettings> settings = SettingsService.GetAsync(cancellationToken);
         Task<IReadOnlyList<SettingChange>> changes = SettingsService.GetChangesAsync(cancellationToken);
         Task<int> forms = SettingsService.CountFormsOpenToAnyoneAsync(cancellationToken);
-        await Task.WhenAll(settings, changes, forms);
+        Task<MissingAuthenticatorCodes> missingCodes = SettingsService.GetMissingAuthenticatorCodesAsync(cancellationToken);
+        await Task.WhenAll(settings, changes, forms, missingCodes);
         _settings = await settings;
         _changes = await changes;
+        _missingCodes = await missingCodes;
         _formsBecomingPublic = _settings.CanOpenFormsToAnyone ? 0 : await forms;
         if (_form is null)
             _form = _settings.ToForm();

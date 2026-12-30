@@ -9,6 +9,6 @@ public sealed class UnrelateTaskForm
     public long TaskId { get; set; }
 
     /// <summary>The <c>LinkId</c> of the related task; null until one is chosen.</summary>
-    [Chosen(Refusal.UnknownTask)]
+    [Chosen(Refusal.MissingTask, Refusal.UnknownTask)]
     public long? LinkId { get; set; }
 }

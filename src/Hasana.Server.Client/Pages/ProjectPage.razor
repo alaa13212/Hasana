@@ -15,7 +15,6 @@
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
-@using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
@@ -517,7 +516,7 @@ else
     /// <summary>Whether the page still holds the field with <paramref name="fieldId" />: until the fields are read, while the project lists it, and while the view the page goes by was read with it.</summary>
     private bool IsFieldKept(long fieldId) => !_hasReadFields || Loaded is not { } detail || detail.Fields.Any(field => field.Id == fieldId) || Baseline.FieldIds.Contains(fieldId);
 
-    /// <summary>Whether the page still groups as it was asked to: the field it groups by, if any, is a Dropdown the project lists, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
+    /// <summary>Whether the page still groups as it was asked to: the field it groups by, if any, is one the project lists, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
     private bool IsGroupingKept => _grouping.FieldId is not { } fieldId || !_hasReadFields || Loaded is not { } detail || GroupableOf(detail).Any(listed => listed.Id == fieldId) || Baseline.Grouping == _grouping;
 
     protected override bool IsDefaultFollowed => !IsHeaderOnly;
@@ -701,7 +700,7 @@ else
     }
 
     /// <summary>The fields of <paramref name="detail" /> its tasks can be grouped by.</summary>
-    private static IReadOnlyList<FieldColumn> GroupableOf(ProjectDetail detail) => detail.Fields.Where(field => field.Kind == CustomFieldKind.Dropdown).ToList();
+    private static IReadOnlyList<FieldColumn> GroupableOf(ProjectDetail detail) => detail.Fields.Where(field => CustomFieldKindExtensions.GROUPED_KINDS.Contains(field.Kind)).ToList();
 
     /// <summary>What the page shows of the Tags and Custom fields of the tasks of <paramref name="detail" />.</summary>
     private ShownColumns ColumnsOf(ProjectDetail detail) => new(!_hasTagsHidden, detail.Fields.Where(field => _fieldIds.Contains(field.Id)).ToList());

@@ -19,7 +19,7 @@
         }
         else
         {
-            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnSending="ShowSendingAsync" OnAccepted="AddedAsync" OnRefused="() => _isFocusDue = true">
+            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnSending="ShowSendingAsync" OnAccepted="AddedAsync">
                 <Buttons Context="isSending">
                     <SubmitButton Id="@AddId" Text="@Localizer["AddPastedTasks".PluralKey(form.Names.Count), form.Names.Count]" IsSending="isSending"/>
                     @Keep(isSending)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
@@ -7,6 +8,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 {
     private const string IMPORT = "import";
     private const string MODULE = "./js/elements.js";
+    private const string NEARING_MODULE = "./js/nearing.js";
+    private const string WATCH_NEARING = "watchNearing";
     private const string SELECT_TEXT = "selectText";
     private const string WRITE_UNLESS_PHONE = "writeUnlessPhone";
     private const string SUBMIT_ON_ENTER = "submitOnEnter";
@@ -29,6 +32,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string PRESS_SHOWN = "pressShown";
     private const string REVEAL = "reveal";
     private const string GO_TO = "goTo";
+    private const string GO_TO_REFUSAL = "goToRefusal";
+    private const string LEAVE_REFUSAL = "leaveRefusal";
     private const string WHEN_IN_SIGHT = "whenInSight";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
@@ -78,6 +83,10 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task GoToAsync(string elementId) => CallAsync(GO_TO, elementId);
 
+    public Task GoToRefusalAsync(string formId) => CallAsync(GO_TO_REFUSAL, formId);
+
+    public Task LeaveRefusalAsync(string formId) => CallAsync(LEAVE_REFUSAL, formId);
+
     public Task<bool> WaitUntilInSightAsync(string elementId) => AskAsync(WHEN_IN_SIGHT, elementId);
 
     public Task LeaveDialogsAsync() => CallAsync(LEAVE_DIALOGS);
@@ -88,6 +97,12 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     {
         DotNetObjectReference<NearedListener> listener = DotNetObjectReference.Create(new NearedListener(neared));
         return new ScriptWatch(await new ScriptModule(js, MODULE).TryCallAsync<IJSObjectReference>(WATCH_MORE, elementId, listener), listener);
+    }
+
+    public async Task<IAsyncDisposable> WatchNearingAsync(ElementReference element, Func<Task> neared)
+    {
+        DotNetObjectReference<NearedListener> listener = DotNetObjectReference.Create(new NearedListener(neared));
+        return new ScriptWatch(await new ScriptModule(js, NEARING_MODULE).TryCallAsync<IJSObjectReference>(WATCH_NEARING, element, listener), listener);
     }
 
     private async Task<bool> AskAsync(string function, string elementId)

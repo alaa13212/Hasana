@@ -51,7 +51,7 @@ else
             FinishedProviderSignIn finished = await SignInService.FinishProviderSignInAsync(new ProviderSignInFinish { Code = Code, State = State, Error = Error }, CancellationToken.None);
             if (finished.AgentReturnAddress is not { } agent)
             {
-                Navigation.NavigateTo(Home.ROUTE, replace: true);
+                Navigation.NavigateTo(ReturnPath.Read(finished.ReturnPath) ?? Home.ROUTE, replace: true);
                 return;
             }
 

@@ -1,5 +1,7 @@
 @using System.Linq.Expressions
 @using Hasana.Domain.People
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@Id" Label="@Localizer["Email"]" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="@AutoComplete"
@@ -17,6 +19,10 @@
     [Parameter]
     public bool IsOwnEmail { get; set; } = true;
 
+    /// <summary>Whether the page opens with the field in focus.</summary>
+    [Parameter]
+    public bool IsFocusedOnOpening { get; set; }
+
     [Parameter]
     public string? Value { get; set; }
 
@@ -28,4 +34,6 @@
     public Expression<Func<string?>> ValueExpression { get; set; } = null!;
 
     private string AutoComplete => IsOwnEmail ? USERNAME : OFF;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender && IsFocusedOnOpening ? Elements.FocusAsync(Id) : Task.CompletedTask;
 }

@@ -61,6 +61,26 @@ public sealed class ActingComponentBaseTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal("loaded", cut.Instance.Value));
     }
 
+    [Theory]
+    [InlineData(Refusal.NoConnection, null)]
+    [InlineData(Refusal.ProjectChangeNotAllowed, Refusal.ProjectChangeNotAllowed)]
+    public async Task Only_a_change_refused_for_no_connection_loses_its_refusal_once_there_is_one(Refusal refusal, Refusal? left)
+    {
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>();
+        int changeCount = 0;
+        _connection.Lose();
+        await cut.InvokeAsync(() => cut.Instance.RunChangeAsync(() =>
+        {
+            changeCount++;
+            throw new RefusedException(refusal);
+        }));
+        Assert.Equal(refusal, cut.Instance.CurrentRefusal);
+
+        await cut.InvokeAsync(_connection.Answer);
+
+        Assert.Equal((left, 1), (cut.Instance.CurrentRefusal, changeCount));
+    }
+
     [Fact]
     public void A_copy_shown_as_the_connection_comes_back_is_read_again_at_once()
     {

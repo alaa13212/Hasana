@@ -66,7 +66,7 @@ public sealed class TaskTemplateCopyTests(PostgresContainer postgres) : TaskTemp
         await AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, (id, other));
         await AssertRefusedAsync(Refusal.UnknownProject, (id, hidden));
         await AssertRefusedAsync(Refusal.UnknownTaskTemplate, (secret, other));
-        await AssertRefusedAsync(Refusal.UnknownProject, (id, null));
+        await AssertRefusedAsync(Refusal.MissingTemplateProject, (id, null));
 
         Task AssertRefusedAsync(Refusal expected, (long TemplateId, long? ProjectId) copy) =>
             TestWorkspace.AssertRefusedAsync(expected, () => Templates.Of(Cast.Omar).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = copy.TemplateId, ProjectId = copy.ProjectId }, Ct));

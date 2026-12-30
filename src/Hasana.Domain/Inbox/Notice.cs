@@ -34,7 +34,7 @@ public sealed record Notice
 
     public required DateTimeOffset At { get; init; }
 
-    /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for a mention anywhere else and for any other kind.</summary>
+    /// <summary>The comment the notice tells of, or that mentions the recipients or their team, which may not be saved yet; null for a mention anywhere else and for any other kind.</summary>
     public Comment? Comment { get; init; }
 
     /// <summary>The comment on a Status update the notice is about, which may not be saved yet; null when it is about none.</summary>
@@ -43,8 +43,11 @@ public sealed record Notice
     /// <summary>The verdict the notice tells of or that mentions the recipients or their team, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
+
+    /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
+    public long? GivenToId { get; init; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     public string? FileName { get; init; }
@@ -100,7 +103,7 @@ public sealed record Notice
     /// <summary>Whether the words of the decider mention the recipients or their team, rather than the context of the Decision request; false for any other kind.</summary>
     public bool IsMentionedInAnswer { get; init; }
 
-    /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task but the earlier reminders it replaces; false for a passed Triage target and a Milestone that time made late.</summary>
+    /// <summary>Whether the notice reminds of the Due date of a task or the date of a review or decision, and then stays beside every other one about its task but the earlier reminders it replaces; false for a passed Triage target and a Milestone that time made late.</summary>
     public bool IsReminder { get; init; }
 
     /// <summary>Whether Notice channels send it from the Reminder hour on: Hasana made it as a day started, or a Rule did as a day it waited for came.</summary>

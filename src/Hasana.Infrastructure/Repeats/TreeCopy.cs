@@ -90,8 +90,12 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         db.Attachments.AddRange(attachments.Select(attachment => CopyOf(attachment, _copies[attachment.TaskId!.Value])));
     }
 
-    private static TaskFieldValue CopyOf(TaskFieldValue value, TaskItem copy) =>
-        new() { Task = copy, CustomFieldId = value.CustomFieldId, Text = value.Text, Number = value.Number, OptionId = value.OptionId, SearchText = value.SearchText };
+    private static TaskFieldValue CopyOf(TaskFieldValue value, TaskItem copy)
+    {
+        TaskFieldValue copied = new() { Task = copy, CustomFieldId = value.CustomFieldId, SearchText = value.SearchText };
+        copied.Set(value);
+        return copied;
+    }
 
     private static TaskTag CopyOf(TaskTag tag, TaskItem copy) => new() { Task = copy, TagId = tag.TagId };
 

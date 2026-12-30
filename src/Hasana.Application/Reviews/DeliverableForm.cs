@@ -7,7 +7,7 @@ using Hasana.Domain.Reviews;
 namespace Hasana.Application.Reviews;
 
 /// <summary>What is asked of one deliverable: its name, whether it is optional, its kind and link, its reviewers and its approval rule.</summary>
-public sealed class DeliverableForm
+public sealed class DeliverableForm : DueFormBase
 {
     /// <summary>The id of the deliverable changed; null for a new one.</summary>
     public long? Id { get; set; }
@@ -62,6 +62,7 @@ public sealed class DeliverableForm
     public int? ApprovalsAsked { get; set; }
 
     /// <summary>The Review due date; null keeps the one it has, or gives a new deliverable the default.</summary>
+    [LeftOut(Refusal.AnswerDueInPast, When = nameof(IsDueInPast))]
     public DateOnly? DueDate { get; set; }
 
     /// <summary>Whether the rule takes a number of Approves.</summary>
@@ -75,4 +76,6 @@ public sealed class DeliverableForm
 
     /// <summary>Whether people are to be named to review it.</summary>
     public bool IsAskedOfReviewers => HasNoTeam && !IsPullRequest;
+
+    protected override DateOnly? AskedDue => DueDate;
 }

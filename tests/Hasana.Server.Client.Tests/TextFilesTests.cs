@@ -5,6 +5,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.Drafts;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
@@ -12,8 +13,12 @@ using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Forms;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -102,6 +107,32 @@ public sealed class TextFilesTests : LocalisedContextBase
         });
         Assert.True(sending.IsCompletedSuccessfully);
         Assert.Empty(pane.FindAll($"{COMMENT}-uploads"));
+    }
+
+    [Fact]
+    public async Task Signing_out_while_a_file_is_on_its_way_asks_before_the_session_ends()
+    {
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        Server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        _files.Gate = new TaskCompletionSource().Task;
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        IRenderedComponent<UploadQuestion> question = Render<UploadQuestion>();
+        IRenderedComponent<TaskPane> pane = Show();
+        _ = _textArea.Started[0].FilesOffered([PLAN]);
+        pane.WaitForAssertion(() => Assert.Contains(pane.FindComponents<NavigationLock>(), held => held.Instance.ConfirmExternalNavigation));
+
+        await pane.InvokeAsync(() => navigation.NavigateTo("/projects"));
+        Assert.EndsWith("/projects", navigation.Uri, StringComparison.Ordinal);
+        Assert.Empty(elements.OpenedDialogs);
+        await pane.InvokeAsync(Services.GetRequiredService<ISignOut>().SignOutAsync);
+
+        Assert.Equal(["leave-uploads-dialog"], elements.OpenedDialogs);
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        await question.Find("#leave-uploads").ClickAsync();
+        Assert.Single(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        Assert.EndsWith(SignInPage.ROUTE, navigation.Uri, StringComparison.Ordinal);
+        Assert.DoesNotContain(pane.FindComponents<NavigationLock>(), held => held.Instance.ConfirmExternalNavigation);
     }
 
     [Theory]

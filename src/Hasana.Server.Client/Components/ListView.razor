@@ -15,7 +15,8 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <div id="task-list" @ref="Root" class="@(ShownColumns.Fields.Count > 0 ? "task-table has-fields" : "task-table")" style="@(ShownColumns.Fields.Count > 0 ? $"--field-count: {ShownColumns.Fields.Count}" : null)" data-drag-by-handle>
-    <TaskRowEditing @ref="Editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="AllTasks" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
+    <TaskRowEditing @ref="Editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="AllTasks" OnChanged="OnChanged">
+    @{ FirstRows first = new(FirstRows.STEP); }
     <TaskTableHead LeadText="@Localizer["Assignee"]" Fields="ShownColumns.Fields"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -28,7 +29,7 @@
                     <Actions><SelectTasksMenu Id="@($"select-{key}")" Name="@Localizer["NoSection"]" Group="@key"/></Actions>
                 </TaskGroupHeading>
             }
-            <div>@Body(section)</div>
+            <div>@Body(section, first)</div>
         </section>
     }
 
@@ -52,7 +53,7 @@
                             }
                         </Tools>
                     </SectionHeading>
-                    <div hidden="@isFolded">@Body(section)</div>
+                    <div hidden="@isFolded">@Body(section, first)</div>
                 </section>
             }
         </div>
@@ -78,7 +79,7 @@
                         <div @key="group.Key">
                             <TaskGroupTitle Id="@($"group-{DONE_KEY}-{group.Key}")" Group="group"/>
                             <ul id="@($"tasks-{DONE_KEY}-{group.Key}")" class="list" aria-labelledby="@($"group-{DONE_KEY}-{group.Key}")">
-                                @Rows(group.Tasks, false)
+                                @Rows(new RowList($"tasks-{DONE_KEY}-{group.Key}", group.Tasks) { FirstCount = isFolded ? 0 : first.Take(group.Tasks.Count) })
                             </ul>
                         </div>
                     }
@@ -86,7 +87,7 @@
                 else
                 {
                     <ul id="@($"tasks-{DONE_KEY}")" class="list">
-                        @Rows(done, false)
+                        @Rows(new RowList($"tasks-{DONE_KEY}", done) { FirstCount = isFolded ? 0 : first.Take(done.Count) })
                     </ul>
                 }
             </div>
@@ -100,12 +101,9 @@
     }
     </TaskRowEditing>
 </div>
-<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnReach="ReachAsync" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
-    /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
-    public const int MAX_ROWS_SHOWN_AT_ONCE = 1000;
-
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
 
@@ -123,12 +121,6 @@
 
     /// <summary>The projects whose Done group this browser keeps folded.</summary>
     private StoredNames _foldedDone = null!;
-
-
-    private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
-
-    /// <summary>Whether the rows after the first wait to show.</summary>
-    private bool AreOthersWaiting => Editing?.AreOthersWaiting == true;
 
     protected override bool CanMovePastSection => true;
 
@@ -204,11 +196,11 @@
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 
-    /// <summary>Those of <paramref name="tasks" /> that show now.</summary>
-    private IReadOnlyList<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks) =>
-        Editing?.ShownNow(tasks, task => task.Id, () => ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
-
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
+
+    protected override string ElementIdOf(TaskRow task) => RowId(task);
+
+    protected override bool HasRow(TaskRow task, string elementId) => base.HasRow(task, elementId) || SubtaskRowsOf(task).Any(row => row.ElementId == elementId);
 
     private static string RowId(TaskRow task) => $"task-{task.Id}";
 
@@ -222,9 +214,10 @@
 
     private bool IsDoneFolded => _foldedDone.Contains(DoneFold);
 
-    /// <summary>A section's rows and, for an editor, its add-task row.</summary>
-    private RenderFragment Body(SectionView section) => __builder =>
+    /// <summary>A section's rows, as many of them at once as <paramref name="first" /> has left, and, for an editor, its add-task row.</summary>
+    private RenderFragment Body(SectionView section, FirstRows first) => __builder =>
     {
+        bool isFolded = IsFolded(section);
         IReadOnlyList<TaskGroup>? groups = GroupsOf(section.Tasks);
         string key = SectionKeys.Of(section.Id);
         @foreach (TaskGroup group in groups ?? [])
@@ -232,12 +225,15 @@
             <div @key="group.Key">
                 <TaskGroupTitle Id="@($"group-{key}-{group.Key}")" Group="group"/>
                 <ul id="@($"tasks-{key}-{group.Key}")" class="list task-drop-list" aria-labelledby="@($"group-{key}-{group.Key}")" data-drop-list data-section-id="@section.Id" data-group="@group.Key">
-                    @Rows(group.Tasks, Detail.CanEdit)
+                    @Rows(new RowList($"tasks-{key}-{group.Key}", group.Tasks) { CanDrag = Detail.CanEdit, FirstCount = isFolded ? 0 : first.Take(group.Tasks.Count) })
                 </ul>
             </div>
         }
-        <ul id="@($"tasks-{key}")" class="@(groups is null ? "list task-drop-list" : "list task-drop-list task-drop-rest")" data-drop-list data-section-id="@section.Id" aria-busy="@(AreOthersWaiting ? "true" : null)">
-            @Rows(groups is null ? section.Tasks : [], Detail.CanEdit)
+        <ul id="@($"tasks-{key}")" class="@(groups is null ? "list task-drop-list" : "list task-drop-list task-drop-rest")" data-drop-list data-section-id="@section.Id">
+            @if (groups is null)
+            {
+                @Rows(new RowList($"tasks-{key}", section.Tasks) { CanDrag = Detail.CanEdit, FirstCount = isFolded ? 0 : first.Take(section.Tasks.Count) })
+            }
         </ul>
         @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))
         {
@@ -250,18 +246,21 @@
         }
     };
 
-    private RenderFragment Rows(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
+    private RenderFragment Rows(RowList list) =>
+        @<RowsInView TItem="TaskRow" ListId="@list.Id" Items="list.Tasks" ItemsOf="RowsOf" FirstCount="list.FirstCount" Lists="Lists" OnDrawn="MarkDrawn" Context="tasks">@Drawn(tasks, list)</RowsInView>;
+
+    private RenderFragment Drawn(IReadOnlyList<TaskRow> tasks, RowList list) => __builder =>
     {
         DateOnly? today = Calendar?.Today;
-        @foreach (TaskRow task in ShownNow(tasks))
+        @foreach ((int index, TaskRow task) in tasks.Index())
         {
             TaskRowInputs inputs = InputsOf(task, today) with { Rights = RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
-            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" aria-posinset="@((index + 1).ToInvariantString())" aria-setsize="@list.Tasks.Count.ToInvariantString()" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">
                             <span class="task-lane" @onclick:stopPropagation>
-                                @if (canDrag && !row.Task.IsBeingAdded)
+                                @if (list.CanDrag && !row.Task.IsBeingAdded)
                                 {
                                     <DragHandle Id="@HandleIdOf(row.Task)" Name="@row.Task.Name" OnNudged="places => NudgeItemAsync(row.Task, places)"/>
                                 }
@@ -277,7 +276,7 @@
                                 </button>
                                 @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount".PluralKey(row.Task.SubtaskCount), row.Task.SubtaskCount]</span>
+                                    <SubtaskCount Count="row.Task.SubtaskCount"/>
                                 }
                                 <TaskFlags Task="row.Task"/>
                                 @if (row.ShownColumns.HasTags)
@@ -291,7 +290,7 @@
                     </div>
                     @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" Columns="row.ShownColumns" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Source="Source" LastRead="_subtasks.GetValueOrDefault(row.Task.Id)" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" Columns="row.ShownColumns" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>
@@ -305,5 +304,15 @@
     {
         if (!_expanded.Remove(task.Id))
             _expanded.Add(task.Id);
+    }
+
+    /// <summary>The tasks of a section, of the Done group or of one group in them, and the element id of the list they stand in.</summary>
+    private readonly record struct RowList(string Id, IReadOnlyList<TaskRow> Tasks)
+    {
+        /// <summary>Whether the reader may drag them.</summary>
+        public bool CanDrag { get; init; }
+
+        /// <summary>How many of them are drawn at once.</summary>
+        public int FirstCount { get; init; }
     }
 }

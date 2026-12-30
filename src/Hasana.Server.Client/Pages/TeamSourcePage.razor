@@ -144,10 +144,12 @@
         ? Localizer.WithUserText("RemoveRoleMappingNote", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty)
         : Localizer.WithUserText("RemoveAdminMappingNote", mapping.Group);
 
-    private Task MapAsync(GroupMappingForm form)
+    private async Task MapAsync(GroupMappingForm form)
     {
         MappedGroup mapping = MappedGroup.From(form, _teams!.Teams.FirstOrDefault(team => team.Id == form.TeamId)?.Name);
-        return _settings.ExchangeAsync(settings => settings.With(mapping), () => TeamSourceService.MapGroupAsync(form, CancellationToken.None));
+        await _settings.ExchangeAsync(settings => settings.With(mapping), () => TeamSourceService.MapGroupAsync(form, CancellationToken.None));
+        ForgetRefusal();
+        StateHasChanged();
     }
 
     private void PickGroup(string group) => _form.Group = group;

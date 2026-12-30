@@ -49,6 +49,7 @@ public static class ConditionWordsText
             FilterValueType.ProjectKind => start.Then(localizer.Enums<ProjectKind>(condition)),
             FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
             { } type when FilterFields.NamedTypes.Contains(type) => start with { Values = condition.Values.Select(value => localizer.NamedValue((type, value), naming)).ToList() },
+            FilterValueType.Duration => start.Then(localizer.DurationText(condition.Number() ?? 0)),
             FilterValueType.Flag => start.Then(localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
             _ => start with { Values = condition.Values.Select(value => naming.GoneTextOf is { } goneTextOf && condition.GoneOptions?.Contains(value) == true ? new ConditionValue(goneTextOf(value), IsGone: true) : new ConditionValue(value)).ToList() },
         };

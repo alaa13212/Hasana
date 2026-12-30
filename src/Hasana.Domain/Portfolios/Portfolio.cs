@@ -31,6 +31,9 @@ public sealed class Portfolio : INamed, IImported, ISearchable
     /// <summary>The columns the portfolio's table shows, in the order of <see cref="PortfolioColumn" />.</summary>
     public PortfolioColumn[] Columns { get; private set; } = DEFAULT_COLUMNS;
 
+    /// <summary>The id of the Dropdown Portfolio field the items are grouped by when the portfolio opens; null for no grouping.</summary>
+    public long? GroupFieldId { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

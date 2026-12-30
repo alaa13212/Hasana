@@ -62,8 +62,11 @@ public sealed class InboxItem
     /// <summary>The id of the new connection the notice is about; null for any other kind.</summary>
     public long? AgentConnectionId { get; set; }
 
-    /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
+    /// <summary>The id of the comment that mentions the recipient or their team, asks or answers a question, or is the last one the item tells of; null when no comment does.</summary>
     public long? CommentId { get; set; }
+
+    /// <summary>The ids of the other comments an item of <see cref="NoticeKind.TaskCommented" /> joins with the one it tells of, each unread when a later one took its place; empty for any other kind.</summary>
+    public long[] OtherCommentIds { get; set; } = [];
 
     /// <summary>The id of the comment on a Status update the item is about; null when it is about none.</summary>
     public long? StatusUpdateCommentId { get; set; }
@@ -71,8 +74,11 @@ public sealed class InboxItem
     /// <summary>The id of the verdict the item tells of or that mentions the recipient or their team; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
+
+    /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
+    public long? GivenToId { get; set; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
@@ -164,6 +170,8 @@ public sealed class InboxItem
 
     public Team? Team { get; set; }
 
+    public Person? GivenTo { get; set; }
+
     public AsanaProject? AsanaProject { get; set; }
 
     public Project? Project { get; set; }
@@ -214,15 +222,27 @@ public sealed class InboxItem
     public bool IsMentionedInAnswer { get; set; }
 
     /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
-    public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
+    public NoticeTopic Topic
     {
-        InboxQueue.AssignedToMe => NoticeTopic.AssignedToMe,
-        InboxQueue.TeamIntake => NoticeTopic.TeamIntake,
-        InboxQueue.ReviewsForMe => NoticeTopic.ReviewsForMe,
-        InboxQueue.WaitingOnOthers => NoticeTopic.WaitingOnOthers,
-        InboxQueue.Activity => NoticeTopic.RestOfActivity,
-        _ => throw new InvalidOperationException($"No notice topic for the queue {Queue}."),
-    };
+        get
+        {
+            if (NoticeFacts.Of(Kind).IsMention)
+                return NoticeTopic.Mentions;
+
+            if (Kind == NoticeKind.TaskCommented)
+                return NoticeTopic.Comments;
+
+            return Queue switch
+            {
+                InboxQueue.AssignedToMe => NoticeTopic.AssignedToMe,
+                InboxQueue.TeamIntake => NoticeTopic.TeamIntake,
+                InboxQueue.ReviewsForMe => NoticeTopic.ReviewsForMe,
+                InboxQueue.WaitingOnOthers => NoticeTopic.WaitingOnOthers,
+                InboxQueue.Activity => NoticeTopic.RestOfActivity,
+                _ => throw new InvalidOperationException($"No notice topic for the queue {Queue}."),
+            };
+        }
+    }
 
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
@@ -268,10 +288,13 @@ public sealed class InboxItem
         return (stake & facts.WaitingStakes) != NoticeStake.None ? InboxQueue.WaitingOnOthers : facts.Queue;
     }
 
-    /// <summary>Makes the item tell <paramref name="notice" /> instead, new again and back in its queue.</summary>
+    /// <summary>Makes the item tell <paramref name="notice" /> instead, new again and back in its queue; one of a comment joins the unread comments it told of before.</summary>
     public void ChangeTo(Notice notice)
     {
+        bool isJoining = IsNew && Kind == NoticeKind.TaskCommented && notice.Kind == NoticeKind.TaskCommented;
+        long[] unread = isJoining ? ToldCommentIds() : [];
         Tell(notice);
+        OtherCommentIds = unread;
         Renew(notice.At);
     }
 
@@ -286,8 +309,10 @@ public sealed class InboxItem
         RuleId = other.RuleId;
         TaskId = other.TaskId;
         CommentId = other.CommentId;
+        OtherCommentIds = other.OtherCommentIds;
         VerdictId = other.VerdictId;
         TeamId = other.TeamId;
+        GivenToId = other.GivenToId;
         FileName = other.FileName;
         ProjectId = other.ProjectId;
         FormId = other.FormId;
@@ -298,6 +323,19 @@ public sealed class InboxItem
         SeenAt = other.SeenAt;
         SnoozedUntil = other.SnoozedUntil;
         ArchivedAt = other.ArchivedAt;
+    }
+
+    /// <summary>The ids of every comment the item joins, the one it tells of among them.</summary>
+    public long[] ToldCommentIds() => CommentId is { } id ? [.. OtherCommentIds, id] : OtherCommentIds;
+
+    /// <summary>Makes the item tell of <paramref name="comment" />, one of those it joins, seen, snoozed or archived as it is.</summary>
+    public void TellOf(Comment comment)
+    {
+        OtherCommentIds = ToldCommentIds().Where(id => id != comment.Id).ToArray();
+        CommentId = comment.Id;
+        ActorId = comment.AuthorId;
+        ActorKind = comment.AuthorKind;
+        CreatedAt = comment.CreatedAt;
     }
 
     /// <summary>Puts the item in the recipient's Inbox group of <paramref name="key" /> with <paramref name="number" />.</summary>
@@ -390,11 +428,13 @@ public sealed class InboxItem
         AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null;
         Comment = notice.Comment is { Id: 0 } written ? written : null;
         CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null;
+        OtherCommentIds = [];
         StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null;
         StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null;
         Verdict = notice.Verdict is { Id: 0 } given ? given : null;
         VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null;
         TeamId = notice.TeamId;
+        GivenToId = notice.GivenToId;
         FileName = notice.FileName;
         RefusedItems = notice.RefusedItems;
         MappingRows = notice.MappingRows;

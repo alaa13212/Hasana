@@ -23,7 +23,7 @@
     @if (state.IsProviderConnected)
     {
         <ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]"
-                              CssClass="@(state is { IsPasswordSignInOn: true, IsPasswordForAdminsOnly: false } ? "btn-outline" : "btn-primary")" ShouldStartAtOnce="_shouldStartAtProvider"/>
+                              CssClass="@(state is { IsPasswordSignInOn: true, IsPasswordForAdminsOnly: false } ? "btn-outline" : "btn-primary")" ShouldStartAtOnce="_shouldStartAtProvider" ReturnPath="@Navigation.AskedPath()"/>
     }
 
     @if (state.IsPasswordSignInOn)
@@ -69,9 +69,9 @@
     /// <summary>The email and password form, with the way to a reset link, which a workspace admin gives when none can be sent.</summary>
     private RenderFragment PasswordForm(SignInState state) =>
         @<text>
-            <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome" OnRefused="AskForCodeIfNeeded">
+            <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoOn" OnRefused="AskForCodeIfNeeded">
                 <FormSection>
-                    <EmailField Id="email" @bind-Value="_signIn.Email"/>
+                    <EmailField Id="email" IsFocusedOnOpening="true" @bind-Value="_signIn.Email"/>
                     <PasswordField Id="password" @bind-Value="_signIn.Password"/>
                     @if (_isCodeAsked)
                     {
@@ -95,5 +95,6 @@
 
     private void AskForCodeIfNeeded(Refusal refusal) => _isCodeAsked |= refusal == Refusal.AuthenticatorCodeRequired;
 
-    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+    /// <summary>Goes to the page asked for before signing in, or else home.</summary>
+    private void GoOn() => Navigation.NavigateTo(Navigation.AskedPath());
 }

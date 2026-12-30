@@ -108,8 +108,14 @@
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>أدخل عنوان بريد إلكتروني واحدًا، مثل name@example.com.</value>
   </data>
+  <data name="RefusalMissingEmail" xml:space="preserve">
+    <value>أدخل بريدك الإلكتروني.</value>
+  </data>
   <data name="RefusalShortPassword" xml:space="preserve">
     <value>استخدم 14 حرفًا على الأقل.</value>
+  </data>
+  <data name="RefusalMissingPassword" xml:space="preserve">
+    <value>أدخل كلمة مرورك.</value>
   </data>
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>لا يطابق البريد الإلكتروني وكلمة المرور أي حساب.</value>
@@ -413,6 +419,18 @@
   </data>
   <data name="NumberNeeded" xml:space="preserve">
     <value>استخدم رقمًا.</value>
+  </data>
+  <data name="DurationNeeded" xml:space="preserve">
+    <value>اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.</value>
+  </data>
+  <data name="DurationExample" xml:space="preserve">
+    <value>مثل 1 س 30 د</value>
+  </data>
+  <data name="DurationHours" xml:space="preserve">
+    <value>{0} س</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0} د</value>
   </data>
   <data name="WholeNumberNeeded" xml:space="preserve">
     <value>استخدم عددًا صحيحًا.</value>
@@ -816,6 +834,9 @@
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>أدخل اسم الفريق.</value>
   </data>
+  <data name="RefusalMissingTeam" xml:space="preserve">
+    <value>اختر فريقًا.</value>
+  </data>
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>هذا الفريق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
@@ -830,6 +851,9 @@
   </data>
   <data name="RefusalParentTeamRetired" xml:space="preserve">
     <value>الفريق الأعلى منه موقوف. أعد ذلك الفريق أولًا، أو ضع هذا الفريق في مكان آخر.</value>
+  </data>
+  <data name="RefusalMissingPerson" xml:space="preserve">
+    <value>اختر شخصًا.</value>
   </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>اختر شخصًا من القائمة.</value>
@@ -921,6 +945,9 @@
   <data name="RefusalUnknownSection" xml:space="preserve">
     <value>هذا القسم لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
+  <data name="RefusalMissingTask" xml:space="preserve">
+    <value>اختر مهمة.</value>
+  </data>
   <data name="RefusalUnknownTask" xml:space="preserve">
     <value>هذه المهمة لم تعد موجودة. أعد تحميل الصفحة.</value>
   </data>
@@ -971,6 +998,27 @@
   </data>
   <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
     <value>طلب رموز المصادقة</value>
+  </data>
+  <data name="AddOwnAuthenticatorCode" xml:space="preserve">
+    <value>أضف رمزك</value>
+  </data>
+  <data name="PeopleHeldBackZero" xml:space="preserve">
+    <value>لدى الجميع رمز مصادقة.</value>
+  </data>
+  <data name="PeopleHeldBackOne" xml:space="preserve">
+    <value>شخص واحد ليس لديه رمز مصادقة. تفعيل هذا الخيار يوقفه فورًا إلى أن يضيف رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackTwo" xml:space="preserve">
+    <value>شخصان ليس لديهما رمز مصادقة. تفعيل هذا الخيار يوقفهما فورًا إلى أن يضيف كل منهما رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackFew" xml:space="preserve">
+    <value>{0} أشخاص ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackMany" xml:space="preserve">
+    <value>{0} شخصًا ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackOther" xml:space="preserve">
+    <value>{0} شخص ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
   </data>
   <data name="SettingOn" xml:space="preserve">
     <value>قيد التشغيل</value>
@@ -1034,6 +1082,9 @@
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>لا يوجد رمز مصادقة لهذا الحساب.</value>
+  </data>
+  <data name="RefusalOwnAuthenticatorCodeMissing" xml:space="preserve">
+    <value>أضف رمز المصادقة الخاص بك قبل أن تشترط الرموز.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
@@ -1506,6 +1557,12 @@
   <data name="CustomFieldKindDropdown" xml:space="preserve">
     <value>قائمة منسدلة</value>
   </data>
+  <data name="CustomFieldKindDate" xml:space="preserve">
+    <value>تاريخ</value>
+  </data>
+  <data name="CustomFieldKindDuration" xml:space="preserve">
+    <value>مدة</value>
+  </data>
   <data name="RefusalMissingFieldName" xml:space="preserve">
     <value>أدخل اسم الحقل في حدود 200 حرف.</value>
   </data>
@@ -1513,10 +1570,25 @@
     <value>يوجد هنا حقل آخر بهذا الاسم.</value>
   </data>
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
-    <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
+    <value>اختر أحد الأنواع المعروضة.</value>
   </data>
-  <data name="RefusalInvalidFieldOptions" xml:space="preserve">
-    <value>تحتاج القائمة المنسدلة إلى خيار واحد على الأقل بأسماء غير مكررة، ولا خيارات لغيرها.</value>
+  <data name="RefusalFieldOptionsOutsideDropdown" xml:space="preserve">
+    <value>الخيارات للقائمة المنسدلة وحدها.</value>
+  </data>
+  <data name="RefusalMissingFieldOptions" xml:space="preserve">
+    <value>أضف خيارًا واحدًا على الأقل.</value>
+  </data>
+  <data name="RefusalMissingFieldOptionName" xml:space="preserve">
+    <value>سمِّ هذا الخيار.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOption" xml:space="preserve">
+    <value>هناك خياران بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalDuplicateFieldOptionNamed" xml:space="preserve">
+    <value>هناك خياران باسم {0}.</value>
+  </data>
+  <data name="RefusalMissingField" xml:space="preserve">
+    <value>اختر حقلًا.</value>
   </data>
   <data name="RefusalUnknownField" xml:space="preserve">
     <value>هذا الحقل لم يعد موجودًا. أعد تحميل الصفحة.</value>
@@ -2064,6 +2136,9 @@
   <data name="ActivityReturnedToIntake" xml:space="preserve">
     <value>أعاد المهمة إلى طلبات الفريق: {0}</value>
   </data>
+  <data name="RefusalHandOffNotAllowed" xml:space="preserve">
+    <value>لا يسلّم المهمة لفريق آخر إلا من أُسندت إليه.</value>
+  </data>
   <data name="RefusalNotTheAssignee" xml:space="preserve">
     <value>لا يعيد المهمة إلى طلبات الفريق إلا من أُسندت إليه.</value>
   </data>
@@ -2087,6 +2162,9 @@
   </data>
   <data name="AskAnother" xml:space="preserve">
     <value>اطلب من شخص آخر أيضًا</value>
+  </data>
+  <data name="AddDecider" xml:space="preserve">
+    <value>إضافة صاحب قرار آخر</value>
   </data>
   <data name="AskToApprove" xml:space="preserve">
     <value>اطلب من {0} الموافقة على هذا في موعد أقصاه {1}</value>
@@ -2288,6 +2366,39 @@
   </data>
   <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
     <value>قدّمت قرارك في هذه الجولة من قبل.</value>
+  </data>
+  <data name="RefusalNoVerdictToChange" xml:space="preserve">
+    <value>ليس لك قرار في هذه الجولة لتغيّره.</value>
+  </data>
+  <data name="RefusalSameVerdict" xml:space="preserve">
+    <value>هذا هو القرار الذي قدّمته. اختر غيره.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNewRound" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد بدأت جولة أخرى.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterStatusSet" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد غُيّرت حالة المهمة بعده.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNextCopy" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد أُنشئت النسخة التالية من هذه المهمة المتكررة.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterReturn" xml:space="preserve">
+    <value>فات أوان تغيير موافقتك، فقد أعادت المهمة إلى من حوّلها. يمكنه أن يطلب مراجعة أخرى.</value>
+  </data>
+  <data name="ChangeVerdict" xml:space="preserve">
+    <value>تغيير القرار</value>
+  </data>
+  <data name="ChangeVerdictOn" xml:space="preserve">
+    <value>تغيير القرار بشأن {0}</value>
+  </data>
+  <data name="ChangeVerdictHint" xml:space="preserve">
+    <value>خيار «تعليق فقط» يسحب قرارك، فتعود المراجعة إلى انتظارك.</value>
+  </data>
+  <data name="VerdictChanged" xml:space="preserve">
+    <value>تغيير القرار</value>
+  </data>
+  <data name="VerdictTakenBack" xml:space="preserve">
+    <value>سحب القرار</value>
   </data>
   <data name="RefusalUnknownVerdict" xml:space="preserve">
     <value>اختر قرارًا.</value>
@@ -2792,6 +2903,18 @@
   </data>
   <data name="RefusalDecisionNotWaiting" xml:space="preserve">
     <value>لم يعد هذا الطلب ينتظر قرارًا.</value>
+  </data>
+  <data name="RefusalAnswerDueInPast" xml:space="preserve">
+    <value>اختر اليوم أو يومًا بعده.</value>
+  </data>
+  <data name="AnswerEndingWithdrawn" xml:space="preserve">
+    <value>سُحب السؤال. لم تُرسل إجابتك.</value>
+  </data>
+  <data name="AnswerEndingAnswered" xml:space="preserve">
+    <value>أُجيب عن السؤال من قبل. لم تُرسل إجابتك.</value>
+  </data>
+  <data name="AnswerEndingNotAsked" xml:space="preserve">
+    <value>لم يعد السؤال ينتظر إجابتك، ولم تُرسل.</value>
   </data>
   <data name="RefusalDecisionChanged" xml:space="preserve">
     <value>تغيّر الطلب أثناء قراءتك له. اقرأه من جديد ثم أجب.</value>
@@ -3678,6 +3801,9 @@
   <data name="ActivityDueDateExtended" xml:space="preserve">
     <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر مدة توقفه المؤقت</value>
   </data>
+  <data name="ActivityDueDatePutBack" xml:space="preserve">
+    <value>إعادة تاريخ الاستحقاق من {0} إلى {1} بتغيير القرار</value>
+  </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>سُلّمت في موعدها</value>
   </data>
@@ -3830,6 +3956,9 @@
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>من {0}</value>
+  </data>
+  <data name="DeliverableKindInheritedHint" xml:space="preserve">
+    <value>هذا النوع من {0}. ما تحفظه هنا يحل محله لهذا الفريق والفرق التي تحته.</value>
   </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>متوقف</value>
@@ -4004,6 +4133,18 @@
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
     <value>تبقى طلبات السحب على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
+  </data>
+  <data name="GitHubReplace" xml:space="preserve">
+    <value>استبدال الاتصال</value>
+  </data>
+  <data name="GitHubReplaceTitle" xml:space="preserve">
+    <value>هل تريد استبدال الاتصال؟</value>
+  </data>
+  <data name="GitHubReplaceMessage" xml:space="preserve">
+    <value>تحل هذه المفاتيح محل المفاتيح التي تستخدمها Hasana الآن للتطبيق {0}.</value>
+  </data>
+  <data name="GitHubReplaceAppMessage" xml:space="preserve">
+    <value>عندما يعيدك GitHub بالتطبيق الجديد، تتوقف Hasana عن استخدام التطبيق {0} وتستخدم الجديد.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>تصل إشعارات Webhook إلى هذا العنوان:</value>
@@ -5913,6 +6054,9 @@
   <data name="TaskCount" xml:space="preserve">
     <value>عدد المهام</value>
   </data>
+  <data name="MeasureInHours" xml:space="preserve">
+    <value>{0} (بالساعات)</value>
+  </data>
   <data name="WeeklyCapacityDefaultOf" xml:space="preserve">
     <value>الافتراضي {0}</value>
   </data>
@@ -5938,7 +6082,7 @@
     <value>استخدم رقمًا من 0، وعددًا صحيحًا للمهام.</value>
   </data>
   <data name="RefusalUnknownWeeklyCapacityMeasure" xml:space="preserve">
-    <value>هذا ليس حقل أرقام في أي مشروع.</value>
+    <value>هذا ليس حقل أرقام ولا حقل مدة في أي مشروع.</value>
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
     <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
@@ -6587,6 +6731,12 @@
   </data>
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
+  </data>
+  <data name="DecisionsPickedDecider" xml:space="preserve">
+    <value>الشخص المختار {0}</value>
+  </data>
+  <data name="DecisionsUnknownDecider" xml:space="preserve">
+    <value>شخص غير معروف</value>
   </data>
   <data name="RefusalTooManyRecordedDecisionLinks" xml:space="preserve">
     <value>يذكر القرار المسجَّل 50 شخصًا على الأكثر، ويرتبط بـ100 مهمة على الأكثر، ويحلّ محلّ 50 قرارًا على الأكثر.</value>
@@ -8193,6 +8343,9 @@
   <data name="FormQuestionKindDate" xml:space="preserve">
     <value>تاريخ</value>
   </data>
+  <data name="FormQuestionKindDuration" xml:space="preserve">
+    <value>مدة</value>
+  </data>
   <data name="FormQuestionKindHeading" xml:space="preserve">
     <value>عنوان ونص</value>
   </data>
@@ -9474,6 +9627,21 @@
   <data name="TaskGroupSpanLater" xml:space="preserve">
     <value>لاحقًا</value>
   </data>
+  <data name="TaskGroupLengthUpToOneHour" xml:space="preserve">
+    <value>حتى ساعة واحدة</value>
+  </data>
+  <data name="TaskGroupLengthUpToFourHours" xml:space="preserve">
+    <value>حتى 4 ساعات</value>
+  </data>
+  <data name="TaskGroupLengthUpToEightHours" xml:space="preserve">
+    <value>حتى 8 ساعات</value>
+  </data>
+  <data name="TaskGroupLengthUpToFortyHours" xml:space="preserve">
+    <value>حتى 40 ساعة</value>
+  </data>
+  <data name="TaskGroupLengthLonger" xml:space="preserve">
+    <value>أطول من 40 ساعة</value>
+  </data>
   <data name="NoAssignee" xml:space="preserve">
     <value>غير مُسنَدة</value>
   </data>
@@ -9485,6 +9653,9 @@
   </data>
   <data name="GroupToChange" xml:space="preserve">
     <value>لنقل مهمة إلى مجموعة أخرى، غيّر قيمتها في المهمة نفسها.</value>
+  </data>
+  <data name="GroupItemToChange" xml:space="preserve">
+    <value>لنقل عنصر إلى مجموعة أخرى، غيّر قيمته في عمود {0}.</value>
   </data>
   <data name="GroupedByCompletion" xml:space="preserve">
     <value>تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.</value>
@@ -10923,6 +11094,9 @@
   <data name="NoticeTopicMentions" xml:space="preserve">
     <value>ذكرك، أو ذكر فريق تقوده أو توزّع طلباته</value>
   </data>
+  <data name="NoticeTopicComments" xml:space="preserve">
+    <value>التعليقات على المهام المسندة إليك أو التي طلبتها أو تتابعها</value>
+  </data>
   <data name="NoticeTopicRestOfActivity" xml:space="preserve">
     <value>بقية النشاط</value>
   </data>
@@ -12047,6 +12221,12 @@
   </data>
   <data name="PasswordSavedUseProvider" xml:space="preserve">
     <value>حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.</value>
+  </data>
+  <data name="PasswordSavedUseCode" xml:space="preserve">
+    <value>حُفظت كلمة المرور. سجّل الدخول بها وبرمز المصادقة.</value>
+  </data>
+  <data name="AskForNewResetLink" xml:space="preserve">
+    <value>اطلب رابطًا جديدًا</value>
   </data>
   <data name="AcceptInviteIntroProvider" xml:space="preserve">
     <value>اختر كلمة مرور لحسابك في Hasana، ثم سجّل الدخول بحساب منظمتك.</value>
@@ -13311,6 +13491,9 @@
   <data name="PaletteTab" xml:space="preserve">
     <value>علامة تبويب</value>
   </data>
+  <data name="RefusalMissingTemplateProject" xml:space="preserve">
+    <value>اختر المشروع الذي يوضع فيه القالب.</value>
+  </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>اختر المشروع الذي توضع فيه المهمة.</value>
   </data>
@@ -13970,6 +14153,9 @@
   </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>لم يُفهم هذا التاريخ. جرّب 28 ديسمبر أو الجمعة أو +3.</value>
+  </data>
+  <data name="DateAfterToday" xml:space="preserve">
+    <value>اختر اليوم أو يومًا قبله.</value>
   </data>
   <data name="DatesTaking" xml:space="preserve">
     <value>{0} – {1}، {2}</value>
@@ -16034,6 +16220,12 @@
   </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana</value>
+  </data>
+  <data name="ImportReportKindTaskDurationDropped" xml:space="preserve">
+    <value>مدة لم تُضف إلى المهمة لأنها سالبة أو تتجاوز 100,000 ساعة</value>
+  </data>
+  <data name="ImportReportKindTaskTemplateDurationDropped" xml:space="preserve">
+    <value>مدة حُذفت لأنها سالبة أو تتجاوز 100,000 ساعة</value>
   </data>
   <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
     <value>أصبحت الموافقة مهمة عادية، وكانت معلّقة في Asana</value>

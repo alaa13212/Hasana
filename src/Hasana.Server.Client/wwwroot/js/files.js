@@ -48,7 +48,7 @@ export async function send(source, request) {
     return responses;
 }
 
-function sendOne(file, { address, nameParameter, contentType, sizeLimit }, onProgress) {
+function sendOne(file, { address, nameParameter, contentType, sizeLimit, heldBackHeader }, onProgress) {
     if (file.size > sizeLimit)
         return { status: TOO_LARGE, body: "" };
 
@@ -67,7 +67,7 @@ function sendOne(file, { address, nameParameter, contentType, sizeLimit }, onPro
         });
         sending.addEventListener("loadend", () => {
             clearTimeout(stalling);
-            resolve({ status: sending.status, body: sending.responseText });
+            resolve({ status: sending.status, body: sending.responseText, isHeldBack: sending.getResponseHeader(heldBackHeader) !== null });
         });
         wait();
         sending.send(file);

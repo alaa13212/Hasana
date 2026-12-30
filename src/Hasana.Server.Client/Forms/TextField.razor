@@ -4,17 +4,17 @@
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 @if (IsMultiline)
 {
-    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@Placeholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"
+    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@ShownPlaceholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"
                    Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 }
 else if (IsWrapping)
 {
-    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="1" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
+    <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="1" placeholder="@ShownPlaceholder" dir="@TypedDirection"
                    maxlength="@MaxLength" aria-describedby="@DescribedBy" @attributes="TypingAttributes" Value="@Value" ValueChanged="ChangeLineAsync" ValueExpression="ValueExpression"/>
 }
 else
 {
-    <InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()" @attributes="TypingAttributes"
+    <InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@ShownPlaceholder" dir="@TypedDirection" @attributes="TypingAttributes"
                autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy" autofocus="@IsFocused"
                Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 }
@@ -34,8 +34,12 @@ else
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
 @code {
+    /// <summary>The placeholder of an empty input that shows no words.</summary>
+    public const string BLANK_PLACEHOLDER = " ";
+
     private const string TYPED_EVENT = "oninput";
     private const string FOCUSED_EVENT = "onfocus";
+    private const string TEXT_DIRECTION = "auto";
 
     [Parameter]
     public string? Value { get; set; }
@@ -50,7 +54,7 @@ else
     [Parameter]
     public TextInputKind Kind { get; set; } = TextInputKind.Text;
 
-    /// <summary>The direction the answer is typed in; null to follow the text.</summary>
+    /// <summary>The direction the answer is typed in; null to follow the text, and the page while there is none.</summary>
     [Parameter]
     public TextDirection? Direction { get; set; }
 
@@ -118,6 +122,11 @@ else
                 [FOCUSED_EVENT] = EventCallback.Factory.Create<FocusEventArgs>(this, OnFocused),
             }
             : null;
+
+    private string TypedDirection => Direction?.ToString().ToLowerInvariant() ?? TEXT_DIRECTION;
+
+    /// <summary>The words shown in the empty input, or a blank.</summary>
+    private string ShownPlaceholder => Placeholder ?? BLANK_PLACEHOLDER;
 
     private bool HasHint => Hint is not null || HintWords is not null;
 

@@ -8,4 +8,7 @@ public enum WeeklyCapacityMeasureKind
 
     /// <summary>The sum of one Number custom field name over those tasks.</summary>
     NumberField,
+
+    /// <summary>The sum, in hours, of one Duration custom field name over those tasks.</summary>
+    DurationField,
 }

@@ -204,7 +204,7 @@ internal static class DefaultServerAnswers
     public static readonly IReadOnlyList<WeeklyCapacityLine> CAPACITY_DEFAULTS =
     [
         new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, null),
-        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfNumber("Story points"), null, null),
     ];
 
     public static readonly TeamList TEAM_LIST = new(true,
@@ -388,7 +388,8 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.DisconnectAsync(default), new SignInProviderSettings(null, true, false));
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
-        server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
+        server.Answer<IPasswordResetService, PasswordResetDetails>(service => service.OpenAsync(default!, default), new PasswordResetDetails(false));
+        server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.ForSessionHere);
 
         server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false, true));
         server.Answer<IAuthenticatorCodeService, AuthenticatorSetup>(service => service.StartSetupAsync(default), AUTHENTICATOR_SETUP);
@@ -446,11 +447,12 @@ internal static class DefaultServerAnswers
         server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, "Sara", TOKEN, false));
         server.Answer<IInviteService>(service => service.CancelAsync(0, default));
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
-        server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
+        server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), SavedPassword.ForSessionHere);
 
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
         server.Answer<ITurnstileService, TurnstileSettings>(service => service.GetSettingsAsync(default), new TurnstileSettings(null, TurnstileKeyState.Unchecked));
+        server.Answer<IOrganisationSettingsService, MissingAuthenticatorCodes>(service => service.GetMissingAuthenticatorCodesAsync(default), new MissingAuthenticatorCodes(0, false));
         server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), 0);
         server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding());
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));

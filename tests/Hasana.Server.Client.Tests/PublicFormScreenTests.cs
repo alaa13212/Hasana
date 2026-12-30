@@ -283,7 +283,7 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
 
         Show();
 
-        Assert.EndsWith("/sign-in", Navigation.Uri);
+        Assert.Contains("/sign-in?return-to=%2Fforms%2F", Navigation.Uri, StringComparison.Ordinal);
     }
 
     [Theory]

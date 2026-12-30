@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>Stores an Inbox item's queue, kind and goal result as names, and keeps the person whose change produced it.</summary>
+/// <summary>Stores an Inbox item's queue, kind and goal result as names, and keeps the people it names.</summary>
 internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxItem>
 {
     private const int MAX_NAME_LENGTH = 30;
@@ -17,6 +17,7 @@ internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxIte
         builder.Property(item => item.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.Property(item => item.GoalResult).HasGoalStatus();
         builder.HasOne(item => item.Actor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(item => item.GivenTo).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(item => item.Rule).WithMany().OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(item => item.Task).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Comment).WithMany().OnDelete(DeleteBehavior.Cascade);

@@ -3,6 +3,7 @@ using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -116,6 +117,7 @@ public sealed partial class RowsInPlaceTests
             await DisposeComponentsAsync();
             Clock.SetUtcNow(other.Clock.GetUtcNow());
             Open(other._openTaskId);
+            await DrawAllAsync();
             foreach (long taskId in other._expanded.Where(_project.HasSubtasks).Where(_ => !_isBoard))
                 await _page.Find($"#task-expand-{taskId}").ClickAsync();
 
@@ -162,7 +164,11 @@ public sealed partial class RowsInPlaceTests
         }
 
         /// <summary>Has the page read its project again, as a live update does.</summary>
-        public Task ReadAgainAsync() => _page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        public async Task ReadAgainAsync()
+        {
+            await _page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+            await DrawAllAsync();
+        }
 
         /// <summary>The markup of the List or Board but for what an open date picker holds, which stays as the person left it.</summary>
         public string Rows()
@@ -173,6 +179,9 @@ public sealed partial class RowsInPlaceTests
 
             return HandlerIds().Replace(rows.OuterHtml, string.Empty);
         }
+
+        /// <summary>Has every row drawn, those folded away too.</summary>
+        private Task DrawAllAsync() => ((StubBrowserElements)Services.GetRequiredService<IBrowserElements>()).NearAllAsync();
 
         private string? PickerId() => _page.FindAll("[id^='due-of-'][aria-expanded='true']").SingleOrDefault()?.Id;
 

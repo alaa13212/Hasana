@@ -207,6 +207,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll(".task-fields .label").Select(label => label.TextContent.Trim()));
     }
 
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("en", false)]
+    [InlineData("ar", true)]
+    [InlineData("ar", false)]
+    public void Each_field_s_name_follows_the_direction_of_its_own_words(string code, bool canEdit)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = canEdit });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll(".task-fields .label > bdi[dir=auto]").Select(name => name.TextContent));
+    }
+
     [Fact]
     public void Changing_a_field_sends_the_value_of_its_kind_and_emptying_it_clears_it()
     {
@@ -226,6 +241,40 @@ public sealed class TaskPaneTests : LocalisedContextBase
             [("Mind the feet", (decimal?)null, (long?)null), (string.Empty, 4m, null), (string.Empty, null, 10), (string.Empty, null, null)],
             values.Select(value => (value.Text, value.Number, value.OptionId)));
         Assert.Equal([1L, 2L, 3L, 2L], values.Select(value => value.FieldId));
+    }
+
+    [Theory]
+    [InlineData("en", "15 Jan 2031", "24h 30m", "1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
+    [InlineData("ar", "15 يناير 2031", "24 س 30 د", "1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
+    public void A_date_is_picked_and_a_duration_typed_as_hours_and_minutes(string code, string day, string saved, string typed, string unreadable)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with
+        {
+            Fields =
+            [
+                new TaskFieldView(1, "Ship by", CustomFieldKind.Date, [], null, null, null, ProjectId: DefaultServerAnswers.IDEAS) { Date = new DateOnly(2031, 1, 15) },
+                new TaskFieldView(2, "Effort", CustomFieldKind.Duration, [], null, null, null, ProjectId: DefaultServerAnswers.IDEAS) { Seconds = 88200 },
+            ],
+        });
+        IRenderedComponent<TaskPane> pane = Show(21);
+        Assert.Equal(day, pane.Find("#field-1").TextContent.Trim());
+        Assert.Equal(saved, pane.Find("#field-2").GetAttribute("value"));
+
+        pane.Find("#field-1").Click();
+        pane.Find("[data-date='2031-01-20']").Click();
+        pane.Find("#field-2").Change("2 days");
+        pane.Find("#field-form-2").Submit();
+        Assert.Contains(unreadable, pane.Find("#field-form-2").TextContent, StringComparison.Ordinal);
+        pane.Find("#field-2").Change("1.5h");
+        Assert.Equal(typed, pane.Find("#field-2").GetAttribute("value"));
+        pane.Find("#field-form-2").Submit();
+        pane.Find("#field-2").Change(string.Empty);
+        pane.Find("#field-form-2").Submit();
+
+        Assert.Equal([(1L, new DateOnly(2031, 1, 20), (int?)null), (2L, null, 5400), (2L, null, null)],
+            Server.Sent<ICustomFieldService, SetFieldValueForm>(service => service.SetFieldValueAsync(default!, default)).Select(value => (value.FieldId, value.Date, value.Seconds)));
+        AssertFitsAPhone(pane);
     }
 
     [Fact]

@@ -236,9 +236,12 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await reset.ResetAsync(Reset(used), Ct);
         await server.RequestPasswordResetAsync(email);
         string expired = outbox.LastTokenTo(email);
+        Assert.False((await reset.OpenAsync(expired, Ct)).HasAuthenticatorCode);
 
         server.Clock.Advance(TimeSpan.FromHours(1));
 
+        Assert.Equal(Refusal.InvalidPasswordResetLink, (await Assert.ThrowsAsync<RefusedException>(() => reset.OpenAsync(used, Ct))).Reason);
+        Assert.Equal(Refusal.InvalidPasswordResetLink, (await Assert.ThrowsAsync<RefusedException>(() => reset.OpenAsync(expired, Ct))).Reason);
         Assert.Equal(Refusal.InvalidPasswordResetLink, (await Assert.ThrowsAsync<RefusedException>(() => reset.ResetAsync(Reset(used), Ct))).Reason);
         Assert.Equal(Refusal.InvalidPasswordResetLink, (await Assert.ThrowsAsync<RefusedException>(() => reset.ResetAsync(Reset(expired), Ct))).Reason);
     }

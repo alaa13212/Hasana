@@ -25,6 +25,9 @@ public sealed class StatusChange : LateNewsChangeBase
     /// <summary>Whether the task was open before the change and after it.</summary>
     public bool IsOpenThroughout => !StatusBefore.IsClosed() && !StatusAfter.IsClosed();
 
+    /// <summary>Whether the change completed the task, which was no Milestone.</summary>
+    public bool DidComplete => new StatusStep(StatusBefore, StatusAfter, IsMilestone).IsCompletion;
+
     /// <summary>Whether the change was made in triage, by the right to triage.</summary>
     public bool IsTriage => IsDecline || IsMerge;
 
@@ -53,6 +56,9 @@ public sealed class StatusChange : LateNewsChangeBase
 
     /// <summary>The ids of the Review rounds the change ended.</summary>
     public long[] EndedRoundIds { get; set; } = [];
+
+    /// <summary>The ids of the verdicts the change left final.</summary>
+    public long[] FinalVerdictIds { get; set; } = [];
 
     /// <summary>The ids of the Decision requests the change withdrew.</summary>
     public long[] WithdrawnRequestIds { get; set; } = [];

@@ -392,7 +392,7 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
             (Refusal.MissingSectionName, form => form.Sections = [new TemplateSectionAnswer(null, " ")]),
             (Refusal.MissingFieldName, form => form.Fields = [new TemplateFieldForm()]),
             (Refusal.DuplicateFieldName, form => form.Fields = [new TemplateFieldForm { Name = "Points" }, new TemplateFieldForm { Name = "points " }]),
-            (Refusal.InvalidFieldOptions, form => form.Fields = [new TemplateFieldForm { Name = "Risk", Kind = CustomFieldKind.Dropdown }]),
+            (Refusal.MissingFieldOptions, form => form.Fields = [new TemplateFieldForm { Name = "Risk", Kind = CustomFieldKind.Dropdown }]),
             (Refusal.DuplicateTagName, form => form.Tags = [new TemplateTagAnswer(null, "Bug"), new TemplateTagAnswer(null, "bug")]),
             (Refusal.ViewNameTaken, form => form.Views = [new TemplateViewForm { Name = "Mine" }, new TemplateViewForm { Name = "MINE" }]),
             (Refusal.InvalidViewName, form => form.Views = [new TemplateViewForm()]),

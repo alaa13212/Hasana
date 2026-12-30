@@ -7,6 +7,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -443,10 +444,22 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
         Assert.EndsWith(hidden, Sentence(entry with { To = null }));
         Assert.EndsWith(replaced, Sentence(entry with { Kind = ActivityKind.FieldSet, From = "Channel", To = "Web", Replaced = "Print" }));
         Assert.Contains(entry.Kind, ActivityKindExtensions.MAIN_KINDS);
-
-        string Sentence(ActivityView told) =>
-            Flat(Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, told)).Find("*").ParentElement!.TextContent).TrimEnd();
     }
+
+    [Theory]
+    [InlineData("en", "changed the field “Effort” from “1h 30m” to “24h”", "set the field “Ship by” to “15 Jan 2027”")]
+    [InlineData("ar", "غيّر الحقل «Effort» من «1 س 30 د» إلى «24 س»", "«15 يناير 2027»")]
+    public void The_history_tells_a_day_and_a_duration_in_the_reader_s_language(string code, string duration, string date)
+    {
+        UseLanguage(code);
+        ActivityView entry = new(MONA.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.FieldSet, "Effort", "24h", null) { Replaced = "1h 30m", ValueKind = CustomFieldKind.Duration };
+
+        Assert.EndsWith(duration, Sentence(entry));
+        Assert.EndsWith(date, Sentence(entry with { From = "Ship by", To = "2027-01-15", Replaced = null, ValueKind = CustomFieldKind.Date }));
+    }
+
+    private string Sentence(ActivityView told) =>
+        Flat(Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, told)).Find("*").ParentElement!.TextContent).TrimEnd();
 
     private void Offer(params OfferedForm[] forms) =>
         Server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), forms);

@@ -15,7 +15,7 @@
                 int index = row;
                 <li class="flex items-center gap-1" data-drag-id="@index">
                     <DragHandle Id="@HandleId(index)" Name="@RowLabel(index + 1)" OnNudged="places => NudgeAsync(index, places)"/>
-                    <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@NameOf(Value[index])"
+                    <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" placeholder="@TextField.BLANK_PLACEHOLDER" maxlength="@MaxLength" value="@NameOf(Value[index])"
                            aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
                     @RowEnd?.Invoke(index)
                     @if (CanRemove?.Invoke(Value[index]) != false)

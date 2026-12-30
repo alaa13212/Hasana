@@ -12,6 +12,9 @@ public sealed class SubmittedAnswer
 
     public DateOnly? Date { get; set; }
 
+    /// <summary>The answer to a duration question, in seconds that make whole minutes.</summary>
+    public int? Seconds { get; set; }
+
     /// <summary>The ids of the options picked: one for a single choice or yes or no question, any for a multiple choice one.</summary>
     public List<long>? OptionIds { get; set; }
 

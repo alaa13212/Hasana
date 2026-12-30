@@ -10,23 +10,24 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <TaskRowEditing @ref="Editing" Source="Source" Tasks="AllTasks" ChildContent="@(_ => { })"/>
+@{ FirstRows first = new(FIRST_CARDS); }
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {
-        @Column(column)
+        @Column(column, first)
     }
     @if (Columns.Any(item => item.IsNamed))
     {
         <div @key="SECTIONS_KEY" class="flex shrink-0 gap-3" data-section-list>
             @foreach (BoardColumn column in Columns.Where(item => item.IsNamed))
             {
-                @Column(column)
+                @Column(column, first)
             }
         </div>
     }
     @foreach (BoardColumn column in Columns.Where(item => !item.CanDrop))
     {
-        @Column(column)
+        @Column(column, first)
     }
     @if (Detail.CanEdit)
     {
@@ -35,10 +36,16 @@
         </div>
     }
 </div>
-<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnReach="ReachAsync" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
+
+    /// <summary>How many cards the Board draws before any come near the window.</summary>
+    private const int FIRST_CARDS = 40;
+
+    /// <summary>How many of those a column draws at most.</summary>
+    private const int FIRST_CARDS_OF_COLUMN = 8;
 
     protected override bool CanMovePastSection => false;
 
@@ -60,10 +67,12 @@
 
     private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
 
+    protected override string ElementIdOf(TaskRow task) => CardId(task);
+
     private static string CardId(TaskRow task) => $"board-task-{task.Id}";
 
-    /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
-    private RenderFragment Column(BoardColumn column) => __builder =>
+    /// <summary>A column with its heading, its cards, as many of them at once as <paramref name="first" /> has left, and, for an editor, its add-task row.</summary>
+    private RenderFragment Column(BoardColumn column, FirstRows first) => __builder =>
     {
         DateOnly? today = Calendar?.Today;
         <section @key="column.Key" class="board-column snap-start"
@@ -93,7 +102,7 @@
                         string key = $"{column.Key}-{group.Key}";
                         <div @key="group.Key">
                             <TaskGroupTitle Id="@($"board-group-{key}")" Group="group"/>
-                            @Cards(new CardList($"board-column-{key}", column, group.Tasks) { Group = group.Key }, today)
+                            @Cards(new CardList($"board-column-{key}", column, group.Tasks) { Group = group.Key, FirstCount = first.Take(group.Tasks.Count, FIRST_CARDS_OF_COLUMN) }, today)
                         </div>
                     }
                     @if (column.CanDrop)
@@ -104,7 +113,7 @@
             }
             else
             {
-                @Cards(new CardList($"board-column-{column.Key}", column, column.Tasks), today)
+                @Cards(new CardList($"board-column-{column.Key}", column, column.Tasks) { FirstCount = first.Take(column.Tasks.Count, FIRST_CARDS_OF_COLUMN) }, today)
             }
             @if (column is { CanDrop: true, IsBeingAdded: false } && Detail.CanEdit)
             {
@@ -118,10 +127,12 @@
     private RenderFragment Cards(CardList list, DateOnly? today) => __builder =>
     {
         <div id="@list.Id" class="board-cards" data-drop-list="@(list.Column.CanDrop ? "" : null)" data-section-id="@(list.Column.CanDrop ? list.Column.SectionId : null)" data-group="@list.Group">
-            @foreach (TaskRow task in list.Tasks)
-            {
-                @Card(task, today)
-            }
+            <RowsInView TItem="TaskRow" ListId="@list.Id" Items="list.Tasks" ItemsOf="RowsOf" FirstCount="list.FirstCount" IsListItem="false" Lists="Lists" OnDrawn="MarkDrawn" Context="tasks">
+                @foreach (TaskRow task in tasks)
+                {
+                    @Card(task, today)
+                }
+            </RowsInView>
         </div>
     };
 
@@ -164,5 +175,8 @@
     {
         /// <summary>The key of the group; null outside any.</summary>
         public string? Group { get; init; }
+
+        /// <summary>How many of them are drawn at once.</summary>
+        public int FirstCount { get; init; }
     }
 }

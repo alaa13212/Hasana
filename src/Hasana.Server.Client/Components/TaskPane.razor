@@ -221,6 +221,12 @@
             @if (_isMissing)
             {
                 <p>@Localizer["TaskNotFound"]</p>
+                @if (_answers.HasWords)
+                {
+                    <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="pane-attention">
+                        <LeftAnswers Answers="_answers" OnDiscarded="StateHasChanged"/>
+                    </PageSection>
+                }
             }
             else if (Shown is not { } task)
             {
@@ -253,10 +259,7 @@
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
-                @if (task.IsDecisionAwaited() || LastRead.IsDecisionAwaited())
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
-                }
+                <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Answers="_answers" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
 
                 @if (!IsReviewAwaited(task) && IsReviewLeading(task))
                 {
@@ -376,7 +379,7 @@
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
-                <TaskDecisions Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                <TaskDecisions Detail="task" Changes="_changes" ProjectId="MentionProjectId" Answers="_answers" Class="review-card" OnChanged="ReloadPaneAsync"/>
 
                 <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
@@ -482,6 +485,10 @@
     private TaskProjects? _projects;
     private CommentComposer? _composer;
     private ShownWithChanges<TaskDetail> _changes = null!;
+
+    /// <summary>What the person writes in answer to the task's Decision requests, which outlasts their sight of the task.</summary>
+    private TypedAnswers _answers = null!;
+
     private ShownWithChanges<TaskSurroundings> _surroundings = null!;
 
     /// <summary>The row that the task was opened from, and its name where only that is known; null for a task not known before it was read.</summary>
@@ -586,6 +593,7 @@
     protected override void OnInitialized()
     {
         _changes = new ShownWithChanges<TaskDetail>(StateHasChanged, made => RunAside(() => OnMade.InvokeAsync(made))) { WithRow = TaskListChanges.WithRow };
+        _answers = new TypedAnswers(StateHasChanged);
         _surroundings = new ShownWithChanges<TaskSurroundings>(StateHasChanged);
         _refresh = new SharedRefresh(ReadAgainAsync, EarlyAnswers, Clock);
         _surroundings.Resume(Before, TaskId);
@@ -771,13 +779,13 @@
         await feed;
     }
 
-    /// <summary>Reloads after a change, leaving alone a name or description being typed, while the page reloads; closes the pane when the change took the task out of the person's sight.</summary>
+    /// <summary>Reloads after a change, leaving alone a name or description being typed, while the page reloads; closes the pane when the change took the task out of the person's sight and left no answer unsent.</summary>
     private async Task ReloadPaneAsync()
     {
         Task page = OnChanged.InvokeAsync();
         await RefreshAsync();
         await page;
-        if (_isMissing)
+        if (_isMissing && !_answers.HasWords)
             await OnClose.InvokeAsync();
     }
 
@@ -1019,12 +1027,12 @@
     /// <summary>Shows <paramref name="make" /> at once and runs <paramref name="send" />, taking the change back with the reason when it is refused.</summary>
     private void Make(Func<TaskDetail, TaskDetail> make, Func<Task> send) => RunAside(() => ChangeAsync(() => _changes.MakeAsync(make, send)));
 
-    /// <summary>Runs a change made outside a form and reads the task and its feed again; closes the pane when the change took the task out of sight.</summary>
+    /// <summary>Runs a change made outside a form and reads the task and its feed again; closes the pane when the change took the task out of sight and left no answer unsent.</summary>
     private async Task ChangeAsync(Func<Task> change)
     {
         await ActAsync(change, shouldReload: false);
         await RefreshAsync();
-        if (_isMissing)
+        if (_isMissing && !_answers.HasWords)
             await OnClose.InvokeAsync();
     }
 }

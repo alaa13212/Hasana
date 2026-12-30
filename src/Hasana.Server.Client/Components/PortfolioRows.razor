@@ -17,9 +17,9 @@
     <PortfolioItemRow @key="@($"portfolio-{row.PortfolioId}")" Id="@($"{IdPrefix}-portfolio-{row.PortfolioId}")" ItemId="row.PortfolioId" Name="@row.Name"
                       Href="@PortfolioLink.PathWithTrailOf(row.PortfolioId, Trail)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-portfolio-{row.PortfolioId}")" CanEdit="CanEdit && row.ItemId > 0" OnRemove="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)"
-                      ListingId="row.ItemId" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+                      ListingId="row.ItemId" Opened="Opened" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Lead>
-            <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
+            <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="Opened.PortfolioIds.Contains(row.PortfolioId)"
                           AriaLabel="@Localizer["ShowNestedPortfolio", row.Name.Isolated()]" OnClick="() => Toggle(row.PortfolioId)"/>
         </Lead>
         <Headline>
@@ -37,7 +37,7 @@
             }
         </Cell>
     </PortfolioItemRow>
-    @if (_opened.Contains(row.PortfolioId))
+    @if (Opened.PortfolioIds.Contains(row.PortfolioId))
     {
         <NestedPortfolioRows @key="@($"nested-{row.PortfolioId}")" PortfolioId="row.PortfolioId" OpenedFromIds="Trail" Shape="Shape" Depth="Depth + 1"/>
     }
@@ -47,7 +47,7 @@
     <PortfolioItemRow @key="@($"project-{row.ProjectId}")" Id="@($"{IdPrefix}-project-{row.ProjectId}")" ItemId="row.ProjectId" Name="@row.Name"
                       Href="@ProjectLink.OverviewPathOf(row.ProjectId)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit && row.ItemId > 0" OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)"
-                      ListingId="row.ItemId" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+                      ListingId="row.ItemId" Opened="Opened" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Headline>
             <PortfolioProjectHeadline Row="row" IdPrefix="@IdPrefix" OnEdit="OnEdit"/>
         </Headline>
@@ -58,11 +58,13 @@
 }
 
 @code {
-    private readonly HashSet<long> _opened = new();
-
     /// <summary>The portfolio whose nested portfolios and projects are listed.</summary>
     [Parameter, EditorRequired]
     public PortfolioDetail Detail { get; set; } = null!;
+
+    /// <summary>The group whose items alone are listed; null for every item.</summary>
+    [Parameter]
+    public PortfolioItemGroup? Group { get; set; }
 
     /// <summary>The ids of the portfolios opened on the way to this one, the outermost first.</summary>
     [Parameter, EditorRequired]
@@ -75,6 +77,10 @@
     /// <summary>What the table the rows stand in shows.</summary>
     [Parameter, EditorRequired]
     public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>The rows the person opened, shared by the groups of one table.</summary>
+    [Parameter]
+    public PortfolioOpenRows Opened { get; set; } = new();
 
     /// <summary>How many portfolios were opened in place to reach the rows; 0 for the items of the page's own portfolio.</summary>
     [Parameter]
@@ -104,9 +110,9 @@
     [Parameter]
     public EventCallback<ItemPlace> OnMove { get; set; }
 
-    private IReadOnlyList<PortfolioProjectRow> Projects => Shape.ProjectsOf(Detail);
+    private IReadOnlyList<PortfolioProjectRow> Projects => Group?.Projects ?? Shape.ProjectsOf(Detail);
 
-    private IReadOnlyList<NestedPortfolioRow> Portfolios => Shape.PortfoliosOf(Detail);
+    private IReadOnlyList<NestedPortfolioRow> Portfolios => Group?.Portfolios ?? Shape.PortfoliosOf(Detail);
 
     /// <summary>The ids of the portfolios opened on the way to a portfolio nested in this one.</summary>
     private IReadOnlyList<long> Trail => [.. OpenedFromIds, Detail.Id];
@@ -131,7 +137,7 @@
 
     private void Toggle(long portfolioId)
     {
-        if (!_opened.Remove(portfolioId))
-            _opened.Add(portfolioId);
+        if (!Opened.PortfolioIds.Remove(portfolioId))
+            Opened.PortfolioIds.Add(portfolioId);
     }
 }

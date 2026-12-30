@@ -64,7 +64,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal(title, page.Find("#team-views [aria-selected=true]").TextContent.Trim());
         Assert.Equal("Art", page.Find("#workload-team-1 h2").TextContent.Trim());
         Assert.Equal("Mona Al-Saud", page.Find("#workload-member-1-4 .workload-person").TextContent.Trim());
-        Assert.Equal(capacity, page.Find("#workload-member-1-4 .workload-capacity").TextContent);
+        Assert.Equal(capacity, Plain(page.Find("#workload-member-1-4 .workload-capacity").TextContent));
         Assert.Equal([view, other, hidden, over], page.FindAll(".workload-legend > span").Select(item => item.TextContent.Trim()));
         Assert.Equal("7/6", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Empty(page.FindAll("#workload-cell-1-4-2026-12-20 .workload-count"));
@@ -146,7 +146,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void A_failed_read_of_the_measures_leaves_the_menu_offering_the_known_ones()
     {
         UseLanguage("en");
-        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfField("Story points"), null), new WorkloadWeek(WEEK, 1, 0, 0));
+        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfNumber("Story points"), null), new WorkloadWeek(WEEK, 1, 0, 0));
         Server.Fault<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default), new InvalidOperationException("Down"));
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
 
@@ -165,7 +165,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         page.Find("#workload-measure").Click();
         _clock.Advance(WorkloadMeasureMenu.READ_LIMIT);
         page.WaitForAssertion(() => Assert.Single(Server.CallsTo<IWeeklyCapacityService>(service => service.GetDefaultsAsync(default))));
-        held.SetResult([new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6, null), new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null)]);
+        held.SetResult([new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6, null), new WeeklyCapacityLine(WeeklyCapacityMeasure.OfNumber("Story points"), null, null)]);
 
         page.WaitForAssertion(() => Assert.Equal(["Task count"], page.FindAll("#workload-measures a").Select(option => option.TextContent.Trim())));
     }
@@ -176,7 +176,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void A_field_with_no_capacity_shows_sums_with_no_capacity_line_and_the_tasks_with_no_value(string code, string unvalued)
     {
         UseLanguage(code);
-        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfField("Story points"), null),
+        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfNumber("Story points"), null),
             new WorkloadWeek(WEEK, 7.5m, 0, 0, 2), new WorkloadWeek(WEEK.AddDays(7), 2.5m, 0, 0));
 
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
@@ -197,14 +197,14 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     public void A_field_with_a_capacity_shows_it_under_the_name_and_in_each_week()
     {
         UseLanguage("en");
-        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfField("Story points"), 12.5m), new WorkloadWeek(WEEK, 15, 0, 0));
+        Answer(new WorkloadSetup(WeeklyCapacityMeasure.OfNumber("Story points"), 12.5m), new WorkloadWeek(WEEK, 15, 0, 0));
 
         IRenderedComponent<WorkloadPage> page = RenderPage(field: "Story points");
 
-        Assert.Equal("12.5 a week", page.Find("#workload-member-1-4 .workload-capacity").TextContent);
+        Assert.Equal("12.5 a week", Plain(page.Find("#workload-member-1-4 .workload-capacity").TextContent));
         Assert.Equal("15/12.5", page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
         Assert.Contains("is-over", page.Find("#workload-cell-1-4-2026-12-06 .workload-load").ClassList);
-        Assert.Equal("\u2068Story points\u2069: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label"));
+        Assert.Equal("Story points: 15 of 12.5. Work in this view: 15. Other work: 0. Private tasks: 0.", Plain(page.Find("#workload-cell-1-4-2026-12-06 svg").GetAttribute("aria-label")!));
     }
 
     [Fact]
@@ -215,12 +215,41 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), query =>
         {
             asked = query;
-            return Workload(new WorkloadSetup(WeeklyCapacityMeasure.OfField(query.FieldName), null), [new WorkloadWeek(WEEK, 1, 0, 0)]);
+            return Workload(new WorkloadSetup(WeeklyCapacityMeasure.OfNumber(query.FieldName), null), [new WorkloadWeek(WEEK, 1, 0, 0)]);
         });
 
         RenderPage(field: "Story points");
 
         Assert.Equal((WeeklyCapacityMeasureKind.NumberField, "Story points"), (asked!.Kind, asked.FieldName));
+    }
+
+    [Theory]
+    [InlineData("en", "Effort (hours)", "24h 30m/40h", "40h a week")]
+    [InlineData("ar", "Effort (بالساعات)", "24 س 30 د/40 س", "السعة: 40 س في الأسبوع")]
+    public void A_Duration_field_is_measured_in_hours_and_minutes_and_has_an_address_of_its_own(string code, string name, string load, string capacity)
+    {
+        UseLanguage(code);
+        WorkloadQuery? asked = null;
+        Server.Answer<IWorkloadService, WorkloadQuery, WorkloadDetail>(service => service.GetAsync(default!, default), query =>
+        {
+            asked = query;
+            return Workload(new WorkloadSetup(WeeklyCapacityMeasure.OfDuration("Effort"), 40), [new WorkloadWeek(WEEK, 24.5m, 0, 0)]);
+        });
+        Server.Answer<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default),
+            [new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6, null), new WeeklyCapacityLine(WeeklyCapacityMeasure.OfNumber("Effort"), null, null), new WeeklyCapacityLine(WeeklyCapacityMeasure.OfDuration("Effort"), 40, null)]);
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(navigation.GetUriWithQueryParameter("duration", "Effort"));
+
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Assert.Equal((WeeklyCapacityMeasureKind.DurationField, "Effort"), (asked!.Kind, asked.FieldName));
+        Assert.Equal(load, page.Find("#workload-cell-1-4-2026-12-06 .workload-count").TextContent);
+        Assert.Equal(capacity, Plain(page.Find("#workload-member-1-4 .workload-capacity").TextContent));
+        page.Find("#workload-measure").Click();
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll("#workload-measures a").Count));
+        Assert.Equal(["Effort", name], page.FindAll("#workload-measures a").Skip(1).Select(option => Plain(option.TextContent)));
+        Assert.Equal(["field=Effort", "duration=Effort"], page.FindAll("#workload-measures a").Skip(1).Select(option => option.GetAttribute("href")!.Split('?')[1]));
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -380,6 +409,9 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     private static IEnumerable<string> Segments(IRenderedComponent<WorkloadPage> page, string week) =>
         page.FindAll($"#workload-cell-1-4-{week} rect")
             .Select(rect => $"{rect.ClassList[^1]} {rect.GetAttribute("x")} {rect.GetAttribute("width")}");
+
+    /// <summary><paramref name="text" /> without the marks that keep its direction.</summary>
+    private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim();
 
     private IRenderedComponent<WorkloadPage> RenderPage(string? field = null)
     {

@@ -6,6 +6,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
@@ -449,7 +450,7 @@ internal static class EntityReach
     private static void AddCustomField(CustomField field, SaveReach reach)
     {
         reach.Add(LiveItemKind.ProjectFields, field.ProjectId);
-        reach.IsEveryWorkloadReached |= field.Kind == CustomFieldKind.Number;
+        reach.IsEveryWorkloadReached |= CustomFieldKindExtensions.SUMMED_KINDS.Contains(field.Kind);
     }
 
     private static void AddCustomFieldOption(CustomFieldOption option, SaveReach reach)

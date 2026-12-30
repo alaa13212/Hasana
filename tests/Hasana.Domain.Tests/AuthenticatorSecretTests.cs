@@ -31,6 +31,12 @@ public sealed class AuthenticatorSecretTests
     }
 
     [Theory]
+    [InlineData("287 082")]
+    [InlineData(" 28 70 82 ")]
+    [InlineData("287\u00a0082")]
+    public void White_space_anywhere_in_a_code_is_ignored(string typed) => Assert.Equal(1, RFC_SECRET.MatchingStep(typed, AT_59_SECONDS));
+
+    [Theory]
     [InlineData(29, "755224")]
     [InlineData(89, "359152")]
     public void The_codes_of_the_steps_just_before_and_after_match_for_clock_drift(long unixSeconds, string neighbour)

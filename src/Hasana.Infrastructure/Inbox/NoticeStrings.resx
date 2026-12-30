@@ -57,6 +57,18 @@
   <data name="ReviewCommented" xml:space="preserve">
     <value>{0} commented on the review of {1}</value>
   </data>
+  <data name="ReviewApprovedInstead" xml:space="preserve">
+    <value>{0} changed their verdict and approved {1}</value>
+  </data>
+  <data name="ReviewChangesRequestedInstead" xml:space="preserve">
+    <value>{0} changed their verdict and requested changes to {1}</value>
+  </data>
+  <data name="ReviewRejectedInstead" xml:space="preserve">
+    <value>{0} changed their verdict and rejected {1}</value>
+  </data>
+  <data name="ReviewCommentedInstead" xml:space="preserve">
+    <value>{0} took back their verdict on {1} and commented</value>
+  </data>
   <data name="QuestionAsked" xml:space="preserve">
     <value>{0} asked you about {1}</value>
   </data>
@@ -657,6 +669,18 @@
   <data name="TeamDecisionRequestedHidden" xml:space="preserve">
     <value>{0} asked {1} to decide on a private task</value>
   </data>
+  <data name="ReviewApprovedInsteadHidden" xml:space="preserve">
+    <value>{0} changed their verdict and approved a private task</value>
+  </data>
+  <data name="ReviewChangesRequestedInsteadHidden" xml:space="preserve">
+    <value>{0} changed their verdict and requested changes to a private task</value>
+  </data>
+  <data name="ReviewRejectedInsteadHidden" xml:space="preserve">
+    <value>{0} changed their verdict and rejected a private task</value>
+  </data>
+  <data name="ReviewCommentedInsteadHidden" xml:space="preserve">
+    <value>{0} took back their verdict on a private task and commented</value>
+  </data>
   <data name="ReviewHandedHidden" xml:space="preserve">
     <value>{0} handed the review of a private task to a teammate</value>
   </data>
@@ -911,5 +935,95 @@
   </data>
   <data name="TemplateDescriptionReplacedHidden" xml:space="preserve">
     <value>{0} replaced words you saved in the description of a private template</value>
+  </data>
+  <data name="TaskCommented" xml:space="preserve">
+    <value>{0} commented on {1}</value>
+  </data>
+  <data name="TaskCompleted" xml:space="preserve">
+    <value>{0} completed {1}, which you asked for</value>
+  </data>
+  <data name="TaskGivenAway" xml:space="preserve">
+    <value>{0} gave your task {1} to {9}</value>
+  </data>
+  <data name="TaskGivenAwayToSelf" xml:space="preserve">
+    <value>{0} took over your task {1}</value>
+  </data>
+  <data name="TaskGivenAwayToTeam" xml:space="preserve">
+    <value>{0} sent your task {1} to {2}</value>
+  </data>
+  <data name="RequestAssigned" xml:space="preserve">
+    <value>{0} gave {2}'s task {1} to {9}</value>
+  </data>
+  <data name="RequestAssignedToSelf" xml:space="preserve">
+    <value>{0} took on {2}'s task {1}</value>
+  </data>
+  <data name="TaskDue" xml:space="preserve">
+    <value>{1} is due today</value>
+  </data>
+  <data name="TaskLate" xml:space="preserve">
+    <value>{1} is late</value>
+  </data>
+  <data name="GroupTaskCompletedTwo" xml:space="preserve">
+    <value>{0} completed {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupTaskCompletedFew" xml:space="preserve">
+    <value>{0} completed {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupTaskCompletedMany" xml:space="preserve">
+    <value>{0} completed {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupTaskCompletedOther" xml:space="preserve">
+    <value>{0} completed {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupTaskGivenAwayTwo" xml:space="preserve">
+    <value>{0} gave {1:N0} of your tasks to others</value>
+  </data>
+  <data name="GroupTaskGivenAwayFew" xml:space="preserve">
+    <value>{0} gave {1:N0} of your tasks to others</value>
+  </data>
+  <data name="GroupTaskGivenAwayMany" xml:space="preserve">
+    <value>{0} gave {1:N0} of your tasks to others</value>
+  </data>
+  <data name="GroupTaskGivenAwayOther" xml:space="preserve">
+    <value>{0} gave {1:N0} of your tasks to others</value>
+  </data>
+  <data name="GroupRequestAssignedTwo" xml:space="preserve">
+    <value>{0} assigned {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupRequestAssignedFew" xml:space="preserve">
+    <value>{0} assigned {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupRequestAssignedMany" xml:space="preserve">
+    <value>{0} assigned {1:N0} tasks you asked for</value>
+  </data>
+  <data name="GroupRequestAssignedOther" xml:space="preserve">
+    <value>{0} assigned {1:N0} tasks you asked for</value>
+  </data>
+  <data name="TaskCommentedHidden" xml:space="preserve">
+    <value>{0} commented on a private task</value>
+  </data>
+  <data name="TaskCompletedHidden" xml:space="preserve">
+    <value>{0} completed a private task you asked for</value>
+  </data>
+  <data name="TaskGivenAwayHidden" xml:space="preserve">
+    <value>{0} gave a private task of yours to somebody else</value>
+  </data>
+  <data name="TaskGivenAwayToSelfHidden" xml:space="preserve">
+    <value>{0} took over a private task of yours</value>
+  </data>
+  <data name="TaskGivenAwayToTeamHidden" xml:space="preserve">
+    <value>{0} sent a private task of yours to {1}</value>
+  </data>
+  <data name="RequestAssignedHidden" xml:space="preserve">
+    <value>{0} assigned a private task of {1}</value>
+  </data>
+  <data name="RequestAssignedToSelfHidden" xml:space="preserve">
+    <value>{0} took on a private task of {1}</value>
+  </data>
+  <data name="TaskDueHidden" xml:space="preserve">
+    <value>A private task is due today</value>
+  </data>
+  <data name="TaskLateHidden" xml:space="preserve">
+    <value>A private task is late</value>
   </data>
 </root>

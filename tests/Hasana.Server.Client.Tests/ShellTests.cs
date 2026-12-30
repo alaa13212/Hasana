@@ -315,7 +315,7 @@ public sealed class ShellTests : LocalisedContextBase
 
         Assert.All(drawnAt, path => Assert.Equal(AuthenticatorCodePage.ROUTE, path));
         NavigationHistory sent = navigation.History.First();
-        Assert.Equal((AuthenticatorCodePage.ROUTE, true), (sent.Uri, sent.Options.ReplaceHistoryEntry));
+        Assert.Equal(($"{AuthenticatorCodePage.ROUTE}?return-to=%2Fprojects", true), (sent.Uri, sent.Options.ReplaceHistoryEntry));
     }
 
     [Fact]

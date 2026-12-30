@@ -179,7 +179,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         {
             CustomField field = fields.GetValueOrDefault(effect.FieldId!.Value) ?? throw new RefusedException(Refusal.UnknownField);
             if (effect.Value is { } value)
-                field.Accept(new SetFieldValueForm { Text = value.Text ?? string.Empty, Number = value.Number, OptionId = value.OptionId });
+                field.RequireFit(value);
         }
     }
 

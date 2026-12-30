@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.Validation;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tests;
 
@@ -82,4 +84,13 @@ public sealed class RefusalRulesTests
             results.Select(result => (result.MemberNames.Single(), result.ErrorMessage!)));
         Assert.DoesNotContain(results, result => result.MemberNames.Contains(nameof(SetupForm.Password)));
     }
+
+    [Theory]
+    [InlineData(CustomFieldKind.Text, true)]
+    [InlineData(CustomFieldKind.Number, true)]
+    [InlineData(CustomFieldKind.Dropdown, true)]
+    [InlineData(CustomFieldKind.Date, false)]
+    [InlineData(CustomFieldKind.Duration, false)]
+    public void A_Portfolio_field_is_a_text_a_number_or_a_Dropdown(CustomFieldKind kind, bool isTaken) =>
+        Assert.Equal(isTaken ? [] : [new FieldRefusal(nameof(NewPortfolioFieldForm.Kind), Refusal.UnknownFieldKind)], RefusalRules.Check(new NewPortfolioFieldForm { Name = "Phase", Kind = kind, OptionNames = kind == CustomFieldKind.Dropdown ? ["Design"] : [] }));
 }

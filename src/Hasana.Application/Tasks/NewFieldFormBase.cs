@@ -11,9 +11,13 @@ public abstract class NewFieldFormBase
     public string Name { get; set; } = string.Empty;
 
     [DefinedValue(Refusal.UnknownFieldKind)]
-    public CustomFieldKind Kind { get; set; } = CustomFieldKind.Text;
+    public virtual CustomFieldKind Kind { get; set; } = CustomFieldKind.Text;
 
-    [ValidDisplayNames(Refusal.InvalidFieldOptions)]
-    [DistinctNames(Refusal.InvalidFieldOptions)]
+    [NotEmpty(Refusal.MissingFieldOptions, When = nameof(IsDropdown))]
+    [ValidDisplayNames(Refusal.MissingFieldOptionName)]
+    [DistinctNames(Refusal.DuplicateFieldOption)]
     public IReadOnlyList<string> OptionNames { get; set; } = [];
+
+    /// <summary>Whether the field is a Dropdown, which alone has options.</summary>
+    public bool IsDropdown => Kind == CustomFieldKind.Dropdown;
 }

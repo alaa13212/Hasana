@@ -4,8 +4,8 @@ namespace Hasana.Domain.Inbox;
 
 /// <summary>
 ///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
-///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for, the least it
-///     weighs in any queue, whether it tells of a mention, whether it tells that words of the recipient were replaced, whether alike ones fold into an Inbox group and whether it gives way to none.
+///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for, what it weighs in
+///     Activity, which is the least it weighs in any queue, whether it tells of a mention, whether it tells that words of the recipient were replaced, whether alike ones fold into an Inbox group and whether it gives way to none.
 /// </summary>
 public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false, bool IsReplacedText = false, bool CanGroup = false, bool ShouldStandAlone = false)
 {
@@ -118,6 +118,12 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ProjectDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsReplacedText: true) },
         { NoticeKind.GoalDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsReplacedText: true) },
         { NoticeKind.TemplateDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Template, IsReplacedText: true) },
+        { NoticeKind.TaskCommented, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Comment) },
+        { NoticeKind.TaskCompleted, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, CanGroup: true) },
+        { NoticeKind.TaskGivenAway, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, CanGroup: true) },
+        { NoticeKind.RequestAssigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, Subject: InboxSubject.Request, CanGroup: true) },
+        { NoticeKind.TaskDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.DueDate, Answerer: InboxAnswerer.Reader) },
+        { NoticeKind.TaskLate, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.DueDate, Answerer: InboxAnswerer.Reader) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>
@@ -141,6 +147,11 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
             _ => NoticeWeight.Other,
         };
         NoticeWeight least = Of(kind).LeastWeight;
-        return least < inQueue ? least : inQueue;
+        return inQueue switch
+        {
+            NoticeWeight.Other => least,
+            NoticeWeight.Awaited when least == NoticeWeight.DateChange => NoticeWeight.AwaitedDate,
+            _ => least < inQueue ? least : inQueue,
+        };
     }
 }

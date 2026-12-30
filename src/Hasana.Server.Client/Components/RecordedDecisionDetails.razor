@@ -54,22 +54,14 @@
             }
             <div class="flex flex-col gap-1.5">
                 <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
-                @if (shown is { CanEdit: true, Summary.IsWithdrawn: false } && _people.Count > 0)
-                {
-                    <DecidedLine Id="@Id" People="PeopleWith(shown)" DeciderIds="shown.Summary.Deciders.Select(person => person.Id).ToList()" DeciderIdsChanged="DecideBy" Date="shown.Summary.DecidedOn" DateChanged="DateOn"/>
-                    <p class="text-muted text-sm"><UserText Text="@shown.ProjectName"/></p>
-                }
-                else
-                {
-                    <p class="text-muted flex flex-wrap gap-x-3 text-sm">
-                        <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(shown.Summary.DecidedOn, Calendar)]</span>
-                        @if (shown.Summary.Deciders.Count > 0)
-                        {
-                            <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
-                        }
-                        <span><UserText Text="@shown.ProjectName"/></span>
-                    </p>
-                }
+                <p class="text-muted flex flex-wrap gap-x-3 text-sm">
+                    <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(shown.Summary.DecidedOn, Calendar)]</span>
+                    @if (shown.Summary.Deciders.Count > 0)
+                    {
+                        <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
+                    }
+                    <span><UserText Text="@shown.ProjectName"/></span>
+                </p>
             </div>
             @if (shown.CanEdit)
             {
@@ -225,9 +217,6 @@
     private LeaveUnsaved? _leaving;
     private RecordedDecisionEditForm? _edit;
 
-    /// <summary>Whether the decision was changed here since it was last read.</summary>
-    private bool _isChangedSinceRead;
-
     private IReadOnlyList<PersonSummary> _people = [];
     private long? _readFor;
 
@@ -283,7 +272,6 @@
             return;
 
         await _changes.ReadAsync(() => ReadAsync(decisionId, cancellationToken));
-        _isChangedSinceRead = false;
     }
 
     private async Task<RecordedDecisionView> ReadAsync(long decisionId, CancellationToken cancellationToken)
@@ -319,29 +307,6 @@
     {
         _edit = RecordedDecisionEditForm.Of(Shown!);
         _guard.Filled(Print(_edit));
-    }
-
-    private void DecideBy(IReadOnlyList<long> deciderIds)
-    {
-        List<PersonSummary> deciders = PeopleWith(Shown!).Where(person => deciderIds.Contains(person.Id)).ToList();
-        Change(summary => summary.DecidedBy(deciders));
-    }
-
-    private void DateOn(DateOnly? date)
-    {
-        if (date is { } picked)
-            Change(summary => summary.DecidedAt(picked));
-    }
-
-    /// <summary>Shows <paramref name="change" /> at once and saves it, taking it back with the reason when it is refused.</summary>
-    private void Change(Func<RecordedDecisionSummary, RecordedDecisionSummary> change) =>
-        RunAside(() => ActAsync(() => _changes.MakeAsync(shown => shown.Changed(change), () => SaveAsync(change))));
-
-    private async Task SaveAsync(Func<RecordedDecisionSummary, RecordedDecisionSummary> change)
-    {
-        RecordedDecisionView latest = _isChangedSinceRead ? await RecordedDecisions.GetAsync(DecisionId!.Value, CancellationToken.None) : _changes.Read!;
-        _isChangedSinceRead = true;
-        await RecordedDecisions.EditAsync(RecordedDecisionEditForm.Of(latest.Changed(change)), CancellationToken.None);
     }
 
     private static string Print(RecordedDecisionEditForm form) => JsonSerializer.Serialize(form);

@@ -11,7 +11,7 @@ public abstract class ProjectTemplatePlaceFormBase
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The id of the owning team; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 
     [DefinedValue(Refusal.UnknownVisibility)]

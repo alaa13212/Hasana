@@ -27,8 +27,14 @@ public enum Refusal
     /// <summary>The email is not a single bare address, such as huda@example.com.</summary>
     InvalidEmail,
 
+    /// <summary>No email was typed to sign in with.</summary>
+    MissingEmail,
+
     /// <summary>The password is shorter than the minimum length.</summary>
     ShortPassword,
+
+    /// <summary>No password was typed to sign in with.</summary>
+    MissingPassword,
 
     /// <summary>No password account has this email and password.</summary>
     WrongEmailOrPassword,
@@ -138,8 +144,14 @@ public enum Refusal
     /// <summary>The team name is empty, longer than the limit or holds a control character.</summary>
     MissingTeamName,
 
+    /// <summary>No team was picked.</summary>
+    MissingTeam,
+
     /// <summary>No team has this id.</summary>
     UnknownTeam,
+
+    /// <summary>No person was picked.</summary>
+    MissingPerson,
 
     /// <summary>No person in the workspace has this id.</summary>
     UnknownPerson,
@@ -189,6 +201,9 @@ public enum Refusal
     /// <summary>The task a move names as its neighbour is not another task of the section it moves to.</summary>
     NeighbourNotInSection,
 
+    /// <summary>No task was picked.</summary>
+    MissingTask,
+
     /// <summary>No task has this id.</summary>
     UnknownTask,
 
@@ -231,16 +246,28 @@ public enum Refusal
     /// <summary>Another custom field of the project, or another Portfolio field of the portfolio, already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
-    /// <summary>The field kind is not Text, Number or Dropdown.</summary>
+    /// <summary>The field kind is unknown, or a Portfolio field's is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
-    /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
-    InvalidFieldOptions,
+    /// <summary>A field that is no Dropdown has options.</summary>
+    FieldOptionsOutsideDropdown,
+
+    /// <summary>A Dropdown has no options.</summary>
+    MissingFieldOptions,
+
+    /// <summary>An option of a Dropdown is blank, too long or holds a control character.</summary>
+    MissingFieldOptionName,
+
+    /// <summary>Two options of a Dropdown share a name, ignoring case.</summary>
+    DuplicateFieldOption,
+
+    /// <summary>No field was picked.</summary>
+    MissingField,
 
     /// <summary>No custom field has this id, or no Portfolio field of a portfolio the person may read.</summary>
     UnknownField,
 
-    /// <summary>The value does not fit the field: text too long, or an option the field does not have.</summary>
+    /// <summary>The value does not fit the field: of another kind, text too long, an option the field does not have, or a duration that cannot be read, is negative or too long, or is not in whole minutes.</summary>
     InvalidFieldValue,
 
     /// <summary>The custom field is off its project's list, or the task no longer lives in that project.</summary>
@@ -278,6 +305,9 @@ public enum Refusal
 
     /// <summary>The password account has no authenticator code.</summary>
     AuthenticatorCodeNotSet,
+
+    /// <summary>The workspace admin who turns on required authenticator codes has a password account without one.</summary>
+    OwnAuthenticatorCodeMissing,
 
     /// <summary>The person has no password account, so no password to reset or change and no authenticator code.</summary>
     NoPasswordAccount,
@@ -333,6 +363,9 @@ public enum Refusal
     /// <summary>Only a task's assignee returns it to the team's Intake.</summary>
     NotTheAssignee,
 
+    /// <summary>Only a task's assignee hands it off to another team.</summary>
+    HandOffNotAllowed,
+
     /// <summary>A closed task does not go back to the Intake, which lists open tasks only.</summary>
     ClosedTaskNotReturned,
 
@@ -378,7 +411,7 @@ public enum Refusal
     /// <summary>The round answered was followed by another, or ended by a status set by hand.</summary>
     ReviewRoundOver,
 
-    /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
+    /// <summary>The reviewer already approved, requested changes or rejected in this round, and did not ask to change that.</summary>
     VerdictAlreadyGiven,
 
     /// <summary>The verdict is not Approve, Request changes, Reject or Comment.</summary>
@@ -942,7 +975,7 @@ public enum Refusal
     /// <summary>A Weekly capacity is not a number from 0, or a task count is not a whole number, or the task count default was cleared.</summary>
     InvalidWeeklyCapacity,
 
-    /// <summary>The measure is not task count or the name of a Number custom field in the workspace.</summary>
+    /// <summary>The measure is not task count or the name of a Number or Duration custom field in the workspace.</summary>
     UnknownWeeklyCapacityMeasure,
 
     /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
@@ -1537,8 +1570,11 @@ public enum Refusal
     /// <summary>The person has given the task no Appreciation to change.</summary>
     UnknownAppreciation,
 
-    /// <summary>No project was picked for a new task.</summary>
+    /// <summary>No project was picked for a task to go in.</summary>
     MissingProject,
+
+    /// <summary>No project was picked for the copy of a Task template.</summary>
+    MissingTemplateProject,
 
     /// <summary>The email invited is that of a person who joined through a sign-in provider and has no password, and the workspace admin has not confirmed that the invite is for them.</summary>
     InviteNotConfirmed,
@@ -1777,9 +1813,30 @@ public enum Refusal
     /// <summary>Someone asked to review or decide is deactivated.</summary>
     AskedPersonDeactivated,
 
+    /// <summary>A date newly chosen for a verdict or decision to be wanted by is before today.</summary>
+    AnswerDueInPast,
+
     /// <summary>Someone else changed an organisation setting after the admin who changes it too had read it.</summary>
     OrganisationSettingChangedMeanwhile,
 
     /// <summary>A change of the organisation settings does not say, or says only in part, what the settings were when the admin read them.</summary>
     IncompleteSettingsBefore,
+
+    /// <summary>A reviewer changes a verdict but has given none on the round that still stands.</summary>
+    NoVerdictToChange,
+
+    /// <summary>A reviewer changes a verdict to the one they gave.</summary>
+    SameVerdict,
+
+    /// <summary>A reviewer changes a verdict on a round that was followed by another.</summary>
+    VerdictChangeAfterNewRound,
+
+    /// <summary>A reviewer changes a verdict since which a person set the task's status by hand.</summary>
+    VerdictChangeAfterStatusSet,
+
+    /// <summary>A reviewer changes a verdict since which the next copy of the repeating task was made.</summary>
+    VerdictChangeAfterNextCopy,
+
+    /// <summary>A reviewer changes an approval that gave the task back to the person who handed it off.</summary>
+    VerdictChangeAfterReturn,
 }

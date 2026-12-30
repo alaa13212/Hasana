@@ -2,7 +2,10 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<bdi class="whitespace-nowrap">@(Written.First is { } first ? first + WrittenRange.MARK : null)<span class="@(IsLate ? "text-error font-medium" : null)">@(DayName ?? Written.Last)</span></bdi>
+<bdi class="written-dates">@if (Written.First is { } first)
+    {
+        <span>@(first + WrittenRange.MARK.TrimEnd())</span>@(" ")
+    }<span class="@(IsLate ? "text-error font-medium" : null)">@(DayName ?? Written.Last)</span></bdi>
 
 @code {
     /// <summary>The dates shown as one text, in the direction of the interface's language.</summary>

@@ -6,6 +6,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,8 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
 {
     private const long PLATFORM = 12;
     private const long POINTS = 15;
+    private const long SHIP_BY = 16;
+    private const long EFFORT = 17;
     private const long VIEW = 7;
     private const long GONE = 99;
 
@@ -73,6 +76,24 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         Assert.Equal("Points", Assert.Single(page.FindAll(".task-table-head .task-cell-field")).TextContent.Trim());
         Assert.Equal([2.5m.ToString(CultureInfo.CurrentCulture)], page.FindAll(".list-row .column-value").Select(value => value.TextContent));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "15 Jan 2027", "1h 30m")]
+    [InlineData("ar", "15 يناير 2027", "1 س 30 د")]
+    public void A_day_and_a_duration_read_whole_in_their_cells(string code, string day, string effort)
+    {
+        UseLanguage(code);
+        TaskRow task = DefaultServerAnswers.LAUNCH_DETAIL.Sections[0].Tasks[0].Showing(new TaskRowFacets([],
+            [new TaskRowValue(SHIP_BY, null, null) { Date = new DateOnly(2027, 1, 15) }, new TaskRowValue(EFFORT, null, null) { Seconds = 5400 }]));
+
+        IRenderedComponent<TaskFieldCells> cells = Render<TaskFieldCells>(parameters => parameters.Add(row => row.Task, task)
+            .Add(row => row.Fields, [new FieldColumn(SHIP_BY, "Ship by", CustomFieldKind.Date), new FieldColumn(EFFORT, "Effort", CustomFieldKind.Duration)]));
+
+        Assert.Equal([("Ship by", day), ("Effort", effort)], cells.FindAll(".task-cell-field").Select(cell => (cell.QuerySelector(".column-name")!.TextContent, cell.QuerySelector(".column-value")!.TextContent)));
+        Assert.Equal([day, effort], cells.FindAll(".column-value").Select(value => value.GetAttribute("title")));
+        Assert.Equal([false, true], cells.FindAll(".task-cell-field").Select(cell => cell.ClassList.Contains("is-number")));
+        AssertFitsAPhone(cells);
     }
 
     [Fact]

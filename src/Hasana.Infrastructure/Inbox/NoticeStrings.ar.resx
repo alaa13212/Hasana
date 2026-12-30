@@ -57,6 +57,18 @@
   <data name="ReviewCommented" xml:space="preserve">
     <value>أُضيف تعليق على مراجعة المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="ReviewApprovedInstead" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى الموافقة على المهمة {1}</value>
+  </data>
+  <data name="ReviewChangesRequestedInstead" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى طلب تعديلات على المهمة {1}</value>
+  </data>
+  <data name="ReviewRejectedInstead" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى رفض المهمة {1}</value>
+  </data>
+  <data name="ReviewCommentedInstead" xml:space="preserve">
+    <value>سُحب قرار {0} في المهمة {1} وحلّ محله تعليق</value>
+  </data>
   <data name="QuestionAsked" xml:space="preserve">
     <value>لديك سؤال من {0} عن المهمة {1}</value>
   </data>
@@ -657,6 +669,18 @@
   <data name="TeamDecisionRequestedHidden" xml:space="preserve">
     <value>طلب {0} من فريق {1} اتخاذ قرار بشأن مهمة خاصة</value>
   </data>
+  <data name="ReviewApprovedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى الموافقة على مهمة خاصة</value>
+  </data>
+  <data name="ReviewChangesRequestedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى طلب تعديلات على مهمة خاصة</value>
+  </data>
+  <data name="ReviewRejectedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى رفض مهمة خاصة</value>
+  </data>
+  <data name="ReviewCommentedInsteadHidden" xml:space="preserve">
+    <value>سُحب قرار {0} في مهمة خاصة وحلّ محله تعليق</value>
+  </data>
   <data name="ReviewHandedHidden" xml:space="preserve">
     <value>حوّل {0} مراجعة مهمة خاصة إلى زميل</value>
   </data>
@@ -911,5 +935,95 @@
   </data>
   <data name="TemplateDescriptionReplacedHidden" xml:space="preserve">
     <value>استبدل {0} كلامًا حفظته في وصف قالب خاص</value>
+  </data>
+  <data name="TaskCommented" xml:space="preserve">
+    <value>علّق {0} على المهمة {1}</value>
+  </data>
+  <data name="TaskCompleted" xml:space="preserve">
+    <value>أكمل {0} المهمة {1} التي طلبتها</value>
+  </data>
+  <data name="TaskGivenAway" xml:space="preserve">
+    <value>نقل {0} مهمتك {1} إلى {9}</value>
+  </data>
+  <data name="TaskGivenAwayToSelf" xml:space="preserve">
+    <value>تولّى {0} مهمتك {1}</value>
+  </data>
+  <data name="TaskGivenAwayToTeam" xml:space="preserve">
+    <value>أرسل {0} مهمتك {1} إلى فريق {2}</value>
+  </data>
+  <data name="RequestAssigned" xml:space="preserve">
+    <value>أسند {0} مهمة فريق {2}، {1}، إلى {9}</value>
+  </data>
+  <data name="RequestAssignedToSelf" xml:space="preserve">
+    <value>تولّى {0} مهمة فريق {2}، {1}</value>
+  </data>
+  <data name="TaskDue" xml:space="preserve">
+    <value>المهمة {1} تستحق اليوم</value>
+  </data>
+  <data name="TaskLate" xml:space="preserve">
+    <value>المهمة {1} متأخرة</value>
+  </data>
+  <data name="GroupTaskCompletedTwo" xml:space="preserve">
+    <value>أكمل {0} مهمتين طلبتهما</value>
+  </data>
+  <data name="GroupTaskCompletedFew" xml:space="preserve">
+    <value>أكمل {0} {1:N0} مهام طلبتها</value>
+  </data>
+  <data name="GroupTaskCompletedMany" xml:space="preserve">
+    <value>أكمل {0} {1:N0} مهمة طلبتها</value>
+  </data>
+  <data name="GroupTaskCompletedOther" xml:space="preserve">
+    <value>أكمل {0} {1:N0} مهمة طلبتها</value>
+  </data>
+  <data name="GroupTaskGivenAwayTwo" xml:space="preserve">
+    <value>نقل {0} مهمتين من مهامك إلى آخرين</value>
+  </data>
+  <data name="GroupTaskGivenAwayFew" xml:space="preserve">
+    <value>نقل {0} {1:N0} مهام من مهامك إلى آخرين</value>
+  </data>
+  <data name="GroupTaskGivenAwayMany" xml:space="preserve">
+    <value>نقل {0} {1:N0} مهمة من مهامك إلى آخرين</value>
+  </data>
+  <data name="GroupTaskGivenAwayOther" xml:space="preserve">
+    <value>نقل {0} {1:N0} مهمة من مهامك إلى آخرين</value>
+  </data>
+  <data name="GroupRequestAssignedTwo" xml:space="preserve">
+    <value>أسند {0} مهمتين طلبتهما</value>
+  </data>
+  <data name="GroupRequestAssignedFew" xml:space="preserve">
+    <value>أسند {0} {1:N0} مهام طلبتها</value>
+  </data>
+  <data name="GroupRequestAssignedMany" xml:space="preserve">
+    <value>أسند {0} {1:N0} مهمة طلبتها</value>
+  </data>
+  <data name="GroupRequestAssignedOther" xml:space="preserve">
+    <value>أسند {0} {1:N0} مهمة طلبتها</value>
+  </data>
+  <data name="TaskCommentedHidden" xml:space="preserve">
+    <value>علّق {0} على مهمة خاصة</value>
+  </data>
+  <data name="TaskCompletedHidden" xml:space="preserve">
+    <value>أكمل {0} مهمة خاصة طلبتها</value>
+  </data>
+  <data name="TaskGivenAwayHidden" xml:space="preserve">
+    <value>نقل {0} مهمة خاصة من مهامك إلى شخص آخر</value>
+  </data>
+  <data name="TaskGivenAwayToSelfHidden" xml:space="preserve">
+    <value>تولّى {0} مهمة خاصة من مهامك</value>
+  </data>
+  <data name="TaskGivenAwayToTeamHidden" xml:space="preserve">
+    <value>أرسل {0} مهمة خاصة من مهامك إلى فريق {1}</value>
+  </data>
+  <data name="RequestAssignedHidden" xml:space="preserve">
+    <value>أسند {0} مهمة خاصة لفريق {1}</value>
+  </data>
+  <data name="RequestAssignedToSelfHidden" xml:space="preserve">
+    <value>تولّى {0} مهمة خاصة لفريق {1}</value>
+  </data>
+  <data name="TaskDueHidden" xml:space="preserve">
+    <value>مهمة خاصة تستحق اليوم</value>
+  </data>
+  <data name="TaskLateHidden" xml:space="preserve">
+    <value>مهمة خاصة متأخرة</value>
   </data>
 </root>

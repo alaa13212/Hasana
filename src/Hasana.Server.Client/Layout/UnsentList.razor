@@ -14,19 +14,18 @@
             @foreach (UnsentText item in Unsent.Items)
             {
                 <li @key="item.Place" class="unsent-item">
-                    <div class="unsent-words">
-                        <strong>@NameOf(item)</strong>
-                        <span class="@(item.Reason is null ? "text-muted" : "text-error")">@(item.Reason is { } reason ? Localizer.Name(reason) : Localizer["UnsentWaiting"])</span>
-                        <UserText Text="@item.Text" IsBlock="true" Class="unsent-text"/>
-                    </div>
-                    <div class="unsent-actions">
-                        @if (item.IsContested)
-                        {
-                            <ActionButton Id="@IdOf(item, "compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" AriaLabel="@Localizer["CompareTextsOf", TitleOf(item).Isolated()]" OnClick="() => CompareAsync(item)" data-needs-connection/>
-                        }
-                        <CopyButton Id="@IdOf(item, "copy")" Class="btn-ghost btn-sm" Text="@Localizer["Copy"]" AriaLabel="@Localizer["CopyTextOf", TitleOf(item).Isolated()]" Content="@item.Text"/>
-                        <ActionButton Id="@IdOf(item, "discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" AriaLabel="@Localizer["DiscardTextOf", TitleOf(item).Isolated()]" OnClick="() => DiscardAsync(item)"/>
-                    </div>
+                    <UnsentWords Id="@IdOf(item)" Name="@TitleOf(item)" Text="@item.Text" OnDiscard="() => DiscardAsync(item)">
+                        <Actions>
+                            @if (item.IsContested)
+                            {
+                                <ActionButton Id="@($"{IdOf(item)}-compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" AriaLabel="@Localizer["CompareTextsOf", TitleOf(item).Isolated()]" OnClick="() => CompareAsync(item)" data-needs-connection/>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            <strong>@NameOf(item)</strong>
+                            <span class="@(item.Reason is null ? "text-muted" : "text-error")">@(item.Reason is { } reason ? Localizer.Name(reason) : Localizer["UnsentWaiting"])</span>
+                        </ChildContent>
+                    </UnsentWords>
                 </li>
             }
         </ul>
@@ -48,7 +47,7 @@
 
     public void Dispose() => Unsent.Changed -= Refresh;
 
-    private static string IdOf(UnsentText item, string action) => $"unsent-{item.Place.Kind}-{item.Place.ItemId}-{action}";
+    private static string IdOf(UnsentText item) => $"unsent-{item.Place.Kind}-{item.Place.ItemId}";
 
     private RenderFragment NameOf(UnsentText item) => string.IsNullOrWhiteSpace(item.Name) ? @<text>@Localizer.Name(item.Place.Kind)</text> : Localizer.WithUserText($"{nameof(UnsentKind)}{item.Place.Kind}Of", item.Name);
 

@@ -8,4 +8,7 @@ internal enum DateFault
 
     /// <summary>The text says a Start date after the Due date.</summary>
     AfterDueDate,
+
+    /// <summary>The text says a day after today where only days up to today can be picked.</summary>
+    AfterToday,
 }

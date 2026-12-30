@@ -26,6 +26,7 @@
     private string? _openElementId;
     private int _place = NOWHERE;
     private bool _isShown;
+    private bool _isDisposed;
     private Task _lastMove = Task.CompletedTask;
     private RowSelection? _selection;
     private RowActions _actions = null!;
@@ -33,7 +34,7 @@
 
     /// <summary>Draws the row with an element id when the page has not drawn it yet; null for a page that draws every row.</summary>
     [Parameter]
-    public Action<string>? OnReach { get; set; }
+    public Func<string, Task>? OnReach { get; set; }
 
     /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
     [Parameter]
@@ -57,7 +58,11 @@
 
     public ISelectedRows? Selected => _selection?.Selected;
 
-    public void Dispose() => Shortcuts.Leave(this);
+    public void Dispose()
+    {
+        _isDisposed = true;
+        Shortcuts.Leave(this);
+    }
 
     public Task StepAsync(bool isUp)
     {
@@ -106,7 +111,6 @@
         if ((beyond ?? onward.FirstOrDefault(row => row.IsSelectable)) is not { } next)
             return Task.CompletedTask;
 
-        OnReach?.Invoke(next.ElementId);
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
         return HighlightAsync(next.ElementId, true);
     }
@@ -151,6 +155,13 @@
     /// <summary>Highlights the row with <paramref name="elementId" /> when the page lists it and highlights one.</summary>
     public Task GoToAsync(string elementId) => _isShown && PlaceOf(elementId) != NOWHERE ? HighlightAsync(elementId, true) : Task.CompletedTask;
 
+    /// <summary>Marks the highlighted and the selected rows among those the page has drawn since.</summary>
+    public void MarkDrawn()
+    {
+        if (_isShown || Selection.Rows.Count > 0)
+            StateHasChanged();
+    }
+
     /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
     public Task ChangeSelectionAsync(Func<Task> change) => _selection!.ChangeAsync(change);
 
@@ -188,14 +199,20 @@
         return Browser.HighlightAsync(null, false);
     }
 
-    private Task HighlightAsync(string elementId, bool shouldReach)
+    private async Task HighlightAsync(string elementId, bool shouldReach)
     {
         _elementId = elementId;
         _place = PlaceNow();
         _isShown = true;
-        OnReach?.Invoke(elementId);
-        return Browser.HighlightAsync(elementId, shouldReach);
+        if (OnReach is not null)
+            await OnReach(elementId);
+
+        if (IsHighlighted(elementId))
+            await Browser.HighlightAsync(elementId, shouldReach);
     }
+
+    /// <summary>Whether the row with <paramref name="elementId" /> is still the one highlighted.</summary>
+    private bool IsHighlighted(string elementId) => !_isDisposed && _isShown && _elementId == elementId;
 
     private async Task OpenMenuAsync(RowMenuPlace place)
     {
@@ -258,11 +275,8 @@
         }
 
         await OnMove.InvokeAsync(new RowMove((isUp ? moved[0] : moved[^1]).Id, isUp));
-        if (place == NOWHERE)
-            return;
-
-        _isShown = true;
-        await Browser.HighlightAsync(_elementId, true);
+        if (place != NOWHERE)
+            await HighlightAsync(_elementId!, true);
     }
 
     private int PlaceNow() => PlaceOf(_elementId);
@@ -278,7 +292,7 @@
         _place = Math.Clamp(place, 0, Rows.Count - 1);
         ShortcutTarget row = Rows[_place];
         await HighlightAsync(row.ElementId, true);
-        if (IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
+        if (IsHighlighted(row.ElementId) && PlaceNow() != NOWHERE && IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
             await row.OpenAsync();
     }
 }
