@@ -168,6 +168,75 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
         Assert.Equal((artLink, null, false), (own.Id, own.OwnId, own.IsOffered));
     }
 
+    [Fact]
+    public async Task A_team_that_saved_a_built_in_kind_may_follow_the_team_above_again_with_the_teams_below_it()
+    {
+        TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
+        long below = await Cast.Workspace.CreateTeamAsync("Sketches", Cast.ArtId);
+        long studioLink = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.Link);
+        long artLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await Cast.Lina.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.ArtId, Name = "Art check", DeliverableKindId = artLink }, Ct);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.StudioId, Id = studioLink, Name = "Web page" }, Ct);
+        await Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = artLink, Name = "Art page", LinkHost = "figma.com", Icon = DeliverableIcon.Design }, Ct);
+        await AskAsync(Linked(artLink, FIGMA));
+        Assert.True((await LinkKindAsync(Cast.ArtId)).IsSetByTeam);
+        Assert.Equal(artLink, (await LinkKindAsync(below)).Id);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamPolicyChangeNotAllowed, () => Cast.Mona.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, artLink, Ct));
+        await Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, artLink, Ct);
+
+        TeamPolicies policies = await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct);
+        DeliverableKindView followed = await LinkKindAsync(Cast.ArtId);
+        Assert.True(policies.HasTeamAbove);
+        Assert.Equal((studioLink, "Web page", studioLink), (followed.Id, followed.Name, (await LinkKindAsync(below)).Id));
+        ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Another sketch"), Ct);
+        Assert.Equal([studioLink], options.Kinds.Select(kind => kind.Id));
+        Assert.Equal((studioLink, studioLink), (Assert.Single(options.Types).DeliverableKindId, Assert.Single(policies.ReviewTypes).DeliverableKindId));
+        DeliverableView asked = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        Assert.Equal(("Art page", DeliverableIcon.Design, FIGMA), (asked.Kind!.Name, asked.Kind.Icon, asked.Link));
+
+        await Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, artLink, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind,
+            () => Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = artLink, Name = "Late" }, Ct));
+        await Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = followed.OwnId, Name = "Art page" }, Ct);
+        Assert.Equal((followed.OwnId, "Art page", string.Empty), ((long?)(await LinkKindAsync(Cast.ArtId)).Id, (await LinkKindAsync(Cast.ArtId)).Name, (await LinkKindAsync(Cast.ArtId)).LinkHost));
+    }
+
+    [Fact]
+    public async Task A_team_with_no_team_above_goes_back_to_Hasanas_own_kinds()
+    {
+        TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
+        long studioLink = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.Link);
+        long studioPull = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.PullRequest);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.StudioId, Id = studioLink, Name = "Web page", LinkHost = "figma.com", Icon = DeliverableIcon.Design, IsOffered = false }, Ct);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.StudioId, Id = studioPull, Name = "Code", Icon = DeliverableIcon.Design, IsOffered = false }, Ct);
+
+        await head.Teams.FollowUpperDeliverableKindAsync(Cast.StudioId, studioLink, Ct);
+        await head.Teams.FollowUpperDeliverableKindAsync(Cast.StudioId, studioPull, Ct);
+
+        TeamPolicies policies = await head.Teams.GetPoliciesAsync(Cast.StudioId, Ct);
+        Assert.False(policies.HasTeamAbove);
+        Assert.Equal(
+            [(DeliverableCarries.Link, string.Empty, string.Empty, DeliverableIcon.Link, true, false), (DeliverableCarries.PullRequest, string.Empty, string.Empty, DeliverableIcon.PullRequest, false, false)],
+            policies.DeliverableKinds.OrderBy(kind => kind.Carries).Select(kind => (kind.Carries, kind.Name, kind.LinkHost, kind.Icon, kind.IsOffered, kind.IsSetByTeam)));
+        DeliverableKindView art = await LinkKindAsync(Cast.ArtId);
+        Assert.Equal((Cast.ArtId, string.Empty, true), (art.TeamId, art.Name, art.IsOffered));
+    }
+
+    [Fact]
+    public async Task Only_a_built_in_kind_of_the_team_itself_follows_the_team_above()
+    {
+        long figma = await DefineAsync(Form("Figma file"));
+        long engineeringLink = await Cast.Workspace.KindIdAsync(Cast.EngineeringId, DeliverableCarries.Link);
+        long untouched = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, figma, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, engineeringLink, Ct));
+        await Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, untouched, Ct);
+
+        Assert.Equal(untouched, (await LinkKindAsync(Cast.ArtId)).Id);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -390,6 +459,10 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
     }
 
     private static DeliverableKindView KindNamed(TeamPolicies policies, string name) => Assert.Single(policies.DeliverableKinds, kind => kind.Name == name);
+
+    /// <summary>The one built-in link kind that counts for the team with <paramref name="teamId" />.</summary>
+    private async Task<DeliverableKindView> LinkKindAsync(long teamId) =>
+        Assert.Single((await Cast.Lina.Teams.GetPoliciesAsync(teamId, Ct)).DeliverableKinds, kind => kind is { IsBuiltIn: true, Carries: DeliverableCarries.Link });
 
     private async Task<long> DefineAsync(DeliverableKindForm form)
     {

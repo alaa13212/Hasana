@@ -1,4 +1,5 @@
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -9,7 +10,7 @@
             <Icon Name="kind.Icon.ToIconName()" Class="size-5 shrink-0"/>
             <div class="list-col-grow flex min-w-0 flex-col">
                 <span class="flex flex-wrap items-center gap-2 font-medium">
-                    <UserText Text="@Localizer.KindName(kind.Carries, kind.Name)"/>
+                    <UserText Text="@NameOf(kind)"/>
                     @if (!kind.IsOffered)
                     {
                         <span class="badge badge-ghost badge-sm">@Localizer["DeliverableKindOff"]</span>
@@ -26,6 +27,11 @@
                 @if (kind.TeamId != TeamId)
                 {
                     <span class="text-muted text-sm">@Localizer.WithUserText("DeliverableKindFrom", kind.TeamName)</span>
+                }
+                @if (CanEdit && kind.TeamId == TeamId && kind is { IsBuiltIn: true, IsSetByTeam: true })
+                {
+                    <ConfirmButton Id="@($"follow-deliverable-kind-{kind.Id}")" Class="btn-outline btn-sm mt-2 h-auto min-h-8 self-start py-1 text-start" Text="@Localizer[FollowKey]"
+                                   AriaLabel="@FollowName(kind)" Title="@Localizer[FollowKey]" Message="FollowMessage(kind)" OnConfirm="() => Follow(kind)"/>
                 }
             </div>
             @if (CanEdit && kind.Id > 0 && (kind.TeamId == TeamId || kind.OwnId is not null))
@@ -59,6 +65,14 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
+    /// <summary>Whether another team stands above this one.</summary>
+    [Parameter]
+    public bool HasTeamAbove { get; set; }
+
+    /// <summary>Makes the team follow the team above again in one of its own built-in kinds.</summary>
+    [Parameter, EditorRequired]
+    public Func<DeliverableKindView, Task> Follow { get; set; } = null!;
+
     /// <summary>Shows and saves what a form adds or changes.</summary>
     [Parameter, EditorRequired]
     public Func<DeliverableKindForm, Task> Save { get; set; } = null!;
@@ -66,6 +80,9 @@
     /// <summary>Runs after something was saved.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>The key of the words that offer to give up the team's own version of a built-in kind.</summary>
+    private string FollowKey => HasTeamAbove ? "FollowUpperKind" : "FollowDefaultKind";
 
     private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
                                                      IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.AddedAsync(OnChanged)">
@@ -88,6 +105,12 @@
         Icon = kind.Icon,
         IsOffered = kind.IsOffered,
     };
+
+    private string NameOf(DeliverableKindView kind) => Localizer.KindName(kind.Carries, kind.Name);
+
+    private string FollowName(DeliverableKindView kind) => Localizer[$"{FollowKey}Named", NameOf(kind).Isolated()];
+
+    private RenderFragment FollowMessage(DeliverableKindView kind) => builder => Localizer.WithUserText($"{FollowKey}Confirm", NameOf(kind))(builder);
 
     private void Seat(DeliverableKindForm form) => form.TeamId = TeamId;
 

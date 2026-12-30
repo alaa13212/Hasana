@@ -17,9 +17,12 @@ public sealed record DeliverableKindView(
     /// <summary>The id of the reading team's own built-in kind that gives way to this one until the team saves it; null for none.</summary>
     public long? OwnId { get; init; }
 
+    /// <summary>Whether its team saved it itself; a built-in one then follows no team above.</summary>
+    public bool IsSetByTeam { get; init; }
+
     /// <summary>The view of <paramref name="kind" />, which needs its team loaded.</summary>
     public static DeliverableKindView From(DeliverableKind kind) =>
-        new(kind.Id, kind.TeamId, kind.Team.Name, kind.Name, kind.Carries, kind.LinkHost, kind.Icon, kind.IsOffered, kind.IsBuiltIn);
+        new(kind.Id, kind.TeamId, kind.Team.Name, kind.Name, kind.Carries, kind.LinkHost, kind.Icon, kind.IsOffered, kind.IsBuiltIn) { IsSetByTeam = kind.IsSetByTeam };
 
     /// <summary>The views of <paramref name="counting" />, the kinds that count for a team, each with its team loaded, where <paramref name="own" /> are the ones the team has itself.</summary>
     public static IReadOnlyList<DeliverableKindView> ListOf(IReadOnlyList<DeliverableKind> counting, IReadOnlyList<DeliverableKind> own) =>

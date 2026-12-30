@@ -19,6 +19,9 @@ public sealed record TeamPolicies(
     /// <summary>Whether the team has an Offered form that takes answers, without which requiring one has no effect.</summary>
     public bool HasOpenForm { get; init; }
 
+    /// <summary>Whether another team stands above the team.</summary>
+    public bool HasTeamAbove { get; init; }
+
     /// <summary>The policies of <paramref name="team" /> with what <paramref name="readout" /> holds.</summary>
     public static TeamPolicies From(Team team, TeamPoliciesReadout readout) => new(
         team.Id,
@@ -32,6 +35,7 @@ public sealed record TeamPolicies(
     {
         IsFormRequired = team.IsFormRequired,
         HasOpenForm = readout.HasOpenForm,
+        HasTeamAbove = team.ParentId is not null,
     };
 
     /// <summary>A form prefilled with the team's current policies.</summary>

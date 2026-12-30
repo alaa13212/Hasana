@@ -35,6 +35,9 @@ public sealed class DeliverableKind : ITeamPolicyRow
     /// <summary>Whether the team saved it itself; a built-in kind it never saved gives way to the one a team above saved.</summary>
     public bool IsSetByTeam { get; set; }
 
+    /// <summary>Whether its team follows the team above again; it then counts for nothing but the deliverables already of this kind.</summary>
+    public bool IsReplaced { get; set; }
+
     public Team Team { get; set; } = null!;
 
     /// <summary>Whether a deliverable of this kind mirrors a GitHub pull request.</summary>
@@ -66,6 +69,13 @@ public sealed class DeliverableKind : ITeamPolicyRow
         new() { Team = team, Carries = DeliverableCarries.Link, Icon = DeliverableIcon.Link, IsOffered = true, IsBuiltIn = true },
         new() { Team = team, Carries = DeliverableCarries.PullRequest, Icon = DeliverableIcon.PullRequest, IsOffered = false, IsBuiltIn = true },
     ];
+
+    /// <summary>Replaces this built-in kind, which needs its team loaded, and gives the one that takes its place, as if the team had never saved it.</summary>
+    public DeliverableKind Replace()
+    {
+        IsReplaced = true;
+        return BuiltInFor(Team).Single(kind => kind.Carries == Carries);
+    }
 
     private KindDenial? CheckLinkKind(CarriedValue value)
     {

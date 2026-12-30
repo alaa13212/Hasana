@@ -86,6 +86,53 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", true, "Use the upper team’s again", "Use the upper team’s again: Web page")]
+    [InlineData("ar", true, "استخدم نوع الفريق الأعلى من جديد", "استخدم نوع الفريق الأعلى من جديد: Web page")]
+    [InlineData("en", false, "Use Hasana’s default again", "Use Hasana’s default again: Web page")]
+    [InlineData("ar", false, "استخدم نوع Hasana الافتراضي من جديد", "استخدم نوع Hasana الافتراضي من جديد: Web page")]
+    public async Task A_lead_gives_up_the_teams_own_version_of_a_built_in_kind(string code, bool hasTeamAbove, string text, string name)
+    {
+        UseLanguage(code);
+        DeliverableKindView own = LINK with { Name = "Web page", IsSetByTeam = true };
+        DeliverableKindView next = hasTeamAbove ? Kind(1, "Site") with { IsBuiltIn = true, IsSetByTeam = true, TeamId = 1, TeamName = "Studio", OwnId = 31 } : Kind(31, string.Empty) with { IsBuiltIn = true };
+        bool isFollowing = false;
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            teamId => new TeamPolicies(teamId, false, false, 2, [], [], [Check(isFollowing ? next.Id : own.Id)], [isFollowing ? next : own]) { HasTeamAbove = hasTeamAbove });
+        Server.Answer<ITeamService, long>(service => service.FollowUpperDeliverableKindAsync(0, 0, default), _ => isFollowing = true);
+        Server.Answer<ITeamService>(service => service.SaveReviewTypeAsync(default!, default));
+        IRenderedComponent<TeamPoliciesPane> pane = Render<TeamPoliciesPane>(parameters => parameters.Add(component => component.TeamId, TEAM).Add(component => component.CanEdit, true));
+        IElement button = pane.WaitForElement("#follow-deliverable-kind-11");
+        Assert.Equal((text, name), (button.TextContent.Trim(), button.GetAttribute("aria-label")!.Replace("\u2068", "").Replace("\u2069", "")));
+        Assert.Contains("Web page", pane.Find("#follow-deliverable-kind-11-dialog p").TextContent);
+        AssertFitsAPhone(pane);
+
+        await pane.Find("#follow-deliverable-kind-11-confirm").ClickAsync();
+
+        pane.WaitForAssertion(() => Assert.NotNull(pane.Find("#deliverable-kind-31")));
+        Assert.Empty(pane.FindAll("[id^=follow-deliverable-kind]"));
+        RecordedCall call = Assert.Single(Server.CallsTo<ITeamService>(service => service.FollowUpperDeliverableKindAsync(0, 0, default)));
+        Assert.Equal((TEAM, 11L), (call.Argument<long>(), call.Argument<long>(1)));
+        await pane.Find("#edit-review-type-7-form").SubmitAsync();
+        Assert.Equal(next.Id, Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveReviewTypeAsync(default!, default))).Argument<ReviewTypeForm>().DeliverableKindId);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Only_a_lead_sees_the_offer_and_only_on_a_built_in_kind_the_team_saved_itself(string code)
+    {
+        UseLanguage(code);
+        DeliverableKindView own = LINK with { IsSetByTeam = true };
+        DeliverableKindView[] others = [Kind(16, string.Empty) with { IsBuiltIn = true }, own with { Id = 17, TeamId = 1, TeamName = "Studio", OwnId = 18 }, FIGMA_KIND with { IsSetByTeam = true }];
+
+        Assert.Empty(Section(true, others).FindAll("[id^=follow-deliverable-kind]"));
+        Assert.Empty(Section(false, own).FindAll("[id^=follow-deliverable-kind]"));
+        Assert.NotNull(Section(true, own).Find("#follow-deliverable-kind-11"));
+
+        IRenderedComponent<DeliverableKindsSection> Section(bool canEdit, params DeliverableKindView[] kinds) => Render<DeliverableKindsSection>(parameters => parameters
+            .Add(component => component.TeamId, TEAM).Add(component => component.CanEdit, canEdit).Add(component => component.Kinds, kinds));
+    }
+
+    [Theory]
     [InlineData("en", Refusal.InvalidLinkHost, "Enter a website such as figma.com")]
     [InlineData("ar", Refusal.InvalidLinkHost, "أدخل موقعًا مثل figma.com")]
     [InlineData("en", Refusal.DuplicateDeliverableKindName, "The team already has a kind of deliverable with that name.")]
@@ -448,6 +495,9 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
                 Kind: new DeliverableKindSummary(kind.Id, kind.Name, kind.Carries, kind.Icon), Link: link),
         ], true),
     };
+
+    /// <summary>The team's Review type that preselects the kind with <paramref name="kindId" />.</summary>
+    private static ReviewTypeView Check(long kindId) => ReviewTypeView.From(new ReviewTypeForm { TeamId = TEAM, Name = "Art check", DeliverableKindId = kindId }, 7);
 
     private static DeliverableKindView Kind(long id, string name) => new(id, TEAM, "Art", name, DeliverableCarries.Link, string.Empty, DeliverableIcon.Link, true, false);
 }

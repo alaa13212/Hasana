@@ -3960,6 +3960,24 @@
   <data name="DeliverableKindInheritedHint" xml:space="preserve">
     <value>هذا النوع من {0}. ما تحفظه هنا يحل محله لهذا الفريق والفرق التي تحته.</value>
   </data>
+  <data name="FollowUpperKind" xml:space="preserve">
+    <value>استخدم نوع الفريق الأعلى من جديد</value>
+  </data>
+  <data name="FollowUpperKindNamed" xml:space="preserve">
+    <value>استخدم نوع الفريق الأعلى من جديد: {0}</value>
+  </data>
+  <data name="FollowUpperKindConfirm" xml:space="preserve">
+    <value>ستزول نسخة هذا الفريق من {0}. وسيعود هذا الفريق والفرق التي تحته وتتبعه إلى نوع الفريق الأعلى. وتبقى المخرجات التي طُلبت مراجعتها كما هي.</value>
+  </data>
+  <data name="FollowDefaultKind" xml:space="preserve">
+    <value>استخدم نوع Hasana الافتراضي من جديد</value>
+  </data>
+  <data name="FollowDefaultKindNamed" xml:space="preserve">
+    <value>استخدم نوع Hasana الافتراضي من جديد: {0}</value>
+  </data>
+  <data name="FollowDefaultKindConfirm" xml:space="preserve">
+    <value>ستزول نسخة هذا الفريق من {0}. وسيعود هذا الفريق والفرق التي تحته وتتبعه إلى نوع Hasana الافتراضي. وتبقى المخرجات التي طُلبت مراجعتها كما هي.</value>
+  </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>متوقف</value>
   </data>
