@@ -57,6 +57,18 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
     }
 
     [Fact]
+    public async Task A_returned_task_is_listed_with_the_note_it_came_back_with()
+    {
+        long poster = await RequestAsync("Poster");
+        await Cast.Sami.AcceptAsync(poster, Cast.Mona.Id);
+        await Cast.Mona.ReturnAsync(poster, "Needs a brief");
+
+        AgentIntakeItem item = Assert.Single(Assert.Single((await _agent.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams).Tasks);
+
+        Assert.Equal((poster, "Needs a brief"), (item.TaskId, item.ReturnNote));
+    }
+
+    [Fact]
     public async Task An_Intake_is_listed_with_who_is_suggested_what_is_past_the_Triage_target_and_what_to_reassign()
     {
         long sound = await Cast.Workspace.CreateTeamAsync("Sound");
@@ -73,6 +85,7 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         AgentIntakeTeam art = Assert.Single((await sami.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams);
 
         Assert.Equal([(score, "Mona Al-Saud", true), (poster, null, false)], art.Tasks.Select(task => (task.TaskId, task.SuggestedAssignee?.Name, task.IsPastTriageTarget)));
+        Assert.All(art.Tasks, task => Assert.Null(task.ReturnNote));
         ReassignmentRow row = Assert.Single(art.ToReassign);
         Assert.Equal((left, "Ink", "Hadi Karam"), (row.Id, row.Name, row.Assignee.Name));
     }

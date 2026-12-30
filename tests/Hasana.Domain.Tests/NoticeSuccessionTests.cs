@@ -9,6 +9,7 @@ public sealed class NoticeSuccessionTests
     private const long GOAL = 4;
     private const long TASK = 5;
     private const long RECIPIENT = 6;
+    private const long RULE = 7;
 
     [Theory]
     [InlineData(NoticeKind.StatusUpdateDue, NoticeKind.StatusUpdateDue)]
@@ -27,6 +28,9 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.TaskCommented, NoticeKind.TaskCommented)]
     [InlineData(NoticeKind.ReviewRequested, NoticeKind.ReviewFilesChanged)]
     [InlineData(NoticeKind.ReviewFilesChanged, NoticeKind.ReviewFilesChanged)]
+    [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleSkipsAction)]
+    [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleStopped)]
+    [InlineData(NoticeKind.RuleStopped, NoticeKind.RuleSkipsAction)]
     public void A_later_word_about_the_same_thing_takes_the_place_of_the_earlier(NoticeKind earlier, NoticeKind later) =>
         Assert.True(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 
@@ -45,7 +49,7 @@ public sealed class NoticeSuccessionTests
         Assert.False(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 
     [Fact]
-    public void An_item_about_another_task_project_goal_or_person_stays()
+    public void An_item_about_another_task_project_goal_Rule_or_person_stays()
     {
         InboxItem status = ItemOf(NoticeKind.StatusLate);
         status.ProjectId = PROJECT + 1;
@@ -55,8 +59,10 @@ public sealed class NoticeSuccessionTests
         milestone.TaskId = TASK + 1;
         InboxItem others = ItemOf(NoticeKind.MilestoneLate);
         others.RecipientId = RECIPIENT + 1;
+        InboxItem rule = ItemOf(NoticeKind.RuleStopped);
+        rule.RuleId = RULE + 1;
 
-        Assert.All(new[] { status, goal, milestone, others }, earlier => Assert.False(NoticeSuccession.IsReplacedBy(earlier, ItemOf(earlier.Kind))));
+        Assert.All(new[] { status, goal, milestone, others, rule }, earlier => Assert.False(NoticeSuccession.IsReplacedBy(earlier, ItemOf(earlier.Kind))));
     }
 
     [Fact]
@@ -81,6 +87,7 @@ public sealed class NoticeSuccessionTests
             TaskId = isAboutTask ? TASK : null,
             ProjectId = !isAboutTask && NoticeFacts.Of(kind).Opens == InboxPlace.ProjectOverview ? PROJECT : null,
             GoalId = NoticeFacts.Of(kind).Opens == InboxPlace.Goal ? GOAL : null,
+            RuleId = NoticeFacts.Of(kind).Subject == InboxSubject.Rule ? RULE : null,
         };
     }
 }

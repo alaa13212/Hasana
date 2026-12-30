@@ -3,7 +3,7 @@ namespace Hasana.Domain.Inbox;
 /// <summary>Whose answer an Inbox item waits for.</summary>
 public enum InboxAnswerer
 {
-    /// <summary>Nobody's, as far as its standing goes.</summary>
+    /// <summary>Nobody's; what the item is about may still be dealt with, such as a broken Rule that works again.</summary>
     Nobody,
 
     /// <summary>The reader's own.</summary>

@@ -23,7 +23,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
+/// <summary>A notice in one person's Inbox, new until they see it or what it is about is dealt with, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 [Index(nameof(CauseId), nameof(TaskId))]
 [Index(nameof(RecipientId), nameof(GroupKey))]
@@ -74,7 +74,7 @@ public sealed class InboxItem
     /// <summary>The id of the verdict the item tells of or that mentions the recipient or their team; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in or was returned to, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
 
     /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
@@ -142,7 +142,7 @@ public sealed class InboxItem
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>When the recipient saw the item; null while it is new.</summary>
+    /// <summary>When the recipient saw the item, or a change dealt with what it is about; null while it is new.</summary>
     public DateTimeOffset? SeenAt { get; set; }
 
     /// <summary>Until when the item is put away; null for an item that is not snoozed.</summary>
@@ -250,7 +250,7 @@ public sealed class InboxItem
     /// <summary>What a person wrote in the comment or with the verdict the item tells of, which must be loaded; null when it tells of neither.</summary>
     public string? Said => Comment?.Body ?? StatusUpdateComment?.Body ?? Verdict?.Comment;
 
-    /// <summary>Whether the recipient has not yet seen the item.</summary>
+    /// <summary>Whether the recipient has not seen the item and no change has dealt with what it is about, since it was last told or came back.</summary>
     public bool IsNew => SeenAt is null;
 
     /// <summary>The text of the task that holds the mention, which <see cref="DecisionRounds" /> must be loaded for; null for an item about anything else.</summary>
@@ -375,7 +375,7 @@ public sealed class InboxItem
     public bool StandsAs(InboxItem earlier) =>
         CreatedAt == earlier.CreatedAt && ArchivedAt == earlier.ArchivedAt && SnoozedUntil == earlier.SnoozedUntil && GroupKey == earlier.GroupKey && GroupNumber == earlier.GroupNumber;
 
-    /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
+    /// <summary>Makes the item no longer new as of <paramref name="now" />, seen by the recipient or dealt with by a change.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;
 
     /// <summary>Puts the item away for <paramref name="period" /> from <paramref name="now" />, when it comes back as new.</summary>

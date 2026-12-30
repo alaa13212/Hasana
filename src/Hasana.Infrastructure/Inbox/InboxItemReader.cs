@@ -46,7 +46,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         IReadOnlyDictionary<long, IReadOnlyList<TagSummary>> tags = await rowFacets.ReadTagsAsync(scope, taskIds, cancellationToken);
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
-        IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
+        IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(read, cancellationToken);
         IReadOnlyDictionary<long, string> written = hidden.IsEveryNameShown ? await notes.ReadAsync(read, cancellationToken) : new Dictionary<long, string>();
         KnownNames known = await db.ReadKnownNamesAsync(reading, read, cancellationToken);
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(known, language));
