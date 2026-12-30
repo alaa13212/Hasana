@@ -51,7 +51,7 @@ internal sealed class DemoKeeper(DemoSettings settings, ILoggerFactory loggers)
     /// <summary>When the backup <paramref name="name" /> was made, for people to read.</summary>
     public static string MadeAt(string name) =>
         DateTime.TryParseExact(name[BACKUP_PREFIX.Length..], STAMP_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime made)
-            ? made.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            ? made.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
             : name;
 
     private async Task DoAsync(DemoAction action, CancellationToken cancellationToken)

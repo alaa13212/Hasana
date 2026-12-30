@@ -81,6 +81,25 @@ internal static class DemoPages
              """);
     }
 
+    /// <summary>The page that asks before <paramref name="action" /> replaces the site's data.</summary>
+    public static string Confirm(DemoAction action)
+    {
+        (string title, string effect, string words) = action.Kind == DemoActionKind.Restore
+            ? ("Restore the backup?", $"The demo goes back to the backup of {DemoKeeper.MadeAt(action.Name)} UTC. What people changed after it is taken away for everyone.", "Restore")
+            : ("Reset the demo?", "The demo goes back to fresh demo data. What people changed is taken away for everyone.", "Reset");
+        return Page(title,
+            $"""
+             <h1>{title}</h1>
+             <p class="intro">{Text(effect)} The site is backed up first, and restarts.</p>
+             <form method="post" action="{DemoSite.ACTION_PATH}" class="actions">
+               <input type="hidden" name="name" value="{Text(action.Name)}">
+               <input type="hidden" name="{DemoSite.SURE}" value="1">
+               <button name="kind" value="{action.Kind}" class="primary">{words}</button>
+               <a href="{DemoSite.MANAGE_PATH}" class="button">Cancel</a>
+             </form>
+             """);
+    }
+
     public static string Working(DemoActionKind kind) => Page("Working",
         $"""
          <h1>{kind} started</h1>

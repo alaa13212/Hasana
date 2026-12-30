@@ -29,6 +29,9 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
     public const string STYLE_PATH = PATH + "/demo.css";
     public const string SCRIPT_PATH = PATH + "/demo.js";
 
+    /// <summary>The field that says the person was asked whether to replace the site's data, and agreed.</summary>
+    public const string SURE = "sure";
+
     private const string HTML = "text/html";
     private const string BODY_END = "</body>";
     private const string TO = "to";
@@ -119,7 +122,8 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
     private async Task ShowPeopleAsync(HttpContext http)
     {
         string to = LocalOr(http.Request.Query[TO], string.Empty);
-        if (http.Request.Query[CODE].ToString() is { Length: > 0 } given && TryTakeCode(http, new GivenCode(_access, given)))
+        string given = http.Request.Query[CODE].ToString();
+        if (given.Length > 0 && TryTakeCode(http, new GivenCode(_access, given)))
         {
             http.Response.Redirect(PATH);
             return;
@@ -127,7 +131,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
 
         if (!_access.IsOpenTo(http))
         {
-            await SendPageAsync(http, DemoPages.Code(new CodeQuestion(CODE_PATH, "Enter the access code you were given.", to, http.Request.Query.ContainsKey("wrong"))));
+            await SendPageAsync(http, DemoPages.Code(new CodeQuestion(CODE_PATH, "Enter the access code you were given.", to, given.Length > 0 || http.Request.Query.ContainsKey("wrong"))));
             return;
         }
 
@@ -182,13 +186,26 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
         }
 
         IFormCollection form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (!Enum.TryParse(form["kind"], out DemoActionKind kind))
+        if (!DemoAction.TryReadKind(form["kind"], out DemoActionKind kind))
         {
             await RefuseAsync(http, StatusCodes.Status400BadRequest);
             return;
         }
 
-        await _requests.AskAsync(new DemoAction(kind, form["name"].ToString()), http.RequestAborted);
+        DemoAction action = new(kind, form["name"].ToString());
+        if (kind == DemoActionKind.Restore && !(await _databases.ListAsync(DemoKeeper.BACKUP_PREFIX, http.RequestAborted)).Contains(action.Name))
+        {
+            http.Response.Redirect(MANAGE_PATH);
+            return;
+        }
+
+        if (kind != DemoActionKind.Backup && !form.ContainsKey(SURE))
+        {
+            await SendPageAsync(http, DemoPages.Confirm(action));
+            return;
+        }
+
+        await _requests.AskAsync(action, http.RequestAborted);
         await SendPageAsync(http, DemoPages.Working(kind));
     }
 
