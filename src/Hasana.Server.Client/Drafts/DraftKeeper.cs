@@ -172,9 +172,10 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
 
     /// <summary>
     ///     Shows what was done to the draft elsewhere, unless something is typed, saved or posted here meanwhile. A draft removed elsewhere
-    ///     takes what was typed before with it; what is typed afterwards starts a new one. Answers whether the editor was emptied.
+    ///     takes what was typed before with it; what is typed afterwards starts a new one. When <paramref name="canStartAnew" /> answers that the draft went with what it was for,
+    ///     everything typed stays, and is saved only once it changes. Answers whether the editor was emptied.
     /// </summary>
-    public async Task<bool> FollowAsync()
+    public async Task<bool> FollowAsync(Func<Task<bool>>? canStartAnew = null)
     {
         if (!_isStarted)
             return false;
@@ -196,6 +197,16 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
         }
         else if (Version > 0)
         {
+            bool isPlaceGone = canStartAnew is not null && !await canStartAnew();
+            if (_isHeld || !_isStarted || asked != (_reads, _changes))
+                return false;
+
+            if (isPlaceGone)
+            {
+                Start(0);
+                return false;
+            }
+
             if (!IsChanged)
             {
                 Empty();

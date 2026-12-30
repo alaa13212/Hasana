@@ -426,6 +426,17 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Assert.NotNull(page.Find("#no-rule-runs"));
     }
 
+    [Theory]
+    [InlineData("en", "Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake.")]
+    [InlineData("ar", "لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده وموزّعوه، أو قائد فريق أعلى منه أو موزّعوه.")]
+    public void Whoever_only_reads_and_opens_a_new_rule_is_told_who_changes_them(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(RULES with { CanChange = false });
+
+        Assert.Equal(told, ShowRule(null).Find("h1").TextContent.Trim());
+    }
+
     private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
 
     /// <summary>The words of <paramref name="element" /> on one line.</summary>

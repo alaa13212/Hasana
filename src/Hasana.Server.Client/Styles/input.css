@@ -5211,6 +5211,15 @@
         }
     }
 
+    .form-settings-group > .section-title {
+        font-size: 1.125rem;
+    }
+
+    .form-settings-group + .form-settings-group {
+        padding-block-start: 1.5rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
     .form-task {
         grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
         padding-block: 0;

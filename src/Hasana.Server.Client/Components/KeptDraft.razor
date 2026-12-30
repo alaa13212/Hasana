@@ -115,7 +115,7 @@
             _held = Restored(_held);
     }
 
-    private Task FollowAsync() => ShowAfterAsync(_keeper.FollowAsync);
+    private Task FollowAsync() => ShowAfterAsync(() => _keeper.FollowAsync());
 
     private Task DiscardAsync() => ShowAfterAsync(_keeper.DiscardAsync);
 

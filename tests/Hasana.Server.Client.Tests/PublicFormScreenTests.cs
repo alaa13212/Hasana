@@ -197,6 +197,8 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
     [InlineData("ar", Refusal.TooManyFromConnection, "وصلت طلبات كثيرة من اتصالك بالإنترنت. حاول مرة أخرى لاحقًا.")]
     [InlineData("en", Refusal.FormFullToday, "This form takes no more requests today. Try again tomorrow.")]
     [InlineData("ar", Refusal.FormFullToday, "لا يستقبل هذا النموذج مزيدًا من الطلبات اليوم. حاول مرة أخرى غدًا.")]
+    [InlineData("en", Refusal.FormClosed, "This form is closed and takes no answers now.")]
+    [InlineData("ar", Refusal.FormClosed, "هذا النموذج مغلق ولا يستقبل إجابات الآن.")]
     public void A_sending_that_is_stopped_says_why_and_keeps_the_answers(string code, Refusal reason, string told)
     {
         UseLanguage(code);

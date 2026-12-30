@@ -76,6 +76,9 @@ public sealed class Form : DeletableBase, INamed, IWorkRecord, ISearchable
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
+    /// <summary>Whether the section the tasks went in was removed, until one, or none, is chosen again.</summary>
+    public bool HasLostSection { get; set; }
+
     /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
 

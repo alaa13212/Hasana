@@ -33,6 +33,9 @@ public sealed class FormOption : IWorkRecord, IPositioned
     /// <summary>The id of the section the task goes in when the option is picked; null for the Form's own, and in a question that picks none.</summary>
     public long? SectionId { get; set; }
 
+    /// <summary>Whether the section the option picked was removed, until one, or none, is chosen again.</summary>
+    public bool HasLostSection { get; set; }
+
     public FormQuestion Question { get; set; } = null!;
 
     public CustomFieldOption? FieldOption { get; set; }

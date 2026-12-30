@@ -48,7 +48,7 @@ internal sealed class TeamUseReader(
         var candidates = await db.TemplateRulesThatMayName(new MentionLink(MentionKind.Team, teamId)).AsNoTracking().Include(part => part.ProjectTemplate).OrderBy(part => part.ProjectTemplate.Name).ThenBy(part => part.Position)
             .Select(part => new { Rule = part, IsReadable = templates.Any(template => template.Id == part.ProjectTemplateId) }).ToListAsync(cancellationToken);
         var naming = candidates.Where(found => templateRules.IsNamingTeam(found.Rule, teamId, cancellationToken)).ToList();
-        RulesInUse inUse = await rules.FindRulesUsingAsync(new RuleUseQuery { Thing = RuleThing.Team, Ids = [teamId] }, cancellationToken);
+        RulesAndFormsInUse inUse = await rules.FindRulesAndFormsUsingAsync(new RuleUseQuery { Thing = RuleThing.Team, Ids = [teamId] }, cancellationToken);
         return TeamUses.From(new TeamUsesReadout(inUse, naming.Where(found => found.IsReadable).Select(found => TeamRuleInTemplate.From(found.Rule)).ToList(), uses)
         {
             TemplateRuleCount = naming.Count,

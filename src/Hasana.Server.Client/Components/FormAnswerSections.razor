@@ -1,4 +1,3 @@
-@using Hasana.Application.Extensions
 @using Hasana.Application.Filtering
 @using Hasana.Application.Forms
 @using Hasana.Domain.Extensions
@@ -11,9 +10,8 @@
         @for (int place = 0; place < Question.Options.Count; place++)
         {
             int index = place;
-            <OptionPicker TValue="long?" Id="@($"answer-section-{index}")" Label="@Localizer.OptionNames(Question, [Question.Options[index].Key])[0].Isolated()"
-                          Items="[null, .. Sections.Select(section => (long?)section.Id)]" ItemText="@(id => Sections.NameOf(id) ?? Localizer["OwnFormSection"])"
-                          Value="Question.Options[index].SectionId" ValueChanged="id => PickAsync(index, id)"/>
+            <FormSectionPicker Id="@($"answer-section-{index}")" Label="@Localizer.OptionNames(Question, [Question.Options[index].Key])[0].Isolated()" NoneText="@Localizer["OwnFormSection"]"
+                               Sections="Sections" SectionId="Question.Options[index].SectionId" IsLost="Question.Options[index].HasLostSection" OnPicked="id => PickAsync(index, id)"/>
         }
     </div>
 </fieldset>
@@ -33,7 +31,7 @@
 
     private Task PickAsync(int place, long? id)
     {
-        Question.Options = Question.Options.Select((option, index) => index == place ? option with { SectionId = id } : option).ToList();
+        Question.Options = Question.Options.Select((option, index) => index == place ? option.PlacedIn(id) : option).ToList();
         return OnChanged.InvokeAsync();
     }
 }

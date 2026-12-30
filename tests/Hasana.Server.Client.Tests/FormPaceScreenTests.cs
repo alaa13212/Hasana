@@ -281,7 +281,7 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "This form is closed and takes no answers now.")]
     [InlineData("ar", "هذا النموذج مغلق ولا يستقبل إجابات الآن.")]
-    public async Task A_form_deleted_while_a_draft_of_it_shows_says_that_it_is_closed(string code, string closed)
+    public async Task A_form_deleted_while_it_is_filled_in_keeps_the_answers_on_the_page_and_says_that_it_is_closed(string code, string closed)
     {
         UseLanguage(code);
         Keep("A banner");
@@ -290,8 +290,31 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
 
         await EmptyAsync(page, isElsewhere: true);
 
-        page.WaitForAssertion(() => Assert.Equal(closed, page.Find("h1").TextContent.Trim()));
-        Assert.Empty(page.FindAll("#fill-form"));
+        page.WaitForAssertion(() => Assert.Equal(closed, page.Find("#form-closed p").TextContent));
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+        Assert.Empty(page.FindAll("#form-draft"));
+        _clock.Advance(PAUSE);
+        Assert.Empty(Saves);
+        AssertFitsAPhone(page);
+
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), ONE_PAGE);
+        Keep("A banner", 2);
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
+        Assert.Empty(page.FindAll("#form-closed"));
+    }
+
+    [Fact]
+    public async Task What_was_typed_since_the_last_save_stays_too_when_the_form_is_deleted()
+    {
+        Keep("A banner");
+        IRenderedComponent<FormPage> page = Show(ONE_PAGE);
+        page.Find("#question-1").Change("A banner for spring");
+        Server.Refuse<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), Refusal.FormClosed);
+
+        await EmptyAsync(page, isElsewhere: true);
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#form-closed")));
+        Assert.Equal("A banner for spring", page.Find("#question-1").GetAttribute("value"));
     }
 
     [Theory]

@@ -69,6 +69,10 @@ public sealed class FormQuestionForm
     [NotEmpty(Refusal.MissingCondition, When = nameof(IsDependent))]
     public IReadOnlyList<Guid> ShownFor { get; set; } = [];
 
+    /// <summary>Whether the question picks the section and an option of it lost the one it named.</summary>
+    [JsonIgnore]
+    public bool IsSectionLost => IsSectionPicker && Options.Any(option => option.HasLostSection);
+
     [JsonIgnore]
     public bool IsDependent => DependsOn is not null;
 

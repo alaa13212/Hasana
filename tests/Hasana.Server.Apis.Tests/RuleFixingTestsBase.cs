@@ -23,7 +23,7 @@ public abstract class RuleFixingTestsBase(PostgresContainer postgres) : RuleActi
         return form;
     }
 
-    private protected Task<RulesInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesUsingAsync(query, Ct);
+    private protected Task<RulesAndFormsInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesAndFormsUsingAsync(query, Ct);
 
     /// <summary>The Rules told to use what <paramref name="query" /> asks about, and whether each stops.</summary>
     private protected async Task<IEnumerable<(long, bool)>> StoppingAsync(TestWorkspace.Member member, RuleUseQuery query) => (await UsersOfAsync(member, query)).Rules.Select(rule => (rule.Id, rule.HasToStop));

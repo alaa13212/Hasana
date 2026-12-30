@@ -54,7 +54,7 @@
             @AskFor("requested-date", Localizer["RequestedDate"], () => FormQuestionForm.ForRequestedDate(Form.RequestedDateQuestion))
         }
     </dd>
-    @if (Places.Sections.Count > 0)
+    @if (Places.Sections.Count > 0 || Content.HasAnyLostSection)
     {
         <dt>@Localizer["FormSection"]</dt>
         <dd id="form-task-section">
@@ -75,6 +75,10 @@
                     }
                 </span>
             }
+            @if (Content.HasAnyLostSection)
+            {
+                <span id="form-section-missing" class="badge badge-soft badge-warning badge-sm">@Localizer["SectionIsMissing"]</span>
+            }
             <ActionButton Id="change-task-section" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskSection"]"
                           OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.SECTION_ID)"/>
         </dd>
@@ -87,17 +91,21 @@
                 AskFor($"field-{field.Id}", field.Name, () => FormQuestionForm.For(field)))
         </dd>
     }
-    @if (Places.Tags.Where(tag => tag.IsListed).ToList() is { Count: > 0 } tags)
+    @if (ListedTags.Count > 0 || Tagging.Count > 0)
     {
         <dt>@Localizer["Tags"]</dt>
         <dd id="form-task-tags">
-            @if (Content.Questions.Where(Places.AddsTag).ToList() is { Count: > 0 } tagging)
+            @if (Tagging is { Count: > 0 } tagging)
             {
                 @FillersOf(tagging)
+                @if (tagging.Any(Places.IsTagMissing))
+                {
+                    <span id="form-tag-missing" class="badge badge-soft badge-warning badge-sm">@Localizer["TagIsMissing"]</span>
+                }
             }
             else
             {
-                @AskFor("tags", Localizer["Tags"], () => FormQuestionForm.For(tags))
+                @AskFor("tags", Localizer["Tags"], () => FormQuestionForm.For(ListedTags))
             }
         </dd>
     }
@@ -150,6 +158,12 @@
     public EventCallback<string> OnSettingsOpened { get; set; }
 
     private FormTaskPlaces Places => Form.Places;
+
+    /// <summary>The Tags on the project's list.</summary>
+    private IReadOnlyList<FormTag> ListedTags => Places.Tags.Where(tag => tag.IsListed).ToList();
+
+    /// <summary>The questions an option of which adds a Tag, on the project's list or missing from it.</summary>
+    private IReadOnlyList<FormQuestionForm> Tagging => Content.Questions.Where(question => Places.AddsTag(question) || Places.IsTagMissing(question)).ToList();
 
     private static FormQuestionForm AskedFor(FormQuestionKind kind, FormAnswerPlace place)
     {

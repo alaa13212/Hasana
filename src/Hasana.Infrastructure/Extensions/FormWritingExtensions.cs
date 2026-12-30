@@ -67,6 +67,7 @@ internal static class FormWritingExtensions
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.SectionId = content.SectionId;
+        form.HasLostSection = IsSectionLost(content.SectionId, content.HasLostSection);
         form.Pace = content.Pace;
         form.NameAsk = content.NameAsk;
         form.EmailAsk = content.EmailAsk;
@@ -129,6 +130,9 @@ internal static class FormWritingExtensions
 
     private static Form RequireOpen(Form form) => form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
 
+    /// <summary>Whether what names the section with <paramref name="sectionId" />, or none for null, is marked as having lost one: only when it names none.</summary>
+    private static bool IsSectionLost(long? sectionId, bool hasLostSection) => sectionId is null && hasLostSection;
+
     private static void Write(this FormQuestion question, FormQuestionForm content)
     {
         question.Kind = content.Kind;
@@ -156,6 +160,7 @@ internal static class FormWritingExtensions
             option.FieldOptionId = content.FieldOptionId;
             option.TagId = content.TagId;
             option.SectionId = asked.IsSectionPicker ? content.SectionId : null;
+            option.HasLostSection = asked.IsSectionPicker && IsSectionLost(content.SectionId, content.HasLostSection);
             written.Add(content.Key, option);
         }
 

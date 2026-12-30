@@ -48,7 +48,7 @@
                         }
                     </fieldset>
                 }
-                @if (Question.IsSectionPicker && Places.Sections.Count > 0)
+                @if (Question.IsSectionPicker && (Places.Sections.Count > 0 || Question.IsSectionLost))
                 {
                     <FormAnswerSections Question="Question" Sections="Places.Sections" OnChanged="OnChanged"/>
                 }
