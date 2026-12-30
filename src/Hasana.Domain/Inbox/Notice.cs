@@ -4,6 +4,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Inbox;
 
@@ -43,11 +44,14 @@ public sealed record Notice
     /// <summary>The verdict the notice tells of or that mentions the recipients or their team, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in or was returned to, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 
     /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
     public long? GivenToId { get; init; }
+
+    /// <summary>How the task's Due date moved; no move for any other kind.</summary>
+    public DateMove DueDateMove { get; init; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     public string? FileName { get; init; }

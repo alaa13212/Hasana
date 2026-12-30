@@ -116,7 +116,7 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
     public async Task List_rule_runs_tells_what_each_action_did_and_only_numbers_those_on_a_private_task()
     {
         long doing = await Rules.AddSectionAsync("Doing");
-        long rule = await Rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(doing), RuleCast.Say($"Ask [x](hasana:person/{Cast.Dina.Id})"));
+        long rule = await Rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(doing), RuleCast.Say($"Ask [x](hasana:person/{Cast.Dina.Id})"), RuleCast.Say("Yours", RuleRoles.Assignee));
         await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
         long hidden = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Hidden sketch");
         await Rules.RunAsync();
@@ -130,11 +130,12 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
         Assert.Equal((2, null), (runs.Total, runs.NextCursor));
         AgentRuleRun told = runs.Items.Single(run => run.TaskName == "Poster");
         Assert.Equal((RuleTriggerKind.AddedToProject, "Mona Al-Saud"), (told.Trigger, told.SetOffBy!.Name));
-        Assert.Equal([(false, RuleActionKind.MoveToSection, null), (false, RuleActionKind.AddComment, $"Ask [@Dina Saleh](hasana:person/{Cast.Dina.Id})")], told.Actions.Select(action => (action.IsSkipped, action.Effect!.Value.Kind, action.Effect.Value.Comment)));
+        Assert.Equal([(false, RuleActionKind.MoveToSection, null), (false, RuleActionKind.AddComment, $"Ask [@Dina Saleh](hasana:person/{Cast.Dina.Id})"), (false, RuleActionKind.AddComment, "Yours")], told.Actions.Select(action => (action.IsSkipped, action.Effect!.Value.Kind, action.Effect.Value.Comment)));
+        Assert.Equal([null, null, RuleRunNote.NobodyMentioned], told.Actions.Select(action => action.Note));
         Assert.Equal([new AgentRuleName(RuleThing.Section, doing, "Doing", false)], told.Names);
         AgentRuleRun untold = runs.Items.Single(run => run.TaskName != "Poster");
         Assert.Equal((null, "Private task", null, 0), (untold.TaskId, untold.TaskName, untold.SetOffBy, untold.Names.Count));
-        Assert.Equal([new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, false, null, null)], untold.Actions);
+        Assert.Equal([new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, false, null, null), new RuleRunActionView(3, false, null, null)], untold.Actions);
     }
 
     [Fact]

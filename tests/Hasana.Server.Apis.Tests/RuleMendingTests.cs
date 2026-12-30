@@ -40,11 +40,11 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
 
         await MoveAsync(campaign, (elsewhere, Cast.ProjectId));
-        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
+        Assert.Equal(((0, 1), (0, 0)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
         Assert.Empty((await ReadAsync(rule)).Faults);
 
         await MoveAsync(campaign, (Cast.ProjectId, elsewhere));
-        Assert.Equal((0, 2), await ToldAsync(Cast.Sami));
+        Assert.Equal(((0, 1), (0, 1)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
     }
 
     [Fact]
@@ -139,9 +139,10 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         Assert.Equal(mended.Version, (await ReadAsync(rule)).Version);
         await AddAsync("Sketch");
         Assert.Equal([null], await Rules.SkippedAsync(rule));
+        Assert.Equal((0, 0), await NewsAsync(Cast.Sami));
 
         await TeamsAsAdmin.RemoveMemberAsync(Cast.StudioId, Cast.Dina.Id, Ct);
-        Assert.Equal((2, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal(((1, 0), (1, 0)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
     }
 
     [Fact]

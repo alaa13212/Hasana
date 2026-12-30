@@ -15,6 +15,7 @@ using Hasana.Application.Teams;
 using Hasana.Application.Rules;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -716,6 +717,27 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#inbox-item-2 .item-more"));
         Assert.Empty(page.FindAll("#inbox-item-3 .item-asked, #inbox-item-3 .item-settled, #inbox-item-3 .due-when, #inbox-item-3 .item-more"));
         Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "From 10 Dec to 13 Dec", "From no due date to 13 Dec", "From 10 Dec to no due date", "No longer needs fixing")]
+    [InlineData("ar", "من 10 ديسمبر إلى 13 ديسمبر", "كان بدون تاريخ استحقاق وأصبح 13 ديسمبر", "كان 10 ديسمبر وأصبح بدون تاريخ استحقاق", "لم تعد تحتاج إلى إصلاح")]
+    public void An_item_shows_the_dates_a_Due_date_moved_between_and_that_a_rule_works_again(string code, string moved, string set, string cleared, string mended)
+    {
+        UseLanguage(code);
+        DateOnly from = new(2026, 12, 10);
+        DateOnly to = new(2026, 12, 13);
+        AnswerInbox(
+            ItemAbout(1, NoticeKind.DueDateChanged) with { DueDateMove = new DateMove(from, to) },
+            ItemAbout(2, NoticeKind.DueDateChanged) with { DueDateMove = new DateMove(null, to) },
+            ItemAbout(3, NoticeKind.DueDateChanged) with { DueDateMove = new DateMove(from, null) },
+            ItemAbout(4, NoticeKind.RuleStopped) with { TaskId = null, Standing = new InboxItemStanding(IsSettled: true) });
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal([moved, set, cleared], page.FindAll(".item-dates").Select(words => words.TextContent));
+        Assert.Equal(mended, page.Find("#inbox-item-4 .item-settled").TextContent);
+        AssertFitsAPhone(page);
     }
 
     [Theory]

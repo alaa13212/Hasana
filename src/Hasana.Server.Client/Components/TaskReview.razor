@@ -158,7 +158,7 @@
                     }
                     @if (deliverable.IsStalled)
                     {
-                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated"/>
+                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" IsOwnMove="review.CanChange && deliverable.IsStallMoveOf(Me?.Id)" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated" StallLeads="deliverable.StallLeads"/>
                     }
                     @if (read.CanAnswer || IsChangingVerdict(read))
                     {
@@ -213,7 +213,7 @@
                 }
                 @if (LastRead.Review is { CanChange: true } standing)
                 {
-                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer[IsAskingAnew ? "AskSomeoneElse" : "ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(IsAskingAnew || review.Deliverables.Any(deliverable => deliverable.IsStalled) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
+                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer[IsAskingAnew ? "AskSomeoneElse" : "ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(IsAskingAnew || review.Deliverables.Any(deliverable => deliverable.IsStallMoveOf(Me?.Id)) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
                                 OnAccepted="ChangedAsync" OnClosed="() => Abandon(standing)" IsUnsaved="() => _guard.IsChanged(Print(_request.Deliverables))">
                         <ReviewRequestFields TaskId="Detail.Id" Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
                     </InlineForm>

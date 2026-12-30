@@ -222,6 +222,67 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Assignee (still to choose)", "Choose a value for this condition.", "Add a condition to this group, or remove the group.")]
+    [InlineData("ar", "المكلَّف (لم يُختر بعد)", "اختر قيمة لهذا الشرط.", "أضف شرطًا إلى هذه المجموعة أو أزلها.")]
+    public void A_refused_save_marks_each_unfinished_condition_until_it_is_finished(string code, string told, string unfinished, string empty)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], []));
+        IRenderedComponent<RulePage> page = ShowRule(82);
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-add").Click();
+        page.Find("#rule-filter-add").Click();
+        page.Find("#rule-filter-add-group").Click();
+        page.Find("#rule-filter-add-group").Click();
+        page.Find("#rule-filter-g1-0-remove").Click();
+        PickAssignee(page);
+        Assert.Equal(told, page.Find("#rule-conditions .rule-condition").TextContent.Trim());
+        Assert.Empty(Marks());
+
+        page.Find("#rule-builder").Submit();
+        Assert.Equal([("rule-filter-0-refusal", unfinished), ("rule-filter-1-refusal", unfinished), ("rule-filter-g0-0-refusal", unfinished), ("rule-filter-g1-refusal", empty)], Marks());
+        Assert.All(Marks(), mark => Assert.Equal(("group", mark.Id), Described(mark.Id!)));
+        AssertFitsAPhone(page);
+
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values-menu [role=option]").Click();
+        Assert.Equal((null, null), Described("rule-filter-0-refusal"));
+        page.Find("#rule-filter-add").Click();
+        Assert.Equal(["rule-filter-1-refusal", "rule-filter-g0-0-refusal", "rule-filter-g1-refusal"], Marks().Select(mark => mark.Id));
+
+        page.Find("#close-rule-pane").Click();
+        Assert.Empty(page.FindAll("#rule-filter"));
+        page.Find("#rule-conditions").Click();
+        Assert.Equal(["rule-filter-1-refusal", "rule-filter-g0-0-refusal", "rule-filter-g1-refusal"], Marks().Select(mark => mark.Id));
+        page.Find("#rule-trigger").Click();
+        page.Find("#rule-conditions").Click();
+        Assert.Equal(["rule-filter-1-refusal", "rule-filter-g0-0-refusal", "rule-filter-g1-refusal"], Marks().Select(mark => mark.Id));
+
+        page.Find("#rule-builder").Submit();
+        Assert.Contains("rule-filter-2-refusal", Marks().Select(mark => mark.Id));
+
+        (string? Id, string Text)[] Marks() => page.FindAll("#rule-filter [id$=-refusal]").Select(mark => (mark.Id, mark.TextContent)).ToArray();
+
+        (string? Role, string? DescribedBy) Described(string markId)
+        {
+            IElement marked = page.Find($"#{markId[..^"-refusal".Length]}");
+            return (marked.GetAttribute("role"), marked.GetAttribute("aria-describedby"));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Name (still to choose)")]
+    [InlineData("ar", "الاسم (لم يُختر بعد)")]
+    public void A_condition_on_text_without_a_word_in_it_is_told_as_still_to_choose(string code, string told)
+    {
+        UseLanguage(code);
+        FilterCondition name = new() { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = ["-"] };
+        Answer(RULES with { Rules = [CLOSING with { Conditions = new FilterGroup { Conditions = [name] } }] });
+
+        Assert.Equal(told, WordsOf(ShowRules().Find("#rules .rule-only-if .rule-condition")));
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void Only_if_tells_no_number_when_the_matches_cannot_be_counted(string code)
@@ -363,7 +424,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Sara Haddad saved this rule", "Save mine over it", "Drop mine and see theirs")]
     [InlineData("ar", "حُفظت هذه القاعدة بواسطة Sara Haddad", "حفظ نسختي فوقه", "ترك نسختي وعرض المحفوظ")]
-    public void Saving_over_a_rule_someone_saved_meanwhile_asks_each_time(string code, string saved, string mine, string theirs)
+    public async Task Saving_over_a_rule_someone_saved_meanwhile_asks_each_time(string code, string saved, string mine, string theirs)
     {
         UseLanguage(code);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
@@ -377,7 +438,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Answer(RULES with { Rules = [CLOSING with { Name = "Theirs again", Version = 6 }] });
         page.Find("#save-mine").Click();
         page.WaitForAssertion(() => Assert.Equal([4, 5], Saved().Select(form => form.Version)));
-        page.WaitForElement("#see-theirs").Click();
+        await page.WaitForElement("#see-theirs").ClickAsync();
 
         Assert.Equal("Theirs again", NameIn(page));
         Assert.Empty(page.FindAll("#rule-saved-meanwhile"));

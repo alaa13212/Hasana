@@ -1519,7 +1519,7 @@ public enum Refusal
     /// <summary>A comment that a Rule adds is longer than one may be.</summary>
     RuleCommentTooLong,
 
-    /// <summary>The Rule's comment mentions people by what they are to the task, the task has none of them, and its text mentions nobody either.</summary>
+    /// <summary>The Rule's comment mentions people by what they are to the task, the task has none of them, and it shows no words of its own.</summary>
     RuleNobodyToMention,
 
     /// <summary>None of those the Rule makes follow the task is there, active and following or free to be added.</summary>

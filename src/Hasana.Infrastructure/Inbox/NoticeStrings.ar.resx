@@ -1026,4 +1026,16 @@
   <data name="TaskLateHidden" xml:space="preserve">
     <value>مهمة خاصة متأخرة</value>
   </data>
+  <data name="ReviewFilesChanged" xml:space="preserve">
+    <value>غيّر {0} الملفات المطلوب منك مراجعتها في المهمة {1}</value>
+  </data>
+  <data name="ReviewFilesChangedHidden" xml:space="preserve">
+    <value>غيّر {0} الملفات المطلوب منك مراجعتها في مهمة خاصة</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>أُعيدت المهمة {1} إلى طلبات فريق {2} بواسطة {0}</value>
+  </data>
+  <data name="ReturnedToIntakeHidden" xml:space="preserve">
+    <value>أُعيدت مهمة خاصة إلى طلبات فريق {1} بواسطة {0}</value>
+  </data>
 </root>

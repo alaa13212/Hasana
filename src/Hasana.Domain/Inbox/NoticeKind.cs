@@ -318,7 +318,7 @@ public enum NoticeKind
     /// <summary>A save of the description of a project template, or of a task of a Task template, replaced words the recipient had saved in it.</summary>
     TemplateDescriptionReplaced,
 
-    /// <summary>A person was deactivated without whose Approve or decision a request cannot go on that the recipient made, or that is about their task while its Author is deactivated too.</summary>
+    /// <summary>A person was deactivated without whose Approve or decision a request cannot go on that the recipient made, or that is about a task of a team they lead or answer for while its Author is deactivated too.</summary>
     AskedPersonDeactivated,
 
     /// <summary>Someone other than a Rule commented on a task the recipient is assigned, asked for or follows, without mentioning them.</summary>
@@ -338,4 +338,10 @@ public enum NoticeKind
 
     /// <summary>The Due date of a task the recipient was assigned by then has passed.</summary>
     TaskLate,
+
+    /// <summary>Somebody changed the attachments of a review round, and the round waits for the recipient's verdict anew.</summary>
+    ReviewFilesChanged,
+
+    /// <summary>The assignee of a task sent it back to the Intake of a team the recipient triages for, with a note.</summary>
+    ReturnedToIntake,
 }

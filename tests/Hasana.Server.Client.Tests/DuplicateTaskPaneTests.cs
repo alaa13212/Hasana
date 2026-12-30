@@ -15,10 +15,10 @@ public sealed class DuplicateTaskPaneTests : ShortcutContextBase
     [Theory]
     [InlineData("en", "Duplicate task")]
     [InlineData("ar", "إنشاء نسخة من المهمة")]
-    public void The_menu_duplicates_the_task_and_opens_the_copy(string code, string text)
+    public async Task The_menu_duplicates_the_task_and_opens_the_copy(string code, string text)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = ShowMenu();
+        IRenderedComponent<TaskPane> pane = await ShowMenuAsync();
         Assert.Equal(text, pane.Find("#duplicate-task").TextContent.Trim());
 
         pane.Find("#duplicate-task").Click();
@@ -27,11 +27,11 @@ public sealed class DuplicateTaskPaneTests : ShortcutContextBase
     }
 
     [Fact]
-    public void A_refused_copy_says_why_and_the_task_stays_open()
+    public async Task A_refused_copy_says_why_and_the_task_stays_open()
     {
         UseLanguage("en");
         Server.Refuse<ITaskCopyService>(service => service.DuplicateAsync(default!, default), Refusal.TaskChangedMeanwhile);
-        IRenderedComponent<TaskPane> pane = ShowMenu();
+        IRenderedComponent<TaskPane> pane = await ShowMenuAsync();
 
         pane.Find("#duplicate-task").Click();
 
@@ -45,7 +45,7 @@ public sealed class DuplicateTaskPaneTests : ShortcutContextBase
         UseLanguage("en");
         bool isClosed = false;
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
-        IRenderedComponent<TaskPane> pane = ShowMenu();
+        IRenderedComponent<TaskPane> pane = await ShowMenuAsync();
         pane.Find("#duplicate-task").Click();
         message.WaitForElement("#undo-button");
         await pane.InvokeAsync(async () => await pane.Instance.DisposeAsync());
@@ -57,11 +57,11 @@ public sealed class DuplicateTaskPaneTests : ShortcutContextBase
         message.WaitForAssertion(() => Assert.True(isClosed));
     }
 
-    private IRenderedComponent<TaskPane> ShowMenu()
+    private async Task<IRenderedComponent<TaskPane>> ShowMenuAsync()
     {
         ShowKeys();
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).Add(shown => shown.OnOpen, id => _opened.Add(id)).AddCascadingValue(ME));
-        pane.WaitForElement($"#{MoreActionsMenu.ButtonIdOf(TaskPane.MENU_ID)}").Click();
+        await pane.WaitForElement($"#{MoreActionsMenu.ButtonIdOf(TaskPane.MENU_ID)}").ClickAsync();
         return pane;
     }
 }

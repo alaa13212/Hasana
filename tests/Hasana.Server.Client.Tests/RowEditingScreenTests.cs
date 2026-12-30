@@ -87,7 +87,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Picking_a_person_on_a_row_or_a_subtasks_row_offers_the_forms_of_their_team_before_it_assigns(bool isSubtask)
+    public async Task Picking_a_person_on_a_row_or_a_subtasks_row_offers_the_forms_of_their_team_before_it_assigns(bool isSubtask)
     {
         AnswerByTask();
         Server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), [BANNER, BANNER with { Id = 72 }]);
@@ -96,7 +96,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
             page.Find($"#task-expand-{OPEN}").Click();
 
         long task = isSubtask ? SUBTASK : OPEN;
-        PickHuda(page, task);
+        await PickHudaAsync(page, task);
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("#assignment-form-choices button").Count));
         AssignmentFormsQuery asked = Assert.Single(Server.Sent<ITaskFormService, AssignmentFormsQuery>(service => service.GetAssignmentFormsAsync(default!, default)));
@@ -106,7 +106,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     }
 
     [Fact]
-    public void Assigning_a_second_row_while_the_forms_of_the_first_are_read_names_each_task_in_its_own_offer()
+    public async Task Assigning_a_second_row_while_the_forms_of_the_first_are_read_names_each_task_in_its_own_offer()
     {
         AnswerByTask();
         Server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult { UndoToken = Guid.NewGuid(), AssigneeName = HUDA.Name, TeamName = "Art" });
@@ -115,8 +115,8 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowKeepingOffers(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".task-item .cell-button")));
 
-        PickHuda(page, OPEN);
-        PickHuda(page, EMPTY);
+        await PickHudaAsync(page, OPEN);
+        await PickHudaAsync(page, EMPTY);
         page.WaitForAssertion(() => Assert.Single(Offers));
         first.SetResult([]);
 
@@ -185,14 +185,14 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     }
 
     [Fact]
-    public void My_tasks_offers_the_due_date_of_a_row_too()
+    public async Task My_tasks_offers_the_due_date_of_a_row_too()
     {
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(new MyTaskRow(TASKS.Tasks[1], null, true)));
 
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
 
-        page.WaitForAssertion(() => page.Find($"#my-task-{EMPTY} #due-of-{EMPTY}").Click());
+        await page.WaitForElement($"#my-task-{EMPTY} #due-of-{EMPTY}").ClickAsync();
         Assert.Single(page.FindAll(".date-menu"));
     }
 
@@ -204,9 +204,9 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
         SubtaskSections = [new SectionView(null, null, [new TaskRow(SUBTASK, "Skeleton", WorkStatus.ToDo, 0)])],
     });
 
-    private static void PickHuda(IRenderedComponent<ProjectPage> page, long task)
+    private static async Task PickHudaAsync(IRenderedComponent<ProjectPage> page, long task)
     {
-        page.WaitForElement($"#assignee-of-{task}").Click();
+        await page.WaitForElement($"#assignee-of-{task}").ClickAsync();
         page.WaitForAssertion(() => Assert.Contains("Huda Karim", page.Find($"#assignee-of-{task}-options").TextContent));
         page.FindAll($"#assignee-of-{task}-options button").First(option => option.TextContent.Contains("Huda Karim", StringComparison.Ordinal)).Click();
     }

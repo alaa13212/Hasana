@@ -3,9 +3,13 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <p id="@Id" class="text-sm font-medium">
-    @if (CanChange)
+    @if (IsOwnMove)
     {
         @Localizer["StalledUntilAsked"]
+    }
+    else if (StallLeads.Count > 0)
+    {
+        @Localizer.WithUserText(StallLeads.Count == 1 ? "StalledUntilPersonAsks" : "StalledUntilOneOfLeadsAsks", new ListedText(StallLeads.Select(person => person.Name)))
     }
     else if (IsAuthorDeactivated)
     {
@@ -13,7 +17,7 @@
     }
     else
     {
-        @Localizer.WithUserText("StalledUntilAuthorAsks", Author.Name)
+        @Localizer.WithUserText("StalledUntilPersonAsks", Author.Name)
     }
 </p>
 
@@ -22,9 +26,9 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Whether the signed-in person can ask somebody else.</summary>
+    /// <summary>Whether asking somebody else is up to the signed-in person.</summary>
     [Parameter]
-    public bool CanChange { get; set; }
+    public bool IsOwnMove { get; set; }
 
     /// <summary>Who asked.</summary>
     [Parameter, EditorRequired]
@@ -33,4 +37,8 @@
     /// <summary>Whether the account of <see cref="Author" /> is deactivated.</summary>
     [Parameter]
     public bool IsAuthorDeactivated { get; set; }
+
+    /// <summary>The leads who have the move in place of a deactivated Author; none otherwise.</summary>
+    [Parameter]
+    public IReadOnlyList<PersonSummary> StallLeads { get; set; } = [];
 }

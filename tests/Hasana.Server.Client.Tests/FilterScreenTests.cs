@@ -39,7 +39,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Assigned to me", "In my team's intake", "Filter")]
-    [InlineData("ar", "المسندة إليّ", "في وارد فريقي", "تصفية")]
+    [InlineData("ar", "المسندة إليّ", "في طلبات فريقي", "تصفية")]
     public void The_empty_search_page_offers_quick_filters_and_a_searched_list_of_fields(string code, string mine, string intake, string button)
     {
         UseLanguage(code);

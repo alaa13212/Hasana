@@ -69,7 +69,7 @@ public sealed class TextFilesTests : LocalisedContextBase
     public async Task A_picture_goes_into_a_description_and_to_the_attachments_of_its_task()
     {
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
 
         await DescriptionEditor.FilesOffered([HERO]);
 
@@ -302,11 +302,11 @@ public sealed class TextFilesTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Picture or file")]
     [InlineData("ar", "صورة أو ملف")]
-    public void The_bar_of_a_description_chooses_files_and_a_comment_has_its_paperclip(string code, string name)
+    public async Task The_bar_of_a_description_chooses_files_and_a_comment_has_its_paperclip(string code, string name)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         Assert.Equal(name, pane.Find($"{DESCRIPTION}-file-pick").GetAttribute("aria-label"));
         Assert.Empty(pane.FindAll($"{COMMENT}-file-pick"));
 
@@ -472,7 +472,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Find(DESCRIPTION).Input("Rig it");
         Task sending = DescriptionEditor.FilesOffered([HERO]);
         _textArea.IsGone = true;
@@ -493,7 +493,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         Task sending = DescriptionEditor.FilesOffered([HERO]);
         Task leaving = pane.LeaveTextAsync(_textArea, DESCRIPTION[1..]);
         Assert.False(leaving.IsCompleted);

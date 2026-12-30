@@ -10,6 +10,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 
@@ -57,6 +58,18 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
     }
 
     [Fact]
+    public async Task A_returned_task_is_listed_with_the_note_it_came_back_with()
+    {
+        long poster = await RequestAsync("Poster");
+        await Cast.Sami.AcceptAsync(poster, Cast.Mona.Id);
+        await Cast.Mona.ReturnAsync(poster, "Needs a brief");
+
+        AgentIntakeItem item = Assert.Single(Assert.Single((await _agent.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams).Tasks);
+
+        Assert.Equal((poster, "Needs a brief"), (item.TaskId, item.ReturnNote));
+    }
+
+    [Fact]
     public async Task An_Intake_is_listed_with_who_is_suggested_what_is_past_the_Triage_target_and_what_to_reassign()
     {
         long sound = await Cast.Workspace.CreateTeamAsync("Sound");
@@ -73,6 +86,7 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         AgentIntakeTeam art = Assert.Single((await sami.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams);
 
         Assert.Equal([(score, "Mona Al-Saud", true), (poster, null, false)], art.Tasks.Select(task => (task.TaskId, task.SuggestedAssignee?.Name, task.IsPastTriageTarget)));
+        Assert.All(art.Tasks, task => Assert.Null(task.ReturnNote));
         ReassignmentRow row = Assert.Single(art.ToReassign);
         Assert.Equal((left, "Ink", "Hadi Karam"), (row.Id, row.Name, row.Assignee.Name));
     }
@@ -88,6 +102,18 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
 
         Assert.Empty(triaged.Members!);
         Assert.Equal((Organisation.DEFAULT_MEMBER_CAPACITY, null, null), (triaged.MemberCapacity, seen.Members, seen.MemberCapacity));
+    }
+
+    [Fact]
+    public async Task An_Intake_tells_how_many_tasks_wait_there_that_the_person_may_not_read()
+    {
+        long secret = await Cast.Lina.CreateProjectAsync("Reorganisation", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Lina.AssignTeamAsync(await Cast.Lina.QuickAddAsync(secret, "Merge teams"), Cast.ArtId);
+        await using McpClient omar = await OpenAsync(Cast.Omar, AgentAccess.ReadOnly);
+
+        AgentIntakeTeam seen = (await omar.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams[0];
+
+        Assert.Equal((0, 1), (seen.Tasks.Count, seen.HiddenCount));
     }
 
     [Fact]

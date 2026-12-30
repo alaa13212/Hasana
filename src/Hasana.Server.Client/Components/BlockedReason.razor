@@ -1,0 +1,14 @@
+@if (Text is not null)
+{
+    <span id="@Id" class="blocked-reason" popover role="status" @onclick:stopPropagation>@Text</span>
+}
+
+@code {
+    /// <summary>The element id, which the dimmed control names as its <c>popovertarget</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Why the control cannot be used; null when it can, which shows nothing.</summary>
+    [Parameter, EditorRequired]
+    public string? Text { get; set; }
+}

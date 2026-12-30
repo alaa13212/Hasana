@@ -167,8 +167,8 @@ public static class ServiceCollectionExtensions
         services.AddPooledDbContextFactory<HasanaDbContext>(options => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
-                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor(), new MentionHoldInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
+            .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new InboxSettlingInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
+                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new StallRecheckInterceptor(), new PictureShowingInterceptor(), new MentionHoldInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -461,6 +461,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReplacedItems, ReplacedItems>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
+        services.AddScoped<IInboxNoteReader, InboxNoteReader>();
+        services.AddScoped<IInboxSettling, InboxSettling>();
         services.AddScoped<IInboxItemReader, InboxItemReader>();
         services.AddScoped<INoticeJoiner, NoticeJoiner>();
         services.AddScoped<IInboxService, InboxService>();

@@ -423,7 +423,7 @@ internal sealed class TaskHands(
                 return;
             }
 
-            await notices.ProduceLandedAsync(task, teamId, cancellationToken);
+            await notices.ProduceReturnedAsync(task, teamId, cancellationToken);
             activity.RecordStartMoved(task, task.SendToIntake(teamId, clock.GetUtcNow()));
         }, cancellationToken);
     }

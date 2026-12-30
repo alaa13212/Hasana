@@ -83,7 +83,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Delete", "The form Banner request is deleted and its link takes no more answers.", "A workspace admin can restore it for 30 days.")]
-    [InlineData("ar", "حذف", "يُحذف النموذج Banner request ولا يعود رابطه يستقبل إجابات.", "يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.")]
+    [InlineData("ar", "حذف", "يُحذف النموذج Banner request ولا يعود رابطه يستقبل إجابات.", "يستطيع مسؤول مساحة العمل استعادته خلال 30 يومًا.")]
     public void Deleting_a_form_asks_first_and_names_the_rules_that_use_it(string code, string delete, string told, string restorable)
     {
         UseLanguage(code);
@@ -159,7 +159,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Art intake", "Whoever sends it", "Short text, Required, Name of the task")]
-    [InlineData("ar", "وارد Art", "من يرسله", "نص قصير، مطلوب، اسم المهمة")]
+    [InlineData("ar", "طلبات فريق Art", "من يرسله", "نص قصير، مطلوب، اسم المهمة")]
     public void The_builder_shows_the_questions_beside_the_task_they_fill(string code, string assignee, string requester, string facts)
     {
         UseLanguage(code);

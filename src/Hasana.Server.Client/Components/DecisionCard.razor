@@ -58,7 +58,7 @@
     }
     @if (Decision.IsStalled)
     {
-        <StalledLine Id="@($"decision-stalled-{Decision.Id}")" CanChange="Decision.CanChange" Author="Round.Author" IsAuthorDeactivated="Decision.IsAuthorDeactivated"/>
+        <StalledLine Id="@($"decision-stalled-{Decision.Id}")" IsOwnMove="IsStallMove" Author="Round.Author" IsAuthorDeactivated="Decision.IsAuthorDeactivated" StallLeads="Decision.StallLeads"/>
     }
     <RefusalAlert Refused="Refused"/>
     <div class="review-actions" hidden="@IsSettling">
@@ -80,7 +80,7 @@
     <div class="review-asides" hidden="@IsSettling">
         @if (Read.CanChange)
         {
-            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="@(Decision.IsStalled ? "btn-primary btn-sm" : "btn-ghost btn-sm")"
+            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="@(IsStallMove ? "btn-primary btn-sm" : "btn-ghost btn-sm")"
                         Model="_form" IsClosedOnSend="true" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
                 <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill" StandingDue="Read.Rounds[^1].AnswerDue.Date"/>
             </FormDialog>
@@ -141,6 +141,9 @@
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
+
+    /// <summary>Whether asking somebody else in place of a deactivated decider is up to the person.</summary>
+    private bool IsStallMove => Decision.CanChange && Decision.IsStallMoveOf(Me?.Id);
 
     private DecisionRoundView Round => Decision.Rounds[^1];
 

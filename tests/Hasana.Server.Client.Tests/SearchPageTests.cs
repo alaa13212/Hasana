@@ -56,12 +56,14 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "No status since reopening", "Status late")]
-    [InlineData("ar", "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
-    public void A_found_project_tells_that_it_has_no_status_since_its_reopening_and_that_an_update_is_late(string code, string none, string late)
+    [InlineData("en", StatusGap.SinceReopening, "No status since reopening", "Status late")]
+    [InlineData("ar", StatusGap.SinceReopening, "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
+    [InlineData("en", StatusGap.NotCurrent, "No current status", "Status late")]
+    [InlineData("ar", StatusGap.NotCurrent, "لا حالة حاليًا", "تحديث الحالة متأخر")]
+    public void A_found_project_tells_why_it_has_no_status_and_that_an_update_is_late(string code, StatusGap gap, string none, string late)
     {
         UseLanguage(code);
-        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Status, new ProjectStatusReadout(null, HasNoneSinceReopening: true, IsLate: true)).Add(shown => shown.IsQuietBeforeFirst, true));
+        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Status, new ProjectStatusReadout(null, Gap: gap, IsLate: true)).Add(shown => shown.IsQuietBeforeFirst, true));
 
         Assert.Equal((none, late), (standing.Find(".text-muted").TextContent, standing.Find(".status-late").TextContent));
     }
@@ -417,7 +419,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
+    public async Task The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
     {
         UseLanguage("en");
         FakeTimeProvider clock = new();
@@ -435,7 +437,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Empty(box.FindAll("#search-finds"));
 
         TypeRig(box, clock);
-        box.WaitForElement("#search-see-all").Click();
+        await box.WaitForElement("#search-see-all").ClickAsync();
         Assert.EndsWith("/search?q=rig&scope=project%3A1", navigation.Uri);
     }
 

@@ -799,7 +799,7 @@
     <value>No active workspace admin has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
-    <value>Only workspace admins can do this.</value>
+    <value>Only a workspace admin can do this.</value>
   </data>
   <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
     <value>This link has been used or has expired. Run the admin-link command again for a new one.</value>
@@ -5526,6 +5526,9 @@
   <data name="GreetingEvening" xml:space="preserve">
     <value>Good evening, {0}</value>
   </data>
+  <data name="HomeDate" xml:space="preserve">
+    <value>{0:dddd, d MMMM}</value>
+  </data>
   <data name="MarkComplete" xml:space="preserve">
     <value>Mark complete</value>
   </data>
@@ -6578,6 +6581,9 @@
   </data>
   <data name="Reassign" xml:space="preserve">
     <value>Reassign</value>
+  </data>
+  <data name="ReassignNobodyElse" xml:space="preserve">
+    <value>Nobody else in this view can take this task.</value>
   </data>
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>You can't assign them directly. Drag the task onto their row to hand it off to the Intake of {0}.</value>
@@ -7809,8 +7815,11 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>No status yet</value>
   </data>
-  <data name="NoStatusSinceReopening" xml:space="preserve">
+  <data name="StatusGapSinceReopening" xml:space="preserve">
     <value>No status since reopening</value>
+  </data>
+  <data name="StatusGapNotCurrent" xml:space="preserve">
+    <value>No current status</value>
   </data>
   <data name="CompletingLeavesOpenOne" xml:space="preserve">
     <value>{0} open task stays open.</value>
@@ -10081,7 +10090,7 @@
     <value>This project is completed, so its rules wait until it is reopened.</value>
   </data>
   <data name="NoRules" xml:space="preserve">
-    <value>No rules yet. A rule waits for something to happen to a task, then does the next step for you.</value>
+    <value>No rules yet.</value>
   </data>
   <data name="NewRule" xml:space="preserve">
     <value>New rule</value>
@@ -10640,6 +10649,12 @@
   </data>
   <data name="MySectionRemoved" xml:space="preserve">
     <value>Section {0} removed. Its tasks are in Recently assigned.</value>
+  </data>
+  <data name="MyLastSectionRemoved" xml:space="preserve">
+    <value>Section {0} removed. Its tasks are back in the due date groups.</value>
+  </data>
+  <data name="DueDateGroupsReplaced" xml:space="preserve">
+    <value>Section {0} added. Your sections replace the due date groups. To see what is due first, sort by due date.</value>
   </data>
   <data name="FilterHidesTasks" xml:space="preserve">
     <value>No task matches the filter, which hides the rest.</value>
@@ -11922,6 +11937,12 @@
   <data name="RuleConditionToChoose" xml:space="preserve">
     <value>(still to choose)</value>
   </data>
+  <data name="FilterConditionUnfinished" xml:space="preserve">
+    <value>Choose a value for this condition.</value>
+  </data>
+  <data name="FilterGroupUnfinished" xml:space="preserve">
+    <value>Add a condition to this group, or remove the group.</value>
+  </data>
   <data name="RuleAnd" xml:space="preserve">
     <value>and</value>
   </data>
@@ -12041,6 +12062,9 @@
   </data>
   <data name="RuleActionSkippedFor" xml:space="preserve">
     <value>Skipped: {0}</value>
+  </data>
+  <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
+    <value>Added without a mention: the task had nobody to mention.</value>
   </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>The section was removed.</value>
@@ -12538,7 +12562,16 @@
     <value>After the rule runs</value>
   </data>
   <data name="RuleTeamDateHint" xml:space="preserve">
+    <value>Only for tasks of the team that owns this project, or of no team.</value>
+  </data>
+  <data name="RuleSetDueDateHint" xml:space="preserve">
     <value>Only for tasks of the team that owns this project, or of no team. Moving the due date later counts as a push.</value>
+  </data>
+  <data name="RuleSetStartDateHint" xml:space="preserve">
+    <value>Only for tasks of the team that owns this project, or of no team. A task without a due date is skipped.</value>
+  </data>
+  <data name="RuleIntakeStartDateHint" xml:space="preserve">
+    <value>A task without a due date is skipped.</value>
   </data>
   <data name="RuleRequestedDateHint" xml:space="preserve">
     <value>Only for tasks without a Requester, who otherwise changes this date alone.</value>
@@ -12617,12 +12650,6 @@
   </data>
   <data name="MyTasksRulesOrder" xml:space="preserve">
     <value>Only you see these rules. They move your tasks between your own sections, from top to bottom; when two move the same task, the later one wins.</value>
-  </data>
-  <data name="NoIntakeRules" xml:space="preserve">
-    <value>No rules yet. A rule can assign, forward or ask about a task while it waits here, without anyone opening it.</value>
-  </data>
-  <data name="NoMyTasksRules" xml:space="preserve">
-    <value>No rules yet. A rule can move work into the right section as soon as it reaches you.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>None</value>
@@ -15745,7 +15772,7 @@
     <value>A task typically took {0}</value>
   </data>
   <data name="ReportGlanceEmpty" xml:space="preserve">
-    <value>Nothing completed in the last 8 weeks.</value>
+    <value>No completed task counts in the last 8 weeks.</value>
   </data>
   <data name="WeekBars" xml:space="preserve">
     <value>{0}, week by week</value>
@@ -16005,8 +16032,11 @@
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>This cannot go on until you ask somebody else.</value>
   </data>
-  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+  <data name="StalledUntilPersonAsks" xml:space="preserve">
     <value>Waiting for {0} to ask somebody else.</value>
+  </data>
+  <data name="StalledUntilOneOfLeadsAsks" xml:space="preserve">
+    <value>Waiting for one of the leads ({0}) to ask somebody else.</value>
   </data>
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>Waiting for somebody else to be asked.</value>
@@ -16415,5 +16445,44 @@
   </data>
   <data name="RemovedSection" xml:space="preserve">
     <value>A removed section</value>
+  </data>
+  <data name="NoLongerBroken" xml:space="preserve">
+    <value>No longer needs fixing</value>
+  </data>
+  <data name="DueDateMoved" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="DueDateMovedToNone" xml:space="preserve">
+    <value>From {0} to no due date</value>
+  </data>
+  <data name="DueDateMovedFromNone" xml:space="preserve">
+    <value>From no due date to {0}</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>Returned</value>
+  </data>
+  <data name="ReturnedWithNote" xml:space="preserve">
+    <value>Returned: {0}</value>
+  </data>
+  <data name="ActivityTaken" xml:space="preserve">
+    <value>took the task</value>
+  </data>
+  <data name="NoReadableIntakeTasks" xml:space="preserve">
+    <value>Nothing you can see is waiting here.</value>
+  </data>
+  <data name="PrivateIntakeTasksOne" xml:space="preserve">
+    <value>1 private task you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksTwo" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksFew" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksMany" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksOther" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
   </data>
 </root>

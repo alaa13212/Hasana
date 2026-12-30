@@ -21,11 +21,11 @@ public sealed class RichTextFieldTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Heading 1", "Link", "Code block", "Divider")]
     [InlineData("ar", "عنوان 1", "رابط", "كتلة شيفرة", "خط فاصل")]
-    public void Every_format_is_a_named_button_of_the_bar_in_the_row_of_the_texts_heading(string code, string heading, string link, string codeBlock, string divider)
+    public async Task Every_format_is_a_named_button_of_the_bar_in_the_row_of_the_texts_heading(string code, string heading, string link, string codeBlock, string divider)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
 
         Assert.Equal(Enum.GetValues<EditorFormat>().Length + 2, pane.FindAll($"{DESCRIPTION}-field > .editor-head .editor-toolbar button").Count);
         Assert.Equal(heading, pane.Find(ButtonOf(DESCRIPTION, "heading1")).GetAttribute("aria-label"));
@@ -62,11 +62,11 @@ public sealed class RichTextFieldTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Language of code block {0}", "No language")]
     [InlineData("ar", "لغة كتلة الشيفرة {0}", "بلا لغة")]
-    public void The_editor_starts_with_its_words_its_pictures_and_the_keys_that_send_a_comment_but_no_description(string code, string language, string noLanguage)
+    public async Task The_editor_starts_with_its_words_its_pictures_and_the_keys_that_send_a_comment_but_no_description(string code, string language, string noLanguage)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
 
         EditorSettings comment = Assert.Single(_textArea.Started, settings => settings.ToolbarId == $"{COMMENT[1..]}-toolbar");
         EditorSettings description = Assert.Single(_textArea.Started, settings => settings.ToolbarId == $"{DESCRIPTION[1..]}-toolbar");

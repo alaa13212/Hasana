@@ -73,7 +73,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Adding_a_dependency_the_task_already_has_shows_it_once()
+    public async Task Adding_a_dependency_the_task_already_has_shows_it_once()
     {
         UseLanguage("en");
         Answer(Detail(new TaskDependencies([SKETCH], [], 1)));
@@ -82,10 +82,11 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("#add-dependency").Click();
-        pane.WaitForElement("#add-dependency-option-0").Click();
+        Task adding = pane.WaitForElement("#add-dependency-option-0").ClickAsync();
 
-        Assert.Single(pane.FindAll("#task-blocked-by .dependency-name"));
+        pane.WaitForAssertion(() => Assert.Single(pane.FindAll("#task-blocked-by .dependency-name")));
         answer.SetResult(new DateChangeResult());
+        await adding;
     }
 
     [Fact]
@@ -177,11 +178,11 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]
-    public void A_dependency_that_shifts_tasks_holds_their_notices_and_offers_to_undo_the_shifts(string code)
+    public async Task A_dependency_that_shifts_tasks_holds_their_notices_and_offers_to_undo_the_shifts(string code)
     {
         DateChangeResult shifted = new() { UndoToken = Guid.NewGuid(), Shifted = [new ShiftedTask(1, "Ship feature", new DateMove(new DateOnly(2026, 12, 21), new DateOnly(2026, 12, 22)), default)] };
 
-        UndoOffer offer = AddDependency(code, shifted);
+        UndoOffer offer = await AddDependencyAsync(code, shifted);
 
         Assert.Equal(shifted.UndoToken, offer.UndoToken);
         Assert.True(Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default))).IsNoticeHeld);
@@ -190,11 +191,11 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]
-    public void A_dependency_that_only_meets_kept_tasks_still_lists_them(string code)
+    public async Task A_dependency_that_only_meets_kept_tasks_still_lists_them(string code)
     {
         DateChangeResult kept = new() { Kept = [new KeptTask(1, "Ship feature", ShiftKeptReason.Closed)] };
 
-        UndoOffer offer = AddDependency(code, kept);
+        UndoOffer offer = await AddDependencyAsync(code, kept);
 
         Assert.Null(offer.UndoToken);
         Assert.Single(offer.Dates!.Kept);
@@ -210,10 +211,11 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("#add-dependency").Click();
-        pane.WaitForElement("#add-dependency-option-0").Click();
-        Assert.Contains("Sketch the hero", pane.Find("#task-blocked-by").TextContent);
+        Task adding = pane.WaitForElement("#add-dependency-option-0").ClickAsync();
+        pane.WaitForAssertion(() => Assert.Contains("Sketch the hero", pane.Find("#task-blocked-by").TextContent));
 
         await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.DependencyCycle)));
+        await adding;
 
         pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#task-blocked-by")));
         Assert.NotEmpty(pane.FindAll("#task-addable [role=alert]"));
@@ -293,7 +295,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     private void RecordOffer(object? sender, UndoOffer offer) => _offers.Add(offer);
 
     /// <summary>Adds a dependency on Sketch the hero in the pane, the server answering <paramref name="answer" />, and returns what the pane offered.</summary>
-    private UndoOffer AddDependency(string code, DateChangeResult answer)
+    private async Task<UndoOffer> AddDependencyAsync(string code, DateChangeResult answer)
     {
         UseLanguage(code);
         Answer(Detail(TaskDependencies.None));
@@ -304,7 +306,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         pane.Find("#add-dependency").Click();
-        pane.WaitForElement("#add-dependency-option-0").Click();
+        await pane.WaitForElement("#add-dependency-option-0").ClickAsync();
 
         pane.WaitForAssertion(() => Assert.Single(_offers));
         Services.GetRequiredService<IUndoOffers>().Offered -= RecordOffer;

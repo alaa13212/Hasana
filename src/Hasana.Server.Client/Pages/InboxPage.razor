@@ -103,7 +103,7 @@
 
             @if (Shown == InboxView.Intake)
             {
-                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="OpenTaskId" IsStepReplaced="true" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="OpenTaskId" IsStepReplaced="true" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" OnChanged="ReloadAsync"/>
             }
             else if (contents.ListOf(Shown) is null)
             {
@@ -155,6 +155,10 @@
                                     @if (!string.IsNullOrEmpty(row.Item.Asked))
                                     {
                                         <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
+                                    }
+                                    @if (row.Item.DueDateMove is { } move)
+                                    {
+                                        <p class="item-asked item-dates text-muted">@Localizer.DueDateMoved(move, _calendar)</p>
                                     }
                                     @if (!row.Item.Standing.IsSettled && !string.IsNullOrEmpty(row.Item.Note))
                                     {

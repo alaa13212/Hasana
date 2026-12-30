@@ -168,7 +168,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Answer(RULES with { IsPaused = true, Rules = [] });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
         Assert.Equal(paused, page.Find("#rules-paused").TextContent);
-        Assert.StartsWith(none, page.Find("#no-rules").TextContent);
+        Assert.Equal(none, page.Find("#no-rules").TextContent.Trim());
 
         Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_HOLDER).Select(id => STARTING with { Id = id }).ToList() });
         page = ShowRules();
@@ -224,7 +224,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-action-menu-2-button").Click();
         page.Find("#rule-action-up-2").Click();
         await _dragging.DropAsync(new ItemDrop(0, null, 3));
-        page.WaitForElement("#rule-action-menu-0-button").Click();
+        await page.WaitForElement("#rule-action-menu-0-button").ClickAsync();
         page.Find("#rule-action-remove-0").Click();
         page.Find("#rule-action-handle-1").KeyDown("ArrowUp");
         page.Find("#rule-builder").Submit();

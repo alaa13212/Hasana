@@ -153,7 +153,7 @@ Something a project, a team's Intake or a person's My Tasks does by itself: one 
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
 **Rule run**:
-One time a Rule ran on a task: when, what set it off, and which actions were done or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
+One time a Rule ran on a task: when, what set it off, and which actions were done, perhaps with a note, or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
 _Avoid_: Execution, log
 
 **Needs fixing**:
@@ -363,7 +363,7 @@ The date a team commits to deliver a task, against which lateness is measured. I
 _Avoid_: Committed date (in screens; the requirements use it as a synonym)
 
 **Due date pause**:
-The time a task waits on the reviewers of a Work review or the decider of a Decision request, while its Due date stands still and it is not late. When it ends, the Due date and Original due date normally move out by the paused Working days; optional Deliverables never affect it.
+The time a task waits on the reviewers of a Work review or the decider of a Decision request, while its Due date stands still and it is not late. When it ends, the Due date and Original due date normally move out by the paused Working days, at least one unless such waiting already moved the Due date that day; optional Deliverables never affect it.
 _Avoid_: Freeze, hold
 
 **Working day**:
@@ -479,7 +479,7 @@ The fixed first group of My Tasks, where a task arrives when it is newly assigne
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
-What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, and open tasks assigned to them that do not wait on others. A quick filter, not a group. A task that stops waiting on others is marked **Back to you**. An open task itself says it to whoever its next step waits for, such as a triager, its Requester or a review's Author.
+What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, and open tasks of theirs not waiting on others. A quick filter, not a group. A task that stops waiting on others is marked **Back to you**. An open task says it to whoever its next step waits for: a triager, its Requester, a review's Author or the lead in place of a deactivated one.
 
 **Waiting on others** (tasks):
 The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
@@ -503,11 +503,11 @@ Two or more items of one Inbox queue shown as one row with a count, because they
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not yet seen, or not since it came back from its snooze or another person appreciated the task it tells of. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not seen since it came, came back from its snooze or another person appreciated the task it tells of. A change to its task or broken Rule that leaves nothing to do ends New too, but the item that tells an assignee of their task stays New when somebody else closes it. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:
-Putting an Inbox item away for a chosen time, after which it returns to its queue as New.
+Putting an Inbox item away for a chosen time, after which it returns to its queue as New, or as seen when a change dealt with it meanwhile.
 
 **Archive**:
 Taking an Inbox item out of its queue until its recipient moves it back; it does not affect the task.

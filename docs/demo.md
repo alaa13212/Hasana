@@ -23,6 +23,6 @@ docker exec <container> dotnet Hasana.Demo.dll restore backup_20260131_120000
 docker exec <container> dotnet Hasana.Demo.dll reset
 ```
 
-Each stops the site and is done as it starts again, so the container needs a restart policy such as `unless-stopped`. Backups are copies in the same PostgreSQL server, and in the same Azure Blob account when files are kept there; other file storage is left out of them. The database user must be allowed to create databases. The newest ten backups are kept, and one is made before every reset and restore.
+An unknown command or backup ends at once with an error; options such as `--urls` go to the server. Each command stops the site and is done as it starts again, so the container needs a restart policy such as `unless-stopped`. Backups are copies in the same PostgreSQL server, and in the same Azure Blob account when files are kept there; other file storage is left out of them. The database user must be allowed to create databases. The newest ten backups are kept, and one is made before every reset and restore.
 
 A new version keeps the data and migrates it at start, as any install does.

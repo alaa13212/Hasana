@@ -72,6 +72,7 @@ internal sealed class IntakeService(
             waitingTasks = waitingTasks.Where(passes);
 
         List<TaskItem> waiting = await WAITING_ORDER.Order(waitingTasks, new TaskSortOrder(query.Sort, query.IsSortDescending)).Include(task => task.Requester).Include(task => task.SuggestedAssignee).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, string> returnNotes = await db.ReadReturnNotesAsync(waiting.Select(task => task.Id).ToArray(), cancellationToken);
         ILookup<long, TaskItem> byTeam = waiting.ToLookup(task => task.AssigneeTeamId!.Value);
         List<TaskItem> leftBehind = await db.TasksToReassign.AsNoTracking().Where(scope.Tasks)
             .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value))
@@ -79,14 +80,16 @@ internal sealed class IntakeService(
             .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value, ReassignmentRow.From);
+        Dictionary<long, int> hiddenCounts = await CountHiddenAsync(teamIds, scope, cancellationToken);
         TeamLoads loads = await ReadTeamLoadsAsync(shown, calendar, cancellationToken);
         return shown.Select(team => IntakeGroup.From(team, new IntakeGroupReadout(
-            byTeam[team.Id].Select(task => IntakeRow.From(task, task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays))).ToList(),
+            byTeam[team.Id].Select(task => IntakeRow.From(task, new IntakeRowReadout(task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays), returnNotes.GetValueOrDefault(task.Id)))).ToList(),
             toReassign[team.Id].ToList(),
             loads.ByTeam.GetValueOrDefault(team.Id, []),
             loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0)
         {
             IsTriagedByReader = loads.ByTeam.ContainsKey(team.Id),
+            HiddenCount = hiddenCounts.GetValueOrDefault(team.Id),
         })).ToList();
     }
 
@@ -225,6 +228,17 @@ internal sealed class IntakeService(
         (merge.Token, merge.ExpiresAt, merge.ActorId) = (token, expiresAt, actor.RequirePersonId());
         merge.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId != merge.TaskId).Select(entry => entry.Id).ToArray();
         db.MergeChanges.Add(merge);
+    }
+
+    /// <summary>How many tasks wait in the Intake of each of the teams that <paramref name="scope" /> does not let the caller read; none for a team without any.</summary>
+    private Task<Dictionary<long, int>> CountHiddenAsync(long[] teamIds, ReadScope scope, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks);
+        return db.Tasks.Where(TaskItem.IS_IN_INTAKE)
+            .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value) && !readable.Any(item => item.Id == task.Id))
+            .GroupBy(task => task.AssigneeTeamId!.Value)
+            .Select(team => new { TeamId = team.Key, Count = team.Count() })
+            .ToDictionaryAsync(team => team.TeamId, team => team.Count, cancellationToken);
     }
 
     private async Task<TeamLoads> ReadTeamLoadsAsync(IReadOnlyList<Team> shown, WorkingCalendar calendar, CancellationToken cancellationToken)

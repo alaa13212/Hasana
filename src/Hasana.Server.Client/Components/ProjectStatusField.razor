@@ -33,7 +33,7 @@
     /// <summary>The status and, when a Status update is late, that it is.</summary>
     private string StandingText => Status.IsLate ? $"{StatusText} · {Localizer["StatusLate"]}" : StatusText;
 
-    private string TextOf(StatusUpdateValue? value) => value is { } named ? Localizer.Name(named) : Localizer.NoProjectStatus(Status.HasNoneSinceReopening);
+    private string TextOf(StatusUpdateValue? value) => value is { } named ? Localizer.Name(named) : Localizer.NoProjectStatus(Status.Gap);
 
     /// <summary>Posts the status picked at once, except Complete, which opens the composer with it chosen.</summary>
     private Task SayAsync(StatusUpdateValue? value)

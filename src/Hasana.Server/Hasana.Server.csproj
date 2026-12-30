@@ -8,6 +8,7 @@
     <ProjectReference Include="..\Hasana.Server.Client\Hasana.Server.Client.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Hasana.Demo" />
     <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
   </ItemGroup>
   <!-- Publishes SkiaSharp's native library for this machine's platform only. -->

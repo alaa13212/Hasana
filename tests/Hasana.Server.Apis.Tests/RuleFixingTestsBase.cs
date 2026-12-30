@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Teams;
@@ -49,5 +50,13 @@ public abstract class RuleFixingTestsBase(PostgresContainer postgres) : RuleActi
     {
         await Rules.RunAsync();
         return (await Cast.Workspace.ToldAsync(member, NoticeKind.RuleSkipsAction), await Cast.Workspace.ToldAsync(member, NoticeKind.RuleStopped));
+    }
+
+    /// <summary>How many of the notices <see cref="ToldAsync" /> counts are new for <paramref name="member" />.</summary>
+    private protected async Task<(int Skips, int Stopped)> NewsAsync(TestWorkspace.Member member)
+    {
+        await Rules.RunAsync();
+        List<InboxItemView> news = (await Cast.Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.IsNew).ToList();
+        return (news.Count(item => item.Kind == NoticeKind.RuleSkipsAction), news.Count(item => item.Kind == NoticeKind.RuleStopped));
     }
 }

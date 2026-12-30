@@ -61,7 +61,7 @@ else
 
         @if (rules.Rules.Count == 0)
         {
-            <EmptyLine Id="no-rules" Text="@Localizer[TextFor(project: "NoRules", intake: "NoIntakeRules", person: "NoMyTasksRules")]"/>
+            <EmptyLine Id="no-rules" Text="@Localizer["NoRules"]"/>
             @if (rules.CanChange)
             {
                 <RuleExamples Holder="Holder" Choices="rules.Choices"/>

@@ -87,9 +87,9 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Good afternoon", "Tuesday, 8 December")]
-    [InlineData("ar", "مساء الخير", "الثلاثاء, 8 ديسمبر")]
-    public void Homes_greeting_and_date_follow_the_device(string code, string greeting, string date)
+    [InlineData("en", "Good afternoon", "Wednesday, 9 December")]
+    [InlineData("ar", "مساء الخير", "الأربعاء، 9 ديسمبر")]
+    public void Homes_greeting_follows_the_device_and_its_date_the_organisation(string code, string greeting, string date)
     {
         UseLanguage(code);
 
@@ -97,6 +97,19 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
 
         Assert.Contains(greeting, home.Find("h1").TextContent);
         Assert.Equal(date, home.Find("#home-date").TextContent);
+    }
+
+    [Fact]
+    public void Home_shows_no_date_until_the_calendar_has_arrived()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<CalendarSettings> settings = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+
+        IRenderedComponent<Home> home = RenderSignedIn<Home>(HUDA);
+        Assert.True(string.IsNullOrWhiteSpace(home.Find("#home-date").TextContent));
+        settings.SetResult(RIYADH);
+
+        home.WaitForAssertion(() => Assert.Equal("Wednesday, 9 December", home.Find("#home-date").TextContent));
     }
 
     [Fact]

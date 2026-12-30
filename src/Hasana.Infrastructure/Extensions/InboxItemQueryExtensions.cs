@@ -46,6 +46,10 @@ internal static class InboxItemQueryExtensions
              """,
             cancellationToken);
 
+    /// <summary>Holds the items with <paramref name="ids" /> until the open transaction ends, in their order.</summary>
+    public static Task HoldInboxItemsAsync(this HasanaDbContext db, long[] ids, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM inbox_items WHERE id = ANY({ids}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>What the words of <paramref name="items" /> may name in <paramref name="reading" />: of the Rules and Forms they name, those the reader may know, in a message that leaves Hasana only those everybody may.</summary>
     public static async Task<KnownNames> ReadKnownNamesAsync(this HasanaDbContext db, InboxReading reading, IReadOnlyCollection<InboxItem> items, CancellationToken cancellationToken)
     {

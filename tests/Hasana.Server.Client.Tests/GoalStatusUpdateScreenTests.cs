@@ -126,7 +126,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Close goal", "Achieved", "Partly achieved", "Missed", "Dropped")]
     [InlineData("ar", "إغلاق الهدف", "تحقق", "تحقق جزئيًا", "لم يتحقق", "متروك")]
-    public void One_click_on_a_result_closes_the_goal(string code, string close, params string[] results)
+    public async Task One_click_on_a_result_closes_the_goal(string code, string close, params string[] results)
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
@@ -144,7 +144,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Equal([(DefaultServerAnswers.GROWTH, (GoalStatus?)GoalStatus.PartlyAchieved)],
             Server.Sent<IGoalStatusUpdateService, GoalClosingForm>(service => service.CloseAsync(default!, default)).Select(form => (form.GoalId, form.Result))));
-        message.WaitForElement("#undo-button").Click();
+        await message.WaitForElement("#undo-button").ClickAsync();
         message.WaitForAssertion(() => Assert.Equal([DefaultServerAnswers.GROWTH], Server.Sent<IGoalStatusUpdateService, long>(service => service.ReopenAsync(0, default))));
     }
 

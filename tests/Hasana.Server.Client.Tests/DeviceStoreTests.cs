@@ -180,12 +180,14 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         Assert.Equal(lists, ListsRead.Distinct().Order());
     }
 
-    [Fact]
-    public async Task A_visited_Intake_with_member_loads_is_read_again_only_once_the_person_no_longer_triages_it()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_visited_Intake_the_person_triages_is_read_again_only_once_they_no_longer_do(bool hasMembers)
     {
         await StoreAsync();
-        MemberLoad load = new(new PersonSummary(5, "Huda Nasser", "huda@example.com"), 1, 1, 0, 0);
-        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [new IntakeGroup(TEAM, "Art", [], [], [load], 5)]);
+        IReadOnlyList<MemberLoad> loads = hasMembers ? [new MemberLoad(new PersonSummary(5, "Huda Nasser", "huda@example.com"), 1, 1, 0, 0)] : [];
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [new IntakeGroup(TEAM, "Art", [], [], loads, 5) { IsTriagedByReader = true }]);
         await Services.GetRequiredService<IIntakeService>().GetIntakeAsync(new IntakeQuery { TeamId = TEAM }, TestContext.Current.CancellationToken);
         Server.ClearCalls();
         _clock.Advance(TimeSpan.FromMinutes(1));

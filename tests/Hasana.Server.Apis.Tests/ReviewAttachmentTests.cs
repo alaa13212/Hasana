@@ -205,7 +205,7 @@ public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : 
         Assert.All(deliverable.Reviewers.Where(view => view.IsApprovedBeforeChange), view => Assert.Equal(isKept ? Verdict.Approve : null, view.Standing));
         Assert.Equal(needed, deliverable.Reviewers.Count(view => view.IsApprovedBeforeChange));
         foreach (TestWorkspace.Member reviewer in reviewers)
-            Assert.Equal(isKept ? 1 : 2, (await RequestsAsync(reviewer)).Count);
+            Assert.Equal(isKept ? NoticeKind.ReviewRequested : NoticeKind.ReviewFilesChanged, Assert.Single(await RequestsAsync(reviewer)).Kind);
     }
 
     [Theory]
@@ -219,7 +219,7 @@ public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : 
         await AddAsync(_cast.Mona);
         Assert.True((await DeliverableAsync(_cast.Sara)).CanAnswer);
         Assert.Equal(isKept ? 1 : 0, (await DeliverableAsync()).Approvals);
-        Assert.Equal(isKept ? 1 : 2, (await RequestsAsync(_cast.Sara)).Count);
+        Assert.Equal(isKept ? NoticeKind.ReviewRequested : NoticeKind.ReviewFilesChanged, Assert.Single(await RequestsAsync(_cast.Sara)).Kind);
         Assert.Single(await RequestsAsync(_cast.Omar));
 
         await VerdictAsync(_cast.Sara, Verdict.RequestChanges);
@@ -267,7 +267,37 @@ public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : 
         await Files(_cast.Mona).Service.RemoveAsync(id, Ct);
 
         Assert.Equal(0, (await DeliverableAsync()).Approvals);
-        Assert.Equal(2, (await RequestsAsync(_cast.Sara)).Count);
+        InboxItemView told = Assert.Single(await RequestsAsync(_cast.Sara));
+        Assert.Equal((NoticeKind.ReviewFilesChanged, true, "\u2068Mona Al-Saud\u2069 changed the files you are asked to review on \u2068Sketch the hero\u2069"), (told.Kind, told.IsNew, told.Text));
+        Assert.Equal((false, true), (told.Standing.IsSettled, told.Standing.DueDate is not null));
+    }
+
+    [Fact]
+    public async Task Changed_files_take_their_round_out_of_the_earlier_item_and_leave_it_with_the_others()
+    {
+        await SetRulesAsync(isKept: false);
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        DeliverableForm video = Asked(_cast.Sara);
+        video.Name = "Video";
+        await _cast.RequestApprovalAsync(code, video);
+        foreach (DeliverableView asked in (await DetailAsync()).Review!.Deliverables)
+            await _cast.Sara.Reviews.GiveVerdictAsync(VerdictOn(asked, Verdict.Approve), Ct);
+
+        await AddToAsync("Code");
+        Assert.Equal([(NoticeKind.ReviewFilesChanged, "Code", true, false), (NoticeKind.ReviewRequested, "Video", false, true)], await ToldAsync());
+
+        await AddToAsync("Video");
+        Assert.Equal([(NoticeKind.ReviewFilesChanged, "Code", true, false), (NoticeKind.ReviewFilesChanged, "Video", true, false)], await ToldAsync());
+
+        async Task AddToAsync(string name)
+        {
+            DeliverableView deliverable = (await DetailAsync()).Review!.Deliverables.Single(part => part.Name == name);
+            await Files(_cast.Mona).UploadAsync(new AttachmentPlace { TaskId = _cast.TaskId, DeliverableId = deliverable.Id, Round = 1 }, "hero.png");
+        }
+
+        async Task<IEnumerable<(NoticeKind, string?, bool, bool)>> ToldAsync() =>
+            (await RequestsAsync(_cast.Sara)).OrderBy(item => item.Asked).Select(item => (item.Kind, item.Asked, item.IsNew, item.Standing.IsSettled));
     }
 
     [Fact]

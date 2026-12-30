@@ -70,14 +70,14 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
     }
 
     [Theory]
-    [InlineData("en", "Reviews go to one section", "Move the task to “Later”")]
-    [InlineData("ar", "المراجعات تذهب إلى قسم واحد", "انقل المهمة إلى القسم «Later»")]
-    public void A_person_without_rules_is_offered_examples_of_their_own(string code, string example, string moves)
+    [InlineData("en", "No rules yet.", "Reviews go to one section", "Move the task to “Later”")]
+    [InlineData("ar", "لا قواعد بعد.", "المراجعات تذهب إلى قسم واحد", "انقل المهمة إلى القسم «Later»")]
+    public void A_person_without_rules_is_offered_examples_of_their_own(string code, string none, string example, string moves)
     {
         UseLanguage(code);
         Answer(RULES with { Rules = [] });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
-        Assert.Equal(Words["NoMyTasksRules"], page.Find("#no-rules").TextContent.Trim());
+        Assert.Equal(none, page.Find("#no-rules").TextContent.Trim());
         Assert.Equal(["rule-example-NewReview", "rule-example-DueToday", "rule-example-NoDate"], page.FindAll("#rule-examples a").Select(link => link.Id));
         Assert.Contains(example, page.Find("#rule-example-NewReview").TextContent);
         AssertFitsAPhone(page);

@@ -263,6 +263,26 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Only for tasks of the team that owns this project, or of no team.", "Moving the due date later counts as a push.", "A task without a due date is skipped.")]
+    [InlineData("ar", "للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط.", "ويُحسب تأخير تاريخ الاستحقاق تأجيلًا.", "وتُتخطّى المهمة التي ليس لها تاريخ استحقاق.")]
+    public void Only_setting_the_Due_date_tells_of_pushes_and_only_setting_the_Start_date_that_it_needs_a_Due_date(string code, string team, string push, string skipped)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("SetDate");
+        Assert.Equal($"{team} {push}", Hint());
+        page.Find("#rule-action-date").Change("1");
+        Assert.Equal($"{team} {skipped}", Hint());
+
+        page.Find("#rule-choice-RuleActionKindClearDate").Click();
+        Assert.Equal(team, Hint());
+        page.Find("#rule-action-date").Change("1");
+        Assert.Equal(team, Hint());
+        AssertFitsAPhone(page);
+
+        string Hint() => page.Find("#rule-action-0-hint").TextContent;
+    }
+
+    [Theory]
     [InlineData("en", "Add the task to “Queue” in the project “Print”")]
     [InlineData("ar", "أضف المهمة إلى القسم «Queue» في المشروع «Print»")]
     public void Another_project_of_the_team_is_picked_with_a_section(string code, string sentence)
@@ -415,6 +435,26 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         string told = page.Find(".run-did").TextContent;
         Assert.Contains("Huda Karim", told);
         Assert.Contains("Hi there", told);
+    }
+
+    [Theory]
+    [InlineData("en", "Added without a mention: the task had nobody to mention.")]
+    [InlineData("ar", "أُضيف دون إشارة إلى أحد: لم يكن في المهمة من يُشار إليه.")]
+    public void A_run_notes_that_a_comment_it_added_mentions_nobody(string code, string note)
+    {
+        UseLanguage(code);
+        RuleEffect comments = RuleEffect.Of(RuleActionKind.AddComment) with { Comment = "Hi", Roles = RuleRoles.Assignee };
+        Answer(comments);
+        RuleRunView run = new(3, new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero), RuleRunTask.PRIVATE, RuleTriggerKind.StatusSet, null,
+            [new RuleRunActionView(1, false, comments, null) { Note = RuleRunNote.NobodyMentioned }, new RuleRunActionView(2, false, comments, null)]);
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], RuleChoices.NONE));
+
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
+        page.Find("#rule-runs-tab").Click();
+
+        Assert.Equal(note, Assert.Single(page.FindAll(".run-note")).TextContent);
+        Assert.Empty(page.FindAll(".run-skipped"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

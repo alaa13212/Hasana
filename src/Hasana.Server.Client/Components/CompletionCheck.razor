@@ -8,10 +8,7 @@
         popovertarget="@(Reason is null ? null : ReasonId)" aria-description="@Description" aria-label="@Localizer[NameKey, Task.Name.Isolated(), ShownName is { } named ? named.Isolated() : Localizer.Name(Shown)]" @onclick:stopPropagation @onclick="ClickAsync">
     <Icon Name="IconOf(Shown)" Class="stroke-3"/>
 </button>
-@if (Reason is not null)
-{
-    <span id="@ReasonId" class="check-reason" popover role="status" @onclick:stopPropagation>@Reason</span>
-}
+<BlockedReason Id="@ReasonId" Text="@Reason"/>
 
 @code {
     /// <summary>The status the last click asked for, shown until it was dealt with; null for none.</summary>

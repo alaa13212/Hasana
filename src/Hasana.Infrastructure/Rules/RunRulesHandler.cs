@@ -23,7 +23,7 @@ namespace Hasana.Infrastructure.Rules;
 
 /// <summary>
 ///     Runs the Rules started for a task, each with the rights of a plain member of its project's team, of a Dispatcher of its Intake's team or of the person whose My Tasks it is of. A Rule runs when the task passes its conditions as the Rules before
-///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done and why the others were not, or that it was stopped. Each step reads the Rule again
+///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done, some with a note, and why the others were not, or that it was stopped. Each step reads the Rule again
 ///     while its project, team or person is held, and one that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
 /// </summary>
 internal sealed class RunRulesHandler(
@@ -265,8 +265,8 @@ internal sealed class RunRulesHandler(
                 if (await ReasonToStopAsync(step, cancellationToken) is { } reason)
                     throw new RefusedException(reason);
 
-                await effects.ApplyAsync(new RuleDeed(step.Turn.Rule, step.Action.Effect, step.Turn.Job.TaskId), cancellationToken);
-                await KeepAsync(step, null, cancellationToken);
+                RuleRunNote? note = await effects.ApplyAsync(new RuleDeed(step.Turn.Rule, step.Action.Effect, step.Turn.Job.TaskId), cancellationToken);
+                await KeepAsync(step, new StepOutcome(null, note), cancellationToken);
             }, cancellationToken);
         }
         catch (RefusedException refused)
@@ -276,7 +276,7 @@ internal sealed class RunRulesHandler(
             await changes.ChangeTogetherAsync(async () =>
             {
                 if (await TryFinishAsync(step, cancellationToken))
-                    await KeepAsync(step, refused.Reason, cancellationToken);
+                    await KeepAsync(step, new StepOutcome(refused.Reason, null), cancellationToken);
             }, cancellationToken);
         }
     }
@@ -291,12 +291,12 @@ internal sealed class RunRulesHandler(
             .ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.ActionPosition, position), cancellationToken) > 0;
     }
 
-    /// <summary>Keeps in the run that the action was done, or skipped for <paramref name="skippedFor" />; nothing for a run that is gone.</summary>
-    private async Task KeepAsync(RuleStep step, Refusal? skippedFor, CancellationToken cancellationToken)
+    /// <summary>Keeps in the run that the action came to <paramref name="outcome" />; nothing for a run that is gone.</summary>
+    private async Task KeepAsync(RuleStep step, StepOutcome outcome, CancellationToken cancellationToken)
     {
-        (long runId, int position, string? reason) = (step.Begun.RunId, step.Action.Position, skippedFor?.ToString());
+        (long runId, int position, string? reason) = (step.Begun.RunId, step.Action.Position, outcome.SkippedFor?.ToString());
         await db.RuleRunActions.Where(action => action.RunId == runId && action.Position == position)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(action => action.SkippedFor, reason), cancellationToken);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(action => action.SkippedFor, reason).SetProperty(action => action.Note, outcome.Note), cancellationToken);
     }
 
     /// <summary>Why the Rule, read again, is not to do anything more in the run; null when it is.</summary>
@@ -413,4 +413,9 @@ internal sealed class RunRulesHandler(
     /// <param name="Place">Where the Rule stands among those the job runs, counting from 1.</param>
     /// <param name="Rule">The Rule as the job found it.</param>
     private readonly record struct RuleTurn(RunRules Job, int Place, Rule Rule);
+
+    /// <summary>What one action came to.</summary>
+    /// <param name="SkippedFor">Why it was skipped; null for one that was done.</param>
+    /// <param name="Note">What the run notes on one that was done; null for nothing.</param>
+    private readonly record struct StepOutcome(Refusal? SkippedFor, RuleRunNote? Note);
 }

@@ -67,6 +67,13 @@ internal static class ActivityQueryExtensions
         return entries.AnyAsync(entry => GIVING_KINDS.Contains(entry.Kind) && landings.Any(landing => landing.Id < entry.Id), cancellationToken);
     }
 
+    /// <summary>Whether the time the task with <paramref name="taskId" /> waited on reviewers or a decider moved its Due date out since <paramref name="since" /> and that move stands.</summary>
+    public static async Task<bool> HasWaitingMovedDueDateAsync(this IQueryable<TaskActivity> entries, long taskId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        await entries.Where(entry => entry.TaskId == taskId && entry.At >= since && (entry.Kind == ActivityKind.DueDateExtended || entry.Kind == ActivityKind.DueDatePutBack))
+            .OrderByDescending(entry => entry.Id)
+            .Select(entry => entry.Kind)
+            .FirstOrDefaultAsync(cancellationToken) == ActivityKind.DueDateExtended;
+
     /// <summary>Those of the entries that <paramref name="mode" /> of a task's feed shows.</summary>
     public static IQueryable<TaskActivity> ShownIn(this IQueryable<TaskActivity> entries, FeedMode mode) => mode switch
     {

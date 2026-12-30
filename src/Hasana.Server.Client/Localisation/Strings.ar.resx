@@ -739,7 +739,7 @@
     <value>لا يرسل هذا التثبيت بريدًا إلكترونيًا. اطلب من مسؤول مساحة العمل مساعدتك في تسجيل الدخول.</value>
   </data>
   <data name="AdminSignInLinkTitle" xml:space="preserve">
-    <value>تسجيل الدخول مشرفًا لمساحة العمل</value>
+    <value>تسجيل الدخول مسؤولًا لمساحة العمل</value>
   </data>
   <data name="AdminSignInLinkIntro" xml:space="preserve">
     <value>أُنشئ هذا الرابط على الخادم لحالات تعطّل تسجيل الدخول، ويعمل مرة واحدة فقط.</value>
@@ -781,13 +781,13 @@
     <value>بريدك الإلكتروني ليس على أحد النطاقات المسموح بها في مساحة العمل هذه.</value>
   </data>
   <data name="RefusalEmailLinkedToAnotherProviderAccount" xml:space="preserve">
-    <value>يسجّل شخص ببريدك الإلكتروني الدخول بحساب آخر. اسأل مشرف مساحة العمل.</value>
+    <value>يسجّل شخص ببريدك الإلكتروني الدخول بحساب آخر. اسأل مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalProviderSignInNotTried" xml:space="preserve">
     <value>سجّل الدخول عبر المزوّد بنفسك قبل إيقاف تسجيل الدخول بكلمة المرور.</value>
   </data>
   <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
-    <value>بهذه الإعدادات لن يستطيع أي مشرف على مساحة العمل تسجيل الدخول. اسمح بنطاق بريد أحدهم على الأقل. وفقط عندما تُدار الفرق في Hasana، يمكنك بدلًا من ذلك إبقاء تسجيل الدخول بكلمة المرور مفعَّلًا لمن لديه منهم كلمة مرور.</value>
+    <value>بهذه الإعدادات لن يستطيع أي مسؤول لمساحة العمل تسجيل الدخول. اسمح بنطاق بريد أحدهم على الأقل. وفقط عندما تُدار الفرق في Hasana، يمكنك بدلًا من ذلك إبقاء تسجيل الدخول بكلمة المرور مفعَّلًا لمن لديه منهم كلمة مرور.</value>
   </data>
   <data name="RefusalDisconnectNeedsPasswordSignIn" xml:space="preserve">
     <value>شغّل تسجيل الدخول بكلمة المرور أولًا، حتى يظل الناس قادرين على الدخول.</value>
@@ -799,7 +799,7 @@
     <value>لا يملك أي مسؤول نشط لمساحة العمل كلمة مرور. ادعُ أحدهم ببريده من «دعوة الأشخاص» ليعيّن كلمة مرور أولًا.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
-    <value>لا يستطيع هذا إلا مشرفو مساحة العمل.</value>
+    <value>لا يستطيع ذلك إلا مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
     <value>استُخدم هذا الرابط أو انتهت صلاحيته. شغّل الأمر admin-link مجددًا للحصول على رابط جديد.</value>
@@ -1642,7 +1642,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يعدّل التعليق ولا يحذفه إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
+    <value>لا يعدّل التعليق ولا يحذفه إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مسؤول مساحة العمل أيضًا استعادته.</value>
   </data>
   <data name="StatusUpdateCommentsHeading" xml:space="preserve">
     <value>التعليقات</value>
@@ -3382,7 +3382,7 @@
     <value>يحتاج تاريخ البدء إلى تاريخ استحقاق التزم به الفريق.</value>
   </data>
   <data name="RefusalStartDateNotInIntake" xml:space="preserve">
-    <value>لا يكون للمهمة تاريخ بدء وهي في الوارد حتى يتولاها الفريق.</value>
+    <value>لا يكون للمهمة تاريخ بدء وهي في طلبات الفريق حتى يتولاها الفريق.</value>
   </data>
   <data name="RefusalStartDateAfterDueDate" xml:space="preserve">
     <value>لا يمكن أن يكون تاريخ البدء بعد تاريخ الاستحقاق.</value>
@@ -3601,10 +3601,10 @@
     <value>استعاد المهمة الفرعية «{0}»</value>
   </data>
   <data name="RefusalTaskDeleteNotAllowed" xml:space="preserve">
-    <value>لا يحذف المهمة إلا صاحب الطلب، أو من أنشأها إن لم يكن لها صاحب طلب، أو قائد فريقها أو موزّع فيه أو في فريق أعلى منه، أو مدير مساحة العمل.</value>
+    <value>لا يحذف المهمة إلا صاحب الطلب، أو من أنشأها إن لم يكن لها صاحب طلب، أو قائد فريقها أو موزّع فيه أو في فريق أعلى منه، أو مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalProjectDeleteNotAllowed" xml:space="preserve">
-    <value>لا يحذف المشروع إلا قائد فريقه أو قائد فريق أعلى منه، أو مدير مساحة العمل.</value>
+    <value>لا يحذف المشروع إلا قائد فريقه أو قائد فريق أعلى منه، أو مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalUnknownDeletedItem" xml:space="preserve">
     <value>هذا العنصر ليس في قائمة المحذوفات.</value>
@@ -3616,13 +3616,13 @@
     <value>حذف المهمة</value>
   </data>
   <data name="DeleteTaskIntro" xml:space="preserve">
-    <value>تخرج المهمة {0} ومهامها الفرعية من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {1} يومًا، ولا يُبلَّغ أحد.</value>
+    <value>تخرج المهمة {0} ومهامها الفرعية من كل المشاريع. يستطيع مسؤول مساحة العمل استعادتها خلال {1} يومًا، ولا يُبلَّغ أحد.</value>
   </data>
   <data name="DeleteProject" xml:space="preserve">
     <value>حذف المشروع</value>
   </data>
   <data name="DeleteProjectIntro" xml:space="preserve">
-    <value>يُحذف المشروع {0} والمهام التي لا توجد إلا فيه. وتنتقل المهمة التي يدرجها مشروع آخر إلى ذلك المشروع. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
+    <value>يُحذف المشروع {0} والمهام التي لا توجد إلا فيه. وتنتقل المهمة التي يدرجها مشروع آخر إلى ذلك المشروع. يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا.</value>
   </data>
   <data name="ProjectSettings" xml:space="preserve">
     <value>إعدادات المشروع</value>
@@ -3634,7 +3634,7 @@
     <value>يستطيع تغيير هذا قادة {0} أو قادة أي فريق أعلى منه فقط.</value>
   </data>
   <data name="DeleteProjectChangeNote" xml:space="preserve">
-    <value>يستطيع حذف هذا المشروع قادة {0} وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.</value>
+    <value>يستطيع حذف هذا المشروع قادة {0} وقادة أي فريق أعلى منه ومسؤولو مساحة العمل فقط.</value>
   </data>
   <data name="DeletedItems" xml:space="preserve">
     <value>العناصر المحذوفة</value>
@@ -3874,7 +3874,7 @@
     <value>اعتمد العمل، فعادت المهمة إلى {0}</value>
   </data>
   <data name="ActivityReturnedOnApprovalToIntake" xml:space="preserve">
-    <value>اعتمد العمل، فعادت المهمة إلى صندوق وارد {0}</value>
+    <value>اعتمد العمل، فعادت المهمة إلى طلبات فريق {0}</value>
   </data>
   <data name="ReviewTypeOfTeam" xml:space="preserve">
     <value>{0} ({1})</value>
@@ -4258,10 +4258,10 @@
     <value>أدخل عنوان طلب سحب على GitHub المتصل.</value>
   </data>
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
-    <value>GitHub غير متصل. يربطه مشرف مساحة العمل.</value>
+    <value>GitHub غير متصل. يربطه مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مشرفي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
+    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مسؤولي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
   </data>
   <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
     <value>يمكن ربط 10 طلبات سحب جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
@@ -4666,7 +4666,7 @@
     <value>مهمتك، مستحقة اليوم</value>
   </data>
   <data name="TodayIntake" xml:space="preserve">
-    <value>وارد تجاوز المهلة</value>
+    <value>تجاوزت المهلة في طلبات الفريق</value>
   </data>
   <data name="OwedKindReviewZero" xml:space="preserve">
     <value>لا مراجعات مطلوبة منك</value>
@@ -4819,7 +4819,7 @@
     <value>موافقات قديمة</value>
   </data>
   <data name="FilterFieldIntake" xml:space="preserve">
-    <value>في وارد فريق</value>
+    <value>في طلبات فريق</value>
   </data>
   <data name="FilterFieldProject" xml:space="preserve">
     <value>المشروع</value>
@@ -4972,7 +4972,7 @@
     <value>طلبتُها</value>
   </data>
   <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
-    <value>في وارد فريقي</value>
+    <value>في طلبات فريقي</value>
   </data>
   <data name="ReadyFilterLate" xml:space="preserve">
     <value>متأخرة (دون انتظار المراجعة)</value>
@@ -5095,7 +5095,7 @@
     <value>حدّد مشروعًا أو أرسل استعلام بحث لعرض المهام.</value>
   </data>
   <data name="RefusalAgentRulesNeedProjectOrTeam" xml:space="preserve">
-    <value>حدّد إما مشروعًا أو فريقًا لعرض القواعد.</value>
+    <value>حدّد لعرض القواعد إما مشروعًا أو فريقًا لقواعد طلباته.</value>
   </data>
   <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
     <value>لا يستطيع الوكيل تسليم مهمة إلى فريق آخر. سلّمها من هاسانا، أو اطلب ذلك من فريقها.</value>
@@ -5104,10 +5104,10 @@
     <value>المشاريع والفرق</value>
   </data>
   <data name="AsanaMappingHint" xml:space="preserve">
-    <value>يذهب كل مشروع جُلب إلى فريق في Hasana، ويصل مشروع تسليم بتواريخه أو قائمة أعمال مؤجلة بلا تواريخ. يوافق قائد الفريق على سطره أو يعيده بملاحظة. الموافقة مجرد رأي للمشرف ولا توقف أي استيراد.</value>
+    <value>يذهب كل مشروع جُلب إلى فريق في Hasana، ويصل مشروع تسليم بتواريخه أو قائمة أعمال مؤجلة بلا تواريخ. يوافق قائد الفريق على سطره أو يعيده بملاحظة. الموافقة مجرد رأي لمسؤول مساحة العمل ولا توقف أي استيراد.</value>
   </data>
   <data name="AsanaMappingLeadHint" xml:space="preserve">
-    <value>هذه المشاريع بانتظار موافقتك. راجع نوع كل مشروع: قائمة الأعمال المؤجلة تفقد تواريخها وتحديثات حالتها. وافق على السطر أو أعده بملاحظة لمشرفي مساحة العمل.</value>
+    <value>هذه المشاريع بانتظار موافقتك. راجع نوع كل مشروع: قائمة الأعمال المؤجلة تفقد تواريخها وتحديثات حالتها. وافق على السطر أو أعده بملاحظة لمسؤولي مساحة العمل.</value>
   </data>
   <data name="AsanaMappingNoProjects" xml:space="preserve">
     <value>لا يوجد مشروع مجلوب ينتظر الربط.</value>
@@ -5131,7 +5131,7 @@
     <value>بانتظار {0}</value>
   </data>
   <data name="AsanaSignedByAdmins" xml:space="preserve">
-    <value>يوافق عليه مشرفو مساحة العمل</value>
+    <value>يوافق عليه مسؤولو مساحة العمل</value>
   </data>
   <data name="AsanaNeedsTeamToSign" xml:space="preserve">
     <value>اختر فريقًا قبل أن تمكن الموافقة عليه.</value>
@@ -5152,7 +5152,7 @@
     <value>فرق Asana بلا فريق في Hasana</value>
   </data>
   <data name="AsanaUnmatchedHint" xml:space="preserve">
-    <value>لا يحمل أي فريق في Hasana اسم فرق Asana هذه. أنشئ فريقًا رئيسيًا لأحدها: لا أعضاء له ولا قائد بعد، فيوافق مشرفو مساحة العمل على سطوره.</value>
+    <value>لا يحمل أي فريق في Hasana اسم فرق Asana هذه. أنشئ فريقًا رئيسيًا لأحدها: لا أعضاء له ولا قائد بعد، فيوافق مسؤولو مساحة العمل على سطوره.</value>
   </data>
   <data name="AsanaCreateTeam" xml:space="preserve">
     <value>أنشئ فريقًا</value>
@@ -5526,6 +5526,9 @@
   <data name="GreetingEvening" xml:space="preserve">
     <value>مساء الخير، {0}</value>
   </data>
+  <data name="HomeDate" xml:space="preserve">
+    <value>{0:dddd، d MMMM}</value>
+  </data>
   <data name="MarkComplete" xml:space="preserve">
     <value>تحديد كمكتملة</value>
   </data>
@@ -5587,7 +5590,7 @@
     <value>{0} (متسع لـ {1})</value>
   </data>
   <data name="InIntake" xml:space="preserve">
-    <value>في الوارد</value>
+    <value>في طلبات الفريق</value>
   </data>
   <data name="IntakeAgeHoursZero" xml:space="preserve">
     <value>{0} ساعة</value>
@@ -5626,25 +5629,25 @@
     <value>{0} يوم</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
-    <value>وارد {0}</value>
+    <value>طلبات فريق {0}</value>
   </data>
   <data name="RoleAsAssignee" xml:space="preserve">
     <value>{0} (دور)</value>
   </data>
   <data name="IntakeOfRole" xml:space="preserve">
-    <value>وارد {0} (دور)</value>
+    <value>طلبات فريق {0} (دور)</value>
   </data>
   <data name="IntakeOfProjectTeam" xml:space="preserve">
-    <value>وارد فريق المشروع</value>
+    <value>طلبات فريق المشروع</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>الكل</value>
   </data>
   <data name="InboxViewIntake" xml:space="preserve">
-    <value>الوارد</value>
+    <value>طلبات الفريق</value>
   </data>
   <data name="IntakeWaitingCount" xml:space="preserve">
-    <value>{0} في الوارد</value>
+    <value>{0} في طلبات الفريق</value>
   </data>
   <data name="ShowQueue" xml:space="preserve">
     <value>عرض</value>
@@ -5731,7 +5734,7 @@
     <value>المُسندة إليك</value>
   </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
-    <value>بانتظار طلبات الفريق</value>
+    <value>بانتظار الفرز في طلبات الفريق</value>
   </data>
   <data name="OverviewCountLinkZero" xml:space="preserve">
     <value>{0}: لا مهام</value>
@@ -6049,7 +6052,7 @@
     <value>السعة الأسبوعية</value>
   </data>
   <data name="WeeklyCapacityHint" xml:space="preserve">
-    <value>أقصى ما ينبغي أن يحمله كل عضو في أسبوع واحد. يستطيع مدير مساحة العمل أو القائد تحديد مقدار مختلف لعضو بعينه.</value>
+    <value>أقصى ما ينبغي أن يحمله كل عضو في أسبوع واحد. يستطيع مسؤول مساحة العمل أو القائد تحديد مقدار مختلف لعضو بعينه.</value>
   </data>
   <data name="TaskCount" xml:space="preserve">
     <value>عدد المهام</value>
@@ -6085,7 +6088,7 @@
     <value>هذا ليس حقل أرقام ولا حقل مدة في أي مشروع.</value>
   </data>
   <data name="RefusalWeeklyCapacityChangeNotAllowed" xml:space="preserve">
-    <value>يستطيع مدير مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
+    <value>يستطيع مسؤول مساحة العمل أو قائد أحد فرق العضو فقط تحديد سعته الأسبوعية.</value>
   </data>
   <data name="RefusalProjectOwnerNotInTeam" xml:space="preserve">
     <value>هذا الشخص لا يعمل على مشاريع الفريق المالك.</value>
@@ -6478,7 +6481,7 @@
     <value>إظهار المهام أو إخفاؤها</value>
   </data>
   <data name="RefusalWorkloadNotAllowed" xml:space="preserve">
-    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.</value>
+    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومسؤولو مساحة العمل فقط فتح عبء عمله.</value>
   </data>
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
@@ -6578,6 +6581,9 @@
   </data>
   <data name="Reassign" xml:space="preserve">
     <value>إعادة الإسناد</value>
+  </data>
+  <data name="ReassignNobodyElse" xml:space="preserve">
+    <value>لا يوجد شخص آخر في هذا العرض يمكنه تولي هذه المهمة.</value>
   </data>
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
@@ -7072,7 +7078,7 @@
     <value>رؤية المحفظة لا تكشف أبدًا مشروعًا لا يستطيع الشخص قراءته أصلًا.</value>
   </data>
   <data name="PortfolioSharedWithTeam" xml:space="preserve">
-    <value>من يعملون على مشاريع الفريق المالك ومديرو مساحة العمل يمكنهم قراءتها بالفعل.</value>
+    <value>من يعملون على مشاريع الفريق المالك ومسؤولو مساحة العمل يمكنهم قراءتها بالفعل.</value>
   </data>
   <data name="NoPortfolios" xml:space="preserve">
     <value>لا توجد محافظ بعد.</value>
@@ -7111,7 +7117,7 @@
     <value>تُحذف المحفظة {0} نهائيًا. وتبقى المشاريع التي تدرجها كما هي.</value>
   </data>
   <data name="DeletePortfolioChangeNote" xml:space="preserve">
-    <value>يستطيع حذف هذه المحفظة قادة {0} وقادة أي فريق أعلى منه ومديرو مساحة العمل فقط.</value>
+    <value>يستطيع حذف هذه المحفظة قادة {0} وقادة أي فريق أعلى منه ومسؤولو مساحة العمل فقط.</value>
   </data>
   <data name="RefusalMissingPortfolioName" xml:space="preserve">
     <value>أعطِ المحفظة اسمًا.</value>
@@ -7126,7 +7132,7 @@
     <value>لا يستطيع تغيير هذه المحفظة إلا من يعملون على مشاريع الفريق المالك.</value>
   </data>
   <data name="RefusalPortfolioDeleteNotAllowed" xml:space="preserve">
-    <value>لا يستطيع حذف هذه المحفظة إلا قادة الفريق المالك وقادة أي فريق أعلى منه ومديرو مساحة العمل.</value>
+    <value>لا يستطيع حذف هذه المحفظة إلا قادة الفريق المالك وقادة أي فريق أعلى منه ومسؤولو مساحة العمل.</value>
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>هذا المشروع ليس في أي محفظة تستطيع رؤيتها.</value>
@@ -7318,7 +7324,7 @@
     <value>المعلم التالي</value>
   </data>
   <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
-    <value>بانتظار طلبات الفريق</value>
+    <value>في طلبات الفريق</value>
   </data>
   <data name="PortfolioCardKind" xml:space="preserve">
     <value>محفظة</value>
@@ -7699,7 +7705,7 @@
     <value>تواريخها تخالف اعتمادها على مهمة تنتظرها</value>
   </data>
   <data name="DatedOnceCommitted" xml:space="preserve">
-    <value>في الوارد: يُحدَّد تاريخها حين يلتزم الفريق</value>
+    <value>في طلبات الفريق: يُحدَّد تاريخها حين يلتزم الفريق</value>
   </data>
   <data name="TaskBlocksTask" xml:space="preserve">
     <value>«{0}» تعترض «{1}»</value>
@@ -7809,8 +7815,11 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>لا حالة بعد</value>
   </data>
-  <data name="NoStatusSinceReopening" xml:space="preserve">
+  <data name="StatusGapSinceReopening" xml:space="preserve">
     <value>لا حالة منذ إعادة الفتح</value>
+  </data>
+  <data name="StatusGapNotCurrent" xml:space="preserve">
+    <value>لا حالة حاليًا</value>
   </data>
   <data name="CompletingLeavesOpenOne" xml:space="preserve">
     <value>تبقى مهمة واحدة مفتوحة.</value>
@@ -7975,7 +7984,7 @@
     <value>حذف القالب</value>
   </data>
   <data name="DeleteTemplateIntro" xml:space="preserve">
-    <value>يُحذف القالب {0}. وتبقى المشاريع المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
+    <value>يُحذف القالب {0}. وتبقى المشاريع المُنشأة منه كما هي. يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="TemplateSections" xml:space="preserve">
     <value>الأقسام</value>
@@ -8425,7 +8434,7 @@
     <value>حذف النموذج</value>
   </data>
   <data name="DeleteFormIntro" xml:space="preserve">
-    <value>يُحذف النموذج {0} ولا يعود رابطه يستقبل إجابات. وتضيع نهائيًا الإجابات التي لم تُرسل بعد. وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
+    <value>يُحذف النموذج {0} ولا يعود رابطه يستقبل إجابات. وتضيع نهائيًا الإجابات التي لم تُرسل بعد. وتبقى المهام المُنشأة منه كما هي. يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="RefusalFormNotOfferable" xml:space="preserve">
     <value>لا يعرض الفريق إلا نموذجًا يُرسل إلى طلباته.</value>
@@ -8668,16 +8677,16 @@
     <value>هذا الهدف لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalGoalCreationNotAllowed" xml:space="preserve">
-    <value>لا يستطيع إنشاء هدف لفريق إلا قادته أو قادة فريق أعلى منه، ولا إنشاء هدف للمنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+    <value>لا يستطيع إنشاء هدف لفريق إلا قادته أو قادة فريق أعلى منه، ولا إنشاء هدف للمنظمة إلا مسؤولو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
   </data>
   <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
-    <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+    <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مسؤولو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
   </data>
   <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
-    <value>لا يستطيع حذف هدف الفريق إلا قائد الفريق أو قائد فريق أعلى منه أو مدير مساحة العمل، ولا حذف هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+    <value>لا يستطيع حذف هدف الفريق إلا قائد الفريق أو قائد فريق أعلى منه أو مسؤول مساحة العمل، ولا حذف هدف المنظمة إلا مسؤولو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
   </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
-    <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مدير لمساحة العمل.</value>
+    <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مسؤول لمساحة العمل.</value>
   </data>
   <data name="RefusalInvalidGoalPeriod" xml:space="preserve">
     <value>اختر سنة أهداف أو نصفها أو ربعها بحسب بدايتها الآن، أو تواريخ خاصة لا تنتهي قبل أن تبدأ.</value>
@@ -8704,10 +8713,10 @@
     <value>رؤية الهدف لا تكشف أبدًا هدفًا أو مشروعًا أو محفظة مرتبطة به لا يستطيع الشخص قراءتها أصلًا.</value>
   </data>
   <data name="GoalSharedWithTeam" xml:space="preserve">
-    <value>من يعملون على مشاريع الفريق ومديرو مساحة العمل يمكنهم قراءته بالفعل.</value>
+    <value>من يعملون على مشاريع الفريق ومسؤولو مساحة العمل يمكنهم قراءته بالفعل.</value>
   </data>
   <data name="GoalSharedWithOrganisation" xml:space="preserve">
-    <value>مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها يمكنهم قراءته بالفعل.</value>
+    <value>مسؤولو مساحة العمل وقادة الفرق التي لا فريق فوقها يمكنهم قراءته بالفعل.</value>
   </data>
   <data name="GoalMembers" xml:space="preserve">
     <value>أعضاء الهدف</value>
@@ -8980,7 +8989,7 @@
     <value>حذف الهدف</value>
   </data>
   <data name="DeleteGoalIntro" xml:space="preserve">
-    <value>يُحذف الهدف {0} مع تحديثات حالته وتقدمه وأعضائه وما رُبط به. وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد سوى مالكه.</value>
+    <value>يُحذف الهدف {0} مع تحديثات حالته وتقدمه وأعضائه وما رُبط به. وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد سوى مالكه.</value>
   </data>
   <data name="LatestStatusUpdate" xml:space="preserve">
     <value>آخر تحديث حالة</value>
@@ -9415,7 +9424,7 @@
     <value>{0} نقطة</value>
   </data>
   <data name="RefusalReportNotAllowed" xml:space="preserve">
-    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح تقريره.</value>
+    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومسؤولو مساحة العمل فقط فتح تقريره.</value>
   </data>
   <data name="ReportOf" xml:space="preserve">
     <value>تقرير {0}</value>
@@ -9964,7 +9973,7 @@
     <value>تبقى المهام المُنشأة منه كما هي.</value>
   </data>
   <data name="DeleteTaskTemplateIntro" xml:space="preserve">
-    <value>يُحذف القالب {0}. وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
+    <value>يُحذف القالب {0}. وتبقى المهام المُنشأة منه كما هي. يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
     <value>أعطِ القالب اسمًا.</value>
@@ -10081,7 +10090,7 @@
     <value>هذا المشروع مكتمل، لذا تنتظر قواعده حتى يُعاد فتحه.</value>
   </data>
   <data name="NoRules" xml:space="preserve">
-    <value>لا قواعد بعد. تنتظر القاعدة حدوث شيء لمهمة، ثم تقوم بالخطوة التالية عنك.</value>
+    <value>لا قواعد بعد.</value>
   </data>
   <data name="NewRule" xml:space="preserve">
     <value>قاعدة جديدة</value>
@@ -10640,6 +10649,12 @@
   </data>
   <data name="MySectionRemoved" xml:space="preserve">
     <value>أُزيل القسم {0}. مهامه الآن في المسندة حديثًا.</value>
+  </data>
+  <data name="MyLastSectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. عادت مهامه إلى مجموعات تاريخ الاستحقاق.</value>
+  </data>
+  <data name="DueDateGroupsReplaced" xml:space="preserve">
+    <value>أُضيف القسم {0}. حلّت أقسامك محل مجموعات تاريخ الاستحقاق. لرؤية الأقرب استحقاقًا أولًا، رتّب حسب تاريخ الاستحقاق.</value>
   </data>
   <data name="FilterHidesTasks" xml:space="preserve">
     <value>لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.</value>
@@ -11275,7 +11290,7 @@
     <value>لا يمكن أن تتجاوز الإجابة أو الملاحظة 10,000 حرف.</value>
   </data>
   <data name="RefusalWizardAnswersRemovalNotAllowed" xml:space="preserve">
-    <value>لا يمكن إزالة هذه الإجابات إلا لمن أجاب بها أو لمشرف مساحة العمل.</value>
+    <value>لا يمكن إزالة هذه الإجابات إلا لمن أجاب بها أو لمسؤول مساحة العمل.</value>
   </data>
   <data name="WizardViewReadable" xml:space="preserve">
     <value>الإجابات</value>
@@ -11629,7 +11644,7 @@
     <value>تُحذف معها {0} مهمة فرعية.</value>
   </data>
   <data name="DeleteTasksIntro" xml:space="preserve">
-    <value>تخرج من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {0} يومًا، ولا يُبلَّغ أحد.</value>
+    <value>تخرج من كل المشاريع. يستطيع مسؤول مساحة العمل استعادتها خلال {0} يومًا، ولا يُبلَّغ أحد.</value>
   </data>
   <data name="SelectionWhileWaitingOne" xml:space="preserve">
     <value>ما زالت مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
@@ -11922,6 +11937,12 @@
   <data name="RuleConditionToChoose" xml:space="preserve">
     <value>(لم يُختر بعد)</value>
   </data>
+  <data name="FilterConditionUnfinished" xml:space="preserve">
+    <value>اختر قيمة لهذا الشرط.</value>
+  </data>
+  <data name="FilterGroupUnfinished" xml:space="preserve">
+    <value>أضف شرطًا إلى هذه المجموعة أو أزلها.</value>
+  </data>
   <data name="RuleAnd" xml:space="preserve">
     <value>و</value>
   </data>
@@ -12041,6 +12062,9 @@
   </data>
   <data name="RuleActionSkippedFor" xml:space="preserve">
     <value>تم التخطي: {0}</value>
+  </data>
+  <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
+    <value>أُضيف دون إشارة إلى أحد: لم يكن في المهمة من يُشار إليه.</value>
   </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>أُزيل القسم.</value>
@@ -12538,7 +12562,16 @@
     <value>بعد تشغيل القاعدة</value>
   </data>
   <data name="RuleTeamDateHint" xml:space="preserve">
+    <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط.</value>
+  </data>
+  <data name="RuleSetDueDateHint" xml:space="preserve">
     <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. ويُحسب تأخير تاريخ الاستحقاق تأجيلًا.</value>
+  </data>
+  <data name="RuleSetStartDateHint" xml:space="preserve">
+    <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. وتُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
+  </data>
+  <data name="RuleIntakeStartDateHint" xml:space="preserve">
+    <value>تُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
   </data>
   <data name="RuleRequestedDateHint" xml:space="preserve">
     <value>للمهام التي ليس لها طالب فقط، وإلا فهو وحده من يغيّر هذا التاريخ.</value>
@@ -12617,12 +12650,6 @@
   </data>
   <data name="MyTasksRulesOrder" xml:space="preserve">
     <value>لا يرى هذه القواعد أحد غيرك. تنقل مهامك بين أقسامك من الأعلى إلى الأسفل، وإذا نقلت قاعدتان المهمة نفسها فالغلبة للأخيرة.</value>
-  </data>
-  <data name="NoIntakeRules" xml:space="preserve">
-    <value>لا قواعد بعد. يمكن للقاعدة أن تُسند المهمة المنتظرة هنا أو تحوّلها أو تسأل عنها، دون أن يفتحها أحد.</value>
-  </data>
-  <data name="NoMyTasksRules" xml:space="preserve">
-    <value>لا قواعد بعد. يمكن للقاعدة أن تنقل العمل إلى القسم المناسب فور وصوله إليك.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>لا شيء</value>
@@ -12910,7 +12937,7 @@
     <value>ليس لديك عمل مفتوح. ابدأ شيئًا من هنا؛ وما يطلبه الآخرون منك يظهر في هذه الصفحة تلقائيًا.</value>
   </data>
   <data name="HomeStartNoTeam" xml:space="preserve">
-    <value>لست في أي فريق بعد. يضيفك قائد فريق أو مشرف مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
+    <value>لست في أي فريق بعد. يضيفك قائد فريق أو مسؤول مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
   </data>
   <data name="HomeStartGuest" xml:space="preserve">
     <value>أنت ضيف: يمكنك القراءة والتعليق وطلب عمل من فريق.</value>
@@ -12943,7 +12970,7 @@
     <value>عرض المشاريع</value>
   </data>
   <data name="HomeStartSeeProjectsHint" xml:space="preserve">
-    <value>اطّلع على ما يجري في المؤسسة.</value>
+    <value>اطّلع على ما يجري في المنظمة.</value>
   </data>
   <data name="HomeStartRequest" xml:space="preserve">
     <value>اطلب شيئًا من فريق عبر أحد نماذجه.</value>
@@ -13003,7 +13030,7 @@
     <value>هل تريد حذف {0} نهائيًا؟</value>
   </data>
   <data name="RemoveAttachmentQuestion" xml:space="preserve">
-    <value>هل تريد إزالة {0}؟ يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
+    <value>هل تريد إزالة {0}؟ يستطيع مسؤول مساحة العمل استعادته خلال {1} يومًا.</value>
   </data>
   <data name="RemoveRoundUnread" xml:space="preserve">
     <value>إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.</value>
@@ -13117,7 +13144,7 @@
     <value>أرقام الأشخاص بأسمائهم</value>
   </data>
   <data name="NamedFiguresHint" xml:space="preserve">
-    <value>تُظهر التقارير أرقام كل مراجع باسمه لقادة فرقه والفرق الأعلى منها ولمديري مساحة العمل. عند الإيقاف يرى كل شخص أرقامه وحده. وتظهر المجاميع دائمًا.</value>
+    <value>تُظهر التقارير أرقام كل مراجع باسمه لقادة فرقه والفرق الأعلى منها ولمسؤولي مساحة العمل. عند الإيقاف يرى كل شخص أرقامه وحده. وتظهر المجاميع دائمًا.</value>
   </data>
   <data name="ReviewsGiven" xml:space="preserve">
     <value>مراجعات نقدّمها</value>
@@ -13456,10 +13483,10 @@
     <value>اطلب من قائد فريق لديه مشروع أن يضيفك عضوًا في فريقه.</value>
   </data>
   <data name="NoProjectAddYourself" xml:space="preserve">
-    <value>بصفتك مشرف مساحة العمل، يمكنك إضافة نفسك إلى فريق لديه مشروع.</value>
+    <value>بصفتك مسؤول مساحة العمل، يمكنك إضافة نفسك إلى فريق لديه مشروع.</value>
   </data>
   <data name="NoProjectAskAdmin" xml:space="preserve">
-    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا اسأل مشرف مساحة العمل عن المجموعة التي تنضم إليها.</value>
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا اسأل مسؤول مساحة العمل عن المجموعة التي تنضم إليها.</value>
   </data>
   <data name="NoProjectJoinGroup" xml:space="preserve">
     <value>عضويات الفرق تتبع مجموعات المزوّد، لذا انضم هناك إلى مجموعة يتبعها فريق.</value>
@@ -14719,7 +14746,7 @@
     <value>ما يستحق على فرقك خلال الأيام الـ14 القادمة</value>
   </data>
   <data name="AboutWidgetKindActivityGrid" xml:space="preserve">
-    <value>مقدار ما أنجزته المؤسسة كلها في كل يوم</value>
+    <value>مقدار ما أنجزته المنظمة كلها في كل يوم</value>
   </data>
   <data name="AboutWidgetKindRecentActivity" xml:space="preserve">
     <value>ما أكملته فرقك ونشرته ونقلته مؤخرًا</value>
@@ -15376,7 +15403,7 @@
     <value>اعرض الاختصارات</value>
   </data>
   <data name="QuickFilterInMyTeamsIntake" xml:space="preserve">
-    <value>في وارد فريقي</value>
+    <value>في طلبات فريقي</value>
   </data>
   <data name="QuickFilterStaleApprovals" xml:space="preserve">
     <value>موافقات قديمة</value>
@@ -15745,7 +15772,7 @@
     <value>تستغرق المهمة عادةً {0}</value>
   </data>
   <data name="ReportGlanceEmpty" xml:space="preserve">
-    <value>لم يُنجز شيء خلال آخر 8 أسابيع.</value>
+    <value>لا توجد مهام مكتملة محسوبة خلال آخر 8 أسابيع.</value>
   </data>
   <data name="WeekBars" xml:space="preserve">
     <value>{0}، أسبوعًا بعد أسبوع</value>
@@ -16005,8 +16032,11 @@
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>لا يمكن المتابعة حتى تطلب من شخص آخر.</value>
   </data>
-  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+  <data name="StalledUntilPersonAsks" xml:space="preserve">
     <value>بانتظار أن يطلب {0} من شخص آخر.</value>
+  </data>
+  <data name="StalledUntilOneOfLeadsAsks" xml:space="preserve">
+    <value>بانتظار أن يطلب أحد القادة ({0}) من شخص آخر.</value>
   </data>
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>بانتظار أن يُطلب من شخص آخر.</value>
@@ -16045,7 +16075,7 @@
     <value>افعل ذلك إذا لم يعد بإمكان صاحب الحساب فتح تطبيق المصادقة، وبعد أن تتأكد من أنه هو من يطلب. عندها يكتفي تسجيل الدخول بكلمة المرور، ويُطلب منه إعداد رمز جديد إن كانت الرموز مطلوبة. تنتهي جلساته خلال 30 دقيقة، ويتوقف وكلاؤه وإشعاراته الفورية فورًا.</value>
   </data>
   <data name="MakeWorkspaceAdmin" xml:space="preserve">
-    <value>تعيين مسؤولًا لمساحة العمل</value>
+    <value>تعيين مسؤول لمساحة العمل</value>
   </data>
   <data name="MakeWorkspaceAdminTitle" xml:space="preserve">
     <value>هل تريد تعيين {0} مسؤولًا لمساحة العمل؟</value>
@@ -16285,10 +16315,10 @@
     <value>لم تشارك {0} مهامه</value>
   </data>
   <data name="AsanaMappingLeadAllSigned" xml:space="preserve">
-    <value>وافقت على كل مشاريعك. ما زال بإمكانك إعادة أي منها بملاحظة لمشرفي مساحة العمل.</value>
+    <value>وافقت على كل مشاريعك. ما زال بإمكانك إعادة أي منها بملاحظة لمسؤولي مساحة العمل.</value>
   </data>
   <data name="AsanaMappingLeadSentBack" xml:space="preserve">
-    <value>لا مشروع ينتظرك الآن. المشاريع المُعادة لدى مشرفي مساحة العمل، ووافق على المشروع منها حين يصبح صحيحًا.</value>
+    <value>لا مشروع ينتظرك الآن. المشاريع المُعادة لدى مسؤولي مساحة العمل، ووافق على المشروع منها حين يصبح صحيحًا.</value>
   </data>
   <data name="AsanaImportStartBulkMessage" xml:space="preserve">
     <value>يجري الاستيراد الكامل مرة واحدة. يمكنك إيقافه أثناء عمله، لكن لا يمكن التراجع عنه بعد انتهائه.</value>
@@ -16415,5 +16445,44 @@
   </data>
   <data name="RemovedSection" xml:space="preserve">
     <value>قسم أُزيل</value>
+  </data>
+  <data name="NoLongerBroken" xml:space="preserve">
+    <value>لم تعد تحتاج إلى إصلاح</value>
+  </data>
+  <data name="DueDateMoved" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="DueDateMovedToNone" xml:space="preserve">
+    <value>كان {0} وأصبح بدون تاريخ استحقاق</value>
+  </data>
+  <data name="DueDateMovedFromNone" xml:space="preserve">
+    <value>كان بدون تاريخ استحقاق وأصبح {0}</value>
+  </data>
+  <data name="ReturnedToIntake" xml:space="preserve">
+    <value>مُعادة</value>
+  </data>
+  <data name="ReturnedWithNote" xml:space="preserve">
+    <value>أُعيدت: {0}</value>
+  </data>
+  <data name="ActivityTaken" xml:space="preserve">
+    <value>تولّى المهمة</value>
+  </data>
+  <data name="NoReadableIntakeTasks" xml:space="preserve">
+    <value>لا شيء مما يمكنك رؤيته ينتظر هنا.</value>
+  </data>
+  <data name="PrivateIntakeTasksOne" xml:space="preserve">
+    <value>مهمة خاصة واحدة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksTwo" xml:space="preserve">
+    <value>مهمتان خاصتان لا يمكنك رؤيتهما</value>
+  </data>
+  <data name="PrivateIntakeTasksFew" xml:space="preserve">
+    <value>{0} مهام خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksMany" xml:space="preserve">
+    <value>{0} مهمة خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksOther" xml:space="preserve">
+    <value>{0} مهمة خاصة لا يمكنك رؤيتها</value>
   </data>
 </root>

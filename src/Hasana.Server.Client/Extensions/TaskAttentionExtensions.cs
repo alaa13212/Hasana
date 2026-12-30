@@ -17,7 +17,7 @@ public static class TaskAttentionExtensions
     /// </summary>
     public static bool IsMoveOf(this TaskDetail task, long? personId) =>
         !task.Status.IsClosed()
-        && ((task.IsWaitingOnRequester ? task.Requester?.Id == personId : task.IsTriageAwaited()) || task.IsReviewAwaited(personId) || task.IsDecisionAwaited()
+        && ((task.IsWaitingOnRequester ? task.Requester?.Id == personId : task.IsTriageAwaited()) || task.IsReviewAwaited(personId) || task.IsDecisionAwaited(personId)
             || (task.Assignee?.Id == personId && personId is not null && !task.IsWaitingOnReview() && !(task.Status == WorkStatus.ToDo && task.Dependencies.OpenBlockingCount > 0)));
 
     /// <summary>Who else has the next step on the open task, by name: the Requester who was asked, whoever reworks what was sent back or asks another reviewer, else the assignee or their team; null for nobody, or while reviewers or a decider have it.</summary>
@@ -57,23 +57,28 @@ public static class TaskAttentionExtensions
         && (review.Deliverables.Any(deliverable => (deliverable.CanAnswer && deliverable.IsAnswerNeededFrom(personId))
                                                    || deliverable.CanRoute
                                                    || (deliverable.CanResubmit && deliverable.IsSentBack() && task.ReworkerOf(deliverable).Id == personId)
-                                                   || (deliverable.IsStalled && review.CanChange)
+                                                   || (review.CanChange && deliverable.IsStallMoveOf(personId))
                                                    || (deliverable.IsLackingReviewer() && review.CanChange && task.ReviewerAskerOf(deliverable)?.Id == personId))
             || (task is { Status: WorkStatus.ReviewRejected, CanEdit: true } && review.Deliverables.Any(deliverable => deliverable.IsSentBack() && task.ReworkerOf(deliverable).Id == personId)));
 
     /// <summary>Whether the person may give a verdict on the task's review or route it.</summary>
     public static bool IsVerdictOffered(this TaskDetail task) => task.Review is { } review && review.Deliverables.Any(deliverable => deliverable.CanAnswer || deliverable.CanRoute);
 
-    /// <summary>Whether a Decision request of the task waits for the person to decide, route, ask again or ask somebody else.</summary>
-    public static bool IsDecisionAwaited(this TaskDetail task) =>
-        (task.DecisionRequests ?? []).Any(IsAwaited);
+    /// <summary>Whether a Decision request of the task waits for the person <paramref name="personId" /> to decide, route, ask again or ask somebody else.</summary>
+    public static bool IsDecisionAwaited(this TaskDetail task, long? personId) =>
+        (task.DecisionRequests ?? []).Any(decision => decision.IsAwaited(personId));
 
-    /// <summary>Whether the open <paramref name="decision" /> waits for the person to decide, route, ask again or ask somebody else.</summary>
-    public static bool IsAwaited(this DecisionRequestView decision) =>
-        decision.IsOpen && (decision.CanAnswer || decision.CanRoute || decision.CanAskAgain || decision is { IsStalled: true, CanChange: true });
+    /// <summary>Whether the open <paramref name="decision" /> waits for the person <paramref name="personId" /> to decide, route, ask again or ask somebody else.</summary>
+    public static bool IsAwaited(this DecisionRequestView decision, long? personId) =>
+        decision.IsAnswerOffered() || (decision is { IsOpen: true, CanChange: true } && decision.IsStallMoveOf(personId));
+
+    /// <summary>Whether the person may decide, route or ask again on an open Decision request of the task.</summary>
+    public static bool IsAnswerOffered(this TaskDetail task) => (task.DecisionRequests ?? []).Any(IsAnswerOffered);
 
     /// <summary>Whether the deliverable, which the review needs, stands still until its Author asks someone.</summary>
     private static bool IsLackingReviewer(this DeliverableView deliverable) => deliverable is { IsUnasked: true, IsOptional: false };
+
+    private static bool IsAnswerOffered(this DecisionRequestView decision) => decision.IsOpen && (decision.CanAnswer || decision.CanRoute || decision.CanAskAgain);
 
     private static bool IsAnswerNeededFrom(this DeliverableView deliverable, long? personId) =>
         deliverable.Outcome == ReviewOutcome.Pending && deliverable.WaitingOn.Any(person => person.Id == personId);

@@ -1,7 +1,9 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
+using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -183,19 +185,171 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         Assert.Equal((WorkStatus.Approved, 0), ((await DetailAsync()).Status, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.AskedPersonDeactivated)));
     }
 
-    [Fact]
-    public async Task A_stall_whose_Author_is_deactivated_is_told_to_the_assignee()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stall_whose_Author_is_deactivated_is_told_to_the_lead_and_not_to_the_assignee(bool isAuthorAssigned)
     {
-        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await Cast.Lina.AssignAsync(Cast.TaskId, isAuthorAssigned ? Cast.Mona.Id : Cast.Huda.Id);
         await RequestAsync(Asked(Cast.Sara));
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
 
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
-        await UntilAsync(async () => await Cast.Workspace.ToldAsync(Cast.Huda, NoticeKind.AskedPersonDeactivated) == 1);
+        await UntilToldOfStallAsync(Cast.Lina);
 
         DeliverableView stalled = await DeliverableAsync(Cast.Huda);
         Assert.Equal((true, true), (stalled.IsStalled, stalled.IsAuthorDeactivated));
-        Assert.Equal(0, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.AskedPersonDeactivated));
+        Assert.Equal(["Lina Haddad"], stalled.StallLeads.Select(person => person.Name));
+        Assert.Equal((0, 0), (await StallsToldAsync(Cast.Huda), await StallsToldAsync(Cast.Mona)));
+    }
+
+    [Fact]
+    public async Task A_stall_passes_to_the_lead_once_its_Author_is_deactivated_too()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await RequestAsync(Asked(Cast.Sara));
+        await Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = Cast.TaskId, Question = "Which style?", DeciderId = Cast.Sara.Id }, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await UntilToldOfStallAsync(Cast.Mona);
+        Assert.Empty((await DeliverableAsync()).StallLeads);
+        Assert.Equal(0, await StallsToldAsync(Cast.Lina));
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        TaskDetail detail = await Cast.Lina.Tasks.GetTaskAsync(Cast.TaskId, Ct);
+        Assert.Equal(["Lina Haddad"], detail.Review!.Deliverables[0].StallLeads.Select(person => person.Name));
+        Assert.Equal(["Lina Haddad"], Assert.Single(detail.DecisionRequests!).StallLeads.Select(person => person.Name));
+
+        await PeopleOf(Cast.Workspace.Admin).ReactivateAsync(Cast.Mona.Id, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+        await RecheckAllAsync();
+        Assert.Equal((1, 0), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.Huda)));
+    }
+
+    [Fact]
+    public async Task A_stall_in_a_team_without_an_active_lead_goes_to_the_nearest_lead_above_who_can_ask_somebody_else()
+    {
+        long studio = await Cast.Workspace.CreateTeamAsync("Studio", Cast.EngineeringId);
+        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Cast.Omar.Id, Role = TeamRole.Member }, Ct);
+        await Cast.Lina.AssignTeamAsync(Cast.TaskId, studio);
+        await RequestAsync(Asked(Cast.Sara));
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await UntilToldOfStallAsync(Cast.EngLead);
+
+        Assert.Equal((0, 0), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.Omar)));
+        DeliverableView stalled = await DeliverableAsync(Cast.EngLead);
+        Assert.Equal(["Tariq Mansour"], stalled.StallLeads.Select(person => person.Name));
+        await Cast.EngLead.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [new DeliverableForm { Id = stalled.Id, ReviewerIds = [Cast.Omar.Id] }] }, Ct);
+        DeliverableView asked = await DeliverableAsync(Cast.EngLead);
+        Assert.Equal((false, 0), (asked.IsStalled, asked.StallLeads.Count));
+    }
+
+    [Fact]
+    public async Task A_stall_no_lead_was_there_for_is_told_to_the_first_one_named()
+    {
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Member);
+        await StallWithoutAuthorAsync();
+        Assert.Empty((await DeliverableAsync(Cast.Huda)).StallLeads);
+
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Lead);
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        Assert.Equal(["Lina Haddad"], (await DeliverableAsync(Cast.Huda)).StallLeads.Select(person => person.Name));
+    }
+
+    [Fact]
+    public async Task A_stall_is_told_to_the_lead_who_takes_over_and_to_nobody_twice()
+    {
+        await StallWithoutAuthorAsync();
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        await SetArtRoleAsync(Cast.Huda, TeamRole.Lead);
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Member);
+        await UntilToldOfStallAsync(Cast.Huda);
+
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Lead);
+        await RecheckAllAsync();
+        Assert.Equal((1, 1), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.Huda)));
+    }
+
+    [Fact]
+    public async Task A_stall_whose_lead_is_deactivated_is_told_to_the_nearest_lead_above_and_to_nobody_twice()
+    {
+        await Cast.Workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = Cast.ArtId, ParentId = Cast.EngineeringId }, Ct);
+        await StallWithoutAuthorAsync();
+        await UntilToldOfStallAsync(Cast.Lina);
+        Assert.Equal(0, await StallsToldAsync(Cast.EngLead));
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Lina.Id, Ct);
+        await UntilToldOfStallAsync(Cast.EngLead);
+
+        await PeopleOf(Cast.Workspace.Admin).ReactivateAsync(Cast.Lina.Id, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Lina.Id, Ct);
+        await RecheckAllAsync();
+        Assert.Equal(1, await StallsToldAsync(Cast.EngLead));
+    }
+
+    [Fact]
+    public async Task A_stall_is_told_to_the_lead_above_once_a_team_without_one_moves_under_them()
+    {
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Member);
+        await StallWithoutAuthorAsync();
+
+        await Cast.Workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = Cast.ArtId, ParentId = Cast.EngineeringId }, Ct);
+
+        await UntilToldOfStallAsync(Cast.EngLead);
+    }
+
+    [Fact]
+    public async Task A_stalled_task_given_to_another_team_is_told_to_its_lead_and_to_nobody_twice()
+    {
+        await StallWithoutAuthorAsync();
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        await Cast.Lina.AssignTeamAsync(Cast.TaskId, Cast.EngineeringId);
+        await UntilToldOfStallAsync(Cast.EngLead);
+        Assert.Equal(["Tariq Mansour"], (await DeliverableAsync(Cast.EngLead)).StallLeads.Select(person => person.Name));
+
+        await Cast.EngLead.AssignTeamAsync(Cast.TaskId, Cast.ArtId);
+        await RecheckAllAsync();
+        await Cast.Lina.AssignTeamAsync(Cast.TaskId, Cast.EngineeringId);
+        await RecheckAllAsync();
+        Assert.Equal((1, 1), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.EngLead)));
+    }
+
+    [Fact]
+    public async Task A_stalled_task_a_deleted_project_passes_on_is_told_to_the_lead_of_the_next_project()
+    {
+        long engines = await Cast.EngLead.CreateProjectAsync("Engines", Cast.EngineeringId);
+        await SetArtRoleAsync(Cast.EngLead, TeamRole.Member);
+        await Cast.EngLead.Homes.AddHomeAsync(new AddHomeForm { TaskId = Cast.TaskId, ProjectId = engines }, Ct);
+        await StallWithoutAuthorAsync();
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Lina.Browser).DeleteProjectAsync(Cast.ProjectId, Ct);
+
+        await UntilToldOfStallAsync(Cast.EngLead);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_stall_the_leads_have_the_move_on_is_not_back_to_the_assignee(bool isAuthorGoneFirst)
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await RequestAsync(Asked(Cast.Sara));
+        TestWorkspace.Member[] leaving = isAuthorGoneFirst ? [Cast.Mona, Cast.Sara] : [Cast.Sara, Cast.Mona];
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(leaving[0].Id, Ct);
+        await RecheckAllAsync();
+        Assert.Equal(!isAuthorGoneFirst, await IsBackToHudaAsync());
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(leaving[1].Id, Ct);
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        Assert.False(await IsBackToHudaAsync());
     }
 
     [Fact]
@@ -370,6 +524,36 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         await jobs.RunUntilAsync(isDone, "The recheck did not run.");
     }
 
+    /// <summary>Runs every queued recheck of open reviews.</summary>
+    private async Task RecheckAllAsync()
+    {
+        using DueJobs jobs = new(Cast.Workspace.Server, JobRunner<RecheckReviews>.Type);
+        while (await jobs.TryRunNextAsync())
+        {
+        }
+    }
+
+    /// <summary>Has Mona ask Sara for a review and deactivates both.</summary>
+    private async Task StallWithoutAuthorAsync()
+    {
+        await RequestAsync(Asked(Cast.Sara));
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await RecheckAllAsync();
+    }
+
+    /// <summary>Whether Huda's My Tasks marks the task as back to her.</summary>
+    private async Task<bool> IsBackToHudaAsync()
+    {
+        MyTasks mine = await Cast.Workspace.Server.Api<IMyWorkService>(Cast.Huda.Browser).GetMyTasksAsync(new MyTasksQuery(), Ct);
+        return mine.YourMove.Concat(mine.WaitingOnOthers).Single(row => row.Task.Id == Cast.TaskId).IsBack;
+    }
+
+    private Task<int> StallsToldAsync(TestWorkspace.Member person) => Cast.Workspace.ToldAsync(person, NoticeKind.AskedPersonDeactivated);
+
+    /// <summary>Runs the queued rechecks until <paramref name="person" /> was told once of a stall.</summary>
+    private Task UntilToldOfStallAsync(TestWorkspace.Member person) => UntilAsync(async () => await StallsToldAsync(person) == 1);
+
     private IPersonService PeopleOf(TestWorkspace.Member admin) => Cast.Workspace.Server.Api<IPersonService>(admin.Browser);
 
     private IInboxService InboxOf(TestWorkspace.Member member) => Cast.Workspace.Server.Api<IInboxService>(member.Browser);
@@ -377,8 +561,10 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     private Task RequireAsync(params TestWorkspace.Member[] reviewers) => Cast.Lina.Projects.SetReviewRulesAsync(
         new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = true, RequiredReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() }, Ct);
 
-    private Task MakeGuestAsync(TestWorkspace.Member person) =>
-        Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = person.Id, Role = TeamRole.Guest }, Ct);
+    private Task MakeGuestAsync(TestWorkspace.Member person) => SetArtRoleAsync(person, TeamRole.Guest);
+
+    private Task SetArtRoleAsync(TestWorkspace.Member person, TeamRole role) =>
+        Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = person.Id, Role = role }, Ct);
 
     private Task RequestAsync(DeliverableForm asked) => Cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [asked] }, Ct);
 

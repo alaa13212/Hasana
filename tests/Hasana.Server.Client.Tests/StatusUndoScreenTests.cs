@@ -85,7 +85,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Undo_pressed_while_the_change_is_on_its_way_shows_the_task_open_at_once_and_is_sent_once()
+    public async Task Undo_pressed_while_the_change_is_on_its_way_shows_the_task_open_at_once_and_is_sent_once()
     {
         UseLanguage("en");
         AnswerProject(WorkStatus.InProgress);
@@ -96,7 +96,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         page.Find("#task-21 .check-circle").Click();
         Assert.Contains("task-done", page.Find("#task-21").ClassList);
 
-        message.WaitForElement("#undo-button").Click();
+        Task pressing = message.WaitForElement("#undo-button").ClickAsync();
 
         page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
         Assert.Empty(message.FindAll("#undo-message"));
@@ -106,11 +106,12 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         message.WaitForAssertion(() => Assert.Equal(TOKEN, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default)))));
         Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList);
         undoing.SetResult(null);
+        await pressing;
         page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
     }
 
     [Fact]
-    public void A_refused_Undo_shows_the_task_completed_again_and_says_why()
+    public async Task A_refused_Undo_shows_the_task_completed_again_and_says_why()
     {
         UseLanguage("en");
         AnswerProject(WorkStatus.InProgress);
@@ -119,10 +120,11 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         AnswerProject(WorkStatus.Done);
         page.Find("#task-21 .check-circle").Click();
         TaskCompletionSource<object?> undoing = Server.Hold<ITaskUndoService>(service => service.UndoAsync(default, default));
-        message.WaitForElement("#undo-button").Click();
+        Task pressing = message.WaitForElement("#undo-button").ClickAsync();
         page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
 
         undoing.SetException(new RefusedException(Refusal.UndoExpired));
+        await pressing;
 
         page.WaitForAssertion(() => Assert.Contains("task-done", page.Find("#task-21").ClassList));
         message.WaitForAssertion(() => Assert.NotEmpty(message.FindAll("#undo-message [role=alert]")));
@@ -207,7 +209,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        IntakeGroup group = new(1, "Art", [new IntakeRow(21, RIG, WorkStatus.ToDo, mona, null)], [], [new MemberLoad(mona, 1, 0, 0, 0)], 6);
+        IntakeGroup group = new(1, "Art", [new IntakeRow(21, RIG, WorkStatus.ToDo, mona, null)], [], [new MemberLoad(mona, 1, 0, 0, 0)], 6) { IsTriagedByReader = true };
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
@@ -271,7 +273,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_change_without_a_token_offers_nothing_and_a_refused_Undo_says_why()
+    public async Task A_change_without_a_token_offers_nothing_and_a_refused_Undo_says_why()
     {
         UseLanguage("en");
         AnswerProject(WorkStatus.InProgress);
@@ -286,7 +288,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
 
         Server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), new StatusChangeResult { UndoToken = TOKEN, Status = WorkStatus.Done });
         page.Find("#task-21 .check-circle").Click();
-        message.WaitForElement("#undo-button").Click();
+        await message.WaitForElement("#undo-button").ClickAsync();
 
         message.WaitForAssertion(() => Assert.Single(message.FindAll("#undo-message [role=alert]")));
     }

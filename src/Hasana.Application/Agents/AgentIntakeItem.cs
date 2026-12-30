@@ -34,6 +34,9 @@ public sealed record AgentIntakeItem
     /// <summary>Whether it is an Outside request.</summary>
     public required bool IsOutside { get; init; }
 
+    /// <summary>The note its last assignee returned it to the Intake with; null for one that was not returned.</summary>
+    public required string? ReturnNote { get; init; }
+
     /// <summary>The item <paramref name="row" /> shows, as it has waited at <paramref name="now" />.</summary>
     public static AgentIntakeItem From(IntakeRow row, DateTimeOffset now) => new()
     {
@@ -48,5 +51,6 @@ public sealed record AgentIntakeItem
         WaitingHours = row.EnteredAt is { } entered ? (int)(now - entered).TotalHours : null,
         IsPastTriageTarget = row.IsPastTriageTarget,
         IsOutside = row.IsOutside,
+        ReturnNote = row.ReturnNote,
     };
 }

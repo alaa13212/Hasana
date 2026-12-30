@@ -39,20 +39,25 @@
                     else if (task.Kind == WorkloadTaskKind.InView)
                     {
                         WorkloadMoveChoices? choices = _choices.GetValueOrDefault(task.TaskId!.Value);
+                        string? whyNotReassigned = CanReassign(task.TaskId.Value) ? null : Localizer["ReassignNobodyElse"].Value;
+                        string whyId = $"reassign-{task.TaskId}-reason";
+                        bool isReassigning = _reassigning == task.TaskId;
                         <div class="flex flex-wrap gap-2">
                             <ActionButton Id="@($"week-earlier-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekEarlier"]" IsDisabled="choices?.DatesRefusal is not null"
                                           OnClick="() => MoveAsync(task, -WorkingCalendar.DAYS_IN_WEEK)"/>
                             <ActionButton Id="@($"week-later-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekLater"]" IsDisabled="choices?.DatesRefusal is not null"
                                           OnClick="() => MoveAsync(task, WorkingCalendar.DAYS_IN_WEEK)"/>
-                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(_reassigning == task.TaskId ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
-                                          IsDisabled="choices?.Seats.All(choice => choice.Seat == Pick.Seat) == true" aria-expanded="@(_reassigning == task.TaskId ? "true" : "false")" OnClick="() => ToggleReassign(task)"/>
+                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(isReassigning ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
+                                          title="@whyNotReassigned" aria-description="@whyNotReassigned" aria-disabled="@(whyNotReassigned is null ? null : "true")" popovertarget="@(whyNotReassigned is null ? null : whyId)"
+                                          aria-expanded="@(whyNotReassigned is not null ? null : isReassigning ? "true" : "false")" OnClick="() => ToggleReassign(task.TaskId.Value)"/>
+                            <BlockedReason Id="@whyId" Text="@whyNotReassigned"/>
                         </div>
                         <RefusalAlert Refusal="choices?.DatesRefusal" IsSmall="true"/>
-                        @if (_reassigning == task.TaskId && choices is null)
+                        @if (isReassigning && choices is null)
                         {
                             <Loading RowCount="2"/>
                         }
-                        else if (_reassigning == task.TaskId)
+                        else if (isReassigning)
                         {
                             <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices!" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
                                               OnPicked="seat => ReassignAsync(task, seat)"/>
@@ -116,6 +121,8 @@
         await Task.WhenAll(queries.Select(ReadChoicesAsync));
         _choices = choices;
         _refusals = refusals;
+        if (_reassigning is { } reassigning && !CanReassign(reassigning))
+            _reassigning = null;
 
         async Task ReadChoicesAsync(WorkloadTaskQuery query)
         {
@@ -135,7 +142,15 @@
 
     private static string KeyOf(WorkloadTask task) => task.TaskId is { } id ? $"task-{id}" : $"private-{task.StartDate.ToIsoDate()}-{task.DueDate.ToIsoDate()}";
 
-    private void ToggleReassign(WorkloadTask task) => _reassigning = _reassigning == task.TaskId ? null : task.TaskId;
+    /// <summary>Whether somebody else can take the task, or it is not yet known.</summary>
+    private bool CanReassign(long taskId) => _choices.GetValueOrDefault(taskId)?.Seats.All(choice => choice.Seat == Pick.Seat) != true;
+
+    /// <summary>Opens the list of who can take the task, or closes it; nothing when nobody else can.</summary>
+    private void ToggleReassign(long taskId)
+    {
+        if (CanReassign(taskId))
+            _reassigning = _reassigning == taskId ? null : taskId;
+    }
 
     private Task MoveAsync(WorkloadTask task, int days) =>
         OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).By(days));

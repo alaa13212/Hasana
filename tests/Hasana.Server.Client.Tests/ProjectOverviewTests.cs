@@ -34,7 +34,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Overview", "Description", "Project activity", "Tasks", "Waiting in Intake", "In review", "Awaiting decision", "Nothing has changed in this project yet.")]
-    [InlineData("ar", "نظرة عامة", "الوصف", "نشاط المشروع", "المهام", "بانتظار طلبات الفريق", "قيد المراجعة", "بانتظار القرار", "لم يتغير شيء في هذا المشروع بعد.")]
+    [InlineData("ar", "نظرة عامة", "الوصف", "نشاط المشروع", "المهام", "بانتظار الفرز في طلبات الفريق", "قيد المراجعة", "بانتظار القرار", "لم يتغير شيء في هذا المشروع بعد.")]
     public void The_Overview_tab_shows_the_description_the_counts_and_the_activity_in_the_interface_language(
         string code, string tab, string description, string activity, string tasks, string intake, string review, string decision, string empty)
     {

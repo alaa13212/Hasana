@@ -310,8 +310,8 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
 
         await ResubmitAsync(_cast.Mona);
 
-        Assert.Equal(2, (await Inbox(_cast.Omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct)).Count);
-        Assert.Contains(await Inbox(_cast.Omar).GetQueuesAsync(Ct), queue => queue is { Queue: InboxQueue.ReviewsForMe, NewCount: 2 });
+        Assert.Equal([true, false], (await Inbox(_cast.Omar).GetItemsAsync(InboxQueue.ReviewsForMe, Ct)).Select(item => item.IsNew));
+        Assert.Contains(await Inbox(_cast.Omar).GetQueuesAsync(Ct), queue => queue is { Queue: InboxQueue.ReviewsForMe, NewCount: 1 });
     }
 
     [Theory]

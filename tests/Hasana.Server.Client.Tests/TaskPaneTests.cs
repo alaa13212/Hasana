@@ -645,7 +645,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(edit, pane.Find("#edit-description").GetAttribute("aria-label"));
         Assert.Equal("edit-description", pane.Find("#task-description-section").GetAttribute("data-edit-by"));
 
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         await pane.LeaveTextAsync(_textArea, "task-description");
 
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
@@ -659,7 +659,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new SavedDescription("Rig the villain", "<p>Rig the villain</p>", 1));
         IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         Assert.Equal("task-description", _elements.Focused[^1]);
         pane.Find("#task-description").Input("Rig the villain");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
@@ -718,7 +718,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionVersion = 1, DescriptionHtml = "<p>Rig the villain</p>" });
@@ -740,7 +740,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             reading with { CanEdit = true, Description = "Rig it", DescriptionVersion = 1 });
         await ChangeElsewhereAsync(pane, 21);
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         Assert.Equal("Rig it", pane.Find("#task-description").GetAttribute("value"));
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), reading);
@@ -753,7 +753,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Find("#task-description").Input("Rig the sidekick");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionVersion = 1, DescriptionHtml = "<p>Rig the villain</p>" });
@@ -773,7 +773,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public async Task Losing_sight_of_a_task_while_writing_in_it_shows_not_found_and_clears_everything_including_unsaved_text(string code, string notFound)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = ShowWithUnsavedText();
+        IRenderedComponent<TaskPane> pane = await ShowWithUnsavedTextAsync();
         Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
 
         await ChangeElsewhereAsync(pane, 21);
@@ -789,7 +789,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public async Task Losing_sight_mid_fetch_when_assignable_or_destinations_refuse_shows_not_found_and_clears_state(bool shouldRefuseAssignable, string code, string notFound)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = ShowWithUnsavedText();
+        IRenderedComponent<TaskPane> pane = await ShowWithUnsavedTextAsync();
         if (shouldRefuseAssignable)
             Server.Refuse<ITaskService>(service => service.GetAssignableAsync(0, default), Refusal.UnknownTask);
         else
@@ -839,7 +839,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters
             .Add(component => component.TaskId, 21)
             .Add(component => component.OnClose, () => isClosed = true)));
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Find("#task-description").Input("Unsaved description");
         Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
         await ChangeElsewhereAsync(pane, 21);
@@ -870,11 +870,11 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, taskId)));
 
     /// <summary>Opens task 21 and writes a name and a description that are not saved yet.</summary>
-    private IRenderedComponent<TaskPane> ShowWithUnsavedText()
+    private async Task<IRenderedComponent<TaskPane>> ShowWithUnsavedTextAsync()
     {
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.Find("#task-name").Change("Unsaved title");
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Find("#task-description").Input("Unsaved description");
         return pane;
     }

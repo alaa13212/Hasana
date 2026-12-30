@@ -307,6 +307,38 @@ public sealed class VerdictChangeTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal(Day(22), (await DetailAsync()).DueDate);
     }
 
+    [Fact]
+    public async Task A_quick_verdict_changed_or_taken_back_the_same_day_moves_the_Due_date_one_working_day_in_all()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+
+        await ChangeAsync(_cast.Sara, Verdict.Reject);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+
+        await ChangeAsync(_cast.Sara, Verdict.Comment);
+        Assert.Equal(Day(10), (await DetailAsync()).DueDate);
+
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(13), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_verdict_taken_back_and_given_again_the_same_day_adds_nothing_to_a_Due_date_changed_by_hand_between()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        await DueOnAsync(21);
+
+        await ChangeAsync(_cast.Sara, Verdict.Comment);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+
+        Assert.Equal(Day(21), (await DetailAsync()).DueDate);
+    }
+
     [Theory]
     [InlineData(Verdict.Approve, Verdict.Comment, 10, true)]
     [InlineData(Verdict.Approve, Verdict.Approve, 10, false)]

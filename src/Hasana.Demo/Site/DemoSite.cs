@@ -29,10 +29,14 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
     public const string STYLE_PATH = PATH + "/demo.css";
     public const string SCRIPT_PATH = PATH + "/demo.js";
 
+    /// <summary>The field that says the person was asked whether to replace the site's data, and agreed.</summary>
+    public const string SURE = "sure";
+
     private const string HTML = "text/html";
     private const string BODY_END = "</body>";
     private const string TO = "to";
     private const string CODE = "code";
+    private const string GONE = "gone";
 
     /// <summary>How many wrong codes the site takes in a minute, from everyone together.</summary>
     private const int CODES_A_MINUTE = 20;
@@ -119,7 +123,8 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
     private async Task ShowPeopleAsync(HttpContext http)
     {
         string to = LocalOr(http.Request.Query[TO], string.Empty);
-        if (http.Request.Query[CODE].ToString() is { Length: > 0 } given && TryTakeCode(http, new GivenCode(_access, given)))
+        string given = http.Request.Query[CODE].ToString();
+        if (given.Length > 0 && TryTakeCode(http, new GivenCode(_access, given)))
         {
             http.Response.Redirect(PATH);
             return;
@@ -127,7 +132,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
 
         if (!_access.IsOpenTo(http))
         {
-            await SendPageAsync(http, DemoPages.Code(new CodeQuestion(CODE_PATH, "Enter the access code you were given.", to, http.Request.Query.ContainsKey("wrong"))));
+            await SendPageAsync(http, DemoPages.Code(new CodeQuestion(CODE_PATH, "Enter the access code you were given.", to, given.Length > 0 || http.Request.Query.ContainsKey("wrong"))));
             return;
         }
 
@@ -170,7 +175,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
         }
 
         IReadOnlyList<string> backups = await _databases.ListAsync(DemoKeeper.BACKUP_PREFIX, http.RequestAborted);
-        await SendPageAsync(http, DemoPages.Manage(backups.Reverse().ToList()));
+        await SendPageAsync(http, DemoPages.Manage(backups.Reverse().ToList(), http.Request.Query.ContainsKey(GONE)));
     }
 
     private async Task ActAsync(HttpContext http)
@@ -182,13 +187,26 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
         }
 
         IFormCollection form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (!Enum.TryParse(form["kind"], out DemoActionKind kind))
+        if (!DemoAction.TryReadKind(form["kind"], out DemoActionKind kind))
         {
             await RefuseAsync(http, StatusCodes.Status400BadRequest);
             return;
         }
 
-        await _requests.AskAsync(new DemoAction(kind, form["name"].ToString()), http.RequestAborted);
+        DemoAction action = new(kind, form["name"].ToString());
+        if (kind == DemoActionKind.Restore && !(await _databases.ListAsync(DemoKeeper.BACKUP_PREFIX, http.RequestAborted)).Contains(action.Name))
+        {
+            http.Response.Redirect(MANAGE_PATH + QueryString.Create(GONE, "1"));
+            return;
+        }
+
+        if (kind != DemoActionKind.Backup && !form.ContainsKey(SURE))
+        {
+            await SendPageAsync(http, DemoPages.Confirm(action));
+            return;
+        }
+
+        await _requests.AskAsync(action, http.RequestAborted);
         await SendPageAsync(http, DemoPages.Working(kind));
     }
 

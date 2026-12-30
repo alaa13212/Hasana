@@ -103,7 +103,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Closing_an_earlier_update_asks_before_a_changed_comment_on_it_is_lost()
+    public async Task Closing_an_earlier_update_asks_before_a_changed_comment_on_it_is_lost()
     {
         UseLanguage("en");
         StubBrowserElements elements = new();
@@ -112,7 +112,7 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
             new Dictionary<long, IReadOnlyList<CommentView>> { [EARLIER] = [DefaultServerAnswers.COMMENTS[1] with { Markdown = "Mine" }] });
         IRenderedComponent<ProjectPage> page = ShowOverview();
         page.Find($"#status-update-open-{EARLIER}").Click();
-        page.WaitForElement("#edit-status-update-comment-2").Click();
+        await page.WaitForElement("#edit-status-update-comment-2").ClickAsync();
         page.Find("#status-update-comment-edit-2").Input("Better");
 
         page.Find($"#status-update-open-{EARLIER}").Click();

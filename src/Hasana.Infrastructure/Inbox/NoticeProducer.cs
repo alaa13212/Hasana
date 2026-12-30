@@ -135,6 +135,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken) =>
         ProducePlacedAsync([new PlacedTask(task, new AssignmentPlacement(teamId))], cancellationToken);
 
+    public async Task ProduceReturnedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.ReturnedToIntake, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, (await ReadArrivalRecipientsAsync([teamId], cancellationToken))[teamId])], cancellationToken);
+    }
+
     public async Task ProduceFormTaskUnassignedAsync(TaskItem task, Form form, CancellationToken cancellationToken)
     {
         long teamId = form.Project.TeamId;
@@ -277,7 +283,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         long? actorId = MakerId();
         List<Delivery> deliveries = [];
         if (change.ShouldTellRequester && task.RequesterId is { } requesterId)
-            deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDateChanged, ActorId = actorId, TaskId = task.Id, At = now }, [requesterId]));
+            deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDateChanged, ActorId = actorId, TaskId = task.Id, At = now, DueDateMove = change.Due }, [requesterId]));
 
         if (change.DidPassRequested)
         {
@@ -285,7 +291,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
                 .Where(personId => !change.ShouldTellRequester || personId != task.RequesterId)
                 .ToArray();
             if (leads.Length > 0)
-                deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDatePassedRequested, ActorId = actorId, TaskId = task.Id, At = now }, leads));
+                deliveries.Add(new Delivery(new Notice { Kind = NoticeKind.DueDatePassedRequested, ActorId = actorId, TaskId = task.Id, At = now, DueDateMove = change.Due }, leads));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -300,15 +306,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (change.DidPassRequested)
             told.AddRange(await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken));
 
-        Notice notice = new() { Kind = NoticeKind.DueDateChangeUndone, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.DueDateChangeUndone, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), DueDateMove = change.Due.Undo() };
         await DeliverAsync([new Delivery(notice, told.Distinct().ToArray())], cancellationToken);
     }
 
-    public async Task ProduceDueDateExtendedAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task ProduceDueDateExtendedAsync(TaskItem task, DateMove due, CancellationToken cancellationToken)
     {
         long[] leads = await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken);
         long[] recipients = task.RequesterId is { } requesterId ? leads.Append(requesterId).Distinct().ToArray() : leads;
-        Notice notice = new() { Kind = NoticeKind.DueDateExtendedPastRequested, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.DueDateExtendedPastRequested, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), DueDateMove = due };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -368,6 +374,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
         Notice notice = new() { Kind = NoticeKind.ReviewRequested, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync(JoinRounds(asks.Select(ask => new Delivery(notice with { ReviewRounds = [ask.Round] }, ask.ReviewerIds.ToArray()))), cancellationToken);
+    }
+
+    public async Task ProduceReviewFilesChangedAsync(TaskItem task, ReviewAsk ask, CancellationToken cancellationToken)
+    {
+        if (ask.ReviewerIds.Count == 0)
+            return;
+
+        Notice notice = new() { Kind = NoticeKind.ReviewFilesChanged, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), ReviewRounds = [ask.Round] };
+        await DeliverAsync([new Delivery(notice, ask.ReviewerIds.ToArray())], cancellationToken);
     }
 
     public async Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken)
@@ -456,12 +471,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        long[] authorIds = stalls.Select(stall => stall.AuthorId).Distinct().ToArray();
-        List<long> active = await db.People.Where(person => authorIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken);
-        List<Delivery> deliveries = stalls.Select(stall => (stall.PersonId, RecipientId: active.Contains(stall.AuthorId) ? stall.AuthorId : task.AssigneeId))
-            .DistinctBy(told => told.RecipientId)
-            .Where(told => told.RecipientId is not null)
-            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.PersonId, TaskId = task.Id, At = now }, [told.RecipientId!.Value]))
+        List<Delivery> deliveries = stalls
+            .DistinctBy(stall => stall.MoverId)
+            .GroupBy(stall => stall.PersonId, stall => stall.MoverId)
+            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.Key, TaskId = task.Id, At = now }, told.ToArray()))
             .ToList();
         await DeliverAsync(deliveries, cancellationToken);
     }

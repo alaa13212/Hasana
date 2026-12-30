@@ -170,13 +170,21 @@
         if (to is null && drop.To != drop.From)
             return Task.CompletedTask;
 
-        int day = drop.Day ?? (drop.Week is { } week ? week * WorkingCalendar.DAYS_IN_WEEK + drop.HeldDay % WorkingCalendar.DAYS_IN_WEEK : drop.HeldDay);
-        int days = day - drop.HeldDay;
+        int days = drop.Day is { } day ? day - drop.HeldDay
+            : drop.Week is { } week ? (week - HeldWeekOf(task, drop.HeldDay)) * WorkingCalendar.DAYS_IN_WEEK
+            : 0;
         bool isReassigned = to is not null && to != _seats.GetValueOrDefault(drop.From);
         if (days == 0 && !isReassigned)
             return Task.CompletedTask;
 
         return OnMove.InvokeAsync(WorkloadMove.Of(Workload, task).To(isReassigned ? to : null).By(days));
+    }
+
+    /// <summary>The week shown, counted from 0, that <paramref name="task" /> was held in by <paramref name="heldDay" />: that of its nearest day when it was held by its name beside the bar.</summary>
+    private int HeldWeekOf(WorkloadTask task, int heldDay)
+    {
+        int first = Workload.WeekStarts[0].DayNumber;
+        return Math.Clamp(heldDay, Math.Max(0, task.StartDate.DayNumber - first), task.DueDate.DayNumber - first) / WorkingCalendar.DAYS_IN_WEEK;
     }
 
     /// <summary>The task with <paramref name="taskId" /> on the row named <paramref name="slot" />, a member's or an Intake's; null when it is not there.</summary>

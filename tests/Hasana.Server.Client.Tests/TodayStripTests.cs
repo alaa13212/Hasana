@@ -19,7 +19,7 @@ public sealed class TodayStripTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Today", "Your task, late", "3 decisions you owe", "Intake past target", "4 – 7 Dec", "7 Dec")]
-    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "3 قرارات مطلوبة منك", "وارد تجاوز المهلة", "4 – 7 ديسمبر", "7 ديسمبر")]
+    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "3 قرارات مطلوبة منك", "تجاوزت المهلة في طلبات الفريق", "4 – 7 ديسمبر", "7 ديسمبر")]
     public void The_Today_strip_lists_what_to_see_to_at_the_top_of_Home(string code, string title, string late, string decision, string intake, string dates, string due)
     {
         UseLanguage(code);

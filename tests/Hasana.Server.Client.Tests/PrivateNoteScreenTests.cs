@@ -347,12 +347,12 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_file_on_its_way_to_a_note_left_for_another_holds_its_task_back()
+    public async Task A_file_on_its_way_to_a_note_left_for_another_holds_its_task_back()
     {
         TaskCompletionSource sent = new();
         _files.Gate = sent.Task;
         IRenderedComponent<Home> home = Show();
-        home.Find("#private-note-attach-file").Change("picked");
+        Task sending = home.Find("#private-note-attach-file").ChangeAsync("picked");
         home.Find("#turn-private-note").Click();
         PickProject(home);
         TitleOf(home, IDEAS).Click();
@@ -364,15 +364,13 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         Assert.Empty(Turned);
 
         sent.SetResult();
-        home.WaitForAssertion(() =>
-        {
-            home.Find("#new-task-form").Submit();
-            Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
-        });
+        await sending;
+        await home.Find("#new-task-form").SubmitAsync();
+        Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
     }
 
     [Fact]
-    public void What_is_added_to_a_note_left_and_opened_again_holds_its_task_back_too()
+    public async Task What_is_added_to_a_note_left_and_opened_again_holds_its_task_back_too()
     {
         TaskCompletionSource sent = new();
         _files.Gate = sent.Task;
@@ -383,7 +381,7 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value")));
         TitleOf(home, PAPER).Click();
         home.WaitForAssertion(() => Assert.Equal("Paper", home.Find(TITLE).GetAttribute("value")));
-        home.Find("#private-note-attach-file").Change("picked");
+        Task sending = home.Find("#private-note-attach-file").ChangeAsync("picked");
 
         home.Find("#new-task-form").Submit();
 
@@ -392,11 +390,9 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
 
         home.Find(TITLE).Input("Paper and ink");
         sent.SetResult();
-        home.WaitForAssertion(() =>
-        {
-            home.Find("#new-task-form").Submit();
-            Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
-        });
+        await sending;
+        await home.Find("#new-task-form").SubmitAsync();
+        Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
         Assert.Equal("Paper and ink", Assert.Single(Titles).Title);
     }
 
@@ -441,15 +437,16 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_new_note_takes_its_title_before_the_server_answers_which_is_kept_after()
+    public async Task A_new_note_takes_its_title_before_the_server_answers_which_is_kept_after()
     {
         TaskCompletionSource<long> adding = Server.Hold<IPrivateNoteService, long>(service => service.AddNoteAsync(default));
         IRenderedComponent<Home> home = Show();
 
         home.Find("#add-private-note").Click();
-        home.WaitForElement("#private-note-adding input").Input("Ink");
+        Task typing = home.WaitForElement("#private-note-adding input").InputAsync("Ink");
         _notes.Insert(0, NoteOf(ADDED, (string.Empty, string.Empty)));
         adding.SetResult(ADDED);
+        await typing;
 
         home.WaitForAssertion(() => Assert.Equal("Ink", home.Find(TITLE).GetAttribute("value")));
         Assert.Empty(home.FindAll("#private-note-adding"));

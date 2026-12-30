@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
@@ -12,6 +13,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -41,14 +43,17 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         new(null, null, null, WEEK.AddDays(4), WEEK.AddDays(5), WorkloadTaskKind.Private),
     ];
 
+    private static readonly WorkloadTask INK = new(13, "Ink", "Spring release", WEEK.AddDays(2), WEEK.AddDays(3), WorkloadTaskKind.InView);
+
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubBrowserDocument _document = new();
+    private readonly StubChangeFeed _feed = new();
 
     public WorkloadRebalancingScreenTests()
     {
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserDocument>(_document);
-        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
@@ -81,6 +86,71 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Nobody else in this view can take this task.")]
+    [InlineData("ar", "لا يوجد شخص آخر في هذا العرض يمكنه تولي هذه المهمة.")]
+    public void Reassign_says_why_it_is_off_when_nobody_else_can_take_the_task(string code, string reason)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<WorkloadMoveChoices> choices = Server.Hold<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.Find("#reassign-11").Click();
+
+        choices.SetResult(new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false, null)]));
+
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#reassign-11").GetAttribute("aria-disabled")));
+        page.Find("#reassign-11").Click();
+        AngleSharp.Dom.IElement button = page.Find("#reassign-11");
+        Assert.False(button.HasAttribute("disabled"));
+        Assert.False(button.HasAttribute("aria-expanded"));
+        Assert.Equal((reason, reason), (button.GetAttribute("title"), button.GetAttribute("aria-description")));
+        Assert.Equal(reason, page.Find($"#{button.GetAttribute("popovertarget")}").TextContent);
+        Assert.Empty(page.FindAll("#reassign-list-11"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Pressing_a_Reassign_that_is_off_leaves_the_open_list_of_another_task_open()
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), WithMonasTasks([.. TASKS, INK]));
+        Server.Answer<IWorkloadMoveService, WorkloadTaskQuery, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), query => ChoicesOf(query.TaskId == RIG ? [LINA, MONA] : [MONA]));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#reassign-13").GetAttribute("aria-disabled")));
+        page.Find("#reassign-11").Click();
+
+        page.Find("#reassign-13").Click();
+
+        Assert.NotEmpty(page.FindAll("#reassign-list-11"));
+        Assert.Equal("true", page.Find("#reassign-11").GetAttribute("aria-expanded"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_Reassign_pressed_while_it_was_off_or_not_yet_known_to_be_opens_no_list_by_itself_once_somebody_can_take_the_task(bool isPressedBeforeKnown)
+    {
+        UseLanguage("en");
+        TaskCompletionSource<WorkloadMoveChoices> choices = Server.Hold<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        if (isPressedBeforeKnown)
+            page.Find("#reassign-11").Click();
+        choices.SetResult(ChoicesOf([MONA]));
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#reassign-11").GetAttribute("aria-disabled")));
+        if (!isPressedBeforeKnown)
+            page.Find("#reassign-11").Click();
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), WithMonasTasks([.. TASKS, INK]));
+        Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), ChoicesOf([LINA, MONA]));
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Workload, ART)));
+
+        page.WaitForAssertion(() => Assert.Equal("false", page.Find("#reassign-11").GetAttribute("aria-expanded")));
+        Assert.Empty(page.FindAll("#reassign-list-11"));
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void Dragging_a_bar_to_another_day_moves_it_by_the_days_between_and_offers_Undo(string code)
@@ -107,6 +177,20 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((7, new WorkloadSeat(CHARACTERS, SARA.Id)), (sent.Days, sent.Seat));
+    }
+
+    [Theory]
+    [InlineData(1, 7)]
+    [InlineData(0, 0)]
+    public void A_bar_held_by_its_name_past_its_days_moves_by_the_weeks_from_its_own(int week, int days)
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 7, MONAS_ROW, null, week));
+
+        Assert.Equal(days, Assert.Single(SentMoves()).Days);
     }
 
     [Fact]
@@ -367,7 +451,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Intake", "Art intake")]
-    [InlineData("ar", "طلبات الفريق", "وارد Art")]
+    [InlineData("ar", "طلبات الفريق", "طلبات فريق Art")]
     public void A_lead_sees_each_groups_dated_Intake_tasks_above_its_members_and_drags_one_onto_a_member_to_assign_it(string code, string row, string pane)
     {
         UseLanguage(code);
@@ -392,11 +476,13 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Claim")]
-    [InlineData("ar", "أتولاها")]
-    public void A_member_takes_an_Intake_task_only_by_a_Claim_from_its_pane(string code, string claim)
+    [InlineData("en", "Claim", "Poster is now assigned to you.")]
+    [InlineData("ar", "أتولاها", "Poster مُسنَدة إليك الآن.")]
+    public void A_member_takes_an_Intake_task_only_by_a_Claim_from_its_pane_and_is_told_so(string code, string claim, string words)
     {
         UseLanguage(code);
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Hear;
         Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(false, true)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
@@ -408,6 +494,9 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Empty(Server.CallsTo<IWorkloadMoveService>(service => service.GetChoicesAsync(default!, default)));
         page.Find("#workload-claim-21").Click();
         Assert.Equal(POSTER, Assert.Single(Server.Sent<IIntakeService, long>(service => service.ClaimAsync(0, default))));
+        Assert.Equal(words, Assert.Single(said).Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+
+        void Hear(object? sender, string told) => said.Add(told);
     }
 
     [Fact]
@@ -560,6 +649,20 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
                 new WorkloadGroup(CHARACTERS, "Characters", [new WorkloadMember(SARA, 6, idle, [])], new WorkloadIntake([], triage)),
             ]);
     }
+
+    /// <summary>The Workload with <paramref name="tasks" /> as Mona's.</summary>
+    private static WorkloadDetail WithMonasTasks(IReadOnlyList<WorkloadTask> tasks)
+    {
+        WorkloadDetail workload = Workload();
+        return workload with
+        {
+            Groups = workload.Groups.Select(group => group with { Members = group.Members.Select(member => member.Person == MONA ? member with { Tasks = tasks } : member).ToList() }).ToList(),
+        };
+    }
+
+    /// <summary>The moves of a task that <paramref name="people" />, all of Art, can take.</summary>
+    private static WorkloadMoveChoices ChoicesOf(IReadOnlyList<PersonSummary> people) =>
+        new(null, people.Select(person => new WorkloadReassignChoice(new WorkloadSeat(ART, person.Id), person, false, null)).ToList());
 
     /// <summary>Drops a bar as the browser reports it.</summary>
     private void Drop(IRenderedComponent<WorkloadPage> page, SlotDrop drop) => page.InvokeAsync(() => _dragging.DropOnSlotAsync(drop)).GetAwaiter().GetResult();

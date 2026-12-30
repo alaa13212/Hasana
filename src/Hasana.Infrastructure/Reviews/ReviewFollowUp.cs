@@ -31,10 +31,12 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         activity.Record(task, transition.Activity);
         bool didAwait = task.IsWithReviewers;
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
-        if (transition.Reviews.TakeStalls(task) is { Count: > 0 } stalls)
+        long[] leadIds = transition.Reviews.IsLeftToLeads(task.IsClosed) ? (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId] : [];
+        if (transition.Reviews.TakeStalls(task, leadIds) is { Count: > 0 } stalls)
             await notices.ProduceStalledAsync(task, stalls, cancellationToken);
 
-        if (task.IsWithReviewers && !didAwait)
+        bool isWithLeads = leadIds.Length > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
+        if ((task.IsWithReviewers && !didAwait) || isWithLeads)
             await places.ForgetBackAsync([task], cancellationToken);
 
         DateOnly? due = task.DueDate;
@@ -62,7 +64,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await ReturnAsync(task, back, cancellationToken);
 
         bool hasLeftWaiting = (didAwait || transition.WaitedSince is not null) && !task.IsWithReviewers && !task.IsClosed;
-        if (hasLeftWaiting && !transition.IsCalledOff)
+        if (hasLeftWaiting && !transition.IsCalledOff && !isWithLeads)
             await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();
@@ -131,17 +133,22 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         return last is null || last.PausedAt > answeredAt || last.ResumedAt < answeredAt ? null : last;
     }
 
-    /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>
+    /// <summary>
+    ///     Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off or waiting moved the
+    ///     Due date earlier today.
+    /// </summary>
     private async Task ResumeAsync(Resumption resumption, CancellationToken cancellationToken)
     {
         (TaskItem task, DueDatePause pause, DateOnly? due, bool isCalledOff) = resumption;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        int days = pause.Resume(calendar, isCalledOff ? 0 : DueDatePause.LEAST_DAYS_WHEN_ANSWERED);
+        bool isPutBack = task.DueDate != due;
+        bool hasLeastDay = !isCalledOff && !task.IsClosed && (isPutBack || !await db.TaskActivities.HasWaitingMovedDueDateAsync(task.Id, calendar.StartOf(calendar.Today), cancellationToken));
+        int days = pause.Resume(calendar, hasLeastDay ? DueDatePause.LEAST_DAYS_WHEN_ANSWERED : 0);
         (DateOnly?, DateOnly?) before = (task.DueDate, task.OriginalDueDate);
         DueDateChange change = task.IsClosed || days == 0 ? default : task.ExtendDueDate(days, calendar);
         pause.NoteEnd(task, before);
         if (change.DidPassRequested && !(due > task.RequestedDate))
-            await notices.ProduceDueDateExtendedAsync(task, cancellationToken);
+            await notices.ProduceDueDateExtendedAsync(task, change.Due, cancellationToken);
     }
 
     /// <summary>A pause of a task to end, the Due date the task had before the change that ends it, and whether what was asked was called off.</summary>

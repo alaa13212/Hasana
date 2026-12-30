@@ -3,12 +3,13 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Undo;
 using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Triage;
 
-internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, IUndoOffers offers, IStringLocalizer<Strings> localizer) : ITriage
+internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, IUndoOffers offers, IShortcuts shortcuts, IStringLocalizer<Strings> localizer) : ITriage
 {
     private readonly Dictionary<long, string> _reasons = [];
     private ITriageList? _list;
@@ -32,6 +33,7 @@ internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, 
     public Task ClaimAsync(TriagedTask task, long? personId) => RunAsync(task, new Move(personId, async () =>
     {
         await intake.ClaimAsync(task.Id, CancellationToken.None);
+        shortcuts.Say(localizer["ClaimedNamed", task.Name.Isolated()]);
         return null;
     }));
 

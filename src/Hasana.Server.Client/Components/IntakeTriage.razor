@@ -28,7 +28,7 @@
 <RefusalAlert Refusal="Refusal"/>
 @if (Listed.Count == 0)
 {
-    <EmptyLine Id="@EMPTY_ID" Text="@EmptyText" IsFocusable="true"/>
+    <EmptyLine Id="@EMPTY_ID" Text="@Localizer["NoIntakeTasks"]" IsFocusable="true"/>
 }
 @foreach (IntakeGroup group in Listed)
 {
@@ -45,7 +45,7 @@
             <div id="@($"reassign-team-{group.TeamId}")">
                 <h3 class="intake-subheading">@Localizer["ToReassign"]</h3>
                 <ItemTable TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Class="reassign-table" Columns="[]" Items="group.ToReassign" ItemKey="row => row.Id"
-                           ItemId="row => ReassignRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
+                           ItemId="row => ReassignRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyTextOf(group)">
                     <ItemTemplate Context="row">
                         <span class="item-name"><a class="row-link" href="@LinkOf(row.Id)" data-replaces-step="@ReplacesStep" title="@row.Name"><UserText Text="@row.Name"/></a></span>
                         <span class="item-cell reassign-assignee"><span class="truncate">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span></span>
@@ -56,12 +56,12 @@
         }
         @if (group.Tasks.Count == 0 && group.ToReassign.Count == 0)
         {
-            <EmptyLine Id="@TasksIdOf(group.TeamId)" Text="@EmptyText" IsFocusable="true"/>
+            <EmptyLine Id="@TasksIdOf(group.TeamId)" Text="@EmptyTextOf(group)" IsFocusable="true"/>
         }
         else if (group.Tasks.Count > 0)
         {
-            <ItemTable TItem="IntakeRow" Id="@TasksIdOf(group.TeamId)" Class="@(CanTriage(group) ? "intake-table can-triage" : "intake-table")" Columns="ColumnsOf(group)" Items="group.Tasks" ItemKey="row => row.Id"
-                       ItemId="row => IntakeRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
+            <ItemTable TItem="IntakeRow" Id="@TasksIdOf(group.TeamId)" Class="@(group.IsTriagedByReader ? "intake-table can-triage" : "intake-table")" Columns="ColumnsOf(group)" Items="group.Tasks" ItemKey="row => row.Id"
+                       ItemId="row => IntakeRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyTextOf(group)">
                 <ItemTemplate Context="row">
                     <span class="item-name">
                         <a id="@LinkIdOf(row.Id)" class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a>
@@ -76,6 +76,11 @@
                         @if (row is { IsWaitingOnRequester: true, Requester: { } questioned })
                         {
                             <span id="@($"intake-waiting-{row.Id}")" class="badge badge-soft badge-warning"><span>@Localizer.WithUserText("WaitingOnRequester", questioned.Name)</span></span>
+                        }
+                        @if (row.ReturnNote is { } returnNote)
+                        {
+                            <span id="@($"intake-returned-{row.Id}")" class="badge badge-soft badge-warning">@Localizer["ReturnedToIntake"]</span>
+                            <span class="intake-return-note text-muted truncate" title="@returnNote"><UserText Text="@returnNote"/></span>
                         }
                         @if (row.SuggestedAssignee is { } suggested)
                         {
@@ -105,12 +110,15 @@
                             }
                         </span>
                     </span>
-                    @if (CanTriage(group))
+                    @if (group.IsTriagedByReader)
                     {
                         TriagedTask task = new(row.Id, row.Name);
                         <span class="item-cell intake-actions">
-                            <MemberPicker Id="@AssignIdOf(row.Id)" Label="@Localizer["AssignMember"]" ButtonLabel="@Localizer["AssignMemberTo", row.Name.Isolated()]" Placeholder="@Localizer["AssignShort"]" Shortcut="Shortcut.AssignTask" Class="intake-assign"
-                                          People="PeopleOf(group)" TeamName="@group.TeamName" Loads="LoadsOf(group)" SuggestedId="row.SuggestedAssignee?.Id" ValueChanged="id => AssignAsync(row, AssignmentTo(row, group, id))"/>
+                            @if (PeopleOf(group) is { Count: > 0 } people)
+                            {
+                                <MemberPicker Id="@AssignIdOf(row.Id)" Label="@Localizer["AssignMember"]" ButtonLabel="@Localizer["AssignMemberTo", row.Name.Isolated()]" Placeholder="@Localizer["AssignShort"]" Shortcut="Shortcut.AssignTask" Class="intake-assign"
+                                              People="people" TeamName="@group.TeamName" Loads="LoadsOf(group)" SuggestedId="row.SuggestedAssignee?.Id" ValueChanged="id => AssignAsync(row, AssignmentTo(row, group, id))"/>
+                            }
                             <ForwardPicker Id="@ForwardIdOf(row.Id)" ButtonLabel="@Localizer["ForwardNamed", row.Name.Isolated()]" Teams="_teams" FromTeamId="group.TeamId" OnPick="teamId => Triage.ForwardAsync(task, teamId)"/>
                             <MergePicker Id="@MergeIdOf(row.Id)" TaskId="row.Id" Label="@Localizer["MergeNamed", row.Name.Isolated()]" ButtonClass="cell-button" OnPick="original => Triage.MergeAsync(task, original)">
                                 <Face><Icon Name="IconName.Copy" Class="size-4"/></Face>
@@ -124,12 +132,16 @@
                 </ItemTemplate>
             </ItemTable>
         }
+        @if (group.HiddenCount > 0)
+        {
+            <PrivateLine Id="@($"intake-private-{group.TeamId}")" Text="@Localizer["PrivateIntakeTasks".PluralKey(group.HiddenCount), group.HiddenCount]"/>
+        }
         @if (group.Members is { Count: > 0 } members)
         {
             <div id="@($"load-team-{group.TeamId}")" class="intake-load">
                 <h3 class="intake-subheading">@Localizer["MemberLoad"]</h3>
                 <ItemTable TItem="MemberLoad" Label="@Localizer["MemberLoad"]" Class="load-table" Columns="[]" Items="members" ItemKey="member => member.Member.Id"
-                           ItemId="@(member => $"member-load-{group.TeamId}-{member.Member.Id}")" ItemClass="@(_ => null)" EmptyText="@EmptyText">
+                           ItemId="@(member => $"member-load-{group.TeamId}-{member.Member.Id}")" ItemClass="@(_ => null)" EmptyText="@EmptyTextOf(group)">
                     <ItemTemplate Context="member">
                         @{ int room = group.MemberCapacity - member.OpenTasks; }
                         <span class="item-name">
@@ -165,7 +177,7 @@
         <TextField Id="intake-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
     </ChildContent>
 </FormDialog>
-<FormDialog Id="@ASSIGN_ID" Title="@Localizer["AcceptTask"]" IsOpenedElsewhere="true" Model="_assignment" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync" OnClosed="() => _isDialogOpen = false">
+<FormDialog Id="@ASSIGN_ID" Title="@Localizer["AcceptTask"]" IsOpenedElsewhere="true" Model="_assignment" Send="form => form.RequirePersonAndDueDateAsync()" OnAccepted="AcceptAsync" OnClosed="() => _isDialogOpen = false">
     <Header>
         <p class="text-muted text-sm"><UserText Text="@_assigned?.Name"/></p>
         <p id="intake-assignee" class="text-sm">@Localizer["Assignee"]: <UserText Text="@AssigneeName"/></p>
@@ -252,9 +264,9 @@
     [Parameter]
     public EventCallback<long?> OnOpenNext { get; set; }
 
-    /// <summary>What an Intake with nothing waiting says.</summary>
+    /// <summary>Whether a filter leaves out waiting tasks, which an Intake with nothing to list then says.</summary>
     [Parameter]
-    public string EmptyText { get; set; } = string.Empty;
+    public bool IsFiltered { get; set; }
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
@@ -324,7 +336,7 @@
 
     protected override Task OnParametersSetAsync()
     {
-        if (_isDialogOpen && _dialog is { } open && !Groups.Any(group => CanTriage(group) && group.Tasks.Any(row => row.Id == open.TaskId)))
+        if (_isDialogOpen && _dialog is { } open && !Groups.Any(group => group.IsTriagedByReader && group.Tasks.Any(row => row.Id == open.TaskId)))
             RunAside(() => TellIfInterruptedAsync(open));
 
         return base.OnParametersSetAsync();
@@ -332,7 +344,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_areTeamsAsked || Groups.Where(CanTriage).SelectMany(group => group.Tasks).FirstOrDefault() is not { } row)
+        if (_areTeamsAsked || Groups.Where(group => group.IsTriagedByReader).SelectMany(group => group.Tasks).FirstOrDefault() is not { } row)
             return;
 
         _areTeamsAsked = true;
@@ -344,8 +356,6 @@
 
     private static string IntakeRowId(long taskId) => $"intake-task-{taskId}";
 
-    private static bool CanTriage(IntakeGroup group) => group.Members is { Count: > 0 };
-
     private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.StepTo(LinkOf(taskId), IsPaneReplaced))) { IsTask = true, IsOpen = taskId == OpenTaskId };
 
     private string RowClass(long taskId) => taskId == OpenTaskId ? "row-linked task-row-open" : "row-linked";
@@ -356,8 +366,11 @@
         new(Localizer["RequestedByColumn"]),
         new(Localizer["NeededByColumn"]),
         new(Localizer["WaitingColumn"]),
-        .. CanTriage(group) ? [new ItemColumn(Localizer["Triage"])] : Array.Empty<ItemColumn>(),
+        .. group.IsTriagedByReader ? [new ItemColumn(Localizer["Triage"])] : Array.Empty<ItemColumn>(),
     ];
+
+    /// <summary>What the Intake of <paramref name="group" /> says while it lists nothing.</summary>
+    private string EmptyTextOf(IntakeGroup group) => Localizer[IsFiltered ? "NothingMatchesFilter" : group.HiddenCount > 0 ? "NoReadableIntakeTasks" : "NoIntakeTasks"];
 
     /// <summary>How long the task has waited in the Intake: minutes in its first hour, hours on its first day, days after.</summary>
     private string AgeText(IntakeRow row)
@@ -381,18 +394,19 @@
 
     private static string MergeIdOf(long taskId) => $"intake-merge-{taskId}";
 
-    private static IReadOnlyList<PersonSummary> PeopleOf(IntakeGroup group) => group.Members!.Select(load => load.Member).ToList();
+    /// <summary>Whom the tasks waiting in <paramref name="group" /> can be assigned to; none in a team without such members.</summary>
+    private static IReadOnlyList<PersonSummary> PeopleOf(IntakeGroup group) => group.Members?.Select(load => load.Member).ToList() ?? [];
 
     private static AssigneeLoads LoadsOf(IntakeGroup group) => new(group.MemberCapacity, group.Members!.ToDictionary(load => load.Member.Id, load => load.OpenTasks));
 
     private static AssignTaskForm AssignmentTo(IntakeRow row, IntakeGroup group, long? personId) => new() { TaskId = row.Id, PersonId = personId, TeamId = group.TeamId };
 
-    /// <summary>What Shortcuts do to <paramref name="row" /> itself, where the person triages; one that asks something presses the button the row shows for it.</summary>
-    private IReadOnlyList<RowAction> ActionsOf(IntakeGroup group, IntakeRow row) => !CanTriage(group)
+    /// <summary>What Shortcuts do to <paramref name="row" /> itself, where the person triages, assigning only where the team has somebody for it; one that asks something presses the button the row shows for it.</summary>
+    private IReadOnlyList<RowAction> ActionsOf(IntakeGroup group, IntakeRow row) => !group.IsTriagedByReader
         ? []
         :
         [
-            new(Shortcut.AssignTask, () => Elements.PressAsync(AssignIdOf(row.Id))),
+            .. PeopleOf(group).Count > 0 ? [new RowAction(Shortcut.AssignTask, () => Elements.PressAsync(AssignIdOf(row.Id)))] : Array.Empty<RowAction>(),
             .. PeopleOf(group).Any(person => person.Id == Me?.Id) ? [new RowAction(Shortcut.AssignToMe, () => InvokeAsync(() => AssignAsync(row, AssignmentTo(row, group, Me!.Id))))] : Array.Empty<RowAction>(),
             new(Shortcut.ForwardTask, () => Elements.PressAsync(ForwardIdOf(row.Id))),
             new(Shortcut.MergeTask, () => Elements.PressAsync(MergeIdOf(row.Id))),
