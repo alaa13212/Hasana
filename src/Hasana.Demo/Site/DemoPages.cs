@@ -64,7 +64,8 @@ internal static class DemoPages
              """);
     }
 
-    public static string Manage(IReadOnlyList<string> backups)
+    /// <summary>The page that lists <paramref name="backups" />; <paramref name="isChosenGone" /> says that the one chosen before is no longer kept.</summary>
+    public static string Manage(IReadOnlyList<string> backups, bool isChosenGone)
     {
         StringBuilder rows = new();
         foreach (string backup in backups)
@@ -74,6 +75,7 @@ internal static class DemoPages
             $"""
              <h1>Manage the demo</h1>
              <p class="intro">Each of these restarts the site. A backup or a restore takes less than a minute, a reset several. The site is backed up by itself before a reset or a restore, and the newest ten backups are kept.</p>
+             {(isChosenGone ? "<p class=\"error\" role=\"alert\">That backup is no longer kept. Choose another.</p>" : string.Empty)}
              <div class="actions">{Ask(new DemoAction(DemoActionKind.Backup, string.Empty), "Back up now")}{Ask(new DemoAction(DemoActionKind.Reset, string.Empty), "Reset to fresh demo data")}</div>
              <h2>Backups</h2>
              {(backups.Count == 0 ? "<p>None yet.</p>" : $"<ul class=\"backups\">{rows}</ul>")}

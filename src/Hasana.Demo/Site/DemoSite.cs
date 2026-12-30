@@ -36,6 +36,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
     private const string BODY_END = "</body>";
     private const string TO = "to";
     private const string CODE = "code";
+    private const string GONE = "gone";
 
     /// <summary>How many wrong codes the site takes in a minute, from everyone together.</summary>
     private const int CODES_A_MINUTE = 20;
@@ -174,7 +175,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
         }
 
         IReadOnlyList<string> backups = await _databases.ListAsync(DemoKeeper.BACKUP_PREFIX, http.RequestAborted);
-        await SendPageAsync(http, DemoPages.Manage(backups.Reverse().ToList()));
+        await SendPageAsync(http, DemoPages.Manage(backups.Reverse().ToList(), http.Request.Query.ContainsKey(GONE)));
     }
 
     private async Task ActAsync(HttpContext http)
@@ -195,7 +196,7 @@ internal sealed class DemoSite(DemoSettings settings) : IStartupFilter, IDisposa
         DemoAction action = new(kind, form["name"].ToString());
         if (kind == DemoActionKind.Restore && !(await _databases.ListAsync(DemoKeeper.BACKUP_PREFIX, http.RequestAborted)).Contains(action.Name))
         {
-            http.Response.Redirect(MANAGE_PATH);
+            http.Response.Redirect(MANAGE_PATH + QueryString.Create(GONE, "1"));
             return;
         }
 

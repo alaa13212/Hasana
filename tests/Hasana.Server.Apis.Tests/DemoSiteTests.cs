@@ -109,7 +109,7 @@ public sealed class DemoSiteTests(DemoInstall install) : IClassFixture<DemoInsta
         string question = await PostAsync(browser, new Answer(DemoSite.ACTION_PATH, $"kind=Restore&name={backup}"));
         Assert.Contains("Restore the backup", question);
         Assert.Contains(DemoKeeper.MadeAt(backup), question);
-        Assert.Contains("Manage the demo", await PostAsync(browser, new Answer(DemoSite.ACTION_PATH, "kind=Restore&name=gone&sure=1")));
+        Assert.Contains("That backup is no longer kept", await PostAsync(browser, new Answer(DemoSite.ACTION_PATH, "kind=Restore&name=gone&sure=1")));
         Assert.False(await requests.HasAnyAsync(Ct));
 
         Assert.Contains("Reset started", await PostAsync(browser, new Answer(DemoSite.ACTION_PATH, "kind=Reset&sure=1")));

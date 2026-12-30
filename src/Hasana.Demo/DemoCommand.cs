@@ -14,7 +14,8 @@ internal sealed class DemoCommand(DemoSettings settings, TextWriter output)
         if (IsForServer(args))
             return null;
 
-        if (!DemoAction.TryReadKind(args[0], out DemoActionKind kind) || args.Length > (kind == DemoActionKind.Restore ? 2 : 1))
+        bool isKnown = DemoAction.TryReadKind(args[0], out DemoActionKind kind);
+        if (!isKnown || !(args is [_] || (kind == DemoActionKind.Restore && args is [_, _])))
         {
             await output.WriteLineAsync($"There is no command \"{string.Join(' ', args)}\". {USAGE}");
             return ExitCodes.FAILURE;
@@ -27,7 +28,8 @@ internal sealed class DemoCommand(DemoSettings settings, TextWriter output)
             if (!backups.Contains(action.Name))
             {
                 string wrong = action.Name.Length == 0 ? "Name the backup to restore." : $"There is no backup \"{action.Name}\".";
-                await output.WriteLineAsync($"{wrong} {(backups.Count == 0 ? "There are no backups yet." : $"The backups are: {string.Join(", ", backups)}.")}");
+                string known = backups.Count == 0 ? "There are no backups yet." : $"The backups are: {string.Join(", ", backups)}.";
+                await output.WriteLineAsync($"{wrong} {known}");
                 return ExitCodes.FAILURE;
             }
         }
