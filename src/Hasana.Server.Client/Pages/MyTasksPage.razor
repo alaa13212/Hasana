@@ -267,7 +267,10 @@
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
 
     /// <summary>Whether tasks are dragged into order, which they are not between groups they fall into by when they are due.</summary>
-    private bool CanDrag => CanArrange && !IsPhone && _grouped?.Groups.Any(group => group.Span is not null) != true;
+    private bool CanDrag => CanArrange && !IsPhone && !IsByDueDate;
+
+    /// <summary>Whether the tasks stand in groups by when they are due.</summary>
+    private bool IsByDueDate => _grouped?.Groups.Any(group => group.Span is not null) == true;
 
     /// <summary>The page as a Selection on it moves between the groups.</summary>
     private SelectionPlace Place => new(_sections);
@@ -728,10 +731,17 @@
 
     private RenderFragment SectionAdding => @<AddSection FormId="@($"{ADD_SECTION_ID}-form")" BoxId="@SECTION_BOX_ID" Add="AddSectionAsync" OnAdded="ReloadAsync"/>;
 
+    /// <summary>Adds a section, and when it takes the place of the groups by when tasks are due, says so and offers to undo it.</summary>
     private Task AddSectionAsync(string name)
     {
+        bool isReplacing = IsByDueDate;
         MyTaskGroup added = MyTaskGroup.BeingAdded(--_lastAddingId, name.Trim());
-        return _changes.MakeAsync(mine => mine.WithSectionAdded(added), () => MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None));
+        return _changes.MakeAsync(mine => mine.WithSectionAdded(added), async () =>
+        {
+            long sectionId = await MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None);
+            if (isReplacing)
+                UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["DueDateGroupsReplaced"], () => MyWork.RemoveSectionAsync(sectionId, CancellationToken.None)) with { OnUndo = ReadAfterAsync });
+        });
     }
 
     private Task RenameSectionAsync(long sectionId, string name)
@@ -827,7 +837,8 @@
         Task removing = ActAsync(() => _changes.MakeAsync(mine => mine.WithSectionRemoved(sectionId), async () =>
         {
             IReadOnlyList<string> toFix = await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
-            UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], () => MyWork.RestoreSectionAsync(sectionId, CancellationToken.None)) with { RulesToFix = toFix, OnUndo = ReadAfterAsync });
+            string words = Localizer[IsByDueDate ? "MyLastSectionRemoved" : "MySectionRemoved", name.Isolated()];
+            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => MyWork.RestoreSectionAsync(sectionId, CancellationToken.None)) with { RulesToFix = toFix, OnUndo = ReadAfterAsync });
         }));
         await Elements.FocusIfLostAsync(SECTION_BOX_ID);
         await removing;

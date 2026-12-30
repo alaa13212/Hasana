@@ -1,12 +1,12 @@
 @attribute [Route(Home.ROUTE)]
 @inherits ActingComponentBase
-@using System.Globalization
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.HomePages
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.HomePages
 @using Hasana.Server.Client.ActivityGrids
@@ -25,7 +25,7 @@
     <ChildContent>
         <div id="@ID" class="home">
             <PageHeading Text="@Localizer["Home"]" Title="Greeting">
-                <Facts><p id="home-date">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p></Facts>
+                <Facts><p id="home-date">@(Calendar is { Today: var today } ? Localizer["HomeDate", today] : NO_DATE)</p></Facts>
                 <Actions>
                     <div class="home-arranging">
                         <ActionButton Id="@ADD_ID" Class="btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddWidget"]" OnClick="StartAddingAsync"/>
@@ -118,7 +118,10 @@
     private const string ADD_ID = "add-widget";
     private const string TASK_QUERY = "task";
     private const string NOTE_QUERY = "note";
-    private const string DATE_FORMAT = "dddd, d MMMM";
+
+    /// <summary>What keeps the line of the date while the day is not known: a space that does not collapse.</summary>
+    private const string NO_DATE = "\u00A0";
+
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
 
@@ -157,6 +160,10 @@
     /// <summary>The person the page greets; null when no one is signed in.</summary>
     [CascadingParameter]
     private SignedInPerson? Person { get; set; }
+
+    /// <summary>The organisation's working calendar, whose today the page is dated; null until it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private WidgetArrangement? Arrangement => _changes.Shown;
 

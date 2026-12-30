@@ -218,7 +218,7 @@
                             <p class="text-muted text-xs"><UserText Text="@taskName"/></p>
                         }
                     </div>
-                    <div @onfocusin="() => HoldWhile(ref _isFocusOnClose)" @onfocusout="() => LetGo(ref _isFocusOnClose)">
+                    <div @onfocusin="() => HoldWhile(ref _isFocusOnClose)" @onfocusout="() => LetGo(ref _isFocusOnClose)" @onmousedown:preventDefault>
                         <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
                     </div>
                 </div>
@@ -244,7 +244,9 @@
                 }
                 @if (offer.CanUndo)
                 {
-                    <ActionButton Id="undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+                    <div class="self-start" @onmousedown:preventDefault>
+                        <ActionButton Id="undo-button" Class="btn-sm" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+                    </div>
                 }
             </div>
         </div>;

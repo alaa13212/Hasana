@@ -62,6 +62,18 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("#undo-button")]
+    [InlineData("#undo-close")]
+    public void Pressing_a_button_of_the_message_leaves_the_focus_in_the_box_being_typed_in(string button)
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, null));
+
+        Assert.True(message.Find(button).ParentElement!.HasAttribute("blazor:onmousedown:preventdefault"));
+    }
+
+    [Theory]
     [InlineData("en", "Assigned to Omar Salem", "Undo")]
     [InlineData("ar", "مسندة إلى Omar Salem", "تراجع")]
     public void An_assignment_offers_undo_in_each_language(string code, string sentence, string undo)
