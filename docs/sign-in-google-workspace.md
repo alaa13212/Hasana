@@ -57,7 +57,7 @@ Google shows its consent screen at every sign-in to Hasana, also to someone who 
 - One Hasana account links to one Google account. If another Google account later presents the same email, Hasana refuses.
 - When Google gives another email for someone who already signed in with it, their next Google sign-in makes it their Hasana email, also for password sign-in. Invites and password reset links sent to the earlier email stop working. If another person in Hasana already has the new email, the earlier one stays and the server log says so.
 - If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
-- To go back to passwords alone, choose **Disconnect the provider** on the **Sign-in provider** page. Hasana offers it while password sign-in is on, teams are managed in Hasana and an active workspace admin has a password. Sessions started with Google end at their next re-check, within 30 minutes; the others go on. People who only signed in with Google keep their work and need a new invite to set a password. If you connect Google again, everyone gets their own account back.
+- To go back to passwords alone, choose **Disconnect the provider** on the **Sign-in provider** page. Hasana offers it while password sign-in is on, teams are managed in Hasana and an active workspace admin has a password. Sessions started with Google end at their next re-check, within 30 minutes; the others go on. People who only signed in with Google keep their work and need a new invite to set a password. If you connect Google again, everyone gets their own account back. If you connect another provider, whoever has the verified email of an account there gets that account.
 
 ## Pictures
 

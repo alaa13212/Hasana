@@ -117,6 +117,17 @@ public sealed class DisconnectedProviderTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task Another_provider_connected_afterwards_gives_people_their_accounts_back_by_their_verified_email()
+    {
+        long sara = (await Server.SignInThroughProviderAsync(new CookieContainer(), SARA))!.Id;
+        await Settings.DisconnectAsync(Ct);
+
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(Server, Admin);
+
+        Assert.Equal(sara, (await Server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Subject = "sara-at-google" }))?.Id);
+    }
+
+    [Fact]
     public async Task While_password_sign_in_is_off_it_stays_connected()
     {
         await SignInProviderTests.TurnPasswordSignInOffAsync(Server, Admin);

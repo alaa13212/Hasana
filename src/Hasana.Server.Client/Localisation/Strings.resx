@@ -661,7 +661,7 @@
     <value>Nobody can sign in through {0} any more. Everyone who did is signed out within 30 minutes, and their agents stop. Those who signed in with a password stay signed in.</value>
   </data>
   <data name="DisconnectProviderReturn" xml:space="preserve">
-    <value>If you connect the same provider again, people get their own accounts back.</value>
+    <value>If you connect the same provider again, people get their own accounts back. With another provider, whoever has the verified email of an account there gets that account.</value>
   </data>
   <data name="ProviderOnlyPeopleOne" xml:space="preserve">
     <value>{0} person has signed in only through the provider. They keep their work and need a new invite to set a password.</value>
