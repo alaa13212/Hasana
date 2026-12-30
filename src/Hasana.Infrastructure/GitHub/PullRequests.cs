@@ -152,7 +152,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             throw new RefusedException(Refusal.TooManyPullRequestReads);
     }
 
-    /// <summary>Takes over what GitHub answered for the pull requests of one open task, unless something newer was read since.</summary>
+    /// <summary>Takes over what GitHub answered for the pull requests of one open task, unless something newer was read since; saves after each, as the next reads from the database whether the pause has ended.</summary>
     private async Task TakeOverAsync(Answers answers, CancellationToken cancellationToken)
     {
         TaskItem? task = await db.Tasks.Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == answers.TaskId, cancellationToken);
@@ -175,7 +175,6 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             }
 
             await TakeOverAsync(new Mirroring(task, state, deliverable, snapshot), cancellationToken);
-            // The next pull request reads from the database whether this one ended the pause.
             await changes.SaveSoFarAsync(cancellationToken);
         }
     }
