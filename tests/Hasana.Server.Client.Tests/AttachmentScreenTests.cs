@@ -106,6 +106,36 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-attach"));
     }
 
+    [Theory]
+    [InlineData("en", "Remove brief.pdf? A workspace admin can restore it for 30 days.", "Remove", "Keep it")]
+    [InlineData("ar", "هل تريد إزالة brief.pdf؟ يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.", "إزالة", "إبقاؤه")]
+    public void Taking_an_attachment_off_asks_in_its_place(string code, string question, string remove, string keep)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("brief.pdf", false)));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#remove-task-files-1").Click();
+
+        Assert.Equal(question, pane.Find("#remove-task-files-1-question").TextContent.Trim());
+        Assert.Equal([remove, keep], pane.FindAll("#task-files-1 button").Select(button => button.TextContent.Trim()));
+        AssertFitsAPhone(pane);
+        pane.Find("#remove-task-files-1-keep").Click();
+        Assert.Single(pane.FindAll("#remove-task-files-1"));
+        Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+    }
+
+    [Fact]
+    public void The_button_that_attaches_a_link_has_another_icon_than_the_editors_link_button()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        string? link = Render<Icon>(parameters => parameters.Add(shown => shown.Name, IconName.Link)).Find("path").GetAttribute("d");
+        Assert.NotEqual(link, pane.Find("#comment-attach-link-open path").GetAttribute("d"));
+    }
+
     [Fact]
     public void A_file_taken_off_leaves_at_once_and_comes_back_with_the_reason_when_that_is_refused()
     {
@@ -115,6 +145,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#remove-task-files-1").Click();
+        pane.Find("#remove-task-files-1-confirm").Click();
         Assert.Empty(pane.FindAll("#task-files-1"));
         Assert.Equal([1], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
 

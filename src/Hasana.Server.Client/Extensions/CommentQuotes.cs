@@ -5,7 +5,9 @@ using Hasana.Application.Mentions;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Extensions;
 
@@ -20,12 +22,12 @@ public static partial class CommentQuotes
 
     /// <summary>
     ///     The Markdown that quotes the start of <paramref name="comment" /> on one line and mentions its author, when that is a person, with room to write after it. What
-    ///     the comment quotes itself stays out, and work it mentions stays a Mention, which keeps its name from who may not read it.
+    ///     the comment quotes itself stays out, and work it mentions stays a Mention, which keeps its name from who may not read it; work private to the one who quotes reads as the words they see for it.
     /// </summary>
-    public static string QuoteOf(this NavigationManager navigation, CommentView comment)
+    public static string QuoteOf(this NavigationManager navigation, CommentView comment, IStringLocalizer<Strings> localizer)
     {
         List<string> mentions = new();
-        string marked = Mention().Replace(Quoted().Replace(comment.BodyHtml, " "), found =>
+        string marked = Mention().Replace(Quoted().Replace(comment.BodyHtml.WithPrivateWords(localizer), " "), found =>
         {
             string address = navigation.ToAbsoluteUri(WebUtility.HtmlDecode(found.Groups["address"].Value)).AbsoluteUri;
             if (navigation.ItemAt(address) is not { } link)

@@ -12612,6 +12612,51 @@
   <data name="DeleteAttachmentQuestion" xml:space="preserve">
     <value>Delete {0} for good?</value>
   </data>
+  <data name="RemoveAttachmentQuestion" xml:space="preserve">
+    <value>Remove {0}? A workspace admin can restore it for {1} days.</value>
+  </data>
+  <data name="RemoveRoundUnread" xml:space="preserve">
+    <value>If it holds questions, they leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundCloseInstead" xml:space="preserve">
+    <value>To stop the answers but keep the questions, choose “{0}” on the task instead.</value>
+  </data>
+  <data name="RemoveRoundQuestionsZero" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersZero" xml:space="preserve">
+    <value>Nobody has begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOne" xml:space="preserve">
+    <value>Its question leaves the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOne" xml:space="preserve">
+    <value>One person has begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsTwo" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersTwo" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsFew" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersFew" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsMany" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersMany" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOther" xml:space="preserve">
+    <value>Its {0} questions leave the task for everyone.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOther" xml:space="preserve">
+    <value>{0} people have begun answering.</value>
+  </data>
   <data name="DeleteAttachment" xml:space="preserve">
     <value>Delete file</value>
   </data>

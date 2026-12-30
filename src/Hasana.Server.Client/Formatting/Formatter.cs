@@ -14,6 +14,9 @@ internal sealed class Formatter(TimeProvider clock, IStringLocalizer<Strings> lo
     /// <summary>How far from now a moment is still counted in months.</summary>
     private const int DAYS_BEFORE_YEARS = 345;
 
+    /// <summary>How the number of a file's size is written, before its unit.</summary>
+    private const string SIZE_NUMBER = "0.#";
+
     private const double DAYS_IN_MONTH = 29.5;
     private const int DAYS_IN_YEAR = 365;
 
@@ -35,7 +38,7 @@ internal sealed class Formatter(TimeProvider clock, IStringLocalizer<Strings> lo
 
     public string BrowserTime(DateTimeOffset at) => $"{BrowserDate(at)} {InBrowser(at).ToString("t", CultureInfo.CurrentCulture)}";
 
-    public string FileSize(long bytes) => ByteSize.FromBytes(bytes).ToString("0.#", CultureInfo.CurrentCulture);
+    public string FileSize(long bytes) => ByteSize.FromBytes(bytes).ToString(bytes == 0 ? $"{SIZE_NUMBER} {ByteSize.ByteSymbol}" : SIZE_NUMBER, CultureInfo.CurrentCulture);
 
     private static (MomentUnit Unit, int Count) Count(TimeSpan distance) => distance switch
     {

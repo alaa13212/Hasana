@@ -41,7 +41,7 @@ internal static class MarkdownExtensions
         return mentions;
     }
 
-    /// <summary>Whether the document says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>
+    /// <summary>Whether a reader sees anything in the document besides showing or linking the files of <paramref name="fileIds" />.</summary>
     public static bool HasWordsBesides(this MarkdownDocument document, IReadOnlyCollection<long> fileIds)
     {
         HashSet<MarkdownObject> own = new();
@@ -52,7 +52,7 @@ internal static class MarkdownExtensions
         }
 
         return document.Descendants().Where(node => !own.Contains(node))
-            .Any(node => (node is LinkInline link && MentionLink.TryParseKind(link.Url, out _)) || !string.IsNullOrWhiteSpace(node.OwnText()));
+            .Any(node => (node is LinkInline link && MentionLink.TryParseKind(link.Url, out _)) || node.OwnText().HasVisibleCharacter());
     }
 
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>

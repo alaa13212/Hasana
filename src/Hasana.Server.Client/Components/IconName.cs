@@ -157,4 +157,5 @@ public enum IconName
     CloudOff,
     ExternalLink,
     Appearance,
+    World,
 }

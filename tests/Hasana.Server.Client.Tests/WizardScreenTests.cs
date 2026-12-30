@@ -759,6 +759,62 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Assert.Single(Server.CallsTo<IWizardRoundService>(service => service.ReopenAsync(0, default)));
     }
 
+    [Theory]
+    [InlineData("en", "Its 3 questions leave the task for everyone.", "2 people have begun answering.", "Close questions")]
+    [InlineData("ar", "فيه 3 أسئلة تختفي من المهمة لدى الجميع.", "بدأ شخصان الإجابة.", "إغلاق الأسئلة")]
+    public void Removing_the_file_of_a_round_says_what_goes_with_it_and_points_to_closing_it(string code, string questions, string answerers, string close)
+    {
+        UseLanguage(code);
+        WizardRoundSummary round = CHECKOUT with { CanChange = true, People = [new WizardProgress(HUDA).Begun(true), new WizardProgress(SARA).Begun(true)] };
+        IRenderedComponent<TaskPane> pane = ShowTask(round);
+
+        pane.Find("#remove-task-files-1").Click();
+
+        string words = TextOf(pane, "#remove-task-files-1-question");
+        Assert.Contains(questions, words, StringComparison.Ordinal);
+        Assert.Contains(answerers, words, StringComparison.Ordinal);
+        Assert.Contains(close, words, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+
+        IRenderedComponent<TaskPane> closed = ShowTask(round with { IsClosed = true, People = [] });
+        closed.Find("#remove-task-files-1").Click();
+        Assert.Contains(questions, TextOf(closed, "#remove-task-files-1-question"), StringComparison.Ordinal);
+        Assert.DoesNotContain(close, TextOf(closed, "#remove-task-files-1-question"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", false, "If it holds questions, they leave the task for everyone.")]
+    [InlineData("en", true, "If it holds questions, they leave the task for everyone.")]
+    [InlineData("ar", false, "إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.")]
+    [InlineData("ar", true, "إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.")]
+    public void The_file_of_a_round_says_it_may_hold_questions_and_is_removed_while_they_cannot_be_read(string code, bool isRefused, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT);
+        if (isRefused)
+            Server.Refuse<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), Refusal.UnknownTask);
+        else
+            Server.Hold<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default));
+
+        pane.Find("#remove-task-files-1").Click();
+        Assert.Equal(words, TextOf(pane, "#remove-task-files-1-round"));
+        pane.Find("#remove-task-files-1-confirm").Click();
+
+        Assert.Single(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+    }
+
+    [Fact]
+    public void The_file_that_turns_out_to_hold_no_round_says_nothing_of_questions()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT);
+        Server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), []);
+
+        pane.Find("#remove-task-files-1").Click();
+
+        Assert.Empty(pane.FindAll("#remove-task-files-1-round"));
+    }
+
     [Fact]
     public void A_person_asked_shows_at_once_and_goes_with_the_reason_when_that_is_refused()
     {
@@ -884,7 +940,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
 
     private IRenderedComponent<TaskPane> ShowTask(WizardRoundSummary round)
     {
-        AttachmentView file = new(ROUND_FILE, "checkout.json", null, 2048, false, HUDA, DefaultServerAnswers.POSTED);
+        AttachmentView file = new(ROUND_FILE, "checkout.json", null, 2048, false, HUDA, DefaultServerAnswers.POSTED, CanRemove: true);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Attachments = [file] });
         AnswerRound(round);
         return WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK)));

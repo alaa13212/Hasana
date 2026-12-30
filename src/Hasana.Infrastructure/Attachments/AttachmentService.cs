@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
+using Hasana.Application.Extensions;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -164,7 +165,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             if (comment.AuthorId != session.RequirePersonId())
                 throw new RefusedException(Refusal.AttachmentChangeNotAllowed);
 
-            if (comment.Body.Length == 0 && !await db.Attachments.AnyAsync(other => other.CommentId == comment.Id && other.Id != attachment.Id, cancellationToken))
+            if (!comment.Body.ParseMarkdown(cancellationToken).HasWordsBesides([attachment.Id]) && !await db.Attachments.AnyAsync(other => other.CommentId == comment.Id && other.Id != attachment.Id, cancellationToken))
                 throw new RefusedException(Refusal.LastInComment);
 
             attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());

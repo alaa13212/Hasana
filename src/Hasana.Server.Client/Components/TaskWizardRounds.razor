@@ -2,7 +2,6 @@
 @using Hasana.Application.People
 @using Hasana.Application.Tasks
 @using Hasana.Application.WizardRounds
-@using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Viewing
@@ -119,7 +118,7 @@
 
     protected override Task ReadAsync(CancellationToken cancellationToken)
     {
-        if ((Detail.Attachments ?? []).Any(file => file is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(file.Name)))
+        if ((Detail.Attachments ?? []).Any(file => file.CanBeWizardRound))
             return _rounds!.BeginLoadAsync(Detail.Id);
 
         _rounds!.Clear();

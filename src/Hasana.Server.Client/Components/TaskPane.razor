@@ -390,7 +390,7 @@
                             }
                         </Actions>
                         <ChildContent>
-                            <AttachmentList Id="task-files" Items="task.Attachments ?? []" OnChanged="ReloadPaneAsync"/>
+                            <AttachmentList Id="task-files" Items="task.Attachments ?? []" TaskId="TaskId" AfterRemovalId="task-attach-file" OnChanged="ReloadPaneAsync"/>
                         </ChildContent>
                     </PageSection>
                 }

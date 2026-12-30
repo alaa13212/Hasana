@@ -48,6 +48,18 @@ public sealed class FormatterTests : LocalisedContextBase
     [InlineData(-18000, "5 hours from now", "بعد 5 ساعات")]
     public void Hours_and_shorter_take_the_noun_their_number_asks_for(int secondsAgo, string english, string arabic) => Assert.Equal((english, arabic), WordsFor(TimeSpan.FromSeconds(secondsAgo)));
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void The_size_of_an_empty_file_is_in_bytes(string code)
+    {
+        UseLanguage(code);
+
+        IFormatter formatter = Services.GetRequiredService<IFormatter>();
+
+        Assert.Equal(["0 B", "1 B", "2 KB"], new long[] { 0, 1, 2048 }.Select(formatter.FileSize));
+    }
+
     [Fact]
     public void A_relative_time_follows_the_clock_as_it_moves()
     {

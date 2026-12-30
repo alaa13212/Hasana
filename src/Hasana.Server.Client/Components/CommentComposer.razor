@@ -130,7 +130,7 @@
 
         await Elements.FocusAsync(FIELD_ID);
         await _editor!.FlushAsync();
-        _form.Body = _form.Body.FollowedBy(Navigation.QuoteOf(comment));
+        _form.Body = _form.Body.FollowedBy(Navigation.QuoteOf(comment, Localizer));
         StateHasChanged();
     }
 
