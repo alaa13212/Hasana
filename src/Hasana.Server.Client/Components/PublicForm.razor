@@ -14,7 +14,7 @@
 <div class="public-form">
     <PublicFormBand/>
     <main class="public-form-body">
-        @if (Refusal is Application.Refusals.Refusal.FormClosed && _sent is null)
+        @if (Refusal is Application.Refusals.Refusal.FormClosed && _filling is null)
         {
             <PageHeading Text="@Localizer.Name(Application.Refusals.Refusal.FormClosed)"/>
         }

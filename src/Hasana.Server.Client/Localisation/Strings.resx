@@ -8077,7 +8077,7 @@
     <value>This form does not exist.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms. An agent cannot.</value>
+    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms.</value>
   </data>
   <data name="DeleteForm" xml:space="preserve">
     <value>Delete form</value>
@@ -9919,7 +9919,7 @@
     <value>This rule does not exist.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake. An agent cannot.</value>
+    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>Enter the rule's name.</value>
@@ -10420,7 +10420,7 @@
     <value>The role {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
-    <value>{0} is used by rules</value>
+    <value>{0} is in use</value>
   </data>
   <data name="RuleUseIntro" xml:space="preserve">
     <value>Once this is done, these rules need fixing:</value>
@@ -15848,5 +15848,35 @@
   </data>
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="AppliesAtOnce" xml:space="preserve">
+    <value>Applies at once</value>
+  </data>
+  <data name="AppliesAtOnceHint" xml:space="preserve">
+    <value>What you change here takes effect right away.</value>
+  </data>
+  <data name="AppliesOnSave" xml:space="preserve">
+    <value>Applies once you save</value>
+  </data>
+  <data name="AppliesOnSaveHint" xml:space="preserve">
+    <value>What you change here takes effect once you save the form.</value>
+  </data>
+  <data name="AfterSendingAnyoneHint" xml:space="preserve">
+    <value>What people read once they have sent the form. Those signed in also get a link to their task.</value>
+  </data>
+  <data name="AnswersStayHere" xml:space="preserve">
+    <value>Your answers stay on this page until you leave it, so copy what you want to keep.</value>
+  </data>
+  <data name="FormUseIntro" xml:space="preserve">
+    <value>Tasks from these forms will come without it:</value>
+  </data>
+  <data name="TagIsMissing" xml:space="preserve">
+    <value>A tag is missing</value>
+  </data>
+  <data name="SectionIsMissing" xml:space="preserve">
+    <value>A section is missing</value>
+  </data>
+  <data name="RemovedSection" xml:space="preserve">
+    <value>A removed section</value>
   </data>
 </root>

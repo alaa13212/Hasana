@@ -1,15 +1,26 @@
+using Hasana.Application.Filtering;
+
 namespace Hasana.Application.Rules;
 
-/// <summary>The Rules that use something about to be removed: those of projects the caller may read and of Intakes, in the order of what they belong to and their places, and how many the caller may not read.</summary>
+/// <summary>The Rules and Forms that use something about to be removed: the Rules of projects the caller may read and of Intakes, in the order of what they belong to and their places, and how many the caller may not read.</summary>
 /// <param name="MoreCount">How many Rules the caller may read there are beyond the first <see cref="MAX_NAMED" />.</param>
 public sealed record RulesInUse(IReadOnlyList<RuleInUse> Rules, int MoreCount, int HiddenCount)
 {
     /// <summary>The most Rules one answer names.</summary>
     public const int MAX_NAMED = 100;
 
-    /// <summary>Whether any Rule uses it.</summary>
-    public bool HasAny => Rules.Count + MoreCount + HiddenCount > 0;
+    /// <summary>The Forms of the project a section, Custom field or Tag is removed from that use it, in the order they were made; empty for any other thing.</summary>
+    public IReadOnlyList<FilterChoice> Forms { get; init; } = [];
 
-    /// <summary>What there is to tell with <paramref name="named" />, the first <see cref="MAX_NAMED" /> of the Rules the caller may read, and how many Rules they may and may not read.</summary>
-    public static RulesInUse From(IReadOnlyList<RuleInUse> named, (int Readable, int Hidden) counts) => new(named, Math.Max(0, counts.Readable - named.Count), counts.Hidden);
+    /// <summary>Whether any Rule uses it.</summary>
+    public bool HasRules => Rules.Count + MoreCount + HiddenCount > 0;
+
+    /// <summary>Whether any Rule or Form uses it.</summary>
+    public bool HasAny => HasRules || Forms.Count > 0;
+
+    /// <summary>What there is to tell of <paramref name="readout" />.</summary>
+    public static RulesInUse From(RulesInUseReadout readout) => new(readout.Named, Math.Max(0, readout.ReadableCount - readout.Named.Count), readout.HiddenCount) { Forms = readout.Forms };
 }
+
+/// <summary>What was read of the users of a thing: the first <see cref="RulesInUse.MAX_NAMED" /> of the Rules the caller may read, how many they may and may not read, and the Forms.</summary>
+public readonly record struct RulesInUseReadout(IReadOnlyList<RuleInUse> Named, int ReadableCount, int HiddenCount, IReadOnlyList<FilterChoice> Forms);

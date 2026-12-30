@@ -176,8 +176,8 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "\u2068Urgent\u2069 is used by rules", "Goes on and skips an action", "Stops until it is fixed", "And 3 more rules.", "1 rule in a project you cannot read.")]
-    [InlineData("ar", "تستخدم القواعد \u2068Urgent\u2069", "تستمر وتتخطى إجراءً", "تتوقف إلى أن تُصلَح", "و3 قواعد أخرى.", "قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.")]
+    [InlineData("en", "\u2068Urgent\u2069 is in use", "Goes on and skips an action", "Stops until it is fixed", "And 3 more rules.", "1 rule in a project you cannot read.")]
+    [InlineData("ar", "\u2068Urgent\u2069 قيد الاستخدام", "تستمر وتتخطى إجراءً", "تتوقف إلى أن تُصلَح", "و3 قواعد أخرى.", "قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.")]
     public void Removing_what_rules_use_names_them_first_and_goes_on_once_confirmed(string code, string title, string skips, string stops, string more, string hidden)
     {
         UseLanguage(code);
@@ -200,6 +200,29 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         Assert.Equal(TAG, Assert.Single(Removed()).TagId);
         RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesUsingAsync(default!, default)));
         Assert.Equal((RuleThing.Tag, DefaultServerAnswers.LAUNCH, TAG), (asked.Thing, asked.ProjectId, Assert.Single(asked.Ids)));
+    }
+
+    [Theory]
+    [InlineData("en", false, "Tasks from these forms will come without it:")]
+    [InlineData("en", true, "Once this is done, these rules need fixing:")]
+    [InlineData("ar", false, "المهام الواردة من هذه النماذج ستأتي من دونه:")]
+    [InlineData("ar", true, "بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:")]
+    public void Removing_what_forms_use_names_them_with_rules_or_without(string code, bool hasRules, string intro)
+    {
+        UseLanguage(code);
+        Uses(new RulesInUse(hasRules ? [new RuleInUse(4, "Tag it", "Launch", HasToStop: false)] : [], 0, 0) { Forms = [new FilterChoice(71, "Banner request"), new FilterChoice(72, "طلب لافتة")] });
+        IRenderedComponent<ProjectTags> tags = ShowTags();
+
+        tags.Find($"#unlist-tag-{TAG}").Click();
+
+        Assert.Equal(["tag-rules"], _elements.OpenedDialogs);
+        Assert.Empty(Removed());
+        Assert.Contains(intro, tags.Find("#tag-rules").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["Banner request", "طلب لافتة"], tags.FindAll("#tag-rules-rules-forms li").Select(form => form.TextContent));
+        Assert.Equal(hasRules, tags.FindAll("#tag-rules-rules-forms-intro").Count == 1);
+        AssertFitsAPhone(tags);
+        tags.Find("#tag-rules-confirm").Click();
+        Assert.Single(Removed());
     }
 
     [Fact]

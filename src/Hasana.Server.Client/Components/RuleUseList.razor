@@ -1,3 +1,4 @@
+@using Hasana.Application.Filtering
 @using Hasana.Application.Rules
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -24,14 +25,27 @@
     {
         <p id="@($"{Id}-hidden")">@Localizer["RuleUseHidden".PluralKey(Uses.HiddenCount), Uses.HiddenCount]</p>
     }
+    @if (Uses.Forms.Count > 0)
+    {
+        @if (Uses.HasRules)
+        {
+            <p id="@($"{Id}-forms-intro")">@Localizer["FormUseIntro"]</p>
+        }
+        <ul id="@($"{Id}-forms")" class="rule-uses-list">
+            @foreach (FilterChoice form in Uses.Forms)
+            {
+                <li @key="form.Id" class="rule-use font-medium"><UserText Text="@form.Name"/></li>
+            }
+        </ul>
+    }
 </div>
 
 @code {
-    /// <summary>The element id of the list, which the id of each Rule in it starts with.</summary>
+    /// <summary>The element id of the list, which the ids of the Rules and Forms in it start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The Rules that are told.</summary>
+    /// <summary>The Rules and Forms that are told.</summary>
     [Parameter, EditorRequired]
     public RulesInUse Uses { get; set; } = null!;
 

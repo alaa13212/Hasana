@@ -151,9 +151,11 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         Assert.Equal([none, "Urgent"], page.FindAll("#question-options-0-tag option").Select(option => option.TextContent));
         Assert.Equal([none, "Urgent", old], page.FindAll("#question-options-1-tag option").Select(option => option.TextContent));
         Assert.NotEmpty(page.FindAll("#ask-tags"));
+        Assert.Equal(code == "ar" ? "وسم مفقود" : "A tag is missing", page.Find("#form-questions .field-missing").TextContent);
         page.Find("#question-options-0-tag").Change("1");
 
-        Assert.Equal("Which channel?", page.Find("#form-task-tags").TextContent.Trim());
+        Assert.Equal("Which channel?", page.Find("#form-task-tags .form-filler").TextContent.Trim());
+        Assert.Equal(code == "ar" ? "وسم مفقود" : "A tag is missing", page.Find("#form-tag-missing").TextContent);
         Assert.Equal([URGENT, RETIRED], Save(page).Questions[1].Options.Select(option => option.TagId!.Value));
         AssertFitsAPhone(page);
     }

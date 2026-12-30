@@ -279,6 +279,71 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         Assert.Equal([null, PRINT], saved.Questions[1].Options.Select(option => option.SectionId));
     }
 
+    [Theory]
+    [InlineData("en", "A section is missing", "A removed section", "No section", "The form's own section")]
+    [InlineData("ar", "قسم مفقود", "قسم أُزيل", "بلا قسم", "قسم النموذج نفسه")]
+    public void A_form_and_a_question_whose_section_is_gone_say_so_until_another_choice_is_made(string code, string missing, string gone, string none, string own)
+    {
+        UseLanguage(code);
+        FormQuestionView channel = BANNER_FORM.Questions[1] with { IsSectionPicker = true, Options = [new FormOptionView(21, "Web") { HasLostSection = true }, new FormOptionView(22, "Poster") { SectionId = PRINT }] };
+        Answer(BANNER_FORM with { HasLostSection = true, Questions = [BANNER_FORM.Questions[0], channel] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Assert.Equal(missing, page.Find("#form-section-missing").TextContent);
+        Assert.Equal(missing, page.Find("#form-questions .field-missing").TextContent);
+        Assert.Equal((true, true), (Save(page).HasLostSection, Save(page).Questions[1].Options[0].HasLostSection));
+
+        page.Find("#form-settings").Click();
+        Assert.Equal([gone, none, "Web work", "Print work"], page.FindAll("#form-section option").Select(option => option.TextContent));
+        Assert.Equal([gone, own, "Web work", "Print work"], page.FindAll("#answer-section-0 option").Select(option => option.TextContent));
+        AssertFitsAPhone(page);
+        page.Find("#form-section").Change("1");
+        page.Find("#answer-section-0").Change("2");
+
+        Assert.Empty(page.FindAll(".field-missing, #form-section-missing"));
+        FormContentForm saved = Save(page);
+        Assert.Equal((false, null), (saved.HasLostSection, saved.SectionId));
+        Assert.Equal((false, WEB), (saved.Questions[1].Options[0].HasLostSection, saved.Questions[1].Options[0].SectionId));
+    }
+
+    [Fact]
+    public async Task The_last_section_gone_stays_marked_until_the_person_lets_go_of_it()
+    {
+        UseLanguage("en");
+        FormQuestionView channel = BANNER_FORM.Questions[1] with { IsSectionPicker = true, Options = [new FormOptionView(21, "Web") { SectionId = WEB }, new FormOptionView(22, "Poster")] };
+        FormBuilderView picking = BANNER_FORM with { SectionId = WEB, Questions = [BANNER_FORM.Questions[0], channel] };
+        Answer(picking);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Answer(picking with { SectionId = null, HasLostSection = true, Places = BANNER_FORM.Places with { Sections = [] } });
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.NotEmpty(page.FindAll("#form-section-missing"));
+        Assert.NotEmpty(page.FindAll("#form-questions .field-missing"));
+        page.Find("#form-question-1").Click();
+        page.Find("#answer-section-0").Change("1");
+        page.Find("#form-settings").Click();
+        page.Find("#form-section").Change("1");
+        Assert.Empty(page.FindAll(".field-missing, #form-section-missing"));
+    }
+
+    [Theory]
+    [InlineData("en", "Applies at once", "Applies once you save", "What people read once they have sent the form. Those signed in also get a link to their task.")]
+    [InlineData("ar", "يسري فورًا", "يسري بعد الحفظ", "ما يقرؤه الناس بعد إرسال النموذج. ومن سجّل الدخول يجد أيضًا رابط مهمته.")]
+    public void The_settings_that_apply_at_once_stand_apart_from_those_that_wait_for_the_save(string code, string atOnce, string onSave, string hint)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Audience = FormAudience.Anyone, CanOpenToAnyone = true, CanBeOffered = true });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+
+        page.Find("#form-settings").Click();
+
+        Assert.Equal((atOnce, onSave), (page.Find("#form-settings-at-once h3").TextContent, page.Find("#form-settings-on-save h3").TextContent));
+        Assert.All(["#form-audience-Anyone", "#form-link", "#form-offer"], control => Assert.NotNull(page.Find($"#form-settings-at-once {control}")));
+        Assert.All(["#form-name-ask", "#form-pace-OnePage", "#form-target", "#form-section", "#form-naming", "#form-after-sending"], control => Assert.NotNull(page.Find($"#form-settings-on-save {control}")));
+        Assert.Contains(hint, page.Find("#form-settings-on-save").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public async Task A_target_someone_else_saved_meanwhile_is_kept_unless_it_was_changed_here()
     {

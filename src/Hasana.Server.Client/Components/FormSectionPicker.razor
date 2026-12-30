@@ -1,0 +1,44 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="long?" Id="@Id" Label="@Label" Items="Items" ItemText="TextOf" Value="IsLost ? LOST_ID : SectionId" ValueChanged="PickAsync"/>
+
+@code {
+    /// <summary>What stands for a section that is gone, which no section has as its id.</summary>
+    private const long LOST_ID = -1;
+
+    /// <summary>The element id of the picker.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the picker.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words for picking no section.</summary>
+    [Parameter, EditorRequired]
+    public string NoneText { get; set; } = string.Empty;
+
+    /// <summary>The project's sections, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FilterChoice> Sections { get; set; } = [];
+
+    /// <summary>The id of the section picked; null for none.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>Whether the section picked before is gone, which shows until another choice is made.</summary>
+    [Parameter]
+    public bool IsLost { get; set; }
+
+    /// <summary>Runs with the id of the section picked, or null for none.</summary>
+    [Parameter]
+    public EventCallback<long?> OnPicked { get; set; }
+
+    private IReadOnlyList<long?> Items => [.. IsLost ? [LOST_ID] : Array.Empty<long?>(), null, .. Sections.Select(section => (long?)section.Id)];
+
+    private string TextOf(long? id) => id == LOST_ID ? Localizer["RemovedSection"] : Sections.NameOf(id) ?? NoneText;
+
+    private Task PickAsync(long? id) => id == LOST_ID ? Task.CompletedTask : OnPicked.InvokeAsync(id);
+}

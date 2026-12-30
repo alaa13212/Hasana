@@ -1,8 +1,10 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -45,7 +47,22 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
             .AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Team).Include(rule => rule.Person).ToListAsync(cancellationToken);
         long[] namedIds = named.Select(rule => rule.Id).ToArray();
         List<long> stoppingIds = found.Stopping is { } stopping ? await stopping.Where(rule => namedIds.Contains(rule.Id)).Select(rule => rule.Id).ToListAsync(cancellationToken) : [];
-        return RulesInUse.From(named.Select(rule => RuleInUse.From(rule, stoppingIds.Contains(rule.Id))).ToList(), (readableCount, Math.Max(0, hiddenCount)));
+        List<FilterChoice> forms = await FormsUsing(query).OrderBy(form => form.Id).Select(FilterChoice.FromItem<Form>()).ToListAsync(cancellationToken);
+        return RulesInUse.From(new RulesInUseReadout(named.Select(rule => RuleInUse.From(rule, stoppingIds.Contains(rule.Id))).ToList(), readableCount, Math.Max(0, hiddenCount), forms));
+    }
+
+    /// <summary>The Forms of the project <paramref name="query" /> names that use one of the sections, Custom fields or Tags it asks about; none for any other thing.</summary>
+    private IQueryable<Form> FormsUsing(RuleUseQuery query)
+    {
+        long?[] ids = query.Ids.Select(id => (long?)id).ToArray();
+        IQueryable<Form> own = db.Forms.Where(form => form.ProjectId == query.ProjectId);
+        return query.Thing switch
+        {
+            RuleThing.Section => own.Where(form => ids.Contains(form.SectionId) || form.Questions.Any(question => question.IsSectionPicker && question.Options.Any(option => ids.Contains(option.SectionId)))),
+            RuleThing.Field => own.Where(form => form.Questions.Any(question => ids.Contains(question.CustomFieldId))),
+            RuleThing.Tag => own.Where(form => form.Questions.Any(question => question.Options.Any(option => ids.Contains(option.TagId)))),
+            _ => own.Where(_ => false),
+        };
     }
 
     private RuleSearch Naming(NamedThings things) => new(db.Rules.Naming(things), db.Rules.NeedingToRun(things));

@@ -33,7 +33,7 @@
         </div>
     </div>
 }
-else if (IsMissing || _kept is not { Keeper.CanTakeTyping: true } kept)
+else if (_kept is not { Keeper.CanTakeTyping: true } kept)
 {
     <PageInWaiting Refusal="Refusal"/>
 }
@@ -53,6 +53,15 @@ else
             {
                 <FormFill Form="kept.Form" Answers="kept.Filling" Model="kept.Filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAnswerChanged="kept.Keeper.Notice" OnAccepted="ShowSent">
                     <Notice>
+                        @if (_closed is { } closed)
+                        {
+                            <div id="form-closed" class="alert alert-soft alert-warning" role="alert">
+                                <div>
+                                    <p class="font-medium">@Localizer.Name(closed)</p>
+                                    <p>@Localizer["AnswersStayHere"]</p>
+                                </div>
+                            </div>
+                        }
                         <RefusalAlert Refusal="Refusal"/>
                         <DraftNotes IdPrefix="form-draft" IsUnread="kept.Keeper.IsUnread" UnreadKey="FormDraftUnreadNote"/>
                     </Notice>
@@ -75,6 +84,8 @@ else
     private FormDraftView? _waiting;
     private KeptFilling? _kept;
     private SentForm? _sent;
+    /// <summary>Why the Form takes no answers since its draft went; null while it takes them.</summary>
+    private Refusal? _closed;
     private LiveWatches _watches = null!;
 
     /// <summary>The key of the Form's link.</summary>
@@ -133,7 +144,7 @@ else
         if (_kept is not null)
             _ = _kept.DisposeAsync().AsTask();
 
-        (_form, _waiting, _kept, _sent) = (null, null, null, null);
+        (_form, _waiting, _kept, _sent, _closed) = (null, null, null, null, null);
     }
 
     /// <summary>Starts from the person's draft once both the Form and today's date are known.</summary>
@@ -149,11 +160,31 @@ else
             FocusOnceShown(QuestionField.IdOf(first));
     }
 
-    /// <summary>Shows what was done to the draft elsewhere, and reads the Form again when the draft is gone, which it is once the Form is deleted.</summary>
+    /// <summary>Shows what was done to the draft elsewhere, and reads the Form again when the draft is gone; one that went with the Form leaves the answers on the page.</summary>
     private async Task FollowDraftAsync()
     {
-        if (_kept is { } kept && _sent is null && await kept.Keeper.FollowAsync())
+        if (_kept is not { } kept || _sent is not null)
+            return;
+
+        if (await kept.Keeper.FollowAsync(IsTakingAnswersAsync))
             await StartAgainAsync();
+        else if (kept.Keeper.Version > 0)
+            _closed = null;
+    }
+
+    /// <summary>Whether the Form takes answers now; remembers why when it does not.</summary>
+    private async Task<bool> IsTakingAnswersAsync()
+    {
+        try
+        {
+            await FormService.GetOpenFormAsync(Key, CancellationToken.None);
+            return true;
+        }
+        catch (RefusedException refused) when (refused.Reason != Application.Refusals.Refusal.NoConnection)
+        {
+            _closed = refused.Reason;
+            return false;
+        }
     }
 
     private Task DiscardWaitingAsync() => ActAsync(async () =>

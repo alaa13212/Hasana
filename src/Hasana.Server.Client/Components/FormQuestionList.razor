@@ -15,10 +15,7 @@
                 <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
                         @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
                 <span class="text-muted text-sm">@Localizer.ListOfWords(FactsOf(question))</span>
-                @if (Places.IsFieldMissing(question))
-                {
-                    <span class="badge badge-soft badge-warning badge-sm field-missing">@Localizer["FieldIsMissing"]</span>
-                }
+                <MissingBadges Question="question" Places="Places"/>
                 @if (Content.EarlierOf(question) is { } earlier)
                 {
                     <span class="shown-for text-muted text-sm">

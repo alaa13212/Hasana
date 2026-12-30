@@ -8077,7 +8077,7 @@
     <value>هذا النموذج غير موجود.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه.</value>
   </data>
   <data name="DeleteForm" xml:space="preserve">
     <value>حذف النموذج</value>
@@ -9919,7 +9919,7 @@
     <value>هذه القاعدة غير موجودة.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده وموزّعوه، أو قائد فريق أعلى منه أو موزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده وموزّعوه، أو قائد فريق أعلى منه أو موزّعوه.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>أدخل اسم القاعدة.</value>
@@ -10420,7 +10420,7 @@
     <value>الدور {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
-    <value>تستخدم القواعد {0}</value>
+    <value>{0} قيد الاستخدام</value>
   </data>
   <data name="RuleUseIntro" xml:space="preserve">
     <value>بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:</value>
@@ -15848,5 +15848,35 @@
   </data>
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} مشروع لم يُوافَق عليها بعد أو أُعيدت.</value>
+  </data>
+  <data name="AppliesAtOnce" xml:space="preserve">
+    <value>يسري فورًا</value>
+  </data>
+  <data name="AppliesAtOnceHint" xml:space="preserve">
+    <value>ما تغيّره هنا يسري في الحال.</value>
+  </data>
+  <data name="AppliesOnSave" xml:space="preserve">
+    <value>يسري بعد الحفظ</value>
+  </data>
+  <data name="AppliesOnSaveHint" xml:space="preserve">
+    <value>ما تغيّره هنا لا يسري إلا بعد حفظ النموذج.</value>
+  </data>
+  <data name="AfterSendingAnyoneHint" xml:space="preserve">
+    <value>ما يقرؤه الناس بعد إرسال النموذج. ومن سجّل الدخول يجد أيضًا رابط مهمته.</value>
+  </data>
+  <data name="AnswersStayHere" xml:space="preserve">
+    <value>تبقى إجاباتك في هذه الصفحة حتى تغادرها، فانسخ ما تريد الاحتفاظ به.</value>
+  </data>
+  <data name="FormUseIntro" xml:space="preserve">
+    <value>المهام الواردة من هذه النماذج ستأتي من دونه:</value>
+  </data>
+  <data name="TagIsMissing" xml:space="preserve">
+    <value>وسم مفقود</value>
+  </data>
+  <data name="SectionIsMissing" xml:space="preserve">
+    <value>قسم مفقود</value>
+  </data>
+  <data name="RemovedSection" xml:space="preserve">
+    <value>قسم أُزيل</value>
   </data>
 </root>

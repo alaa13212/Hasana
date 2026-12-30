@@ -67,6 +67,7 @@ internal static class FormWritingExtensions
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.SectionId = content.SectionId;
+        form.HasLostSection = content is { SectionId: null, HasLostSection: true };
         form.Pace = content.Pace;
         form.NameAsk = content.NameAsk;
         form.EmailAsk = content.EmailAsk;
@@ -156,6 +157,7 @@ internal static class FormWritingExtensions
             option.FieldOptionId = content.FieldOptionId;
             option.TagId = content.TagId;
             option.SectionId = asked.IsSectionPicker ? content.SectionId : null;
+            option.HasLostSection = asked.IsSectionPicker && content is { SectionId: null, HasLostSection: true };
             written.Add(content.Key, option);
         }
 
