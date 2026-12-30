@@ -47,6 +47,9 @@ public sealed record DeliverableView(
     /// <summary>Whether the account of the current round's Author is deactivated.</summary>
     public bool IsAuthorDeactivated { get; init; }
 
+    /// <summary>The leads who have the move while it is stalled and its Author is deactivated, by name; none otherwise or when no team has one.</summary>
+    public IReadOnlyList<PersonSummary> StallAskers { get; init; } = [];
+
     /// <summary>The Required reviewers who can no longer review and whom nobody stands in for: those the round that waits goes without, or the next one would when the reader may ask for it.</summary>
     public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
 
@@ -98,6 +101,7 @@ public sealed record DeliverableView(
             CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
+            StallAskers = deliverable.IsStalled && current.Author.IsDeactivated ? reading.StallAskers : [],
             UnableRequired = reading.UnableRequired,
             Declines = deliverable.IsPending ? reading.Declines.Where(decline => !deliverable.IsReviewer(decline.Person.Id)).ToList() : [],
             LeftOut = reviewers.Where(reviewer => reading.LeftOutIds.Contains(reviewer.PersonId) && reading.UnableRequired.All(person => person.Id != reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),

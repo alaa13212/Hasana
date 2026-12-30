@@ -662,7 +662,7 @@
     private bool IsReviewAwaited(TaskDetail task) => task.IsReviewAwaited(Me?.Id) || LastRead.IsReviewAwaited(Me?.Id);
 
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
-    private bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited(Me?.Id) || task.IsDecisionAwaited();
+    private bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited(Me?.Id) || task.IsDecisionAwaited(Me?.Id);
 
     /// <summary>Whether the person may add anything to the task that is not set yet.</summary>
     private static bool HasAddable(TaskDetail task) =>

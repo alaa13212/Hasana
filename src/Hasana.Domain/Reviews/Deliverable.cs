@@ -39,8 +39,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
     public bool IsAwaited { get; set; }
 
-    /// <summary>Whether its Author, or the assignee in place of a deactivated one, was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
-    public bool IsStallTold { get; set; }
+    /// <summary>Who was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    public StallAudience StallToldTo { get; set; }
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
@@ -234,12 +234,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         return reminders;
     }
 
-    /// <summary>Who stalls the deliverable and whom to tell, once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
+    /// <summary>Who stalls the deliverable and whom to tell, each once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
     public Stall? TakeStall(bool isTaskClosed)
     {
-        bool isNew = IsStalled && !isTaskClosed && !IsStallTold;
-        IsStallTold = IsStalled && !isTaskClosed;
-        return isNew ? new Stall(Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId, CurrentRound.AuthorId) : null;
+        StallAudience before = StallToldTo;
+        StallToldTo = IsStalled && !isTaskClosed ? Stall.AudienceAfter(before, CurrentRound.Author) : StallAudience.Nobody;
+        return StallToldTo > before ? new Stall(Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId, StallToldTo == StallAudience.Author ? CurrentRound.AuthorId : null) : null;
     }
 
     /// <summary>

@@ -19,8 +19,8 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>Whether its Author, or the assignee in place of a deactivated one, was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
-    public bool IsStallTold { get; set; }
+    /// <summary>Who was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
+    public StallAudience StallToldTo { get; set; }
 
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
     [ConcurrencyCheck]
@@ -129,12 +129,12 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
         round.FollowAsks(new AskStanding(IsWaiting && !IsStalled && !moment.Task.IsClosed ? [new Askee(round.DeciderId, round.TeamId)] : [], moment, _ => end));
     }
 
-    /// <summary>Who stalls the request and whom to tell, once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
+    /// <summary>Who stalls the request and whom to tell, each once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
     public Stall? TakeStall(bool isTaskClosed)
     {
-        bool isNew = IsStalled && !isTaskClosed && !IsStallTold;
-        IsStallTold = IsStalled && !isTaskClosed;
-        return isNew ? new Stall(CurrentRound.DeciderId!.Value, CurrentRound.AuthorId) : null;
+        StallAudience before = StallToldTo;
+        StallToldTo = IsStalled && !isTaskClosed ? Stall.AudienceAfter(before, CurrentRound.Author) : StallAudience.Nobody;
+        return StallToldTo > before ? new Stall(CurrentRound.DeciderId!.Value, StallToldTo == StallAudience.Author ? CurrentRound.AuthorId : null) : null;
     }
 
     /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>

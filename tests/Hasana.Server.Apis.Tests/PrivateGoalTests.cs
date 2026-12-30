@@ -152,6 +152,44 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task The_owner_of_a_Private_goal_becomes_a_member_of_a_Private_sub_goal_they_could_not_read_otherwise()
+    {
+        long cash = await Goals(_workspace.Admin).CreateGoalAsync(NewPrivate("Cash", null), Ct);
+        await Goals(_workspace.Admin).SetOwnerAsync(new GoalOwnerForm { GoalId = cash, PersonId = _mona.Id }, Ct);
+        await Goals(_workspace.Admin).AddMemberAsync(new GoalMemberForm { GoalId = cash, PersonId = _omar.Id }, Ct);
+        NewGoalForm form = NewPrivate("Costs", null);
+        (form.ParentId, form.MemberIds) = (cash, [_omar.Id]);
+
+        long costs = await Goals(_workspace.Admin).CreateGoalAsync(form, Ct);
+
+        Assert.Equal(["Mona Al-Saud", "Omar Haddad"], (await Goals(_mona).GetGoalAsync(costs, Ct)).Members.Select(member => member.Name));
+        Assert.Equal((1, 2), (await _workspace.ToldAsync(_mona, NoticeKind.AddedToGoal), await _workspace.ToldAsync(_omar, NoticeKind.AddedToGoal)));
+        form.Visibility = ItemVisibility.Public;
+        long open = await Goals(_workspace.Admin).CreateGoalAsync(form, Ct);
+        Assert.Equal(["Omar Haddad"], (await Goals(_mona).GetGoalAsync(open, Ct)).Members.Select(member => member.Name));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_owner_of_the_parent_is_not_added_to_a_sub_goal_they_read_already_or_under_a_Public_one(bool isTeamGoal)
+    {
+        long parent = _runway;
+        if (!isTeamGoal)
+        {
+            parent = await Goals(_workspace.Admin).CreateGoalAsync(new NewGoalForm { Name = "Growth", Period = PERIOD }, Ct);
+            await Goals(_workspace.Admin).SetOwnerAsync(new GoalOwnerForm { GoalId = parent, PersonId = _mona.Id }, Ct);
+        }
+
+        NewGoalForm form = NewPrivate("Hiring", isTeamGoal ? _art : null);
+        form.ParentId = parent;
+        long hiring = await Goals(isTeamGoal ? _sara : _workspace.Admin).CreateGoalAsync(form, Ct);
+
+        Assert.Empty((await Goals(_workspace.Admin).GetGoalAsync(hiring, Ct)).Members);
+        Assert.Equal((0, 0), (await _workspace.ToldAsync(_lina, NoticeKind.AddedToGoal), await _workspace.ToldAsync(_mona, NoticeKind.AddedToGoal)));
+    }
+
+    [Fact]
     public async Task Goal_activity_tells_of_a_changed_visibility_and_not_of_members()
     {
         await SetVisibilityAsync(ItemVisibility.Public);

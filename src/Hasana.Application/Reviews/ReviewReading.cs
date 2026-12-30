@@ -18,6 +18,9 @@ public readonly record struct ReviewReading(ReviewViewer Viewer, DateOnly Today,
     /// <summary>Who declined to review the current round of the deliverable; none for a Decision request.</summary>
     public IReadOnlyList<ReviewDeclineView> Declines { get; init; } = [];
 
+    /// <summary>The leads who ask somebody else in place of a deactivated Author, by name; none when nothing on the task is stalled so.</summary>
+    public IReadOnlyList<PersonSummary> StallAskers { get; init; } = [];
+
     /// <summary>The ids of the reviewers the next round would leave out for they can no longer review; none while a round waits.</summary>
     public IReadOnlyCollection<long> LeftOutIds { get; init; } = [];
 }

@@ -158,7 +158,7 @@
                     }
                     @if (deliverable.IsStalled)
                     {
-                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated"/>
+                        <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated" StallAskers="deliverable.StallAskers"/>
                     }
                     @if (read.CanAnswer || IsChangingVerdict(read))
                     {

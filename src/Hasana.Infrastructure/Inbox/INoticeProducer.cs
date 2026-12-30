@@ -293,7 +293,7 @@ internal interface INoticeProducer
     /// <summary>Tells the Author of <paramref name="round" /> that a reviewer declined to review it.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, ReviewRound round, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, or the assignee when the Author is deactivated, once for the task, that it cannot go on without a person who was deactivated.</summary>
+    /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, or the leads of its team, or of the nearest team above with one, when the Author is deactivated, once for the task, that it cannot go on without a person who was deactivated.</summary>
     Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);
 
     /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>

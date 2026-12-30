@@ -48,7 +48,7 @@ public sealed class StalledReviewTests
     }
 
     [Fact]
-    public void A_stall_is_told_once_until_the_person_is_back()
+    public void A_stall_is_told_once_to_each_of_the_Author_and_the_leads_until_the_person_is_back()
     {
         (WorkReview review, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA, OMAR], [], ApprovalRule.All, null));
         TaskItem task = new() { Id = 1, Status = WorkStatus.InReview };
@@ -63,6 +63,12 @@ public sealed class StalledReviewTests
         Assert.Empty(state.TakeStalls(task));
         Deactivate(deliverable, SARA);
         Assert.Equal([new Stall(SARA, MONA)], state.TakeStalls(task));
+
+        deliverable.CurrentRound.Author = new Person { Id = MONA, DeactivatedAt = NOW };
+        Assert.Equal([new Stall(SARA, null)], state.TakeStalls(task));
+        Assert.Empty(state.TakeStalls(task));
+        deliverable.CurrentRound.Author.DeactivatedAt = null;
+        Assert.Empty(state.TakeStalls(task));
     }
 
     [Fact]

@@ -456,12 +456,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        long[] authorIds = stalls.Select(stall => stall.AuthorId).Distinct().ToArray();
-        List<long> active = await db.People.Where(person => authorIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken);
-        List<Delivery> deliveries = stalls.Select(stall => (stall.PersonId, RecipientId: active.Contains(stall.AuthorId) ? stall.AuthorId : task.AssigneeId))
+        long[] leads = stalls.Any(stall => stall.AuthorId is null) ? await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken) : [];
+        List<Delivery> deliveries = stalls
+            .SelectMany(stall => stall.AuthorId is { } authorId ? [(stall.PersonId, RecipientId: authorId)] : leads.Select(leadId => (stall.PersonId, RecipientId: leadId)))
             .DistinctBy(told => told.RecipientId)
-            .Where(told => told.RecipientId is not null)
-            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.PersonId, TaskId = task.Id, At = now }, [told.RecipientId!.Value]))
+            .GroupBy(told => told.PersonId, told => told.RecipientId)
+            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.Key, TaskId = task.Id, At = now }, told.ToArray()))
             .ToList();
         await DeliverAsync(deliveries, cancellationToken);
     }

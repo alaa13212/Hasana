@@ -1,6 +1,7 @@
 @inherits TaskSectionBase
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
@@ -35,13 +36,16 @@
     [Parameter, EditorRequired]
     public TypedAnswers Answers { get; set; } = null!;
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     protected override ReadSource LoadsFor => new(LastRead);
 
     /// <summary>The task as it was last read, which who can be asked is read for.</summary>
     private TaskDetail LastRead => Changes.Read ?? Detail;
 
     /// <summary>The requests open now or when the task was last read, among those that then waited for the person or for somebody else.</summary>
-    private IReadOnlyList<DecisionRequestView> Listed => (Detail.DecisionRequests ?? []).Where(decision => (decision.IsOpen || ReadOf(decision).IsOpen) && ReadOf(decision).IsAwaited() == IsAwaited).ToList();
+    private IReadOnlyList<DecisionRequestView> Listed => (Detail.DecisionRequests ?? []).Where(decision => (decision.IsOpen || ReadOf(decision).IsOpen) && ReadOf(decision).IsAwaited(Me?.Id) == IsAwaited).ToList();
 
     /// <summary>The task's requests as they were last read.</summary>
     private IReadOnlyList<DecisionRequestView> Requests => LastRead.DecisionRequests ?? [];

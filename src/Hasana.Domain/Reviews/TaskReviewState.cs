@@ -8,7 +8,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether a decider's answer is waited for.</summary>
     public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
-    /// <summary>Whether a deliverable or a Decision request cannot go on without a deactivated person, which gives the Author the move.</summary>
+    /// <summary>Whether a deliverable or a Decision request cannot go on without a deactivated person, which gives the move to the Author, or to the lead in place of a deactivated one.</summary>
     public bool IsStalled => (Work?.Deliverables.Any(deliverable => deliverable.IsStalled) ?? false) || DecisionRequests.Any(decision => decision.IsStalled);
 
     /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former, and nothing is stalled.</summary>
@@ -93,7 +93,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
             request.NoteAsks(moment);
     }
 
-    /// <summary>What a deactivated person stalls on <paramref name="task" />, whose reviews these are, and was not told before; it is noted as told.</summary>
+    /// <summary>What a deactivated person stalls on <paramref name="task" />, whose reviews these are, and whoever can ask somebody else was not told before; it is noted as told.</summary>
     public IReadOnlyList<Stall> TakeStalls(TaskItem task) =>
         (Work?.Deliverables ?? []).Select(deliverable => deliverable.TakeStall(task.IsClosed))
         .Concat(DecisionRequests.Select(request => request.TakeStall(task.IsClosed)))

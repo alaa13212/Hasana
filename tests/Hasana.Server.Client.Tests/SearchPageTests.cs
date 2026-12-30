@@ -56,12 +56,14 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "No status since reopening", "Status late")]
-    [InlineData("ar", "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
-    public void A_found_project_tells_that_it_has_no_status_since_its_reopening_and_that_an_update_is_late(string code, string none, string late)
+    [InlineData("en", StatusGap.SinceReopening, "No status since reopening", "Status late")]
+    [InlineData("ar", StatusGap.SinceReopening, "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
+    [InlineData("en", StatusGap.NotCurrent, "No current status", "Status late")]
+    [InlineData("ar", StatusGap.NotCurrent, "لا حالة حاليًا", "تحديث الحالة متأخر")]
+    public void A_found_project_tells_why_it_has_no_status_and_that_an_update_is_late(string code, StatusGap gap, string none, string late)
     {
         UseLanguage(code);
-        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Status, new ProjectStatusReadout(null, HasNoneSinceReopening: true, IsLate: true)).Add(shown => shown.IsQuietBeforeFirst, true));
+        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Status, new ProjectStatusReadout(null, Gap: gap, IsLate: true)).Add(shown => shown.IsQuietBeforeFirst, true));
 
         Assert.Equal((none, late), (standing.Find(".text-muted").TextContent, standing.Find(".status-late").TextContent));
     }

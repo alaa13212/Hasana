@@ -11,9 +11,9 @@
     {
         <StatusUpdateValueBadge Value="status"/>
     }
-    else if (Status.HasNoneSinceReopening || !IsQuietBeforeFirst)
+    else if (Status.Gap is not null || !IsQuietBeforeFirst)
     {
-        <span class="text-muted">@Localizer.NoProjectStatus(Status.HasNoneSinceReopening)</span>
+        <span class="text-muted">@Localizer.NoProjectStatus(Status.Gap)</span>
     }
     @ChildContent
     @if (Status.IsLate)

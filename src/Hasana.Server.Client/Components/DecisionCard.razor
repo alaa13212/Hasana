@@ -58,7 +58,7 @@
     }
     @if (Decision.IsStalled)
     {
-        <StalledLine Id="@($"decision-stalled-{Decision.Id}")" CanChange="Decision.CanChange" Author="Round.Author" IsAuthorDeactivated="Decision.IsAuthorDeactivated"/>
+        <StalledLine Id="@($"decision-stalled-{Decision.Id}")" CanChange="Decision.CanChange" Author="Round.Author" IsAuthorDeactivated="Decision.IsAuthorDeactivated" StallAskers="Decision.StallAskers"/>
     }
     <RefusalAlert Refused="Refused"/>
     <div class="review-actions" hidden="@IsSettling">

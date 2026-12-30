@@ -76,6 +76,35 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Waiting for Mona Al-Saud to ask somebody else.", "Waiting for one of the leads (Mona Al-Saud, Omar Salem) to ask somebody else.")]
+    [InlineData("ar", "بانتظار أن يطلب Mona Al-Saud من شخص آخر.", "بانتظار أن يطلب أحد القادة (Mona Al-Saud، Omar Salem) من شخص آخر.")]
+    public void A_stall_whose_Author_is_deactivated_names_the_leads_who_have_the_move(string code, string one, string several)
+    {
+        UseLanguage(code);
+        DeliverableView stalled = Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallAskers = [MONA] };
+        Reviewed(ReviewOf(stalled) with { CanChange = true });
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Equal(one, pane.Find($"#deliverable-stalled-{DELIVERABLE}").TextContent.Trim());
+        AssertFitsAPhone(pane);
+
+        Decided(Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallAskers = [MONA, OMAR] });
+        Assert.Equal(several, Show().Find($"#decision-stalled-{DECISION}").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_stall_whose_Author_is_deactivated_is_the_move_of_the_leads_alone_while_there_are_any()
+    {
+        TaskDetail task = DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Assignee = SARA, Review = Of([OMAR]) };
+        Assert.Equal((true, false), (task.IsMoveOf(OMAR.Id), task.IsMoveOf(SARA.Id)));
+        Assert.True((task with { Review = Of([]) }).IsMoveOf(SARA.Id));
+
+        TaskDetail deciding = task with { Review = null, Status = WorkStatus.AwaitingDecision, DecisionRequests = [Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallAskers = [OMAR] }] };
+        Assert.Equal((true, false), (deciding.IsMoveOf(OMAR.Id), deciding.IsMoveOf(SARA.Id)));
+
+        WorkReviewView Of(IReadOnlyList<PersonSummary> askers) => ReviewOf(Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallAskers = askers }) with { CanChange = true };
+    }
+
+    [Theory]
     [InlineData("en", "Not asked again, can no longer review: \u2068Sara Nasser\u2069", "Required, but can no longer review: \u2068Mona Al-Saud\u2069", "Earlier approvals still count")]
     [InlineData("ar", "لن يُطلب منهم مجددًا، إذ لم يعد بإمكانهم المراجعة: \u2068Sara Nasser\u2069", "مراجعون إلزاميون لم يعد بإمكانهم المراجعة: \u2068Mona Al-Saud\u2069", "تبقى الموافقات السابقة محسوبة")]
     public void Asking_again_names_who_is_left_out_and_asks_only_the_others(string code, string leftOut, string unable, string approvals)

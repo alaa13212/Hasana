@@ -50,7 +50,7 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
         Settled =
         [
             .. made.Before.IsVerdictOffered() && !made.After.IsVerdictOffered() ? [OwedKind.Review] : Array.Empty<OwedKind>(),
-            .. made.Before.IsDecisionAwaited() && !made.After.IsDecisionAwaited() ? [OwedKind.Decision] : Array.Empty<OwedKind>(),
+            .. made.Before.IsDecisionAwaited(personId: null) && !made.After.IsDecisionAwaited(personId: null) ? [OwedKind.Decision] : Array.Empty<OwedKind>(),
         ],
     };
 

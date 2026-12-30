@@ -183,19 +183,66 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         Assert.Equal((WorkStatus.Approved, 0), ((await DetailAsync()).Status, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.AskedPersonDeactivated)));
     }
 
-    [Fact]
-    public async Task A_stall_whose_Author_is_deactivated_is_told_to_the_assignee()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stall_whose_Author_is_deactivated_is_told_to_the_lead_and_not_to_the_assignee(bool isAuthorAssigned)
     {
-        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await Cast.Lina.AssignAsync(Cast.TaskId, isAuthorAssigned ? Cast.Mona.Id : Cast.Huda.Id);
         await RequestAsync(Asked(Cast.Sara));
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
 
         await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
-        await UntilAsync(async () => await Cast.Workspace.ToldAsync(Cast.Huda, NoticeKind.AskedPersonDeactivated) == 1);
+        await UntilToldOfStallAsync(Cast.Lina);
 
         DeliverableView stalled = await DeliverableAsync(Cast.Huda);
         Assert.Equal((true, true), (stalled.IsStalled, stalled.IsAuthorDeactivated));
-        Assert.Equal(0, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.AskedPersonDeactivated));
+        Assert.Equal(["Lina Haddad"], stalled.StallAskers.Select(person => person.Name));
+        Assert.Equal((0, 0), (await StallsToldAsync(Cast.Huda), await StallsToldAsync(Cast.Mona)));
+    }
+
+    [Fact]
+    public async Task A_stall_passes_to_the_lead_once_its_Author_is_deactivated_too()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await RequestAsync(Asked(Cast.Sara));
+        await Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = Cast.TaskId, Question = "Which style?", DeciderId = Cast.Sara.Id }, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await UntilToldOfStallAsync(Cast.Mona);
+        Assert.Empty((await DeliverableAsync()).StallAskers);
+        Assert.Equal(0, await StallsToldAsync(Cast.Lina));
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        TaskDetail detail = await Cast.Lina.Tasks.GetTaskAsync(Cast.TaskId, Ct);
+        Assert.Equal(["Lina Haddad"], detail.Review!.Deliverables[0].StallAskers.Select(person => person.Name));
+        Assert.Equal(["Lina Haddad"], Assert.Single(detail.DecisionRequests!).StallAskers.Select(person => person.Name));
+
+        await PeopleOf(Cast.Workspace.Admin).ReactivateAsync(Cast.Mona.Id, Ct);
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+        await RecheckAllAsync();
+        Assert.Equal((1, 0), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.Huda)));
+    }
+
+    [Fact]
+    public async Task A_stall_in_a_team_without_an_active_lead_goes_to_the_nearest_lead_above_who_can_ask_somebody_else()
+    {
+        long studio = await Cast.Workspace.CreateTeamAsync("Studio", Cast.EngineeringId);
+        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Cast.Omar.Id, Role = TeamRole.Member }, Ct);
+        await Cast.Lina.AssignTeamAsync(Cast.TaskId, studio);
+        await RequestAsync(Asked(Cast.Sara));
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Mona.Id, Ct);
+
+        await PeopleOf(Cast.Workspace.Admin).DeactivateAsync(Cast.Sara.Id, Ct);
+        await UntilToldOfStallAsync(Cast.EngLead);
+
+        Assert.Equal((0, 0), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.Omar)));
+        DeliverableView stalled = await DeliverableAsync(Cast.EngLead);
+        Assert.Equal(["Tariq Mansour"], stalled.StallAskers.Select(person => person.Name));
+        await Cast.EngLead.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [new DeliverableForm { Id = stalled.Id, ReviewerIds = [Cast.Omar.Id] }] }, Ct);
+        DeliverableView asked = await DeliverableAsync(Cast.EngLead);
+        Assert.Equal((false, 0), (asked.IsStalled, asked.StallAskers.Count));
     }
 
     [Fact]
@@ -369,6 +416,20 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         using DueJobs jobs = new(Cast.Workspace.Server, JobRunner<RecheckReviews>.Type);
         await jobs.RunUntilAsync(isDone, "The recheck did not run.");
     }
+
+    /// <summary>Runs every queued recheck of open reviews.</summary>
+    private async Task RecheckAllAsync()
+    {
+        using DueJobs jobs = new(Cast.Workspace.Server, JobRunner<RecheckReviews>.Type);
+        while (await jobs.TryRunNextAsync())
+        {
+        }
+    }
+
+    private Task<int> StallsToldAsync(TestWorkspace.Member person) => Cast.Workspace.ToldAsync(person, NoticeKind.AskedPersonDeactivated);
+
+    /// <summary>Runs the queued rechecks until <paramref name="person" /> was told once of a stall.</summary>
+    private Task UntilToldOfStallAsync(TestWorkspace.Member person) => UntilAsync(async () => await StallsToldAsync(person) == 1);
 
     private IPersonService PeopleOf(TestWorkspace.Member admin) => Cast.Workspace.Server.Api<IPersonService>(admin.Browser);
 

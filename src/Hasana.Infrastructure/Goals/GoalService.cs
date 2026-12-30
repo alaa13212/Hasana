@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Goals;
@@ -26,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, IReplacedDescriptions replacements, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, IGoalConnectionService connections, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IVisibility visibility, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, IReplacedDescriptions replacements, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, IGoalConnectionService connections, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -55,7 +56,8 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
             if (form.TeamId is { } teamId)
                 await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
-            await db.HoldPeopleSharedAsync([makerId, .. memberIds], cancellationToken);
+            long[] parentOwnerIds = form.Visibility == ItemVisibility.Private ? await PrivateOwners(form.ParentId).ToArrayAsync(cancellationToken) : [];
+            await db.HoldPeopleSharedAsync([makerId, .. memberIds, .. parentOwnerIds], cancellationToken);
             await db.HoldTeamTreeAsync(cancellationToken);
             await RequireActiveAsync(makerId, cancellationToken);
             if (!(await access.ReadRightsAsync(makerId, cancellationToken)).CanMake(form.TeamId))
@@ -77,6 +79,10 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
 
             if (form.ParentId is { } parentId)
                 await connections.ConnectAsync(new GoalItemForm { GoalId = parentId, Kind = GoalItemKind.Goal, ItemId = made.Id }, cancellationToken);
+
+            await changes.SaveSoFarAsync(cancellationToken);
+            if (form is { ParentId: not null, Visibility: ItemVisibility.Private })
+                await AddParentOwnerAsync(made, form.ParentId.Value, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
         });
@@ -248,6 +254,24 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
             activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.Deleted });
             await notices.ProduceGoalDeletedAsync(goal, cancellationToken);
         }, cancellationToken);
+
+    /// <summary>The id of the owner of the goal with <paramref name="goalId" /> when it is Private and has one; nothing otherwise.</summary>
+    private IQueryable<long> PrivateOwners(long? goalId) =>
+        db.Goals.Where(goal => goal.Id == goalId && goal.Visibility == ItemVisibility.Private && goal.OwnerId != null).Select(goal => goal.OwnerId!.Value);
+
+    /// <summary>Makes the owner of the Private goal with <paramref name="parentId" />, which is held, a Goal member of the saved <paramref name="subgoal" /> and tells them, unless they may read it already.</summary>
+    private async Task AddParentOwnerAsync(Goal subgoal, long parentId, CancellationToken cancellationToken)
+    {
+        foreach (long ownerId in await PrivateOwners(parentId).ToListAsync(cancellationToken))
+        {
+            ReadScope scope = await visibility.GetScopeOfAsync(ownerId, cancellationToken);
+            if (await db.Goals.Where(scope.Goals).AnyAsync(goal => goal.Id == subgoal.Id, cancellationToken))
+                continue;
+
+            db.GoalMembers.Add(new GoalMember { GoalId = subgoal.Id, PersonId = ownerId });
+            await notices.ProduceAddedToGoalAsync(subgoal.Id, [ownerId], cancellationToken);
+        }
+    }
 
     private static DescribedItem Described(long goalId) => new(DescribedKind.Goal, goalId);
 

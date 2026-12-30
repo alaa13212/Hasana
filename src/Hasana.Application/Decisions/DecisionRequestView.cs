@@ -32,6 +32,9 @@ public sealed record DecisionRequestView(
     /// <summary>Whether the account of the current round's Author is deactivated.</summary>
     public bool IsAuthorDeactivated { get; init; }
 
+    /// <summary>The leads who have the move while it is stalled and its Author is deactivated, by name; none otherwise or when no team has one.</summary>
+    public IReadOnlyList<PersonSummary> StallAskers { get; init; } = [];
+
     /// <summary>The view of <paramref name="decision" /> read with the standing Recorded decisions that supersede it, as <paramref name="reading" /> reads it, which needs its rounds loaded as <see cref="DecisionRoundView.ListOf" /> says.</summary>
     public static DecisionRequestView From(DecisionRequest decision, DecisionReading reading)
     {
@@ -51,6 +54,7 @@ public sealed record DecisionRequestView(
         {
             IsStalled = decision.IsStalled && !reading.Review.Viewer.IsTaskClosed,
             IsAuthorDeactivated = decision.CurrentRound.Author.IsDeactivated,
+            StallAskers = decision.IsStalled && decision.CurrentRound.Author.IsDeactivated ? reading.Review.StallAskers : [],
         };
     }
 

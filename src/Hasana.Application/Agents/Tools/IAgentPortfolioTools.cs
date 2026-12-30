@@ -16,7 +16,7 @@ public interface IAgentPortfolioTools
                  "with hiddenItemCount, how many of its items you may not read. Each nested portfolio has its rollup: how many projects you may read in it and in the portfolios " +
                  "you may read below it, at any depth and each once, last said they are on track, at risk and off track, and the latest Target finish among them. " +
                  "Each project has its headline: a Delivery project its task progress (subtasks not counted), status and Target finish, late when passed while open; " +
-                 "status.value is null before the first Status update and, with status.hasNoneSinceReopening, once a completed project is reopened, and status.isLate says that an update is overdue; " +
+                 "status.value is null before the first Status update and while the project is open though its latest update says Complete, for which status.gap says why: SinceReopening once it was reopened, NotCurrent when it never was, and status.isLate says that an update is overdue; " +
                  "a Backlog its open tasks, how many it completed in the last windowDays days and the age in days of its oldest open task. Its facts add the Project owner, " +
                  "milestones reached and the next one, late tasks, when its latest Status update was posted, its start date and tasks waiting in Intake, whichever columns people see. " +
                  "fields lists the Portfolio fields with the options of a Dropdown, and each row's values gives its value for them by fieldId; itemId names the row to update_portfolio. " +

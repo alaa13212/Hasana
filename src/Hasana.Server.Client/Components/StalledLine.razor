@@ -1,11 +1,16 @@
 @using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <p id="@Id" class="text-sm font-medium">
-    @if (CanChange)
+    @if (CanChange && StallAskers.IsStallMoveOf(Me?.Id))
     {
         @Localizer["StalledUntilAsked"]
+    }
+    else if (StallAskers.Count > 0)
+    {
+        @Localizer.WithUserText(StallAskers.Count == 1 ? "StalledUntilPersonAsks" : "StalledUntilOneOfLeadsAsks", new ListedText(StallAskers.Select(person => person.Name)))
     }
     else if (IsAuthorDeactivated)
     {
@@ -13,7 +18,7 @@
     }
     else
     {
-        @Localizer.WithUserText("StalledUntilAuthorAsks", Author.Name)
+        @Localizer.WithUserText("StalledUntilPersonAsks", Author.Name)
     }
 </p>
 
@@ -33,4 +38,11 @@
     /// <summary>Whether the account of <see cref="Author" /> is deactivated.</summary>
     [Parameter]
     public bool IsAuthorDeactivated { get; set; }
+
+    /// <summary>The leads who have the move in place of a deactivated Author; none otherwise.</summary>
+    [Parameter]
+    public IReadOnlyList<PersonSummary> StallAskers { get; set; } = [];
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 }

@@ -225,19 +225,19 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
         long programme = await Portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Programme", TeamId = _art }, Ct);
         await Portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = portfolio, AddedProjectIds = [_project] }, Ct);
         await Portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = programme, AddedPortfolioIds = [portfolio] }, Ct);
-        Assert.Equal((null, false), await StatusEverywhereAsync(programme, portfolio));
+        Assert.Equal((null, null), await StatusEverywhereAsync(programme, portfolio));
 
         await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Week one"));
         long completing = await PostAsync(_mona, new Post(StatusUpdateValue.Complete, "Shipped"));
-        Assert.Equal((StatusUpdateValue.Complete, false), await StatusEverywhereAsync(programme, portfolio));
+        Assert.Equal((StatusUpdateValue.Complete, null), await StatusEverywhereAsync(programme, portfolio));
 
         await SetCompletedAsync(_mona, false);
 
-        Assert.Equal((null, true), await StatusEverywhereAsync(programme, portfolio));
+        Assert.Equal((null, StatusGap.SinceReopening), await StatusEverywhereAsync(programme, portfolio));
         Assert.Equal((completing, StatusUpdateValue.Complete), (await Updates(_mona).GetStatusUpdatesAsync(_project, Ct)).Latest is { Summary: var latest } ? (latest.Id, latest.Value) : default);
 
         await PostAsync(_mona, new Post(StatusUpdateValue.AtRisk, "Back at it"));
-        Assert.Equal((StatusUpdateValue.AtRisk, false), await StatusEverywhereAsync(programme, portfolio));
+        Assert.Equal((StatusUpdateValue.AtRisk, null), await StatusEverywhereAsync(programme, portfolio));
     }
 
     [Fact]
@@ -253,8 +253,8 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal((5, 5), (activity.Count(entry => entry.Kind == ProjectActivityKind.Completed), activity.Count(entry => entry.Kind == ProjectActivityKind.Reopened)));
     }
 
-    /// <summary>The project's status and whether it has none since its reopening, once every list, page, filter and count that shows one is seen to agree.</summary>
-    private async Task<(StatusUpdateValue? Status, bool HasNoneSinceReopening)> StatusEverywhereAsync(long programmeId, long portfolioId)
+    /// <summary>The project's status and what leaves it without one, once every list, page, filter and count that shows one is seen to agree.</summary>
+    private async Task<(StatusUpdateValue? Status, StatusGap? Gap)> StatusEverywhereAsync(long programmeId, long portfolioId)
     {
         ISearchService search = _workspace.Server.Api<ISearchService>(_mona.Browser);
         ProjectSummary listed = await SummaryAsync(_project);
@@ -272,7 +272,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
 
         PortfolioRollup rollup = Assert.Single((await Portfolios.GetPortfolioAsync(programmeId, Ct)).Portfolios).Rollup;
         Assert.Equal((listed.Status.Value is null ? 1 : 0, listed.Status.Value == StatusUpdateValue.Complete ? 1 : 0), (rollup.UnsaidCount, rollup.EndedCount));
-        return (listed.Status.Value, listed.Status.HasNoneSinceReopening);
+        return (listed.Status.Value, listed.Status.Gap);
     }
 
     private Task<long> PostAsync(TestWorkspace.Member by, Post post) =>
