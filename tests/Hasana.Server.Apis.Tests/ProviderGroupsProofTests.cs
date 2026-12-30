@@ -135,6 +135,7 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         await rival.HoldOrganisationAsync(Ct);
 
         Task<(Refusal? First, Refusal? Second)> outcomes = _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", (SwitchAsync, AllowOnlyAnotherDomainAsync));
+        await _server.WaitForBlockedByAsync(rival);
         await _server.LetQueueAsync(2);
         await held.CommitAsync(Ct);
 
