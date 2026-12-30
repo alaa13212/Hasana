@@ -9,11 +9,17 @@ namespace Hasana.Application.Reviews;
 /// <param name="IsByAgent">Whether the reviewer's agent gave it for them.</param>
 public sealed record VerdictView(PersonSummary Reviewer, Verdict Verdict, string CommentHtml, DateTimeOffset At, bool IsStale = false, bool IsByAgent = false)
 {
-    /// <summary>Whether its reviewer gave another in its place, so that it counts no more.</summary>
+    /// <summary>Whether its reviewer gave another in its place.</summary>
     public bool IsReplaced { get; init; }
 
     /// <summary>Whether it took the place of one its reviewer gave before on the same round.</summary>
     public bool IsChange { get; init; }
+
+    /// <summary>Whether it is an Approve or objection that was not replaced.</summary>
+    public bool IsAnswer => !IsReplaced && Verdict != Verdict.Comment;
+
+    /// <summary>Whether it asks for changes or rejects and was not replaced.</summary>
+    public bool IsObjection => !IsReplaced && Verdict is (Verdict.RequestChanges or Verdict.Reject);
 
     /// <summary>The reviewer, named as their agent where that gave it.</summary>
     public PersonSummary GivenBy => IsByAgent ? Reviewer.AsAgent() : Reviewer;
@@ -28,7 +34,7 @@ public sealed record VerdictView(PersonSummary Reviewer, Verdict Verdict, string
         };
 
     /// <summary>The verdict once <paramref name="later" /> was given on the same round, which may take its place.</summary>
-    public VerdictView Before(VerdictView later) => later.IsChange && Reviewer.Id == later.Reviewer.Id && Verdict != Verdict.Comment ? this with { IsReplaced = true } : this;
+    public VerdictView Before(VerdictView later) => later.IsChange && Reviewer.Id == later.Reviewer.Id && IsAnswer ? this with { IsReplaced = true } : this;
 
     /// <summary>The view of what <paramref name="form" /> answers as <paramref name="giving" /> says it is given.</summary>
     public static VerdictView Given(VerdictForm form, VerdictGiving giving) => new(giving.Reviewer, form.Verdict, form.Comment.ToPlainHtml(), giving.At) { IsChange = form.IsChange };

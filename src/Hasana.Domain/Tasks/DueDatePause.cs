@@ -51,6 +51,9 @@ public sealed class DueDatePause : ITaskScoped
         return Math.Max(leastDays, calendar.WorkingDaysBetween(calendar.DayOf(DueDateChangedAt ?? PausedAt), calendar.DayOf(now)));
     }
 
+    /// <summary>Whether the Due date of <paramref name="task" /> was changed since the pause ended.</summary>
+    public bool IsDueDateChangedSince(TaskItem task) => task.DueDate != DueDateAfter;
+
     /// <summary>Notes how the end of the pause left <paramref name="task" />, whose Due date and Original due date were as <paramref name="before" /> says until then.</summary>
     public void NoteEnd(TaskItem task, (DateOnly? Due, DateOnly? Original) before)
     {
@@ -65,10 +68,10 @@ public sealed class DueDatePause : ITaskScoped
     public void Reopen(TaskItem task, DateTimeOffset now)
     {
         ResumedAt = null;
-        if (task.DueDate == DueDateAfter)
-            task.PutDueDateBack(DueDateBefore, OriginalDueDateBefore);
-        else
+        if (IsDueDateChangedSince(task))
             DueDateChangedAt = now;
+        else
+            task.PutDueDateBack(DueDateBefore, OriginalDueDateBefore);
 
         (DueDateBefore, OriginalDueDateBefore, DueDateAfter) = (null, null, null);
     }

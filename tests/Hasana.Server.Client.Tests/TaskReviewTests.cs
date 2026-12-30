@@ -486,6 +486,19 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
     }
 
+    [Theory]
+    [InlineData("en", "Change verdict on ⁨Code⁩", "Change verdict on ⁨Video⁩")]
+    [InlineData("ar", "تغيير القرار بشأن ⁨Code⁩", "تغيير القرار بشأن ⁨Video⁩")]
+    public void With_several_deliverables_each_change_names_what_it_is_about(string code, string first, string second)
+    {
+        UseLanguage(code);
+        Reviewed(AnsweredBySara() with { Name = "Code" }, AnsweredBySara() with { Id = 6, Name = "Video" });
+
+        IRenderedComponent<TaskPane> pane = Show(SARA_READING);
+
+        Assert.Equal([first, second], new[] { "#change-verdict-5", "#change-verdict-6" }.Select(id => pane.Find(id).GetAttribute("aria-label")));
+    }
+
     [Fact]
     public void A_verdict_that_is_too_late_to_change_offers_no_change()
     {

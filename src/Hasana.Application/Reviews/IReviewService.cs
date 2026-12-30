@@ -23,8 +23,8 @@ public interface IReviewService
     /// <exception cref="RefusedException">The current round still waits, the task or the caller do not allow another, a reviewer was asked through a team that is retired, or the caller had GitHub read too many pull requests.</exception>
     Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken);
 
-    /// <summary>Gives the caller's verdict on a round of a deliverable, telling the assignee, or the round's Author while there is none, and the Requester of a rejection.</summary>
-    /// <exception cref="RefusedException">The caller is not a reviewer the round still hears or may no longer review the task, or the comment is missing.</exception>
+    /// <summary>Gives the caller's verdict on a round of a deliverable, or another in place of the one they gave on it, telling the assignee, or the round's Author while there is none, those its words mention, the Requester of a rejection and, of a change, everyone told of the verdicts it takes the place of.</summary>
+    /// <exception cref="RefusedException">The caller is not a reviewer the round still hears or may no longer review the task, the comment is missing, or, for a change, they gave none, gave the same, or another round, a status set by hand, the next copy of a repeating task or the task's return made it too late.</exception>
     Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken);
 
     /// <summary>Routes an unrouted team deliverable to a teammate, for a lead or Dispatcher of that team or a team above it.</summary>

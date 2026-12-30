@@ -98,7 +98,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.TaskTemplate?.Name ?? item.ProjectTemplate?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
                 GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate, IsOfMyRule: item.Rule is { Holder.IsPerson: true }, Givers: placed.Givers)
             {
-                IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null },
+                IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null, Kind: not NoticeKind.WorkRejected },
             }
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,

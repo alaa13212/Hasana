@@ -189,7 +189,7 @@ public sealed class WorkReview : ITaskScoped
     public long[] Finalise(VerdictFinality finality)
     {
         List<ReviewVerdict> standing = Deliverables.SelectMany(deliverable => deliverable.CurrentRound.Verdicts)
-            .Where(verdict => verdict is { IsReplaced: false, Finality: null, Kind: not Verdict.Comment })
+            .Where(verdict => verdict is { IsAnswer: true, Finality: null })
             .ToList();
         foreach (ReviewVerdict verdict in standing)
             verdict.Finality = finality;

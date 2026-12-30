@@ -11,7 +11,7 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
     public string Note { get; init; } = string.Empty;
 
     /// <summary>The verdicts that sent the work back with words, in the order given.</summary>
-    public IReadOnlyList<VerdictView> Objections => Verdicts.Where(verdict => verdict is { IsReplaced: false, Verdict: Verdict.RequestChanges or Verdict.Reject, CommentHtml.Length: > 0 }).ToList();
+    public IReadOnlyList<VerdictView> Objections => Verdicts.Where(verdict => verdict is { IsObjection: true, CommentHtml.Length: > 0 }).ToList();
 
     /// <summary>The view of <paramref name="round" /> as <paramref name="reading" /> reads it, which needs its author, verdicts with their reviewers and attachments with whoever added them loaded.</summary>
     public static ReviewRoundView From(ReviewRound round, RoundReading reading) =>

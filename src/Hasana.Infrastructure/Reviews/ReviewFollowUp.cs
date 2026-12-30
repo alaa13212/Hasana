@@ -38,10 +38,13 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
 
         DateOnly? due = task.DueDate;
         DueDatePause? pause = await FindOpenAsync(task.Id, cancellationToken);
-        if (pause is null && transition.WaitedSince is { } since)
-            pause = await ReopenAsync(task, since, cancellationToken);
-
         bool isPaused = transition.IsAwaited && !task.IsClosed && !task.IsMilestone;
+        if (pause is null && transition.WaitedSince is { } since && await FindEndedAsync(task.Id, since, cancellationToken) is { } ended && (isPaused || !ended.IsDueDateChangedSince(task)))
+        {
+            ended.Reopen(task, clock.GetUtcNow());
+            pause = ended;
+        }
+
         if (pause is null && isPaused)
             db.DueDatePauses.Add(DueDatePause.Start(task, await calendars.ReadCalendarAsync(clock, cancellationToken)));
         else if (pause is not null && !isPaused)
@@ -52,7 +55,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         }
 
         if (task.DueDate != due)
-            activity.Record(task, new ActivityChange(ActivityKind.DueDateExtended, due.ToIsoDate(), task.DueDate.ToIsoDate()));
+            activity.Record(task, new ActivityChange(task.DueDate < due ? ActivityKind.DueDatePutBack : ActivityKind.DueDateExtended, due.ToIsoDate(), task.DueDate.ToIsoDate()));
 
         if (transition.Return is { } back)
             await ReturnAsync(task, back, cancellationToken);
@@ -114,15 +117,11 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
         db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);
 
-    /// <summary>The pause of <paramref name="task" /> that a verdict given at <paramref name="answeredAt" />, now taken back, came in and that has ended since, paused again; null for none.</summary>
-    private async Task<DueDatePause?> ReopenAsync(TaskItem task, DateTimeOffset answeredAt, CancellationToken cancellationToken)
+    /// <summary>The last pause of the task when a verdict given at <paramref name="answeredAt" /> came in it and it has ended since; null otherwise.</summary>
+    private async Task<DueDatePause?> FindEndedAsync(long taskId, DateTimeOffset answeredAt, CancellationToken cancellationToken)
     {
-        DueDatePause? last = await db.DueDatePauses.Where(pause => pause.TaskId == task.Id).OrderByDescending(pause => pause.PausedAt).ThenByDescending(pause => pause.Id).FirstOrDefaultAsync(cancellationToken);
-        if (last is null || last.PausedAt > answeredAt || last.ResumedAt < answeredAt)
-            return null;
-
-        last.Reopen(task, clock.GetUtcNow());
-        return last;
+        DueDatePause? last = await db.DueDatePauses.Where(pause => pause.TaskId == taskId).OrderByDescending(pause => pause.PausedAt).ThenByDescending(pause => pause.Id).FirstOrDefaultAsync(cancellationToken);
+        return last is null || last.PausedAt > answeredAt || last.ResumedAt < answeredAt ? null : last;
     }
 
     /// <summary>Ends the pause; a task that stays open has its dates moved out, by at least a working day unless what was asked was called off.</summary>

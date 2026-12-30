@@ -13,7 +13,7 @@ public static class RuleDateExtensions
     /// <summary>The kinds of entry that say a date of a task was set, moved or cleared, by date.</summary>
     private static readonly IReadOnlyDictionary<RuleDate, IReadOnlyList<ActivityKind>> MOVES = new Dictionary<RuleDate, IReadOnlyList<ActivityKind>>
     {
-        [RuleDate.Due] = [ActivityKind.DueDateChanged, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink, ActivityKind.DueDateExtended, ActivityKind.MilestoneDateChanged],
+        [RuleDate.Due] = [ActivityKind.DueDateChanged, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink, ActivityKind.DueDateExtended, ActivityKind.DueDatePutBack, ActivityKind.MilestoneDateChanged],
         [RuleDate.Start] = [ActivityKind.StartDateChanged],
         [RuleDate.Requested] = [ActivityKind.RequestedDateChanged],
         [RuleDate.ReviewDue] = [],

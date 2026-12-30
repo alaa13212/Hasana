@@ -45,7 +45,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
-        if (wording is { IsVerdictChange: true, IsPrivate: false })
+        if (wording.IsVerdictChange)
             key += CHANGE_SUFFIX;
 
         if (wording.IsOfMyRule)

@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -7,9 +8,12 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Visibility;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
 namespace Hasana.Server.Apis.Tests;
@@ -162,6 +166,50 @@ public sealed class VerdictChangeTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task Whoever_was_assigned_at_the_first_verdict_is_told_of_the_change_beside_the_assignee_now()
+    {
+        await RequestAsync(_cast.Sara);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        await _cast.Lina.AssignAsync(_task, _cast.Huda.Id);
+
+        await ChangeAsync(_cast.Sara, Verdict.Approve);
+
+        foreach (TestWorkspace.Member told in new[] { _cast.Mona, _cast.Huda })
+            Assert.Single(await ItemsAsync(told), item => item.Kind == NoticeKind.ReviewApproved);
+    }
+
+    [Fact]
+    public async Task Everyone_told_of_the_first_verdict_is_told_of_every_later_change()
+    {
+        await AskedByHudaAsync();
+        await RequestAsync(_cast.Sara);
+        await SendAsync(_cast.Sara, new Said(Verdict.Reject) { Comment = $"Off brief, [Lina](hasana:person/{_cast.Lina.Id})" });
+        await ChangeAsync(_cast.Sara, Verdict.RequestChanges);
+
+        await ChangeAsync(_cast.Sara, Verdict.Approve);
+
+        foreach (TestWorkspace.Member told in new[] { _cast.Mona, _cast.Huda, _cast.Lina })
+            Assert.Equal((1, 1), ((await ItemsAsync(told)).Count(item => item.Kind == NoticeKind.ReviewChangesRequested), (await ItemsAsync(told)).Count(item => item.Kind == NoticeKind.ReviewApproved)));
+    }
+
+    [Fact]
+    public async Task A_person_told_of_the_first_verdict_who_may_no_longer_read_the_task_is_not_told_of_the_change()
+    {
+        TestWorkspace.Member omar = await _cast.Workspace.AddPersonAsync("Omar Said");
+        await RequestAsync(_cast.Sara);
+        await SendAsync(_cast.Sara, new Said(Verdict.RequestChanges) { Comment = $"Darker, [Omar](hasana:person/{omar.Id})" });
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        Assert.Equal(1, await db.InboxItems.CountAsync(item => item.RecipientId == omar.Id, Ct));
+        await db.TaskFollowers.Where(follower => follower.PersonId == omar.Id).ExecuteDeleteAsync(Ct);
+        await db.Projects.Where(project => project.Id == _cast.ProjectId).ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Visibility, ItemVisibility.Private), Ct);
+
+        await ChangeAsync(_cast.Sara, Verdict.Approve);
+
+        Assert.Equal(1, await db.InboxItems.CountAsync(item => item.RecipientId == omar.Id, Ct));
+        Assert.Single(await ItemsAsync(_cast.Mona), item => item.Kind == NoticeKind.ReviewApproved);
+    }
+
+    [Fact]
     public async Task The_Requester_is_told_once_when_a_verdict_changes_to_Reject()
     {
         await AskedByHudaAsync();
@@ -208,12 +256,12 @@ public sealed class VerdictChangeTests(PostgresContainer postgres) : IAsyncLifet
         GoTo(14);
         await GiveAsync(_cast.Sara, Verdict.RequestChanges);
         Assert.Equal(Day(16), (await DetailAsync()).DueDate);
-        Assert.Equal([("2026-12-10", "2026-12-15"), ("2026-12-15", "2026-12-10"), ("2026-12-10", "2026-12-16")],
-            (await FeedAsync()).Where(entry => entry.Kind == ActivityKind.DueDateExtended).OrderBy(entry => entry.Id).Select(entry => (entry.From, entry.To)));
+        Assert.Equal([(ActivityKind.DueDateExtended, "2026-12-10", "2026-12-15"), (ActivityKind.DueDatePutBack, "2026-12-15", "2026-12-10"), (ActivityKind.DueDateExtended, "2026-12-10", "2026-12-16")],
+            (await FeedAsync()).Where(entry => entry.Kind is ActivityKind.DueDateExtended or ActivityKind.DueDatePutBack).OrderBy(entry => entry.Id).Select(entry => (entry.Kind, entry.From, entry.To)));
     }
 
     [Fact]
-    public async Task A_Due_date_changed_by_hand_since_the_verdict_stays_when_it_is_taken_back()
+    public async Task A_Due_date_changed_by_hand_since_the_verdict_stays_through_every_change_to_another()
     {
         await DueOnAsync(10);
         await RequestAsync(_cast.Sara);
@@ -222,8 +270,73 @@ public sealed class VerdictChangeTests(PostgresContainer postgres) : IAsyncLifet
         await DueOnAsync(21);
 
         await ChangeAsync(_cast.Sara, Verdict.Reject);
+        Assert.Equal(Day(21), (await DetailAsync()).DueDate);
 
+        await ChangeAsync(_cast.Sara, Verdict.RequestChanges);
+        Assert.Equal(Day(21), (await DetailAsync()).DueDate);
+    }
+
+    [Fact]
+    public async Task A_Due_date_changed_by_hand_since_the_verdict_moves_only_for_the_wait_after_it_is_taken_back()
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara);
+        GoTo(13);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        await DueOnAsync(21);
+
+        await ChangeAsync(_cast.Sara, Verdict.Comment);
+        TaskDetail waiting = await DetailAsync();
+        Assert.Equal((Day(21), true), (waiting.DueDate, waiting.Pause is not null));
+
+        GoTo(14);
+        await GiveAsync(_cast.Sara, Verdict.Reject);
         Assert.Equal(Day(22), (await DetailAsync()).DueDate);
+    }
+
+    [Theory]
+    [InlineData(Verdict.Approve, Verdict.Comment, 10, true)]
+    [InlineData(Verdict.Approve, Verdict.Approve, 10, false)]
+    [InlineData(Verdict.Approve, Verdict.Reject, 16, false)]
+    [InlineData(Verdict.RequestChanges, Verdict.Comment, 15, false)]
+    [InlineData(Verdict.RequestChanges, Verdict.Approve, 15, false)]
+    public async Task The_dates_follow_a_change_only_when_no_other_reviewer_sent_the_work_back(Verdict other, Verdict second, int due, bool isPaused)
+    {
+        await DueOnAsync(10);
+        await RequestAsync(_cast.Sara, _cast.Huda);
+        GoTo(13);
+        await GiveAsync(_cast.Sara, Verdict.RequestChanges);
+        GoTo(14);
+        await GiveAsync(_cast.Huda, other);
+        Assert.Equal(Day(15), (await DetailAsync()).DueDate);
+
+        await ChangeAsync(_cast.Sara, second);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((Day(due), isPaused), (detail.DueDate, detail.Pause is not null));
+    }
+
+    [Theory]
+    [InlineData(Verdict.RequestChanges, WorkStatus.ChangesRequested)]
+    [InlineData(Verdict.Comment, WorkStatus.AwaitingDecision)]
+    public async Task A_change_that_opens_the_task_brings_back_the_Decision_requests_its_closing_withdrew(Verdict second, WorkStatus status)
+    {
+        await _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which font?", DeciderId = _cast.Huda.Id }, Ct);
+        await _cast.Mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = Assert.Single((await DetailAsync()).DecisionRequests!).Id }, Ct);
+        GoTo(9);
+        await _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _task, Question = "Which style?", DeciderId = _cast.Huda.Id }, Ct);
+        await RequestAsync(_cast.Sara);
+        await GiveAsync(_cast.Sara, Verdict.Approve);
+        TaskDetail closed = await DetailAsync();
+        Assert.Equal(WorkStatus.Approved, closed.Status);
+        Assert.DoesNotContain(closed.DecisionRequests!, request => request.IsOpen);
+        GoTo(10);
+
+        await ChangeAsync(_cast.Sara, second);
+
+        Assert.Equal(status, (await DetailAsync()).Status);
+        DecisionRequestView back = Assert.Single((await _cast.Huda.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!, request => request.IsWaiting);
+        Assert.Equal(("Which style?", true), (back.Rounds[0].Question, back.CanAnswer));
     }
 
     [Fact]

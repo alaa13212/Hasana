@@ -248,11 +248,36 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Words_being_typed_as_the_round_ends_show_once_they_are_kept()
+    public void Words_kept_for_a_change_of_a_Verdict_wait_behind_its_button()
     {
         UseLanguage("en");
-        Review();
+        Review(deliverable => deliverable with { CanAnswer = false, CanChangeVerdict = true, Reviewers = [new ReviewerView(DefaultServerAnswers.SARA) { Standing = Verdict.Reject }] });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN with { Id = DefaultServerAnswers.SARA.Id }));
+        pane.Find("#change-verdict-5").Click();
+        pane.Find("#verdict-5-Comment").Click();
+        pane.Find("#verdict-comment-5").Input("Darker");
+        Keep(Draft("Darker") with { Html = "<p>Darker</p>" });
+
+        pane.Find("#verdict-5-cancel").Click();
+        pane.Find("#verdict-5-cancel").Click();
+
+        pane.WaitForElement("#change-verdict-5");
+        Assert.Empty(pane.FindAll("#verdict-left-5"));
+        pane.Find("#change-verdict-5").Click();
+        pane.WaitForAssertion(() => Assert.Equal("Darker", pane.Find("#verdict-comment-5").GetAttribute("value")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Words_being_typed_as_the_round_ends_show_once_they_are_kept(bool isChange)
+    {
+        UseLanguage("en");
+        Review(deliverable => deliverable with { CanAnswer = !isChange, CanChangeVerdict = isChange });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        if (isChange)
+            pane.Find("#change-verdict-5").Click();
+
         pane.Find("#verdict-5-Comment").Click();
         pane.Find("#verdict-comment-5").Input("Darker");
 

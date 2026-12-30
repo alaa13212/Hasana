@@ -130,7 +130,7 @@ public sealed record DeliverableView(
 
         List<ReviewerView> reviewers = Reviewers.Select(reviewer => reviewer.Person.Id == verdict.Reviewer.Id ? reviewer.Answering(verdict.Verdict == Verdict.Comment ? null : verdict.Verdict) : reviewer).ToList();
         int approvals = reviewers.Count(reviewer => reviewer.Standing == Verdict.Approve);
-        List<Verdict> counted = [.. round.Verdicts.Where(given => !given.IsReplaced).Select(given => given.Verdict).Where(given => given is Verdict.RequestChanges or Verdict.Reject), .. Enumerable.Repeat(Verdict.Approve, approvals)];
+        List<Verdict> counted = [.. round.Verdicts.Where(given => given.IsObjection).Select(given => given.Verdict), .. Enumerable.Repeat(Verdict.Approve, approvals)];
         ReviewOutcome outcome = VerdictRule.Decide(counted, ApprovalsNeeded);
         DeliverableView counting = answered with { Reviewers = reviewers, Approvals = approvals };
         return (verdict.IsChange ? counting.Waiting() : counting).Decided(Team is not null && outcome == ReviewOutcome.Approved ? ReviewOutcome.Pending : outcome).LeftBy(verdict.Verdict == Verdict.Comment ? null : verdict.Reviewer.Id);

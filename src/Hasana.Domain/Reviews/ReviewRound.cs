@@ -114,6 +114,9 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
         ForgetTeamReminders();
     }
 
+    /// <summary>The verdicts the person gave on the round and then others in place of.</summary>
+    public IReadOnlyList<ReviewVerdict> ReplacedOf(long personId) => Verdicts.Where(verdict => verdict.IsReplaced && verdict.ReviewerId == personId).ToList();
+
     /// <summary>Counts a change of the work that leaves the Approves given on it standing.</summary>
     public void Revise()
     {

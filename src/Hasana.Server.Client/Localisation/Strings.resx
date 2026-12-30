@@ -2310,6 +2310,9 @@
   <data name="ChangeVerdict" xml:space="preserve">
     <value>Change verdict</value>
   </data>
+  <data name="ChangeVerdictOn" xml:space="preserve">
+    <value>Change verdict on {0}</value>
+  </data>
   <data name="ChangeVerdictHint" xml:space="preserve">
     <value>“Comment only” takes your verdict back, and the review waits for you again.</value>
   </data>
@@ -3707,6 +3710,9 @@
   </data>
   <data name="ActivityDueDateExtended" xml:space="preserve">
     <value>moved the Due date from {0} to {1} for the time it was paused</value>
+  </data>
+  <data name="ActivityDueDatePutBack" xml:space="preserve">
+    <value>moved the Due date back from {0} to {1} by changing their verdict</value>
   </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>Submitted on time</value>

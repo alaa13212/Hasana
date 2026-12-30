@@ -378,7 +378,7 @@ public enum Refusal
     /// <summary>The round answered was followed by another, or ended by a status set by hand.</summary>
     ReviewRoundOver,
 
-    /// <summary>The reviewer already approved, requested changes or rejected in this round.</summary>
+    /// <summary>The reviewer already approved, requested changes or rejected in this round, and did not ask to change that.</summary>
     VerdictAlreadyGiven,
 
     /// <summary>The verdict is not Approve, Request changes, Reject or Comment.</summary>

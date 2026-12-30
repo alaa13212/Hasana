@@ -130,7 +130,7 @@
         {
             Verdict deciding = Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
             return Spoken.SelectMany(deliverable => deliverable.Rounds[^1].Verdicts
-                .Where(verdict => !verdict.IsReplaced && verdict.Verdict == deciding)
+                .Where(verdict => verdict.IsObjection && verdict.Verdict == deciding)
                 .Select(verdict => (new Named(verdict.GivenBy), deliverable)));
         }
     }

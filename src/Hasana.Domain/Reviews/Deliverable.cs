@@ -103,7 +103,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             if (IsMirrored)
                 return CurrentRound.MirroredOutcome;
 
-            List<Verdict> verdicts = CurrentRound.Verdicts.Where(verdict => !verdict.IsReplaced).Select(verdict => verdict.Kind).Where(kind => kind is Verdict.RequestChanges or Verdict.Reject)
+            List<Verdict> verdicts = CurrentRound.Verdicts.Where(verdict => verdict.IsObjection).Select(verdict => verdict.Kind)
                 .Concat(Enumerable.Repeat(Verdict.Approve, Approvals)).ToList();
             ReviewOutcome outcome = VerdictRule.Decide(verdicts, ApprovalsNeeded);
             if (outcome == ReviewOutcome.Approved && (TeamId is not null || Reviewers.Count == 0 || (Rule == ApprovalRule.AtLeast && ApprovalsAsked > Reviewers.Count)))
@@ -144,12 +144,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>Whether someone objected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenObjection => Outcome != ReviewOutcome.Approved
-                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict is { IsReplaced: false, Kind: Verdict.RequestChanges or Verdict.Reject })
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict.IsObjection)
                                                            || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.ChangesRequested or ReviewOutcome.Rejected });
 
     /// <summary>Whether someone rejected, on this round or an earlier one, and the deliverable was not approved since.</summary>
     public bool HasOpenRejection => Outcome != ReviewOutcome.Approved
-                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict is { IsReplaced: false, Kind: Verdict.Reject })
+                                    && Rounds.Any(round => round.Verdicts.Any(verdict => verdict is { IsObjection: true, Kind: Verdict.Reject })
                                                            || round is { IsMirrored: true, MirroredOutcome: ReviewOutcome.Rejected });
 
     /// <summary>Whether it may be optional from now: it already is, or no objection to it is open.</summary>
@@ -480,7 +480,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
     /// <summary>The last Approve or objection the person gave on the round, stale or not.</summary>
     private static ReviewVerdict? LastGivenIn(ReviewRound round, long personId) =>
-        round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict is { IsReplaced: false, Kind: not Verdict.Comment }).MaxBy(verdict => verdict.Revision);
+        round.Verdicts.Where(verdict => verdict.ReviewerId == personId && verdict.IsAnswer).MaxBy(verdict => verdict.Revision);
 
     /// <summary>The last Approve or objection the person gave on any round, stale or not.</summary>
     private ReviewVerdict? LastGivenBy(long personId) =>
@@ -511,7 +511,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
         ReviewVerdict? last = LastGivenBy(personId);
         bool isOfCurrent = last is not null && current.Verdicts.Contains(last);
-        bool isTakenBackSince = last is { Kind: Verdict.Approve } && current.Verdicts.Any(verdict => verdict.IsReplaced && verdict.ReviewerId == personId && (!isOfCurrent || verdict.Id > last.Id));
+        bool isTakenBackSince = last is { Kind: Verdict.Approve } && current.ReplacedOf(personId).Any(verdict => !isOfCurrent || verdict.Id > last.Id);
         return isTakenBackSince || (last is { IsBeforeReturn: true } && !isOfCurrent) ? null : last?.Kind;
     }
 

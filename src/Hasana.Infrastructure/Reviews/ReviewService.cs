@@ -12,7 +12,6 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -218,25 +217,19 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
             ReviewVerdict verdict = new() { ReviewerId = personId, IsByAgent = session.IsAgent, Kind = form.Verdict, Comment = words.Value, At = clock.GetUtcNow() };
             ReviewedTask reviewed = new(task, state);
-            ReviewVerdict? replaced = form.IsChange ? deliverable.AnswerOf(personId) : null;
             ReviewTransition transition = form.IsChange
                 ? reviewed.ChangeVerdict(new VerdictChange(deliverable, verdict, await calendars.ReadCalendarAsync(clock, cancellationToken)))
                 : reviewed.GiveVerdict(deliverable, verdict);
             bool isRejection = verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected
                                && task.RequesterId != task.AssigneeId;
-            bool isRejectionTakenBack = replaced is { Kind: Verdict.Reject } && transition.PreviousStatus == WorkStatus.ReviewRejected && transition.Status != WorkStatus.ReviewRejected;
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
             await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions)
             {
-                MentionedBefore = replaced?.Comment.Mentions(cancellationToken) ?? [],
-                ToldBeforeId = isRejectionTakenBack ? task.RequesterId : null,
-                ToldOtherwiseId = isRejection ? task.RequesterId : null,
+                ToldBeforeIds = form.IsChange ? await ReadToldBeforeAsync(task, deliverable.CurrentRound.ReplacedOf(personId), cancellationToken) : [],
+                RejectedForId = isRejection ? task.RequesterId : null,
             }, cancellationToken);
             await drafts.ClearAsync(DraftPlace.OfVerdict(deliverable.Id), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
-
-            if (isRejection)
-                await notices.ProduceToRequesterAsync(task, NoticeKind.WorkRejected, cancellationToken);
         }, cancellationToken);
     }
 
@@ -366,6 +359,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return await reviewers.ReadHandCandidatesAsync(task,
             new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
             cancellationToken);
+    }
+
+    /// <summary>The ids of those told of any of <paramref name="replaced" />, verdicts on <paramref name="task" />, who may still read it.</summary>
+    private async Task<IReadOnlyList<long>> ReadToldBeforeAsync(TaskItem task, IReadOnlyList<ReviewVerdict> replaced, CancellationToken cancellationToken)
+    {
+        long[] verdictIds = replaced.Select(verdict => verdict.Id).ToArray();
+        long[] toldIds = await db.InboxItems.Where(item => verdictIds.Contains(item.VerdictId!.Value)).Select(item => item.RecipientId).Distinct().ToArrayAsync(cancellationToken);
+        return toldIds.Except(await readers.FindOutsidersAsync(toldIds, task.Id, cancellationToken)).ToList();
     }
 
     private async Task ResubmitPullRequestAsync(MirroredResubmission resubmission, CancellationToken cancellationToken)

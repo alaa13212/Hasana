@@ -2310,6 +2310,9 @@
   <data name="ChangeVerdict" xml:space="preserve">
     <value>تغيير القرار</value>
   </data>
+  <data name="ChangeVerdictOn" xml:space="preserve">
+    <value>تغيير القرار بشأن {0}</value>
+  </data>
   <data name="ChangeVerdictHint" xml:space="preserve">
     <value>خيار «تعليق فقط» يسحب قرارك، فتعود المراجعة إلى انتظارك.</value>
   </data>
@@ -3707,6 +3710,9 @@
   </data>
   <data name="ActivityDueDateExtended" xml:space="preserve">
     <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر مدة توقفه المؤقت</value>
+  </data>
+  <data name="ActivityDueDatePutBack" xml:space="preserve">
+    <value>إعادة تاريخ الاستحقاق من {0} إلى {1} بتغيير القرار</value>
   </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>سُلّمت في موعدها</value>

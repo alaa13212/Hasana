@@ -669,6 +669,18 @@
   <data name="TeamDecisionRequestedHidden" xml:space="preserve">
     <value>طلب {0} من فريق {1} اتخاذ قرار بشأن مهمة خاصة</value>
   </data>
+  <data name="ReviewApprovedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى الموافقة على مهمة خاصة</value>
+  </data>
+  <data name="ReviewChangesRequestedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى طلب تعديلات على مهمة خاصة</value>
+  </data>
+  <data name="ReviewRejectedInsteadHidden" xml:space="preserve">
+    <value>تغيّر قرار {0} إلى رفض مهمة خاصة</value>
+  </data>
+  <data name="ReviewCommentedInsteadHidden" xml:space="preserve">
+    <value>سُحب قرار {0} في مهمة خاصة وحلّ محله تعليق</value>
+  </data>
   <data name="ReviewHandedHidden" xml:space="preserve">
     <value>حوّل {0} مراجعة مهمة خاصة إلى زميل</value>
   </data>
