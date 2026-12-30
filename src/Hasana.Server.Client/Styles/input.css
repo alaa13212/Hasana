@@ -8213,6 +8213,10 @@
         outline-offset: 1px;
     }
 
+    .deliverable > .unsent-words {
+        flex: none;
+    }
+
     .deliverable-head {
         display: flex;
         flex-wrap: wrap;

@@ -561,6 +561,29 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Pick today or a later day.")]
+    [InlineData("ar", "اختر اليوم أو يومًا بعده.")]
+    public async Task A_request_being_edited_keeps_its_past_date_and_takes_no_other(string code, string refused)
+    {
+        UseLanguage(code);
+        DateOnly standing = new(2020, 1, 6);
+        Reviewed(Review(Deliverable(ReviewOutcome.Pending) with { DueDate = standing }) with { CanChange = true });
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#change-review-open").Click();
+
+        await pane.PickDateAsync("review-due-0", standing.AddDays(1));
+        Assert.Equal(refused, pane.Find("#review-due-0-refusal").TextContent);
+        pane.Find("#change-review-form").Submit();
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.ChangeRequestAsync(default!, default)));
+
+        await pane.PickDateAsync("review-due-0", standing);
+        Assert.Empty(pane.FindAll("#review-due-0-refusal"));
+        pane.Find("#change-review-form").Submit();
+        RequestApprovalForm sent = Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default)));
+        Assert.Equal(standing, Assert.Single(sent.Deliverables).DueDate);
+    }
+
+    [Theory]
     [InlineData("en", "Cancel the approval request?", "Omar Salem, Sara Nasser will no longer be asked to review this. You cannot undo this: to get approval, you have to ask again.", "Keep request", "Someone cancelled the approval request.")]
     [InlineData("ar", "إلغاء طلب الموافقة؟", "لن يُطلب من Omar Salem، Sara Nasser مراجعة هذا بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.", "إبقاء الطلب", "ألغى Someone طلب الموافقة.")]
     public void Cancelling_asks_first_and_names_who_is_no_longer_asked(string code, string title, string words, string keep, string cancelled)

@@ -1,0 +1,38 @@
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="unsent-words">
+    @ChildContent
+    <UserText Text="@Text" IsBlock="true" Class="unsent-text"/>
+</div>
+<div class="unsent-actions">
+    @Actions
+    <CopyButton Id="@($"{Id}-copy")" Class="btn-ghost btn-sm" Text="@Localizer["Copy"]" AriaLabel="@Localizer["CopyTextOf", Name.Isolated()]" Content="@Text"/>
+    <ActionButton Id="@($"{Id}-discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" AriaLabel="@Localizer["DiscardTextOf", Name.Isolated()]" OnClick="OnDiscard"/>
+</div>
+
+@code {
+    /// <summary>What the element ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the text is of, for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The text that was not sent.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>What stands above the text: what it is of, and why it was not sent.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Buttons before those that copy and discard the text.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>Runs when the person has no more use for the text.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+}

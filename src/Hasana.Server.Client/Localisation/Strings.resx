@@ -6603,6 +6603,9 @@
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>A decision cannot be dated after today.</value>
   </data>
+  <data name="DecisionsPickedDecider" xml:space="preserve">
+    <value>Picked person {0}</value>
+  </data>
   <data name="DecisionsUnknownDecider" xml:space="preserve">
     <value>Unknown person</value>
   </data>

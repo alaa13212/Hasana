@@ -7,6 +7,8 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
@@ -118,15 +120,17 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.StartsWith(unmatched, page.Find("#decisions-empty").TextContent, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void The_filters_are_kept_in_the_address_beside_the_open_task()
+    [Theory]
+    [InlineData("en", "Recorded")]
+    [InlineData("ar", "مسجَّل")]
+    public void The_filters_are_kept_in_the_address_beside_the_open_task(string code, string recorded)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#project-decision-1 .decision-source").Click();
 
         page.PickFilter($"{FILTER}-decider", "Sara Nasser");
-        page.PickFilter($"{FILTER}-origin", "Recorded");
+        page.PickFilter($"{FILTER}-origin", recorded);
         page.Find("#decisions-text").Input("bulk 3");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
@@ -136,22 +140,74 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Assert.EndsWith("?view=decisions&task=31", Navigation.Uri, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void An_address_with_filters_opens_the_tab_narrowed_and_a_step_back_restores_them()
+    [Theory]
+    [InlineData("en", "Unknown person")]
+    [InlineData("ar", "شخص غير معروف")]
+    public void An_address_with_filters_opens_the_tab_narrowed_and_a_step_back_restores_them(string code, string unknown)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show($"{ProjectLink.DECISIONS_VIEW}&text=flat&decider=9&decider=404&decider=x&origin=Request");
 
         ProjectDecisionsQuery sent = Assert.Single(Sent());
         Assert.Equal(("flat", (DecisionOrigin?)DecisionOrigin.Request), (sent.Text, sent.Origin));
         Assert.Equal([9L, 404L], sent.DeciderIds);
         Assert.Equal("flat", page.Find("#decisions-text").GetAttribute("value"));
-        Assert.Contains("Unknown person", page.FilterChips(FILTER)[0]);
+        Assert.Contains(unknown, page.FilterChips(FILTER)[0]);
 
         Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}&text=dawn&origin=nowhere");
 
         page.WaitForAssertion(() => Assert.Equal(("dawn", null, 0), (Sent()[^1].Text, Sent()[^1].Origin, Sent()[^1].DeciderIds.Count)));
         Assert.Equal("dawn", page.Find("#decisions-text").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", false, "Decider: Picked person 1")]
+    [InlineData("ar", false, "صاحب القرار: الشخص المختار 1")]
+    [InlineData("en", true, "Decider: Picked person 1")]
+    [InlineData("ar", true, "صاحب القرار: الشخص المختار 1")]
+    public void An_address_with_filters_shows_them_to_clear_before_the_first_read_answers_or_once_it_is_refused(string code, bool isRefused, string chip)
+    {
+        UseLanguage(code);
+        if (isRefused)
+            Server.Refuse<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default), Refusal.UnknownProject);
+        else
+            Server.Hold<IProjectDecisionsService, ProjectDecisions>(service => service.GetAsync(default!, default));
+
+        IRenderedComponent<ProjectPage> page = Show($"{ProjectLink.DECISIONS_VIEW}&decider={SARA.Id}");
+
+        Assert.Equal([chip], page.FilterChips(FILTER));
+        AssertFitsAPhone(page);
+        AnswerDecisions(Listed([PICKED]));
+        page.Find($"#{FILTER}-clear").Click();
+        Assert.EndsWith("?view=decisions", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Empty(page.FilterChips(FILTER));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#project-decision-1")));
+    }
+
+    [Fact]
+    public async Task Narrowing_the_list_keeps_what_is_unsaved_and_leaving_the_tab_asks_first()
+    {
+        IRenderedComponent<OfflineGate> gate = Render<OfflineGate>(parameters => parameters
+            .AddChildContent<LeaveUnsaved>(words => words.Add(shown => shown.IsUnsaved, () => true))
+            .AddChildContent<ProjectDecisionsTab>(tab => tab.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH).Add(shown => shown.Detail, DefaultServerAnswers.LAUNCH_DETAIL)));
+
+        await gate.InvokeAsync(() => Navigation.NavigateTo("/?text=flat&decider=9"));
+        Assert.EndsWith("/?text=flat&decider=9", Navigation.Uri, StringComparison.Ordinal);
+        await gate.InvokeAsync(() => Navigation.NavigateTo("/?text=flat&task=31"));
+
+        Assert.EndsWith("/?text=flat&decider=9", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Equal(["leave-unsaved-dialog"], _elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public async Task Another_page_asks_before_a_move_that_changes_a_query_the_tab_uses()
+    {
+        IRenderedComponent<OfflineGate> gate = Render<OfflineGate>(parameters => parameters.AddChildContent<LeaveUnsaved>(words => words.Add(shown => shown.IsUnsaved, () => true)));
+
+        await gate.InvokeAsync(() => Navigation.NavigateTo("/?text=flat"));
+
+        Assert.DoesNotContain("text=flat", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Equal(["leave-unsaved-dialog"], _elements.OpenedDialogs);
     }
 
     [Fact]

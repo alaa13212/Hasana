@@ -8,6 +8,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Layout
 @inject IProjectDecisionsService Decisions
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
@@ -30,10 +31,7 @@
                     {
                         <QuickFilterButton Key="decided-by-me" Text="@Localizer["DecidedByMe"]" IsOn="_query.DeciderIds.Contains(me.Id)" OnClick="() => PickAsync(Deciders.Toggle(me.Id.ToInvariantString()))"/>
                     }
-                    @if (Shown is not null)
-                    {
-                        <ListFilterChips Id="@FILTER_ID" Fields="Fields" OnPick="PickAsync" OnClear="ClearAsync"/>
-                    }
+                    <ListFilterChips Id="@FILTER_ID" Fields="Fields" OnPick="PickAsync" OnClear="ClearAsync"/>
                 </div>
                 <input id="decisions-text" type="search" class="input input-sm find-box" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
                        placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
@@ -200,6 +198,10 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    /// <summary>What the whole page holds unsaved; null outside the shell.</summary>
+    [CascadingParameter(Name = OfflineGate.GUARDS)]
+    private LeaveGuards? PageGuards { get; set; }
+
     private bool IsNarrowed => !string.IsNullOrWhiteSpace(_query.Text) || _query.DeciderIds.Count > 0 || _query.Origin is not null;
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
@@ -219,10 +221,13 @@
             return
             [
                 .. deciders.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name)),
-                .. _query.DeciderIds.Except(deciders.Select(person => person.Id)).Select(personId => new ChecklistItem(personId.ToInvariantString(), personId == Me?.Id ? Me.Name : Localizer["DecisionsUnknownDecider"])),
+                .. _query.DeciderIds.Except(deciders.Select(person => person.Id)).Select((personId, index) => new ChecklistItem(personId.ToInvariantString(), personId == Me?.Id ? Me.Name : NamelessDecider(index))),
             ];
         }
     }
+
+    /// <summary>What a person the list is narrowed to is called who is not among those read: by their number while nobody was read.</summary>
+    private string NamelessDecider(int index) => Shown is null ? Localizer["DecisionsPickedDecider", index + 1] : Localizer["DecisionsUnknownDecider"];
 
     private RenderFragment ClearLink => @<ActionButton Id="decisions-show-all" Class="btn-link btn-sm px-0" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>;
 
@@ -233,11 +238,16 @@
 
     public override ValueTask DisposeAsync()
     {
+        PageGuards?.StopKeeping(IsSamePage);
         _typing.Dispose();
         return base.DisposeAsync();
     }
 
-    protected override void OnInitialized() => _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+    protected override void OnInitialized()
+    {
+        _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+        PageGuards?.KeepAt(IsSamePage);
+    }
 
     protected override Task OnParametersSetAsync()
     {
@@ -260,6 +270,9 @@
         _query.ProjectId = ProjectId;
         await _changes.ReadAsync(() => Decisions.GetAsync(_query, cancellationToken));
     }
+
+    /// <summary>Whether <paramref name="target" /> only narrows the list otherwise.</summary>
+    private bool IsSamePage(string target) => DecisionsAddress.IsSamePage(new Uri(Navigation.Uri), Navigation.ToAbsoluteUri(target));
 
     private static bool IsEmpty(ProjectDecisions shown) => shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0;
 

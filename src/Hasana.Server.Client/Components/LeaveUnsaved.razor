@@ -131,7 +131,7 @@
     {
         string target = leaving.TargetLocation;
         _isGivenUp = _isLeaving || target == _agreedTarget;
-        if (_isGivenUp || DecisionsAddress.IsSamePage(new Uri(Navigation.Uri), Navigation.ToAbsoluteUri(target)) || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
+        if (_isGivenUp || IsKeptAt?.Invoke(target) == true || PageGuards?.IsKeptAt(target) == true || await IsNothingLostAsync())
             return;
 
         leaving.PreventNavigation();

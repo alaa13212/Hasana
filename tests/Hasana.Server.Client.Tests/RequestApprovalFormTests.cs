@@ -259,23 +259,17 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Open();
         pane.Pick("review-reviewers-0", 0);
-        await PickAsync("review-due-0", new DateOnly(2020, 1, 6));
+        await pane.PickDateAsync("review-due-0", new DateOnly(2020, 1, 6));
         Assert.Equal(refused, pane.Find("#review-due-0-refusal").TextContent);
         pane.Find("#request-approval-form").Submit();
         Assert.Empty(Requested);
 
-        await PickAsync("review-due-0", new DateOnly(2050, 1, 6));
+        await pane.PickDateAsync("review-due-0", new DateOnly(2050, 1, 6));
         Assert.Empty(pane.FindAll("#review-due-0-refusal"));
 
         pane.Find("#review-kind-DecisionRequest").Change(true);
-        await PickAsync("decision-answer-by", new DateOnly(2020, 1, 6));
+        await pane.PickDateAsync("decision-answer-by", new DateOnly(2020, 1, 6));
         Assert.Equal(refused, pane.Find("#decision-answer-by-refusal").TextContent);
-
-        Task PickAsync(string pickerId, DateOnly date)
-        {
-            IRenderedComponent<DatePicker> picker = pane.FindComponents<DatePicker>().Single(shown => shown.Instance.Id == pickerId);
-            return picker.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(date));
-        }
     }
 
     private void OfferTypes(params OfferedReviewType[] types) => Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),

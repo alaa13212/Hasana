@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Server.Client.Components;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Tests.Extensions;
@@ -33,5 +34,11 @@ internal static class PropertyPicks
     {
         rendered.Find($"#{id}").Click();
         rendered.Find($"#{id}-search").Input(words);
+    }
+    /// <summary>Has the date picker <paramref name="id" /> pick <paramref name="date" />.</summary>
+    public static Task PickDateAsync<TComponent>(this IRenderedComponent<TComponent> rendered, string id, DateOnly date) where TComponent : class, IComponent
+    {
+        IRenderedComponent<DatePicker> picker = rendered.FindComponents<DatePicker>().Single(shown => shown.Instance.Id == id);
+        return picker.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(date));
     }
 }

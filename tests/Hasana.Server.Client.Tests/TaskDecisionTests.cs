@@ -3,15 +3,16 @@ using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
-using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -384,16 +385,78 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-decisions"));
     }
 
+    [Theory]
+    [InlineData("en", "The question no longer waits for your answer, which was not sent.", "Your answer", "Copy: Your answer")]
+    [InlineData("ar", "لم يعد السؤال ينتظر إجابتك، ولم تُرسل.", "إجابتك", "نسخ: إجابتك")]
+    public async Task A_typed_answer_outlasts_the_sight_of_the_task_and_nothing_else_of_it_does(string code, string words, string name, string copy)
+    {
+        UseLanguage(code);
+        Asked(Open());
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find($"#decide-answer-{DECISION}").Input("Vendor B, for the paper.");
+
+        await LoseSightAsync(pane);
+
+        pane.WaitForAssertion(() => Assert.Equal(words, pane.Find($"#decision-left-{DECISION}-ending").TextContent));
+        Assert.Contains("Vendor B, for the paper.", pane.Find($"#decision-left-{DECISION}").TextContent, StringComparison.Ordinal);
+        Assert.Contains(name, pane.Find($"#decision-left-{DECISION}").TextContent, StringComparison.Ordinal);
+        Assert.Equal(copy, WithoutIsolates(pane.Find($"#decision-left-{DECISION}-copy").GetAttribute("aria-label")!));
+        Assert.DoesNotContain(QUESTION, pane.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, pane.Markup, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string address = navigation.Uri;
+        await pane.InvokeAsync(() => navigation.NavigateTo("/teams"));
+        Assert.Equal((address, $"decision-left-{DECISION}-leave-dialog"), (navigation.Uri, _elements.OpenedDialogs[^1]));
+
+        pane.Find($"#decision-left-{DECISION}-discard").Click();
+        Assert.Empty(pane.FindAll("#task-decisions"));
+        await pane.InvokeAsync(() => navigation.NavigateTo("/teams"));
+        Assert.EndsWith("/teams", navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_answer_refused_once_the_task_is_out_of_sight_stays()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> deciding = Server.Hold<IDecisionRequestService>(service => service.DecideAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowAnswering();
+
+        await LoseSightAsync(pane);
+        Assert.Empty(pane.FindAll("#task-decisions"));
+        deciding.SetException(new RefusedException(Refusal.UnknownTask));
+
+        pane.WaitForAssertion(() => Assert.Contains("Vendor B.", pane.Find($"#decision-left-{DECISION}").TextContent, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("en", "Pick today or a later day.")]
+    [InlineData("ar", "اختر اليوم أو يومًا بعده.")]
+    public async Task A_question_being_changed_keeps_its_past_date_and_takes_no_other(string code, string refused)
+    {
+        UseLanguage(code);
+        DateOnly standing = new(2020, 1, 6);
+        Asked(Open() with { CanAnswer = false, CanChange = true, Rounds = [Round(null, string.Empty) with { AnswerDue = new(standing, 2) }] });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await pane.PickDateAsync($"change-{DECISION}-answer-by", standing.AddDays(1));
+        Assert.Equal(refused, pane.Find($"#change-{DECISION}-answer-by-refusal").TextContent);
+        pane.Find($"#change-decision-{DECISION}-form").Submit();
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.ChangeAsync(default!, default)));
+
+        await pane.PickDateAsync($"change-{DECISION}-answer-by", standing);
+        Assert.Empty(pane.FindAll($"#change-{DECISION}-answer-by-refusal"));
+        pane.Find($"#change-decision-{DECISION}-form").Submit();
+        Assert.Equal(standing, Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.ChangeAsync(default!, default))).AnswerBy);
+    }
+
     [Fact]
     public async Task An_answer_sent_leaves_nothing_behind()
     {
         UseLanguage("en");
-        Asked(Open());
         TaskCompletionSource<object?> deciding = Server.Hold<IDecisionRequestService>(service => service.DecideAsync(default!, default));
-        IRenderedComponent<TaskPane> pane = Show();
-        pane.Find($"#decide-outcome-{DECISION}-Answered").Change(true);
-        pane.Find($"#decide-answer-{DECISION}").Input("Vendor B.");
-        pane.Find($"#decide-form-{DECISION}").Submit();
+        IRenderedComponent<TaskPane> pane = ShowAnswering();
 
         Asked(Answered(DecisionOutcome.Answered, "Vendor B."));
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
@@ -403,6 +466,8 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.WaitForElement($"#decision-pinned-{DECISION}");
         Assert.Empty(pane.FindAll($"#decision-left-{DECISION}"));
     }
+
+    private static string WithoutIsolates(string text) => string.Concat(text.Where(letter => letter is not ('\u2068' or '\u2069')));
 
     private static ActivityView Entry(ActivityKind kind) => new(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example").AsActor(), ASKED, kind, null, QUESTION, null);
 
@@ -419,6 +484,24 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     private void Asked(DecisionRequestView decision) =>
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [decision] });
+
+    /// <summary>Has the open task refuse to be read from now on, and tells the pane that it changed.</summary>
+    private Task LoseSightAsync(IRenderedComponent<TaskPane> pane)
+    {
+        Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+        return pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+    }
+
+    /// <summary>The pane once the person sent "Vendor B." in answer to the open question.</summary>
+    private IRenderedComponent<TaskPane> ShowAnswering()
+    {
+        Asked(Open());
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find($"#decide-outcome-{DECISION}-Answered").Change(true);
+        pane.Find($"#decide-answer-{DECISION}").Input("Vendor B.");
+        pane.Find($"#decide-form-{DECISION}").Submit();
+        return pane;
+    }
 
     private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
 }

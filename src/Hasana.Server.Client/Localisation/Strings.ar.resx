@@ -6603,6 +6603,9 @@
   <data name="RefusalDecidedOnInFuture" xml:space="preserve">
     <value>لا يمكن أن يكون تاريخ القرار بعد اليوم.</value>
   </data>
+  <data name="DecisionsPickedDecider" xml:space="preserve">
+    <value>الشخص المختار {0}</value>
+  </data>
   <data name="DecisionsUnknownDecider" xml:space="preserve">
     <value>شخص غير معروف</value>
   </data>

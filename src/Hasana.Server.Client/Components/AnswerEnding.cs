@@ -9,6 +9,6 @@ public enum AnswerEnding
     /// <summary>The question was answered already.</summary>
     Answered,
 
-    /// <summary>The question waits for somebody else, or its task was closed.</summary>
+    /// <summary>The question waits for somebody else, or the person can no longer read it.</summary>
     NotAsked,
 }

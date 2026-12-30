@@ -95,22 +95,8 @@
         answer.Version = Decision.Version;
         long decisionId = Decision.Id;
         DecisionRequestView answered = Decision.Answered(answer, Clock.GetUtcNow());
-        return Changes.MakeAsync(task => task.Deciding(decisionId, decision => decision.IsWaiting ? answered : decision), () => DecideAsync(answer));
-    }
-
-    /// <summary>Sends <paramref name="answer" />, whose words go once the server took them.</summary>
-    private async Task DecideAsync(DecideForm answer)
-    {
         TypedAnswer typed = Answer;
-        typed.IsSending = true;
-        try
-        {
-            await DecisionRequests.DecideAsync(answer, CancellationToken.None);
-            answer.Answer = string.Empty;
-        }
-        finally
-        {
-            typed.IsSending = false;
-        }
+        return Changes.MakeAsync(task => task.Deciding(decisionId, decision => decision.IsWaiting ? answered : decision),
+            () => typed.SendAsync(() => DecisionRequests.DecideAsync(answer, CancellationToken.None)));
     }
 }
