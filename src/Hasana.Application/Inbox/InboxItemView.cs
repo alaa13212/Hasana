@@ -15,6 +15,18 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The id of the goal the item is about, if any.</summary>
     public long? GoalId { get; init; }
 
+    /// <summary>The id of the project template the item is about, or whose Task template it is about; null for any other.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ProjectTemplateId { get; init; }
+
+    /// <summary>The id of the Task template the item is about, if any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? TaskTemplateId { get; init; }
+
+    /// <summary>Whether it tells that words of the reader were replaced, which <see cref="IInboxService.GetReplacedTextAsync" /> shows.</summary>
+    [JsonIgnore]
+    public bool IsAboutReplacedText => NoticeFacts.Of(Kind).IsReplacedText;
+
     /// <summary>The id of the Rule that needs fixing, for a notice about one; null for any other.</summary>
     public long? AboutRuleId { get; init; }
 
@@ -60,6 +72,8 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
         {
             Subject = readout.Subject,
             GoalId = item.GoalId,
+            ProjectTemplateId = item.ProjectTemplateId,
+            TaskTemplateId = item.TaskTemplateId,
             AboutRuleId = NoticeFacts.Of(item.Kind).Opens == InboxPlace.Rule ? item.RuleId : null,
             TaskProject = readout.PageProjectName,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,

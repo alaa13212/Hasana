@@ -176,6 +176,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IDeviceCopyService, DeviceCopyService>();
         services.AddScoped<ISelfSavedTexts, SelfSavedTexts>();
+        services.AddScoped<ITemplateDescriptionHistory, TemplateDescriptionHistory>();
+        services.AddScoped<IReplacedDescriptions, ReplacedDescriptions>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
         services.TryAddScoped<IPageLanguage, NoPageLanguage>();

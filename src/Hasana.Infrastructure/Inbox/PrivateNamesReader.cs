@@ -17,6 +17,7 @@ internal sealed class PrivateNamesReader(HasanaDbContext db) : IPrivateNamesRead
                                                                                    && (item.ProjectId == null || db.Projects.Where(anybody.Projects).Any(project => project.Id == item.ProjectId))
                                                                                    && (item.PortfolioId == null || db.Portfolios.Where(anybody.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))
                                                                                    && (item.GoalId == null || db.Goals.Where(anybody.Goals).Any(goal => goal.Id == item.GoalId))
+                                                                                   && (item.ProjectTemplateId == null || db.ProjectTemplates.Where(anybody.ProjectTemplates).Any(template => template.Id == item.ProjectTemplateId))
                                                                                    && (item.AccessRequestId == null || db.AccessRequests.Any(request => request.Id == item.AccessRequestId
                                                                                        && (db.Projects.Where(anybody.Projects).Any(project => project.Id == request.ProjectId)
                                                                                            || db.Portfolios.Where(anybody.Portfolios).Any(portfolio => portfolio.Id == request.PortfolioId)

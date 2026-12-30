@@ -55,6 +55,7 @@ internal sealed class TaskService(
     IProjectActivityLog projectActivity,
     ITaskStatuses statuses,
     IDescriptionHistory descriptions,
+    IReplacedDescriptions replacements,
     INoticeProducer notices,
     IDescriptionMentions mentions,
     ICurrentSession session,
@@ -229,9 +230,13 @@ internal sealed class TaskService(
             {
                 TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
                 string previous = task.Description;
-                standing = await texts.DescribeAsync(task, WrittenText.From(form, description), cancellationToken);
-                if (standing.DidChange)
-                    await RecordDescriptionAsync(task, previous, cancellationToken);
+                WrittenText written = WrittenText.From(form, description);
+                standing = await texts.DescribeAsync(task, written, cancellationToken);
+                if (!standing.DidChange)
+                    return;
+
+                DescriptionRevision? revision = await RecordDescriptionAsync(task, previous, cancellationToken);
+                await replacements.TellAsync(new DescriptionReplacement(task, previous, written, revision), cancellationToken);
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
@@ -420,11 +425,12 @@ internal sealed class TaskService(
 
     private static DescribedItem Described(long taskId) => new(DescribedKind.Task, taskId);
 
-    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions.</summary>
-    private async Task RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
+    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions; answers what the history keeps of the change.</summary>
+    private async Task<DescriptionRevision?> RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
     {
-        await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
+        DescriptionRevision? revision = await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
         await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, task.Description), cancellationToken);
+        return revision;
     }
 
     /// <summary>Adds a task for each name of <paramref name="form" />, whose answers passed their rules.</summary>

@@ -21,15 +21,15 @@ internal sealed class WrittenTexts(
     public Task<SavedDescription> SaveAsync(UnsentPlace place, DescriptionSave save) => place.Kind switch
     {
         UnsentKind.TaskDescription => tasks.DescribeTaskAsync(
-            new TaskDescriptionForm { TaskId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
+            new TaskDescriptionForm { TaskId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over, StartedFrom = save.StartedFrom }, CancellationToken.None),
         UnsentKind.ProjectDescription => projects.DescribeProjectAsync(
-            new ProjectDescriptionForm { ProjectId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
+            new ProjectDescriptionForm { ProjectId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over, StartedFrom = save.StartedFrom }, CancellationToken.None),
         UnsentKind.GoalDescription => goals.DescribeAsync(
-            new GoalDescriptionForm { GoalId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
+            new GoalDescriptionForm { GoalId = place.ItemId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn, Over = save.Over, StartedFrom = save.StartedFrom }, CancellationToken.None),
         UnsentKind.ProjectTemplateDescription => projectTemplates.DescribeTemplateAsync(
-            new ProjectTemplateDescriptionForm { TemplateId = place.ItemId, Description = save.Text, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
+            new ProjectTemplateDescriptionForm { TemplateId = place.ItemId, Description = save.Text, Turn = save.Turn, Over = save.Over, StartedFrom = save.StartedFrom }, CancellationToken.None),
         UnsentKind.TemplateTaskDescription => taskTemplates.DescribeTaskAsync(
-            new TemplateTaskDescriptionForm { TemplateId = place.HolderId, TemplateTaskId = place.ItemId, Description = save.Text, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
+            new TemplateTaskDescriptionForm { TemplateId = place.HolderId, TemplateTaskId = place.ItemId, Description = save.Text, Turn = save.Turn, Over = save.Over, StartedFrom = save.StartedFrom }, CancellationToken.None),
         UnsentKind.PrivateNoteText => notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = place.ItemId, Description = save.Text, Turn = save.Turn }, CancellationToken.None),
         UnsentKind.PrivateNoteTitle => notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = place.ItemId, Title = save.Text, Turn = save.Turn }, CancellationToken.None),
         _ => throw new UnreachableException(),

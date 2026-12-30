@@ -882,4 +882,28 @@
   <data name="GiversAndOthersOther" xml:space="preserve">
     <value>{0}, {1} and {2:N0} others</value>
   </data>
+  <data name="DescriptionReplaced" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of {1}</value>
+  </data>
+  <data name="DescriptionReplacedHidden" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of a private task</value>
+  </data>
+  <data name="ProjectDescriptionReplaced" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of the project {7}</value>
+  </data>
+  <data name="ProjectDescriptionReplacedHidden" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of a private project</value>
+  </data>
+  <data name="GoalDescriptionReplaced" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of the goal {7}</value>
+  </data>
+  <data name="GoalDescriptionReplacedHidden" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of a private goal</value>
+  </data>
+  <data name="TemplateDescriptionReplaced" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of the template {7}</value>
+  </data>
+  <data name="TemplateDescriptionReplacedHidden" xml:space="preserve">
+    <value>{0} replaced words you saved in the description of a private template</value>
+  </data>
 </root>

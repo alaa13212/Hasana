@@ -16,4 +16,7 @@ public abstract class DescriptionFormBase
 
     /// <summary>What the description was written over, for one that waited before it was sent; null for one that replaces whatever stands.</summary>
     public WrittenOver? Over { get; set; }
+
+    /// <summary>Which writing of the description its writer started from; null for a save that does not tell.</summary>
+    public int? StartedFrom { get; set; }
 }

@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, IGoalConnectionService connections, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, IReplacedDescriptions replacements, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, IGoalConnectionService connections, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -140,7 +140,8 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
                 standing = await texts.DescribeAsync(goal, WrittenText.From(form, owned), cancellationToken);
                 if (standing.DidChange)
                 {
-                    await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, owned.Value), cancellationToken);
+                    GoalDescriptionRevision? revision = await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, owned.Value, goal.DescriptionVersion), cancellationToken);
+                    await replacements.TellAsync(new DescriptionReplacement(goal, previous, WrittenText.From(form, owned), revision), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(goal.Id), previous, owned.Value), cancellationToken);
                     await pictures.FollowAsync(TextOwner.Goal(goal.Id), cancellationToken);
                 }

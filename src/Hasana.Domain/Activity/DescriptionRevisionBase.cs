@@ -17,5 +17,7 @@ public abstract class DescriptionRevisionBase<TActivity> : IDescriptionRevision
 
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string After { get; set; } = string.Empty;
 
+    public int Version { get; set; }
+
     public TActivity Activity { get; set; } = null!;
 }

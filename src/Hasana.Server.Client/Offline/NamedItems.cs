@@ -112,7 +112,7 @@ public static class NamedItems
 
     /// <summary>Whether <paramref name="item" /> tells the id of everything it names that not everybody may read, each a project or a task.</summary>
     private static bool NamesOnlyByIds(InboxItemView item) =>
-        item is { PortfolioId: null, GoalId: null, AccessRequest: null, AboutRuleId: null, Group: not { Subject: not null }, Actor: not { Kind: ActorKind.Rule, IsNamed: true } }
+        item is { PortfolioId: null, GoalId: null, ProjectTemplateId: null, TaskTemplateId: null, AccessRequest: null, AboutRuleId: null, Group: not { Subject: not null }, Actor: not { Kind: ActorKind.Rule, IsNamed: true } }
         && (item.Subject is null || item.TaskId is not null || item.ProjectId is not null);
 
     private static CopiedItems ListOf(IEnumerable<long?> taskIds, IEnumerable<long?> projectIds) =>

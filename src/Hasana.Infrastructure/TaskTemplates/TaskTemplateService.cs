@@ -8,6 +8,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Templates;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -36,6 +37,8 @@ internal sealed class TaskTemplateService(
     ITaskNameLabels nameLabels,
     IRichText richText,
     ISelfSavedTexts texts,
+    ITemplateDescriptionHistory descriptions,
+    IReplacedDescriptions replacements,
     ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
@@ -118,11 +121,14 @@ internal sealed class TaskTemplateService(
             TaskTemplateTask task = await db.TaskTemplateTasks.SingleOrDefaultAsync(item => item.Id == form.TemplateTaskId && item.TaskTemplateId == template.Id, cancellationToken)
                                     ?? throw new RefusedException(Refusal.InvalidTemplateTasks);
             StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.TaskTemplate(template.Id), description, cancellationToken));
-            standing = await texts.DescribeAsync(task, WrittenText.From(form, owned), cancellationToken);
+            (string previous, WrittenText written) = (task.Description, WrittenText.From(form, owned));
+            standing = await texts.DescribeAsync(task, written, cancellationToken);
             if (!standing.DidChange)
                 return;
 
             template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+            TemplateDescriptionChange? change = await descriptions.RecordAsync(new TemplateDescriptionEdit(task, previous), cancellationToken);
+            await replacements.TellAsync(new DescriptionReplacement(task, previous, written, change), cancellationToken);
             await pictures.FollowAsync(TextOwner.TaskTemplate(template.Id), cancellationToken);
         }, cancellationToken);
         return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);

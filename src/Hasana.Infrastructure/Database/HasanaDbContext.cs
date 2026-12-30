@@ -33,6 +33,7 @@ using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Templates;
 using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
@@ -383,6 +384,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 
     public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
+
+    public DbSet<TemplateDescriptionChange> TemplateDescriptionChanges => Set<TemplateDescriptionChange>();
+
+    public DbSet<ReplacedDescription> ReplacedDescriptions => Set<ReplacedDescription>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
 
