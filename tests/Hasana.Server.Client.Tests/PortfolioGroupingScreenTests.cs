@@ -123,7 +123,25 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#save-grouping"));
         page.Find($"#group-by-field-{STAGE}").Click();
         Assert.Equal(["No value 6"], Titles(page));
+        page.Find("#group-menu").Click();
+        page.Find($"#group-by-field-{RISK}").Click();
+        Assert.EndsWith($"?{PortfolioLink.GROUP_BY_QUERY}={RISK}", Address, StringComparison.Ordinal);
         Assert.Empty(Saved());
+    }
+
+    [Fact]
+    public void Rows_the_person_opened_stay_open_when_the_grouping_changes()
+    {
+        UseLanguage("en");
+        IRenderedComponent<PortfolioPage> page = Show();
+        page.Find($"#portfolio-open-{NESTED}").Click();
+        page.Find($"#portfolio-project-{BRAND}-more").Click();
+
+        page.Find("#group-menu").Click();
+        page.Find($"#group-by-field-{RISK}").Click();
+
+        Assert.Equal("true", page.Find($"#portfolio-open-{NESTED}").GetAttribute("aria-expanded"));
+        Assert.Equal("true", page.Find($"#portfolio-project-{BRAND}-more").GetAttribute("aria-expanded"));
     }
 
     [Theory]

@@ -108,7 +108,7 @@
         {
             <ItemMenus Id="portfolio-menus" Find="MenuOf">
             <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)" Groups="@(ShapeOf(detail).GroupsOf(detail, Localizer["NoFieldValue"]))" OnDropped="DropAsync" Context="group">
-                <PortfolioRows Detail="detail" Group="group" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+                <PortfolioRows Detail="detail" Group="group" Opened="_opened" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                                OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
             </PortfolioTable>
             </ItemMenus>
@@ -125,6 +125,7 @@
     private PortfolioSummary? _parent;
     private PortfolioStanding? _standing;
     private bool _isCompletedShown;
+    private readonly PortfolioOpenRows _opened = new();
     private bool _isMenuOpen;
     private bool _isRenaming;
 
@@ -318,7 +319,7 @@
     /// <summary>Groups the items by the field with <paramref name="fieldId" />, or by none, for this person alone, and names it in the address.</summary>
     private void GroupBy(long? fieldId)
     {
-        string? text = fieldId == Detail?.GroupFieldId ? null : fieldId?.ToInvariantString() ?? PortfolioLink.NO_GROUP;
+        string? text = fieldId?.ToInvariantString() ?? (Detail?.GroupFieldId is null ? null : PortfolioLink.NO_GROUP);
         Navigation.Replace(Navigation.GetUriWithQueryParameter(PortfolioLink.GROUP_BY_QUERY, text));
     }
 

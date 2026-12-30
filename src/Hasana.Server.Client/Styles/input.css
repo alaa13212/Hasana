@@ -12408,7 +12408,7 @@
         margin-inline-start: auto;
     }
 
-    /* The name of a group of tasks inside a section. */
+    /* The name of a group of tasks inside a section, or of a portfolio's items. */
     .task-group-title {
         display: flex;
         align-items: baseline;
