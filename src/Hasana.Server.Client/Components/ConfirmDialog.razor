@@ -36,10 +36,6 @@
     [Parameter]
     public string ConfirmClass { get; set; } = "btn-error";
 
-    /// <summary>The words on the button that leaves everything as it is; null for "Cancel".</summary>
-    [Parameter]
-    public string? DismissText { get; set; }
-
     /// <summary>Shows the message and the confirming button, disabled until <see cref="ReleaseConfirm" /> was called as often as this.</summary>
     public void HoldConfirm()
     {

@@ -18,7 +18,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     /// <summary>The most notices about one task that a message stands for.</summary>
     private const int MAX_ABOUT_TASK = 50;
 
-    private static readonly ActivityKind[] DECLINES = [ActivityKind.Declined];
+    private static readonly ActivityKind[] DECLINES = [ActivityKind.Declined, ActivityKind.ReviewDeclined];
 
     /// <summary>The changes that move a task's Due date.</summary>
     private static readonly ActivityKind[] DUE_DATE_MOVES =
@@ -100,18 +100,13 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
 
     /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining behind each of <paramref name="told" />, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadWordsAsync(IReadOnlyList<InboxItem> told, CancellationToken cancellationToken) =>
-        told.All(item => item.Kind == NoticeKind.Declined) ? await ReadReasonsAsync(told, DECLINES, cancellationToken) : told.Select(WordsOf).ToList();
+        told.All(item => item.Kind is NoticeKind.Declined or NoticeKind.ReviewDeclined) ? await ReadReasonsAsync(told, DECLINES, cancellationToken) : told.Select(WordsOf).ToList();
 
     /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each of <paramref name="told" /> had when it was told, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadReasonsAsync(IReadOnlyList<InboxItem> told, ActivityKind[] kinds, CancellationToken cancellationToken)
     {
         long[] itemIds = told.Where(item => item.Kind != NoticeKind.DueDateChangeUndone).Select(item => item.Id).ToArray();
-        Dictionary<long, string?> reasons = await db.InboxItems.Where(item => itemIds.Contains(item.Id)).Select(item => new
-        {
-            item.Id,
-            Reason = db.TaskActivities.Where(entry => entry.TaskId == item.TaskId && kinds.Contains(entry.Kind) && entry.At <= item.CreatedAt).OrderByDescending(entry => entry.Id)
-                .Select(entry => entry.Kind == ActivityKind.Declined ? entry.To : entry.Kind == ActivityKind.DueDateChanged ? entry.Reason : null).FirstOrDefault(),
-        }).ToDictionaryAsync(item => item.Id, item => item.Reason, cancellationToken);
+        IReadOnlyDictionary<long, string?> reasons = await db.ReadReasonsAsync(itemIds, kinds, cancellationToken);
         return told.Select(item => new WrittenWords(reasons.GetValueOrDefault(item.Id) ?? string.Empty, IsRich: false)).ToList();
     }
 

@@ -31,7 +31,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.TeamReviewRequested, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Team, InboxPlace.Nothing },
         { NoticeKind.TeamDecisionRequested, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Decision, InboxAnswerer.Team, InboxPlace.Nothing },
         { NoticeKind.ReviewHanded, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
-        { NoticeKind.ReviewDeclined, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewDeclined, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.Review, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.ReviewDueSoon, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.ReviewLate, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.ReviewLateForAuthor, InboxQueue.Activity, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Others, InboxPlace.Nothing },

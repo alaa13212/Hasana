@@ -71,6 +71,7 @@
                             IReadOnlyList<VerdictView> given = deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
                             VerdictView? decided = given.LastOrDefault(verdict => verdict.Verdict != Verdict.Comment && !verdict.IsStale);
                             VerdictView? answer = decided ?? (asked is { IsApprovedBeforeChange: true } ? given.LastOrDefault(verdict => verdict.Verdict == Verdict.Approve) : null);
+                            bool isWaitedOn = deliverable.WaitingOn.Any(waited => waited.Id == person.Id);
                             bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
 
                             <li @key="person.Id" id="reviewer-@deliverable.Id-@person.Id" class="reviewer">
@@ -103,11 +104,11 @@
                                     }
                                 </div>
                                 <div class="reviewer-answer">
-                                    @if (deliverable.IsLate && deliverable.WaitingOn.Any(waited => waited.Id == person.Id))
+                                    @if (deliverable.IsLate && isWaitedOn)
                                     {
                                         <span class="late-note">@Localizer["Late"]</span>
                                     }
-                                    @if (decided is not null || isFromEarlierRound || (asked is { IsGone: false } && !deliverable.IsOver))
+                                    @if (decided is not null || isFromEarlierRound || isWaitedOn || (asked is { Standing: not null } && !deliverable.IsOver))
                                     {
                                         <VerdictBadge Verdict="decided?.Verdict ?? asked?.Standing" Names="deliverable.Verdicts"/>
                                     }
@@ -140,9 +141,17 @@
                             }
                         </p>
                     }
-                    else if (deliverable is { IsPending: true, Reviewers.Count: 0 })
+                    else if (deliverable.IsLeftToGitHub)
+                    {
+                        <p id="deliverable-github-@deliverable.Id" class="text-muted text-sm">@Localizer["VerdictFromGitHub"]</p>
+                    }
+                    else if (deliverable.IsUnasked)
                     {
                         <p id="deliverable-unasked-@deliverable.Id" class="text-sm font-medium">@Localizer["NobodyAskedToReview"]</p>
+                    }
+                    @foreach (ReviewDeclineView decline in deliverable.Declines)
+                    {
+                        <p @key="decline.Person.Id" id="review-decline-@deliverable.Id-@decline.Person.Id" class="text-sm">@Localizer.WithUserText("ReviewDeclinedBy", decline.Person.Name, decline.Reason)</p>
                     }
                     @if (deliverable.IsStalled)
                     {
@@ -171,6 +180,10 @@
                 </div>
             }
 
+            @if (review.CancelledBy is { } canceller)
+            {
+                <p id="review-cancelled-by" class="text-sm font-medium">@Localizer.WithUserText("ReviewCancelledBy", canceller.Name)</p>
+            }
             @if (review.UnableRequired.Count > 0)
             {
                 <p id="review-unable-required" class="text-muted text-sm">@Localizer.UnableRequired(review.UnableRequired)</p>
@@ -196,14 +209,16 @@
                 }
                 @if (LastRead.Review is { CanChange: true } standing)
                 {
-                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer["ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(review.Deliverables.Any(deliverable => deliverable.IsStalled) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
+                    <InlineForm Id="change-review" Class="request-form" Title="@Localizer[IsAskingAnew ? "AskSomeoneElse" : "ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(IsAskingAnew || review.Deliverables.Any(deliverable => deliverable.IsStalled) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
                                 OnAccepted="ChangedAsync" OnClosed="() => Abandon(standing)" IsUnsaved="() => _guard.IsChanged(Print(_request.Deliverables))">
                         <ReviewRequestFields TaskId="Detail.Id" Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
                     </InlineForm>
                 }
                 @if (LastRead.Review is { CanCancel: true })
                 {
-                    <ActionButton Id="cancel-review" Class="btn-ghost btn-sm" Text="@Localizer["CancelReview"]" OnClick="Cancel"/>
+                    <ConfirmButton Id="cancel-review" Class="btn-ghost btn-sm is-set-apart" Text="@Localizer["CancelReview"]" Title="@Localizer["CancelReviewTitle"]" DismissText="@Localizer["KeepRequest"]" OnConfirm="Cancel">
+                        <Message>@CancelWords(review)</Message>
+                    </ConfirmButton>
                 }
             </div>
         </ChildContent>
@@ -222,6 +237,13 @@
 
     /// <summary>The ids of the deliverables the person could answer since the task opened, whose words may be kept only as their form goes.</summary>
     private readonly HashSet<long> _answered = [];
+
+    /// <summary>The ids of the deliverables whose round the person could attach to since the task opened.</summary>
+    private readonly HashSet<long> _attachable = [];
+
+    /// <summary>What the names of the section outlets start with that hold the dialogs for links, as <see cref="AttachPlaceOf" /> tells; null to stand beside their buttons.</summary>
+    [Parameter]
+    public string? DialogPlace { get; set; }
 
     /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
     [Parameter]
@@ -246,6 +268,9 @@
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };
 
+    /// <summary>Whether a deliverable stands still until someone else is asked.</summary>
+    private bool IsAskingAnew => LastRead.Review?.Deliverables.Any(deliverable => deliverable.IsUnasked) ?? false;
+
     private bool ShouldCountEarlierApprovals => Detail.Review is { ShouldCountEarlierApprovals: true };
 
     /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
@@ -254,6 +279,7 @@
     protected override Task OnParametersSetAsync()
     {
         _answered.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAnswer).Select(deliverable => deliverable.Id));
+        _attachable.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAttach).Select(deliverable => deliverable.Id));
         return base.OnParametersSetAsync();
     }
 
@@ -343,12 +369,16 @@
         Fill(review);
     }
 
-    /// <summary>What adds a file or a link to a deliverable's current round; nothing for a person who may not.</summary>
+    /// <summary>The section outlet that the dialog for a link of the deliverable with <paramref name="deliverableId" /> stands in, among those of <paramref name="place" />.</summary>
+    public static string AttachPlaceOf(string place, long deliverableId) => $"{place}-attach-{deliverableId}";
+
+    /// <summary>What adds a file or a link to a deliverable's current round, or to the task once the round takes none; nothing for a person who could not since the task opened.</summary>
     private RenderFragment AttachTo(DeliverableView deliverable) => __builder =>
     {
-        @if (deliverable.CanAttach)
+        @if (deliverable.CanAttach || _attachable.Contains(deliverable.Id))
         {
-            <AttachmentAdder Id="@($"round-attach-{deliverable.Id}")" IsCompact="true" OnChanged="OnChanged"
+            <AttachmentAdder Id="@($"round-attach-{deliverable.Id}")" IsCompact="true" OnChanged="OnChanged" DialogSection="@(DialogPlace is null ? null : AttachPlaceOf(DialogPlace, deliverable.Id))"
+                             Instead="@(deliverable.CanAttach ? null : new AttachmentPlace { TaskId = Detail.Id })"
                              Place="@(new AttachmentPlace { TaskId = Detail.Id, DeliverableId = deliverable.Id, Round = deliverable.Rounds[^1].Number })"/>
         }
     };
@@ -444,7 +474,7 @@
     {
         form.TaskId = Detail.Id;
         form.DeliverableId = deliverableId;
-        return Changes.MakeAsync(task => task.Reviewed(deliverableId, deliverable => deliverable.Declined(Asker.Id)), () => Reviews.DeclineAsync(form, CancellationToken.None));
+        return Changes.MakeAsync(task => task.Reviewed(deliverableId, deliverable => deliverable.Declined(ReviewDeclineView.By(Asker, form.Comment.Trim()))), () => Reviews.DeclineAsync(form, CancellationToken.None));
     }
 
     /// <summary>Changes what is asked, shown as changed meanwhile.</summary>
@@ -463,6 +493,17 @@
     private static DeliverableView PartOf(WorkReviewView review, DeliverableForm form, DeliverableAsking asking) =>
         review.Deliverables.FirstOrDefault(deliverable => deliverable.Id == form.Id)?.Changed(form, asking) ?? DeliverableView.Asked(form, asking);
 
+    /// <summary>Who is no longer asked once the request is cancelled, and that it is final.</summary>
+    private RenderFragment CancelWords(WorkReviewView review)
+    {
+        List<DeliverableView> waiting = review.Deliverables.Where(deliverable => deliverable.IsPending).ToList();
+        List<string> asked = waiting.SelectMany(deliverable => deliverable.WaitingOn.Select(person => person.Name)
+                .Concat(deliverable.Team is { } team ? [team.Name] : [])
+                .Concat(deliverable.IsLeftToGitHub ? deliverable.PullRequest!.RequestedNames : []))
+            .Distinct().ToList();
+        return asked.Count == 0 ? @<text>@Localizer["CancelReviewAskingNobody"]</text> : Localizer.WithUserText("CancelReviewAsking", new ListedText(asked));
+    }
+
     private Task ChangedAsync()
     {
         _guard.Forget();
@@ -472,7 +513,7 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ChangeAsync(task => task.MovedTo(request.Status), () => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
-    private void Cancel() => Change(task => task.Review is { } review ? task.Reviewed(review.Cancelled()) : task, () => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
+    private void Cancel() => Change(task => task.Review is { } review ? task.Reviewed(review.Cancelled(Asker)) : task, () => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 
     private void Resubmit(long deliverableId) => Change(Resubmitted(deliverableId, string.Empty),
         () => Reviews.ResubmitAsync(new ResubmitForm { TaskId = Detail.Id, DeliverableId = deliverableId }, CancellationToken.None));

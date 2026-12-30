@@ -77,6 +77,9 @@ public sealed record TaskDetail(
     /// <summary>Whether the assignee is deactivated.</summary>
     public bool IsAssigneeDeactivated { get; init; }
 
+    /// <summary>Whether it waits in an Intake for its Requester to answer a question.</summary>
+    public bool IsWaitingOnRequester { get; init; }
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
@@ -157,6 +160,7 @@ public sealed record TaskDetail(
             Likes = readout.Likes,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
+            IsWaitingOnRequester = task.IsWaitingOnRequester,
             CanDuplicate = readout.CanDuplicate,
             HasReviewTypeLeft = readout.HasReviewTypeLeft,
             Appreciations = readout.Appreciations,
@@ -196,7 +200,7 @@ public sealed record TaskDetail(
 
     /// <summary>The task assigned to <paramref name="person" /> in <paramref name="team" />, or to the team alone; to the team it has when that is null.</summary>
     public TaskDetail AssignedTo(PersonSummary? person, AssigneeTeam? team) =>
-        this with { Assignee = person, AssigneeTeam = team ?? AssigneeTeam, IsToReassign = false, IsAssigneeDeactivated = false, SuggestedAssignee = null };
+        this with { Assignee = person, AssigneeTeam = team ?? AssigneeTeam, IsToReassign = false, IsAssigneeDeactivated = false, SuggestedAssignee = null, IsWaitingOnRequester = IsWaitingOnRequester && person is null };
 
     /// <summary>The task with <paramref name="tag" /> among its tags, in name order.</summary>
     public TaskDetail Tagged(TagSummary tag) =>
@@ -264,7 +268,7 @@ public sealed record TaskDetail(
     public TaskDetail Appreciated(AppreciationsView appreciations) => this with { Appreciations = appreciations };
 
     /// <summary>The task out of its Intake.</summary>
-    public TaskDetail Triaged() => this with { Triage = default };
+    public TaskDetail Triaged() => this with { Triage = default, IsWaitingOnRequester = false };
 
     /// <summary>The task with <paramref name="attachments" /> in place of its own.</summary>
     public TaskDetail Attaching(IReadOnlyList<AttachmentView> attachments) => this with { Attachments = attachments };

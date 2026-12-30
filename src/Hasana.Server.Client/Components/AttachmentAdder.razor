@@ -8,8 +8,8 @@
 @inject IBrowserFiles Files
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="flex flex-col gap-1">
-    <div class="attach-buttons">
+<div id="@Id" class="flex flex-col gap-1" hidden="@(Instead is not null && !_isHeld && !_isSending && _failed.Count == 0)">
+    <div class="attach-buttons" hidden="@(Instead is not null && !_isSending)">
         @if (Offer != AttachmentOffer.Links)
         {
             <label class="@($"btn btn-ghost btn-sm attach-file {(IsCompact ? "btn-square" : null)}")" title="@(IsCompact ? Localizer["AttachFile"].Value : null)">
@@ -20,7 +20,11 @@
         }
         @if (Offer != AttachmentOffer.Files)
         {
-            <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" IsClosedOnSend="SendLink is null" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
+            <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" IsClosedOnSend="SendLink is null" SubmitText="@(Instead is null ? null : Localizer["AttachToTask"].Value)" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
+                @if (Instead is not null)
+                {
+                    <p id="@($"{Id}-link-ended")" class="text-warning text-sm" role="status">@Localizer["RoundTakesNoLink"]</p>
+                }
                 <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
                 <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
             </FormDialog>
@@ -30,6 +34,14 @@
             <span class="text-muted text-sm" role="status">@Localizer["Uploading"]</span>
         }
     </div>
+    @if (_isHeld)
+    {
+        <p id="@($"{Id}-ended")" class="text-warning text-sm" role="status">@Localizer["RoundTakesNoFile"]</p>
+        <div class="flex flex-wrap gap-2">
+            <ActionButton Id="@($"{Id}-instead")" Class="btn-primary btn-sm" Text="@Localizer["AttachToTask"]" OnClick="SendHeldAsync"/>
+            <ActionButton Id="@($"{Id}-drop")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="() => _isHeld = false"/>
+        </div>
+    }
     <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
 </div>
 
@@ -39,6 +51,9 @@
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
     private bool _isSending;
+
+    /// <summary>Whether files picked for a <see cref="Place" /> that takes no more wait for the person to say where they go.</summary>
+    private bool _isHeld;
 
     /// <summary>The id told to the last link added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
@@ -50,6 +65,10 @@
     /// <summary>Where the files and links go.</summary>
     [Parameter, EditorRequired]
     public AttachmentPlace Place { get; set; } = null!;
+
+    /// <summary>Where files and links go now that <see cref="Place" /> takes no more, which is then said and asked of what is being attached; null while it does.</summary>
+    [Parameter]
+    public AttachmentPlace? Instead { get; set; }
 
     /// <summary>Where files are sent instead of to <see cref="Place" />, as those of someone without an account are; null to send them there.</summary>
     [Parameter]
@@ -96,17 +115,34 @@
 
     private async Task SendAsync()
     {
+        if (Instead is not null)
+        {
+            _isHeld = true;
+            return;
+        }
+
         if (SendFiles is not null)
         {
             await SendFiles(_input);
             return;
         }
 
+        await SendToAsync(Place);
+    }
+
+    private Task SendHeldAsync()
+    {
+        _isHeld = false;
+        return SendToAsync(Instead ?? Place);
+    }
+
+    private async Task SendToAsync(AttachmentPlace place)
+    {
         _isSending = true;
         await OnSending.InvokeAsync(true);
         try
         {
-            FileDestination destination = Destination ?? FileDestination.For(Place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
+            FileDestination destination = Destination ?? FileDestination.For(place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
             _sizeLimit = destination.SizeLimit;
             _failed = await Files.SendAsync(_input, destination);
         }
@@ -124,7 +160,7 @@
 
     private Task SendLinkAsync(NewLinkForm link)
     {
-        link.Place = Place;
+        link.Place = Instead ?? Place;
         if (SendLink is not null)
             return SendLink(link);
 

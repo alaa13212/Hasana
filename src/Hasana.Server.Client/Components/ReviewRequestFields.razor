@@ -46,6 +46,10 @@
         @if (IsAskedInHasana(part) && (part.ReviewerIds.Count > 1 || part.Rule != ApprovalRule.All))
         {
             <EnumField TEnum="ApprovalRule" Id="@($"review-rule-{index}")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="part.Rule"/>
+            @if (RequiredOn(part).Count > 0)
+            {
+                <p id="review-rule-hint-@index" class="field-hint text-muted">@Localizer["RequiredAlwaysApprove"]</p>
+            }
             @if (part.IsCounted)
             {
                 <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>

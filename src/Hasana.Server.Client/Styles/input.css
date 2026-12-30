@@ -8326,7 +8326,7 @@
         border-block-start: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
     }
 
-    .review-asides:not([hidden], :has(*)) {
+    .review-asides:not([hidden], :has(> :not([hidden]))) {
         display: none;
     }
 
@@ -8343,6 +8343,11 @@
     .review-asides > .btn-ghost:hover,
     .review-asides > .property-picker > .btn-ghost:hover {
         color: var(--color-base-content);
+    }
+
+    /* What ends a request for everybody it asks, away from what only concerns the person. */
+    .review-asides > .is-set-apart {
+        margin-inline: auto -0.4rem;
     }
 
     .review-asides > .btn-ghost svg {

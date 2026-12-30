@@ -1,7 +1,9 @@
 using Bunit;
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Components;
 
@@ -11,6 +13,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class TaskMoveTests : LocalisedContextBase
 {
     private static readonly PersonSummary OMAR = new(9, "Omar Salem", "omar@alnoor.example");
+    private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     [Theory]
     [InlineData("en", "Your move")]
@@ -60,6 +63,71 @@ public sealed class TaskMoveTests : LocalisedContextBase
 
         Assert.Empty(move.FindAll("#task-move"));
     }
+
+    [Theory]
+    [InlineData("en", WorkStatus.ChangesRequested, true, "Your move", "Omar Salem’s move")]
+    [InlineData("ar", WorkStatus.ChangesRequested, true, "دورك", "الدور على Omar Salem")]
+    [InlineData("en", WorkStatus.ChangesRequested, false, "Your move", "Mona Al-Saud’s move")]
+    [InlineData("ar", WorkStatus.ReviewRejected, false, "دورك", "الدور على Mona Al-Saud")]
+    [InlineData("en", WorkStatus.ReviewRejected, true, "Your move", "Omar Salem’s move")]
+    public void Work_sent_back_is_the_move_of_its_assignee_or_else_of_the_Author_and_of_no_other_editor(string code, WorkStatus status, bool isAssigned, string yours, string theirs)
+    {
+        UseLanguage(code);
+        ReviewOutcome outcome = status == WorkStatus.ReviewRejected ? ReviewOutcome.Rejected : ReviewOutcome.ChangesRequested;
+        TaskDetail detail = Reviewed(Deliverable(outcome) with { CanResubmit = true }) with { Status = status, Assignee = isAssigned ? OMAR : null, Requester = DefaultServerAnswers.SARA };
+
+        Assert.Equal(yours, Show(detail, isAssigned ? OMAR.Id : MONA.Id).Find("#task-move.is-yours").TextContent.Trim());
+        IRenderedComponent<TaskMove> other = Show(detail, DefaultServerAnswers.SARA.Id);
+        Assert.Equal(theirs, other.Find("#task-move").TextContent.Trim());
+        Assert.Empty(other.FindAll(".is-yours"));
+    }
+
+    [Fact]
+    public void A_late_verdict_that_stays_possible_is_not_the_reviewers_move()
+    {
+        UseLanguage("en");
+        TaskDetail detail = Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { CanAnswer = true }) with { Status = WorkStatus.ChangesRequested, Assignee = OMAR };
+
+        Assert.Empty(Show(detail, DefaultServerAnswers.SARA.Id).FindAll(".is-yours"));
+    }
+
+    [Theory]
+    [InlineData("en", "Your move", "Mona Al-Saud’s move")]
+    [InlineData("ar", "دورك", "الدور على Mona Al-Saud")]
+    public void A_review_nobody_is_asked_to_answer_is_its_Authors_move(string code, string yours, string theirs)
+    {
+        UseLanguage(code);
+        TaskDetail detail = Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true }) with { Status = WorkStatus.InReview, Assignee = OMAR };
+
+        Assert.Equal(yours, Show(detail, MONA.Id).Find("#task-move.is-yours").TextContent.Trim());
+        Assert.Equal(theirs, Show(detail, OMAR.Id).Find("#task-move").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Your move", "Mona Al-Saud’s move")]
+    [InlineData("ar", "دورك", "الدور على Mona Al-Saud")]
+    public void A_question_to_the_Requester_is_their_move_and_not_the_triagers(string code, string yours, string theirs)
+    {
+        UseLanguage(code);
+        TaskDetail detail = DefaultServerAnswers.BARE_TASK_DETAIL with
+        {
+            Status = WorkStatus.ToDo,
+            Requester = MONA,
+            AssigneeTeam = new AssigneeTeam(5, "Engineering"),
+            IsWaitingOnRequester = true,
+            Triage = new TriageRights(CanTriage: true, CanClaim: true),
+        };
+
+        Assert.Equal(yours, Show(detail with { Triage = default }, MONA.Id).Find("#task-move.is-yours").TextContent.Trim());
+        Assert.Equal(theirs, Show(detail, OMAR.Id).Find("#task-move").TextContent.Trim());
+        Assert.NotEmpty(Show(detail with { IsWaitingOnRequester = false }, OMAR.Id).FindAll("#task-move.is-yours"));
+    }
+
+    private static DeliverableView Deliverable(ReviewOutcome outcome) =>
+        new(5, string.Empty, false, ApprovalRule.All, outcome, false, 0, 1, [], [], [new ReviewRoundView(1, MONA, DefaultServerAnswers.POSTED, [])]);
+
+    private static TaskDetail Reviewed(DeliverableView deliverable) =>
+        DefaultServerAnswers.BARE_TASK_DETAIL with { CanEdit = true, Review = new WorkReviewView(deliverable.Outcome, false, [deliverable], CanChange: true) };
 
     private IRenderedComponent<TaskMove> Show(TaskDetail detail, long readerId) => Render<TaskMove>(parameters => parameters
         .Add(move => move.Detail, detail)

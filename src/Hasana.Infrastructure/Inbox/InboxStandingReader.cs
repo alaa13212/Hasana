@@ -1,4 +1,5 @@
 using Hasana.Application.Inbox;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -33,7 +34,9 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             await ReadAskingGoalsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.GoalReminder).Select(entry => entry.Item).ToList(), cancellationToken),
             await ReadLateMilestonesAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Milestone).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
             await ReadLateProjectsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.TargetFinish).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken));
-        return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
+        long[] declineIds = items.Where(item => item.Kind == NoticeKind.ReviewDeclined).Select(item => item.Id).ToArray();
+        IReadOnlyDictionary<long, string?> reasons = await db.ReadReasonsAsync(declineIds, [ActivityKind.ReviewDeclined], cancellationToken);
+        return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context) is { } standing && reasons.TryGetValue(entry.Item.Id, out string? reason) ? standing with { Note = reason } : standing);
     }
 
     private static long[] ItemIdsAbout(List<ItemFacts> facts, InboxSubject subject) =>

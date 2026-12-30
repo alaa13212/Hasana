@@ -49,7 +49,7 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
         IsClosing = made.After.Status.IsClosed() && !made.Before.Status.IsClosed(),
         Settled =
         [
-            .. made.Before.IsReviewAwaited() && !made.After.IsReviewAwaited() ? [OwedKind.Review] : Array.Empty<OwedKind>(),
+            .. made.Before.IsVerdictOffered() && !made.After.IsVerdictOffered() ? [OwedKind.Review] : Array.Empty<OwedKind>(),
             .. made.Before.IsDecisionAwaited() && !made.After.IsDecisionAwaited() ? [OwedKind.Decision] : Array.Empty<OwedKind>(),
         ],
     };

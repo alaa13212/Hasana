@@ -212,6 +212,23 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Equal(["Vendor A", "Vendor B"], sent.Options.Select(option => option.Name));
     }
 
+    [Theory]
+    [InlineData("en", "Withdraw the question?", "Sara Nasser will no longer be asked to decide this.", "Keep question")]
+    [InlineData("ar", "سحب السؤال؟", "لن يُطلب من Sara Nasser اتخاذ هذا القرار بعد الآن.", "إبقاء السؤال")]
+    public void Withdrawing_asks_first_and_names_who_is_no_longer_asked(string code, string title, string words, string keep)
+    {
+        UseLanguage(code);
+        Asked(Open() with { CanAnswer = false, CanWithdraw = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find($"#withdraw-decision-{DECISION}").Click();
+
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.WithdrawAsync(default!, default)));
+        string dialog = pane.Find($"#withdraw-decision-{DECISION}-dialog").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
+        Assert.All([title, words, keep], part => Assert.Contains(part, dialog, StringComparison.Ordinal));
+        AssertFitsAPhone(pane);
+    }
+
     [Fact]
     public void Withdrawing_names_the_request()
     {
@@ -219,7 +236,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Asked(Open() with { CanAnswer = false, CanWithdraw = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find($"#withdraw-decision-{DECISION}").Click();
+        pane.Find($"#withdraw-decision-{DECISION}-confirm").Click();
 
         WithdrawDecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, WithdrawDecisionRequestForm>(service => service.WithdrawAsync(default!, default)));
         Assert.Equal((TASK, DECISION), (sent.TaskId, sent.DecisionRequestId));
@@ -321,7 +338,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Asked(Open() with { CanAnswer = false, CanWithdraw = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find($"#withdraw-decision-{DECISION}").Click();
+        pane.Find($"#withdraw-decision-{DECISION}-confirm").Click();
 
         pane.WaitForAssertion(() => Assert.True(pane.Find($"#decision-{DECISION}").HasAttribute("hidden")));
         withdrawing.SetException(new RefusedException(Refusal.UnknownDecision));
