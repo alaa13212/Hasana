@@ -39,20 +39,28 @@
                     else if (task.Kind == WorkloadTaskKind.InView)
                     {
                         WorkloadMoveChoices? choices = _choices.GetValueOrDefault(task.TaskId!.Value);
+                        string? whyNotReassigned = choices?.Seats.All(choice => choice.Seat == Pick.Seat) == true ? Localizer["ReassignNobodyElse"].Value : null;
+                        string whyId = $"reassign-{task.TaskId}-reason";
+                        bool isReassigning = _reassigning == task.TaskId && whyNotReassigned is null;
                         <div class="flex flex-wrap gap-2">
                             <ActionButton Id="@($"week-earlier-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekEarlier"]" IsDisabled="choices?.DatesRefusal is not null"
                                           OnClick="() => MoveAsync(task, -WorkingCalendar.DAYS_IN_WEEK)"/>
                             <ActionButton Id="@($"week-later-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekLater"]" IsDisabled="choices?.DatesRefusal is not null"
                                           OnClick="() => MoveAsync(task, WorkingCalendar.DAYS_IN_WEEK)"/>
-                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(_reassigning == task.TaskId ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
-                                          IsDisabled="choices?.Seats.All(choice => choice.Seat == Pick.Seat) == true" aria-expanded="@(_reassigning == task.TaskId ? "true" : "false")" OnClick="() => ToggleReassign(task)"/>
+                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(isReassigning ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
+                                          title="@whyNotReassigned" aria-description="@whyNotReassigned" aria-disabled="@(whyNotReassigned is null ? null : "true")" popovertarget="@(whyNotReassigned is null ? null : whyId)"
+                                          aria-expanded="@(whyNotReassigned is not null ? null : isReassigning ? "true" : "false")" OnClick="() => ToggleReassign(task)"/>
+                            @if (whyNotReassigned is not null)
+                            {
+                                <span id="@whyId" class="check-reason" popover role="status">@whyNotReassigned</span>
+                            }
                         </div>
                         <RefusalAlert Refusal="choices?.DatesRefusal" IsSmall="true"/>
-                        @if (_reassigning == task.TaskId && choices is null)
+                        @if (isReassigning && choices is null)
                         {
                             <Loading RowCount="2"/>
                         }
-                        else if (_reassigning == task.TaskId)
+                        else if (isReassigning)
                         {
                             <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices!" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
                                               OnPicked="seat => ReassignAsync(task, seat)"/>

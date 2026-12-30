@@ -22,14 +22,16 @@
     }
     @foreach (TaskBar bar in _bars)
     {
-        <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
-                style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}")"
-                dir="@Language.Current.HtmlDirection" data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => ShowAsync(bar, WeekOf(bar.From - 1))">
-            <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
-            @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
-            {
-                <span class="workload-task-project">@SEPARATOR<UserText Text="@project" IsBlock="true"/></span>
-            }
+        <button type="button" class="@($"workload-task {(bar == _shown ? "is-shown" : null)} {(bar.IsNamedBefore ? "is-named-before" : null)} {bar.Task.Kind.ToCssClass()}")" title="@FullName(bar.Task)"
+                style="@($"--from: {bar.From.ToString(CultureInfo.InvariantCulture)}; --to: {bar.To.ToString(CultureInfo.InvariantCulture)}; --row: {bar.Row.ToString(CultureInfo.InvariantCulture)}; --name-days: {bar.NameDays.ToString(CultureInfo.InvariantCulture)}")"
+                data-slot-item="@IsMovable(bar.Task)" data-drag-id="@bar.Task.TaskId" @onclick="() => ShowAsync(bar, WeekOf(bar.From - 1))">
+            <span class="workload-task-label" dir="@Language.Current.HtmlDirection">
+                <span class="workload-task-name"><UserText Text="@NameOf(bar.Task)" IsBlock="true"/></span>
+                @if (bar.Task.Kind == WorkloadTaskKind.Other && bar.Task.ProjectName is { } project)
+                {
+                    <span class="workload-task-project">@SEPARATOR<UserText Text="@project" IsBlock="true"/></span>
+                }
+            </span>
             @foreach (BarWeek part in WeeksOf(bar))
             {
                 <span class="workload-task-week" aria-hidden="true"
@@ -44,8 +46,8 @@
     /// <summary>What stands between a task's name or dates and its project's.</summary>
     public const string SEPARATOR = " · ";
 
-    /// <summary>The fewest days a bar keeps its row to itself, which its least width in input.css spans when the Workload shows its most weeks.</summary>
-    private const int ROW_DAYS_HELD = 6;
+    /// <summary>The fewest days a row keeps clear for a task's name.</summary>
+    private const int LEAST_NAME_DAYS = 6;
 
     private IReadOnlyList<TaskBar> _bars = [];
     private TaskBar? _shown;
@@ -101,8 +103,8 @@
     }
 
     /// <summary>
-    ///     A bar for each task in the weeks shown, on the days it spans, in as few rows as keep apart bars that share a day or that would meet when a short bar
-    ///     grows to its least width.
+    ///     A bar for each task in the weeks shown, on the days it spans, in as few rows as keep apart bars and names that share a day. A name starts in its
+    ///     bar and runs on up to the next one in its row, or stands before a bar that starts too near the end of the weeks.
     /// </summary>
     private List<TaskBar> Stack()
     {
@@ -119,15 +121,24 @@
             if (to < 0 || from > Days - 1 || to < from)
                 continue;
 
-            int row = rowEnds.FindIndex(end => end < from);
+            int daysLeft = Days - from;
+            bool isNamedBefore = daysLeft < LEAST_NAME_DAYS && from > daysLeft;
+            int nameDays = isNamedBefore ? Math.Min(from, LEAST_NAME_DAYS) : daysLeft;
+            int heldFrom = isNamedBefore ? from - nameDays : from;
+            int heldTo = isNamedBefore ? to : Math.Max(to, from + LEAST_NAME_DAYS - 1);
+            int row = rowEnds.FindIndex(end => end < heldFrom);
             if (row < 0)
             {
                 row = rowEnds.Count;
-                rowEnds.Add(to);
+                rowEnds.Add(heldTo);
             }
 
-            rowEnds[row] = Math.Max(to, from + ROW_DAYS_HELD - 1);
-            bars.Add(new TaskBar(task, from + 1, to + 2, row + 1));
+            rowEnds[row] = heldTo;
+            int previous = bars.FindLastIndex(bar => bar.Row == row + 1);
+            if (previous >= 0 && !bars[previous].IsNamedBefore)
+                bars[previous] = bars[previous] with { NameDays = heldFrom - bars[previous].From + 1 };
+
+            bars.Add(new TaskBar(task, from + 1, to + 2, row + 1, nameDays, isNamedBefore));
         }
 
         return bars;
@@ -168,8 +179,8 @@
         }
     }
 
-    /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1.</summary>
-    private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row);
+    /// <summary>A task on the grid lines of the day columns it starts and ends at, in its row, all counted from 1, with the days its name may take, before the bar or from its start.</summary>
+    private sealed record TaskBar(WorkloadTask Task, int From, int To, int Row, int NameDays, bool IsNamedBefore);
 
     /// <summary>The part of a bar in one week: the week's first day and the grid lines of the day columns the part starts and ends at.</summary>
     private sealed record BarWeek(DateOnly Week, int From, int To);

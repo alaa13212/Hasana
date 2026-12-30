@@ -81,6 +81,30 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Nobody else in this view can take this task.")]
+    [InlineData("ar", "لا يوجد شخص آخر في هذا العرض يمكنه تولي هذه المهمة.")]
+    public void Reassign_says_why_it_is_off_when_nobody_else_can_take_the_task(string code, string reason)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<WorkloadMoveChoices> choices = Server.Hold<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.Find("#reassign-11").Click();
+
+        choices.SetResult(new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false, null)]));
+
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#reassign-11").GetAttribute("aria-disabled")));
+        page.Find("#reassign-11").Click();
+        AngleSharp.Dom.IElement button = page.Find("#reassign-11");
+        Assert.False(button.HasAttribute("disabled"));
+        Assert.False(button.HasAttribute("aria-expanded"));
+        Assert.Equal((reason, reason), (button.GetAttribute("title"), button.GetAttribute("aria-description")));
+        Assert.Equal(reason, page.Find($"#{button.GetAttribute("popovertarget")}").TextContent);
+        Assert.Empty(page.FindAll("#reassign-list-11"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void Dragging_a_bar_to_another_day_moves_it_by_the_days_between_and_offers_Undo(string code)
@@ -107,6 +131,20 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
 
         WorkloadMoveForm sent = Assert.Single(SentMoves());
         Assert.Equal((7, new WorkloadSeat(CHARACTERS, SARA.Id)), (sent.Days, sent.Seat));
+    }
+
+    [Theory]
+    [InlineData(1, 7)]
+    [InlineData(0, 0)]
+    public void A_bar_held_by_its_name_past_its_days_moves_by_the_weeks_from_its_own(int week, int days)
+    {
+        UseLanguage("en");
+        Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(true, false)));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        Drop(page, new SlotDrop(POSTER, "intake-1", 7, MONAS_ROW, null, week));
+
+        Assert.Equal(days, Assert.Single(SentMoves()).Days);
     }
 
     [Fact]
