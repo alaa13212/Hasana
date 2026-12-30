@@ -170,6 +170,8 @@ After 10 wrong passwords in a row for one email, Hasana refuses every password f
 
 When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, answers there or at its token address with a redirect, gives no token address or one that is not https, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
 
+If the groups left nobody a workspace admin, `admin-link` with the email of an active person makes that person a workspace admin, says so, and prints their link. Signed in with it, choose **Manage teams in Hasana** under **Team source** at once. While the groups are the source, the role goes again as soon as Hasana checks any session or agent that person has through the provider, which happens within 30 minutes, and also at their next sign-in through the provider. Then correct the group mappings before you switch back to the groups.
+
 ## Bigger installs
 
 The same image can run as web containers and worker containers (`Hasana__Role` set to `web` or `worker`; the default `all` does both). Jobs queue in PostgreSQL, so no broker is needed. Set `Hasana__Redis` when you run more than one web container or a separate worker, so live updates reach everyone, and use S3 or Azure Blob storage or a shared folder for files. Web and worker containers must share the same storage and email settings.

@@ -96,6 +96,9 @@ public enum Refusal
     /// <summary>Hasana could not read the provider's OpenID Connect configuration at the issuer address, or it gives no https token address.</summary>
     ProviderUnreachable,
 
+    /// <summary>The sign-in provider does not answer, or not as one, while someone who is no workspace admin signs in.</summary>
+    ProviderNotAnswering,
+
     /// <summary>Whoever runs the install has not set the key that encrypts organisation secrets.</summary>
     SecretKeyNotSet,
 
@@ -116,6 +119,15 @@ public enum Refusal
 
     /// <summary>With these sign-in settings no workspace admin could sign in.</summary>
     NoAdminCouldSignIn,
+
+    /// <summary>The sign-in provider stays connected while password sign-in is off.</summary>
+    DisconnectNeedsPasswordSignIn,
+
+    /// <summary>The sign-in provider stays connected while its groups are the Team source.</summary>
+    DisconnectNeedsHasanaTeams,
+
+    /// <summary>The sign-in provider stays connected while no active workspace admin has a password.</summary>
+    DisconnectNeedsAdminPassword,
 
     /// <summary>Only workspace admins may do this.</summary>
     WorkspaceAdminsOnly,
@@ -296,6 +308,12 @@ public enum Refusal
 
     /// <summary>No group is mapped to workspace admin, so nobody would stay a workspace admin under the provider's groups.</summary>
     NoAdminGroupMapped,
+
+    /// <summary>The workspace admin switching to the provider's groups has not signed in through the provider, or their last sign-in there brought no group mapped to workspace admin.</summary>
+    NotInAdminGroup,
+
+    /// <summary>The email domain of the workspace admin switching to the provider's groups is not among those the sign-in provider may sign in.</summary>
+    OwnDomainNotAllowed,
 
     /// <summary>The group name is empty or longer than the limit.</summary>
     MissingGroupName,
@@ -1522,7 +1540,7 @@ public enum Refusal
     /// <summary>No project was picked for a new task.</summary>
     MissingProject,
 
-    /// <summary>The email invited is that of a person who signs in through the sign-in provider, and the workspace admin has not confirmed that the invite is for them.</summary>
+    /// <summary>The email invited is that of a person who joined through a sign-in provider and has no password, and the workspace admin has not confirmed that the invite is for them.</summary>
     InviteNotConfirmed,
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
@@ -1743,6 +1761,9 @@ public enum Refusal
 
     /// <summary>The person is the only active workspace admin, so the role stays with them.</summary>
     LastWorkspaceAdmin,
+
+    /// <summary>No sign-in provider is connected and no other active workspace admin has a password, so the person stays an active workspace admin.</summary>
+    LastAdminWithPassword,
 
     /// <summary>The provider's groups are the Team source and decide who is a workspace admin, so Hasana does not change it.</summary>
     WorkspaceAdminsFollowProvider,

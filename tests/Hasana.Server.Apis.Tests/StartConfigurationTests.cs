@@ -59,10 +59,10 @@ public sealed class StartConfigurationTests(PostgresContainer postgres) : IAsync
     public async Task A_failed_read_is_remembered_for_a_few_seconds()
     {
         Server.Provider.IsDown = true;
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, StartAsync);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderNotAnswering, StartAsync);
         int failed = ReadCount;
         Server.Provider.IsDown = false;
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, StartAsync);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderNotAnswering, StartAsync);
         Assert.Equal(failed, ReadCount);
 
         Server.Clock.Advance(StartConfiguration.FAILURE_KEPT_FOR);

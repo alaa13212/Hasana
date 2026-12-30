@@ -181,6 +181,19 @@ internal static class DbContextExtensions
     public static Task HoldWorkspaceAdminsAndAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE is_workspace_admin OR id = {personId} ORDER BY id FOR NO KEY UPDATE", cancellationToken);
 
+    /// <summary>
+    ///     Holds the row of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="HoldPersonAsync" /> does, and those of the other workspace admins, as
+    ///     <see cref="HoldPersonSharedAsync" /> does, all in the order of their ids.
+    /// </summary>
+    public static Task HoldPersonBesideAdminsAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE is_workspace_admin AND id < {personId} ORDER BY id FOR SHARE;
+             SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE;
+             SELECT 1 FROM people WHERE is_workspace_admin AND id > {personId} ORDER BY id FOR SHARE
+             """,
+            cancellationToken);
+
     /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
     public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);
@@ -233,6 +246,10 @@ internal static class DbContextExtensions
     /// </summary>
     public static Task HoldTeamSourceAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("SELECT 1 FROM organisations FOR KEY SHARE", cancellationToken);
+
+    /// <summary>Holds the organisation's row until the open transaction ends, waiting for the changes that hold the Team source as <see cref="HoldTeamSourceAsync" /> does.</summary>
+    public static Task HoldOrganisationAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT 1 FROM organisations FOR UPDATE", cancellationToken);
 
     /// <summary>Keeps the connected sign-in provider from changing until the open transaction ends, waiting for a change that is being made.</summary>
     public static Task HoldSignInProviderAsync(this DbContext db, CancellationToken cancellationToken) =>

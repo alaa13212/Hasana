@@ -11,9 +11,9 @@ public interface ISignInProviderService
     Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Connects the sign-in provider in <paramref name="form" />, replacing the one before; refuses with <see cref="Refusal.ProviderUnreachable" />
-    ///     when its configuration cannot be read or gives no https token address, and with <see cref="Refusal.NoAdminCouldSignIn" /> when no workspace admin could sign in.
-    ///     A session or agent connection from the provider whose person's email domain is no longer allowed ends at its next re-check.
+    ///     Connects the provider in <paramref name="form" />, replacing the one before, whose stored secret stays for an <see cref="SignInProviderForm.IsSecretKept" /> form. Refuses with
+    ///     <see cref="Refusal.ProviderUnreachable" /> when its configuration cannot be read or gives no https token address, and with <see cref="Refusal.NoAdminCouldSignIn" /> when no workspace
+    ///     admin could sign in. A session or agent connection from the provider whose person's email domain is no longer allowed ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken);
 
@@ -23,4 +23,10 @@ public interface ISignInProviderService
     ///     While it is off, a session or agent connection that came from a password ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> SwitchPasswordSignInAsync(PasswordSignInSwitch change, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Disconnects the sign-in provider and forgets its client secret; refuses with the first of <see cref="SignInProviderSettings.DisconnectRefusals" />, if any.
+    ///     A session or agent connection from the provider ends at its next re-check. People get their accounts back when a provider with the same issuer is connected next.
+    /// </summary>
+    Task<SignInProviderSettings> DisconnectAsync(CancellationToken cancellationToken);
 }

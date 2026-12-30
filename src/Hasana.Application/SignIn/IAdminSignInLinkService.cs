@@ -7,7 +7,8 @@ public interface IAdminSignInLinkService
 {
     /// <summary>
     ///     Issues a link that signs in the active workspace admin with <paramref name="email" />, or the first of them
-    ///     when it is null; null when none matches.
+    ///     when it is null; null when none matches. When no active workspace admin is left, makes the active person with
+    ///     <paramref name="email" /> one and lists that in the change list.
     /// </summary>
     Task<IssuedAdminSignInLink?> IssueAsync(string? email, CancellationToken cancellationToken);
 

@@ -610,7 +610,10 @@
     <value>Client secret</value>
   </data>
   <data name="ProviderClientSecretHint" xml:space="preserve">
-    <value>Hasana stores it encrypted and never shows it again. Type it each time you save.</value>
+    <value>Hasana stores it encrypted and never shows it again.</value>
+  </data>
+  <data name="ProviderClientSecretKeptHint" xml:space="preserve">
+    <value>Leave it empty to keep the one stored. Another issuer address or client ID needs its own secret.</value>
   </data>
   <data name="AllowedDomains" xml:space="preserve">
     <value>Allowed email domains</value>
@@ -645,11 +648,62 @@
   <data name="TryProviderSignIn" xml:space="preserve">
     <value>Sign in with it now</value>
   </data>
+  <data name="DisconnectProvider" xml:space="preserve">
+    <value>Disconnect the provider</value>
+  </data>
+  <data name="DisconnectProviderHint" xml:space="preserve">
+    <value>People then sign in only with a Hasana password.</value>
+  </data>
+  <data name="DisconnectProviderTitle" xml:space="preserve">
+    <value>Disconnect the sign-in provider?</value>
+  </data>
+  <data name="DisconnectProviderNote" xml:space="preserve">
+    <value>Nobody can sign in through {0} any more. Everyone who did is signed out within 30 minutes, and their agents stop. Those who signed in with a password stay signed in.</value>
+  </data>
+  <data name="DisconnectProviderReturn" xml:space="preserve">
+    <value>If you connect the same provider again, people get their own accounts back.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOne" xml:space="preserve">
+    <value>{0} person has signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleTwo" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleFew" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleMany" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
+  <data name="ProviderOnlyPeopleOther" xml:space="preserve">
+    <value>{0} people have signed in only through the provider. They keep their work and need a new invite to set a password.</value>
+  </data>
   <data name="PasswordSignIn" xml:space="preserve">
     <value>Password sign-in</value>
   </data>
   <data name="PasswordSignInIsOn" xml:space="preserve">
     <value>People can sign in with a Hasana password.</value>
+  </data>
+  <data name="TurnPasswordSignInOffTitle" xml:space="preserve">
+    <value>Turn password sign-in off?</value>
+  </data>
+  <data name="TurnPasswordSignInOffNote" xml:space="preserve">
+    <value>Everyone who signed in with a password is signed out within 30 minutes, and their agents stop.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOne" xml:space="preserve">
+    <value>{0} person has only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleTwo" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleFew" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleMany" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
+  </data>
+  <data name="PasswordOnlyPeopleOther" xml:space="preserve">
+    <value>{0} people have only a password. They cannot sign in until they sign in through the provider.</value>
   </data>
   <data name="PasswordSignInIsOff" xml:space="preserve">
     <value>Password sign-in is off: everyone signs in through the provider.</value>
@@ -693,6 +747,9 @@
   <data name="RefusalProviderUnreachable" xml:space="preserve">
     <value>Hasana could not read the provider's settings at that issuer address, or the token address in them does not start with https://. Check the address and the provider's settings, then try again.</value>
   </data>
+  <data name="RefusalProviderNotAnswering" xml:space="preserve">
+    <value>Organisation sign-in is not answering. Try again later, or tell a workspace admin.</value>
+  </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
   </data>
@@ -713,6 +770,15 @@
   </data>
   <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
     <value>With these settings no workspace admin could sign in. Allow the email domain of at least one. Only while teams are managed in Hasana can you instead keep password sign-in on for one who has a password.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsPasswordSignIn" xml:space="preserve">
+    <value>Turn password sign-in on first, so that people can still sign in.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsHasanaTeams" xml:space="preserve">
+    <value>Teams come from the provider's groups. Under Team source, choose to manage teams in Hasana first.</value>
+  </data>
+  <data name="RefusalDisconnectNeedsAdminPassword" xml:space="preserve">
+    <value>No active workspace admin has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>Only workspace admins can do this.</value>
@@ -1035,6 +1101,18 @@
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>Manage teams in Hasana</value>
   </data>
+  <data name="UseProviderGroupsTitle" xml:space="preserve">
+    <value>Use the provider's groups for teams?</value>
+  </data>
+  <data name="UseProviderGroupsNote" xml:space="preserve">
+    <value>At each person's next sign-in, their teams, their roles and whether they are a workspace admin become what the mapped groups give. Whoever is in no mapped group loses theirs.</value>
+  </data>
+  <data name="UseHasanaForTeamsTitle" xml:space="preserve">
+    <value>Manage teams in Hasana?</value>
+  </data>
+  <data name="UseHasanaForTeamsNote" xml:space="preserve">
+    <value>Teams, roles and workspace admins stay as they are now and no longer follow the provider's groups.</value>
+  </data>
   <data name="SwitchToProviderGroupsHint" xml:space="preserve">
     <value>If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.</value>
   </data>
@@ -1224,6 +1302,21 @@
   <data name="RemoveMapping" xml:space="preserve">
     <value>Remove the mapping of {0}</value>
   </data>
+  <data name="RemoveMappingTitle" xml:space="preserve">
+    <value>Remove the mapping of {0}?</value>
+  </data>
+  <data name="RemoveRoleMappingNote" xml:space="preserve">
+    <value>The group {0} stops giving its members the role {1} in {2}.</value>
+  </data>
+  <data name="RemoveAdminMappingNote" xml:space="preserve">
+    <value>The group {0} stops making its members workspace admins.</value>
+  </data>
+  <data name="RemoveMappingWhileFollowed" xml:space="preserve">
+    <value>They lose it at their next sign-in or within 30 minutes of use, unless another of their groups gives it.</value>
+  </data>
+  <data name="RemoveMappingWhileManaged" xml:space="preserve">
+    <value>Teams are managed in Hasana now, so nobody loses anything today.</value>
+  </data>
   <data name="UnmappedGroups" xml:space="preserve">
     <value>Groups seen at recent sign-ins</value>
   </data>
@@ -1232,6 +1325,9 @@
   </data>
   <data name="NoUnmappedGroups" xml:space="preserve">
     <value>Every group seen recently is mapped.</value>
+  </data>
+  <data name="NoGroupsSeen" xml:space="preserve">
+    <value>Groups show here once people sign in with a provider.</value>
   </data>
   <data name="MemberlessTeams" xml:space="preserve">
     <value>Teams with no members</value>
@@ -1250,6 +1346,12 @@
   </data>
   <data name="RefusalNoAdminGroupMapped" xml:space="preserve">
     <value>Map a group to workspace admin first, so someone stays a workspace admin.</value>
+  </data>
+  <data name="RefusalNotInAdminGroup" xml:space="preserve">
+    <value>To stay a workspace admin yourself, map a group you belong to at the provider to workspace admin, and sign in through the provider. You can switch once your last sign-in brought such a group.</value>
+  </data>
+  <data name="RefusalOwnDomainNotAllowed" xml:space="preserve">
+    <value>The sign-in provider does not let in emails on your domain, so you could not sign in once teams follow its groups. Add your domain to the allowed email domains first.</value>
   </data>
   <data name="RefusalMissingGroupName" xml:space="preserve">
     <value>Enter the name of the group.</value>
@@ -13216,10 +13318,10 @@
     <value>Is the invite for this person?</value>
   </data>
   <data name="ConfirmInviteIntro" xml:space="preserve">
-    <value>{0} is the email of {1}, who already signs in with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
+    <value>{0} is the email of {1}, who joined with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
   </data>
   <data name="RefusalInviteNotConfirmed" xml:space="preserve">
-    <value>This email belongs to someone who signs in with their organisation account. Confirm that the invite is for them.</value>
+    <value>This email belongs to someone who joined with their organisation account. Confirm that the invite is for them.</value>
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
@@ -15792,6 +15894,9 @@
   <data name="SettingsAboutChangePassword" xml:space="preserve">
     <value>Choose a new password to sign in with.</value>
   </data>
+  <data name="ChangePasswordNoneWithoutProvider" xml:space="preserve">
+    <value>You have no Hasana password, and no sign-in provider is connected. Ask a workspace admin for a new invite to set one.</value>
+  </data>
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>You have no Hasana password. You sign in with your organisation account.</value>
   </data>
@@ -15866,6 +15971,9 @@
   </data>
   <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
     <value>Removed</value>
+  </data>
+  <data name="RefusalLastAdminWithPassword" xml:space="preserve">
+    <value>Without a sign-in provider, workspace admins sign in only with a password, and no other active one has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
     <value>This is the only active workspace admin. Make someone else one first.</value>

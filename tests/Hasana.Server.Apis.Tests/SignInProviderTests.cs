@@ -6,6 +6,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Secrets;
+using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -327,6 +328,22 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
 
         Assert.Equal(Refusal.ProviderUnreachable, refusal.Reason);
         Assert.Null((await server.Api<ISignInProviderService>(admin).GetSettingsAsync(Ct)).Provider);
+    }
+
+    [Fact]
+    public async Task A_provider_that_is_down_tells_a_signed_in_admin_what_to_check_and_everyone_else_to_try_later()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        CookieContainer sara = new();
+        await server.SignInThroughProviderAsync(sara, SARA);
+        server.Clock.Advance(StartConfiguration.KEPT_FOR);
+        server.Provider.IsDown = true;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => HasanaServer.StartProviderSignInAsync(server.Api<ISignInService>(admin)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderNotAnswering, () => HasanaServer.StartProviderSignInAsync(server.Api<ISignInService>(new CookieContainer())));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderNotAnswering, () => HasanaServer.StartProviderSignInAsync(server.Api<ISignInService>(sara)));
     }
 
     [Fact]

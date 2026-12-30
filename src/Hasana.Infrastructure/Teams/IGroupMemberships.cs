@@ -14,4 +14,7 @@ internal interface IGroupMemberships
 
     /// <summary>Records <paramref name="groups" /> as seen without changing anyone's memberships.</summary>
     Task RecordSeenAsync(IReadOnlyList<string> groups, CancellationToken cancellationToken);
+
+    /// <summary>Records <paramref name="groups" />, null for none sent, as what the last provider sign-in of <paramref name="person" /> brought, while they are linked to the account that signed in.</summary>
+    Task RecordLastAsync(Person person, IReadOnlyList<string>? groups, CancellationToken cancellationToken);
 }

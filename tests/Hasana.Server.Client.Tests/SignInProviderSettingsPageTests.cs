@@ -99,6 +99,8 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default),
             new SignInProviderSettings(PROVIDER, false, true));
         tried.Find("#turn-password-sign-in-off").Click();
+        Assert.Empty(Server.Sent<ISignInProviderService, PasswordSignInSwitch>(service => service.SwitchPasswordSignInAsync(default!, default)));
+        tried.Find("#turn-password-sign-in-off-confirm").Click();
 
         Assert.False(Assert.Single(Server.Sent<ISignInProviderService, PasswordSignInSwitch>(service => service.SwitchPasswordSignInAsync(default!, default))).IsOn);
         Assert.Equal("Password sign-in is off: everyone signs in through the provider.", tried.Find("#password-sign-in-status").TextContent);
@@ -115,6 +117,104 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
             new SignInProviderSettings(PROVIDER, true, true, IsPasswordForAdminsOnly: true));
 
         Assert.Equal(status, Render<SignInProviderPage>().Find("#password-sign-in-status").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", 1, "1 person has only a password. They cannot sign in until they sign in through the provider.")]
+    [InlineData("en", 3, "3 people have only a password. They cannot sign in until they sign in through the provider.")]
+    [InlineData("ar", 3, "3 أشخاص لديهم كلمة مرور فقط. لن يستطيعوا تسجيل الدخول إلا عبر المزوّد.")]
+    public void Turning_password_sign_in_off_says_how_many_have_only_a_password(string code, int count, string sentence)
+    {
+        UseLanguage(code);
+        Show(new SignInProviderSettings(PROVIDER, true, true) { PasswordOnlyCount = count });
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find("#turn-password-sign-in-off").Click();
+
+        Assert.Equal(sentence, page.Find("#password-only-count").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", 2, "2 people have signed in only through the provider. They keep their work and need a new invite to set a password.")]
+    [InlineData("ar", 2, "شخصان لم يسجّلا الدخول إلا عبر المزوّد. يبقى عملهما، ويحتاجان إلى دعوة جديدة ليعيّنا كلمة مرور.")]
+    public void Disconnecting_asks_first_says_how_many_need_an_invite_and_empties_the_form(string code, int count, string sentence)
+    {
+        UseLanguage(code);
+        Show(new SignInProviderSettings(PROVIDER, true, true) { ProviderOnlyCount = count });
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find("#disconnect-provider").Click();
+        Assert.Equal(sentence, page.Find("#provider-only-count").TextContent);
+        AssertFitsAPhone(page);
+        Assert.NotEmpty(page.FindAll("#try-provider-sign-in"));
+        page.Find("#disconnect-provider-confirm").Click();
+
+        Assert.Empty(page.FindAll("#disconnect-provider"));
+        Assert.Empty(page.FindAll("#try-provider-sign-in"));
+        Assert.True(string.IsNullOrEmpty(page.Find("#issuer").GetAttribute("value")));
+    }
+
+    [Theory]
+    [InlineData("en", "Turn password sign-in on first, so that people can still sign in.", "No active workspace admin has a password.")]
+    [InlineData("ar", "شغّل تسجيل الدخول بكلمة المرور أولًا", "لا يملك أي مسؤول نشط لمساحة العمل كلمة مرور.")]
+    public void A_provider_that_cannot_be_disconnected_says_every_condition_missing(string code, params string[] missing)
+    {
+        UseLanguage(code);
+        Show(new SignInProviderSettings(PROVIDER, false, true) { DisconnectRefusals = [Refusal.DisconnectNeedsPasswordSignIn, Refusal.DisconnectNeedsAdminPassword] });
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        Assert.True(page.Find("#disconnect-provider").HasAttribute("disabled"));
+        Assert.All(missing, words => Assert.Contains(words, page.Find("#provider-disconnection").TextContent));
+    }
+
+    [Fact]
+    public void A_refused_disconnection_says_why_beside_its_button()
+    {
+        UseLanguage("en");
+        Show(new SignInProviderSettings(PROVIDER, true, true));
+        Server.Refuse<ISignInProviderService>(service => service.DisconnectAsync(default), Refusal.DisconnectNeedsHasanaTeams);
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find("#disconnect-provider-confirm").Click();
+
+        Assert.Contains("Teams come from the provider's groups.", page.Find("#provider-disconnection [role=alert]").TextContent);
+        Assert.Single(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Changes saved.")]
+    [InlineData("ar", "تم حفظ التغييرات.")]
+    public void Changed_domains_save_without_the_secret_and_the_page_says_so_until_the_next_change(string code, string saved)
+    {
+        UseLanguage(code);
+        Show(new SignInProviderSettings(PROVIDER, true, true));
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(PROVIDER, true, true));
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find("#allowed-domains").Change("alnoor.example");
+        page.Find("form").Submit();
+
+        Assert.Equal(string.Empty, Assert.Single(Server.Sent<ISignInProviderService, SignInProviderForm>(service => service.ConnectAsync(default!, default))).ClientSecret);
+        Assert.Equal(saved, page.Find("#provider-saved").TextContent);
+        page.Find("#allowed-domains").Change("alnoor.sa");
+        Assert.Empty(page.FindAll("#provider-saved"));
+    }
+
+    [Theory]
+    [InlineData("issuer", "https://login.elsewhere.example")]
+    [InlineData("client-id", "another")]
+    public void Another_issuer_or_client_id_asks_for_its_secret(string field, string value)
+    {
+        UseLanguage("en");
+        Show(new SignInProviderSettings(PROVIDER, true, true));
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        page.Find($"#{field}").Change(value);
+        page.Find("form").Submit();
+
+        Assert.Empty(Server.Sent<ISignInProviderService, SignInProviderForm>(service => service.ConnectAsync(default!, default)));
+        Assert.Contains("Enter the client secret your provider gave you.", page.Markup);
     }
 
     [Fact]
@@ -139,4 +239,6 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
 
         AssertFitsAPhone(Render<SignInProviderPage>());
     }
+
+    private void Show(SignInProviderSettings settings) => Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), settings);
 }

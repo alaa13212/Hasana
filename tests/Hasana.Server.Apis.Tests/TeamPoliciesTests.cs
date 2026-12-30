@@ -193,6 +193,7 @@ public sealed class TeamPoliciesTests(PostgresContainer postgres) : IAsyncLifeti
         await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
         ITeamSourceService source = workspace.Server.Api<ITeamSourceService>(workspace.Admin.Browser);
         await source.MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct);
+        await workspace.Server.SignInThroughProviderAsync(workspace.Admin.Browser, new ProviderAccount("huda-at-provider", workspace.Admin.Email, Groups: ["directory-admins"]));
         await source.SwitchAsync(new TeamSourceSwitch { Source = TeamSource.ProviderGroups }, Ct);
 
         await lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm
