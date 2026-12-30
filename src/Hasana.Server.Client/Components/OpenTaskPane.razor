@@ -3,6 +3,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Application.Projects
 @using Hasana.Application.Inbox
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
@@ -12,7 +13,7 @@
 
 @if (_isNaming)
 {
-    <NewTaskPane @ref="_newPane" @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Typed="@_beginning.Name" Start="_beginning.Start" Hand="@(IsHandAwaited ? null : _beginning.Hand)" IsHandAwaited="IsHandAwaited" IsKeptAt="IsNewTaskKeptAt" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
+    <NewTaskPane @ref="_newPane" @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Typed="@_beginning.Name" Start="_beginning.Start" Hand="@(IsHandAwaited ? null : _beginning.Hand)" IsHandAwaited="IsHandAwaited" HandRefusal="@(IsHandAwaited ? HandRefusal : null)" IsKeptAt="IsNewTaskKeptAt" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
 }
 else if (TaskId is { } taskId)
 {
@@ -75,6 +76,10 @@ else
     /// <summary>Whom the page gives new tasks to; null while that is read, and on a page that gives them to nobody.</summary>
     [Parameter]
     public NewTaskHand? Hand { get; set; }
+
+    /// <summary>What reading whom the page gives new tasks to was refused for; null while nothing refused it.</summary>
+    [Parameter]
+    public Refusal? HandRefusal { get; set; }
 
     /// <summary>Whether the page at a path shows the same kind of thing as this one, where a new task someone filled in stays open; null where it stays on this page alone.</summary>
     [Parameter]

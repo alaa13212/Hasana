@@ -1,9 +1,12 @@
 namespace Hasana.Server.Client.Components;
 
-/// <summary>What a pane holds that asks before it is lost, asked about once when the whole pane goes.</summary>
+/// <summary>What a pane or a page holds that asks before it is lost, asked about once when the whole pane goes.</summary>
 public sealed class LeaveGuards
 {
     private readonly List<LeaveUnsaved> _guards = [];
+
+    /// <summary>Whether something unsaved is still on the page that the person did not agree to lose.</summary>
+    public bool HasUnsaved => _guards.Exists(guard => guard.IsKept);
 
     public void Add(LeaveUnsaved guard) => _guards.Add(guard);
 

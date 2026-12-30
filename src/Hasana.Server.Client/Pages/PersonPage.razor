@@ -4,6 +4,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
@@ -23,14 +24,14 @@
 @inject NavigationManager Navigation
 @inject IKnownNames Names
 
-@if (IsMissing && Refusal == Application.Refusals.Refusal.UnknownPerson)
-{
-    <PageHeading Text="@Localizer["PersonNotFound"]"/>
-}
-else
-{
-    <PaneLayout>
-        <ChildContent>
+<PaneLayout>
+    <ChildContent>
+        @if (IsMissing && Refusal == Application.Refusals.Refusal.UnknownPerson)
+        {
+            <PageHeading Text="@Localizer["PersonNotFound"]"/>
+        }
+        else
+        {
             @if (Page is { } person)
             {
                 <PageHeading Text="@person.Name" IsTyped="true" PersonId="person.Id" Facts="@(person.Teams.Count > 0 || person.Email.Length > 0 ? FactsOf(person) : null)" Actions="@(person.IsDeactivated ? null : AssignButton)">
@@ -127,12 +128,12 @@ else
                 }
                 <RowHighlight @key="IsBoard" MakeAtOnce="(change, send) => _page.MakeAsync(page => change.MadeTo(page, TaskListChanges.WithRow), send)" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null" OnChanged="ReloadAsync"/>
             }
-        </ChildContent>
-        <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" FindProject="ProjectOf" Hand="@(Page is null ? null : HandOf(Page))" KeepsNewTaskAt="IsPersonsPage" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
-        </Pane>
-    </PaneLayout>
-}
+        }
+    </ChildContent>
+    <Pane>
+        <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" FindProject="ProjectOf" Hand="@(Page is null ? null : HandOf(Page))" HandRefusal="_unread" KeepsNewTaskAt="IsPersonsPage" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
+    </Pane>
+</PaneLayout>
 
 @code {
     /// <summary>Where a person's page lives.</summary>
@@ -152,6 +153,9 @@ else
     private TaskRowEditing? _editing;
     private readonly ShownWithChanges<PersonDetail> _page;
     private bool _isPhone;
+
+    /// <summary>What the last read of the person was refused for; null for nothing, or while they are read.</summary>
+    private Application.Refusals.Refusal? _unread;
 
     /// <summary>Whether the reader left the fold of closed tasks open; null until they turn it.</summary>
     private bool? _isCompletedOpen;
@@ -218,13 +222,22 @@ else
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        _unread = null;
         Task calendar = OrganisationCalendar.ReadAsync(cancellationToken);
-        await _page.ReadAsync(async () =>
+        try
         {
-            Task<PersonDetail> page = People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
-            await Task.WhenAll(page, calendar);
-            return await page;
-        });
+            await _page.ReadAsync(async () =>
+            {
+                Task<PersonDetail> page = People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
+                await Task.WhenAll(page, calendar);
+                return await page;
+            });
+        }
+        catch (RefusedException refused) when (!cancellationToken.IsCancellationRequested)
+        {
+            _unread = refused.Reason;
+            throw;
+        }
     }
 
     private static string RowId(PersonTaskRow row) => $"person-task-{row.Task.Id}";

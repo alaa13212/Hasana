@@ -101,10 +101,11 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
     [InlineData("en", "claimed", "The task is no longer in the Intake. \u2068Omar Said\u2069 has it now.")]
     [InlineData("ar", "claimed", "لم تعد المهمة في طلبات الفريق، وهي الآن لدى \u2068Omar Said\u2069.")]
     [InlineData("en", "forwarded", "The task is no longer in the Intake. \u2068Art\u2069 has it now.")]
-    [InlineData("en", "declined", "The task is no longer in the Intake.")]
+    [InlineData("en", "declined", "The task no longer waits in an Intake.")]
     [InlineData("ar", "declined", "لم تعد المهمة في طلبات الفريق.")]
-    [InlineData("en", "hidden", "The task is no longer in the Intake.")]
+    [InlineData("en", "hidden", "The task no longer waits in an Intake.")]
     [InlineData("en", "right lost", "Only the team’s lead and Dispatchers triage its Intake.")]
+    [InlineData("en", "only claimable", "Only the team’s lead and Dispatchers triage its Intake.")]
     public async Task A_decline_being_typed_goes_with_a_message_when_the_request_leaves_the_Intake(string code, string how, string message)
     {
         UseLanguage(code);
@@ -119,6 +120,7 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
             "claimed" => left with { Assignee = PersonSummary.Named(9, "Omar Said") },
             "forwarded" => left with { AssigneeTeam = new AssigneeTeam(6, "Art") },
             "declined" => left with { Status = WorkStatus.Rejected },
+            "only claimable" => left with { Triage = new TriageRights(CanTriage: false, CanClaim: true) },
             _ => left,
         });
         if (how == "hidden")
@@ -126,6 +128,21 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
 
         Assert.Equal([message], await SaidAsync(pane));
         Assert.Empty(pane.FindAll("#decline-task"));
+    }
+
+    [Fact]
+    public async Task A_claim_after_the_right_to_triage_was_lost_says_nothing_of_the_dialog_that_went()
+    {
+        UseLanguage("en");
+        TaskDetail waiting = Waiting();
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#decline-task-open").Click();
+        Answer(waiting with { Triage = new TriageRights(CanTriage: false, CanClaim: true) });
+        Assert.Single(await SaidAsync(pane));
+
+        Answer(waiting with { Triage = default, Assignee = PersonSummary.Named(9, "Omar Said") });
+
+        Assert.Empty(await SaidAsync(pane));
     }
 
     [Fact]

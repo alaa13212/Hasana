@@ -1,6 +1,7 @@
 @implements IDisposable
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Layout
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
@@ -20,6 +21,9 @@
     private bool _isLeaving;
     private string? _agreedTarget;
 
+    /// <summary>Whether the person agreed to lose the changes by the last move.</summary>
+    private bool _isGivenUp;
+
     /// <summary>The element id of the button that leaves, which the ids of its dialog and the button that stays start with.</summary>
     [Parameter]
     public string Id { get; set; } = "leave-unsaved";
@@ -32,7 +36,7 @@
     [Parameter]
     public Func<bool>? IsLostOnClosing { get; set; }
 
-    /// <summary>Whether the page at an address still holds the changes, so that going there loses none; null where every move loses them.</summary>
+    /// <summary>Whether the page at an address still holds the changes; null where every move loses them.</summary>
     [Parameter]
     public Func<string, bool>? IsKeptAt { get; set; }
 
@@ -48,11 +52,19 @@
     [CascadingParameter]
     private LeaveGuards? Guards { get; set; }
 
+    /// <summary>What the whole page holds unsaved; null outside the shell.</summary>
+    [CascadingParameter(Name = OfflineGate.GUARDS)]
+    private LeaveGuards? PageGuards { get; set; }
+
+    /// <summary>Whether there are changes that the person did not agree to lose.</summary>
+    internal bool IsKept => !_isGivenUp && IsUnsaved();
+
     private string DialogId => $"{Id}-dialog";
 
     public void Dispose()
     {
         Guards?.Remove(this);
+        PageGuards?.Remove(this);
         Navigation.LocationChanged -= Forget;
     }
 
@@ -111,13 +123,15 @@
     protected override void OnInitialized()
     {
         Guards?.Add(this);
+        PageGuards?.Add(this);
         Navigation.LocationChanged += Forget;
     }
 
     private async Task HoldAsync(LocationChangingContext leaving)
     {
         string target = leaving.TargetLocation;
-        if (_isLeaving || target == _agreedTarget || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
+        _isGivenUp = _isLeaving || target == _agreedTarget;
+        if (_isGivenUp || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
             return;
 
         leaving.PreventNavigation();

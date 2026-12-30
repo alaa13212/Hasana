@@ -36,18 +36,22 @@
 }
 else
 {
-    @ChildContent
+    <CascadingValue Name="@GUARDS" Value="_guards" IsFixed="true">@ChildContent</CascadingValue>
 }
 
 @code {
+    /// <summary>The name under which the page is given what gathers its unsaved changes.</summary>
+    public const string GUARDS = "page-guards";
+
     private const int MAX_LISTED = 20;
 
+    private readonly LeaveGuards _guards = new();
     private IReadOnlyList<StoredPage> _stored = [];
     private DateTimeOffset _openedAt;
     private string _openedPath = string.Empty;
     private bool _isHeld;
 
-    /// <summary>The page, shown unless it was opened without a connection and needs one.</summary>
+    /// <summary>The page, shown unless it was opened without a connection, needs one and holds nothing unsaved.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
@@ -81,10 +85,10 @@ else
         return DecideAsync();
     }
 
-    /// <summary>Holds a page that needs a connection when Hasana has not answered since it was opened; one read before that stays.</summary>
+    /// <summary>Holds a page that needs a connection when Hasana has not answered since it was opened; one read before that or with something unsaved stays.</summary>
     private async Task DecideAsync()
     {
-        bool isHeld = Connection.IsOffline && !OfflinePages.IsReadable(Address) && !(Connection.AnsweredAt > _openedAt);
+        bool isHeld = Connection.IsOffline && !OfflinePages.IsReadable(Address) && !(Connection.AnsweredAt > _openedAt) && !_guards.HasUnsaved;
         bool isToRead = isHeld && !_isHeld;
         _isHeld = isHeld;
         StateHasChanged();

@@ -3,6 +3,7 @@
 @using System.Globalization
 @using Hasana.Application.Intake
 @using Hasana.Application.People
+@using Hasana.Application.Refusals
 @using Hasana.Application.Search
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
@@ -13,11 +14,13 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Triage
+@using Microsoft.Extensions.Logging
 @inject IIntakeService Intake
 @inject ITaskService TaskService
 @inject ITriage Triage
 @inject IShortcuts Shortcuts
 @inject TimeProvider Clock
+@inject ILogger<IntakeTriage> Logger
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -150,7 +153,7 @@
         }
     </p>
 }
-<FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" IsOpenedElsewhere="true" Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+<FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" IsOpenedElsewhere="true" Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync" OnClosed="() => _isDialogOpen = false">
     <Header>
         <p class="text-muted text-sm"><UserText Text="@_asked?.Name"/></p>
     </Header>
@@ -158,7 +161,7 @@
         <TextField Id="intake-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
     </ChildContent>
 </FormDialog>
-<FormDialog Id="@ASSIGN_ID" Title="@Localizer["AcceptTask"]" IsOpenedElsewhere="true" Model="_assignment" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync">
+<FormDialog Id="@ASSIGN_ID" Title="@Localizer["AcceptTask"]" IsOpenedElsewhere="true" Model="_assignment" Send="form => form.RequireDueDateAsync()" OnAccepted="AcceptAsync" OnClosed="() => _isDialogOpen = false">
     <Header>
         <p class="text-muted text-sm"><UserText Text="@_assigned?.Name"/></p>
         <p id="intake-assignee" class="text-sm">@Localizer["Assignee"]: <UserText Text="@AssigneeName"/></p>
@@ -167,7 +170,7 @@
         <DatePicker Id="intake-due-date" Label="@Localizer["DueDate"]" HasShortcuts="true" @bind-Value="_assignment.DueDate"/>
     </ChildContent>
 </FormDialog>
-<FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
+<FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync" OnClosed="() => _isDialogOpen = false">
     <Header>
         <p class="text-muted text-sm"><UserText Text="@_declined?.Name"/></p>
     </Header>
@@ -182,6 +185,10 @@
     private const string ASK_ID = "intake-ask";
     private const string DECLINE_ID = "intake-decline";
     private const string ASSIGN_ID = "intake-accept";
+
+    /// <summary>How long a request that went may take to be read before it counts as one the person may not read.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
     private RowHighlight _highlight = null!;
     private IReadOnlyList<TeamChoice>? _teams;
     private bool _areTeamsAsked;
@@ -198,6 +205,10 @@
     /// <summary>The request being assigned that needs a Due date, and the assignment.</summary>
     private IntakeRow? _assigned;
     private AssignTaskForm _assignment = new();
+
+    /// <summary>The dialog last opened on a request, and whether it is open still.</summary>
+    private RequestDialog? _dialog;
+    private bool _isDialogOpen;
 
     /// <summary>The Intakes shown, each with its members' load when the caller may triage it.</summary>
     [Parameter, EditorRequired]
@@ -307,6 +318,14 @@
 
     protected override void OnInitialized() => Triage.Follow(this);
 
+    protected override Task OnParametersSetAsync()
+    {
+        if (_isDialogOpen && _dialog is { } open && !Groups.Any(group => CanTriage(group) && group.Tasks.Any(row => row.Id == open.TaskId)))
+            RunAside(() => TellIfInterruptedAsync(open));
+
+        return base.OnParametersSetAsync();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_areTeamsAsked || Groups.Where(CanTriage).SelectMany(group => group.Tasks).FirstOrDefault() is not { } row)
@@ -386,14 +405,14 @@
             return Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), assignment);
 
         (_assigned, _assignment) = (row, assignment);
-        return ShowDialogAsync(ASSIGN_ID);
+        return ShowDialogAsync(ASSIGN_ID, row);
     }
 
     private Task AcceptAsync()
     {
         IntakeRow row = _assigned!;
         _assigned = null;
-        return Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), _assignment);
+        return SendAsync(() => Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), _assignment));
     }
 
     private Task AskAboutAsync(IntakeRow row)
@@ -408,7 +427,7 @@
             _question = new AskRequesterForm { TaskId = row.Id };
 
         _asked = row;
-        return ShowDialogAsync(ASK_ID);
+        return ShowDialogAsync(ASK_ID, row);
     }
 
     private Task BeginDeclineAsync(IntakeRow row)
@@ -417,12 +436,14 @@
             _decline = new DeclineForm { TaskId = row.Id, Reason = Triage.ReasonFor(row.Id) };
 
         _declined = row;
-        return ShowDialogAsync(DECLINE_ID);
+        return ShowDialogAsync(DECLINE_ID, row);
     }
 
-    private async Task ShowDialogAsync(string dialogId)
+    private async Task ShowDialogAsync(string dialogId, IntakeRow row)
     {
         _menuTaskId = null;
+        _dialog = new RequestDialog(dialogId, row.Id, IntakePlace.Find(Groups, row.Id)?.TeamId);
+        _isDialogOpen = true;
         StateHasChanged();
         await Task.Yield();
         await Elements.ShowDialogAsync(dialogId);
@@ -430,6 +451,7 @@
 
     private Task AskedAsync()
     {
+        _isDialogOpen = false;
         Shortcuts.Say(Localizer["QuestionSent", _asked!.Requester!.Name.Isolated()]);
         _asked = null;
         return OnChanged.InvokeAsync();
@@ -439,6 +461,57 @@
     {
         IntakeRow row = _declined!;
         _declined = null;
-        return Triage.DeclineAsync(new TriagedTask(row.Id, row.Name), _decline.Reason);
+        return SendAsync(() => Triage.DeclineAsync(new TriagedTask(row.Id, row.Name), _decline.Reason));
     }
+
+    /// <summary>Runs <paramref name="triage" />, which sends the answers of the open dialog, and says why when they are refused with the request off the list.</summary>
+    private async Task SendAsync(Func<Task> triage)
+    {
+        RequestDialog sent = _dialog!;
+        _isDialogOpen = false;
+        try
+        {
+            await triage();
+        }
+        catch (RefusedException refused)
+        {
+            Shortcuts.Say(refused.Reason is Application.Refusals.Refusal.NotInIntake or Application.Refusals.Refusal.UnknownTask
+                ? Localizer.TriageEndOf(await FindTaskAsync(sent.TaskId), sent.TeamId)
+                : Localizer.Name(refused.Reason));
+        }
+    }
+
+    /// <summary>Closes <paramref name="dialog" /> and says why, once the person turns out to triage its request no longer.</summary>
+    private async Task TellIfInterruptedAsync(RequestDialog dialog)
+    {
+        TaskDetail? now = await FindTaskAsync(dialog.TaskId);
+        if (HasLeft || !_isDialogOpen || _dialog != dialog || now is { Triage.CanTriage: true })
+            return;
+
+        _isDialogOpen = false;
+        await Elements.CloseDialogAsync(dialog.Id);
+        Shortcuts.Say(Localizer.TriageEndOf(now, dialog.TeamId));
+    }
+
+    /// <summary>The task with <paramref name="taskId" /> as it is now; null when the person may not read it or reading it failed or took too long.</summary>
+    private async Task<TaskDetail?> FindTaskAsync(long taskId)
+    {
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        try
+        {
+            return await TaskService.GetTaskAsync(taskId, limit.Token).WaitAsync(limit.Token);
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Intake: reading who has the request that went failed or timed out for TaskId={TaskId}.", taskId);
+            return null;
+        }
+    }
+
+    /// <summary>The dialog with the element id <paramref name="Id" /> about the request with <paramref name="TaskId" /> in the Intake of the team with <paramref name="TeamId" />, null when it was gone already.</summary>
+    private sealed record RequestDialog(string Id, long TaskId, long? TeamId);
 }

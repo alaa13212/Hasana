@@ -101,7 +101,7 @@
     /// <summary>Whether one of the dialogs that triage the task is open.</summary>
     private bool _isDialogOpen;
 
-    /// <summary>The team in whose Intake the task last waited for triage here.</summary>
+    /// <summary>The team in whose Intake the person last triaged the task here.</summary>
     private AssigneeTeam? _intakeTeam;
 
     /// <summary>The id of the task whose triage is being sent, which shows no more of it; null for none.</summary>
@@ -146,24 +146,17 @@
     }
 
     /// <summary>Says that the task is no longer in the Intake if that takes an open dialog away.</summary>
-    public void TellIfInterrupted()
-    {
-        if (!_isDialogOpen)
-            return;
-
-        _isDialogOpen = false;
-        Shortcuts.Say(Localizer["TaskLeftIntake"]);
-    }
+    public void TellIfInterrupted() => TellInterruption(null);
 
     protected override void OnInitialized() =>
         _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
 
     protected override Task OnParametersSetAsync()
     {
-        if (Detail.IsTriageAwaited())
+        if (Detail.Triage.CanTriage)
             _intakeTeam = Detail.AssigneeTeam;
-        else if (_isDialogOpen)
-            TellInterruption();
+        else
+            TellInterruption(Detail);
 
         return base.OnParametersSetAsync();
     }
@@ -217,24 +210,14 @@
             _accept.DueDate = dueDate;
     }
 
-    /// <summary>Says why the open dialog went: who has the task now, or that the person no longer triages it.</summary>
-    private void TellInterruption()
+    /// <summary>Says why the open dialog, if any, went from the task as it is <paramref name="now" />, null for one the person may not read.</summary>
+    private void TellInterruption(TaskDetail? now)
     {
-        bool isForwarded = Detail.AssigneeTeam?.Id != _intakeTeam?.Id;
-        if ((Detail.Assignee?.Name ?? (isForwarded ? Detail.AssigneeTeam?.Name : null)) is { } holder)
-        {
-            _isDialogOpen = false;
-            Shortcuts.Say(Localizer["TaskLeftIntakeTo", holder.Isolated()]);
-        }
-        else if (isForwarded || Detail.Status.IsClosed())
-        {
-            TellIfInterrupted();
-        }
-        else
-        {
-            _isDialogOpen = false;
-            Shortcuts.Say(Localizer.Name(Application.Refusals.Refusal.TriageNotAllowed));
-        }
+        if (!_isDialogOpen)
+            return;
+
+        _isDialogOpen = false;
+        Shortcuts.Say(Localizer.TriageEndOf(now, _intakeTeam?.Id));
     }
 
     private void AbandonAccept()

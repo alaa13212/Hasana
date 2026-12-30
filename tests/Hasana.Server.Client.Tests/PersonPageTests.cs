@@ -11,9 +11,11 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -37,6 +39,7 @@ public sealed class PersonPageTests : LocalisedContextBase
     private static readonly PersonDetail MONA_PAGE = new(MONA, "Mona", false, [new PersonTeam(DefaultServerAnswers.CHARACTERS, "Art")], [], []);
 
     private readonly StubBrowserDocument _document = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(TODAY, new TimeOnly(9, 0), TimeSpan.Zero));
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -45,7 +48,7 @@ public sealed class PersonPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IBrowserDocument>(_document);
-        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(TODAY, new TimeOnly(9, 0), TimeSpan.Zero)));
+        Services.AddSingleton<TimeProvider>(_clock);
         Answer(PAGE);
     }
 
@@ -117,10 +120,7 @@ public sealed class PersonPageTests : LocalisedContextBase
     public async Task Another_persons_page_keeps_what_was_typed_and_gives_the_task_to_them_once_they_are_read(string code)
     {
         UseLanguage(code);
-        IRenderedComponent<PersonPage> page = ShowInTeam();
-        await page.Find("#assign-to-person").ClickAsync();
-        page.Find("#new-task-name").Input("Draw the map");
-        page.Find("#new-task-name").Change("Draw the map");
+        IRenderedComponent<PersonPage> page = await TypeInTeamAsync();
         TaskCompletionSource<PersonDetail> reading = Server.HoldNext<IPersonPageService, PersonDetail>(service => service.GetPageAsync(default!, default));
 
         await GoToMonaAsync(page);
@@ -129,6 +129,63 @@ public sealed class PersonPageTests : LocalisedContextBase
         Assert.Empty(Created());
         reading.SetResult(MONA_PAGE);
         await sending;
+
+        page.WaitForAssertion(() => Assert.Equal(("Draw the map", MONA), (Assert.Single(Created()).Name, Created()[0].AssigneeId!.Value)));
+    }
+
+    [Theory]
+    [InlineData("en", Refusal.NoConnection, "There is no connection, so this is not possible now.")]
+    [InlineData("ar", Refusal.NoConnection, "لا يوجد اتصال، فلا يمكن فعل هذا الآن.")]
+    [InlineData("en", Refusal.UnknownPerson, null)]
+    public async Task A_person_who_cannot_be_read_has_creating_refused_and_what_was_typed_stays(string code, Refusal reason, string? words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PersonPage> page = await TypeInTeamAsync();
+        Server.Refuse<IPersonPageService, PersonDetail>(service => service.GetPageAsync(default!, default), reason);
+
+        await GoToMonaAsync(page);
+        await page.Find("#new-task-form").SubmitAsync();
+
+        page.WaitForAssertion(() => Assert.Contains(words ?? Services.GetRequiredService<IStringLocalizer<Strings>>().Name(reason), page.Find("#new-task-form").TextContent));
+        Assert.Equal("Draw the map", page.Find("#new-task-name").GetAttribute("value"));
+        Assert.Empty(Created());
+        AssertFitsAPhone(page);
+
+        await page.Find("#close-new-task").ClickAsync();
+        await page.Find("#new-task-leave").ClickAsync();
+        Assert.Empty(page.FindAll("#new-task-pane"));
+    }
+
+    [Fact]
+    public async Task A_person_whose_read_never_answers_has_creating_refused_in_the_end()
+    {
+        UseLanguage("en");
+        IRenderedComponent<PersonPage> page = await TypeInTeamAsync();
+        Server.Hold<IPersonPageService, PersonDetail>(service => service.GetPageAsync(default!, default));
+
+        await GoToMonaAsync(page);
+        Task sending = page.Find("#new-task-form").SubmitAsync();
+        Assert.False(sending.IsCompleted);
+        _clock.Advance(NewTaskPane.READ_LIMIT);
+        await sending;
+
+        page.WaitForAssertion(() => Assert.Contains("There is no connection, so this is not possible now.", page.Find("#new-task-form").TextContent));
+        Assert.Equal("Draw the map", page.Find("#new-task-name").GetAttribute("value"));
+        Assert.Empty(Created());
+    }
+
+    [Fact]
+    public async Task Projects_that_cannot_be_read_for_the_next_person_leave_what_was_typed_until_they_can()
+    {
+        UseLanguage("en");
+        IRenderedComponent<PersonPage> page = await TypeInTeamAsync();
+        Server.Refuse<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), Refusal.NoConnection);
+
+        await GoToMonaAsync(page);
+        await page.Find("#new-task-form").SubmitAsync();
+        page.WaitForAssertion(() => Assert.Contains("There is no connection, so this is not possible now.", page.Find("#new-task-form").TextContent));
+        AnswerReach();
+        await page.Find("#new-task-form").SubmitAsync();
 
         page.WaitForAssertion(() => Assert.Equal(("Draw the map", MONA), (Assert.Single(Created()).Name, Created()[0].AssigneeId!.Value)));
     }
@@ -330,11 +387,24 @@ public sealed class PersonPageTests : LocalisedContextBase
     {
         Answer(PAGE with { Teams = MONA_PAGE.Teams });
         DefaultServerAnswers.AnswerRights(Server, _ => TemplateAnswers.WORKS_ON_PROJECTS);
-        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([PersonSummary.Named(SARA, "Sara Nasser"), PersonSummary.Named(MONA, "Mona")], false));
+        AnswerReach();
         Server.Answer<ITaskService, long>(service => service.CreateTaskAsync(default!, default), 11);
         Navigation.NavigateTo(PersonLink.PathOf(SARA));
         IRenderedComponent<PersonPage> page = Show();
         Answer(MONA_PAGE);
+        return page;
+    }
+
+    private void AnswerReach() =>
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([PersonSummary.Named(SARA, "Sara Nasser"), PersonSummary.Named(MONA, "Mona")], false));
+
+    /// <summary>The page of Sara with a name typed for a new task of hers.</summary>
+    private async Task<IRenderedComponent<PersonPage>> TypeInTeamAsync()
+    {
+        IRenderedComponent<PersonPage> page = ShowInTeam();
+        await page.Find("#assign-to-person").ClickAsync();
+        await page.Find("#new-task-name").InputAsync("Draw the map");
+        await page.Find("#new-task-name").ChangeAsync("Draw the map");
         return page;
     }
 
