@@ -86,6 +86,8 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         WorkReviewView sentBack = ReviewOf(Deliverable(ReviewOutcome.ChangesRequested) with
         {
             TypeId = type.Id,
+            Rule = ApprovalRule.AtLeast,
+            ApprovalsAsked = 2,
             CanResubmit = true,
             Reviewers = [new ReviewerView(OMAR), new ReviewerView(SARA, Verdict.Approve) { IsDeactivated = true }],
             LeftOut = [SARA],
@@ -104,7 +106,9 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         Assert.Equal((approvals, leftOut, unable), (ask.Find("#next-round-typed-approvals").TextContent, ask.Find("#next-round-typed-left-out").TextContent, ask.Find("#review-unable-0").TextContent.Trim()));
         Assert.Empty(ask.FindAll("#next-round-typed-unable"));
         ask.Find("#request-approval-form").Submit();
-        Assert.Equal([OMAR.Id], Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables).ReviewerIds);
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables);
+        Assert.Equal([OMAR.Id], sent.ReviewerIds);
+        Assert.Equal(1, sent.ApprovalsAsked);
     }
 
     [Fact]
