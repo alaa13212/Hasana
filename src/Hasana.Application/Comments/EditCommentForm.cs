@@ -9,7 +9,6 @@ public sealed class EditCommentForm
 {
     public long CommentId { get; set; }
 
-    [NotBlank(Refusal.MissingComment)]
     [MaxTextLength(Refusal.CommentTooLong, Comment.MAX_TYPED_BODY_LENGTH)]
     public string Body { get; set; } = string.Empty;
 }

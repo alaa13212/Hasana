@@ -12582,6 +12582,48 @@
   <data name="DeleteAttachmentQuestion" xml:space="preserve">
     <value>هل تريد حذف {0} نهائيًا؟</value>
   </data>
+  <data name="RemoveAttachmentQuestion" xml:space="preserve">
+    <value>هل تريد إزالة {0}؟ يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
+  </data>
+  <data name="RemoveRoundCloseInstead" xml:space="preserve">
+    <value>لإيقاف الإجابات مع إبقاء الأسئلة، اختر «{0}» في المهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="RemoveRoundQuestionsZero" xml:space="preserve">
+    <value>فيه {0} سؤال يختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersZero" xml:space="preserve">
+    <value>لم يبدأ أحد الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOne" xml:space="preserve">
+    <value>فيه سؤال واحد يختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOne" xml:space="preserve">
+    <value>بدأ شخص واحد الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsTwo" xml:space="preserve">
+    <value>فيه سؤالان يختفيان من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersTwo" xml:space="preserve">
+    <value>بدأ شخصان الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsFew" xml:space="preserve">
+    <value>فيه {0} أسئلة تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersFew" xml:space="preserve">
+    <value>بدأ {0} أشخاص الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsMany" xml:space="preserve">
+    <value>فيه {0} سؤالًا تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersMany" xml:space="preserve">
+    <value>بدأ {0} شخصًا الإجابة.</value>
+  </data>
+  <data name="RemoveRoundQuestionsOther" xml:space="preserve">
+    <value>فيه {0} سؤال تختفي من المهمة لدى الجميع.</value>
+  </data>
+  <data name="RemoveRoundAnswerersOther" xml:space="preserve">
+    <value>بدأ {0} شخص الإجابة.</value>
+  </data>
   <data name="DeleteAttachment" xml:space="preserve">
     <value>حذف الملف</value>
   </data>

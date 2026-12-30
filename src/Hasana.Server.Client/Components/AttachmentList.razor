@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Attachments
 @using Hasana.Domain.Attachments
+@using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -16,8 +17,20 @@
             <li @key="attachment.Id" id="@Id-@attachment.Id" class="@($"attachment {(attachment.Scan == ScanState.Ready ? "is-openable" : null)}".TrimEnd())">
                 @if (attachment.Id == _askedId)
                 {
-                    <DeletionQuestion Id="@RemoveIdOf(attachment.Id)" DeleteText="@Localizer["DeleteAttachment"]" KeepText="@Localizer["KeepAttachment"]" OnDelete="() => RemoveAsync(attachment.Id)" OnKeep="() => KeepAsync(attachment.Id)">
-                        @Localizer.WithUserText("DeleteAttachmentQuestion", attachment.Name)
+                    <DeletionQuestion Id="@RemoveIdOf(attachment.Id)" DeleteText="@Localizer[IsRemovalFinal ? "DeleteAttachment" : "Remove"]" KeepText="@Localizer["KeepAttachment"]" OnDelete="() => RemoveAsync(attachment.Id)" OnKeep="() => KeepAsync(attachment.Id)">
+                        @if (IsRemovalFinal)
+                        {
+                            @Localizer.WithUserText("DeleteAttachmentQuestion", attachment.Name)
+                        }
+                        else
+                        {
+                            @Localizer.WithUserText("RemoveAttachmentQuestion", attachment.Name, DeletionRetention.DAYS)
+                        }
+                        @if (TaskId is { } taskId && attachment is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(attachment.Name))
+                        {
+                            @(" ")
+                            <RoundRemovalNote Id="@($"{RemoveIdOf(attachment.Id)}-round")" TaskId="taskId" AttachmentId="attachment.Id"/>
+                        }
                     </DeletionQuestion>
                 }
                 else
@@ -50,7 +63,7 @@
                     @if (!IsReadOnly && attachment.CanRemove)
                     {
                         <ActionButton Id="@RemoveIdOf(attachment.Id)" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name.Isolated()]"
-                                      AriaLabel="@Localizer["RemoveAttachment", attachment.Name.Isolated()]" OnClick="() => AskOrRemoveAsync(attachment.Id)"/>
+                                      AriaLabel="@Localizer["RemoveAttachment", attachment.Name.Isolated()]" OnClick="() => _askedId = attachment.Id"/>
                     }
                 }
             </li>
@@ -75,13 +88,17 @@
     [Parameter]
     public bool IsReadOnly { get; set; }
 
-    /// <summary>Whether taking one off deletes it for good, which is asked about in its place first.</summary>
+    /// <summary>Whether taking one off deletes it for good, with nothing for a workspace admin to restore.</summary>
     [Parameter]
     public bool IsRemovalFinal { get; set; }
 
-    /// <summary>The element id the focus goes to once one deleted for good is gone; null for none.</summary>
+    /// <summary>The element id the focus goes to once one is taken off; null for none.</summary>
     [Parameter]
     public string? AfterRemovalId { get; set; }
+
+    /// <summary>The id of the task the files are on, whose Wizard rounds may be among them; null where none can be.</summary>
+    [Parameter]
+    public long? TaskId { get; set; }
 
     public AttachmentList() => _shown = new ShownWithChanges<IReadOnlyList<AttachmentView>>(StateHasChanged);
 
@@ -98,15 +115,6 @@
     }
 
     private string RemoveIdOf(long attachmentId) => $"remove-{Id}-{attachmentId}";
-
-    private Task AskOrRemoveAsync(long attachmentId)
-    {
-        if (!IsRemovalFinal)
-            return RemoveAsync(attachmentId);
-
-        _askedId = attachmentId;
-        return Task.CompletedTask;
-    }
 
     private Task KeepAsync(long attachmentId)
     {

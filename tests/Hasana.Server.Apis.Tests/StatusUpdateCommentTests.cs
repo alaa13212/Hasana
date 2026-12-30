@@ -59,7 +59,12 @@ public sealed class StatusUpdateCommentTests(PostgresContainer postgres) : IAsyn
         Assert.Contains("Sami Nasser", read[0].BodyHtml);
         Assert.Contains("<strong>Yes.</strong>", read[1].BodyHtml);
         Assert.Null(read[0].Attachments);
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_omar, On(_update, "  ")));
+        foreach (string blank in new[] { "  ", "-", ">", "\u200B" })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_omar, On(_update, blank)));
+            await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => Comments(_omar).EditCommentAsync(new EditCommentForm { CommentId = first, Body = blank }, Ct));
+        }
+
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdate, () => CommentAsync(_omar, On(_update + 1000, "Hello")));
     }
 

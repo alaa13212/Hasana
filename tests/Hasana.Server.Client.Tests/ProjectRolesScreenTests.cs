@@ -177,6 +177,8 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         page.Find("#key-resource-attach-link-url").Change("https://drive.example/plan");
         page.Find("#key-resource-attach-link-form").Submit();
         page.Find("#remove-key-resources-4").Click();
+        Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+        page.Find("#remove-key-resources-4-confirm").Click();
 
         Assert.Equal(AttachmentRoutes.UploadPathOf(new AttachmentPlace { ProjectId = DefaultServerAnswers.LAUNCH }), Assert.Single(_files.Sent).Address);
         NewLinkForm link = Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default)));

@@ -1,4 +1,5 @@
 @using Hasana.Application.Comments
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @inject IBrowserElements Elements
 @inject TimeProvider Clock
@@ -69,6 +70,9 @@
     {
         if (!IsChanged)
             return;
+
+        if (string.IsNullOrWhiteSpace(form.Body) && Comment.Attachments is not [_, ..])
+            throw new RefusedException(Refusal.MissingComment);
 
         CommentEdit edit = new(form.CommentId, new WrittenWords(form.Body, await _field!.ReadHtmlAsync(), Clock.GetUtcNow()));
         await ShowSendingAsync(true);

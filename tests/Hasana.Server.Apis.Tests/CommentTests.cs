@@ -243,6 +243,45 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_comment_that_shows_nothing_is_neither_added_nor_edited_to()
+    {
+        string[] blanks = ["-", ">", "#", "- [ ]", "1.", "---", "\u00A0", "&nbsp;", "\u200B", "> \u200B\u2060\n\n- &#8203;", "```\n```", "[](https://example.com)", "|  |\n|--|"];
+        long comment = await CommentAsync(_monaComments, "Mine");
+
+        foreach (string blank in blanks)
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => CommentAsync(_monaComments, blank));
+            await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => _monaComments.EditCommentAsync(To(comment, blank), Ct));
+        }
+
+        Assert.Equal("Mine", Assert.Single(await _monaComments.GetCommentsAsync(_task, Ct)).Markdown);
+    }
+
+    [Fact]
+    public async Task A_comment_may_be_a_sign_a_mention_or_a_file_alone()
+    {
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
+        foreach (string body in new[] { "\U0001F44D", "42", "?", "`x`", "\\-", $"- [x](hasana:project/{secret})" })
+            await _monaComments.EditCommentAsync(To(await CommentAsync(_monaComments, "Mine"), body), Ct);
+
+        long file = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task, IsForComment = true }, "hero.png");
+        long withFile = await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "-", AttachmentIds = [file] }, Ct);
+        await _monaComments.EditCommentAsync(To(withFile, "Look"), Ct);
+        await _monaComments.EditCommentAsync(To(withFile, string.Empty), Ct);
+
+        IAttachmentService files = _workspace.Server.Api<IAttachmentService>(_mona.Browser);
+        foreach (string body in new[] { "-", $"![](hasana:attachment/{file})" })
+        {
+            await _monaComments.EditCommentAsync(To(withFile, body), Ct);
+            await TestWorkspace.AssertRefusedAsync(Refusal.LastInComment, () => files.RemoveAsync(file, Ct));
+        }
+
+        await _monaComments.EditCommentAsync(To(withFile, "Look"), Ct);
+        await files.RemoveAsync(file, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => _monaComments.EditCommentAsync(To(withFile, "-"), Ct));
+    }
+
+    [Fact]
     public async Task Only_the_author_deletes_or_restores_a_comment()
     {
         long id = await CommentAsync(_monaComments, "Mine");
