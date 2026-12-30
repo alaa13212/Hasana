@@ -4,7 +4,7 @@ using Hasana.Application.Search;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>Asks what the people, teams, projects, portfolios, sections and tags a search points at are called, once for each filter, scope and number of a Report.</summary>
+/// <summary>Asks what the people, teams, projects, portfolios, sections and tags a search points at are called, once for each set of filters, scope and number of a Report.</summary>
 public sealed class SearchNameLookup(ISearchService searching)
 {
     private string? _key;
@@ -16,7 +16,7 @@ public sealed class SearchNameLookup(ISearchService searching)
     /// <summary>Asks for the names of what <paramref name="wanted" /> points at unless it is what was already asked for; true when <see cref="Names" /> then holds them.</summary>
     public async Task<bool> LoadAsync(SearchNameForm wanted)
     {
-        string key = $"{FilterAddress.Write(wanted.Where)}|{wanted.Scope?.Write()}|{wanted.Report?.Write()}";
+        string key = $"{string.Join('|', wanted.MoreFilters.Prepend(wanted.Where).Select(FilterAddress.Write))}|{wanted.Scope?.Write()}|{wanted.Report?.Write()}";
         if (key == _key)
             return false;
 
@@ -31,7 +31,7 @@ public sealed class SearchNameLookup(ISearchService searching)
     private async Task<bool> ReadAsync(SearchNameForm wanted)
     {
         long version = ++_version;
-        if (wanted is { Where: null, Scope: null, Report: null })
+        if (wanted is { Where: null, MoreFilters.Count: 0, Scope: null, Report: null })
             return false;
 
         try

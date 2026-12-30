@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Hasana.Domain.Rules;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,7 +15,6 @@ internal abstract class RuleEffectConfigurationBase<TEffect> : IEntityTypeConfig
         builder.Property(action => action.Date).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
         builder.Property(action => action.CountedFrom).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
         builder.Property(action => action.DayUnit).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
-        builder.Property(action => action.NewTasks).HasColumnType("jsonb")
-            .HasConversion(tasks => JsonSerializer.Serialize(tasks, JsonSerializerOptions.Web), json => JsonSerializer.Deserialize<RuleNewTasks>(json, JsonSerializerOptions.Web));
+        builder.Property(action => action.NewTasks).IsStoredAsJson();
     }
 }

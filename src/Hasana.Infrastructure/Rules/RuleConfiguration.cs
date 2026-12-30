@@ -1,10 +1,11 @@
 using Hasana.Domain.Rules;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Rules;
 
-/// <summary>Has each Rule belong to a project, a team or a person, leaves out those of a deleted project, and stores what starts a Rule and how far it works by name.</summary>
+/// <summary>Has each Rule belong to a project, a team or a person, leaves out those of a deleted project, and stores what starts a Rule and how far it works by name, and its Branches as JSON.</summary>
 internal sealed class RuleConfiguration : IEntityTypeConfiguration<Rule>
 {
     /// <summary>The room for the name of a trigger's kind, choice, status, date or unit.</summary>
@@ -25,6 +26,7 @@ internal sealed class RuleConfiguration : IEntityTypeConfiguration<Rule>
         builder.Property(rule => rule.TriggerDate).HasConversion<string>().HasMaxLength(MAX_CHOICE_LENGTH);
         builder.Property(rule => rule.TriggerDayUnit).HasConversion<string>().HasMaxLength(MAX_CHOICE_LENGTH);
         builder.Property(rule => rule.Health).HasConversion<string>().HasMaxLength(MAX_CHOICE_LENGTH);
+        builder.Property(rule => rule.Branches).IsStoredAsJson();
         builder.HasOne(rule => rule.SavedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
     }
 }

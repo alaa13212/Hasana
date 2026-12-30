@@ -1,65 +1,101 @@
+@implements IDisposable
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
+@using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @using Hasana.Application.Search
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject IBrowserElements Elements
 @inject ISearchService Searching
+@inject IUndoOffers UndoOffers
 @inject IStringLocalizer<Strings> Localizer
 
-<DragByHandle Id="rule-steps" Class="rule-steps" OnDropped="DropAsync">
+<div id="rule-steps" class="rule-steps">
     <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Choices)" IsSelected="Selected == Content.Trigger"
               Marks="new FieldIdentifier(Content.Trigger, nameof(RuleTriggerForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(Content.Trigger)"/>
     <div class="rule-link">
-        <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="Conditions" IsSelected="Selected == Content"
+        <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="ConditionsOf(Content)" IsSelected="Selected == Content" Mark="MarkOf(null, RuleTrialMark.Passes)"
                   Marks="new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions))" OnOpened="() => OnOpened.InvokeAsync(Content)"/>
     </div>
-    <ol class="rule-chain" data-drop-list>
-        @for (int index = 0; index < Content.Actions.Count; index++)
-        {
-            int place = index;
-            RuleActionForm action = Content.Actions[place];
-
-            <li @key="action" class="rule-link" data-drag-id="@place">
-                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Choices)" Hint="Localizer.Hint(action.ToEffect(), Choices)" IsSelected="Selected == action"
-                          Marks="new FieldIdentifier(action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(action)">
-                    <Handle>
-                        @if (Content.Actions.Count > 1)
-                        {
-                            <DragHandle Id="@HandleId(place)" Name="@OrderOf(place)" OnNudged="places => NudgeAsync(place, places)"/>
-                        }
-                    </Handle>
-                    <Tools>
-                        @if (!IsSingle)
-                        {
-                            <MoreActionsMenu Id="@($"rule-action-menu-{place}")" Name="@OrderOf(place)" IsOpen="_openMenu == action" IsOpenChanged="isOpen => _openMenu = isOpen ? action : null">
-                                <ActionButton Id="@($"rule-action-up-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="place == 0"
-                                              OnClick="() => MoveAsync(place, place - 1)"/>
-                                <ActionButton Id="@($"rule-action-down-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]"
-                                              IsDisabled="place == Content.Actions.Count - 1" OnClick="() => MoveAsync(place, place + 1)"/>
-                                <ActionButton Id="@($"rule-action-remove-{place}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveRuleAction"]"
-                                              IsDisabled="Content.Actions.Count == 1" OnClick="() => RemoveAsync(action)"/>
-                            </MoreActionsMenu>
-                        }
-                    </Tools>
-                </RuleStep>
-            </li>
-        }
-    </ol>
-    @if (!IsSingle)
-    {
-        <div class="rule-link">
-            @if (Content.Actions.Count < Rule.MAX_ACTIONS)
-            {
-                <ActionButton Id="add-rule-action" Class="btn-ghost rule-add" LeadingIcon="IconName.Plus" Text="@Localizer["AddRuleAction"]" OnClick="AddAsync"/>
-            }
-            else
-            {
-                <p id="rule-actions-full" class="text-muted text-sm">@Localizer.Name(Application.Refusals.Refusal.TooManyRuleActions)</p>
-            }
-        </div>
-    }
-</DragByHandle>
+    <RuleStepList TAction="RuleActionForm" TBranch="RuleBranchForm" Part="_outline" Folded="_folded" ActionKey="action => action" IsBrokenInside="HasFaultInside" OnDropped="drop => MoveActionAsync(ActionsOf(drop.Branch), drop.From, drop.To)">
+        <ActionStep Context="step">
+            <RuleStep Id="@ActionId(step.Place)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(step.Index, step.Part.Steps.Actions.Count)" Sentence="Localizer.Draft(step.Action, Choices)"
+                      Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" Mark="MarkOf(step.Part.Branch, RuleTrialMark.Runs)" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
+                <Handle>
+                    @if (step.Part.Steps.Actions.Count > 1)
+                    {
+                        <DragHandle Id="@HandleId(step.Place)" Name="@Localizer.ActionName(step.Part, step.Index)" OnNudged="places => NudgeAsync(step, places)"/>
+                    }
+                </Handle>
+                <Tools>
+                    @if (!IsSingle || step.Part.Level > 0)
+                    {
+                        <MoreActionsMenu Id="@($"rule-action-menu-{step.Place}")" Name="@Localizer.ActionName(step.Part, step.Index)" IsOpen="_openMenu == step.Action" IsOpenChanged="isOpen => _openMenu = isOpen ? step.Action : null">
+                            @if (!IsSingle)
+                            {
+                                <ActionButton Id="@($"rule-action-up-{step.Place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="step.Index == 0"
+                                              OnClick="() => MoveActionAsync(ActionsOf(step.Part.Branch), step.Index, step.Index - 1)"/>
+                                <ActionButton Id="@($"rule-action-down-{step.Place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]"
+                                              IsDisabled="step.Index == step.Part.Steps.Actions.Count - 1" OnClick="() => MoveActionAsync(ActionsOf(step.Part.Branch), step.Index, step.Index + 1)"/>
+                            }
+                            <ActionButton Id="@($"rule-action-remove-{step.Place}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveRuleAction"]"
+                                          IsDisabled="step.Part.Level == 0 && step.Part.Steps is { Actions.Count: 1, Branches.Count: 0 }" OnClick="() => RemoveActionAsync(step)"/>
+                        </MoreActionsMenu>
+                    }
+                </Tools>
+            </RuleStep>
+        </ActionStep>
+        <BranchStep Context="step">
+            <RuleStep Id="@BranchId(step.Branch.Position)" IsBranch="true" Icon="IconName.Split" Order="@Localizer.Name(step.Branch.Kind)" Sentence="ConditionsOf(step.Branch.Branch!)" Handle="step.Fold" IsSelected="Selected == step.Branch.Branch"
+                      IsBroken="step.Branch.Branch!.HasGone()" Mark="MarkOf(step.Branch.Branch, RuleTrialMark.Taken)" Marks="new FieldIdentifier(step.Branch.Branch!, nameof(RuleBranchForm.HasCompleteConditions))" OnOpened="OpeningOf(step.Branch.Branch!)">
+                <Tools>@MenuOf(step.Branch)</Tools>
+            </RuleStep>
+        </BranchStep>
+        <Ending Context="part">
+            <div class="rule-adds">
+                @if (_actionCount >= Rule.MAX_ACTIONS)
+                {
+                    <p id="@IdIn("rule-actions-full", part)" class="rule-add-limit">@Localizer.Name(Refusal.TooManyRuleActions)</p>
+                }
+                else if (!IsSingle || part.Steps is { Actions.Count: 0, Branches.Count: 0 })
+                {
+                    <ActionButton Id="@IdIn("add-rule-action", part)" Class="btn-ghost rule-add" LeadingIcon="IconName.Plus" Text="@Localizer["AddRuleAction"]" AriaLabel="@NameIn("AddRuleAction", part)" OnClick="() => AddActionAsync(part.Branch)"/>
+                }
+                @if (part.Level == RuleBranches.MAX_LEVELS)
+                {
+                    <p id="@IdIn("rule-branches-deep", part)" class="rule-add-limit">@Localizer.Name(Refusal.RuleBranchesTooDeep)</p>
+                }
+                else if (part.Branches.Count == 0)
+                {
+                    <ActionButton Id="@IdIn("add-rule-branches", part)" Class="btn-ghost rule-add" LeadingIcon="IconName.Split" Text="@Localizer["AddRuleBranches"]" AriaLabel="@NameIn("AddRuleBranches", part)" OnClick="() => AddBranchesAsync(part.Branch)"/>
+                }
+            </div>
+        </Ending>
+        <BranchesEnding Context="part">
+            <div class="rule-adds">
+                @if (part.Branches.Count >= RuleBranches.MAX_IN_SET)
+                {
+                    <p id="@IdIn("rule-branches-full", part)" class="rule-add-limit">@Localizer.Name(Refusal.TooManyRuleBranches)</p>
+                }
+                else
+                {
+                    <ActionButton Id="@IdIn("add-rule-otherwise-if", part)" Class="btn-ghost rule-add" LeadingIcon="IconName.Plus" Text="@Localizer.Name(RuleBranchKind.OtherwiseIf)" AriaLabel="@NameIn("AddRuleOtherwiseIf", part)"
+                                  OnClick="() => AddBranchAsync(part.Branch, new RuleBranchForm())"/>
+                    @if (!part.Branches[^1].Branch!.IsOtherwise)
+                    {
+                        <ActionButton Id="@IdIn("add-rule-otherwise", part)" Class="btn-ghost rule-add" LeadingIcon="IconName.Plus" Text="@Localizer.Name(RuleBranchKind.Otherwise)" AriaLabel="@NameIn("AddRuleOtherwise", part)"
+                                      OnClick="() => AddBranchAsync(part.Branch, new RuleBranchForm { IsOtherwise = true })"/>
+                    }
+                }
+            </div>
+        </BranchesEnding>
+    </RuleStepList>
+    <FieldMessages Id="rule-actions-refusal" Field="new FieldIdentifier(Content, nameof(RuleForm.AllActions))"/>
+</div>
 
 @code {
     /// <summary>The element id of the step that starts the Rule.</summary>
@@ -68,10 +104,16 @@
     /// <summary>The element id of the step that narrows the tasks the Rule runs on.</summary>
     public const string CONDITIONS_ID = "rule-conditions";
 
-    private RuleActionForm? _openMenu;
+    private readonly HashSet<Guid> _folded = [];
+    private RuleOutline<RuleActionForm, RuleBranchForm> _outline = null!;
+    private int _actionCount;
+    private object? _openMenu;
+    private object? _shown;
+    private RuleTrial? _unfoldedFor;
+    private bool _isDisposed;
     private SearchNameLookup _names = null!;
 
-    /// <summary>The Rule being made or changed, whose actions are added, moved and removed here.</summary>
+    /// <summary>The Rule being made or changed, whose actions and Branches are added, moved and removed here.</summary>
     [Parameter, EditorRequired]
     public RuleForm Content { get; set; } = null!;
 
@@ -79,63 +121,230 @@
     [Parameter, EditorRequired]
     public RuleChoices Choices { get; set; } = RuleChoices.NONE;
 
-    /// <summary>The trigger or action whose choices are open, or <see cref="Content" /> for its conditions; null for none.</summary>
+    /// <summary>The trigger, action or Branch whose choices are open, or <see cref="Content" /> for its conditions; null for none.</summary>
     [Parameter]
     public object? Selected { get; set; }
 
-    /// <summary>Runs with the trigger or action the person presses, a new action included, or <see cref="Content" /> for its conditions.</summary>
+    /// <summary>What trying the Rule on a task told, by which its steps are marked; null for nothing.</summary>
+    [Parameter]
+    public RuleTrial? Trial { get; set; }
+
+    /// <summary>Runs with the trigger, action or Branch the person presses, a new one included, or <see cref="Content" /> for its conditions.</summary>
     [Parameter]
     public EventCallback<object> OnOpened { get; set; }
 
-    /// <summary>Runs once an action is added, moved or removed.</summary>
+    /// <summary>Runs once an action or Branch is added, moved or removed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>Whether the Rule has one action and no more, as those of a person's My Tasks do.</summary>
+    /// <summary>Whether each list of the Rule has one action or Branches and no more, as those of a person's My Tasks do.</summary>
     private bool IsSingle => Content.Holder.IsPerson;
 
-    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices)" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+    /// <summary>The list of Branches of the Rule and of each Branch, the empty ones included.</summary>
+    private IEnumerable<List<RuleBranchForm>> Sets => Content.BranchesInside().Select(part => part.Branches).Prepend(Content.Branches);
+
+    public void Dispose() => _isDisposed = true;
 
     protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
 
-    protected override Task OnParametersSetAsync() => _names.LoadAsync(new SearchNameForm { Where = Content.Conditions?.WithoutRoles() });
+    protected override Task OnParametersSetAsync()
+    {
+        Read();
+        if (Selected != _shown)
+        {
+            _shown = Selected;
+            Unfold(Selected);
+        }
 
-    /// <summary>The element id of the action at <paramref name="place" />, the first at none.</summary>
+        if (Trial is not null && !Trial.TakenIds.SequenceEqual(_unfoldedFor?.TakenIds ?? []))
+            _folded.ExceptWith(Trial.TakenIds);
+
+        _unfoldedFor = Trial ?? _unfoldedFor;
+        return _names.LoadAsync(new SearchNameForm { MoreFilters = Content.AllConditions().Select(conditions => conditions.WithoutRoles()).ToList() });
+    }
+
+    /// <summary>The element id of the action at <paramref name="place" /> of the whole Rule, the first at none.</summary>
     public static string ActionId(int place) => $"rule-action-{place}";
+
+    /// <summary>The element id of the Branch at <paramref name="position" /> of the whole Rule, the first at 1.</summary>
+    public static string BranchId(int position) => $"rule-branch-{position}";
 
     private static string HandleId(int place) => $"rule-action-handle-{place}";
 
-    private string OrderOf(int place) => Localizer.OrderOf(place, Content.Actions.Count);
+    /// <summary>The element id made of <paramref name="id" /> for what is in <paramref name="part" />.</summary>
+    private static string IdIn(string id, RuleOutline<RuleActionForm, RuleBranchForm> part) => part.Branch is null ? id : $"{id}-{part.Position}";
 
-    private Task DropAsync(ItemDrop drop) => MoveAsync((int)drop.ItemId, drop.Position - 1);
+    /// <summary>What a screen reader calls a button of <paramref name="part" />, told apart from the same one elsewhere; null where the words on it do.</summary>
+    private string? NameIn(string key, RuleOutline<RuleActionForm, RuleBranchForm> part) => part.Branch is null ? null : Localizer["RuleStepWithin", Localizer[key].Value.Isolated(), Localizer.BranchName(part).Isolated()].Value;
 
-    /// <summary>Moves an action one place up or down with the arrow keys on its handle and keeps the handle of the moved action focused.</summary>
-    private Task NudgeAsync(int place, int places) =>
-        Elements.NudgeAsync(new ListNudge(place, places, Content.Actions.Count) { HandleId = HandleId(place + places) }, () => MoveAsync(place, place + places));
+    /// <summary>The mark of a step of <paramref name="branch" />, or for null of the Rule itself: <paramref name="reached" /> when the tried task gets there; null while no route is known.</summary>
+    private RuleTrialMark? MarkOf(RuleBranchForm? branch, RuleTrialMark reached) => Trial switch
+    {
+        not { IsDecided: true } => null,
+        { Outcome: RuleTrialOutcome.Passed } trial when branch is null || trial.TakenIds.Contains(branch.Id) => reached,
+        _ => RuleTrialMark.PassedOver,
+    };
 
-    private Task MoveAsync(int from, int to)
+    private RenderFragment ConditionsOf(IConditioned part) => part.Conditions is { } conditions
+        ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices)" Choices="Choices"/>
+        : @<text>@Localizer[part switch { RuleForm => "RuleNoConditions", RuleBranchForm { IsOtherwise: true } => "RuleNoneMatches", _ => "RuleBranchToChoose" }]</text>;
+
+    private RenderFragment MenuOf(RuleOutline<RuleActionForm, RuleBranchForm> branch)
+    {
+        RuleBranchForm form = branch.Branch!;
+        List<RuleBranchForm> set = SetOf(form);
+        int index = set.IndexOf(form);
+        int lastMoved = set[^1].IsOtherwise ? set.Count - 2 : set.Count - 1;
+        bool isFull = set.Count >= RuleBranches.MAX_IN_SET || _actionCount + form.ActionsInside().Count() > Rule.MAX_ACTIONS;
+        return
+            @<MoreActionsMenu Id="@($"rule-branch-menu-{branch.Position}")" Name="@Localizer.BranchName(branch)" IsOpen="_openMenu == form" IsOpenChanged="isOpen => _openMenu = isOpen ? form : null">
+                @if (!form.IsOtherwise)
+                {
+                    <ActionButton Id="@($"rule-branch-up-{branch.Position}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="index == 0" OnClick="() => MoveBranchAsync(form, -1)"/>
+                    <ActionButton Id="@($"rule-branch-down-{branch.Position}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="index >= lastMoved" OnClick="() => MoveBranchAsync(form, 1)"/>
+                    <ActionButton Id="@($"rule-branch-duplicate-{branch.Position}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["Duplicate"]" IsDisabled="isFull" OnClick="() => DuplicateAsync(form)"/>
+                }
+                <ActionButton Id="@($"rule-branch-remove-{branch.Position}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveRuleBranch"]" OnClick="() => RemoveBranchAsync(form)"/>
+            </MoreActionsMenu>;
+    }
+
+    private EventCallback OpeningOf(RuleBranchForm branch) => branch.IsOtherwise ? default : EventCallback.Factory.Create(this, () => OnOpened.InvokeAsync(branch));
+
+    private List<RuleActionForm> ActionsOf(RuleBranchForm? branch) => branch?.Actions ?? Content.Actions;
+
+    private List<RuleBranchForm> BranchesOf(RuleBranchForm? branch) => branch?.Branches ?? Content.Branches;
+
+    /// <summary>The set <paramref name="branch" /> is one of.</summary>
+    private List<RuleBranchForm> SetOf(RuleBranchForm branch) => Sets.First(set => set.Contains(branch));
+
+    private void Read()
+    {
+        _outline = RuleOutline<RuleActionForm, RuleBranchForm>.Of(Content);
+        _actionCount = Content.AllActions.Count;
+    }
+
+    /// <summary>Shows what the Branches around <paramref name="step" /> hold.</summary>
+    private void Unfold(object? step)
+    {
+        if (_outline.WithAllInside().FirstOrDefault(part => part.Branch == step && part.Branch is not null || part.Steps.Actions.Any(action => action == step)) is not { Level: > 0 } holding)
+            return;
+
+        foreach (RuleOutline<RuleActionForm, RuleBranchForm> around in _outline.Around(holding).Append(holding).Where(part => part.Branch != step))
+            _folded.Remove(around.Key);
+    }
+
+    private bool HasFaultInside(RuleOutline<RuleActionForm, RuleBranchForm> branch) =>
+        branch.Branch!.BranchesInside().Any(inner => inner.HasGone()) || branch.Branch!.ActionsInside().Any(action => Localizer.HasFault(action, Choices));
+
+    private Task ChangedAsync()
     {
         _openMenu = null;
-        RuleActionForm action = Content.Actions[from];
-        Content.Actions.RemoveAt(from);
-        Content.Actions.Insert(to, action);
+        Read();
         return OnChanged.InvokeAsync();
     }
 
-    private async Task AddAsync()
+    /// <summary>Moves an action one place up or down with the arrow keys on its handle and keeps the handle of the moved action focused.</summary>
+    private Task NudgeAsync(RuleActionStep<RuleActionForm, RuleBranchForm> step, int places)
+    {
+        List<RuleActionForm> actions = ActionsOf(step.Part.Branch);
+        return Elements.NudgeAsync(new ListNudge(step.Index, places, actions.Count) { HandleId = HandleId(step.Place + places) }, () => MoveActionAsync(actions, step.Index, step.Index + places));
+    }
+
+    private Task MoveActionAsync(List<RuleActionForm> actions, int from, int to)
+    {
+        RuleActionForm action = actions[from];
+        actions.RemoveAt(from);
+        actions.Insert(to, action);
+        return ChangedAsync();
+    }
+
+    private async Task AddActionAsync(RuleBranchForm? branch)
     {
         RuleActionForm action = new();
-        Content.Actions.Add(action);
-        await OnChanged.InvokeAsync();
+        ActionsOf(branch).Add(action);
+        await ChangedAsync();
         await OnOpened.InvokeAsync(action);
     }
 
-    private async Task RemoveAsync(RuleActionForm action)
+    private async Task RemoveActionAsync(RuleActionStep<RuleActionForm, RuleBranchForm> step)
     {
-        _openMenu = null;
-        Content.Actions.Remove(action);
-        await OnChanged.InvokeAsync();
-        if (Selected == action)
+        ActionsOf(step.Part.Branch).RemoveAt(step.Index);
+        await ChangedAsync();
+        if (Selected == step.Action)
             await OnOpened.InvokeAsync(null);
+    }
+
+    /// <summary>Ends a list in If and Otherwise, and opens the conditions of If. A last action still to choose moves into it, as does the only one a list of My Tasks may have.</summary>
+    private async Task AddBranchesAsync(RuleBranchForm? branch)
+    {
+        RuleBranchForm first = new();
+        List<RuleActionForm> actions = ActionsOf(branch);
+        if (actions.Count > 0 && (IsSingle || actions[^1].Kind is null))
+        {
+            first.Actions.Add(actions[^1]);
+            actions.RemoveAt(actions.Count - 1);
+        }
+
+        BranchesOf(branch).AddRange([first, new RuleBranchForm { IsOtherwise = true }]);
+        await ChangedAsync();
+        await OnOpened.InvokeAsync(first);
+    }
+
+    /// <summary>Adds <paramref name="added" /> to a set, above Otherwise, and opens its conditions.</summary>
+    private async Task AddBranchAsync(RuleBranchForm? branch, RuleBranchForm added)
+    {
+        List<RuleBranchForm> set = BranchesOf(branch);
+        set.Insert(set[^1].IsOtherwise ? set.Count - 1 : set.Count, added);
+        await ChangedAsync();
+        if (!added.IsOtherwise)
+            await OnOpened.InvokeAsync(added);
+    }
+
+    private Task MoveBranchAsync(RuleBranchForm branch, int places)
+    {
+        List<RuleBranchForm> set = SetOf(branch);
+        int to = set.IndexOf(branch) + places;
+        set.Remove(branch);
+        set.Insert(to, branch);
+        return ChangedAsync();
+    }
+
+    private Task DuplicateAsync(RuleBranchForm branch)
+    {
+        List<RuleBranchForm> set = SetOf(branch);
+        set.Insert(set.IndexOf(branch) + 1, branch.Copy());
+        return ChangedAsync();
+    }
+
+    /// <summary>Removes a Branch with everything in it, and Otherwise too when nothing else is left of its set, and offers to undo that.</summary>
+    private async Task RemoveBranchAsync(RuleBranchForm branch)
+    {
+        RuleForm content = Content;
+        List<RuleBranchForm> set = SetOf(branch);
+        List<RuleBranchForm> before = [.. set];
+        int index = set.IndexOf(branch);
+        set.Remove(branch);
+        if (set.All(other => other.IsOtherwise))
+            set.Clear();
+
+        List<RuleBranchForm> after = [.. set];
+        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer[set.Count == 0 ? "RuleBranchesRemoved" : "RuleBranchRemoved"], () => PutBackAsync()));
+        await ChangedAsync();
+        if (Selected is not null && before.Except(after).Any(gone => gone == Selected || gone.BranchesInside().Contains(Selected) || gone.ActionsInside().Contains(Selected)))
+            await OnOpened.InvokeAsync(null);
+
+        string? next = _outline.WithAllInside().FirstOrDefault(part => part.Branch is not null && part.Branch == after.ElementAtOrDefault(Math.Min(index, after.Count - 1))) is { } beside ? MoreActionsMenu.ButtonIdOf($"rule-branch-menu-{beside.Position}") : null;
+        await Elements.FocusAsync(next ?? _outline.WithAllInside().Where(part => BranchesOf(part.Branch) == set).Select(part => IdIn("add-rule-branches", part)).First());
+
+        Task PutBackAsync() => InvokeAsync(async () =>
+        {
+            bool isThere = !_isDisposed && Content == content && Sets.Contains(set);
+            if (!isThere || !set.SequenceEqual(after) || IsSingle && _outline.WithAllInside().Any(part => BranchesOf(part.Branch) == set && part.Steps.Actions.Count > 0))
+                throw new RefusedException(Refusal.UndoChangedSince);
+
+            set.Clear();
+            set.AddRange(before);
+            await ChangedAsync();
+        });
     }
 }

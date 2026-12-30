@@ -26,10 +26,13 @@ internal sealed record SystemActor(ActorKind Kind, WorkspaceStanding Standing)
     ///     Intake, of a Dispatcher of the Intake's team.
     /// </summary>
     public static SystemActor OfRule(Rule rule, RuleCause cause) =>
-        new(ActorKind.Rule, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [rule.OwningTeamId] = rule.Holder.IsIntake ? TeamRole.Dispatcher : TeamRole.Member }))
+        new(ActorKind.Rule, StandingOfRule(rule.Holder, rule.OwningTeamId))
         {
             Rule = new RuleMark(rule.Id, cause),
         };
+
+    /// <summary>What a Rule of <paramref name="holder" />, a project or an Intake, may do in the workspace, the team with <paramref name="owningTeamId" /> looking after it.</summary>
+    public static WorkspaceStanding StandingOfRule(RuleHolder holder, long owningTeamId) => new(false, new Dictionary<long, TeamRole> { [owningTeamId] = holder.IsIntake ? TeamRole.Dispatcher : TeamRole.Member });
 
     /// <summary>The same Rule with the task with <paramref name="taskId" /> in its hands.</summary>
     public SystemActor Holding(long taskId) => this with { Rule = Rule! with { HeldTaskId = taskId } };

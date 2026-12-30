@@ -320,6 +320,33 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         Assert.NotEqual(hidden, rule.Actions[0].ProjectId);
     }
 
+    [Fact]
+    public async Task A_saved_project_gives_its_template_and_that_a_new_project_the_branches_of_its_rules()
+    {
+        long section = await Rules.AddSectionAsync("Doing");
+        long hidden = await Cast.Mona.CreateProjectAsync("Secret merger", (Cast.ArtId, ItemVisibility.Private));
+        FilterCondition there = new() { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [$"{section}"] };
+        await Rules.MakeAsync(Cast.Mona, new RuleForm
+        {
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
+            Name = "Sort",
+            Trigger = RuleCast.Added,
+            Branches = [BranchCast.When(there, RuleCast.AddTo(hidden)).With(BranchCast.Named("Red", RuleCast.MoveTo(section))), BranchCast.Otherwise(RuleCast.MoveTo(section))],
+        });
+
+        long templateId = await Templates(Cast.Mona).SaveProjectAsTemplateAsync(new ProjectAsTemplateForm { ProjectId = Cast.ProjectId, Name = "Kept", TeamId = Cast.ArtId }, Ct);
+        ProjectRules seen = await Parts(Cast.Omar).GetRulesAsync(templateId, Ct);
+        Assert.DoesNotContain("Secret merger", System.Text.Json.JsonSerializer.Serialize(seen));
+        long made = (await UseAsync(Cast.Mona, new ProjectFromTemplateForm { TemplateId = templateId, Name = "Again", TeamId = Cast.ArtId, OwnerId = Cast.Mona.Id })).ProjectId;
+
+        ProjectDetail project = await Cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = made }, Ct);
+        long own = project.Sections.Single(item => item.Name == "Doing").Id!.Value;
+        RuleView rule = Assert.Single(await RulesOfAsync(made));
+        Assert.Equal([$"{own}"], rule.Branches[0].Conditions!.Conditions[0].Values);
+        Assert.Equal([hidden, null], rule.Branches.Select(branch => branch.Actions[0].ProjectId));
+        Assert.Equal([own, own], [rule.Branches[0].Branches[0].Actions[0].SectionId, rule.Branches[1].Actions[0].SectionId]);
+    }
+
     private static RuleActionForm ToRole(long roleId) => new() { Kind = RuleActionKind.Assign, RoleId = roleId };
 
     /// <summary>The options of the template's field Risk: Low and High.</summary>

@@ -31,7 +31,10 @@ public sealed record AgentRule
     /// <summary>What the Rule does, in order; the value a private Custom field is set to is left out.</summary>
     public required IReadOnlyList<RuleEffect> Actions { get; init; }
 
-    /// <summary>What the ids in the trigger, conditions and actions are called.</summary>
+    /// <summary>The Branches the actions end in, in the order they are tried, of which the first that matches runs; empty for none.</summary>
+    public required IReadOnlyList<RuleBranchView> Branches { get; init; }
+
+    /// <summary>What the ids in the trigger, conditions and actions, those of the Branches included, are called.</summary>
     public required IReadOnlyList<AgentRuleName> Names { get; init; }
 
     /// <summary>Whether the Rule runs on subtasks too.</summary>
@@ -60,6 +63,7 @@ public sealed record AgentRule
             Trigger = rule.Trigger,
             Conditions = rule.Conditions,
             Actions = rule.Actions.Select(action => action.ForAgent(names, readout.NamedComments)).ToList(),
+            Branches = rule.Branches.Select(branch => branch.ForAgent(names, readout.NamedComments)).ToList(),
             Names = names,
             CanRunOnSubtasks = rule.CanRunOnSubtasks,
             CanBeSetOffByRules = rule.CanBeSetOffByRules,

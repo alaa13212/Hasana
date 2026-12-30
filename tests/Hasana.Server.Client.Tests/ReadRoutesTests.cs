@@ -24,6 +24,8 @@ public sealed class ReadRoutesTests
         "RelatedTaskService/FindRelatable",
         "ReportListService/Find",
         "RuleService/CountMatches",
+        "RuleTrialService/FindRoute",
+        "RuleTrialService/FindTasks",
         "RuleUseService/FindRulesAndFormsUsing",
         "SearchService/Name",
         "SearchService/Search",

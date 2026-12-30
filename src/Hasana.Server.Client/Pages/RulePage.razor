@@ -7,6 +7,7 @@
 @attribute [Route(RulePage.NEW_TEMPLATE_ROUTE)]
 @attribute [Route(RulePage.TEMPLATE_ROUTE)]
 @inherits AddressedPageBase<(RuleHolder Holder, long? TemplateId, long? RuleId)>
+@using Hasana.Application.Extensions
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -57,7 +58,16 @@ else if (_content is { } content)
                         <RuleFixing Rule="broken"/>
                     }
                     <p id="rule-hint" class="section-hint">@Localizer["RulePressStep"]</p>
-                    <RuleSteps Content="content" Choices="ChoicesOf(rules)" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>
+                    @if (Home.IsTemplate)
+                    {
+                        @Steps((content, ChoicesOf(rules)))
+                    }
+                    else
+                    {
+                        <RuleTry Content="content" Context="trial">
+                            @Steps((content, ChoicesOf(rules)), trial)
+                        </RuleTry>
+                    }
                     <RuleReach Content="content"/>
                     <div class="form-save-bar">
                         @if (_theirs is { LastSave: { } save })
@@ -87,9 +97,9 @@ else if (_content is { } content)
                     {
                         <RuleActionPane @key="action" Action="action" Holder="Home.Holder" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
-                    else if (_selected is RuleForm)
+                    else if (_selected is IConditionedForm part)
                     {
-                        <RuleConditionsPane Content="content" Home="Home" Offered="ChoicesOf(rules)" Unfinished="_unfinished" OnClose="ClosePane" OnEdited="ChangeStep"/>
+                        <RuleConditionsPane @key="part" Part="part" Label="@LabelOf(part)" Home="Home" Offered="ChoicesOf(rules)" Unfinished="_unfinished" OnClose="ClosePane" OnEdited="ChangeStep"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -288,6 +298,10 @@ else if (Saved is { } rule)
         }
         </text>;
 
+    /// <summary>The steps of the Rule to change, marked as <paramref name="trial" /> tells; null for not at all.</summary>
+    private RenderFragment Steps((RuleForm Content, RuleChoices Choices) rule, RuleTrial? trial = null) =>
+        @<RuleSteps Content="rule.Content" Choices="rule.Choices" Trial="trial" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>;
+
     private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.HolderName, IsTyped: true)] :
         [.. Localizer.HolderCrumbs(rules), new Crumb(Home.ListPath, Localizer["Rules"], IsTyped: false)];
 
@@ -325,7 +339,9 @@ else if (Saved is { } rule)
         _unfinished = UnfinishedConditions.NONE;
         try
         {
+            List<RuleBranchForm> sent = content.BranchesInside().ToList();
             content.Version = (await Home.SaveAsync(content)).Version;
+            sent.ForEach(branch => branch.CopyOf = null);
         }
         catch (RefusedException refused) when (RuleId is not null && refused.Reason is Application.Refusals.Refusal.UnknownRule or Application.Refusals.Refusal.RuleSavedMeanwhile)
         {
@@ -403,6 +419,9 @@ else if (Saved is { } rule)
         _marks?.NotifyFieldChanged(new FieldIdentifier(_content, nameof(RuleForm.Name)));
     }
 
+    /// <summary>What the conditions of <paramref name="part" /> come with.</summary>
+    private string LabelOf(IConditionedForm part) => part is RuleBranchForm ? Localizer.Name(RuleOutline<RuleActionForm, RuleBranchForm>.Of(_content!).WithAllInside().First(branch => branch.Branch == part).Kind) : Localizer["RuleOnlyIf"];
+
     private void Open(object? step) => _selected = step;
 
     private void ClosePane() => _selected = null;
@@ -413,7 +432,9 @@ else if (Saved is { } rule)
         _marks = marks;
         RuleForm content = _content!;
         bool areConditionsMarked = !marks.IsValid(() => content.HasCompleteConditions);
-        _unfinished = areConditionsMarked ? RuleFilter.UnfinishedIn(content.Conditions!) : UnfinishedConditions.NONE;
+        List<UnfinishedConditions> unfinished = content.ConditionedParts().Where(part => !marks.IsValid(new FieldIdentifier(part, nameof(IConditionedForm.HasCompleteConditions))))
+            .Select(part => part.Conditions).OfType<FilterGroup>().Select(RuleFilter.UnfinishedIn).ToList();
+        _unfinished = new UnfinishedConditions(unfinished.SelectMany(part => part.Conditions).ToList(), unfinished.SelectMany(part => part.EmptyGroups).ToList());
         bool isNameMarked = !marks.IsValid(() => content.Name);
         if (isNameMarked && RuleId is not null)
             FocusOnceShown(NAME_ID);
@@ -421,9 +442,16 @@ else if (Saved is { } rule)
             Open(content.Trigger);
         else if (areConditionsMarked)
             Open(content);
-        else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete) || !marks.IsValid(() => action.Comment)) is { } marked)
+        else if (RuleOutline<RuleActionForm, RuleBranchForm>.Of(content).WithAllInside().SelectMany(part => part.Steps.Actions.Prepend<object?>(part.Branch)).FirstOrDefault(IsMarked) is { } marked)
             Open(marked);
         else if (isNameMarked)
             FocusOnceShown(NAME_ID);
+
+        bool IsMarked(object? step) => step switch
+        {
+            RuleBranchForm branch => !marks.IsValid(() => branch.HasCompleteConditions),
+            RuleActionForm action => !marks.IsValid(() => action.IsComplete) || !marks.IsValid(() => action.Comment),
+            _ => false,
+        };
     }
 }

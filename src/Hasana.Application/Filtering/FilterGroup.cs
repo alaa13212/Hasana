@@ -24,6 +24,9 @@ public sealed class FilterGroup
     [JsonIgnore]
     public bool IsEvery => !IsAny || Conditions.Count + Groups.Count < 2;
 
+    /// <summary>The <paramref name="filters" /> themselves as one, to be read or marked at once; it may be larger and deeper than a filter that can be run.</summary>
+    public static FilterGroup Together(IEnumerable<FilterGroup> filters) => new() { Groups = filters.ToList() };
+
     /// <summary>A filter like this one that can be changed on its own.</summary>
     public FilterGroup Copy() => new() { Of = Of, IsAny = IsAny, Conditions = Conditions.Select(condition => condition.Copy()).ToList(), Groups = Groups.Select(inner => inner.Copy()).ToList() };
 

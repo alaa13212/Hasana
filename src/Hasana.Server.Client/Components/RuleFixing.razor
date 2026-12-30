@@ -32,6 +32,15 @@
     {
         RuleStepKind.Trigger => Localizer["RuleWhen"],
         RuleStepKind.Conditions => Localizer["RuleOnlyIf"],
-        _ => Localizer.OrderOf(part.ActionPosition!.Value - 1, Rule.Actions.Count),
+        RuleStepKind.Branch => Localizer.BranchName(Parts.First(branch => branch.Position == part.BranchPosition)),
+        _ => ActionName(part.ActionPosition!.Value - 1),
     };
+
+    private IEnumerable<RuleOutline<RuleEffect, RuleBranchView>> Parts => RuleOutline<RuleEffect, RuleBranchView>.Of(Rule).WithAllInside();
+
+    private string ActionName(int place)
+    {
+        RuleOutline<RuleEffect, RuleBranchView> holding = Parts.First(part => place >= part.ActionsBefore && place < part.ActionsBefore + part.Steps.Actions.Count);
+        return Localizer.ActionName(holding, place - holding.ActionsBefore);
+    }
 }

@@ -30,13 +30,31 @@ public sealed class RuleEffectPartsTests
     };
 
     [Fact]
+    public void A_copy_of_a_branch_keeps_what_was_chosen_in_an_action_so_far_and_changes_on_its_own()
+    {
+        RuleActionForm assign = new() { Kind = RuleActionKind.Assign, PersonId = 2, IsPersonChosen = true };
+        RuleActionForm unset = new() { TeamId = 3, FollowerIds = [4], NewTasks = [new RuleNewTaskForm { Name = "Ship ", PersonId = 5, IsPersonChosen = true }] };
+        RuleBranchForm branch = new() { Actions = [assign, unset] };
+
+        RuleBranchForm copy = branch.Copy();
+
+        Assert.Equal((2, true), (copy.Actions[0].PersonId, copy.Actions[0].IsPersonChosen));
+        Assert.Equal((3, 4), (copy.Actions[1].TeamId, Assert.Single(copy.Actions[1].FollowerIds)));
+        RuleNewTaskForm task = Assert.Single(copy.Actions[1].NewTasks);
+        Assert.Equal(("Ship ", true), (task.Name, task.IsPersonChosen));
+        (task.Name, copy.Actions[0].PersonId) = ("Pack", 6);
+        copy.Actions[1].FollowerIds.Clear();
+        Assert.Equal((2, "Ship ", 1), (assign.PersonId, unset.NewTasks[0].Name, unset.FollowerIds.Count));
+    }
+
+    [Fact]
     public void Every_part_survives_the_form_the_saved_action_and_the_way_to_the_page()
     {
         foreach (PropertyInfo part in typeof(RuleEffect).GetProperties().Where(property => property.CanWrite))
             Assert.False(Equals(part.GetValue(FULL), part.GetValue(default(RuleEffect))), $"Give {part.Name} a value in {nameof(FULL)}");
 
         Assert.Equal(FULL, RuleActionForm.From(FULL).ToEffect());
-        Assert.Equal(FULL, RuleAction.Of(FULL).Effect);
+        Assert.Equal(FULL, RuleAction.Of(FULL, null).Effect);
         Assert.Equal(FULL, JsonSerializer.Deserialize<RuleEffect>(JsonSerializer.Serialize(FULL, JsonSerializerOptions.Web), JsonSerializerOptions.Web));
     }
 

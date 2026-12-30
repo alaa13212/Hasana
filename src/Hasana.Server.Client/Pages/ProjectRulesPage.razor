@@ -108,6 +108,10 @@ else
                                 {
                                     <p>@Localizer.Sentence(action, rules.Choices.For(rule))</p>
                                 }
+                                @if (rule.Branches.Count > 0)
+                                {
+                                    <RuleBranchList Part="RuleOutline<RuleEffect, RuleBranchView>.Of(rule)" Choices="rules.Choices.For(rule)" Names="rules.ConditionNames"/>
+                                }
                             </div>
                         </div>
                         <div class="item-cell rule-ran">

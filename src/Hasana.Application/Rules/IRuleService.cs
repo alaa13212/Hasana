@@ -30,9 +30,9 @@ public interface IRuleService
     Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a Rule, last in the order of its project, Intake or person and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
-    ///     misses its trigger, an action or what either names, or has a condition with something left to choose, with <see cref="Refusal.InvalidFilter" /> conditions that ask for the
-    ///     reader or name what the caller may not read, and with <see cref="Refusal.RuleSavedMeanwhile" /> a change of another version than the form's.
+    ///     Makes a Rule, last of its holder and switched on, or changes one. Refuses one with something left to choose (<see cref="Refusal.IncompleteRule" />), that is too large (<see cref="Refusal.TooManyRuleActions" />, <see cref="Refusal.TooManyRuleBranches" />, <see cref="Refusal.RuleBranchesTooDeep" />),
+    ///     or whose conditions ask for the reader or name what the caller may not read (<see cref="Refusal.InvalidFilter" />), a hidden condition not as it was saved (<see cref="Refusal.RuleHiddenConditionLost" />),
+    ///     and a change of another version than the form's (<see cref="Refusal.RuleSavedMeanwhile" />).
     /// </summary>
     Task<SavedRule> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken);
 

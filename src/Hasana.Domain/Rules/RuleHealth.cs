@@ -9,6 +9,6 @@ public enum RuleHealth
     /// <summary>Something an action needs is gone; the Rule runs and skips that action.</summary>
     SkipsActions,
 
-    /// <summary>Something its trigger or a condition names is gone; the Rule does not run.</summary>
+    /// <summary>Something its trigger or a condition, one of a Branch included, names is gone; the Rule does not run.</summary>
     Stops,
 }

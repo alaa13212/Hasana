@@ -23,10 +23,10 @@ internal static class SetupIdExtensions
         (trigger.SectionId, trigger.FieldId, trigger.OptionId) = (ids.SectionOf(trigger.SectionId), ids.FieldOf(trigger.FieldId), ids.OptionOf(trigger.OptionId));
         trigger.FormId = trigger.FormId is { } formId ? ids.FormOf(formId) : null;
         trigger.Fill(ids);
-        foreach (FilterCondition condition in rule.Conditions?.AllConditions() ?? [])
+        foreach (FilterCondition condition in rule.AllConditions().SelectMany(conditions => conditions.AllConditions()))
             condition.Follow(ids);
 
-        foreach (RuleActionForm action in rule.Actions)
+        foreach (RuleActionForm action in rule.AllActions)
         {
             if (action.ProjectId is null || action.ProjectId == ids.FromId)
                 action.SectionId = ids.SectionOf(action.SectionId);

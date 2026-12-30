@@ -10,20 +10,25 @@ namespace Hasana.Infrastructure.Rules;
 internal static class RuleUses
 {
     /// <summary>Everything <paramref name="rule" />, read with its actions and seats, names, step by step.</summary>
-    public static IReadOnlyList<RuleUse> Of(Rule rule, CancellationToken cancellationToken) =>
-    [
-        .. InTrigger(rule),
-        .. (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, rule.Holder)).Distinct(),
-        .. rule.Actions.OrderBy(action => action.Position).SelectMany(action => InAction(action, rule, cancellationToken).Distinct()),
-    ];
+    public static IReadOnlyList<RuleUse> Of(Rule rule, CancellationToken cancellationToken)
+    {
+        RuleFilters filters = RuleFilters.Of(rule);
+        return
+        [
+            .. InTrigger(rule),
+            .. InConditions(filters.OnlyIf, new RuleUse(rule.Holder, RulePart.Of(RuleStepKind.Conditions))),
+            .. filters.OfBranches.OrderBy(branch => branch.Key).SelectMany(branch => InConditions(branch.Value, new RuleUse(rule.Holder, RulePart.OfBranch(branch.Key)))),
+            .. rule.Actions.OrderBy(action => action.Position).SelectMany(action => InAction(action, rule, cancellationToken).Distinct()),
+        ];
+    }
 
-    /// <summary>Each thing with an id that <paramref name="rule" />, read with its actions and seats, names, with whether its trigger or a condition does.</summary>
+    /// <summary>Each thing with an id that <paramref name="rule" />, read with its actions and seats, names, with whether its trigger or a condition, one of a Branch included, does.</summary>
     public static IReadOnlyDictionary<(RuleThing Thing, long Id), bool> ThingsOf(Rule rule, CancellationToken cancellationToken) =>
         Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
             .ToDictionary(named => named.Key, named => named.Contains(true));
 
-    /// <summary>The Custom fields that conditions of <paramref name="rule" /> ask for by name; none for one of a project.</summary>
-    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => !rule.Holder.IsProject && RuleFilter.Read(rule.ConditionsText) is { } conditions ? FieldNamesOf(conditions) : [];
+    /// <summary>The Custom fields that conditions of <paramref name="rule" /> and its Branches ask for by name; none for one of a project.</summary>
+    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => rule.Holder.IsProject ? [] : FieldNamesOf(FilterGroup.Together(RuleFilters.Of(rule).All));
 
     /// <summary>The Custom fields that <paramref name="conditions" /> of a Rule of an Intake or a person ask for by name.</summary>
     public static IReadOnlyCollection<NamedField> FieldNamesOf(FilterGroup conditions) =>
@@ -47,9 +52,11 @@ internal static class RuleUses
         ];
     }
 
-    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, RuleHolder holder)
+    private static IEnumerable<RuleUse> InConditions(FilterGroup? conditions, RuleUse any) => (conditions?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, any)).Distinct();
+
+    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, RuleUse any)
     {
-        RuleUse any = new(holder, RulePart.Of(RuleStepKind.Conditions));
+        RuleHolder holder = any.Holder;
         if (condition.Field != FilterField.CustomField)
         {
             return RuleThings.NamedBy(FilterFields.ShapeOf(condition).ValueType) is { } thing

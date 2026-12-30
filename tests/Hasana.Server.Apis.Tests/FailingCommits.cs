@@ -37,11 +37,13 @@ internal sealed class FailingCommits(string words) : DbCommandInterceptor, IDbTr
         return Task.CompletedTask;
     }
 
+    /// <summary>Fails <paramref name="transaction" /> when it is doomed, once: the driver may use the same object for a later transaction.</summary>
     private void FailDoomed(DbTransaction transaction)
     {
         if (transaction != _doomed)
             return;
 
+        _doomed = null;
         Count++;
         throw new NpgsqlException("The test fails this commit");
     }

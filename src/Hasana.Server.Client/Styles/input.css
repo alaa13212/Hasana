@@ -4855,6 +4855,17 @@
         white-space: normal;
     }
 
+    /* The cells of a Rule with Branches start at the top. */
+    .rule-table .list-row:has(.rule-branch-words) > :is(.item-name, .item-cell) {
+        align-content: flex-start;
+        align-items: flex-start;
+        justify-content: flex-start;
+    }
+
+    .rule-table .list-row:has(.rule-branch-words) .drag-handle {
+        margin-block-start: 0.4rem;
+    }
+
     /* A narrow list stacks each Rule: its name, switch and menu on one line, then when, then. */
     @container item-table (width < 38rem) {
         .rule-table .row-linked .drag-handle {
@@ -5027,7 +5038,7 @@
         color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     }
 
-    [dir="rtl"] .rule-chain .rule-step-words > svg {
+    [dir="rtl"] :is(.rule-chain .rule-step-words, .rule-branches .rule-step-words, .rule-adds .btn) > svg {
         transform: scaleX(-1);
     }
 
@@ -5043,8 +5054,132 @@
         font-size: 0.8125rem;
     }
 
+    .rule-step-order > .badge {
+        margin-inline-start: 0.35rem;
+    }
+
     .rule-reach {
         max-inline-size: 36rem;
+    }
+
+    /* A task tried on a Rule, and the steps it gets to and those it does not. */
+    .rule-try {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.5rem;
+        max-inline-size: 36rem;
+        margin-block-end: 0.75rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .rule-try-task {
+        max-inline-size: 100%;
+        min-inline-size: 0;
+    }
+
+    .rule-try-answer {
+        flex-basis: 100%;
+        min-block-size: 1.25rem;
+        font-size: 0.875rem;
+    }
+
+    .rule-try-limits {
+        flex-basis: 100%;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .rule-step.is-run {
+        border-color: var(--color-success);
+    }
+
+    .rule-step.is-passed-over {
+        border-style: dashed;
+        background: transparent;
+    }
+
+    .rule-step.is-passed-over .rule-step-words {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    /* The Branches of a Rule under one another, what each holds set in beside a line. */
+    .rule-adds {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.125rem;
+        padding-block-start: 0.25rem;
+    }
+
+    .rule-add-limit {
+        padding: 0.4rem 0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .rule-branch {
+        margin-block-start: 0.75rem;
+    }
+
+    .rule-step.is-branch {
+        background: var(--color-base-200);
+    }
+
+    .rule-step.is-branch .rule-step-words {
+        padding-inline-start: 0.25rem;
+    }
+
+    .rule-step.is-branch .rule-step-order {
+        font-weight: 600;
+    }
+
+    .expand-button.rule-branch-fold {
+        flex: none;
+        inline-size: 2rem;
+        block-size: 2rem;
+        margin-inline-start: 0.35rem;
+    }
+
+    .rule-branch-holds {
+        padding: 0.35rem 0.875rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .rule-branch-inside {
+        margin-inline-start: 1.5rem;
+        padding-block: 0.6rem 0.125rem;
+        padding-inline-start: 1rem;
+        border-inline-start: 2px solid var(--color-base-300);
+    }
+
+    .rule-branch-inside > .rule-chain > .rule-link:first-child::before,
+    .rule-branch-inside > [data-drag-by-handle] > .rule-chain > .rule-link:first-child::before {
+        display: none;
+    }
+
+    .rule-branch-words {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 0;
+    }
+
+    .rule-branch-if {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rule-branch-does {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-block-start: 0.15rem;
+        padding-inline-start: 0.65rem;
+        border-inline-start: 2px solid var(--color-base-300);
     }
 
     /* What a Rule did: the task, when, what set it off and each action, ticked or marked as skipped. */
@@ -5075,6 +5210,23 @@
             flex-flow: row wrap;
             justify-content: flex-start;
         }
+    }
+
+    .run-route {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+        margin-block-end: 0.15rem;
+        font-size: 0.8125rem;
+    }
+
+    .run-route > li {
+        max-inline-size: 100%;
+        padding: 0.1rem 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: var(--color-base-200);
     }
 
     .run-action {
@@ -5148,6 +5300,11 @@
     @media (width < 40rem) {
         .rule-steps .drag-handle {
             display: none;
+        }
+
+        .rule-branch-inside {
+            margin-inline-start: 0.35rem;
+            padding-inline-start: 0.5rem;
         }
     }
 

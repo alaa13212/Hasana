@@ -8,6 +8,7 @@ using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.MyWork;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -64,6 +65,26 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
 
         async Task AssertRefusedAsync((Refusal Reason, RuleTriggerForm Trigger) refused, params RuleActionForm[] actions) =>
             await TestWorkspace.AssertRefusedAsync(refused.Reason, () => MakeAsync((Cast.Mona, "New", refused.Trigger), actions));
+    }
+
+    [Fact]
+    public async Task Each_list_of_a_persons_rule_holds_its_one_action_or_branches()
+    {
+        (long red, long other) = (await AddSectionAsync(Cast.Mona, "Red"), await AddSectionAsync(Cast.Mona, "Other"));
+        RuleForm form = FormOf((Cast.Mona, "Sort", NewlyMine));
+        form.Branches = [BranchCast.Named("Red", To(red)), BranchCast.Otherwise().With(BranchCast.Named("Blue"), BranchCast.Otherwise(To(other)))];
+        await Rules.MakeAsync(Cast.Mona, form);
+        (long redTask, long plain) = (await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Red"), await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch"));
+        foreach (long task in new[] { redTask, plain })
+            await Cast.Sami.AssignAsync(task, Cast.Mona.Id);
+
+        Assert.Equal(("Red", "Other"), (await PlaceAsync(Cast.Mona, redTask), await PlaceAsync(Cast.Mona, plain)));
+
+        RuleForm both = FormOf((Cast.Mona, "Both", NewlyMine), ToRecent);
+        both.Branches = [BranchCast.Named("Red", To(red))];
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleStepNotAllowed, () => Rules.MakeAsync(Cast.Mona, both));
+        (both.Actions, both.Branches) = ([], [BranchCast.Named("Red", To(red), ToRecent)]);
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleStepNotAllowed, () => Rules.MakeAsync(Cast.Mona, both));
     }
 
     [Fact]

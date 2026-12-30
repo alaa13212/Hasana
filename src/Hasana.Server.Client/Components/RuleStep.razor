@@ -1,4 +1,7 @@
-<div class="@($"rule-step {(IsSelected ? "is-selected" : null)}".TrimEnd())">
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"rule-step {(IsBranch ? "is-branch" : null)} {(IsSelected ? "is-selected" : null)} {(Mark switch { null => null, RuleTrialMark.PassedOver => "is-passed-over", _ => "is-run" })}".TrimEnd())">
     @Handle
     @if (OnOpened.HasDelegate)
     {
@@ -35,6 +38,18 @@
     [Parameter]
     public RenderFragment? Hint { get; set; }
 
+    /// <summary>Whether the step is a Branch, which holds others.</summary>
+    [Parameter]
+    public bool IsBranch { get; set; }
+
+    /// <summary>Whether the step is marked as one that needs fixing.</summary>
+    [Parameter]
+    public bool IsBroken { get; set; }
+
+    /// <summary>What a tried task makes of the step; null for a step that says nothing of it and while no route is known.</summary>
+    [Parameter]
+    public RuleTrialMark? Mark { get; set; }
+
     /// <summary>Whether the step's choices are open.</summary>
     [Parameter]
     public bool IsSelected { get; set; }
@@ -59,7 +74,21 @@
         @<text>
             <Icon Name="Icon" Class="size-5"/>
             <span class="rule-step-text">
-                <span class="rule-step-order">@Order</span>
+                <span class="rule-step-order">
+                    @Order
+                    @if (Mark is RuleTrialMark.PassedOver)
+                    {
+                        <span id="@($"{Id}-mark")" class="sr-only">@Localizer.Name(RuleTrialMark.PassedOver)</span>
+                    }
+                    else if (Mark is { } mark)
+                    {
+                        <span id="@($"{Id}-mark")" class="badge badge-soft badge-success badge-sm rule-step-mark"><Icon Name="IconName.Check" Class="size-3"/>@Localizer.Name(mark)</span>
+                    }
+                    @if (IsBroken)
+                    {
+                        <span id="@($"{Id}-fixing")" class="badge badge-soft badge-error badge-sm">@Localizer["RuleNeedsFixing"]</span>
+                    }
+                </span>
                 <span>@Sentence</span>
                 @if (Hint is not null)
                 {

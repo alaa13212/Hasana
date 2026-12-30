@@ -6,6 +6,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
@@ -426,7 +427,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
             new RuleRunActionView(3, true, RuleEffect.Of(RuleActionKind.AddFollowers) with { Roles = RuleRoles.Requester }, Refusal.RuleNobodyToFollow),
         ]);
         RuleChoices names = RuleChoices.NONE with { People = [new PersonSummary(UNSEEN, "Huda Karim", string.Empty)], Comments = [new RuleCommentExcerpt("Hi", "Hi there")] };
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], names));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], names, new SearchNames([])));
 
         IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
         page.Find("#rule-runs-tab").Click();
@@ -447,7 +448,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         Answer(comments);
         RuleRunView run = new(3, new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero), RuleRunTask.PRIVATE, RuleTriggerKind.StatusSet, null,
             [new RuleRunActionView(1, false, comments, null) { Note = RuleRunNote.NobodyMentioned }, new RuleRunActionView(2, false, comments, null)]);
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], RuleChoices.NONE));
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], RuleChoices.NONE, new SearchNames([])));
 
         IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
         page.Find("#rule-runs-tab").Click();

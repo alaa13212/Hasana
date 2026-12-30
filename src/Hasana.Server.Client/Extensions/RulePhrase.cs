@@ -10,6 +10,9 @@ public sealed class RulePhrase(string key, params object[] arguments)
     /// <summary>Whether the words name something the Rule misses.</summary>
     public bool IsFault { get; init; }
 
+    /// <summary>Whether the words, or what fills them, name something the Rule misses.</summary>
+    public bool HasFault => IsFault || arguments.OfType<RulePhrase>().Any(phrase => phrase.HasFault);
+
     /// <summary>The words as a page shows them, typed text isolated and what the Rule misses in red.</summary>
     public RenderFragment Shown(IStringLocalizer<Strings> localizer)
     {

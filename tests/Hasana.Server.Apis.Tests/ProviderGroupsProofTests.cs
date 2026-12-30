@@ -224,20 +224,22 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
     {
         await _server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara-at-provider", "sara@alnoor.example", Groups: []));
         await LoseEveryAdminAsync();
-        List<int> exits = [];
+        bool? isHudaMade = null;
+        bool? isSaraMade = null;
 
-        await _server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", (() => IssueAsync(HUDA.Email), () => IssueAsync("sara@alnoor.example")));
+        await _server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", (
+            () => IssueAsync(HUDA.Email, isMade => isHudaMade = isMade),
+            () => IssueAsync("sara@alnoor.example", isMade => isSaraMade = isMade)));
 
-        Assert.Equal([ExitCodes.SUCCESS, ExitCodes.FAILURE], exits);
+        Assert.Equal((true, false), (isHudaMade, isSaraMade));
         await using HasanaDbContext db = _server.OpenDatabase();
         Assert.Equal([HUDA.Email], await db.People.Where(person => person.IsWorkspaceAdmin).Select(person => person.Email).ToListAsync(Ct));
 
-        Task IssueAsync(string email) => _server.RunAsync(async () =>
+        Task IssueAsync(string email, Action<bool> tell) => _server.RunAsync(async () =>
         {
             await using AsyncServiceScope scope = _server.Services.CreateAsyncScope();
             IssuedAdminSignInLink? link = await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(email, Ct);
-            lock (exits)
-                exits.Add(link is { IsMadeAdmin: true } ? ExitCodes.SUCCESS : ExitCodes.FAILURE);
+            tell(link is { IsMadeAdmin: true });
         });
     }
 

@@ -15,6 +15,6 @@ internal sealed class FilterRuns(HasanaDbContext db, IWorkingCalendarService cal
 
         long personId = request.Scope.PersonId;
         List<long> myTeamIds = await db.TeamMemberships.Where(membership => membership.PersonId == personId).Select(membership => membership.TeamId).ToListAsync(cancellationToken);
-        return new FilterRun(request.Scope, request.ProjectId, request.Calendar ?? await calendars.ReadCalendarAsync(clock, cancellationToken), myTeamIds);
+        return new FilterRun(request.Scope, request.ProjectId, request.Calendar ?? await calendars.ReadCalendarAsync(clock, cancellationToken), myTeamIds) { AlsoReadBy = request.AlsoReadBy };
     }
 }

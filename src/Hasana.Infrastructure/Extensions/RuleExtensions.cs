@@ -18,13 +18,20 @@ internal static class RuleExtensions
         rule.ConditionsText = FilterAddress.Write(form.Conditions);
         rule.RunOnSubtasks(form.CanRunOnSubtasks, at);
         rule.CanBeSetOffByRules = form.CanBeSetOffByRules;
-        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value)).ToList();
+        List<WrittenBranch> branches = Written(form.Branches);
+        rule.Branches = RuleBranches.Of(branches.Select(written => written.Branch).ToList());
+        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branchPosition: null))
+            .Concat(branches.SelectMany(written => written.Form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, written.Branch.Position)))).ToList();
         PositionedList.Number(rule.Actions);
     }
 
+    /// <summary>A Rule that narrows its tasks as <paramref name="form" /> says and does nothing.</summary>
+    public static Rule ToRuleWithoutActions(this RuleForm form) =>
+        new() { Holder = form.Holder, ConditionsText = FilterAddress.Write(form.Conditions), Branches = RuleBranches.Of(Written(form.Branches).Select(written => written.Branch).ToList()) };
+
     /// <summary>The ids of the projects the conditions and actions of <paramref name="rule" /> name.</summary>
     public static IEnumerable<long> ProjectIds(this RuleForm rule) =>
-        (rule.Conditions?.NamedIds(FilterValueType.Project) ?? []).Concat(rule.Actions.Select(action => action.ProjectId).OfType<long>());
+        rule.AllConditions().SelectMany(conditions => conditions.NamedIds(FilterValueType.Project)).Concat(rule.AllActions.Select(action => action.ProjectId).OfType<long>());
 
     /// <summary>The refusal that says what <paramref name="fault" /> is about.</summary>
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
@@ -42,4 +49,28 @@ internal static class RuleExtensions
         RuleThing.Form => Refusal.UnknownForm,
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
+
+    /// <summary>The Branches of <paramref name="set" />, with all in them, read from the top.</summary>
+    private static List<WrittenBranch> Written(IEnumerable<RuleBranchForm> set)
+    {
+        List<WrittenBranch> written = [];
+        Add(set, null);
+        return written;
+
+        void Add(IEnumerable<RuleBranchForm> branches, int? parentPosition)
+        {
+            foreach (RuleBranchForm form in branches)
+            {
+                int position = written.Count + 1;
+                written.Add(new WrittenBranch(form, new RuleBranch(position, parentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions))
+                {
+                    Id = written.Exists(other => other.Branch.Id == form.Id) ? Guid.NewGuid() : form.Id,
+                }));
+                Add(form.Branches, position);
+            }
+        }
+    }
+
+    /// <summary>A Branch and the answers it is written from.</summary>
+    private readonly record struct WrittenBranch(RuleBranchForm Form, RuleBranch Branch);
 }

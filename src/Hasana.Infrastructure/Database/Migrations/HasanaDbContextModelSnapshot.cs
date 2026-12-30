@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230120621_DeliverableKindReplaced";
+    public override string LastMigrationId => "20261230143331_BranchRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6932,6 +6932,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("Branches")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("branches");
+
                 b.Property<bool>("CanBeSetOffByRules")
                     .HasColumnType("boolean")
                     .HasColumnName("can_be_set_off_by_rules");
@@ -7088,6 +7092,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("id");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("BranchPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("branch_position");
 
                 b.Property<string>("Comment")
                     .HasMaxLength(2000)
@@ -7474,6 +7482,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsStopped")
                     .HasColumnType("boolean")
                     .HasColumnName("is_stopped");
+
+                b.Property<string>("Route")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("route");
 
                 b.Property<long>("RuleId")
                     .HasColumnType("bigint")
