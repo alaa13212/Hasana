@@ -1,4 +1,3 @@
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Domain.Organisations;
@@ -69,6 +68,22 @@ public sealed class WorkspaceAdminRoleTests(PostgresContainer postgres) : OmarAc
         Assert.Equal(1, await CountAdminsAsync());
     }
 
+    [Theory]
+    [InlineData(true, Refusal.NotWorkspaceAdmin)]
+    [InlineData(false, Refusal.LastWorkspaceAdmin)]
+    public async Task Giving_up_the_role_while_the_other_admin_is_deactivated_leaves_one_active_admin(bool isRoleFirst, Refusal refused)
+    {
+        await PeopleAs(Huda).MakeWorkspaceAdminAsync(Omar.Id, Ct);
+        Func<Task> giveUp = () => PeopleAs(Huda).RemoveWorkspaceAdminAsync(Huda.Id, Ct);
+        Func<Task> deactivate = () => PeopleAs(Huda).DeactivateAsync(Omar.Id, Ct);
+
+        (Refusal? First, Refusal? Second) outcome = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id IN ({Huda.Id}, {Omar.Id}) FOR NO KEY UPDATE",
+            isRoleFirst ? (giveUp, deactivate) : (deactivate, giveUp));
+
+        Assert.Equal((null, refused), outcome);
+        Assert.Equal(1, await CountAdminsAsync());
+    }
+
     [Fact]
     public async Task Someone_deactivated_yet_to_join_or_unknown_is_not_made_workspace_admin()
     {
@@ -115,10 +130,6 @@ public sealed class WorkspaceAdminRoleTests(PostgresContainer postgres) : OmarAc
         Assert.Equal([["Omar Salem", "Active"], ["Omar Salem", "Deactivated"]], changes.Select(change => change.To));
         Assert.All(changes, change => Assert.Equal((OrganisationSetting.PersonStanding, "Huda Al-Harbi"), (change.Setting, change.ChangedBy)));
     }
-
-    private IPersonService PeopleAs(TestWorkspace.Member member) => Server.Api<IPersonService>(member.Browser);
-
-    private Task<IReadOnlyList<SettingChange>> ChangesAsync() => Server.Api<IOrganisationSettingsService>(Huda.Browser).GetChangesAsync(Ct);
 
     private async Task<int> CountAdminsAsync()
     {

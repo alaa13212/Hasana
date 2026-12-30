@@ -15336,6 +15336,9 @@
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>ليست لديك كلمة مرور في Hasana. تسجّل الدخول بحساب منظمتك.</value>
   </data>
+  <data name="ChangePasswordForAdminsOnly" xml:space="preserve">
+    <value>فرق مساحة عملك وأدوارها تأتي من حساب منظمتك، لذا لا يستطيع تسجيل الدخول بكلمة المرور إلا مسؤولو مساحة العمل. تسجّل الدخول بحساب منظمتك.</value>
+  </data>
   <data name="ChangePasswordSignInOff" xml:space="preserve">
     <value>تسجيل الدخول بكلمة المرور متوقف، لذا لا تُستخدم كلمة مرورك. تسجّل الدخول بحساب منظمتك.</value>
   </data>

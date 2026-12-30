@@ -64,16 +64,6 @@ internal sealed class AuthenticatorCodeChecks(
         .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, 0)
         .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
 
-    public async Task ReplacePasswordAsync(Person person, string hash, CancellationToken cancellationToken)
-    {
-        int replaced = await db.People.Where(candidate => candidate.Id == person.Id && candidate.PasswordHash == person.PasswordHash).ExecuteUpdateAsync(update => update
-            .SetProperty(candidate => candidate.PasswordHash, hash)
-            .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, candidate => candidate.AuthenticatorFailedAttempts > 0 ? candidate.AuthenticatorFailedAttempts - 1 : 0)
-            .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
-        if (replaced == 0)
-            throw new RefusedException(Refusal.WrongPassword);
-    }
-
     public async Task<bool> ShouldAddAsync(Person person, CancellationToken cancellationToken)
     {
         if (person.HasAuthenticatorCode || !person.HasPasswordAccount)

@@ -1,11 +1,9 @@
 using System.Net;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.PasswordResets;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.SignIn;
-using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -21,10 +19,10 @@ public sealed class AdminRestoresAccessTests(PostgresContainer postgres) : OmarA
     {
         CopiedPasswordResetLink link = await CopyAsync(Huda, Omar.Id);
 
-        await ResetAsync(link);
+        await ResetAsync(link.Token);
 
         await Server.Api<ISignInService>(new CookieContainer()).SignInAsync(new PasswordSignIn { Email = Omar.Email, Password = NEW_PASSWORD }, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(link));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(link.Token));
         SettingChange change = Assert.Single(await ChangesAsync());
         Assert.Equal((OrganisationSetting.PasswordResetLink, "Huda Al-Harbi", Server.Clock.GetUtcNow()), (change.Setting, change.ChangedBy, change.ChangedAt));
         Assert.Equal(["Omar Salem", "NoResetLink"], change.From);
@@ -38,9 +36,24 @@ public sealed class AdminRestoresAccessTests(PostgresContainer postgres) : OmarA
         CopiedPasswordResetLink first = await CopyAsync(Huda, Omar.Id);
         CopiedPasswordResetLink second = await CopyAsync(Huda, Omar.Id);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(first));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(first.Token));
         Server.Clock.Advance(PasswordResetLink.LIFETIME);
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(second));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(second.Token));
+    }
+
+    [Fact]
+    public async Task The_change_list_says_a_link_was_copied_before_only_while_that_one_worked()
+    {
+        TestWorkspace.Member noor = await Workspace.AddAdminAsync("Noor Saleh");
+        await CopyAsync(Huda, Omar.Id);
+        await CopyAsync(Huda, Omar.Id);
+        Server.Clock.Advance(PasswordResetLink.LIFETIME);
+        await CopyAsync(noor, Omar.Id);
+        await PeopleAs(Huda).RemoveWorkspaceAdminAsync(noor.Id, Ct);
+        await CopyAsync(Huda, Omar.Id);
+
+        IEnumerable<SettingChange> copied = (await ChangesAsync()).Where(change => change.Setting == OrganisationSetting.PasswordResetLink);
+        Assert.Equal(["NoResetLink", "NoResetLink", "ResetLinkCopied", "NoResetLink"], copied.Select(change => change.From[1]));
     }
 
     [Fact]
@@ -51,7 +64,7 @@ public sealed class AdminRestoresAccessTests(PostgresContainer postgres) : OmarA
 
         await PeopleAs(Huda).RemoveWorkspaceAdminAsync(noor.Id, Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(link));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(link.Token));
     }
 
     [Fact]
@@ -60,7 +73,7 @@ public sealed class AdminRestoresAccessTests(PostgresContainer postgres) : OmarA
         await using (HasanaDbContext db = Workspace.OpenDatabase())
             await db.People.Where(person => person.Id == Omar.Id).ExecuteUpdateAsync(update => update.SetProperty(person => person.ProviderEmail, "omar.new@alnoor.example"), Ct);
 
-        await ResetAsync(await CopyAsync(Huda, Omar.Id));
+        await ResetAsync((await CopyAsync(Huda, Omar.Id)).Token);
 
         await Server.Api<ISignInService>(new CookieContainer()).SignInAsync(new PasswordSignIn { Email = Omar.Email, Password = NEW_PASSWORD }, Ct);
     }
@@ -129,25 +142,6 @@ public sealed class AdminRestoresAccessTests(PostgresContainer postgres) : OmarA
 
         Assert.False((await CodesIn(browser).GetStatusAsync(Ct)).HasCode);
         Assert.Equal(["Huda Al-Harbi", "AuthenticatorCodeRemoved"], Assert.Single(await ChangesAsync()).To);
-    }
-
-    private IPersonService PeopleAs(TestWorkspace.Member member) => Server.Api<IPersonService>(member.Browser);
-
-    private IAuthenticatorCodeService CodesIn(CookieContainer browser) => Server.Api<IAuthenticatorCodeService>(browser);
-
-    private Task<CopiedPasswordResetLink> CopyAsync(TestWorkspace.Member admin, long personId) => Server.Api<IPasswordResetService>(admin.Browser).CopyLinkAsync(personId, Ct);
-
-    private Task ResetAsync(CopiedPasswordResetLink link) =>
-        Server.Api<IPasswordResetService>(new CookieContainer()).ResetAsync(new PasswordResetForm { Token = link.Token, Password = NEW_PASSWORD }, Ct);
-
-    private Task<IReadOnlyList<SettingChange>> ChangesAsync() => Server.Api<IOrganisationSettingsService>(Huda.Browser).GetChangesAsync(Ct);
-
-    /// <summary>Adds an authenticator code to the person signed in to <paramref name="browser" />.</summary>
-    private async Task AddCodeAsync(CookieContainer browser)
-    {
-        AuthenticatorSetup setup = await CodesIn(browser).StartSetupAsync(Ct);
-        string code = new AuthenticatorSecret(setup.Secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()));
-        await CodesIn(browser).AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Password = SetupTests.PASSWORD, Code = code }, Ct);
     }
 
     private async Task SetSourceAsync(TeamSource source)

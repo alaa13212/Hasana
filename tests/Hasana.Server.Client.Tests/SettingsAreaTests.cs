@@ -46,6 +46,15 @@ public sealed class SettingsAreaTests : LocalisedContextBase
         Assert.Equal(YOURS, page.FindAll(".settings-card").Select(card => card.Id));
     }
 
+    [Fact]
+    public void Changing_a_password_is_offered_to_admins_alone_where_only_they_sign_in_with_one()
+    {
+        UseLanguage("en");
+
+        Assert.Equal(YOURS.Except(["settings-change-password"]), OfferedTo(OMAR));
+        Assert.Contains("settings-change-password", OfferedTo(DefaultServerAnswers.ADMIN));
+    }
+
     [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Every_settings_page_stands_beside_the_others_with_a_way_back(string code)
@@ -72,5 +81,17 @@ public sealed class SettingsAreaTests : LocalisedContextBase
 
         Assert.Equal(sections, page.FindAll("h2").Where(heading => heading.Closest("dialog") is null).Select(heading => heading.TextContent.Trim()));
         AssertFitsAPhone(page);
+    }
+
+    /// <summary>The ids of the settings the shell offers <paramref name="person" /> beside a settings page where only workspace admins sign in with a password.</summary>
+    private IEnumerable<string?> OfferedTo(SignedInPerson person)
+    {
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, person, false, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(builder =>
+        {
+            builder.OpenComponent<SettingsPage>(0);
+            builder.CloseComponent();
+        })));
+        return shell.FindAll(".settings-card").Select(card => card.Id);
     }
 }

@@ -214,7 +214,7 @@
     /// <summary>Whether the admin may deactivate a person, which they never do to themselves.</summary>
     private bool CanDeactivate(ListedPerson person) => !person.IsDeactivated && person.Id != Person.Id;
 
-    /// <summary>Whether a password would let the person in, so that a link to reset it helps them.</summary>
+    /// <summary>Whether a password would let the person in.</summary>
     private bool CanCopyResetLink(ListedPerson person) =>
         _signIn is { IsPasswordSignInOn: true } && person is { IsDeactivated: false, HasPasswordAccount: true } && (person.IsWorkspaceAdmin || !AreAdminsFromGroups);
 

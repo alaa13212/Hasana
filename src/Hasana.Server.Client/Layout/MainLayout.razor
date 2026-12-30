@@ -19,31 +19,33 @@
         }
         else
         {
-            <CascadingValue Value="state.Person!" IsFixed="true">
-                <UsualReader/>
-                <div class="@(_isFolded ? "drawer" : "drawer lg:drawer-open")">
-                    <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
-                    <div class="drawer-content flex min-h-screen flex-col">
-                        <TopBar IsSideNavFolded="_isFolded" OnFold="FoldAsync"/>
-                        <OfflineKeeper Me="state.Person!"/>
-                        <main class="flex-1 px-4 py-5 wrap-anywhere lg:px-8">
-                            <OfflineGate>@Body</OfflineGate>
-                        </main>
-                        <PhonePlaces/>
+            <CascadingValue Value="state">
+                <CascadingValue Value="state.Person!" IsFixed="true">
+                    <UsualReader/>
+                    <div class="@(_isFolded ? "drawer" : "drawer lg:drawer-open")">
+                        <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
+                        <div class="drawer-content flex min-h-screen flex-col">
+                            <TopBar IsSideNavFolded="_isFolded" OnFold="FoldAsync"/>
+                            <OfflineKeeper Me="state.Person!"/>
+                            <main class="flex-1 px-4 py-5 wrap-anywhere lg:px-8">
+                                <OfflineGate>@Body</OfflineGate>
+                            </main>
+                            <PhonePlaces/>
+                        </div>
+                        <SideNav/>
                     </div>
-                    <SideNav/>
-                </div>
-            </CascadingValue>
+                </CascadingValue>
 
-            <LanguageDialog/>
-            <UnsentList/>
-            <SignOutQuestion/>
-            <UndoMessage/>
-            <AttachmentViewer Me="state.Person!"/>
-            <PushKeeper/>
-            <PictureKeeper/>
-            <ShortcutKeys Me="state.Person!"/>
-            <PendingAgentResume/>
+                <LanguageDialog/>
+                <UnsentList/>
+                <SignOutQuestion/>
+                <UndoMessage/>
+                <AttachmentViewer Me="state.Person!"/>
+                <PushKeeper/>
+                <PictureKeeper/>
+                <ShortcutKeys Me="state.Person!"/>
+                <PendingAgentResume/>
+            </CascadingValue>
         }
     </ChildContent>
 </SignInGate>

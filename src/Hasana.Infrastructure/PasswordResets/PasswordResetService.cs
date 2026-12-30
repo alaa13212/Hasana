@@ -39,15 +39,17 @@ internal sealed class PasswordResetService(HasanaDbContext db, IPasswordLinkComp
             await db.HoldPeopleForAsync(admin.Id, [personId], cancellationToken);
             Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownPerson);
             await RequireResettableAsync(person, cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
+            RecordedPersonState before = await HasCopiedLinkAsync(personId, now, cancellationToken) ? RecordedPersonState.ResetLinkCopied : RecordedPersonState.NoResetLink;
             PasswordReset reset = await db.PasswordResets.SingleOrDefaultAsync(candidate => candidate.PersonId == personId, cancellationToken)
                                   ?? db.PasswordResets.Add(new PasswordReset { PersonId = personId }).Entity;
             reset.TokenHash = token.Hash;
             reset.EmailedAt = null;
             reset.IsHandedOver = false;
             reset.CopiedById = admin.Id;
-            reset.ExpiresAt = clock.GetUtcNow() + PasswordResetLink.LIFETIME;
+            reset.ExpiresAt = now + PasswordResetLink.LIFETIME;
             changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.PasswordResetLink,
-                new RecordedPersonChange(person.Name, RecordedPersonState.NoResetLink, RecordedPersonState.ResetLinkCopied)));
+                new RecordedPersonChange(person.Name, before, RecordedPersonState.ResetLinkCopied)));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return new CopiedPasswordResetLink(token.Value);
@@ -65,6 +67,13 @@ internal sealed class PasswordResetService(HasanaDbContext db, IPasswordLinkComp
         return await completion.TryCompleteAsync(reset, form.Password, cancellationToken)
                ?? throw new RefusedException(Refusal.InvalidPasswordResetLink);
     }
+
+    /// <summary>Whether a link copied for the person with <paramref name="personId" /> still works at <paramref name="now" />.</summary>
+    private Task<bool> HasCopiedLinkAsync(long personId, DateTimeOffset now, CancellationToken cancellationToken) => db.PasswordResets
+        .Where(reset => reset.PersonId == personId && reset.CopiedById != null && reset.ExpiresAt > now)
+        .Select(reset => reset.CopiedBy!)
+        .Where(Person.IS_ACTIVE_WORKSPACE_ADMIN)
+        .AnyAsync(cancellationToken);
 
     /// <summary>Refuses a reset link for <paramref name="person" /> when they are deactivated, have no password account or could not sign in with a password.</summary>
     private async Task RequireResettableAsync(Person person, CancellationToken cancellationToken)

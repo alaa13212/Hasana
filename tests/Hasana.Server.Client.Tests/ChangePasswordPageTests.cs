@@ -63,6 +63,25 @@ public sealed class ChangePasswordPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("form"));
     }
 
+    [Theory]
+    [InlineData("en", "Your workspace's teams and roles come from your organisation account, so only workspace admins can sign in with a password. You sign in with your organisation account.")]
+    [InlineData("ar", "فرق مساحة عملك وأدوارها تأتي من حساب منظمتك، لذا لا يستطيع تسجيل الدخول بكلمة المرور إلا مسؤولو مساحة العمل. تسجّل الدخول بحساب منظمتك.")]
+    public void Where_only_admins_sign_in_with_a_password_a_member_is_told_so_and_an_admin_may_change_theirs(string code, string said)
+    {
+        UseLanguage(code);
+        AnswerPasswordForAdminsOnly(DefaultServerAnswers.ADMIN with { IsWorkspaceAdmin = false });
+
+        IRenderedComponent<ChangePasswordPage> members = Render<ChangePasswordPage>();
+
+        Assert.Equal(said, members.Find("#no-password").TextContent);
+        Assert.Empty(members.FindAll("form"));
+        AnswerPasswordForAdminsOnly(DefaultServerAnswers.ADMIN);
+        Assert.Single(Render<ChangePasswordPage>().FindAll("form"));
+    }
+
+    private void AnswerPasswordForAdminsOnly(SignedInPerson person) =>
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, person, false, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
     private static void Change(IRenderedComponent<ChangePasswordPage> page)
     {
         page.Find("#current-password").Change(CURRENT);

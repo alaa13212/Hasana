@@ -33,7 +33,7 @@ public interface IAuthenticatorCodeService
     Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes the session's person's authenticator code once the code their app shows matches, and ends what <see cref="AddAsync" /> ends. A workspace admin signed in with an admin sign-in link gives no code, and the change list says so. Refuses with
+    ///     Removes the session's person's authenticator code once the code their app shows matches, and ends what <see cref="AddAsync" /> ends. A workspace admin signed in with an admin sign-in link gives no code, and the change list says that it was removed. Refuses with
     ///     <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.TooManyAuthenticatorCodeAttempts" />, <see cref="Refusal.AuthenticatorCodeNotSet" /> or <see cref="Refusal.SessionEndedBySecurityChange" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]

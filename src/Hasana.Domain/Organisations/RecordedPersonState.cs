@@ -8,7 +8,7 @@ public enum RecordedPersonState
     WorkspaceAdmin,
     NotWorkspaceAdmin,
 
-    /// <summary>No password reset link was copied for the person.</summary>
+    /// <summary>No copied password reset link works for the person.</summary>
     NoResetLink,
 
     /// <summary>A workspace admin made a password reset link for the person, to pass on themselves.</summary>

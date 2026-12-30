@@ -3,6 +3,8 @@ using Hasana.Application.PasswordChanges;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.AuthenticatorCodes;
+using Hasana.Domain.SignIn;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -27,12 +29,11 @@ public sealed class PasswordChangeTests(PostgresContainer postgres) : OmarAccess
     [Fact]
     public async Task An_unused_reset_link_ends_with_the_password_it_was_for()
     {
-        CopiedPasswordResetLink link = await Server.Api<IPasswordResetService>(Workspace.Admin.Browser).CopyLinkAsync(Omar.Id, Ct);
+        CopiedPasswordResetLink link = await CopyAsync(Huda, Omar.Id);
 
         await ChangeAsync(SetupTests.PASSWORD, NEW_PASSWORD);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink,
-            () => Server.Api<IPasswordResetService>(new CookieContainer()).ResetAsync(new PasswordResetForm { Token = link.Token, Password = NEW_PASSWORD }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => ResetAsync(link.Token));
     }
 
     [Fact]
@@ -46,16 +47,39 @@ public sealed class PasswordChangeTests(PostgresContainer postgres) : OmarAccess
     }
 
     [Fact]
-    public async Task Wrong_passwords_stay_counted_when_a_right_one_comes_between()
+    public async Task After_ten_wrong_passwords_the_right_one_waits_a_minute_here_and_at_sign_in_and_then_starts_the_count_again()
     {
-        await FailAsync(4);
+        await FailAsync(WrongPasswordCount.MAX_WITHOUT_WAIT);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManySignInAttempts, () => ChangeAsync(SetupTests.PASSWORD, NEW_PASSWORD));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManySignInAttempts, () => SignInAsync(new CookieContainer(), SetupTests.PASSWORD));
+        Server.Clock.Advance(WrongPasswordCount.WAIT);
+        await ChangeAsync(SetupTests.PASSWORD, NEW_PASSWORD);
+        await FailAsync(1);
+        await ChangeAsync(NEW_PASSWORD, SetupTests.PASSWORD);
+    }
+
+    [Fact]
+    public async Task Wrong_authenticator_codes_at_sign_in_do_not_stop_a_change_which_leaves_codes_locked()
+    {
+        AuthenticatorSecret secret = await AddCodeAsync(Omar.Browser);
+        string wrong = secret.CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow() - TimeSpan.FromDays(1)));
+        for (int attempt = 0; attempt < 5; attempt++)
+            await TestWorkspace.AssertRefusedAsync(Refusal.WrongAuthenticatorCode, () => SignInWithCodeAsync(SetupTests.PASSWORD, wrong));
+
         await ChangeAsync(SetupTests.PASSWORD, NEW_PASSWORD);
 
-        await FailAsync(1);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyAuthenticatorCodeAttempts, () => SignInWithCodeAsync(NEW_PASSWORD, wrong));
+    }
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyPasswordAttempts, () => ChangeAsync(NEW_PASSWORD, SetupTests.PASSWORD));
-        Server.Clock.Advance(TimeSpan.FromMinutes(16));
-        await ChangeAsync(NEW_PASSWORD, SetupTests.PASSWORD);
+    [Fact]
+    public async Task Wrong_current_passwords_do_not_lock_authenticator_codes_at_sign_in()
+    {
+        AuthenticatorSecret secret = await AddCodeAsync(Omar.Browser);
+        await FailAsync(5);
+        Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await SignInWithCodeAsync(SetupTests.PASSWORD, secret.CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow())));
     }
 
     [Fact]
@@ -78,6 +102,9 @@ public sealed class PasswordChangeTests(PostgresContainer postgres) : OmarAccess
 
     private Task SignInAsync(CookieContainer browser, string password) =>
         Server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = Omar.Email, Password = password }, Ct);
+
+    private Task SignInWithCodeAsync(string password, string code) =>
+        Server.Api<ISignInService>(new CookieContainer()).SignInAsync(new PasswordSignIn { Email = Omar.Email, Password = password, Code = code }, Ct);
 
     private Task<SignInState> StateAsync(CookieContainer browser) => Server.Api<ISignInService>(browser).GetStateAsync(Ct);
 }

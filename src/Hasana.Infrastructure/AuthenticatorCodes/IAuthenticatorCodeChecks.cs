@@ -14,8 +14,8 @@ internal interface IAuthenticatorCodeChecks
     Task AcceptAsync(Person person, string code, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Accepts <paramref name="password" /> as <paramref name="person" />'s current one for adding an authenticator code or changing the password, leaving
-    ///     the attempt counted until <see cref="AddAsync" /> or <see cref="ReplacePasswordAsync" />; refuses with <see cref="Refusal.WrongPassword" /> when it is not, and with
+    ///     Accepts <paramref name="password" /> as <paramref name="person" />'s current one for adding an authenticator code, leaving
+    ///     the attempt counted until <see cref="AddAsync" />; refuses with <see cref="Refusal.WrongPassword" /> when it is not, and with
     ///     <see cref="Refusal.TooManyPasswordAttempts" /> after five wrong ones in a row, whatever the password, for fifteen minutes.
     /// </summary>
     Task AcceptPasswordAsync(Person person, string password, CancellationToken cancellationToken);
@@ -28,12 +28,6 @@ internal interface IAuthenticatorCodeChecks
 
     /// <summary>Removes the authenticator code of the person with <paramref name="personId" /> and starts the count of attempts again.</summary>
     Task RemoveAsync(long personId, CancellationToken cancellationToken);
-
-    /// <summary>
-    ///     Gives <paramref name="person" /> the password with <paramref name="hash" /> and takes back the attempt <see cref="AcceptPasswordAsync" /> counted, those wrong before it staying counted;
-    ///     refuses with <see cref="Refusal.WrongPassword" /> when the password accepted was replaced meanwhile.
-    /// </summary>
-    Task ReplacePasswordAsync(Person person, string hash, CancellationToken cancellationToken);
 
     /// <summary>Whether <paramref name="person" /> is held back until they add an authenticator code.</summary>
     Task<bool> ShouldAddAsync(Person person, CancellationToken cancellationToken);

@@ -15336,6 +15336,9 @@
   <data name="ChangePasswordNone" xml:space="preserve">
     <value>You have no Hasana password. You sign in with your organisation account.</value>
   </data>
+  <data name="ChangePasswordForAdminsOnly" xml:space="preserve">
+    <value>Your workspace's teams and roles come from your organisation account, so only workspace admins can sign in with a password. You sign in with your organisation account.</value>
+  </data>
   <data name="ChangePasswordSignInOff" xml:space="preserve">
     <value>Password sign-in is off, so your password is not used. You sign in with your organisation account.</value>
   </data>

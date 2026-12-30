@@ -8,13 +8,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Slack;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Slack;
 
-internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IConfiguredAddress address, TimeProvider clock) : ISlackConnectionService
+internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IConfiguredAddress address, IChangeList changes) : ISlackConnectionService
 {
     public async Task<SlackSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -92,10 +93,7 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
             bool hasBefore = before is not null;
             (after, bool shouldKeepLinks) = change(before);
             if (OrganisationSettingChange.OfKeys(OrganisationSetting.SlackConnection, new RecordedKeysChange(hasBefore, after is not null)) is { } entry)
-            {
-                entry.RecordAuthor(admin, clock.GetUtcNow());
-                db.OrganisationSettingChanges.Add(entry);
-            }
+                changes.Add(admin, entry);
 
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
