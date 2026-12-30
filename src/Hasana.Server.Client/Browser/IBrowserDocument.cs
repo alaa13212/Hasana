@@ -8,6 +8,9 @@ public interface IBrowserDocument
     /// <summary>Sets <c>lang</c> and <c>dir</c> on <c>&lt;html&gt;</c> to <paramref name="language" />.</summary>
     Task SetLanguageAsync(Language language);
 
+    /// <summary>Whether the page is hidden now, such as in a tab behind another.</summary>
+    Task<bool> IsHiddenAsync();
+
     /// <summary>Runs <paramref name="hidden" /> whenever the page is hidden or left, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden);
 

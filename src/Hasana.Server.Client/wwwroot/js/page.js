@@ -103,6 +103,11 @@ function tellLeaving(listener, method) {
     listener.invokeMethodAsync(method);
 }
 
+/** Whether the page is hidden now, such as in a tab behind another. */
+export function isHidden() {
+    return document.visibilityState === 'hidden';
+}
+
 export function watchHidden(listener) {
     const hidden = () => {
         if (document.visibilityState === 'hidden')

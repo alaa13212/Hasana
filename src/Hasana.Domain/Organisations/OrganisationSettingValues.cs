@@ -1,3 +1,4 @@
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 
@@ -45,6 +46,18 @@ public record OrganisationSettingValues
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; init; } = Organisation.DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether people have a Daily routine.</summary>
+    public bool IsDailyRoutineOn { get; init; }
+
+    /// <summary>Who has the Daily routine while it is on.</summary>
+    public DailyRoutineAudience DailyRoutineAudience { get; init; }
+
+    /// <summary>The ids of the teams chosen for the Daily routine, those retired or deleted since among them; none while it is for everyone.</summary>
+    public IReadOnlyList<long> DailyRoutineTeamIds { get; init; } = [];
+
+    /// <summary>The steps of the Daily routine, in order.</summary>
+    public IReadOnlyList<DailyRoutineStep> DailyRoutineSteps { get; init; } = Organisation.DEFAULT_DAILY_ROUTINE_STEPS;
+
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; init; } = true;
 
@@ -67,6 +80,10 @@ public record OrganisationSettingValues
         IsSlackOn = organisation.IsSlackOn,
         CanSlackNamePrivateWork = organisation.CanSlackNamePrivateWork,
         ReminderHour = organisation.ReminderHour,
+        IsDailyRoutineOn = organisation.IsDailyRoutineOn,
+        DailyRoutineAudience = organisation.DailyRoutineAudience,
+        DailyRoutineTeamIds = organisation.DailyRoutineTeamIds,
+        DailyRoutineSteps = organisation.DailyRoutineSteps,
         HasNamedFigures = organisation.HasNamedFigures,
         CanOpenFormsToAnyone = organisation.CanOpenFormsToAnyone,
     };

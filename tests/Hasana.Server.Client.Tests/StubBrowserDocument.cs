@@ -21,6 +21,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     /// <summary>Completes when the browser has drawn the page.</summary>
     public Task Drawn { get; set; } = Task.CompletedTask;
 
+    /// <summary>Whether the page is hidden as it opens; shown unless the test says otherwise.</summary>
+    public bool IsHidden { get; set; }
+
     /// <summary>Whether the screen is narrower than where panes sit beside the page; wide unless the test says otherwise.</summary>
     public bool IsNarrow { get; set; }
 
@@ -43,6 +46,8 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     public Task ShowAgainAsync() => Task.WhenAll(_shownWatchers.ToList().Select(shown => shown()));
 
     public Task SetLanguageAsync(Language language) => Task.CompletedTask;
+
+    public Task<bool> IsHiddenAsync() => Task.FromResult(IsHidden);
 
     public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
     {

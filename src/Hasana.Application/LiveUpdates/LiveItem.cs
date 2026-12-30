@@ -32,6 +32,9 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>The pictures of the workspace's people.</summary>
     public static LiveItem PersonPictures => new(LiveItemKind.PersonPictures, 0);
 
+    /// <summary>When the organisation's Daily routine shows, for whom and with which steps.</summary>
+    public static LiveItem DailyRoutineSettings => new(LiveItemKind.DailyRoutineSettings, 0);
+
     /// <summary>What names a change to the Rules of <paramref name="holder" />.</summary>
     public static LiveItem RulesOf(RuleHolder holder) => RulesOf(holder, LiveItemKind.Project);
 

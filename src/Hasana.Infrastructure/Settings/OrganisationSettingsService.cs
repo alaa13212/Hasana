@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Validation;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
@@ -23,6 +24,8 @@ internal sealed class OrganisationSettingsService(
     IDailyCheckDays dailyCheckDays,
     TimeProvider clock) : IOrganisationSettingsService
 {
+    private static readonly OrganisationSetting[] ROUTINE_SETTINGS = [OrganisationSetting.DailyRoutine, OrganisationSetting.DailyRoutinePeople, OrganisationSetting.DailyRoutineSteps];
+
     public async Task<OrganisationSettings> GetAsync(CancellationToken cancellationToken)
     {
         Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
@@ -43,9 +46,16 @@ internal sealed class OrganisationSettingsService(
             if (edit.IsOvertakenBy(OrganisationSettingValues.Of(organisation, ceiling.Megabytes)))
                 throw new RefusedException(Refusal.OrganisationSettingChangedMeanwhile);
 
-            IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, ceiling.Megabytes);
+            if (edit.Changed.Any(part => part.Setting == OrganisationSetting.DailyRoutinePeople))
+                await db.RequireTeamsInUseAsync(edit.After.DailyRoutineTeamIds.Except(organisation.DailyRoutineTeamIds), cancellationToken);
+
+            Dictionary<long, string> teamNames = await ReadTeamNamesAsync(organisation.DailyRoutineTeamIds.Union(edit.After.DailyRoutineTeamIds).ToList(), cancellationToken);
+            IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, new OrganisationSettingsReadout(ceiling.Megabytes, teamNames));
             if (organisation.IsAuthenticatorCodeRequired && changes.Any(change => change.Setting == OrganisationSetting.AuthenticatorCodeRequirement))
                 await RequireOwnAuthenticatorCodeAsync(admin.Id, cancellationToken);
+
+            if (changes.Any(change => ROUTINE_SETTINGS.Contains(change.Setting)))
+                await RequireRoutineAsync(organisation, cancellationToken);
 
             changes.RecordAuthor(admin, clock.GetUtcNow());
             db.OrganisationSettingChanges.AddRange(changes);
@@ -56,6 +66,10 @@ internal sealed class OrganisationSettingsService(
 
             if (changes.Any(change => change.Setting is OrganisationSetting.TimeZone or OrganisationSetting.WorkWeek or OrganisationSetting.SlackMessages))
                 await dailyCheckDays.PassOverAsync(cancellationToken);
+
+            if (changes.Any(change => change.Setting == OrganisationSetting.DailyRoutineSteps))
+                await db.DailyRoutineDays.Where(day => day.Outcome == DailyRoutineOutcome.NothingLeft).ExecuteDeleteAsync(cancellationToken);
+
             if (!organisation.IsPushOn)
                 await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
             if (!organisation.IsSlackOn)
@@ -88,6 +102,25 @@ internal sealed class OrganisationSettingsService(
             .Select(SettingChange.FROM_CHANGE)
             .ToListAsync(cancellationToken);
     }
+
+    /// <summary>Refuses a Daily routine that <paramref name="organisation" /> has on without a step, or for chosen teams of which none takes work.</summary>
+    private async Task RequireRoutineAsync(Organisation organisation, CancellationToken cancellationToken)
+    {
+        if (!organisation.IsDailyRoutineOn)
+            return;
+
+        if (organisation.DailyRoutineSteps.Length == 0)
+            throw new RefusedException(Refusal.DailyRoutineWithoutStep);
+
+        if (organisation.DailyRoutineAudience == DailyRoutineAudience.ChosenTeams && !await db.Teams.AnyAsync(team => team.RetiredAt == null && organisation.DailyRoutineTeamIds.Contains(team.Id), cancellationToken))
+            throw new RefusedException(Refusal.DailyRoutineWithoutTeam);
+    }
+
+    /// <summary>The names of the teams with <paramref name="teamIds" />, deleted ones included, by their ids.</summary>
+    private Task<Dictionary<long, string>> ReadTeamNamesAsync(IReadOnlyList<long> teamIds, CancellationToken cancellationToken) =>
+        db.Teams.Select(team => new { team.Id, team.Name }).Concat(db.GoneTeams.Select(team => new { team.Id, team.Name }))
+            .Where(team => teamIds.Contains(team.Id))
+            .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
 
     /// <summary>Holds the workspace admin with <paramref name="adminId" /> until the open transaction ends, and refuses when they have a password account without an authenticator code.</summary>
     private async Task RequireOwnAuthenticatorCodeAsync(long adminId, CancellationToken cancellationToken)

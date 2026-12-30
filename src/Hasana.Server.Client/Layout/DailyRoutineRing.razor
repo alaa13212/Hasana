@@ -1,0 +1,263 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyRoutines
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Domain.DailyRoutines
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IDailyRoutineService Routine
+@inject IBrowserDocument Document
+@inject IBrowserElements Elements
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+@inject ILogger<DailyRoutineRing> Logger
+
+@if (_isSayingDone || IsOpen)
+{
+    <Dropdown ButtonId="@BUTTON_ID" ContentId="@PANEL_ID" Title="@Localizer["DailyRoutine"]" AriaLabel="@ButtonLabel" ButtonClass="btn-ghost btn-sm daily-routine-button" ContentClass="daily-routine-panel"
+              IsOpen="_isPanelOpen" IsOpenChanged="TurnPanel">
+        <ButtonContent>
+            <svg class="daily-routine-ring" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="daily-routine-track" cx="12" cy="12" r="9.5"/>
+                @if (DoneShare > 0)
+                {
+                    <circle class="daily-routine-done" cx="12" cy="12" r="9.5" pathLength="100" stroke-dasharray="@($"{DoneShare.ToInvariantString()} 100")"/>
+                }
+            </svg>
+            @if (_isSayingDone)
+            {
+                <span class="daily-routine-said">@Localizer["DailyRoutineDone"]</span>
+            }
+            else
+            {
+                <span dir="ltr">@($"{_routine.DoneCount}/{_routine.Steps.Count}")</span>
+            }
+        </ButtonContent>
+        <ChildContent>
+            <h2>@Localizer["DailyRoutine"]</h2>
+            @if (_isSayingDone)
+            {
+                <p>@Localizer["DailyRoutineDone"]</p>
+            }
+            else
+            {
+                <p id="daily-routine-minutes" class="text-muted">@Localizer["DailyRoutineMinutes".PluralKey(_routine.MinutesLeft), _routine.MinutesLeft]</p>
+                <ol>
+                    @foreach (DailyRoutineStepView step in _routine.Steps)
+                    {
+                        <li @key="step.Step">
+                            <a class="@($"daily-routine-step {(step.IsDone ? "is-done" : null)}".TrimEnd())" href="@PlaceOf(step.Step)" aria-current="@(step == _routine.NextStep ? "step" : null)" @onclick="ClosePanel">
+                                <span class="daily-routine-mark" aria-hidden="true">
+                                    @if (step.IsDone)
+                                    {
+                                        <Icon Name="IconName.Check" Class="size-3"/>
+                                    }
+                                </span>
+                                <span class="daily-routine-name">@Localizer.Name(step.Step)</span>
+                                <span class="daily-routine-left">@LeftWords(step)</span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+                <RefusalAlert Refusal="Refusal" IsSmall="true"/>
+                <div class="daily-routine-foot">
+                    <ActionButton Id="daily-routine-skip" Class="btn-ghost btn-sm" Text="@Localizer["DailyRoutineSkip"]" OnClick="SkipAsync"/>
+                    <a id="daily-routine-next" class="btn btn-primary btn-sm" href="@PlaceOf(_routine.NextStep!.Step)" @onclick="ClosePanel">@Localizer[_routine.DoneCount == 0 ? "DailyRoutineStart" : "DailyRoutineNext"]</a>
+                </div>
+            }
+        </ChildContent>
+    </Dropdown>
+}
+<span class="sr-only" role="status">@(_isSayingDone ? Localizer["DailyRoutineDone"].Value : string.Empty)</span>
+
+@code {
+    private const string BUTTON_ID = "daily-routine";
+
+    private const string PANEL_ID = "daily-routine-panel";
+
+    /// <summary>How long the ring says that every step is done before it disappears.</summary>
+    private static readonly TimeSpan SAYING = TimeSpan.FromSeconds(8);
+
+    /// <summary>How much later than the Reminder hour the ring appears at the latest, in each browser at a moment of its own.</summary>
+    private static readonly TimeSpan BEGINNING_SPREAD = TimeSpan.FromSeconds(20);
+
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>The routine as last read.</summary>
+    private DailyRoutineView _routine = DailyRoutineView.NONE;
+
+    private bool _isPanelOpen;
+    private bool _isSayingDone;
+
+    /// <summary>The last day this screen has said every step of is done.</summary>
+    private DateOnly? _saidDay;
+
+    /// <summary>Whether Hasana is to be told, once it shows, that this screen says so.</summary>
+    private bool _shouldNoteSaid;
+
+    /// <summary>Whether the panel has just gone by itself, with the focus that was in it.</summary>
+    private bool _hasPanelGone;
+
+    private bool _isHidden;
+    private ITimer? _beginning;
+    private ITimer? _saying;
+
+    protected override IEnumerable<LiveItem> Watching => IsOpen
+        ? [new(LiveItemKind.DailyRoutine, Person.Id), new(LiveItemKind.Inbox, Person.Id), new(LiveItemKind.MyWork, Person.Id)]
+        : [new(LiveItemKind.DailyRoutine, Person.Id)];
+
+    protected override IEnumerable<LiveItem> WatchingGathered => [LiveItem.DailyRoutineSettings];
+
+    protected override bool ShouldShowRecent => false;
+
+    private bool IsOpen => _routine.Phase == DailyRoutinePhase.Open;
+
+    private string ButtonLabel => _isSayingDone
+        ? Localizer["DailyRoutineRingDone"]
+        : Localizer["DailyRoutineRing", _routine.DoneCount, _routine.Steps.Count];
+
+    /// <summary>How much of the ring is filled, out of 100.</summary>
+    private int DoneShare => _isSayingDone ? 100 : 100 * _routine.DoneCount / _routine.Steps.Count;
+
+    public override async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= ClosePanelOnNewPage;
+        _beginning?.Dispose();
+        _saying?.Dispose();
+        await base.DisposeAsync();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += ClosePanelOnNewPage;
+        DisposeWithComponent(await Document.WatchHiddenAsync(HideAsync));
+        DisposeWithComponent(await Document.WatchShownAsync(() => InvokeAsync(ShowAsync)));
+        _isHidden = await Document.IsHiddenAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldNoteSaid)
+        {
+            _shouldNoteSaid = false;
+            RunAside(NoteSaidAsync);
+        }
+
+        if (!_hasPanelGone)
+            return;
+
+        _hasPanelGone = false;
+        await Elements.FocusIfLostAsync(CreateMenu.BUTTON_ID);
+    }
+
+    /// <summary>Reads the routine, unless the page is hidden.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_isHidden)
+            return;
+
+        try
+        {
+            DailyRoutineView routine = await Routine.GetAsync(cancellationToken);
+            if (!HasLeft && !_isHidden)
+                Take(routine);
+        }
+        catch (Exception exception) when (exception is not RefusedException && !cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogWarning(exception, "Daily routine: reading it failed; keeping what was read before.");
+        }
+    }
+
+    private static string PlaceOf(DailyRoutineStep step) => step == DailyRoutineStep.Inbox ? InboxPage.ROUTE : MyTasksPage.ROUTE;
+
+    private string LeftWords(DailyRoutineStepView step) => step switch
+    {
+        { IsDone: true } => Localizer["DailyRoutineStepDone"],
+        { Step: DailyRoutineStep.PlannedWork } => Localizer["DailyRoutineNothingPlanned"],
+        _ => Localizer[$"DailyRoutineLeft{step.Step}".PluralKey(step.LeftCount), step.LeftCount],
+    };
+
+    /// <summary>Shows <paramref name="routine" />, and says that every step is done when no screen has said so.</summary>
+    private void Take(DailyRoutineView routine)
+    {
+        _shouldNoteSaid = routine.Phase == DailyRoutinePhase.FinishedUnsaid;
+        _isSayingDone &= routine.FinishedDay is not null;
+        if (_shouldNoteSaid && _saidDay != routine.FinishedDay)
+            SayDone(routine.FinishedDay);
+
+        _routine = routine;
+        _hasPanelGone |= _isPanelOpen && !IsOpen && !_isSayingDone;
+        _isPanelOpen &= IsOpen || _isSayingDone;
+        _beginning?.Dispose();
+        _beginning = routine.BeginsIn is { } wait
+            ? Clock.CreateTimer(_ => InvokeAsync(ReloadAsync), null, wait + BEGINNING_SPREAD * Random.Shared.NextDouble(), Timeout.InfiniteTimeSpan)
+            : null;
+    }
+
+    /// <summary>Says for a while that every step of <paramref name="day" /> is done.</summary>
+    private void SayDone(DateOnly? day)
+    {
+        _isSayingDone = true;
+        _saidDay = day;
+        _saying?.Dispose();
+        _saying = Clock.CreateTimer(_ => InvokeAsync(StopSaying), null, SAYING, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Tells Hasana that this screen says that every step is done.</summary>
+    private async Task NoteSaidAsync()
+    {
+        try
+        {
+            await Routine.NoteDoneSaidAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Daily routine: noting that this screen said it is done failed; it is said again when a page is opened anew.");
+        }
+    }
+
+    /// <summary>Stops saying that every step is done, unless the person has the panel open that says it.</summary>
+    private void StopSaying()
+    {
+        _isSayingDone &= _isPanelOpen;
+        StateHasChanged();
+    }
+
+    private void TurnPanel(bool isOpen)
+    {
+        _isPanelOpen = isOpen;
+        _hasPanelGone |= _isSayingDone && !isOpen;
+        _isSayingDone &= isOpen;
+        ForgetRefusal();
+    }
+
+    private void ClosePanel() => TurnPanel(isOpen: false);
+
+    private void ClosePanelOnNewPage(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() =>
+    {
+        if (!_isPanelOpen)
+            return;
+
+        ClosePanel();
+        StateHasChanged();
+    });
+
+    private Task SkipAsync() => ActAsync(() => Routine.SkipTodayAsync(CancellationToken.None));
+
+    private Task HideAsync()
+    {
+        _isHidden = true;
+        return Task.CompletedTask;
+    }
+
+    private Task ShowAsync()
+    {
+        _isHidden = false;
+        return ReloadAsync();
+    }
+}

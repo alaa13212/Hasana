@@ -12,6 +12,15 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Queries of Inbox items.</summary>
 internal static class InboxItemQueryExtensions
 {
+    /// <summary>Those of <paramref name="items" /> that the Inbox lists at <paramref name="now" />: neither archived nor snoozed.</summary>
+    public static IQueryable<InboxItem> ListedAt(this IQueryable<InboxItem> items, DateTimeOffset now) => items.Where(item => item.ArchivedAt == null).Where(InboxItem.SnoozedAt(now).Not());
+
+    /// <summary>How many rows of <paramref name="listed" /> are New in each queue that has any; an Inbox group counts once.</summary>
+    public static Task<Dictionary<InboxQueue, int>> CountNewAsync(this IQueryable<InboxItem> listed, CancellationToken cancellationToken) => listed.Where(item => item.SeenAt == null)
+        .Select(item => new { item.Queue, item.GroupKey, item.GroupNumber, LoneId = item.GroupKey == null ? item.Id : 0 }).Distinct().GroupBy(row => row.Queue)
+        .Select(queue => new { Queue = queue.Key, Count = queue.Count() })
+        .ToDictionaryAsync(queue => queue.Queue, queue => queue.Count, cancellationToken);
+
     /// <summary>The items kept behind one in the Inbox that no Notice channel has left to send, but for those behind an arrival, which take its place when it is taken back.</summary>
     public static IQueryable<InboxItem> InboxItemsDoneBehind(this HasanaDbContext db) =>
         db.InboxItems.Where(item => item.InFrontId != null && !NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind) && !db.NoticeDeliveries.Any(delivery => delivery.InboxItemId == item.InFrontId));

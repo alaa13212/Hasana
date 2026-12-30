@@ -82,6 +82,15 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         return new OrganisationSettingChange { Setting = OrganisationSetting.SlackTie, From = isMade ? [] : names, To = isMade ? names : [] };
     }
 
+    /// <summary>The entry, without who or when, for a change of who has the Daily routine: everyone or chosen teams, then the names of the teams in order.</summary>
+    public static OrganisationSettingChange OfDailyRoutinePeople(RecordedRoutinePeopleChange change)
+    {
+        return new OrganisationSettingChange { Setting = OrganisationSetting.DailyRoutinePeople, From = Describe(change.From), To = Describe(change.To) };
+
+        string[] Describe(OrganisationSettingValues values) =>
+            [values.DailyRoutineAudience.ToString(), .. values.DailyRoutineTeamIds.Select(id => change.TeamNames[id]).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
+
     /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
     public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
     {

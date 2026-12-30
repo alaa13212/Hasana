@@ -1,15 +1,7 @@
 @using System.Globalization
 @using System.Linq.Expressions
 
-<fieldset class="fieldset" aria-describedby="@MessageId">
-    <legend class="fieldset-legend">@Legend</legend>
-    <div class="flex flex-wrap gap-x-4 gap-y-2">
-        <Checkboxes TValue="DayOfWeek" Id="@Id" Items="DAYS" ItemKey="day => day.ToString()" IsPicked="day => Value.Contains(day)" OnToggle="ToggleAsync">
-            <ItemTemplate Context="day">@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</ItemTemplate>
-        </Checkboxes>
-    </div>
-    <FieldMessages Id="@MessageId" Field="Field"/>
-</fieldset>
+<ChoicesField TValue="DayOfWeek" Id="@Id" Legend="@Legend" Items="DAYS" ItemText="CultureInfo.CurrentCulture.DateTimeFormat.GetDayName" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 
 @code {
     private static readonly IReadOnlyList<DayOfWeek> DAYS = Enum.GetValues<DayOfWeek>();
@@ -32,18 +24,4 @@
     /// <summary>The form property the days go to.</summary>
     [Parameter]
     public Expression<Func<IReadOnlyList<DayOfWeek>>> ValueExpression { get; set; } = null!;
-
-    [CascadingParameter]
-    private EditContext EditContext { get; set; } = null!;
-
-    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
-
-    private string MessageId => $"{Id}-refusal";
-
-    private async Task ToggleAsync(DayOfWeek day)
-    {
-        IReadOnlyList<DayOfWeek> days = Value.Contains(day) ? Value.Where(workDay => workDay != day).ToArray() : Value.Append(day).ToArray();
-        await ValueChanged.InvokeAsync(days);
-        EditContext.NotifyFieldChanged(Field);
-    }
 }

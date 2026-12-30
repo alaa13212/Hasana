@@ -40,7 +40,8 @@
 </Dropdown>
 
 @code {
-    private const string BUTTON_ID = "create-menu";
+    /// <summary>The id of the button that opens the menu.</summary>
+    public const string BUTTON_ID = "create-menu";
 
     /// <summary>What the person may create; null until it is read.</summary>
     private IReadOnlyList<PaletteEntry>? _creates;

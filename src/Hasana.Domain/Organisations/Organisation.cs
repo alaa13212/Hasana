@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
@@ -24,6 +25,9 @@ public sealed class Organisation
     public const int DEFAULT_REMINDER_HOUR = 8;
 
     private const int MAX_TIME_ZONE_LENGTH = 100;
+
+    /// <summary>The steps the Daily routine has at first.</summary>
+    public static readonly DailyRoutineStep[] DEFAULT_DAILY_ROUTINE_STEPS = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork];
 
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int Id { get; set; } = ID;
@@ -70,6 +74,18 @@ public sealed class Organisation
 
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; set; } = DEFAULT_REMINDER_HOUR;
+
+    /// <summary>Whether people have a Daily routine.</summary>
+    public bool IsDailyRoutineOn { get; set; }
+
+    /// <summary>Who has the Daily routine while it is on.</summary>
+    public DailyRoutineAudience DailyRoutineAudience { get; set; }
+
+    /// <summary>The ids of the teams chosen for the Daily routine, those retired or deleted since among them; none while it is for everyone.</summary>
+    public long[] DailyRoutineTeamIds { get; set; } = [];
+
+    /// <summary>The steps of the Daily routine, in order.</summary>
+    public DailyRoutineStep[] DailyRoutineSteps { get; set; } = DEFAULT_DAILY_ROUTINE_STEPS;
 
     /// <summary>Whether a Report shows figures about named people to those above them.</summary>
     public bool HasNamedFigures { get; set; } = true;
@@ -130,13 +146,15 @@ public sealed class Organisation
 
     /// <summary>
     ///     Sets what <paramref name="edit" /> changed and returns a change list entry, without who or when, for each setting whose
-    ///     value differs from what new work follows within <paramref name="uploadCeilingMegabytes" />.
+    ///     value differs from what new work follows, told with what <paramref name="readout" /> gives.
     /// </summary>
-    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingsEdit edit, int uploadCeilingMegabytes)
+    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingsEdit edit, OrganisationSettingsReadout readout)
     {
         IReadOnlyList<OrganisationSettingPart> changed = edit.Changed;
-        OrganisationSettingValues followed = OrganisationSettingValues.Of(this, uploadCeilingMegabytes);
-        List<OrganisationSettingChange> changes = Changes(changed.Select(part => (part.Setting, part.Record(followed), part.Record(edit.After))).ToArray());
+        OrganisationSettingValues followed = OrganisationSettingValues.Of(this, readout.UploadCeilingMegabytes);
+        List<OrganisationSettingChange> changes = changed.Where(part => !part.IsSame(followed, edit.After)).Select(part => part.Setting == OrganisationSetting.DailyRoutinePeople
+            ? OrganisationSettingChange.OfDailyRoutinePeople(new RecordedRoutinePeopleChange(followed, edit.After, readout.TeamNames))
+            : new OrganisationSettingChange { Setting = part.Setting, From = part.Record(followed), To = part.Record(edit.After) }).ToList();
         foreach (OrganisationSettingPart part in changed)
             part.Write(edit.After, this);
 

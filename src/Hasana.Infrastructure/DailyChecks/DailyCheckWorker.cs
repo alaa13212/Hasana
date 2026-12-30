@@ -11,7 +11,7 @@ internal sealed class DailyCheckWorker(IServiceScopeFactory scopes, TimeProvider
 
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(10);
 
-    protected override TimeSpan Interval => POLL_INTERVAL;
+    protected override TimeSpan CheckInterval => POLL_INTERVAL;
 
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
     {

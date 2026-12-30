@@ -64,4 +64,12 @@ public enum OrganisationSetting
 
     /// <summary>The Organisation default of the Weekly capacity of one measure.</summary>
     WeeklyCapacity,
+
+    /// <summary>Whether people have a Daily routine.</summary>
+    DailyRoutine,
+
+    /// <summary>Whether everyone or chosen teams have the Daily routine, and which teams.</summary>
+    DailyRoutinePeople,
+
+    DailyRoutineSteps,
 }

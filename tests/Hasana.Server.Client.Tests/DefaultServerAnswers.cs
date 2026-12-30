@@ -11,6 +11,7 @@ using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
 using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
+using Hasana.Application.DailyRoutines;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.DeviceCopies;
@@ -648,6 +649,9 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
         server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
         server.Answer<IDeviceCopyService, CopiedTasksQuery, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), query => query.TaskIds.Select(CopyOf).ToList());
+        server.Answer<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), DailyRoutineView.NONE);
+        server.Answer<IDailyRoutineService>(service => service.SkipTodayAsync(default));
+        server.Answer<IDailyRoutineService>(service => service.NoteDoneSaidAsync(default));
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.AddWidgetAsync(default!, default));
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));

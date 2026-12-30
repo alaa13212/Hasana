@@ -11143,7 +11143,7 @@
     <value>Reminder hour</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels.</value>
+    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels, and the Daily routine appears.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>A workspace admin turned push messages off for everyone.</value>
@@ -16919,5 +16919,155 @@
   </data>
   <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>Passes</value>
+  </data>
+  <data name="DailyRoutine" xml:space="preserve">
+    <value>Daily routine</value>
+  </data>
+  <data name="DailyRoutineRing" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done</value>
+  </data>
+  <data name="DailyRoutineRingDone" xml:space="preserve">
+    <value>Daily routine: all done</value>
+  </data>
+  <data name="DailyRoutineDone" xml:space="preserve">
+    <value>All done for today</value>
+  </data>
+  <data name="DailyRoutineSkip" xml:space="preserve">
+    <value>Skip today</value>
+  </data>
+  <data name="DailyRoutineStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="DailyRoutineNext" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="DailyRoutineStepDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DailyRoutineNothingPlanned" xml:space="preserve">
+    <value>Nothing planned</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>Look at the Inbox</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>Deal with late tasks</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>Answer what waits</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>Plan work for today or later</value>
+  </data>
+  <data name="DailyRoutineAudienceEveryone" xml:space="preserve">
+    <value>Everyone but Guests</value>
+  </data>
+  <data name="DailyRoutineAudienceChosenTeams" xml:space="preserve">
+    <value>Chosen teams</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutine" xml:space="preserve">
+    <value>Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutinePeople" xml:space="preserve">
+    <value>Who has the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSteps" xml:space="preserve">
+    <value>Steps of the Daily routine</value>
+  </data>
+  <data name="DailyRoutineHint" xml:space="preserve">
+    <value>On Working days, a ring at the top of Hasana leads people through these steps from the Reminder hour on. No message goes out, and nobody else sees how far a person is.</value>
+  </data>
+  <data name="DailyRoutineTeams" xml:space="preserve">
+    <value>Teams with the Daily routine</value>
+  </data>
+  <data name="DailyRoutineTeamsHint" xml:space="preserve">
+    <value>Their leads, Dispatchers and members have it, their Guests do not. A sub-team has it only when it is chosen itself.</value>
+  </data>
+  <data name="DailyRoutineTeamsGone" xml:space="preserve">
+    <value>Nobody has the Daily routine now: no chosen team is in use any more. Choose another team.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutStep" xml:space="preserve">
+    <value>Choose at least one step for the Daily routine.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutTeam" xml:space="preserve">
+    <value>Choose at least one team that has the Daily routine.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineStep" xml:space="preserve">
+    <value>Hasana does not know this step. Reload the page and try again.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineAudience" xml:space="preserve">
+    <value>Hasana does not know this choice. Reload the page and try again.</value>
+  </data>
+  <data name="DailyRoutineMinutesZero" xml:space="preserve">
+    <value>Less than a minute left</value>
+  </data>
+  <data name="DailyRoutineMinutesOne" xml:space="preserve">
+    <value>About 1 minute left</value>
+  </data>
+  <data name="DailyRoutineMinutesTwo" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesFew" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesMany" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesOther" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineLeftInboxZero" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOne" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxTwo" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxFew" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxMany" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOther" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksZero" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOne" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksTwo" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksFew" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksMany" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOther" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersZero" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOne" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersTwo" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersFew" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersMany" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
+    <value>{0} waiting</value>
   </data>
 </root>

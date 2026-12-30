@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>A hosted service that runs a check in its own service scope, every quarter of an hour unless it says otherwise.</summary>
+/// <summary>A hosted service that runs a check in its own service scope every quarter of an hour, unless it names another time.</summary>
 internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProvider clock, ILogger logger) : BackgroundService
 {
     /// <summary>How many ids <see cref="ForEachIdAsync" /> reads at a time.</summary>
@@ -17,8 +17,8 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
 
     protected IServiceScopeFactory Scopes { get; } = scopes;
 
-    /// <summary>The time from one check to the next.</summary>
-    protected virtual TimeSpan Interval => CHECK_INTERVAL;
+    /// <summary>How long it waits from the end of one check to the next.</summary>
+    protected virtual TimeSpan CheckInterval => CHECK_INTERVAL;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -37,7 +37,7 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
                 logger.LogError(exception, "{Worker} failed during its check.", GetType().Name);
             }
 
-            await Task.Delay(Interval, Clock, stoppingToken);
+            await Task.Delay(CheckInterval, Clock, stoppingToken);
         }
     }
 

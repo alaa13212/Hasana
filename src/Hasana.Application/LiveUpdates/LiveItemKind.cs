@@ -80,4 +80,10 @@ public enum LiveItemKind
 
     /// <summary>Which picture each person of the workspace has.</summary>
     PersonPictures,
+
+    /// <summary>How a person's Daily routine of today ended, or their roles, which can give them one, named by the person's id, which only that person watches.</summary>
+    DailyRoutine,
+
+    /// <summary>When the organisation's Daily routine shows, for whom and with which steps.</summary>
+    DailyRoutineSettings,
 }
