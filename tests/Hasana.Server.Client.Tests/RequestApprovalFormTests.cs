@@ -219,6 +219,26 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_sent_request_does_not_come_back_when_a_Review_type_is_pressed_while_it_is_sent()
+    {
+        OfferTypes(ART_CHECK);
+        TaskCompletionSource<object?> sending = Server.Hold<IDecisionRequestService>(service => service.AskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Open();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#decision-question").Change("Which colours?");
+        pane.Pick("decision-decider", 0);
+        pane.Find("#request-approval-form").Submit();
+
+        pane.Find("#ask-type-8").Click();
+        await pane.InvokeAsync(() => sending.SetResult(null));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#request-approval-form")));
+        pane.Find("#request-approval-open").Click();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        Assert.True(string.IsNullOrEmpty(pane.Find("#decision-question").GetAttribute("value")));
+    }
+
+    [Fact]
     public async Task A_taken_approval_nothing_was_typed_in_goes_once_another_kind_is_picked()
     {
         IRenderedComponent<TaskPane> pane = Open();

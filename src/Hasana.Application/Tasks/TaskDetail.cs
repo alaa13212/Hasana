@@ -90,6 +90,10 @@ public sealed record TaskDetail(
     [JsonIgnore]
     public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft;
 
+    /// <summary>Whether the task is known to have a review of which nothing more is read.</summary>
+    [JsonIgnore]
+    public bool IsReviewUnread => Review is { Deliverables.Count: 0 };
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }

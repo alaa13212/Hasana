@@ -76,6 +76,9 @@
     /// <summary>What the open form asks, which stays until the person picks another; null while it is closed.</summary>
     private Choice? _choice;
 
+    /// <summary>What the request sent last asks; null before one is sent.</summary>
+    private Choice? _sent;
+
     /// <summary>Whether the form was opened, until when a form whose button is in a menu reads nothing.</summary>
     private bool _didOpen;
 
@@ -131,8 +134,8 @@
         _ => null,
     };
 
-    /// <summary>Whether the person may ask for an approval on <paramref name="task" />.</summary>
-    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed();
+    /// <summary>Whether the person may ask for a review on <paramref name="task" />; false while its review is known but not read.</summary>
+    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed() && !task.IsReviewUnread;
 
     /// <summary>The key of the words that open the form for <paramref name="task" />, and head it: for a decision when only that is left to ask for.</summary>
     public static string NameKeyOf(TaskDetail task) => task.IsOnlyDecisionLeft ? DECIDE_KEY : ASK_KEY;
@@ -258,14 +261,14 @@
 
     private RequestApprovalForm NewReview() => Guarded(new RequestApprovalForm { Deliverables = [new DeliverableForm()] });
 
-    /// <summary>Starts over the request the form asks, leaving the others.</summary>
-    private void StartPickedOver()
+    /// <summary>Starts over the request for <paramref name="sent" />, leaving the others.</summary>
+    private void StartOver(Choice sent)
     {
-        _guards.Remove(Model);
-        if (_typed.Remove(Picked))
+        _guards.Remove(ModelOf(sent));
+        if (_typed.Remove(sent))
             return;
 
-        if (Picked.Kind == ReviewKind.DecisionRequest)
+        if (sent.Kind == ReviewKind.DecisionRequest)
             _decision = NewDecision();
         else
             _review = NewReview();
@@ -275,6 +278,8 @@
     {
         if (IsTaken(Picked))
             throw new RefusedException(Application.Refusals.Refusal.ReviewAlreadyRequested);
+
+        _sent = Picked;
 
         if (request is DecisionRequestForm decision)
         {
@@ -302,7 +307,9 @@
     /// <summary>Starts over what was sent, and opens the form again on another request that holds answers of the person.</summary>
     private async Task AcceptedAsync()
     {
-        StartPickedOver();
+        if (_sent is { } sent)
+            StartOver(sent);
+
         if (Offered.FirstOrDefault(HoldsAnswers) is { } left)
         {
             _choice = left;
