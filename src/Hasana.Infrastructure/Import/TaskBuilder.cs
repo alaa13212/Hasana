@@ -32,6 +32,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     /// <summary>The tasks the report lists for comments without an author.</summary>
     private readonly HashSet<TaskItem> _tasksReportedForAuthors = new();
 
+    /// <summary>The tasks built that the load had made already, whose losses the report lists once.</summary>
+    private readonly HashSet<TaskItem> _madeAgain = new();
+
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
 
@@ -92,11 +95,20 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             AsanaGid = node.Gid,
         };
         task.OriginalDueDate = task.DueDate;
+        if (!scope.MadeGids.Add(node.Gid))
+            _madeAgain.Add(task);
+
+        if (node.IsApproval)
+            ReportOf(task, new ReportedLoss(ImportedReview.LossOf(node), task.Name));
+
+        foreach (RefusedList list in scope.RefusedLists[node.Gid])
+            ReportOf(task, new ReportedLoss(list.Loss, task.Name));
+
         if (node.IsMilestone)
             ArriveAsMilestone(task);
 
         if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
-            _report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
+            ReportStartDate(task, start);
 
         IReadOnlyList<Attachment> attachments = BuildAttachments(node, task);
         task.Describe(StoredText.Of(scope.MarkdownOf(node, AsanaWriting.NotesOf(json)).CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
@@ -156,6 +168,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
                 approvals.Add(child);
                 _rows.AddRange(BuildAttachments(child, parent));
                 AddApprovalComments(parent, child);
+                foreach (RefusedList list in scope.RefusedLists[child.Gid].Where(list => list.Kind != RawItemKind.Subtasks))
+                    ReportOf(parent, new ReportedLoss(list.Loss, ImportedReview.NameOf(child)));
+
                 continue;
             }
 
@@ -228,7 +243,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
             long? authorId = PersonOf(story["created_by"].GidOf());
             if (authorId is null && _tasksReportedForAuthors.Add(task))
-                _report.Add(new ReportedLoss(ImportReportKind.CommentAuthorMissing, task.Name));
+                ReportOf(task, new ReportedLoss(ImportReportKind.CommentAuthorMissing, task.Name));
 
             Comment comment = new() { Task = task, AuthorId = authorId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
             comment.Write(StoredText.Of(body, markdown));
@@ -246,7 +261,10 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         foreach (JsonObject listed in node.Attachments.RecordsOf())
         {
             if (scope.AttachmentOf(listed) is not { } attachment)
+            {
+                ReportOf(task, new ReportedLoss(ImportReportKind.TaskFileDropped, listed["name"].AsText() ?? listed.GidOf()));
                 continue;
+            }
 
             attachment.Task = task;
             built.Add(attachment);
@@ -255,6 +273,23 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
 
         return built;
+    }
+
+    /// <summary>Reports that <paramref name="task" /> lost its start date <paramref name="start" />: a Milestone's always, another task's unless the load made that task before.</summary>
+    private void ReportStartDate(TaskItem task, DateOnly start)
+    {
+        ReportedLoss loss = new(ImportReportKind.TaskStartDateDropped, task.Name, start);
+        if (task.IsMilestone)
+            _report.Add(loss with { Gid = task.AsanaGid });
+        else
+            ReportOf(task, loss);
+    }
+
+    /// <summary>Reports <paramref name="loss" /> as one of <paramref name="task" />, unless the load made that task before.</summary>
+    private void ReportOf(TaskItem task, ReportedLoss loss)
+    {
+        if (!_madeAgain.Contains(task))
+            _report.Add(loss with { Gid = task.AsanaGid });
     }
 
     private static DateOnly? DueDayOf(JsonObject task) => DayOf(task["due_on"], task["due_at"]);

@@ -27,7 +27,7 @@ Install configuration is set in the environment:
 | `Hasana__Storage` | `local` | Where attached files, Person pictures and logos are kept: `local` disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`). See [File storage](#file-storage). |
 | `Hasana__AttachmentsPath` | `/var/lib/hasana/attachments` in the image | With `local` storage, the folder attached files, Person pictures and logos are kept in; `docker compose` keeps it in the `attachments` volume. Web and worker containers must share it. Back it up with the database, the database first. |
 | `Hasana__UploadCeilingMegabytes` | `100` | The largest attachment size limit, in megabytes, any organisation setting may allow. Lowering it lowers a larger limit with it. |
-| `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links and passwords cannot be reset by email. |
+| `Hasana__Email__SmtpHost` | none | The SMTP server that sends invites and password reset links. Without it Hasana sends no email: invites are copied links, and a workspace admin copies a password reset link from **People** for whoever forgot theirs. |
 | `Hasana__Email__SmtpPort` | `587` | The SMTP server's port. |
 | `Hasana__Email__ShouldUseTls` | `true` | `false` sends email to the SMTP server unencrypted. |
 | `Hasana__Email__SmtpUsername`, `Hasana__Email__SmtpPassword` | none | The SMTP sign-in, when the server needs one. |
@@ -39,7 +39,7 @@ Install configuration is set in the environment:
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, the secret key of Cloudflare Turnstile and the Slack keys, and the key pair that signs push messages, so a sign-in provider or Slack can be connected, Turnstile keys saved and push turned on only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 | `Hasana__Push__Hosts` | none | Hosts of further push services Hasana may send push messages to, separated by commas, such as `push.example.com, *.push.example.org`; those of Chrome, Edge, Firefox and Safari are always allowed. See [Push messages](docs/install.md#push-messages). |
 
-If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour.
+If the sign-in provider fails and nobody can sign in, `docker compose run --rm hasana admin-link [email] [address]` prints a one-time link that signs in the workspace admin with that email, or the first workspace admin. Give your Hasana address, such as `https://hasana.example.com/`, to print the whole link; without it, open the printed path on your Hasana address. The link works within an hour. An admin who lost their authenticator app can also remove their code after signing in with it.
 
 ### File storage
 

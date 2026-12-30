@@ -11,11 +11,13 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Templates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
@@ -24,6 +26,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
@@ -41,9 +44,12 @@ internal sealed class ProjectTemplateService(
     IVisibility visibility,
     IProjectAccess access,
     IProjectOwners owners,
+    ITaskReviewers reviewers,
     IStaleConditions stale,
     IRichText richText,
     ISelfSavedTexts texts,
+    ITemplateDescriptionHistory descriptions,
+    IReplacedDescriptions replacements,
     ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
@@ -155,11 +161,14 @@ internal sealed class ProjectTemplateService(
         await templates.ChangeAsync(form.TemplateId, async template =>
         {
             StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.ProjectTemplate(template.Id), description, cancellationToken));
-            standing = await texts.DescribeAsync(template, WrittenText.From(form, owned), cancellationToken);
+            (string previous, WrittenText written) = (template.Description, WrittenText.From(form, owned));
+            standing = await texts.DescribeAsync(template, written, cancellationToken);
             if (!standing.DidChange)
                 return;
 
             template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+            TemplateDescriptionChange? change = await descriptions.RecordAsync(new TemplateDescriptionEdit(template, previous), cancellationToken);
+            await replacements.TellAsync(new DescriptionReplacement(template, previous, written, change), cancellationToken);
             await pictures.FollowAsync(TextOwner.ProjectTemplate(template.Id), cancellationToken);
         }, cancellationToken);
         return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
@@ -178,7 +187,14 @@ internal sealed class ProjectTemplateService(
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long templateId, CancellationToken cancellationToken)
     {
         ProjectTemplate template = await templates.RequireReadAsync(db.ProjectTemplates.AsNoTracking().Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), templateId, cancellationToken);
-        return ProjectReviewRules.From(template.ReviewRules, new ReviewRulesReadout(template.RequiredReviewers.Select(rule => rule.Person), await access.CanLeadAsync(template.TeamId, cancellationToken)));
+        List<Person> required = template.RequiredReviewers.Select(rule => rule.Person).ToList();
+        return ProjectReviewRules.From(template.ReviewRules, new ReviewRulesReadout(required, await reviewers.ReadUnableAsync(template.TeamId, required, cancellationToken), await access.CanLeadAsync(template.TeamId, cancellationToken)));
+    }
+
+    public async Task<IReadOnlyList<PersonSummary>> GetReviewerCandidatesAsync(long templateId, CancellationToken cancellationToken)
+    {
+        ProjectTemplate template = await templates.RequireReadAsync(db.ProjectTemplates.AsNoTracking(), templateId, cancellationToken);
+        return await access.CanLeadAsync(template.TeamId, cancellationToken) ? await reviewers.ReadEligibleAsync(template.TeamId, cancellationToken) : [];
     }
 
     public async Task SetReviewRulesAsync(TemplateReviewRulesForm form, CancellationToken cancellationToken)
@@ -191,8 +207,8 @@ internal sealed class ProjectTemplateService(
                 throw new RefusedException(Refusal.ReviewRulesNotAllowed);
 
             await db.Entry(template).Collection(item => item.RequiredReviewers).LoadAsync(cancellationToken);
-            long[] added = rules.RequiredReviewerIds.Except(template.RequiredReviewers.Select(rule => rule.PersonId)).ToArray();
-            await db.RequireActivePeopleAsync(added, cancellationToken);
+            List<long> added = rules.RequiredReviewerIds.Except(template.RequiredReviewers.Select(rule => rule.PersonId)).ToList();
+            await reviewers.RequireAbleAsync(new AskedPeople(added, [template.TeamId], Refusal.GuestCannotReview), cancellationToken);
 
             template.ReviewBy(rules.ToRules());
             template.RequiredReviewers.RemoveAll(rule => !rules.RequiredReviewerIds.Contains(rule.PersonId));
@@ -402,8 +418,10 @@ internal sealed class ProjectTemplateService(
     private async Task ReplaceViewsAsync(ProjectTemplateForm form, IReadOnlyDictionary<long, long> sectionIds, CancellationToken cancellationToken)
     {
         await db.SavedViews.Where(view => view.ProjectTemplateId == form.TemplateId).ExecuteDeleteAsync(cancellationToken);
+        List<long> fieldIds = await db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == form.TemplateId).Select(field => field.Id).ToListAsync(cancellationToken);
         foreach (TemplateViewForm answer in form.Views)
         {
+            answer.Settings.FieldIds = answer.Settings.FieldIds.Intersect(fieldIds).ToList();
             SavedView view = new() { Name = answer.Name.Trim(), IsDefault = answer.IsDefault, Page = SavedViewPage.Project, ProjectTemplateId = form.TemplateId, SavedAt = clock.GetUtcNow() };
             answer.Settings.WriteTo(view, sectionIds);
             db.SavedViews.Add(view);

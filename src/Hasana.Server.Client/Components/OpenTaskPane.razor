@@ -1,14 +1,19 @@
 @implements INewTaskPlace
 @implements IDisposable
 @using Hasana.Application.Tasks
+@using Hasana.Application.Projects
+@using Hasana.Application.Inbox
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
 @inject IPageInView Page
 @inject IBrowserElements Elements
+@inject NavigationManager Navigation
 
 @if (_isNaming)
 {
-    <NewTaskPane @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Typed="@_beginning.Name" Start="_beginning.Start" Hand="_beginning.Hand" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
+    <NewTaskPane @ref="_newPane" @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Typed="@_beginning.Name" Start="_beginning.Start" Hand="@(IsHandAwaited ? null : _beginning.Hand)" IsHandAwaited="IsHandAwaited" HandRefusal="@(IsHandAwaited ? HandRefusal : null)" IsKeptAt="IsNewTaskKeptAt" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
 }
 else if (TaskId is { } taskId)
 {
@@ -20,7 +25,15 @@ else
 }
 
 @code {
+    /// <summary>The query names that open something in the pane in place of a new task.</summary>
+    private static readonly string[] OPENING_QUERIES = [ProjectLink.TASK_QUERY, InboxLink.ITEM_QUERY];
+
     private TaskPane? _pane;
+    private NewTaskPane? _newPane;
+
+    /// <summary>The path of the page the new task was last shown on.</summary>
+    private string? _namedAt;
+
     private long? _shownTaskId;
     private bool _isNaming;
     private bool _isOwn;
@@ -60,6 +73,18 @@ else
     [Parameter]
     public bool AreNewTasksOwn { get; set; }
 
+    /// <summary>Whom the page gives new tasks to; null while that is read, and on a page that gives them to nobody.</summary>
+    [Parameter]
+    public NewTaskHand? Hand { get; set; }
+
+    /// <summary>What reading whom the page gives new tasks to was refused for; null while nothing refused it.</summary>
+    [Parameter]
+    public Refusal? HandRefusal { get; set; }
+
+    /// <summary>Whether the page at a path shows the same kind of thing as this one, where a new task someone filled in stays open; null where it stays on this page alone.</summary>
+    [Parameter]
+    public Func<string, bool>? KeepsNewTaskAt { get; set; }
+
     /// <summary>Closes the pane.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -76,9 +101,11 @@ else
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    private bool IsHandAwaited => _beginning.Hand is not null && Hand is null;
+
     public void Dispose() => Page.Leave(this);
 
-    public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(Beginning.EMPTY));
+    public Task BeginTaskAsync() => _isNaming && _beginning == Beginning.EMPTY ? Task.CompletedTask : AskBeforeAsync(() => BeginAsync(Beginning.EMPTY));
 
     public Task BeginTaskAsync(string name) => AskBeforeAsync(() => BeginAsync(new Beginning { Name = name }));
 
@@ -93,8 +120,14 @@ else
     /// <summary>Opens the pane of a new task that is due on a day.</summary>
     public Task BeginTaskAsync(NewTaskDay day) => AskBeforeAsync(() => BeginAsync(new Beginning { Day = day }));
 
-    /// <summary>Runs <paramref name="leave" />, which takes the open task off the page, once its description is saved or the person agrees to lose what is not; at once when no task is open.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => TaskId is null || _isNaming || _pane is null ? leave() : _pane.AskBeforeAsync(leave);
+    /// <summary>Runs <paramref name="leave" />, which takes the open or new task off the page, once what is written in it is saved or the person agrees to lose what is not; at once when neither is open.</summary>
+    public Task AskBeforeAsync(Func<Task> leave)
+    {
+        if (_isNaming && _newPane is not null)
+            return _newPane.AskBeforeAsync(() => LeaveNewTaskAsync(leave));
+
+        return TaskId is null || _isNaming || _pane is null ? leave() : _pane.AskBeforeAsync(leave);
+    }
 
     /// <summary>Shows a status that the page gives a task and sends as <paramref name="sending" /> at once when it is the open one.</summary>
     /// <returns>The sending.</returns>
@@ -104,6 +137,13 @@ else
             _pane?.Follow(request, sending);
 
         return sending;
+    }
+
+    private Task LeaveNewTaskAsync(Func<Task> leave)
+    {
+        _isNaming = false;
+        StateHasChanged();
+        return leave();
     }
 
     private async Task BeginAsync(Beginning beginning)
@@ -116,6 +156,7 @@ else
             _beginningCount++;
 
         _beginning = beginning;
+        _namedAt = Navigation.PagePath();
         _isNaming = true;
         StateHasChanged();
     }
@@ -124,6 +165,7 @@ else
     {
         Page.Follow(this);
         _isNaming = Page.TakeBegunTask();
+        _namedAt = Navigation.PagePath();
     }
 
     protected override void OnParametersSet()
@@ -132,6 +174,8 @@ else
             _isNaming = false;
 
         _shownTaskId = TaskId;
+        if (_isNaming)
+            FollowPage();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -141,6 +185,31 @@ else
 
         _isFocusOwed = false;
         await Elements.FocusIfLostAsync(TaskPane.PANE_ID);
+    }
+
+    /// <summary>Closes the pane of a new task that another page than it was begun on does not keep, and gives the task to whom the page shows.</summary>
+    private void FollowPage()
+    {
+        string path = Navigation.PagePath();
+        if (path != _namedAt)
+        {
+            _isNaming = KeepsNewTaskAt?.Invoke(path) == true && _newPane is { IsChanged: true };
+            _namedAt = path;
+        }
+
+        if (_beginning.Hand is { } hand && Hand is not null && Hand.Person.Id != hand.Person.Id)
+            _beginning = _beginning with { Hand = Hand };
+    }
+
+    /// <summary>Whether the pane of a new task stays as it is when the page goes to <paramref name="target" />.</summary>
+    private bool IsNewTaskKeptAt(string target)
+    {
+        Uri address = Navigation.ToAbsoluteUri(target);
+        if (OPENING_QUERIES.Any(name => address.HasQuery(name)))
+            return false;
+
+        string? path = Navigation.PathOf(address);
+        return path is not null && (path == Navigation.PagePath() || KeepsNewTaskAt?.Invoke(path) == true);
     }
 
     private async Task StopNamingAsync()

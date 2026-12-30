@@ -1,0 +1,44 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="rule-use-note">
+    <p>@Localizer["StandingLossIntro"]</p>
+    <ItemList TItem="StandingLoss" Id="@($"{Id}-people")" Items="Losses" IsPlain="true" EmptyText="@string.Empty" ItemKey="loss => loss.Person.Id">
+        <ItemTemplate Context="loss">
+            <PersonAvatar PersonId="loss.Person.Id" Name="@loss.Person.Name" IsSmall="true"/>
+            <div class="list-col-grow flex min-w-0 flex-col items-start wrap-anywhere">
+                <UserText Text="@loss.Person.Name"/>
+                <span class="text-muted text-sm">
+                    @if (loss.RoleLabel is { } label)
+                    {
+                        @Localizer.WithUserText(loss.IsRequiredReviewer ? "StandingLossBoth" : "StandingLossRole", label)
+                    }
+                    else
+                    {
+                        @Localizer["StandingLossReview"]
+                    }
+                </span>
+            </div>
+        </ItemTemplate>
+    </ItemList>
+    <ToggleField Id="@($"{Id}-keep")" Label="@Localizer["StandingLossKeep"]" Value="ShouldKeep" ValueChanged="ShouldKeepChanged" ValueExpression="() => ShouldKeep"/>
+</div>
+
+@code {
+    /// <summary>The element id; the list and the offer take it with -people and -keep.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Who loses what, at least one person.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StandingLoss> Losses { get; set; } = [];
+
+    /// <summary>Whether the people become Project members, which keeps what they have.</summary>
+    [Parameter, EditorRequired]
+    public bool ShouldKeep { get; set; }
+
+    /// <summary>Runs with the answer to the offer to make them Project members.</summary>
+    [Parameter]
+    public EventCallback<bool> ShouldKeepChanged { get; set; }
+}

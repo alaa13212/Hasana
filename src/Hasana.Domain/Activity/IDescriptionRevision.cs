@@ -6,4 +6,7 @@ public interface IDescriptionRevision
     string Before { get; set; }
 
     string After { get; set; }
+
+    /// <summary>Which writing of the description <see cref="After" /> is.</summary>
+    int Version { get; set; }
 }

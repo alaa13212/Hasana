@@ -86,7 +86,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         await task.InvokeAsync(Unsent.SendAsync);
 
         task.WaitForAssertion(() => Assert.Empty(task.FindAll(NOTE)));
-        Assert.Equal(("Ink", TASK.DescriptionVersion), (Saves[^1].Description, Saves[^1].Over!.Version));
+        Assert.Equal(("Ink", TASK.DescriptionVersion, TASK.DescriptionVersion), (Saves[^1].Description, Saves[^1].Over!.Version, Saves[^1].StartedFrom));
         Assert.Empty(Unsent.Items);
         Assert.Empty(_storage.Values);
     }
@@ -181,7 +181,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         task.WaitForAssertion(() => Assert.Equal(expected, task.Find("#task-description-text").TextContent.Trim()));
         Assert.Empty(Unsent.Items);
         if (picked == "mine")
-            Assert.Equal(("Ink", version), (Saves[^1].Description, Saves[^1].Over!.Version));
+            Assert.Equal(("Ink", version, TASK.DescriptionVersion), (Saves[^1].Description, Saves[^1].Over!.Version, Saves[^1].StartedFrom));
         else
             Assert.Equal(before, Saves.Count);
     }

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Application.People;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -17,13 +18,23 @@ public sealed record WorkReviewView(
     /// <summary>A review before anything is asked.</summary>
     public static WorkReviewView Empty { get; } = new(ReviewOutcome.Pending, IsWithdrawn: false, []);
 
+    /// <summary>The Required reviewers whom a deliverable that waits goes without.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<PersonSummary> UnableRequired => Deliverables.Where(deliverable => deliverable.IsPending).SelectMany(deliverable => deliverable.UnableRequired).DistinctBy(person => person.Id).ToList();
+
+    /// <summary>Whether the Approves given so far count once the work is submitted again.</summary>
+    public bool ShouldCountEarlierApprovals { get; init; }
+
     /// <summary>The ids of the Review types whose deliverables wait.</summary>
     [JsonIgnore]
     public IReadOnlyList<long> WaitingTypeIds => Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.TypeId).OfType<long>().ToList();
 
     /// <summary>The view of <paramref name="review" /> with what <paramref name="readout" /> read beside it.</summary>
     public static WorkReviewView From(WorkReview review, WorkReviewReadout readout) =>
-        new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel);
+        new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel)
+        {
+            ShouldCountEarlierApprovals = readout.ShouldCountEarlierApprovals,
+        };
 
     /// <summary>The review with <paramref name="deliverables" />, and what they come to together.</summary>
     public WorkReviewView With(IReadOnlyList<DeliverableView> deliverables)

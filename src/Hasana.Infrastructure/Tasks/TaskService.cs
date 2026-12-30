@@ -55,6 +55,7 @@ internal sealed class TaskService(
     IProjectActivityLog projectActivity,
     ITaskStatuses statuses,
     IDescriptionHistory descriptions,
+    IReplacedDescriptions replacements,
     INoticeProducer notices,
     IDescriptionMentions mentions,
     ICurrentSession session,
@@ -74,6 +75,7 @@ internal sealed class TaskService(
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
+    ITaskRowFacetReader rowFacets,
     ITaskRowRightsReader rowRights,
     IGivenLikes likes,
     IGivenAppreciations appreciations,
@@ -97,6 +99,7 @@ internal sealed class TaskService(
         List<SectionView> subtasks = await ReadSubtasksAsync(taskId, new TaskRowsReader(scope, workingCalendar.Today), cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesWithSectionsAsync(task.Id, cancellationToken);
+        IReadOnlyList<TaskFieldView> fields = await facets.ReadFieldsAsync(task.Id, homes, cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
@@ -113,10 +116,10 @@ internal sealed class TaskService(
             TeamRights = teamRights,
             Description = description,
             DescriptionHtml = descriptionHtml,
-            SubtaskSections = subtasks,
+            SubtaskSections = await rowFacets.AddToAsync(subtasks, fields.Select(field => field.FieldId).ToList(), cancellationToken),
             CanAssign = await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             Homes = homes,
-            Fields = await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
+            Fields = fields,
             Tags = await facets.ReadTagsAsync(task.Id, homes, cancellationToken),
             Followers = followers,
             CanAddToProject = isReadThroughProject && scope.CanWorkOnProjects,
@@ -227,9 +230,13 @@ internal sealed class TaskService(
             {
                 TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
                 string previous = task.Description;
-                standing = await texts.DescribeAsync(task, WrittenText.From(form, description), cancellationToken);
-                if (standing.DidChange)
-                    await RecordDescriptionAsync(task, previous, cancellationToken);
+                WrittenText written = WrittenText.From(form, description);
+                standing = await texts.DescribeAsync(task, written, cancellationToken);
+                if (!standing.DidChange)
+                    return;
+
+                DescriptionRevision? revision = await RecordDescriptionAsync(task, previous, cancellationToken);
+                await replacements.TellAsync(new DescriptionReplacement(task, previous, written, revision), cancellationToken);
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
@@ -418,11 +425,12 @@ internal sealed class TaskService(
 
     private static DescribedItem Described(long taskId) => new(DescribedKind.Task, taskId);
 
-    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions.</summary>
-    private async Task RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
+    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions; answers what the history keeps of the change.</summary>
+    private async Task<DescriptionRevision?> RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
     {
-        await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
+        DescriptionRevision? revision = await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
         await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, task.Description), cancellationToken);
+        return revision;
     }
 
     /// <summary>Adds a task for each name of <paramref name="form" />, whose answers passed their rules.</summary>

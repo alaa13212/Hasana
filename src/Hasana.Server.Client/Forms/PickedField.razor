@@ -7,7 +7,7 @@
 <div class="picked-field">
     <span class="label">@Label</span>
     <PropertyPicker TValue="long?" Id="@Id" Class="assignee-field-picker" Label="@Label" ButtonLabel="@Localizer["SettingValue", Label.Isolated(), ItemText(null).Isolated()]" Items="Choices" ItemText="ItemText" SearchLabel="@(SearchLabel ?? Localizer["Search"])"
-                    EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Plus" IsFocused="IsFocused" IsPicked="itemId => Value.Contains(itemId!.Value)" ValueChanged="ToggleAsync">
+                    EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Plus" IsFocused="IsFocused" IsPicked="itemId => Value.Contains(itemId!.Value)" ItemNote="NoteOf" ValueChanged="ToggleAsync">
         <Leading Context="itemId">
             @if (ItemIcon is not null && Items.FirstOrDefault(item => item.Id == itemId) is { } item)
             {
@@ -23,6 +23,10 @@
                 <li @key="item.Id" class="picked-chip">
                     @ItemIcon?.Invoke(item)
                     <UserText Text="@item.Name"/>
+                    @if (Marked.Contains(item.Id))
+                    {
+                        <span class="badge badge-ghost badge-sm">@MarkedText</span>
+                    }
                     @if (Locked.Contains(item.Id))
                     {
                         <span class="badge badge-ghost badge-sm">@LockedText</span>
@@ -53,11 +57,17 @@
     [Parameter]
     public RenderFragment<TItem>? ItemIcon { get; set; }
 
+    /// <summary>What an offered item says of itself after its words; null for nothing.</summary>
+    [Parameter]
+    public Func<TItem, string?>? ItemNote { get; set; }
+
     /// <summary>What the box that narrows the items asks for; null for any search.</summary>
     [Parameter]
     public string? SearchLabel { get; set; }
 
     private IReadOnlyList<long?> Choices => Items.Select(item => (long?)item.Id).ToList();
+
+    private string? NoteOf(long? itemId) => Marked.Contains(itemId!.Value) ? MarkedText : ItemNote is not null && Items.FirstOrDefault(item => item.Id == itemId) is { } item ? ItemNote(item) : null;
 
     /// <summary>Picks the item with <paramref name="itemId" />, or takes it off unless it stays.</summary>
     private Task ToggleAsync(long? itemId)

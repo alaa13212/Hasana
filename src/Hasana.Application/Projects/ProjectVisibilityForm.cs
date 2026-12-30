@@ -11,4 +11,7 @@ public sealed class ProjectVisibilityForm
 
     [DefinedValue(Refusal.UnknownVisibility)]
     public ItemVisibility Visibility { get; set; }
+
+    /// <summary>What the caller answered about those who lose their Project role or required review; null when they were not asked.</summary>
+    public StandingLossAnswer? Losses { get; set; }
 }

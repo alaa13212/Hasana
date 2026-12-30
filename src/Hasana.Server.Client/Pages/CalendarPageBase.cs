@@ -41,8 +41,8 @@ public abstract class CalendarPageBase : NamedViewPageBase
     /// <summary>The completion filter the layout shown starts with; null while that is not known.</summary>
     protected abstract TaskFilter? OwnCompletionFilter { get; }
 
-    /// <summary>The query parameters that hold which tasks the page now shows by their completion.</summary>
-    protected virtual Dictionary<string, object?> CompletionQuery => new() { [ProjectLink.SHOW_QUERY] = LayoutAddress.WriteShow(PickedCompletionFilter) };
+    /// <summary>The query parameters that hold what the page now shows of its tasks, by their completion and in any other way it offers.</summary>
+    protected virtual Dictionary<string, object?> ShownQuery => new() { [ProjectLink.SHOW_QUERY] = LayoutAddress.WriteShow(PickedCompletionFilter) };
 
     /// <summary>Whether the Calendar view's list of a day is open.</summary>
     protected bool IsDayListed { get; set; }
@@ -131,7 +131,7 @@ public abstract class CalendarPageBase : NamedViewPageBase
     protected virtual Task PickCompletionFilterAsync(TaskFilter filter)
     {
         PickedCompletionFilter = filter == OwnCompletionFilter ? null : filter;
-        return MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
+        return MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(ShownQuery)));
     }
 
     /// <summary>Shows another month or week, or another day of the one shown, and names it in the address.</summary>

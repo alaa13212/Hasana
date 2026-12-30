@@ -29,4 +29,25 @@ public interface IPersonService
     /// </summary>
     [Authorize]
     Task ReactivateAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes an active person who has joined a workspace admin. Changes nothing for one who is, and refuses with <see cref="Refusal.UnknownPerson" />, <see cref="Refusal.PersonDeactivated" />,
+    ///     <see cref="Refusal.PersonNotJoined" /> and, while the provider's groups are the Team source, <see cref="Refusal.WorkspaceAdminsFollowProvider" />.
+    /// </summary>
+    [Authorize]
+    Task MakeWorkspaceAdminAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Takes the workspace admin role from a person, the caller too. Changes nothing for one who has none, and refuses with <see cref="Refusal.UnknownPerson" />,
+    ///     <see cref="Refusal.LastWorkspaceAdmin" /> and, while the provider's groups are the Team source, <see cref="Refusal.WorkspaceAdminsFollowProvider" />.
+    /// </summary>
+    [Authorize]
+    Task RemoveWorkspaceAdminAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Removes another person's authenticator code without asking for it, and ends their agents, push and, at their re-checks, sessions. Refuses with <see cref="Refusal.UnknownPerson" />,
+    ///     <see cref="Refusal.AuthenticatorCodeNotSet" /> and, for the caller themselves, <see cref="Refusal.CannotRemoveOwnAuthenticatorCode" />.
+    /// </summary>
+    [Authorize]
+    Task RemoveAuthenticatorCodeAsync(long personId, CancellationToken cancellationToken);
 }

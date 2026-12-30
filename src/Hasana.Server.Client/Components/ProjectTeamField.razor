@@ -2,8 +2,17 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
+@using Hasana.Application.Refusals
 @using Hasana.Domain.Teams
+@using Hasana.Domain.Visibility
+@using Hasana.RemoteService
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject ITeamService Teams
+@inject IProjectService Projects
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
+@inject ILogger<ProjectTeamField> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Project.CanEdit)
@@ -12,12 +21,42 @@
         <a class="project-field-person" href="@TeamLink.PathOf(Project.TeamId)" aria-label="@OpenText" title="@OpenText"><Icon Name="IconName.Teams" Class="size-3.5"/></a>
         <span class="cell-edit">
             <PropertyPicker TValue="long" Id="@Id" Label="@Localizer["OwningTeam"]" ButtonLabel="@Localizer["FilterFieldValue", Localizer["OwningTeam"].Value.Isolated(), Project.TeamName.Isolated()]" Items="Choices" ItemText="NameOf"
-                            SearchLabel="@Localizer["FindTeam"]" IsReading="_teams is null && Refusal is null" OnOpening="ReadTeamsAsync" Value="Project.TeamId" ValueChanged="HandAsync">
+                            SearchLabel="@Localizer["FindTeam"]" IsReading="_teams is null && Refusal is null" OnOpening="ReadTeamsAsync" Value="Project.TeamId" ValueChanged="AskAsync">
                 <Face><span class="truncate"><UserText Text="@Project.TeamName"/></span></Face>
             </PropertyPicker>
         </span>
     </span>
     <RefusalAlert Refusal="Refusal"/>
+    <ConfirmDialog @ref="_dialog" Id="@DialogId" Title="@Localizer["HandProjectTitle"]" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Localizer["HandProject"]" ConfirmClass="btn-primary" OnConfirm="HandAsync">
+        <Message>
+            @if (_move is { } move)
+            {
+                @Localizer.WithUserText("HandProjectIntro", move.TeamName, Project.TeamName)
+                @if (IsPrivate)
+                {
+                    @(" ")@Localizer["HandPrivateProjectNote"]
+                }
+            }
+        </Message>
+        <Details>
+            @if (_move is { Refusal: not null } unknown)
+            {
+                <RefusalAlert Refusal="unknown.Refusal"/>
+            }
+            else if (_move is { Losses: { Count: > 0 } losses } losing)
+            {
+                <StandingLossList Id="@($"{Id}-losses")" Losses="losses" @bind-ShouldKeep="losing.ShouldKeep"/>
+            }
+            else if (_move is { IsUnchecked: true })
+            {
+                <p class="rule-use-note text-muted" role="status">@Localizer["StandingLossUnknown"]</p>
+            }
+            else if (_move is { Losses: null } && IsPrivate)
+            {
+                <p class="rule-use-note text-muted" role="status">@Localizer["StandingLossChecking"]</p>
+            }
+        </Details>
+    </ConfirmDialog>
 }
 else
 {
@@ -25,7 +64,14 @@ else
 }
 
 @code {
+    /// <summary>How long the search for who loses something may take before it is given up.</summary>
+    public static readonly TimeSpan CHECK_LIMIT = TimeSpan.FromSeconds(5);
+
     private IReadOnlyList<TeamSummary>? _teams;
+    private ConfirmDialog _dialog = null!;
+
+    /// <summary>The move the person is asked about; null before the first.</summary>
+    private TeamMove? _move;
 
     /// <summary>The element id of the button that names the team, or of the link to it.</summary>
     [Parameter, EditorRequired]
@@ -35,9 +81,13 @@ else
     [Parameter, EditorRequired]
     public ProjectDetail Project { get; set; } = null!;
 
-    /// <summary>Runs with the team the person hands the project to.</summary>
-    [Parameter]
-    public EventCallback<ProjectEditBase> OnEdit { get; set; }
+    /// <summary>Hands the project to the team the person confirmed; answers everyone who loses something when that has to be confirmed first, and nobody otherwise.</summary>
+    [Parameter, EditorRequired]
+    public Func<ProjectEditBase.ToTeam, Task<IReadOnlyList<StandingLoss>>> Hand { get; set; } = null!;
+
+    private string DialogId => $"{Id}-dialog";
+
+    private bool IsPrivate => Project.Visibility == ItemVisibility.Private;
 
     private string OpenText => Localizer["OpenPerson", Project.TeamName.Isolated()];
 
@@ -55,5 +105,56 @@ else
 
     private string NameOf(long teamId) => _teams?.FirstOrDefault(team => team.Id == teamId)?.Name ?? Project.TeamName;
 
-    private Task HandAsync(long teamId) => OnEdit.InvokeAsync(new ProjectEditBase.ToTeam(Project.Id, teamId, NameOf(teamId)));
+    private async Task AskAsync(long teamId)
+    {
+        if (teamId == Project.TeamId)
+            return;
+
+        TeamMove move = new(teamId, NameOf(teamId));
+        _move = move;
+        Task reading = IsPrivate ? ReadLossesAsync(move) : Task.CompletedTask;
+        await Elements.ShowDialogAsync(DialogId);
+        await reading;
+    }
+
+    private async Task ReadLossesAsync(TeamMove move)
+    {
+        _dialog.HoldConfirm();
+        using CancellationTokenSource limit = new(CHECK_LIMIT, Clock);
+        try
+        {
+            move.Losses = await Projects.GetTeamChangeLossesAsync(Project.Id, move.TeamId, limit.Token).WaitAsync(limit.Token);
+        }
+        catch (RefusedException refused)
+        {
+            move.Refusal = refused.Reason;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "Projects: looking for who loses something when {Project} moves to {Team} failed or timed out; it can be confirmed without the list.", Project.Id, move.TeamId);
+            move.IsUnchecked = true;
+        }
+        finally
+        {
+            _dialog.ReleaseConfirm();
+        }
+    }
+
+    /// <summary>Hands the project over as confirmed, and asks again when others lose something too.</summary>
+    private async Task HandAsync()
+    {
+        TeamMove move = _move!;
+        IReadOnlyList<StandingLoss> unconfirmed = await Hand(new ProjectEditBase.ToTeam(Project.Id, move.TeamId, move.TeamName)
+        {
+            Losses = move.Losses is { } losses ? StandingLossAnswer.To(losses, move.ShouldKeep) : null,
+        });
+        if (unconfirmed.Count == 0 || HasLeft || _move != move)
+            return;
+
+        move.Losses = unconfirmed;
+        move.Refusal = null;
+        move.IsUnchecked = false;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(DialogId);
+    }
 }

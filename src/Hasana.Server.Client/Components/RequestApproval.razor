@@ -48,12 +48,16 @@
         <ChildContent>
             @if (Model is DecisionRequestForm decision)
             {
-                <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
+                <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" OutsiderIds="_options.OutsiderIds" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
                                 Prefill="write => Prefill(decision, write)"/>
             }
             else
             {
                 <ReviewRequestFields @key="Model" TaskId="Detail.Id" Prefill="write => Prefill(Model, write)" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null" OnUploaded="StateHasChanged"/>
+                @if (AskedBefore(Picked.TypeId) is { IsPending: false } before)
+                {
+                    <NextRoundHints Id="next-round-typed" Deliverable="before" ShouldCount="Detail.Review is { ShouldCountEarlierApprovals: true }" IsRequiredNamed="false"/>
+                }
                 <TextField @key="@((Model, true))" Id="@NOTE_ID" Label="@Localizer["NoteToReviewers"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="((RequestApprovalForm)Model).Note"/>
             }
         </ChildContent>
@@ -191,10 +195,13 @@
         IsRequired = type.IsRequired,
     };
 
+    /// <summary>The task's deliverable of the Review type with <paramref name="typeId" />; null for none, or no type.</summary>
+    private DeliverableView? AskedBefore(long? typeId) => typeId is null ? null : Detail.Review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == typeId);
+
     /// <summary>The form a Work review type starts from: the defaults of the type, or what the task's deliverable of that type asks now.</summary>
     private RequestApprovalForm ReviewOf(OfferedReviewType type)
     {
-        DeliverableView? asked = Detail.Review?.Deliverables.LastOrDefault(deliverable => deliverable.TypeId == type.Id);
+        DeliverableView? asked = AskedBefore(type.Id);
         DeliverableForm part = asked is null
             ? new DeliverableForm
             {
@@ -208,15 +215,23 @@
             {
                 Name = asked.Name,
                 IsOptional = asked.IsOptional,
-                ReviewerIds = asked.Reviewers.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
-                ApprovalsAsked = asked.ApprovalsAsked,
+                ApprovalsAsked = ApprovalsAskedAgain(asked),
                 Link = asked.Link,
             };
         part.TypeId = type.Id;
         part.DueDate = type.DueDate;
         return new RequestApprovalForm { Deliverables = [part] };
+    }
+
+    /// <summary>How many approvals the next round of <paramref name="asked" /> asks for: as many as before, or as many as there are still people and a team to ask.</summary>
+    private int? ApprovalsAskedAgain(DeliverableView asked)
+    {
+        IReadOnlyList<long> required = asked.IsOptional ? [] : _options.RequiredOn(asked.Id, Me?.Id);
+        int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Count(id => id != Me?.Id) + (asked.Team is null ? 0 : 1);
+        return asked.ApprovalsAsked is { } count && askedCount > 0 ? Math.Min(count, askedCount) : asked.ApprovalsAsked;
     }
 
     private string TextOf(Choice choice)

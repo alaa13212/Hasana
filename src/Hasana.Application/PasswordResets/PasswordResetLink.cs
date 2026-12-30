@@ -8,7 +8,7 @@ public static class PasswordResetLink
 
     public static readonly TimeSpan LIFETIME = TimeSpan.FromHours(1);
 
-    /// <summary>How long after a link was emailed no other is sent to the same person, unless it was used.</summary>
+    /// <summary>How long after a link was emailed no other is emailed to the same person, unless it was used.</summary>
     public static readonly TimeSpan RESEND_WAIT = TimeSpan.FromMinutes(5);
 
     /// <summary>The link's path, relative to the install's address.</summary>

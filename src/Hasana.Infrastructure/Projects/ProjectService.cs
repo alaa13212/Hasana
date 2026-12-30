@@ -26,12 +26,13 @@ using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskRowFacetReader rowFacets, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, ITaskReviewers reviewers, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -69,8 +70,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
             activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
-            foreach (long memberId in memberIds)
-                await notices.ProduceAddedToProjectAsync(project.Id, memberId, cancellationToken);
+            if (memberIds.Count > 0)
+                await notices.ProduceAddedToProjectAsync(project.Id, memberIds, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
             id = project.Id;
@@ -114,9 +115,19 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             foreach (Form ownIntake in await db.Forms.IgnoreQueryFilters().Where(item => item.ProjectId == project.Id && item.IntakeTeamId == form.TeamId).ToListAsync(cancellationToken))
                 ownIntake.SendTo(new FormTarget(form.TeamId), form.TeamId);
 
+            await SettleLossesAsync(project, form.Losses, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             await standing.DropUnreadableAsync(entry => entry.ProjectId == project.Id, cancellationToken);
         }, cancellationToken);
+
+    public async Task<IReadOnlyList<StandingLoss>> GetTeamChangeLossesAsync(long projectId, long teamId, CancellationToken cancellationToken)
+    {
+        await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
+        await access.RequireCreateAsync(teamId, cancellationToken);
+        Project moved = await db.Projects.AsNoTracking().SingleAsync(project => project.Id == projectId, cancellationToken);
+        moved.TeamId = teamId;
+        return await standing.ReadLossesAsync(moved, cancellationToken);
+    }
 
     public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(() => ReadProjectAsync(query, cancellationToken));
 
@@ -177,8 +188,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             await db.HoldActivePeopleAsync([personId], cancellationToken);
-            if (await members.AddToProjectAsync(form.ProjectId, personId, cancellationToken))
-                await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
+            await AddAsMembersAsync(form.ProjectId, [personId], cancellationToken);
         }, cancellationToken);
     }
 
@@ -226,10 +236,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            ItemVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
+            Project changed = await db.Projects.AsNoTracking().SingleAsync(project => project.Id == form.ProjectId, cancellationToken);
+            ItemVisibility previous = changed.Visibility;
             if (previous == form.Visibility)
                 return;
 
+            changed.Visibility = form.Visibility;
+            await SettleLossesAsync(changed, form.Losses, cancellationToken);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
@@ -314,7 +327,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             .Where(rule => rule.ProjectId == projectId)
             .Select(rule => rule.Person)
             .ToListAsync(cancellationToken);
-        return ProjectReviewRules.From(project.ReviewRules, new ReviewRulesReadout(required, await access.CanLeadAsync(project.TeamId, cancellationToken)));
+        return ProjectReviewRules.From(project.ReviewRules, new ReviewRulesReadout(required, await reviewers.ReadUnableAsync(project.TeamId, required, cancellationToken), await access.CanLeadAsync(project.TeamId, cancellationToken)));
+    }
+
+    public async Task<IReadOnlyList<PersonSummary>> GetReviewerCandidatesAsync(long projectId, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(projectId, cancellationToken);
+        return await access.CanLeadAsync(project.TeamId, cancellationToken) ? await reviewers.ReadEligibleAsync(project.TeamId, cancellationToken) : [];
     }
 
     public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
@@ -328,7 +347,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
             await db.Entry(project).Collection(item => item.RequiredReviewers).LoadAsync(cancellationToken);
             List<long> added = wanted.Where(id => project.RequiredReviewers.All(rule => rule.PersonId != id)).ToList();
-            await db.RequireActivePeopleAsync(added, cancellationToken);
+            await reviewers.RequireAbleAsync(new AskedPeople(added, [project.TeamId], Refusal.GuestCannotReview), cancellationToken);
 
             bool isChanged = project.ReviewRules != form.ToRules() || project.RequiredReviewers.Any(rule => !wanted.Contains(rule.PersonId)) || added.Count > 0;
             if (isChanged)
@@ -367,6 +386,37 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             reach.Record(db, [new LiveItem(LiveItemKind.Project, form.ProjectId)]);
     }
 
+    /// <summary>
+    ///     Within the open change that leaves <paramref name="changed" /> as given, makes those who would lose their Project role or required review Project members when
+    ///     <paramref name="answer" /> says so; refuses with an <see cref="UnconfirmedStandingLossException" /> when it does not list them all.
+    /// </summary>
+    private async Task SettleLossesAsync(Project changed, StandingLossAnswer? answer, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StandingLoss> losses = await standing.HoldLossesAsync(changed, cancellationToken);
+        if (losses.Any(loss => answer?.ListedPersonIds.Contains(loss.Person.Id) != true))
+            throw new UnconfirmedStandingLossException(losses);
+
+        if (losses.Count == 0 || answer is not { ShouldAddAsMembers: true })
+            return;
+
+        await AddAsMembersAsync(changed.Id, losses.Select(loss => loss.Person.Id).ToList(), cancellationToken);
+        await changes.SaveSoFarAsync(cancellationToken);
+    }
+
+    /// <summary>Makes each person who is not one yet a Project member, and tells them.</summary>
+    private async Task AddAsMembersAsync(long projectId, IReadOnlyList<long> personIds, CancellationToken cancellationToken)
+    {
+        List<long> added = [];
+        foreach (long personId in personIds)
+        {
+            if (await members.AddToProjectAsync(projectId, personId, cancellationToken))
+                added.Add(personId);
+        }
+
+        if (added.Count > 0)
+            await notices.ProduceAddedToProjectAsync(projectId, added, cancellationToken);
+    }
+
     private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
@@ -390,6 +440,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             ? await sharedLists.ReadAsync(new ProjectListKey(project.Id, isOpenOnly, source.Order, today) { ShouldReadProgress = source.ShouldReadProgress }, project, cancellationToken)
             : await lists.ReadAsync(source, cancellationToken);
         List<SectionView> views = await taskRows.LikeAsync(list.Rows, list.Sections, cancellationToken);
+        List<FieldColumn> fields = [];
+        if (query.Layout is ViewLayout.List or ViewLayout.Board)
+        {
+            fields = await db.FieldsListedBy([project.Id]).OrderBy(field => field.Position).ThenBy(field => field.Id).Select(FieldColumn.FROM_FIELD).ToListAsync(cancellationToken);
+            views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(query.FieldIds).ToList(), cancellationToken);
+        }
+
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
         List<TaskRow> listedRows = views.SelectMany(section => section.Tasks).ToList();
         SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader)
@@ -415,6 +472,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
             Progress = list.Progress,
+            Fields = fields,
             FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
         });
     }

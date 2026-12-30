@@ -19,8 +19,8 @@ internal interface IDependencyLinks
     /// </summary>
     Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignees of the tasks <paramref name="change" /> holds a notice for that still are open and waited on its task, within an open change holding it.</summary>
-    Task TellReleasedAsync(StatusChange change, CancellationToken cancellationToken);
+    /// <summary>Tells the assignees of the tasks <paramref name="released" /> hold a notice for that still are open and waited on the task of the change, once for each task, within an open change holding them.</summary>
+    Task TellReleasedAsync(IReadOnlyList<StatusChange> released, CancellationToken cancellationToken);
 
     /// <summary>Takes the back mark off the open tasks that wait on <paramref name="reopened" /> again, noting it on <paramref name="record" />, if any, within an open change holding it.</summary>
     Task HoldAgainAsync(TaskItem reopened, StatusChange? record, CancellationToken cancellationToken);

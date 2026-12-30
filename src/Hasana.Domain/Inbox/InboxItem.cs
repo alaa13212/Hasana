@@ -12,9 +12,11 @@ using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.WizardRounds;
 using Microsoft.EntityFrameworkCore;
@@ -108,6 +110,15 @@ public sealed class InboxItem
     /// <summary>The id of the attachment that is the Wizard round the item is about; null for any other kind.</summary>
     public long? WizardRoundId { get; set; }
 
+    /// <summary>The id of the project template whose description, or the description of a task of whose Task template, was replaced; null for any other kind.</summary>
+    public long? ProjectTemplateId { get; set; }
+
+    /// <summary>The id of the Task template the description of a task of which was replaced; null for any other kind.</summary>
+    public long? TaskTemplateId { get; set; }
+
+    /// <summary>The id of the change that replaced the recipient's words; null for any other kind.</summary>
+    public long? ReplacedDescriptionId { get; set; }
+
     /// <summary>The id of the item in the Inbox that tells the recipient of the same change and task and asks as much or more; null for an item in the Inbox itself.</summary>
     public long? InFrontId { get; set; }
 
@@ -176,6 +187,18 @@ public sealed class InboxItem
     /// <summary>The Wizard round the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public TaskWizardRound? WizardRound { get; set; }
+
+    /// <summary>The project template the notice is about, whose deletion for good takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public ProjectTemplate? ProjectTemplate { get; set; }
+
+    /// <summary>The Task template the notice is about, whose deletion for good takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public TaskTemplate? TaskTemplate { get; set; }
+
+    /// <summary>The change that replaced the recipient's words, which takes the item with it once it is undone.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public ReplacedDescription? ReplacedDescription { get; set; }
 
     /// <summary>The item in the Inbox this one is kept behind, whose deletion takes this one with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
@@ -384,6 +407,9 @@ public sealed class InboxItem
         GoalName = notice.GoalName;
         AccessRequestId = notice.AccessRequestId;
         WizardRoundId = notice.WizardRoundId;
+        ProjectTemplateId = notice.ProjectTemplateId;
+        TaskTemplateId = notice.TaskTemplateId;
+        ReplacedDescription = notice.ReplacedDescription;
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList();
         IsMentionedInAnswer = notice.IsMentionedInAnswer;

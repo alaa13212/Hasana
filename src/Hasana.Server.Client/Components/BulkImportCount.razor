@@ -1,0 +1,31 @@
+@using Hasana.Application.Import
+@using Hasana.Domain.Import
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="mt-2 flex flex-col gap-2">
+    <p id="bulk-count" class="text-sm">@Localizer["AsanaImportBulkCount".PluralKey(_count), _count]</p>
+    @if (_unsigned > 0)
+    {
+        <p id="bulk-unsigned" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["AsanaImportBulkUnsigned".PluralKey(_unsigned), _unsigned]</p>
+    }
+    else
+    {
+        <p id="bulk-signed" class="text-sm">@Localizer["AsanaImportBulkSigned"]</p>
+    }
+</div>
+
+@code {
+    private int _count;
+    private int _unsigned;
+
+    /// <summary>The projects the bulk import takes.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AsanaProjectView> Projects { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        _count = Projects.Count;
+        _unsigned = Projects.Count(project => project.SignOff != MappingSignOff.SignedOff);
+    }
+}

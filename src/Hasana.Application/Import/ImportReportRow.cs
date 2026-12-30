@@ -12,6 +12,9 @@ public sealed record ImportReportRow(long Id, ImportReportKind Kind, string Sour
     /// <summary>Whether the entry is about the whole load instead of one project, portfolio, goal or project template.</summary>
     public bool IsAboutWholeLoad => SourceGid.Length == 0;
 
+    /// <summary>The task the entry is about, or that lost what <c>Subject</c> names; null for an entry about no one task, for a task the load did not make and once the task is gone.</summary>
+    public ImportReportTask? Task { get; init; }
+
     /// <summary>The name of the Task template the entry is about, or that lost what <c>Subject</c> names; null for any other entry.</summary>
     public string? Template { get; init; }
 
@@ -24,9 +27,10 @@ public sealed record ImportReportRow(long Id, ImportReportKind Kind, string Sour
     /// <summary>The number the goal arrived at, for one that arrived at another figure than Asana's; null for nowhere and in any other entry.</summary>
     public GoalAmount? Figure { get; init; }
 
-    /// <summary>The row of <paramref name="entry" />, whose project is loaded.</summary>
-    public static ImportReportRow From(ImportReportEntry entry) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn)
+    /// <summary>The row of <paramref name="entry" />, whose project is loaded, about <paramref name="task" />, null for none.</summary>
+    public static ImportReportRow From(ImportReportEntry entry, ImportReportTask? task) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn)
     {
+        Task = task,
         Template = entry.Template,
         ProjectTemplate = ImportReportProjectTemplate.From(entry),
         AsanaFigure = AmountOf(entry.AsanaFigure),

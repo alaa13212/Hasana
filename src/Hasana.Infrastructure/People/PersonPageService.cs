@@ -8,6 +8,7 @@ using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
@@ -58,8 +59,9 @@ internal sealed class PersonPageService(
             throw new RefusedException(Refusal.UnknownTeam);
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        IQueryable<TeamMembership> members = db.TeamMemberships.OfActivePeople().Where(membership => membership.TeamId == teamId);
         return await db.Tasks.Where(scope.Tasks)
-            .Where(task => task.ClosedAt == null && db.TeamMemberships.Any(membership => membership.TeamId == teamId && membership.PersonId == task.AssigneeId))
+            .Where(task => task.ClosedAt == null && members.Any(membership => membership.PersonId == task.AssigneeId))
             .SelectTested(db.IsLateOn(calendar.Today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate })
             .GroupBy(task => task.PersonId)
             .Select(person => new MemberWork(person.Key, person.Count(), person.Count(task => task.IsLate)))

@@ -4,7 +4,7 @@
 
 <PageHeading Text="@Localizer["Settings"]"/>
 <div id="settings-groups" class="settings-groups">
-    @foreach (SettingsGroup group in SettingsGroup.For(Person))
+    @foreach (SettingsGroup group in SettingsGroup.For(Person, State))
     {
         <PageSection @key="group.NameKey" Heading="@Localizer[group.NameKey]">
             <div class="settings-cards">
@@ -30,4 +30,8 @@
     /// <summary>The person signed in, whose rights decide which settings are listed.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>How people sign in, which decides whether changing a password is listed; null where unknown.</summary>
+    [CascadingParameter]
+    private SignInState? State { get; set; }
 }

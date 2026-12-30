@@ -7,4 +7,7 @@ public sealed record DescriptionSave(string Text, bool IsLeaving, SaveTurn Turn)
 {
     /// <summary>What the text was written over, for one that waited for a connection; null for one that replaces whatever stands.</summary>
     public WrittenOver? Over { get; init; }
+
+    /// <summary>Which writing of the text its writer started from.</summary>
+    public required int StartedFrom { get; init; }
 }

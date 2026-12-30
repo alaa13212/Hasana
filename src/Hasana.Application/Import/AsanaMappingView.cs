@@ -19,6 +19,12 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
     /// <summary>Whether the import was closed, which leaves the mapping read only.</summary>
     public bool IsClosed { get; init; }
 
+    /// <summary>How many of the caller's Project rows, those not read yet among them, await Sign-off.</summary>
+    public int AwaitingCount { get; init; }
+
+    /// <summary>How many of the caller's Project rows, those not read yet among them, were sent back.</summary>
+    public int SentBackCount { get; init; }
+
     /// <summary>The mapping of <paramref name="projects" /> with what a workspace admin sees besides, <paramref name="adminPart" />.</summary>
     public static AsanaMappingView From(AsanaMappingProjects projects, AsanaMappingAdminPart adminPart) =>
         new(projects.Rows, projects.Count, adminPart.UnmatchedTeams, adminPart.Users, adminPart.UserCount)
@@ -28,5 +34,7 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
             GoalTeams = adminPart.GoalTeams,
             GoalTeamCount = adminPart.GoalTeamCount,
             IsClosed = projects.IsClosed,
+            AwaitingCount = projects.AwaitingCount,
+            SentBackCount = projects.SentBackCount,
         };
 }

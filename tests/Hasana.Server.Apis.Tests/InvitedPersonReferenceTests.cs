@@ -97,6 +97,7 @@ public sealed class InvitedPersonReferenceTests(PostgresContainer postgres) : IA
     [InlineData(Described.Task)]
     [InlineData(Described.Project)]
     [InlineData(Described.Goal)]
+    [InlineData(Described.Template)]
     public async Task Someone_only_the_history_of_a_description_mentions_stays(Described item)
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
@@ -109,6 +110,11 @@ public sealed class InvitedPersonReferenceTests(PostgresContainer postgres) : IA
         {
             await _workspace.Server.Api<IProjectOverviewService>(_lina.Browser).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = Mention }, Ct);
             await db.Projects.ExecuteUpdateAsync(setters => setters.SetProperty(project => project.Description, string.Empty), Ct);
+        }
+        else if (item == Described.Template)
+        {
+            await _workspace.Server.Api<IProjectTemplateService>(_lina.Browser).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = await CreateTemplateAsync(), Description = Mention }, Ct);
+            await db.ProjectTemplates.ExecuteUpdateAsync(setters => setters.SetProperty(template => template.Description, string.Empty), Ct);
         }
         else
         {
@@ -191,5 +197,6 @@ public sealed class InvitedPersonReferenceTests(PostgresContainer postgres) : IA
         Task,
         Project,
         Goal,
+        Template,
     }
 }

@@ -28,6 +28,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.Mentions;
 using Hasana.Application.MyWork;
 using Hasana.Application.Palette;
+using Hasana.Application.PasswordChanges;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
@@ -398,7 +399,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), new SelectionStanding([], [], 0));
         server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default), []);
-        server.Answer<ISelectionService>(service => service.SetStatusAsync(default!, default));
+        server.Answer<ISelectionService, SelectionStatusResult>(service => service.SetStatusAsync(default!, default), SelectionStatusResult.NONE);
         server.Answer<ISelectionService>(service => service.AddTagAsync(default!, default));
         server.Answer<ISelectionService>(service => service.RemoveTagAsync(default!, default));
         server.Answer<ISelectionService>(service => service.FollowAsync(default!, default));
@@ -413,7 +414,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService>(service => service.RemoveFromProjectAsync(default!, default));
         server.Answer<ISelectionService>(service => service.ForwardAsync(default!, default));
         server.Answer<ISelectionService>(service => service.ClaimAsync(default!, default));
-        server.Answer<ISelectionService>(service => service.DeclineAsync(default!, default));
+        server.Answer<ISelectionService, SelectionStatusResult>(service => service.DeclineAsync(default!, default), SelectionStatusResult.NONE);
         server.Answer<ISelectionService>(service => service.ReturnToIntakeAsync(default!, default));
         server.Answer<ISelectionService>(service => service.HandOffAsync(default!, default));
         server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
@@ -434,6 +435,10 @@ internal static class DefaultServerAnswers
         server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Array.Empty<ListedPerson>());
         server.Answer<IPersonService>(service => service.DeactivateAsync(0, default));
         server.Answer<IPersonService>(service => service.ReactivateAsync(0, default));
+        server.Answer<IPersonService>(service => service.MakeWorkspaceAdminAsync(0, default));
+        server.Answer<IPersonService>(service => service.RemoveWorkspaceAdminAsync(0, default));
+        server.Answer<IPersonService>(service => service.RemoveAuthenticatorCodeAsync(0, default));
+        server.Answer<IPasswordChangeService>(service => service.ChangeAsync(default!, default));
 
         server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), Array.Empty<WaitingInvite>());
         server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Haddad", TOKEN, false));
@@ -491,6 +496,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService>(service => service.MoveTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
+        server.Answer<ITeamService, int>(service => service.CountTasksLeftByAsync(0, 0, default), 0);
         server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
             teamId => new TeamPolicies(teamId, false, false, Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS, [], [], [], []));
         server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
@@ -581,8 +587,10 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
         server.Answer<IProjectService, long>(service => service.AddSectionAsync(default!, default), 201L);
         server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
+        server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetReviewerCandidatesAsync(0, default), [HUDA, SAAD, MONA]);
         server.Answer<IProjectService>(service => service.RenameAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetTeamAsync(default!, default));
+        server.Answer<IProjectService, IReadOnlyList<StandingLoss>>(service => service.GetTeamChangeLossesAsync(0, 0, default), Array.Empty<StandingLoss>());
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
@@ -673,6 +681,8 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult());
         server.Answer<ITaskUndoService>(service => service.UndoAsync(default, default));
         server.Answer<ITaskUndoService>(service => service.CloseAsync(default, default));
+        server.Answer<ITaskUndoService, int>(service => service.UndoEachAsync(default!, default), 0);
+        server.Answer<ITaskUndoService>(service => service.CloseEachAsync(default!, default));
         server.Answer<ITaskService>(service => service.ReturnTaskAsync(default!, default));
         server.Answer<ITaskService>(service => service.HandOffAsync(default!, default));
         server.Answer<ITaskService>(service => service.RenameTaskAsync(default!, default));

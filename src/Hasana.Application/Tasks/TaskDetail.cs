@@ -15,7 +15,7 @@ using System.Text.Json.Serialization;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project, <c>RequestChain</c> while nobody handed the task off; <c>IsToReassign</c> when the open task's assignee has left its team.</summary>
+/// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project, <c>RequestChain</c> while nobody handed the task off; <c>IsToReassign</c> when the open task's assignee is not in its team or is deactivated.</summary>
 /// <param name="Description">As the editor shows it, with names looked up for the caller.</param> <param name="DescriptionVersion">Which writing of the description it is.</param>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects, is the assignee, or leads or dispatches the assignee team.</param> <param name="CanReturn">Whether the caller is the assignee and the task is open.</param> <param name="CanMarkMilestone">Whether the caller may change the task, and a Delivery project owns it or it is a Milestone already.</param> <param name="CanFollow">Whether the caller may make themselves a Follower.</param>
 public sealed record TaskDetail(
@@ -74,6 +74,9 @@ public sealed record TaskDetail(
     /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
     public bool IsOutside { get; init; }
 
+    /// <summary>Whether the assignee is deactivated.</summary>
+    public bool IsAssigneeDeactivated { get; init; }
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
@@ -114,7 +117,7 @@ public sealed record TaskDetail(
         return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, canChange, [], row.Assignee, rights is { CanAssign: true }, [], [], [], [],
             IsFollowing: rights?.Allows(TaskActs.StopFollowing) == true, CanAddToProject: rights?.Allows(TaskActs.AddToProject) == true, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount },
             CanReturn: AssignmentRule.MayPassOn(row.Assignee?.Id, readerId) && !row.Status.IsClosed(), Review: row.IsReviewed ? WorkReviewView.Empty : null,
-            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
+            IsToReassign: row.IsToReassign, DueDate: row.DueDate, OriginalDueDate: row.OriginalDueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
             StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
         {
             Likes = row.Likes,
@@ -157,6 +160,7 @@ public sealed record TaskDetail(
             CanDuplicate = readout.CanDuplicate,
             HasReviewTypeLeft = readout.HasReviewTypeLeft,
             Appreciations = readout.Appreciations,
+            IsAssigneeDeactivated = task.Assignee is { IsDeactivated: true },
         };
     }
 
@@ -192,7 +196,7 @@ public sealed record TaskDetail(
 
     /// <summary>The task assigned to <paramref name="person" /> in <paramref name="team" />, or to the team alone; to the team it has when that is null.</summary>
     public TaskDetail AssignedTo(PersonSummary? person, AssigneeTeam? team) =>
-        this with { Assignee = person, AssigneeTeam = team ?? AssigneeTeam, IsToReassign = false, SuggestedAssignee = null };
+        this with { Assignee = person, AssigneeTeam = team ?? AssigneeTeam, IsToReassign = false, IsAssigneeDeactivated = false, SuggestedAssignee = null };
 
     /// <summary>The task with <paramref name="tag" /> among its tags, in name order.</summary>
     public TaskDetail Tagged(TagSummary tag) =>

@@ -75,7 +75,7 @@ Files attached in Asana and the photos of its users are downloaded straight from
 
 The pictures people have at the sign-in provider are downloaded the same way: only over HTTPS from a public address, and never through such a proxy. A picture that cannot be reached is left out, and signing in goes on without it.
 
-Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email. A person who thinks someone else is in their account resets their password: it signs their other browsers out within 30 minutes, and disconnects their agents and stops push messages in those browsers at once. Adding or removing an authenticator code does the same.
+Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and a workspace admin copies a password reset link from the menu next to a person's name on **People** and passes it on. A person who thinks someone else is in their account changes their password under **Change password** in the settings, or resets it when they forgot it: either signs their other browsers out within 30 minutes, and disconnects their agents and stops push messages in those browsers at once. Adding or removing an authenticator code does the same.
 
 ## Push messages
 
@@ -164,7 +164,9 @@ docker compose run --rm hasana admin-link you@example.com https://hasana.example
 
 The link signs in the workspace admin with that email (the first workspace admin when you give none) and works once, within an hour. Without the address it prints a path to open on your Hasana address.
 
-After 10 wrong passwords in a row for one email, Hasana refuses every password for that email, the right one too, until a minute after the last wrong password it checked; tries it refuses do not make the wait longer. If someone keeps guessing at a workspace admin's email so that the admin never gets their turn, the admin can sign in with this link, or reset the password by email when email is set up.
+The link also helps a workspace admin who lost their authenticator app: signed in with it, they remove their authenticator code under **Authenticator code** in the settings without entering one.
+
+After 10 wrong passwords in a row for one email, Hasana refuses every password for that email, the right one too, until a minute after the last wrong password it checked; tries it refuses do not make the wait longer. If someone keeps guessing at a workspace admin's email so that the admin never gets their turn, the admin can sign in with this link, or reset the password, by email when email is set up or with a link that another workspace admin copies from **People**.
 
 When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, answers there or at its token address with a redirect, gives no token address or one that is not https, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
 

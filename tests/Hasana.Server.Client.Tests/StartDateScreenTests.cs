@@ -71,6 +71,31 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#task-due-date-start, #task-due-date-start-add"));
     }
 
+    [Theory]
+    [InlineData("en", "Wednesday 6 January 2027", "A Start date needs an assignee. Only the Due date is set.")]
+    [InlineData("ar", "الأربعاء 6 يناير 2027", "يحتاج تاريخ البدء إلى من تُسنَد إليه المهمة. سيُحدَّد تاريخ الاستحقاق وحده.")]
+    public void A_range_typed_on_a_task_without_an_assignee_sets_its_due_date_and_says_what_a_start_date_needs(string code, string understood, string needed)
+    {
+        UseLanguage(code);
+        Answer(DefaultServerAnswers.BARE_TASK_DETAIL with { CanEditDueDate = true, Assignee = null, DueDate = null });
+        Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult());
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+        pane.Find("button#task-due-date").Click();
+
+        pane.Find("#task-due-date-end").Input("4 jan - 6 jan");
+
+        Assert.Equal([understood, needed], pane.FindAll("#task-due-date-saying > div").Select(line => line.TextContent.Trim()));
+        Assert.False(pane.Find("#task-due-date-end").HasAttribute("aria-invalid"));
+        AssertFitsAPhone(pane);
+        pane.Find("#task-due-date-end").Input("6 jan");
+        Assert.Equal([understood], pane.FindAll("#task-due-date-saying > div").Select(line => line.TextContent.Trim()));
+        pane.Find("#task-due-date-end").Input("4 jan - 6 jan");
+        pane.Find("#task-due-date-end").KeyDown("Enter");
+
+        ChangeDatesForm sent = Assert.Single(Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)));
+        Assert.Equal((new DateOnly(2027, 1, 6), null), (sent.Due!.Date, sent.Start));
+    }
+
     [Fact]
     public void A_start_date_is_added_to_or_cleared_from_the_due_date_which_stays()
     {

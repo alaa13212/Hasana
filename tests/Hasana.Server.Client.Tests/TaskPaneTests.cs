@@ -1,5 +1,4 @@
 using Hasana.Application.RichText;
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
@@ -76,9 +75,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Private project")]
-    [InlineData("ar", "مشروع خاص")]
-    public void An_owning_project_the_person_may_not_read_shows_as_a_private_project_link_without_its_name(string code, string privateProject)
+    [InlineData("en", "In a private project you cannot open")]
+    [InlineData("ar", "في مشروع خاص لا يمكنك فتحه")]
+    public void An_owning_project_the_person_may_not_read_is_told_of_without_its_name_or_a_link(string code, string privateProject)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
@@ -86,14 +85,25 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        IElement link = pane.Find("#task-private-project a");
-        Assert.Equal(privateProject, link.TextContent.Trim());
-        Assert.Equal("/projects/9", link.GetAttribute("href"));
+        Assert.Equal(privateProject, pane.Find("#task-private-project").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-private-project a"));
         Assert.Equal(["Launch"], pane.FindAll("#task-homes .task-home-label").Select(home => home.TextContent.Trim()));
     }
 
     [Fact]
-    public void An_owning_project_the_person_may_read_shows_no_private_project_link()
+    public void A_task_whose_only_project_the_person_may_not_read_says_that_alone()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { ProjectId = 9, ProjectName = null, Homes = [] });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(["In a private project you cannot open"], pane.FindAll("#task-projects-section p").Select(line => line.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void An_owning_project_the_person_may_read_says_nothing_of_a_private_project()
     {
         UseLanguage("en");
 
@@ -543,19 +553,35 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim is no longer in Engineering. Assign this task to someone else.")]
-    [InlineData("ar", "لم يعد Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
-    public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
+    [InlineData("en", false, "Huda Karim is not in Engineering. Add them to the team or assign this task to someone else.")]
+    [InlineData("ar", false, "ليس Huda Karim في فريق Engineering. أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.")]
+    [InlineData("en", true, "Huda Karim is not in Engineering. Assign this task to someone else.")]
+    [InlineData("ar", true, "ليس Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
+    public void A_task_to_reassign_says_who_is_not_in_which_team_and_offers_the_assignee_picker(string code, bool isDeactivated, string warning)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true, IsAssigneeDeactivated = isDeactivated });
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal(warning, pane.Find("#task-reassign").TextContent.Trim());
+        Assert.Equal(warning, string.Join(' ', pane.Find("#task-reassign").TextContent.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries)));
         Assert.NotEmpty(pane.OptionsOf("task-assignee"));
         AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Huda Karim is not in Engineering.")]
+    [InlineData("ar", "ليس Huda Karim في فريق Engineering.")]
+    public void A_reader_who_may_not_assign_is_told_only_who_is_not_in_the_team(string code, string fact)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Assignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsToReassign = true, CanAssign = false });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(fact, pane.Find("#task-reassign").TextContent.Trim());
     }
 
     [Theory]

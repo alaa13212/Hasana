@@ -17,6 +17,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class PastedTasksScreenTests : LocalisedContextBase
 {
     private const string LINES = "- Shade\n- Colour\n\n  1. Letter";
+    private const string DATED_LINES = "Line one\nLine two @omar friday";
     private const string OFFER = "#quick-add-31-lines";
 
     private readonly StubBrowserClipboard _clipboard = new();
@@ -245,6 +246,41 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
         Assert.Equal(DefaultServerAnswers.REVIEW_TASK, sent.ParentId);
         Assert.Equal(["Shade", "Colour", "Letter"], sent.Names);
         Assert.Empty(pane.FindAll("#subtask-name-lines"));
+    }
+
+    [Fact]
+    public async Task What_the_joined_lines_say_shows_only_once_they_are_kept_as_one_task()
+    {
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([DefaultServerAnswers.OMAR], true));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await PasteAsync(page, ("quick-add-31", DATED_LINES));
+
+        Assert.NotEmpty(page.FindAll(OFFER));
+        Assert.Empty(page.FindAll("#quick-add-31-parts"));
+
+        page.Find($"{OFFER}-keep").Click();
+
+        page.WaitForElement("#quick-add-31-parts-keep-day");
+        Assert.NotEmpty(page.FindAll("#quick-add-31-parts-keep-person"));
+        page.Find("#quick-add-form-31").Submit();
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal(("Line one Line two", DefaultServerAnswers.OMAR.Id, true), (sent.Name, sent.AssigneeId, sent.DueDate is not null));
+    }
+
+    [Fact]
+    public async Task What_the_joined_lines_say_of_a_subtask_shows_only_once_the_offer_is_gone()
+    {
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewSubtaskReachAsync(0, default), new NewTaskReach([DefaultServerAnswers.OMAR], true));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, DefaultServerAnswers.REVIEW_TASK));
+        await PasteAsync(pane, (AddSubtask.FIELD_ID, DATED_LINES));
+
+        Assert.NotEmpty(pane.FindAll("#subtask-name-lines"));
+        Assert.Empty(pane.FindAll("#subtask-name-parts"));
+
+        pane.Find("#subtask-name").Input("Line one Line two @omar friday");
+
+        Assert.Empty(pane.FindAll("#subtask-name-lines"));
+        pane.WaitForElement("#subtask-name-parts-keep-day");
     }
 
     private IRenderedComponent<ProjectPage> ShowProject(string? view = null)

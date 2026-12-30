@@ -28,6 +28,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.Settings;
 using Hasana.Application.Likes;
 using Hasana.Application.Localisation;
+using Hasana.Application.PasswordChanges;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Portfolios;
 using Hasana.Application.PrivateNotes;
@@ -106,6 +107,7 @@ using Hasana.Infrastructure.Selections;
 using Hasana.Infrastructure.Settings;
 using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Localisation;
+using Hasana.Infrastructure.PasswordChanges;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
@@ -174,6 +176,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IDeviceCopyService, DeviceCopyService>();
         services.AddScoped<ISelfSavedTexts, SelfSavedTexts>();
+        services.AddScoped<ITemplateDescriptionHistory, TemplateDescriptionHistory>();
+        services.AddScoped<IReplacedDescriptions, ReplacedDescriptions>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
         services.TryAddScoped<IPageLanguage, NoPageLanguage>();
@@ -230,6 +234,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<IPasswordChangeService, PasswordChangeService>();
+        services.AddScoped<IChangeList, ChangeList>();
         services.AddScoped<IPasswordResetQueue, PasswordResetQueue>();
         services.AddJob<SendPasswordReset, SendPasswordResetHandler>();
         services.AddScoped<IPersonLanguageService, PersonLanguageService>();
@@ -383,6 +389,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDraftService, DraftService>();
         services.AddScoped<IFormDraftService, FormDraftService>();
         services.AddScoped<ITaskFacets, TaskFacets>();
+        services.AddScoped<ITaskRowFacetReader, TaskRowFacetReader>();
         services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewTypes, ReviewTypes>();
@@ -390,6 +397,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
+        services.AddJob<RecheckReviews, RecheckReviewsHandler>();
         services.AddScoped<IRepeatCopies, RepeatCopies>();
         services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();
@@ -626,6 +634,7 @@ public static class ServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
         services.AddScoped<IAsanaClient, AsanaClient>();
         services.AddScoped<IRawCrawlItems, RawCrawlItems>();
+        services.AddScoped<IRefusedListItems, RefusedListItems>();
         services.AddScoped<IAsanaImportService, AsanaImportService>();
         services.AddScoped<IAsanaMappingService, AsanaMappingService>();
         services.AddScoped<IMappingSigners, MappingSigners>();

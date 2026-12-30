@@ -882,4 +882,34 @@
   <data name="GiversAndOthersOther" xml:space="preserve">
     <value>{0}، {1} و{2:N0} شخص آخر</value>
   </data>
+  <data name="AskedPersonDeactivated" xml:space="preserve">
+    <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن {1}</value>
+  </data>
+  <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
+    <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن مهمة خاصة</value>
+  </data>
+  <data name="DescriptionReplaced" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف {1}</value>
+  </data>
+  <data name="DescriptionReplacedHidden" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف مهمة خاصة</value>
+  </data>
+  <data name="ProjectDescriptionReplaced" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف المشروع {7}</value>
+  </data>
+  <data name="ProjectDescriptionReplacedHidden" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف مشروع خاص</value>
+  </data>
+  <data name="GoalDescriptionReplaced" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف الهدف {7}</value>
+  </data>
+  <data name="GoalDescriptionReplacedHidden" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف هدف خاص</value>
+  </data>
+  <data name="TemplateDescriptionReplaced" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف القالب {7}</value>
+  </data>
+  <data name="TemplateDescriptionReplacedHidden" xml:space="preserve">
+    <value>استبدل {0} كلامًا حفظته في وصف قالب خاص</value>
+  </data>
 </root>

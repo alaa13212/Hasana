@@ -91,9 +91,10 @@ internal sealed class UnsentTexts(IBrowserStorage storage, IWrittenTexts texts, 
     public async Task SettleAsync(PickedText picked)
     {
         (UnsentPlace place, string text, SavedDescription newer) = picked;
+        int startedFrom = Find(place)?.Over.Version ?? newer.Version;
         SavedDescription settled = text == newer.Description
             ? newer
-            : await texts.SaveAsync(place, new DescriptionSave(text, true, new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 }) { Over = new WrittenOver { Version = newer.Version } });
+            : await texts.SaveAsync(place, new DescriptionSave(text, true, new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 }) { Over = new WrittenOver { Version = newer.Version }, StartedFrom = startedFrom });
         await RemoveAsync(place);
         if (_editors.TryGetValue(place, out IUnsentEditor? editor))
             await editor.SettleOnAsync(settled);
@@ -116,7 +117,7 @@ internal sealed class UnsentTexts(IBrowserStorage storage, IWrittenTexts texts, 
     {
         try
         {
-            await texts.SaveAsync(waiting.Place, new DescriptionSave(waiting.Text, true, waiting.Turn) { Over = waiting.Over });
+            await texts.SaveAsync(waiting.Place, new DescriptionSave(waiting.Text, true, waiting.Turn) { Over = waiting.Over, StartedFrom = waiting.Over.Version });
             await ForgetAsync(waiting);
             return true;
         }

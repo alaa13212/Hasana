@@ -6,11 +6,14 @@
 @using Hasana.Application.Rules
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.ProjectEdits
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject IDeletionService Deletion
+@inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -34,7 +37,17 @@ else
         <StatusCadenceSection @key="@($"cadence-{ProjectId}")" ProjectId="ProjectId" TeamName="@settings.TeamName"/>
 
         <SettingPicker TValue="ItemVisibility" Id="project-visibility" Heading="@Localizer["ProjectVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name"
-                       Value="settings.Visibility" ValueChanged="VisibilityAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
+                       Value="settings.Visibility" ValueChanged="visibility => ChangeVisibilityAsync(visibility, null)" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"/>
+        <ConfirmDialog Id="@PRIVATE_DIALOG_ID" Title="@Localizer["MakePrivateTitle"]" ConfirmId="make-private" ConfirmText="@Localizer["MakePrivate"]" ConfirmClass="btn-primary"
+                       OnConfirm="() => ChangeVisibilityAsync(ItemVisibility.Private, StandingLossAnswer.To(_losses, _shouldKeep))">
+            <Message>@Localizer.WithUserText("MakePrivateIntro", settings.TeamName)</Message>
+            <Details>
+                @if (_losses.Count > 0)
+                {
+                    <StandingLossList Id="make-private-losses" Losses="_losses" @bind-ShouldKeep="_shouldKeep"/>
+                }
+            </Details>
+        </ConfirmDialog>
 
         <SettingPicker TValue="ShiftMode" Id="project-shift-mode" Heading="@Localizer["ShiftMode"]" Intro="@Localizer["ShiftModeIntro"]" Items="SHIFT_MODES"
                        ItemText="Localizer.Name" Value="settings.ShiftMode" ValueChanged="ShiftModeAsync" CanEdit="settings.CanEdit" TeamName="@settings.TeamName"
@@ -67,11 +80,19 @@ else
     /// <summary>Where a project's settings page lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.SETTINGS_SEGMENT;
 
+    private const string PRIVATE_DIALOG_ID = "make-private-dialog";
+
     private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
     private static readonly IReadOnlyList<ShiftMode> SHIFT_MODES = Enum.GetValues<ShiftMode>();
 
     private readonly ShownWithChanges<ProjectSettings> _settings;
     private long _shownProjectId;
+
+    /// <summary>Who loses their Project role or required review once the project is Private, as last asked about.</summary>
+    private IReadOnlyList<StandingLoss> _losses = [];
+
+    /// <summary>Whether those who would lose something become Project members instead.</summary>
+    private bool _shouldKeep = true;
 
     /// <summary>The id of the project whose settings the page shows.</summary>
     [Parameter]
@@ -108,9 +129,20 @@ else
         new(ProjectLink.PathOf(settings.Id), settings.Name, IsTyped: true),
     ];
 
-    private Task VisibilityAsync(ItemVisibility visibility) =>
-        ActAsync(() => _settings.MakeAsync(settings => settings.With(visibility),
-            () => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None)));
+    /// <summary>Changes the Visibility with what the person answered about those who lose something, or null when they were not asked, and asks when there are others.</summary>
+    private async Task ChangeVisibilityAsync(ItemVisibility visibility, StandingLossAnswer? answer)
+    {
+        StandingLossCheck check = new();
+        ProjectVisibilityForm form = new() { ProjectId = ProjectId, Visibility = visibility, Losses = answer };
+        await ActAsync(() => _settings.TryMakeAsync(settings => settings.With(visibility), () => check.TrySendAsync(() => ProjectService.SetVisibilityAsync(form, CancellationToken.None))));
+        if (check.Unconfirmed.Count == 0 || form.ProjectId != ProjectId)
+            return;
+
+        _losses = check.Unconfirmed;
+        _shouldKeep = answer?.ShouldAddAsMembers ?? true;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(PRIVATE_DIALOG_ID);
+    }
 
     private static long PersonIdOf(ProjectMemberSummary member) => member.PersonId;
 

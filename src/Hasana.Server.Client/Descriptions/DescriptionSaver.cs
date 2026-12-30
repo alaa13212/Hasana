@@ -116,6 +116,7 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     {
         IsOpen = true;
         _isLeaving = false;
+        BeginEditor();
         Text = Shown.Description;
         _standing = Text;
     }
@@ -276,7 +277,7 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         _pause.Reset();
         try
         {
-            SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }) { Over = _over });
+            SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }) { Over = _over, StartedFrom = _over?.Version ?? Shown.Version });
             if (saved.IsNewer)
                 _newer = saved;
             else if (saved.Version >= Shown.Version)
@@ -345,6 +346,12 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
             _over = new WrittenOver { Version = over.Version, After = [.. over.After, new SaveTurn { EditorId = _editorId, Number = _claimedCount }] };
 
         _isResumed = false;
+        BeginEditor();
+    }
+
+    /// <summary>Has what is typed from here on count as an editor's of its own.</summary>
+    private void BeginEditor()
+    {
         _editorId = Guid.NewGuid();
         _claimedText = null;
     }

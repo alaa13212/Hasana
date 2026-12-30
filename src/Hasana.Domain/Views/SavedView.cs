@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Views;
 
-/// <summary>A named record of a page's layout, filter, sort and grouping; the page's default is the one with <see cref="IsDefault" />.</summary>
+/// <summary>A named record of a page's layout, filter, sort, grouping and shown Tags and Custom fields; the page's default is the one with <see cref="IsDefault" />.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(TeamId))]
 [Index(nameof(ProjectTemplateId))]
@@ -65,6 +65,12 @@ public sealed class SavedView
 
     /// <summary>Whether the closed tasks gather into one Done group.</summary>
     public bool IsDoneGrouped { get; set; }
+
+    /// <summary>Whether a project's tasks show without their Tags.</summary>
+    public bool HasTagsHidden { get; set; }
+
+    /// <summary>The ids of the Custom fields a project's List shows as columns, or of the fields of the project template that gives the view.</summary>
+    public List<long> FieldIds { get; set; } = new();
 
     /// <summary>The queue the Inbox opens on, for an <see cref="SavedViewPage.Inbox" /> page.</summary>
     public InboxQueue? Queue { get; set; }

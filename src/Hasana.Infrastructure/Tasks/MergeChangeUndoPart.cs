@@ -12,10 +12,10 @@ internal sealed class MergeChangeUndoPart(HasanaDbContext db, IRelatedTaskLinks 
 {
     public TaskUndoOrder UndoOrder => TaskUndoOrder.Merge;
 
-    public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UndoPartInfo>> FindAsync(Guid[] tokens, CancellationToken cancellationToken)
     {
-        MergeChange? change = await db.MergeChanges.AsNoTracking().SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
-        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, change.InvolvedTaskIds) { CauseId = change.CauseId };
+        List<MergeChange> found = await db.MergeChanges.AsNoTracking().Where(item => tokens.Contains(item.Token)).ToListAsync(cancellationToken);
+        return found.Select(change => UndoPartInfo.From(change, change.InvolvedTaskIds)).ToList();
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ internal sealed class MergeChangeUndoPart(HasanaDbContext db, IRelatedTaskLinks 
         db.MergeChanges.Remove(change);
     }
 
-    public Task SendHeldAsync(Guid token, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SendHeldAsync(Guid[] tokens, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public async Task ExpireAsync(Guid token, CancellationToken cancellationToken)
     {

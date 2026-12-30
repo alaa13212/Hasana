@@ -7,7 +7,14 @@
     {
         <span class="size-4"></span>
     }
-    @Text
+    @if (IsTyped)
+    {
+        <UserText Text="@Text"/>
+    }
+    else
+    {
+        @Text
+    }
 </button>
 
 @code {
@@ -17,6 +24,10 @@
     /// <summary>The words of the choice.</summary>
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the words are ones a person typed, such as a field's name, rather than Hasana's.</summary>
+    [Parameter]
+    public bool IsTyped { get; set; }
 
     /// <summary>Whether the choice is the one that holds now.</summary>
     [Parameter]

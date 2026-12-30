@@ -221,7 +221,11 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         long[] signerIds = signersOf.Values.Where(signer => !signer.IsAdmins).SelectMany(signer => signer.PersonIds).Distinct().ToArray();
         Dictionary<long, PersonSummary> named = (await db.People.AsNoTracking().Where(person => signerIds.Contains(person.Id)).ToListAsync(cancellationToken))
             .ToDictionary(person => person.Id, PersonSummary.From);
-        AsanaMappingProjects projects = new(rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList(), projectCount, isClosed);
+        AsanaMappingProjects projects = new(rows.Select(row => RowOf(row, new SigningContext(signersOf, named, caller))).ToList(), projectCount, isClosed)
+        {
+            AwaitingCount = await shown.CountAsync(row => row.SignOff == MappingSignOff.Awaiting, cancellationToken),
+            SentBackCount = await shown.CountAsync(row => row.SignOff == MappingSignOff.SentBack, cancellationToken),
+        };
         if (!caller.IsWorkspaceAdmin)
             return AsanaMappingView.From(projects, AsanaMappingAdminPart.HIDDEN);
 

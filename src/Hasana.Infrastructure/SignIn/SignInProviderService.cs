@@ -1,17 +1,20 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, IStartConfiguration startConfiguration, ICurrentPerson currentPerson) : ISignInProviderService
+internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, IStartConfiguration startConfiguration, ICurrentPerson currentPerson, IChangeList changes) : ISignInProviderService
 {
     public async Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -24,6 +27,9 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         Person admin = await WorkspaceAdminAsync(cancellationToken);
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         SignInProvider provider = await connections.ConnectAsync(form, cancellationToken);
+        EntityEntry<SignInProvider> entry = db.Entry(provider);
+        SignInProvider? before = entry.State == EntityState.Added ? null : (SignInProvider)entry.OriginalValues.ToObject();
+        changes.Add(admin, OrganisationSettingChange.OfProvider(before, provider));
         await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -42,6 +48,9 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
             return change.IsOn ? await SettingsForAsync(admin, provider, cancellationToken) : throw new RefusedException(Refusal.NoSignInProvider);
         if (!change.IsOn && admin.ProviderSubject is null)
             throw new RefusedException(Refusal.ProviderSignInNotTried);
+
+        if (provider.IsPasswordSignInOff == change.IsOn)
+            changes.Add(admin, OrganisationSettingChange.OfPasswordSignIn(change.IsOn));
 
         provider.IsPasswordSignInOff = !change.IsOn;
         if (!change.IsOn)

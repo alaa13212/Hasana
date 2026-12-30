@@ -1,0 +1,45 @@
+@using Hasana.Application.Inbox
+@using Hasana.Server.Client.Browser
+@inject IInboxService Inbox
+@inject IBrowserElements Elements
+
+@if (ItemId is { } itemId)
+{
+    <DescriptionDiffModal @ref="_modal" Id="@Id" ChangeId="itemId" Read="ReadAsync" OnClosed="OnClosed"/>
+}
+
+@code {
+    private DescriptionDiffModal? _modal;
+    private long? _shownId;
+
+    /// <summary>The dialog's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Inbox item whose replaced text opens; null for none.</summary>
+    [Parameter, EditorRequired]
+    public long? ItemId { get; set; }
+
+    /// <summary>Runs when the dialog closes.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shownId == ItemId)
+            return;
+
+        _shownId = ItemId;
+        if (ItemId is null || _modal is not { } modal)
+            return;
+
+        await Elements.ShowDialogAsync(Id);
+        await modal.LoadOpenedAsync();
+    }
+
+    private async Task<ShownDescriptionChange> ReadAsync(long itemId, CancellationToken cancellationToken)
+    {
+        ReplacedText replaced = await Inbox.GetReplacedTextAsync(itemId, cancellationToken);
+        return new ShownDescriptionChange(@<span>@replaced.Text</span>, replaced.At, replaced.Changes);
+    }
+}

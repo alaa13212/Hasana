@@ -1,6 +1,7 @@
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
+using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
@@ -12,11 +13,12 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IAppreciationNotices appreciations) : IInboxItemReader
+internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IAppreciationNotices appreciations, ITaskRowFacetReader rowFacets) : IInboxItemReader
 {
     public IQueryable<InboxItem> ReadableBy(ReadScope scope) => ReadableWithBehindBy(scope).Where(item => item.InFrontId == null);
 
@@ -29,16 +31,19 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                                     && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId))
                                     && (item.PortfolioId == null || db.Portfolios.Where(scope.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))
                                     && (item.GoalId == null || db.Goals.Where(scope.Goals).Any(goal => goal.Id == item.GoalId))
+                                    && (item.ProjectTemplateId == null || db.ProjectTemplates.Where(scope.ProjectTemplates).Any(template => template.Id == item.ProjectTemplateId))
+                                    && (item.TaskTemplateId == null || db.TaskTemplates.Any(template => template.Id == item.TaskTemplateId))
                                     && (item.AccessRequestId == null || db.AccessRequests.Any(request => request.Id == item.AccessRequestId)));
 
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(InboxReading reading, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
         (ReadScope scope, PrivateNames hidden) = reading;
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal).Include(item => item.ProjectTemplate).Include(item => item.TaskTemplate)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).Include(item => item.DecisionRounds).AsNoTracking().ToListAsync(cancellationToken);
-        Dictionary<long, TaskPage> pages = (await db.ReadPagesOfReadableTasksAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
-            .ToDictionary(task => task.Id);
+        long[] taskIds = read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray();
+        Dictionary<long, TaskPage> pages = (await db.ReadPagesOfReadableTasksAsync(scope, taskIds, cancellationToken)).ToDictionary(task => task.Id);
+        IReadOnlyDictionary<long, IReadOnlyList<TagSummary>> tags = await rowFacets.ReadTagsAsync(scope, taskIds, cancellationToken);
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
@@ -52,6 +57,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             IsPrivate = hidden.ItemIds.Contains(item.Id),
             Group = groups.GetValueOrDefault(item.Id),
             Givers = givers.GetValueOrDefault(item.Id),
+            Tags = item.TaskId is { } taggedId ? tags.GetValueOrDefault(taggedId, []) : [],
             IsAccessAnswerable = item.AccessRequestId is { } requestId && answerable.Contains(requestId),
         }, language)).ToList();
     }
@@ -89,7 +95,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.MentionPlace,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.TaskTemplate?.Name ?? item.ProjectTemplate?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
                 GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate, IsOfMyRule: item.Rule is { Holder.IsPerson: true }, Givers: placed.Givers)
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
@@ -99,6 +105,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             PageProjectName = placed.Page?.PageProjectName,
             Group = placed.Group,
             Note = placed.Standing.Note,
+            Tags = placed.Tags,
             IsAccessAnswerable = placed.IsAccessAnswerable,
         });
     }
@@ -127,6 +134,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
         /// <summary>Who gave the Appreciations the item tells of; null for one of any other kind.</summary>
         public NamesAndOthers? Givers { get; init; }
+
+        /// <summary>The Tags the reader sees on the task the item is about.</summary>
+        public IReadOnlyList<TagSummary> Tags { get; init; } = [];
 
         /// <summary>Whether the item is about an open Access request the reader may answer.</summary>
         public bool IsAccessAnswerable { get; init; }

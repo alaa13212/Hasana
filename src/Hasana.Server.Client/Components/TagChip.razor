@@ -1,6 +1,6 @@
 @using Hasana.Domain.Tasks
 
-<span class="badge badge-lg tag-chip max-w-full gap-1" data-tone="@((int)Colour)">
+<span class="badge badge-lg tag-chip max-w-full gap-1" data-tone="@((int)Colour)" title="@(IsHinted ? Name : null)">
     <UserText Text="@Name"/>
     @ChildContent
 </span>
@@ -13,6 +13,10 @@
     /// <summary>The tag's colour.</summary>
     [Parameter, EditorRequired]
     public TagColour Colour { get; set; }
+
+    /// <summary>Whether pointing at the chip says the whole name, for a chip that may cut it.</summary>
+    [Parameter]
+    public bool IsHinted { get; set; }
 
     /// <summary>What stands after the name, such as a button that takes the tag off.</summary>
     [Parameter]

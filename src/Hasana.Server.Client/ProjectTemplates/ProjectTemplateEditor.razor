@@ -53,7 +53,7 @@
 
 <TemplateFieldsEditor @bind-Fields="Form.Fields"/>
 <TemplateTagsEditor Saved="Template.Tags" @bind-Tags="Form.Tags"/>
-<TemplateViewsEditor Kind="Template.Kind" Setup="Setup" @bind-Views="Form.Views"/>
+<TemplateViewsEditor Kind="Template.Kind" Setup="Setup" Fields="Form.Fields.Where(field => field.Id is not null).ToList()" @bind-Views="Form.Views"/>
 
 <TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="StartAgainAsync">
     <Warning>

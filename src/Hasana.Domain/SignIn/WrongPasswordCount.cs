@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.SignIn;
 
-/// <summary>How many wrong passwords in a row were tried at sign-in for one email, whether or not a person has it; removed by the right one, or <see cref="KEPT_FOR" /> after the last.</summary>
+/// <summary>How many wrong passwords in a row were tried for one email, at sign-in and to change the password, whether or not a person has it; removed by the right one, or <see cref="KEPT_FOR" /> after the last.</summary>
 [Index(nameof(LastTriedAt))]
 public sealed class WrongPasswordCount
 {

@@ -1,0 +1,78 @@
+@inherits ActingComponentBase
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@Id" Title="@Localizer["DescriptionChanges"]" BoxClass="is-wide" OnClosed="OnClosed">
+    <div class="flex flex-col gap-3">
+        @if ((_read ?? Known) is { } change)
+        {
+            <p class="text-muted flex flex-wrap gap-x-2 text-sm">@change.Sentence <RelativeTime At="change.At"/></p>
+        }
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_read?.Diff is { } diff)
+        {
+            <DescriptionDiffView Id="@Id" Diff="diff"/>
+        }
+        else if (Refusal is null)
+        {
+            <Loading/>
+        }
+    </div>
+</Modal>
+
+@code {
+    private ShownDescriptionChange? _read;
+    private long? _shownId;
+    private bool _isOpened;
+
+    /// <summary>The dialog's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the change to show.</summary>
+    [Parameter, EditorRequired]
+    public long ChangeId { get; set; }
+
+    /// <summary>What is known of the change before it is read; null for nothing.</summary>
+    [Parameter]
+    public ShownDescriptionChange? Known { get; set; }
+
+    /// <summary>Reads the change with the given id.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, CancellationToken, Task<ShownDescriptionChange>> Read { get; set; } = null!;
+
+    /// <summary>Runs when the dialog closes.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    /// <summary>Reads the change anew for the dialog, which was just opened.</summary>
+    public async Task LoadOpenedAsync()
+    {
+        _isOpened = true;
+        _read = null;
+        Task load = LoadAsync();
+        StateHasChanged();
+        await load;
+        StateHasChanged();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_shownId == ChangeId)
+            return;
+
+        _shownId = ChangeId;
+        _isOpened = false;
+        _read = null;
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (!_isOpened)
+            return;
+
+        long changeId = ChangeId;
+        ShownDescriptionChange read = await Read(changeId, cancellationToken);
+        if (changeId == _shownId)
+            _read = read;
+    }
+}

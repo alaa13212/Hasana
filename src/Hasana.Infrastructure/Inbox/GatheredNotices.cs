@@ -173,7 +173,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
     private sealed record Told(Notice Notice, Person Recipient)
     {
         /// <summary>Whether it gives way to another notice about its task that asks more.</summary>
-        public bool IsReducible => Notice is { TaskId: not null, IsReminder: false };
+        public bool IsReducible => Notice is { TaskId: not null, IsReminder: false } && !NoticeFacts.Of(Notice.Kind).ShouldStandAlone;
     }
 
     /// <summary>What the open change tells one person in one row, what asks most of them first.</summary>

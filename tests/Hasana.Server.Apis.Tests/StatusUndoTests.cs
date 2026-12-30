@@ -57,6 +57,18 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Completing_counts_the_subtasks_at_any_depth_it_leaves_open()
+    {
+        long outline = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Outline" }, Ct);
+        await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = outline, Name = "Thumbnails" }, Ct);
+        long colours = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Colours" }, Ct);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = colours, Status = WorkStatus.Done }, Ct);
+
+        Assert.Equal(2, (await SetAsync(_cast.Mona, WorkStatus.Done)).OpenSubtaskCount);
+        Assert.Equal(0, (await SetAsync(_cast.Mona, WorkStatus.ToDo)).OpenSubtaskCount);
+    }
+
+    [Fact]
     public async Task Undoing_a_reopen_makes_the_task_Done_again_with_its_earlier_completion_time_and_tells_nobody()
     {
         long blocked = await BlockedBySketchAsync();
@@ -300,15 +312,18 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
         await _cast.Mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(DUE) }, Ct);
         await _cast.Mona.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _task, Kind = RepeatKind.WorkingDays }, Ct);
 
-        Assert.Equal(StatusChangeResult.NONE, await SetAsync(_cast.Mona, WorkStatus.Done));
+        StatusChangeResult completed = await SetAsync(_cast.Mona, WorkStatus.Done);
 
         Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         Assert.Empty(await db.StatusChanges.ToListAsync(Ct));
         long copy = await db.Tasks.Where(task => task.Repeat != null).Select(task => task.Id).SingleAsync(Ct);
+        DateOnly due = (await _cast.Mona.Tasks.GetTaskAsync(copy, Ct)).DueDate!.Value;
+        Assert.Equal((null, WorkStatus.Done), (completed.UndoToken, completed.Status));
+        Assert.Equal(new NextCopy(due) { Path = ProjectLink.TaskPathOf(_cast.ProjectId, copy) }, completed.NextCopy);
 
         await _cast.Mona.AssignTeamAsync(copy, _cast.EngineeringId);
-        Assert.Equal(StatusChangeResult.NONE, await Intake(_cast.Lina).DeclineAsync(new DeclineForm { TaskId = copy, Reason = "Not ours", IsNoticeHeld = true }, Ct));
+        Assert.Null((await Intake(_cast.Lina).DeclineAsync(new DeclineForm { TaskId = copy, Reason = "Not ours", IsNoticeHeld = true }, Ct)).UndoToken);
         Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.Declined));
     }
 

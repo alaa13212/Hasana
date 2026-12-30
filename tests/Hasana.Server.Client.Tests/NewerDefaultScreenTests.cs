@@ -65,8 +65,8 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty);
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement("#sort-menu").Click();
-        page.Find("#task-sort-Position").Click();
+        await page.WaitForElement("#sort-menu").ClickAsync();
+        await page.Find("#task-sort-Position").ClickAsync();
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
 
@@ -90,7 +90,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty);
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement($"#task-{DefaultServerAnswers.SETUP_TASK}").Click();
+        await page.WaitForElement($"#task-{DefaultServerAnswers.SETUP_TASK}").ClickAsync();
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
 

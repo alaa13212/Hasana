@@ -9,6 +9,11 @@ internal static class DateWords
 {
     private const char ARABIC_TATWEEL = 'ـ';
     private const string ARABIC_DAY = "يوم ";
+    private const string THIS = "this ";
+    private const string NEXT = "next ";
+
+    /// <summary>The words that follow a weekday of next week in Arabic, as <see cref="Fold(string)" /> leaves them.</summary>
+    private static readonly string[] ARABIC_NEXT = [" القادم", " القادمة", " المقبل", " المقبلة", " التالي", " التالية"];
 
     private static readonly Dictionary<string, DayOfWeek> WEEKDAYS = Table(
         (DayOfWeek.Sunday, ["sun", "sunday", "الأحد", "أحد"]),
@@ -47,15 +52,29 @@ internal static class DateWords
     /// <summary><paramref name="text" /> as the words here are written: lowercase, with Western digits, plain dashes, one space between words, and without vowel signs, commas or hamzas on an alif.</summary>
     public static string Fold(string text) => Fold(text, true);
 
-    /// <summary>The weekday <paramref name="folded" /> names; null for none.</summary>
-    public static DayOfWeek? WeekdayOf(string folded) =>
-        WEEKDAYS.TryGetValue(folded.StartsWith(ARABIC_DAY, StringComparison.Ordinal) ? folded[ARABIC_DAY.Length..] : folded, out DayOfWeek day) ? day : null;
+    /// <summary>The weekday <paramref name="folded" /> names, "this" before it or not; null for none.</summary>
+    public static DayOfWeek? WeekdayOf(string folded) => PlainWeekdayOf(IsThis(folded) ? folded[THIS.Length..] : folded);
+
+    /// <summary>Whether "this" stands before the day <paramref name="folded" /> names.</summary>
+    public static bool IsThis(string folded) => folded.StartsWith(THIS, StringComparison.Ordinal);
+
+    /// <summary>The weekday of next week <paramref name="folded" /> names, such as "next friday"; null for none.</summary>
+    public static DayOfWeek? NextWeekdayOf(string folded)
+    {
+        if (folded.StartsWith(NEXT, StringComparison.Ordinal))
+            return PlainWeekdayOf(folded[NEXT.Length..]);
+
+        return ARABIC_NEXT.FirstOrDefault(word => folded.EndsWith(word, StringComparison.Ordinal)) is { } next ? PlainWeekdayOf(folded[..^next.Length]) : null;
+    }
 
     /// <summary>The number of the month <paramref name="folded" /> names, from 1; null for none.</summary>
     public static int? MonthOf(string folded) => MONTHS.TryGetValue(folded, out int month) ? month : null;
 
     /// <summary>The day near today <paramref name="folded" /> names; null for none.</summary>
     public static NamedDay? NamedDayOf(string folded) => NAMED_DAYS.TryGetValue(folded, out NamedDay day) ? day : null;
+
+    private static DayOfWeek? PlainWeekdayOf(string folded) =>
+        WEEKDAYS.TryGetValue(folded.StartsWith(ARABIC_DAY, StringComparison.Ordinal) ? folded[ARABIC_DAY.Length..] : folded, out DayOfWeek day) ? day : null;
 
     private static Dictionary<string, T> Table<T>(params (T Value, string[] Words)[] rows) =>
         rows.SelectMany(row => row.Words, (row, word) => (Word: Fold(word), row.Value)).DistinctBy(entry => entry.Word).ToDictionary(entry => entry.Word, entry => entry.Value);

@@ -54,9 +54,13 @@ public interface IProjectTemplateService
 
     /// <summary>
     ///     Replaces the review rules of a project template; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ReviewRulesNotAllowed" /> unless the caller leads the owning
-    ///     team or a team above it, and with <see cref="Refusal.UnknownPerson" /> for a deactivated person it adds.
+    ///     team or a team above it, with <see cref="Refusal.UnknownPerson" /> for a required reviewer nobody is, and with a <see cref="PeopleRefusedException" /> naming those it adds who may not review the
+    ///     team's work.
     /// </summary>
     Task SetReviewRulesAsync(TemplateReviewRulesForm form, CancellationToken cancellationToken);
+
+    /// <summary>The people who may review the work of the template's team, by name, for whoever may change its review rules; nobody for others. Refuses with <see cref="Refusal.UnknownProjectTemplate" />.</summary>
+    Task<IReadOnlyList<PersonSummary>> GetReviewerCandidatesAsync(long templateId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Deletes a project template with its Task templates, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with

@@ -141,8 +141,25 @@ public sealed class WidgetNumbersTests(PostgresContainer postgres) : IAsyncLifet
         TeamNumbers counted = Assert.Single(await TeamsAsync(_mona, _art));
 
         Assert.Equal((1, 1), (counted.OpenCount, counted.ActiveProjectCount));
-        Assert.Equal(counted, Assert.Single(await TeamsAsync(_omar, _art)));
+        Assert.Equal(counted with { HasHiddenTasks = true, HasHiddenProjects = true }, Assert.Single(await TeamsAsync(_omar, _art)));
         Assert.Empty(await FoundAsync(_omar, NumberFilters.OpenOf(_art)));
+    }
+
+    [Fact]
+    public async Task A_teams_numbers_tell_only_of_counted_private_work_their_reader_cannot_read()
+    {
+        Assert.Equal((false, true), Hidden(Assert.Single(await TeamsAsync(_omar, _art))));
+        long spring = await _mona.CreateProjectAsync("Open to all", _art);
+        await _mona.QuickAddOwnAsync(spring, "Public");
+        long completed = await _mona.QuickAddOwnAsync(_project, "Secret");
+        await CompleteAsync(completed);
+
+        Assert.Equal((true, true), Hidden(Assert.Single(await TeamsAsync(_omar, _art))));
+        Assert.Equal((false, false), Hidden(Assert.Single(await TeamsAsync(_mona, _art))));
+        Assert.Equal((false, false), Hidden(Assert.Single(await TeamsAsync(_workspace.Admin, _art))));
+        Assert.Equal((false, false), Hidden(Assert.Single(await TeamsAsync(_omar, _sales))));
+
+        static (bool, bool) Hidden(TeamNumbers numbers) => (numbers.HasHiddenTasks, numbers.HasHiddenProjects);
     }
 
     [Fact]

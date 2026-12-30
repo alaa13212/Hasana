@@ -22,6 +22,9 @@ public interface IInboxService
     /// <summary>The caller's archived items of every queue, the last archived first, under the same reading rule as <see cref="GetItemsAsync" />.</summary>
     Task<IReadOnlyList<InboxItemView>> GetArchivedAsync(CancellationToken cancellationToken);
 
+    /// <summary>What replaced the caller's words, by the item with <paramref name="itemId" /> that tells of it. Refuses with <see cref="Refusal.UnknownInboxItem" />, also once the caller may no longer read what the text belongs to.</summary>
+    Task<ReplacedText> GetReplacedTextAsync(long itemId, CancellationToken cancellationToken);
+
     /// <summary>Marks every item the caller has in a queue as seen.</summary>
     Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken);
 

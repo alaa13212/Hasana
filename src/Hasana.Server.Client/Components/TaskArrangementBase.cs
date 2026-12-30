@@ -52,6 +52,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Parameter]
     public bool IsDoneGrouped { get; set; }
 
+    /// <summary>What shows of the tasks' Tags and Custom fields.</summary>
+    [Parameter]
+    public ShownColumns ShownColumns { get; set; } = ShownColumns.TAGS_ALONE;
+
     /// <summary>The filter that narrows the tasks, as the page's address writes it; null for none.</summary>
     [Parameter]
     public string? FilterText { get; set; }
@@ -215,7 +219,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected Task OpenAsync(TaskRow task) => task.IsBeingAdded ? Task.CompletedTask : OnOpen.InvokeAsync(task.Id);
 
     /// <summary>What the row or card of <paramref name="task" /> holds on the day <paramref name="today" />.</summary>
-    protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today) { CanComplete = CanComplete(task) };
+    protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today) { CanComplete = CanComplete(task), ShownColumns = ShownColumns };
 
     /// <summary>Whether the reader may complete <paramref name="task" />: they work on the project, or it is theirs.</summary>
     protected bool CanComplete(TaskRow task) => !task.IsBeingAdded && (Detail.CanEdit || (Me is not null && task.Assignee?.Id == Me.Id));

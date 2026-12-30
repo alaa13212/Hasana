@@ -13,11 +13,17 @@ public abstract class TaskAddingBase<TForm> : ComponentBase where TForm : TaskNa
     /// <summary>The offer to add a task for each pasted line.</summary>
     protected PastedTasksOffer<TForm>? Offer { get; set; }
 
+    /// <summary>Whether the offer to add a task for each pasted line shows.</summary>
+    protected bool IsOfferingLines { get; private set; }
+
     /// <summary>The name typed in the box.</summary>
     protected abstract string TypedName { get; set; }
 
     /// <summary>Takes the offer away.</summary>
-    protected void CloseOffer() => Offer?.Close();
+    protected Task CloseOfferAsync() => Offer?.CloseAsync() ?? Task.CompletedTask;
+
+    /// <summary>Takes note of whether the offer <paramref name="isShown" />.</summary>
+    protected void NoteOffer(bool isShown) => IsOfferingLines = isShown;
 
     /// <summary>Empties the box and runs <paramref name="add" /> while the person types on, giving the name back when it is refused and nothing was typed since.</summary>
     protected void AddAside(Func<Task<bool>> add)
@@ -28,10 +34,10 @@ public abstract class TaskAddingBase<TForm> : ComponentBase where TForm : TaskNa
     }
 
     /// <summary>Tells that something was added, which ends the offer.</summary>
-    protected Task AddedAsync()
+    protected async Task AddedAsync()
     {
-        CloseOffer();
-        return OnAdded.InvokeAsync();
+        await CloseOfferAsync();
+        await OnAdded.InvokeAsync();
     }
 
     private async Task AddAsideAsync(string sent, Func<Task<bool>> add)

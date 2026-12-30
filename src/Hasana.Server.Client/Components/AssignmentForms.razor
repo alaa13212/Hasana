@@ -6,6 +6,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using System.Text.Json
 @using Microsoft.Extensions.Logging
 @inject ITaskFormService TaskForms
 @inject IBrowserElements Elements
@@ -15,7 +16,7 @@
 
 @if (_shown is { } offering)
 {
-    <Modal @key="offering" Id="@ID" Title="@TitleOf(offering)" BoxClass="is-wide fills-phone" OnClosed="() => Leave(offering)">
+    <Modal @key="offering" Id="@ID" Title="@TitleOf(offering)" BoxClass="is-wide fills-phone" OnClosed="() => ClosedAsync(offering)">
         @if (offering.Sent is { } sent)
         {
             <FormSentNote AfterSending="@sent.AfterSending">
@@ -31,12 +32,12 @@
                 }
                 @FormRequiredNote(offering)
                 <p class="text-muted text-sm">@Localizer["AssignmentFormHint"]</p>
-                <FormFill Form="form" Answers="filling" Model="filling" Send="answers => SendAsync(offering, answers)" TakeChanges="() => TakeChangesAsync(offering)" OnAccepted="() => FinishAsync(offering)">
+                <FormFill Form="form" Answers="filling" Model="filling" Send="answers => SendAsync(offering, answers)" TakeChanges="() => TakeChangesAsync(offering)" OnAnswerChanged="() => _leaving?.Refresh()" OnAccepted="() => FinishAsync(offering)">
                     <Notice><RefusalAlert Refusal="Refusal"/></Notice>
                     <BesideSubmit>
                         @if (offering.Offered.Count > 1)
                         {
-                            <ActionButton Id="other-forms" Class="btn-ghost" Text="@Localizer["OtherForms"]" OnClick="() => ChooseAgain(offering)"/>
+                            <ActionButton Id="other-forms" Class="btn-ghost" Text="@Localizer["OtherForms"]" OnClick="() => AskBeforeAsync(() => ChooseAgain(offering))"/>
                         }
                         else if (!offering.IsFormRequired)
                         {
@@ -73,6 +74,7 @@
             </div>
         }
     </Modal>
+    <LeaveUnsaved @ref="_leaving" Id="@LEAVE_ID" IsUnsaved="() => _shown is { IsAnswered: true }" OnStay="() => Elements.ShowDialogAsync(ID)"/>
 }
 
 @code {
@@ -82,9 +84,11 @@
     /// <summary>How long an assignment waits for the team's Offered forms before it is made without one, and a Form for its questions.</summary>
     public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
+    private const string LEAVE_ID = $"{ID}-leave";
     private const string FORM_ID = "assignment-form-fill";
 
     private readonly Queue<Offering> _waiting = new();
+    private LeaveUnsaved? _leaving;
     private Offering? _shown;
     private bool _shouldOpen;
     private string? _toFocus;
@@ -105,7 +109,7 @@
 
     private RenderFragment Cancel => @<button id="assignment-form-cancel" type="button" class="btn btn-ghost" commandfor="@ID" command="close">@Localizer["Cancel"]</button>;
 
-    private RenderFragment<Offering> WithoutForm => offering => @<ActionButton Id="send-without-form" Class="btn-ghost" Text="@Localizer["SendWithoutForm"]" OnClick="() => AssignWithoutFormAsync(offering)"/>;
+    private RenderFragment<Offering> WithoutForm => offering => @<ActionButton Id="send-without-form" Class="btn-ghost" Text="@Localizer["SendWithoutForm"]" OnClick="() => AskBeforeAsync(() => AssignWithoutFormAsync(offering))"/>;
 
     /// <summary>What says that the team takes the task only with a Form; nothing for one that takes it without.</summary>
     private RenderFragment<Offering> FormRequiredNote => offering => @<text>
@@ -228,11 +232,13 @@
             _toFocus = FORM_ID;
     }
 
-    private void ChooseAgain(Offering offering)
+    private Task ChooseAgain(Offering offering)
     {
         ForgetRefusal();
         _toFocus = ChoiceIdOf(offering.Picked!);
         offering.Empty();
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     /// <summary>Sends the answers; when more people than the person was told of would then read the task, says so for them to send again.</summary>
@@ -262,6 +268,9 @@
     /// <summary>Shows what the Form says after sending, or closes the dialog when it says nothing.</summary>
     private async Task FinishAsync(Offering offering)
     {
+        if (_leaving is not null)
+            await _leaving.GoOnAsync();
+
         if (offering.Sent is not { AfterSending.Length: > 0 })
             await CloseAsync(offering);
         else if (_shown == offering)
@@ -281,9 +290,20 @@
         if (_shown != offering)
             return;
 
+        offering.IsSettled = true;
         await Elements.CloseDialogAsync(ID);
         Leave(offering);
     }
+
+    /// <summary>Takes <paramref name="offering" /> out of the dialog that closed, once the person agrees to lose the answers they gave.</summary>
+    private Task ClosedAsync(Offering offering) => _shown != offering ? Task.CompletedTask : AskBeforeAsync(() =>
+    {
+        Leave(offering);
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Runs <paramref name="leave" />, which loses the answers given, once the person agrees; at once when there are none.</summary>
+    private Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
 
     /// <summary>Takes <paramref name="offering" /> out of the dialog, if it is there, and opens the next one waiting.</summary>
     private void Leave(Offering offering)
@@ -342,6 +362,15 @@
 
         public FormFilling? Filling { get; private set; }
 
+        /// <summary>The answers the Form had before the person gave any.</summary>
+        private string? Unanswered { get; set; }
+
+        /// <summary>Whether the assignment was made, or is about to be made without a Form.</summary>
+        public bool IsSettled { get; set; }
+
+        /// <summary>Whether the person gave answers that are not sent.</summary>
+        public bool IsAnswered => !IsSettled && Sent is null && Filling is not null && Print(Filling) != Unanswered;
+
         public SentForm? Sent { get; set; }
 
         /// <summary>What opening a Form was refused for.</summary>
@@ -355,10 +384,13 @@
         {
             Form = form;
             Filling = new FormFilling(form, today);
+            Unanswered = Print(Filling);
             return Filling;
         }
 
         /// <summary>Goes back to where no Form is picked.</summary>
         public void Empty() => (Picked, Form, Filling) = (null, null, null);
+
+        private static string Print(FormFilling filling) => JsonSerializer.Serialize(filling.ToKept());
     }
 }

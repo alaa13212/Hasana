@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
@@ -10,6 +11,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +20,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IImportLinks links, IVisibility visibility, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock, ILogger<AsanaImportService> logger) : IAsanaImportService
+internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana, IOrganisationSecrets secrets, IRawCrawlItems items, IImportLinks links, IVisibility visibility, ILiveReach reach, IJobQueue jobs, ICurrentPerson currentPerson, TimeProvider clock, ILogger<AsanaImportService> logger) : IAsanaImportService
 {
     /// <summary>How long a call the admin waits on may take before Asana counts as not answering.</summary>
     private static readonly TimeSpan ASK_TIMEOUT = TimeSpan.FromSeconds(30);
@@ -91,7 +93,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 db.AsanaGoalTeams.RemoveRange(await db.AsanaGoalTeams.ToListAsync(cancellationToken));
                 db.AsanaUsers.RemoveRange(await db.AsanaUsers.ToListAsync(cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
-                import.State = CrawlState.NotStarted;
+                import.ForgetCrawl();
                 import.WorkspaceGid = workspace.Gid;
                 import.WorkspaceName = workspace.Name.CutTo(AsanaImport.MAX_NAME_LENGTH);
             }
@@ -168,6 +170,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 throw new RefusedException(refusal);
 
             import.Close(clock.GetUtcNow());
+            reach.Record(db, [LiveItem.ImportMapping]);
             db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack).ToListAsync(cancellationToken));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
@@ -232,7 +235,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         foreach (AsanaProject project in await db.AsanaProjects.Where(project => project.IsUnavailable).ToListAsync(cancellationToken))
             project.IsUnavailable = false;
 
-        import.State = CrawlState.NotStarted;
+        import.ForgetCrawl();
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -281,7 +284,8 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         int waiting = counts.Where(count => !left.Contains(count.Key)).Sum(count => count.Value.Waiting);
 
         HashSet<long> imported = (await db.ImportedProjectIds().ToListAsync(cancellationToken)).ToHashSet();
-        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, new AsanaProjectReadout(counts.GetValueOrDefault(project.Id), imported.Contains(project.Id)))).ToList();
+        HashSet<long> withoutTasks = (await db.RawItems.Where(item => item.Kind == RawItemKind.Tasks && item.IsRefused && item.ProjectId != null).Select(item => item.ProjectId!.Value).ToListAsync(cancellationToken)).ToHashSet();
+        List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, new AsanaProjectReadout(counts.GetValueOrDefault(project.Id), imported.Contains(project.Id), withoutTasks.Contains(project.Id)))).ToList();
         RawItemKind[] planLists = AsanaKinds.PlanLists;
         CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
         {

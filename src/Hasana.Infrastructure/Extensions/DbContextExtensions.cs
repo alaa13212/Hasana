@@ -173,6 +173,10 @@ internal static class DbContextExtensions
     public static Task HoldWorkspaceAdminsAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("SELECT 1 FROM people WHERE is_workspace_admin ORDER BY id FOR SHARE", cancellationToken);
 
+    /// <summary>Holds the rows of the workspace admins and of the person with <paramref name="personId" /> until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
+    public static Task HoldWorkspaceAdminsAndAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE is_workspace_admin OR id = {personId} ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
     public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);

@@ -7,9 +7,9 @@ public interface IAdminSignInLinkService
 {
     /// <summary>
     ///     Issues a link that signs in the active workspace admin with <paramref name="email" />, or the first of them
-    ///     when it is null; throws <see cref="InvalidOperationException" /> when none matches.
+    ///     when it is null; null when none matches.
     /// </summary>
-    Task<IssuedAdminSignInLink> IssueAsync(string? email, CancellationToken cancellationToken);
+    Task<IssuedAdminSignInLink?> IssueAsync(string? email, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Uses the link with <paramref name="token" /> and starts a session for its workspace admin; refuses with

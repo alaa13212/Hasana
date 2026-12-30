@@ -315,6 +315,36 @@
   <data name="RemoveMember" xml:space="preserve">
     <value>Remove {0}</value>
   </data>
+  <data name="RemoveMemberTitle" xml:space="preserve">
+    <value>Remove {0} from the team?</value>
+  </data>
+  <data name="RemoveMemberMessage" xml:space="preserve">
+    <value>{0} will no longer belong to {1}. Projects and goals they can then no longer own are left without an owner, and adding them back does not restore that.</value>
+  </data>
+  <data name="MemberTasksCounting" xml:space="preserve">
+    <value>Counting their open tasks…</value>
+  </data>
+  <data name="MemberTasksUncounted" xml:space="preserve">
+    <value>Their open tasks could not be counted. Those assigned to them in this team will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesNoTasks" xml:space="preserve">
+    <value>None of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksOne" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksTwo" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksFew" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksMany" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksOther" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
@@ -916,7 +946,7 @@
     <value>You already have an authenticator code. Remove it before adding another.</value>
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
-    <value>You have no authenticator code.</value>
+    <value>This account has no authenticator code.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
@@ -931,7 +961,7 @@
     <value>Too many wrong passwords for this email. Wait one minute, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
-    <value>Only a password account can have an authenticator code.</value>
+    <value>There is no password account here, so no password and no authenticator code.</value>
   </data>
   <data name="OrganisationSettingTeamSource" xml:space="preserve">
     <value>Team source</value>
@@ -1079,6 +1109,9 @@
   </data>
   <data name="PrivateProject" xml:space="preserve">
     <value>Private project</value>
+  </data>
+  <data name="InPrivateProject" xml:space="preserve">
+    <value>In a private project you cannot open</value>
   </data>
   <data name="SubtaskOf" xml:space="preserve">
     <value>Subtask of {0}</value>
@@ -2928,8 +2961,14 @@
   <data name="ToReassign" xml:space="preserve">
     <value>Needs reassignment</value>
   </data>
-  <data name="AssigneeLeftTeam" xml:space="preserve">
-    <value>{0} is no longer in {1}. Assign this task to someone else.</value>
+  <data name="AssigneeNotInTeam" xml:space="preserve">
+    <value>{0} is not in {1}.</value>
+  </data>
+  <data name="AddToTeamOrReassignAdvice" xml:space="preserve">
+    <value>Add them to the team or assign this task to someone else.</value>
+  </data>
+  <data name="ReassignAdvice" xml:space="preserve">
+    <value>Assign this task to someone else.</value>
   </data>
   <data name="AssignedToPerson" xml:space="preserve">
     <value>Assigned to {0}</value>
@@ -3127,10 +3166,19 @@
     <value>Only leads and Dispatchers assign tasks from this team's Intake.</value>
   </data>
   <data name="PreviewDispatchersNone" xml:space="preserve">
-    <value>No Dispatchers are set; only leads triage Intake.</value>
+    <value>No Dispatchers are set. The team's leads, and the leads and Dispatchers of teams above it, triage its Intake.</value>
   </data>
   <data name="PreviewDispatchersSome" xml:space="preserve">
     <value>Dispatchers who can triage Intake: {0}.</value>
+  </data>
+  <data name="JoinsTeam" xml:space="preserve">
+    <value>Joins the team</value>
+  </data>
+  <data name="PreviewDispatchersJoining" xml:space="preserve">
+    <value>Joining the team: {0}. They will see the private projects, portfolios and goals of this team and the teams below it.</value>
+  </data>
+  <data name="PreviewDispatchersStaying" xml:space="preserve">
+    <value>No longer Dispatchers: {0}. They stay in the team as Members. Remove them on the team page if they should leave it.</value>
   </data>
   <data name="PreviewTriageTargetZero" xml:space="preserve">
     <value>Intake items waiting longer than {0} working days are past target.</value>
@@ -5343,6 +5391,15 @@
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
   </data>
+  <data name="IncludesHiddenTasks" xml:space="preserve">
+    <value>Includes private tasks you can't see</value>
+  </data>
+  <data name="IncludesHiddenProjects" xml:space="preserve">
+    <value>Includes private projects you can't see</value>
+  </data>
+  <data name="IncludesHiddenTasksAndProjects" xml:space="preserve">
+    <value>Includes private tasks and projects you can't see</value>
+  </data>
   <data name="AssignedToYou" xml:space="preserve">
     <value>Assigned to you</value>
   </data>
@@ -6017,6 +6074,21 @@
   </data>
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>Marked complete</value>
+  </data>
+  <data name="TaskCompletedAndCopied" xml:space="preserve">
+    <value>Marked complete.</value>
+  </data>
+  <data name="NextCopyDue" xml:space="preserve">
+    <value>Next one: {0}</value>
+  </data>
+  <data name="MilestoneDropsStart" xml:space="preserve">
+    <value>The Start date {0} will be removed.</value>
+  </data>
+  <data name="MilestoneDropsOriginal" xml:space="preserve">
+    <value>The original due date {0} will be removed.</value>
+  </data>
+  <data name="MilestoneDropsDates" xml:space="preserve">
+    <value>The Start date {0} and the original due date {1} will be removed.</value>
   </data>
   <data name="TaskMarkedInProgress" xml:space="preserve">
     <value>Marked in progress</value>
@@ -11211,6 +11283,156 @@
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>Dates changed on {0} tasks</value>
   </data>
+  <data name="SelectionCompletedOne" xml:space="preserve">
+    <value>{0} task marked complete</value>
+  </data>
+  <data name="SelectionCompletedTwo" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedFew" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedMany" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionCompletedOther" xml:space="preserve">
+    <value>{0} tasks marked complete</value>
+  </data>
+  <data name="SelectionStartedOne" xml:space="preserve">
+    <value>{0} task marked in progress</value>
+  </data>
+  <data name="SelectionStartedTwo" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedFew" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedMany" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionStartedOther" xml:space="preserve">
+    <value>{0} tasks marked in progress</value>
+  </data>
+  <data name="SelectionNotStartedOne" xml:space="preserve">
+    <value>{0} task marked not started</value>
+  </data>
+  <data name="SelectionNotStartedTwo" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedFew" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedMany" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionNotStartedOther" xml:space="preserve">
+    <value>{0} tasks marked not started</value>
+  </data>
+  <data name="SelectionReopenedOne" xml:space="preserve">
+    <value>{0} task reopened</value>
+  </data>
+  <data name="SelectionReopenedTwo" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedFew" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedMany" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionReopenedOther" xml:space="preserve">
+    <value>{0} tasks reopened</value>
+  </data>
+  <data name="SelectionDeclinedOne" xml:space="preserve">
+    <value>{0} request declined</value>
+  </data>
+  <data name="SelectionDeclinedTwo" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedFew" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedMany" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionDeclinedOther" xml:space="preserve">
+    <value>{0} requests declined</value>
+  </data>
+  <data name="SelectionStaysCompletedOne" xml:space="preserve">
+    <value>{0} task stays completed: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedTwo" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedFew" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedMany" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysCompletedOther" xml:space="preserve">
+    <value>{0} tasks stay completed: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedOne" xml:space="preserve">
+    <value>{0} request stays declined: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedTwo" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedFew" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedMany" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysDeclinedOther" xml:space="preserve">
+    <value>{0} requests stay declined: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenOne" xml:space="preserve">
+    <value>{0} task stays open: it has no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenTwo" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenFew" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenMany" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionStaysOpenOther" xml:space="preserve">
+    <value>{0} tasks stay open: they have no Undo</value>
+  </data>
+  <data name="SelectionNotUndoneOne" xml:space="preserve">
+    <value>{0} task could not be put back and stays as it is</value>
+  </data>
+  <data name="SelectionNotUndoneTwo" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneFew" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneMany" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SelectionNotUndoneOther" xml:space="preserve">
+    <value>{0} tasks could not be put back and stay as they are</value>
+  </data>
+  <data name="SubtasksStillOpenOne" xml:space="preserve">
+    <value>{0} subtask is still open</value>
+  </data>
+  <data name="SubtasksStillOpenTwo" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenFew" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenMany" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
+  <data name="SubtasksStillOpenOther" xml:space="preserve">
+    <value>{0} subtasks are still open</value>
+  </data>
   <data name="SelectedItems" xml:space="preserve">
     <value>Selected items</value>
   </data>
@@ -11572,7 +11794,7 @@
     <value>An agent that uses a template can set only what the template leaves open.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
-    <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
+    <value>Your password was reset or changed, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>
@@ -13458,6 +13680,9 @@
   <data name="DateRangeExamples" xml:space="preserve">
     <value>fri or 20 - 28 dec</value>
   </data>
+  <data name="StartDateNeedsAssignee" xml:space="preserve">
+    <value>A Start date needs an assignee. Only the Due date is set.</value>
+  </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>Hasana doesn’t understand this date. Try 28 dec, friday or +3.</value>
   </data>
@@ -14460,6 +14685,9 @@
   <data name="SuggestedPick" xml:space="preserve">
     <value>Suggested</value>
   </data>
+  <data name="TaskLeftIntakeTo" xml:space="preserve">
+    <value>The task is no longer in the Intake. {0} has it now.</value>
+  </data>
   <data name="QuestionSent" xml:space="preserve">
     <value>Question sent to {0}</value>
   </data>
@@ -15272,5 +15500,353 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivated" xml:space="preserve">
+    <value>This person is deactivated. Ask somebody else.</value>
+  </data>
+  <data name="RefusalAskedPersonDeactivatedNamed" xml:space="preserve">
+    <value>Deactivated: {0}. Ask somebody else.</value>
+  </data>
+  <data name="RefusalGuestCannotReviewNamed" xml:space="preserve">
+    <value>Guests of the team don't review its work: {0}.</value>
+  </data>
+  <data name="RefusalGuestCannotDecideNamed" xml:space="preserve">
+    <value>Guests of the team don't decide on its work: {0}.</value>
+  </data>
+  <data name="WillSeeTask" xml:space="preserve">
+    <value>Will be able to see this task</value>
+  </data>
+  <data name="EarlierApprovalsCount" xml:space="preserve">
+    <value>Earlier approvals still count</value>
+  </data>
+  <data name="EverybodyAskedAnew" xml:space="preserve">
+    <value>Everybody is asked anew</value>
+  </data>
+  <data name="CannotReviewAnymore" xml:space="preserve">
+    <value>Can no longer review</value>
+  </data>
+  <data name="RequiredCannotReview" xml:space="preserve">
+    <value>Required, but can no longer review: {0}</value>
+  </data>
+  <data name="StandsInFor" xml:space="preserve">
+    <value>Stands in for {0}</value>
+  </data>
+  <data name="StalledUntilAsked" xml:space="preserve">
+    <value>This cannot go on until you ask somebody else.</value>
+  </data>
+  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+    <value>Waiting for {0} to ask somebody else.</value>
+  </data>
+  <data name="StalledUntilSomebodyAsks" xml:space="preserve">
+    <value>Waiting for somebody else to be asked.</value>
+  </data>
+  <data name="ReviewersLeftOut" xml:space="preserve">
+    <value>Not asked again, can no longer review: {0}</value>
+  </data>
+  <data name="ShownOnTasks" xml:space="preserve">
+    <value>Show on tasks</value>
+  </data>
+  <data name="MoreTags" xml:space="preserve">
+    <value>More tags: {0}</value>
+  </data>
+  <data name="CopyResetLink" xml:space="preserve">
+    <value>Copy password reset link</value>
+  </data>
+  <data name="PasswordResetLink" xml:space="preserve">
+    <value>Password reset link</value>
+  </data>
+  <data name="ResetLinkOfTitle" xml:space="preserve">
+    <value>Password reset link for {0}</value>
+  </data>
+  <data name="ResetLinkCopied" xml:space="preserve">
+    <value>The link is copied.</value>
+  </data>
+  <data name="ResetLinkNotCopied" xml:space="preserve">
+    <value>Copy the link below.</value>
+  </data>
+  <data name="ResetLinkOfNote" xml:space="preserve">
+    <value>Send it to them yourself. It works once, within {0} minutes, and replaces any earlier link they were given. Nobody can see it again after you close this.</value>
+  </data>
+  <data name="RemoveCodeOfTitle" xml:space="preserve">
+    <value>Remove the authenticator code of {0}?</value>
+  </data>
+  <data name="RemoveCodeOfNote" xml:space="preserve">
+    <value>Do this when they can no longer open their authenticator app, and only once you are sure it is them asking. Sign-in then asks for their password alone, and for a new code to be set up where codes are required. Their sessions end within 30 minutes, and their agents and push messages stop at once.</value>
+  </data>
+  <data name="MakeWorkspaceAdmin" xml:space="preserve">
+    <value>Make workspace admin</value>
+  </data>
+  <data name="MakeWorkspaceAdminTitle" xml:space="preserve">
+    <value>Make {0} a workspace admin?</value>
+  </data>
+  <data name="MakeWorkspaceAdminNote" xml:space="preserve">
+    <value>They can then change every organisation setting, manage people and open every project, private ones too.</value>
+  </data>
+  <data name="RemoveWorkspaceAdmin" xml:space="preserve">
+    <value>Remove workspace admin</value>
+  </data>
+  <data name="RemoveWorkspaceAdminTitle" xml:space="preserve">
+    <value>Remove {0} as workspace admin?</value>
+  </data>
+  <data name="RemoveWorkspaceAdminNote" xml:space="preserve">
+    <value>They keep their account, teams and work, but no longer manage people and settings or open private projects they have no part in. Invites and password reset links they sent stop working.</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminTitle" xml:space="preserve">
+    <value>Stop being a workspace admin?</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminNote" xml:space="preserve">
+    <value>You keep your account, teams and work, but can no longer open this page, manage settings or open private projects you have no part in. Invites and password reset links you sent stop working. Only another workspace admin can make you one again.</value>
+  </data>
+  <data name="AdminsFromGroups" xml:space="preserve">
+    <value>The sign-in provider's groups decide who is a workspace admin, so that cannot be changed here.</value>
+  </data>
+  <data name="ForgotPasswordAskAdmin" xml:space="preserve">
+    <value>Forgot your password? Ask a workspace admin for a link to choose a new one.</value>
+  </data>
+  <data name="ChangePassword" xml:space="preserve">
+    <value>Change password</value>
+  </data>
+  <data name="SettingsAboutChangePassword" xml:space="preserve">
+    <value>Choose a new password to sign in with.</value>
+  </data>
+  <data name="ChangePasswordNone" xml:space="preserve">
+    <value>You have no Hasana password. You sign in with your organisation account.</value>
+  </data>
+  <data name="ChangePasswordForAdminsOnly" xml:space="preserve">
+    <value>Your workspace's teams and roles come from your organisation account, so only workspace admins can sign in with a password. You sign in with your organisation account.</value>
+  </data>
+  <data name="ChangePasswordSignInOff" xml:space="preserve">
+    <value>Password sign-in is off, so your password is not used. You sign in with your organisation account.</value>
+  </data>
+  <data name="CurrentPassword" xml:space="preserve">
+    <value>Current password</value>
+  </data>
+  <data name="NewPassword" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="PasswordChanged" xml:space="preserve">
+    <value>Your password is changed. Use the new one from now on.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeByLink" xml:space="preserve">
+    <value>You signed in with an admin link, so you can remove it without giving a code. The change list shows that you removed it.</value>
+  </data>
+  <data name="NamedValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ClientSecretSet" xml:space="preserve">
+    <value>Entered</value>
+  </data>
+  <data name="ClientSecretReplaced" xml:space="preserve">
+    <value>Entered again</value>
+  </data>
+  <data name="OrganisationSettingSignInProvider" xml:space="preserve">
+    <value>Sign-in provider</value>
+  </data>
+  <data name="OrganisationSettingSignInProviderSecret" xml:space="preserve">
+    <value>Sign-in provider's client secret</value>
+  </data>
+  <data name="OrganisationSettingPasswordSignIn" xml:space="preserve">
+    <value>Password sign-in</value>
+  </data>
+  <data name="OrganisationSettingPersonStanding" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="OrganisationSettingWorkspaceAdmin" xml:space="preserve">
+    <value>Workspace admin</value>
+  </data>
+  <data name="OrganisationSettingPasswordResetLink" xml:space="preserve">
+    <value>Password reset link</value>
+  </data>
+  <data name="OrganisationSettingAuthenticatorCode" xml:space="preserve">
+    <value>Authenticator code</value>
+  </data>
+  <data name="RecordedPersonStateActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="RecordedPersonStateDeactivated" xml:space="preserve">
+    <value>Deactivated</value>
+  </data>
+  <data name="RecordedPersonStateWorkspaceAdmin" xml:space="preserve">
+    <value>Workspace admin</value>
+  </data>
+  <data name="RecordedPersonStateNotWorkspaceAdmin" xml:space="preserve">
+    <value>Not a workspace admin</value>
+  </data>
+  <data name="RecordedPersonStateNoResetLink" xml:space="preserve">
+    <value>No link copied</value>
+  </data>
+  <data name="RecordedPersonStateResetLinkCopied" xml:space="preserve">
+    <value>Link copied</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeSet" xml:space="preserve">
+    <value>Set up</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
+    <value>This is the only active workspace admin. Make someone else one first.</value>
+  </data>
+  <data name="RefusalWorkspaceAdminsFollowProvider" xml:space="preserve">
+    <value>Workspace admins follow the provider's groups, so they cannot be changed here.</value>
+  </data>
+  <data name="RefusalPersonNotJoined" xml:space="preserve">
+    <value>This person has not joined yet. Wait until they accept their invite or sign in.</value>
+  </data>
+  <data name="RefusalCannotRemoveOwnAuthenticatorCode" xml:space="preserve">
+    <value>Remove your own authenticator code under Settings, Authenticator code.</value>
+  </data>
+  <data name="RefusalStandingLossNotConfirmed" xml:space="preserve">
+    <value>This change takes the role or required review of people in the project. Confirm it first.</value>
+  </data>
+  <data name="HandProjectTitle" xml:space="preserve">
+    <value>Change the owning team?</value>
+  </data>
+  <data name="HandProjectIntro" xml:space="preserve">
+    <value>{0} will own this project. Members of {1} who do not work on {0}'s projects can no longer change it.</value>
+  </data>
+  <data name="HandPrivateProjectNote" xml:space="preserve">
+    <value>They can no longer read it either, unless they are Project members.</value>
+  </data>
+  <data name="HandProject" xml:space="preserve">
+    <value>Change team</value>
+  </data>
+  <data name="MakePrivateTitle" xml:space="preserve">
+    <value>Make this project private?</value>
+  </data>
+  <data name="MakePrivateIntro" xml:space="preserve">
+    <value>Only people who work on {0}'s projects and Project members will be able to read it.</value>
+  </data>
+  <data name="MakePrivate" xml:space="preserve">
+    <value>Make private</value>
+  </data>
+  <data name="StandingLossIntro" xml:space="preserve">
+    <value>These people will lose their role or required review in it:</value>
+  </data>
+  <data name="StandingLossRole" xml:space="preserve">
+    <value>Role: {0}</value>
+  </data>
+  <data name="StandingLossReview" xml:space="preserve">
+    <value>Required reviewer</value>
+  </data>
+  <data name="StandingLossBoth" xml:space="preserve">
+    <value>Role: {0}, and required reviewer</value>
+  </data>
+  <data name="StandingLossKeep" xml:space="preserve">
+    <value>Add them as Project members</value>
+  </data>
+  <data name="StandingLossChecking" xml:space="preserve">
+    <value>Checking who loses a role or a required review…</value>
+  </data>
+  <data name="StandingLossUnknown" xml:space="preserve">
+    <value>Hasana could not check who loses a role or a required review. If somebody does, you are asked again before anything changes.</value>
+  </data>
+  <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
+    <value>File or link left off the task: Asana did not give it or Hasana did not download it</value>
+  </data>
+  <data name="ImportReportKindApprovalPendingMadeTask" xml:space="preserve">
+    <value>Approval became an ordinary task; in Asana it was pending</value>
+  </data>
+  <data name="ImportReportKindApprovalApprovedMadeTask" xml:space="preserve">
+    <value>Approval became an ordinary task; in Asana it was approved</value>
+  </data>
+  <data name="ImportReportKindApprovalRejectedMadeTask" xml:space="preserve">
+    <value>Approval became an ordinary task; in Asana it was rejected</value>
+  </data>
+  <data name="ImportReportKindApprovalChangesRequestedMadeTask" xml:space="preserve">
+    <value>Approval became an ordinary task; in Asana changes were requested</value>
+  </data>
+  <data name="ImportReportKindApprovalMadeTask" xml:space="preserve">
+    <value>Approval became an ordinary task; Asana did not give its status</value>
+  </data>
+  <data name="ImportReportKindTasksUnavailable" xml:space="preserve">
+    <value>No tasks: Asana did not share the task list</value>
+  </data>
+  <data name="ImportReportKindTasksOutdated" xml:space="preserve">
+    <value>Tasks may be old: Asana did not share the task list again, so an earlier crawl's was used</value>
+  </data>
+  <data name="ImportReportKindSectionsUnavailable" xml:space="preserve">
+    <value>No sections: Asana did not share the list of them</value>
+  </data>
+  <data name="ImportReportKindSectionsOutdated" xml:space="preserve">
+    <value>Sections may be old: Asana did not share the list again, so an earlier crawl's was used</value>
+  </data>
+  <data name="ImportReportKindStatusUpdatesUnavailable" xml:space="preserve">
+    <value>No status updates: Asana did not share the list of them</value>
+  </data>
+  <data name="ImportReportKindStatusUpdatesOutdated" xml:space="preserve">
+    <value>Status updates may be old: Asana did not share the list again, so an earlier crawl's was used</value>
+  </data>
+  <data name="ImportReportKindSubtasksUnavailable" xml:space="preserve">
+    <value>Subtasks left out: Asana did not share the list of them</value>
+  </data>
+  <data name="ImportReportKindSubtasksOutdated" xml:space="preserve">
+    <value>Subtasks may be old: Asana did not share the list again, so an earlier crawl's was used</value>
+  </data>
+  <data name="ImportReportKindCommentsUnavailable" xml:space="preserve">
+    <value>Comments left out: Asana did not share them</value>
+  </data>
+  <data name="ImportReportKindCommentsOutdated" xml:space="preserve">
+    <value>Comments may be old: Asana did not share them again, so an earlier crawl's were used</value>
+  </data>
+  <data name="ImportReportKindAttachmentsUnavailable" xml:space="preserve">
+    <value>Files and links left out: Asana did not share the list of them</value>
+  </data>
+  <data name="ImportReportKindAttachmentsOutdated" xml:space="preserve">
+    <value>Files and links may be old: Asana did not share the list again, so an earlier crawl's was used</value>
+  </data>
+  <data name="ImportReportOfTask" xml:space="preserve">
+    <value>Task:</value>
+  </data>
+  <data name="AsanaTasksRefused" xml:space="preserve">
+    <value>{0} did not share its tasks</value>
+  </data>
+  <data name="AsanaMappingLeadAllSigned" xml:space="preserve">
+    <value>All your projects are signed off. You can still send one back with a note for the workspace admins.</value>
+  </data>
+  <data name="AsanaMappingLeadSentBack" xml:space="preserve">
+    <value>No project waits for you now. The ones sent back are with the workspace admins; sign one off when it is right.</value>
+  </data>
+  <data name="AsanaImportStartBulkMessage" xml:space="preserve">
+    <value>The bulk import runs once. You can stop it while it runs, but once it finishes it cannot be undone.</value>
+  </data>
+  <data name="AsanaImportBulkSigned" xml:space="preserve">
+    <value>Every project is signed off.</value>
+  </data>
+  <data name="AsanaImportBulkCountZero" xml:space="preserve">
+    <value>It brings in {0} projects.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedZero" xml:space="preserve">
+    <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="AsanaImportBulkCountOne" xml:space="preserve">
+    <value>It brings in {0} project.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedOne" xml:space="preserve">
+    <value>{0} project is not signed off or was sent back.</value>
+  </data>
+  <data name="AsanaImportBulkCountTwo" xml:space="preserve">
+    <value>It brings in {0} projects.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedTwo" xml:space="preserve">
+    <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="AsanaImportBulkCountFew" xml:space="preserve">
+    <value>It brings in {0} projects.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedFew" xml:space="preserve">
+    <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="AsanaImportBulkCountMany" xml:space="preserve">
+    <value>It brings in {0} projects.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedMany" xml:space="preserve">
+    <value>{0} projects are not signed off or were sent back.</value>
+  </data>
+  <data name="AsanaImportBulkCountOther" xml:space="preserve">
+    <value>It brings in {0} projects.</value>
+  </data>
+  <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
+    <value>{0} projects are not signed off or were sent back.</value>
   </data>
 </root>

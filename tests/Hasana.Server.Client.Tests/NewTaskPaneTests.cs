@@ -63,12 +63,88 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = ShowProject();
         await BeginAsync(page);
-        page.Find("#new-task-name").Change("Draw the map");
 
         page.Find("#close-new-task").Click();
 
+        Assert.Empty(_elements.OpenedDialogs);
         Assert.Empty(page.FindAll(PANE));
         Assert.Empty(Sent());
+    }
+
+    [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public async Task Closing_it_with_a_name_typed_asks_first_and_staying_keeps_the_name(string code, string asks)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Input("Draw the map");
+
+        page.Find("#close-new-task").Click();
+
+        Assert.Equal(["new-task-leave-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, page.Find("#new-task-leave-dialog-title").TextContent);
+        page.Find("#new-task-leave-stay").Click();
+        Assert.Single(page.FindAll(PANE));
+        Assert.Equal("new-task-name", _elements.Focused[^1]);
+        page.Find("#close-new-task").Click();
+        page.Find("#new-task-leave").Click();
+        Assert.Empty(page.FindAll(PANE));
+        Assert.Empty(Sent());
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_or_opening_a_task_asks_before_a_typed_name_is_lost_and_a_filter_does_not()
+    {
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Input("Draw the map");
+        string here = navigation.Uri;
+
+        await page.InvokeAsync(() => navigation.NavigateTo("/teams"));
+        Assert.Equal(here, navigation.Uri);
+        Assert.Single(_elements.OpenedDialogs);
+        page.Find("#new-task-leave-stay").Click();
+
+        await page.InvokeAsync(() => navigation.NavigateTo($"{here}?view=board"));
+        Assert.EndsWith("?view=board", navigation.Uri, StringComparison.Ordinal);
+        Assert.Single(_elements.OpenedDialogs);
+
+        await page.InvokeAsync(() => navigation.NavigateTo($"{here}?task=21"));
+        Assert.Equal(2, _elements.OpenedDialogs.Count);
+        page.Find("#new-task-leave").Click();
+        Assert.EndsWith("?task=21", navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Creating_the_task_leaves_nothing_to_ask_about()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Change("Draw the map");
+
+        page.Find("#new-task-form").Submit();
+
+        page.WaitForElement("#task-pane");
+        Assert.Empty(_elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public async Task Another_project_closes_an_empty_pane()
+    {
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await BeginAsync(page);
+
+        await page.InvokeAsync(() => navigation.NavigateTo(ProjectPage.RouteOf(99)));
+        page.Render(parameters => parameters.Add(shown => shown.ProjectId, 99));
+
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Empty(page.FindAll(PANE));
     }
 
     [Fact]
@@ -253,7 +329,7 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
 
         Services.GetRequiredService<NavigationManager>().NavigateTo("/projects?create=true");
 
-        page.WaitForAssertion(() => Assert.Contains("no-project-leave-dialog", _elements.OpenedDialogs));
+        page.WaitForAssertion(() => Assert.Equal(["new-task-leave-dialog"], _elements.OpenedDialogs));
         Assert.Equal(before, Services.GetRequiredService<NavigationManager>().Uri);
     }
 

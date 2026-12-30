@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Returned="@(_returned is var (answers, reason) && ReferenceEquals(answers, Model) ? reason : null)" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
+            <RefusalForm @key="Model" Returned="@(_returned is var (answers, refused) && ReferenceEquals(answers, Model) ? refused : null)" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -60,8 +60,8 @@
     /// <summary>Whether its button opened the dialog since answers were last sent.</summary>
     private bool _isOpenedAgain;
 
-    /// <summary>The answers last refused after new ones took their place, with the reason; null for none.</summary>
-    private (TModel Answers, Refusal Reason)? _returned;
+    /// <summary>The answers last refused after new ones took their place, with the refusal; null for none.</summary>
+    private (TModel Answers, RefusedException Refused)? _returned;
 
     /// <summary>The dialog's element id, which its button and title ids start with.</summary>
     [Parameter, EditorRequired]
@@ -207,23 +207,23 @@
         {
             _isClosedToSend = false;
             _sentAwayCount--;
-            await ReturnAsync(model, refused.Reason);
+            await ReturnAsync(model, refused);
             throw;
         }
     }
 
-    /// <summary>Opens the dialog with the refused <paramref name="answers" /> again, or only says the <paramref name="reason" /> when the person is giving others by now.</summary>
-    private async Task ReturnAsync(TModel answers, Refusal reason)
+    /// <summary>Opens the dialog with the refused <paramref name="answers" /> again, or only says why they were <paramref name="refused" /> when the person is giving others by now.</summary>
+    private async Task ReturnAsync(TModel answers, RefusedException refused)
     {
         if (Renew is not null)
         {
             if (_isOpenedAgain)
             {
-                Shortcuts.Say(Localizer["ChangeTakenBack", Localizer.Name(reason)]);
+                Shortcuts.Say(Localizer["ChangeTakenBack", Localizer.Words(refused)]);
                 return;
             }
 
-            _returned = (answers, reason);
+            _returned = (answers, refused);
             await ModelChanged.InvokeAsync(answers);
         }
 

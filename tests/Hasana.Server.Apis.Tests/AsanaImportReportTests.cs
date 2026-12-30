@@ -47,7 +47,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
 
         ImportReportView report = await ReportAsync();
         Assert.Equal((ImportLoadKind.Trial, null), (report.Load!.Kind, report.Load.ProjectName));
-        Assert.Equal([string.Empty, "Spring release"], report.Entries.Select(entry => entry.SourceName));
+        Assert.Equal([string.Empty, "Spring release", "Spring release"], report.Entries.Select(entry => entry.SourceName));
 
         await _crawl.Load.RemoveTrialAsync(Ct);
 
@@ -101,7 +101,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal(latest.Loads[0], latest.Load);
         Assert.Equal([string.Empty, "Old site"], latest.Entries.Select(entry => entry.SourceName));
         Assert.Equal(bulk, first.Load!.Id);
-        Assert.Equal([string.Empty, "Spring release"], first.Entries.Select(entry => entry.SourceName));
+        Assert.Equal([string.Empty, "Spring release", "Spring release"], first.Entries.Select(entry => entry.SourceName));
         Assert.Equal(latest.Load, (await ReportAsync(999_999)).Load);
     }
 
@@ -145,7 +145,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
 
         await using HasanaDbContext check = _workspace.Server.OpenDatabase();
         Assert.True(await check.ImportLoadProjects.AllAsync(project => project.IsDone, Ct));
-        Assert.Equal([ImportReportKind.TargetFinishDropped], (await _crawl.LossesAsync()).Select(entry => entry.Kind));
+        Assert.Equal([ImportReportKind.TargetFinishDropped, ImportReportKind.ApprovalApprovedMadeTask], (await _crawl.LossesAsync()).Select(entry => entry.Kind));
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
         Project arrived = await db.Projects.SingleAsync(Ct);
         Assert.Equal((ProjectKind.Backlog, games), (arrived.Kind, arrived.TeamId));
-        Assert.Equal([ImportReportKind.TargetFinishDropped], (await _crawl.LossesAsync()).Select(entry => entry.Kind));
+        Assert.Equal([ImportReportKind.TargetFinishDropped, ImportReportKind.ApprovalApprovedMadeTask], (await _crawl.LossesAsync()).Select(entry => entry.Kind));
     }
 
     [Fact]
@@ -187,8 +187,8 @@ public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncL
         while (pages[^1].Entries.Count > 0)
             pages.Add(await _crawl.Load.GetReportAsync(new ImportReportQuery { AfterId = pages[^1].Entries[^1].Id }, Ct));
 
-        const int entryCount = updateCount + 3;
-        Assert.Equal([50, 50, 13, 0], pages.Select(page => page.Entries.Count));
+        const int entryCount = updateCount + 4;
+        Assert.Equal([50, 50, 14, 0], pages.Select(page => page.Entries.Count));
         Assert.All(pages, page => Assert.Equal(entryCount, page.Count));
         List<ImportReportRow> read = pages.SelectMany(page => page.Entries).ToList();
         Assert.Equal(entryCount, read.DistinctBy(entry => entry.Id).Count());

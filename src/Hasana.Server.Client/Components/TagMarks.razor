@@ -1,0 +1,28 @@
+@using System.Globalization
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Tags.Count > 0)
+{
+    <span class="tag-marks">
+        @foreach (TagSummary tag in Tags.Take(MAX_SHOWN))
+        {
+            <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour" IsHinted="true"/>
+        }
+        @if (Tags.Count > MAX_SHOWN)
+        {
+            string others = Localizer["MoreTags", Localizer.ListOf(Tags.Skip(MAX_SHOWN).Select(tag => tag.Name))];
+            <span class="tag-more" title="@others"><span aria-hidden="true" dir="ltr">+@((Tags.Count - MAX_SHOWN).ToString(CultureInfo.CurrentCulture))</span><span class="sr-only">@others</span></span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The most Tags shown by name; the others are counted.</summary>
+    public const int MAX_SHOWN = 3;
+
+    /// <summary>The Tags of the task, in the order they show.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TagSummary> Tags { get; set; } = [];
+}

@@ -18,7 +18,7 @@ A workspace-wide rule with a default that only workspace admins change; one valu
 _Avoid_: Preference, config
 
 **Change list**:
-The record of organisation setting, team policy and Intake Rule changes, and of teams deleted, retired or brought back: who changed what, from what, to what and when.
+The record of organisation setting, sign-in, team policy and Intake Rule changes, of teams deleted, retired or brought back, and of what workspace admins do to a person's access: who changed what, from what, to what and when.
 
 **Member capacity**:
 The number of open tasks a member carries before triage shows them as full; an organisation setting. Unrelated to Weekly capacity.
@@ -85,7 +85,7 @@ A person leaving a team: removed from it, by hand or through the group mapping, 
 _Avoid_: Offboarding, leaver event
 
 **Needs reassignment**:
-An open task whose assignee has made a Departure from its Assignee team. It stays assigned and is flagged, apart from the Intake, until it is reassigned or sent to another team, closed, or the person is back in the team.
+An open task whose assignee is not in its Assignee team, after a Departure or never having been in it, or is deactivated. It stays assigned and is flagged, apart from the Intake, until it is reassigned or sent to another team, closed, or the person is an active member of the team.
 _Avoid_: Orphaned task, unassigned (it keeps its assignee)
 
 **Lead-only team**:
@@ -325,7 +325,7 @@ A coloured label that people put on tasks: one for the whole workspace, matched 
 _Avoid_: Label, Mention
 
 **Named view**:
-A page's layout, filter, sort and grouping saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
+A page's layout, filter, sort, grouping and shown Tags and Custom fields saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
 _Avoid_: Saved view, custom view, tab (a tab is a layout)
 
 **Subtask**:
@@ -461,7 +461,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
+A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing takes the place of the earlier one.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
@@ -534,6 +534,9 @@ A person named to give a verdict on a Deliverable, never its Author. Outside the
 **Required reviewer**:
 A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own submission, nor on a Pull request.
 
+**Stand-in**:
+A teammate who took a Required reviewer's review over, and whose Approve counts as theirs on that Deliverable, in its later rounds too.
+
 **Round**:
 One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over. On a Deliverable's round the Author may write the reviewers a note, such as what changed.
 
@@ -584,7 +587,7 @@ The date a reviewer should give a verdict by, one per Deliverable, set in Workin
 ## Views and filters
 
 **Saved view**:
-A named record of a page's layout (list, board, calendar or timeline), filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
+A named record of a page's layout (list, board, calendar or timeline), filter, sort, grouping and shown Tags and Custom fields. The Page default is the one a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:
@@ -657,13 +660,13 @@ The Load of one crawled project not yet in Hasana, run on its own after the Bulk
 _Avoid_: Re-import, partial import
 
 **Imported approval**:
-An Asana approval subtask whose approver arrives as a person, turned into a Deliverable of a Work review on its parent task, with the approver as reviewer; any other approval stays an ordinary subtask. A pending one of an open task opens a round; a decided one is history only.
+An Asana approval subtask whose approver arrives as a person, turned into a Deliverable of a Work review on its parent task, with the approver as reviewer; any other approval becomes an ordinary task. A pending one of an open task opens a round; a decided one is history only.
 
 **Closed import**:
 The import after a workspace admin closed it for good: it can never be opened again, only read and its Raw crawl downloaded or deleted.
 
 **Import report**:
-The list each Load leaves for workspace admins of what Asana held of its projects, Task templates, portfolios and goals that did not arrive as it was. It names every Asana project template, with the newest imported project made from it, and says once that Forms and Rules are not brought in.
+The list each Load leaves for workspace admins of what Asana held of its projects, tasks, Task templates, portfolios and goals that did not arrive as it was. It names every Asana project template, with the newest imported project made from it, and says once that Forms and Rules are not brought in.
 _Avoid_: Import log
 
 **Skipped project**:

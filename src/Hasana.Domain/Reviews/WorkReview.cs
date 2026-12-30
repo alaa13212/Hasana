@@ -62,10 +62,10 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether a deliverable that is not optional has a round nothing ended.</summary>
     public bool IsStanding => Required.Any(deliverable => !deliverable.IsOver);
 
-    /// <summary>Whether a deliverable that is not optional is with the assignee: sent back, or left without an answer while others wait.</summary>
+    /// <summary>Whether a deliverable that is not optional is with the assignee: sent back, stalled, or left without an answer while others wait.</summary>
     public bool IsBackWithAssignee =>
         Required.Any(deliverable => !deliverable.IsOver && deliverable.IsSentBack)
-        || (IsWaiting && Required.Any(deliverable => deliverable.IsPending ? deliverable.HasNobodyToAnswer : deliverable.Outcome != ReviewOutcome.Approved));
+        || (IsWaiting && Required.Any(deliverable => deliverable.IsPending ? deliverable.HasNobodyToAnswer || deliverable.IsStalled : deliverable.Outcome != ReviewOutcome.Approved));
 
     /// <summary>Whether a deliverable that is not optional was rejected and not approved since.</summary>
     public bool HasOpenRejection => Required.Any(deliverable => deliverable.HasOpenRejection);
@@ -209,7 +209,7 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Replaces a reviewer on <paramref name="deliverable" /> with a teammate.</summary>
     public void Hand(Deliverable deliverable, ReviewHandOff handOff)
     {
-        deliverable.Hand(handOff.FromPersonId, handOff.ToPersonId);
+        deliverable.Hand(handOff);
         NoteChange();
     }
 

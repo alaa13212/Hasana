@@ -101,7 +101,7 @@ internal sealed class ImportMilestones(HasanaDbContext db, IImportedWork importe
     private void ReportDroppedStart(TaskItem milestone, DateOnly start)
     {
         ImportReport report = new(new ImportSource(milestone.ImportLoadId!.Value, milestone.Project.AsanaGid!, milestone.Project.Name));
-        report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, milestone.Name, start));
+        report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, milestone.Name, start) { Gid = milestone.AsanaGid });
         db.ImportReportEntries.AddRange(report.Entries);
     }
 }

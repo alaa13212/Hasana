@@ -1,6 +1,7 @@
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Changes;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IPortfolioRows portfolioRows, IGoalRows goalRows, IJobQueue jobs, TimeProvider clock) : IImportLoadService
+internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IPortfolioRows portfolioRows, IGoalRows goalRows, IVisibility visibility, IJobQueue jobs, TimeProvider clock) : IImportLoadService
 {
     public async Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken)
     {
@@ -75,7 +76,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
         IQueryable<ImportReportEntry> entries = db.ImportReportEntries.AsNoTracking().Where(entry => entry.LoadId == shown.Id);
         ImportReportEntry? last = await entries.SingleOrDefaultAsync(entry => entry.Id == query.AfterId, cancellationToken);
         List<ImportReportEntry> page = await (last is null ? entries : entries.After(last)).Include(entry => entry.Project).InReportOrder().Take(ImportReportQuery.PAGE_SIZE).ToListAsync(cancellationToken);
-        return ImportReportView.From(new ImportReportReadout(loads, shown, page, await entries.CountAsync(cancellationToken)));
+        return ImportReportView.From(new ImportReportReadout(loads, shown, page, await entries.CountAsync(cancellationToken)) { Tasks = await ReadTasksAsync(shown.Id, page, cancellationToken) });
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -99,6 +100,23 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             await imported.RemoveAsync(new ImportRemoval(trialId), cancellationToken);
             await db.ImportLoads.Where(load => load.Id == trialId).ExecuteDeleteAsync(cancellationToken);
         });
+    }
+
+    /// <summary>The tasks that <paramref name="entries" /> of the load with the id <paramref name="loadId" /> are about, by the ids of the entries; of tasks made more than once, the one in the entry's project.</summary>
+    private async Task<IReadOnlyDictionary<long, ImportReportTask>> ReadTasksAsync(long loadId, IReadOnlyList<ImportReportEntry> entries, CancellationToken cancellationToken)
+    {
+        string[] gids = entries.Select(entry => entry.SubjectGid).OfType<string>().Distinct().ToArray();
+        if (gids.Length == 0)
+            return new Dictionary<long, ImportReportTask>();
+
+        var tasks = (await db.Tasks.IgnoreQueryFilters().AsNoTracking().Where(task => task.ImportLoadId == loadId && gids.Contains(task.AsanaGid)).OrderBy(task => task.Id)
+            .Select(task => new { task.Id, task.Name, Gid = task.AsanaGid!, ProjectGid = task.Project.AsanaGid }).ToListAsync(cancellationToken)).ToLookup(task => task.Gid);
+        var about = entries.Where(entry => entry.SubjectGid is not null)
+            .Select(entry => new { entry.Id, Task = tasks[entry.SubjectGid!].OrderByDescending(task => task.ProjectGid == entry.SourceGid).FirstOrDefault() })
+            .Where(entry => entry.Task is not null).ToList();
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(await visibility.GetScopeAsync(cancellationToken), about.Select(entry => entry.Task!.Id).Distinct().ToArray(), cancellationToken))
+            .ToDictionary(page => page.Id, page => page.PageProjectId);
+        return about.ToDictionary(entry => entry.Id, entry => ImportReportTask.Of(entry.Task!.Name, (entry.Task.Id, pages.GetValueOrDefault(entry.Task.Id))));
     }
 
     private async Task RequireReadyAsync(ImportLoadKind kind, CancellationToken cancellationToken)

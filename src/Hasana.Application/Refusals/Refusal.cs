@@ -267,7 +267,7 @@ public enum Refusal
     /// <summary>The password account has no authenticator code.</summary>
     AuthenticatorCodeNotSet,
 
-    /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
+    /// <summary>The person has no password account, so no password to reset or change and no authenticator code.</summary>
     NoPasswordAccount,
 
     /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict, decide, or ask for or be given access.</summary>
@@ -285,7 +285,7 @@ public enum Refusal
     /// <summary>Too many passwords were wrong in a row while adding an authenticator code; every password is refused there for a while, whether or not it is right.</summary>
     TooManyPasswordAttempts,
 
-    /// <summary>Too many passwords were wrong in a row at sign-in for one email; every password for it is refused until a minute after the last wrong one that was checked, whether or not it is right.</summary>
+    /// <summary>Too many passwords were wrong in a row for one email, at sign-in and to change the password; every password for it is refused until a minute after the last wrong one that was checked, whether or not it is right.</summary>
     TooManySignInAttempts,
 
     /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
@@ -333,7 +333,7 @@ public enum Refusal
     /// <summary>The person asking for a review is one of its reviewers.</summary>
     AuthorCannotReview,
 
-    /// <summary>The person named, or giving the verdict, is a Guest of the task's team, and Guests never review.</summary>
+    /// <summary>Someone asked to review, named as a Required reviewer of a project or template, or giving a verdict is a Guest of the team whose work it is, and Guests never review.</summary>
     GuestCannotReview,
 
     /// <summary>The approval rule is not all, any one or a number of the reviewers.</summary>
@@ -1456,7 +1456,7 @@ public enum Refusal
     /// <summary>An agent uses a template and also asks for something the template sets.</summary>
     AgentPartNotWithTemplate,
 
-    /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
+    /// <summary>The person's password was reset or changed, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
     SessionEndedBySecurityChange,
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
@@ -1734,4 +1734,22 @@ public enum Refusal
 
     /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
     InvitedPersonDeactivated,
+
+    /// <summary>A change of a project takes the Project role or required review of people the caller did not confirm.</summary>
+    StandingLossNotConfirmed,
+
+    /// <summary>The person is the only active workspace admin, so the role stays with them.</summary>
+    LastWorkspaceAdmin,
+
+    /// <summary>The provider's groups are the Team source and decide who is a workspace admin, so Hasana does not change it.</summary>
+    WorkspaceAdminsFollowProvider,
+
+    /// <summary>The person has not joined yet, so they cannot be made a workspace admin.</summary>
+    PersonNotJoined,
+
+    /// <summary>A workspace admin removes their own authenticator code where they set it up, not in the list of people.</summary>
+    CannotRemoveOwnAuthenticatorCode,
+
+    /// <summary>Someone asked to review or decide is deactivated.</summary>
+    AskedPersonDeactivated,
 }

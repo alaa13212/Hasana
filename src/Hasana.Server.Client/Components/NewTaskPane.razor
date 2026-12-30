@@ -6,9 +6,10 @@
 @inject ITaskService Tasks
 @inject IProjectService Projects
 @inject IBrowserElements Elements
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="new-task-pane" Label="@Localizer["NewTask"]" CloseId="close-new-task" CloseText="@Localizer["CloseNewTask"]" OnClose="OnClose">
+<SidePane @ref="_pane" Id="new-task-pane" Label="@Localizer["NewTask"]" CloseId="close-new-task" CloseText="@Localizer["CloseNewTask"]" OnClose="() => AskBeforeAsync(OnClose.InvokeAsync)">
     <Edge>
         <PaneResizer Id="new-task-pane-resizer"/>
     </Edge>
@@ -16,7 +17,7 @@
         <h2 class="font-medium">@Localizer["NewTask"]</h2>
     </Bar>
     <ChildContent>
-        <div class="task-pane-body">
+        <div class="task-pane-body" @oninput="() => _leaving?.Refresh()">
             <RefusalForm Id="new-task-form" Model="_form" Send="CreateAsync" SubmitText="@Localizer["CreateTask"]" Class="field-form new-task-form" IsMarkedOnSend="true">
                 <TaskNameField @ref="_name" Id="@NAME_ID" Label="@Localizer["TaskName"]" Placeholder="@Localizer["TaskName"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]" IsWrapping="true" InputClass="task-title-input"
                                ReadReach="ReadReach" ReachOf="_form.ProjectId" NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
@@ -24,7 +25,7 @@
                     <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId" @bind-Value:after="CheckReachAsync"/>
                     @if (_isWithoutProject)
                     {
-                        <NoProjectHelp Typed="@_form.Name" IsOfNote="Start is not null" OnLeave="OnClose"/>
+                        <NoProjectHelp Typed="@_form.Name" IsOfNote="Start is not null" IsAskingOnLeave="false" OnLeave="CloseKeptAsync"/>
                     }
                     @if (Day is not null)
                     {
@@ -55,17 +56,34 @@
                 @Start?.Details
             </RefusalForm>
         </div>
+        <LeaveUnsaved @ref="_leaving" Id="new-task-leave" IsUnsaved="() => IsChanged" IsKeptAt="IsKeptAt" OnStay="() => Elements.FocusAsync(NAME_ID)"/>
     </ChildContent>
 </SidePane>
 
 @code {
+    /// <summary>How long creating the task waits for what the pane is still reading.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(10);
+
     private const string NAME_ID = "new-task-name";
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
     private IReadOnlyList<ProjectSummary> _worked = [];
     private Task _reading = Task.CompletedTask;
-    private TaskNameField _name = null!;
+    private SidePane? _pane;
+    private LeaveUnsaved? _leaving;
+    private TaskNameField? _name;
+
+    /// <summary>The project the pane itself picked last; null for none.</summary>
+    private long? _filledProjectId;
+
+    /// <summary>Whether what was filled in is kept, in the task created or in a Private note.</summary>
+    private bool _isKept;
+
+    /// <summary>Completes once <see cref="Hand" /> is known again or <see cref="HandRefusal" /> says why not; null while nothing is awaited.</summary>
+    private TaskCompletionSource? _handAwaited;
+
+    private long? _handedTo;
 
     /// <summary>Whether there is no project at all that the reader may add tasks to.</summary>
     private bool _isWithoutProject;
@@ -93,6 +111,18 @@
     [Parameter]
     public NewTaskHand? Hand { get; set; }
 
+    /// <summary>Whether whom the task is given to is still being read, which creating it waits for.</summary>
+    [Parameter]
+    public bool IsHandAwaited { get; set; }
+
+    /// <summary>What reading whom the task is given to was refused for, which creating it is then refused for too; null while nothing refused it.</summary>
+    [Parameter]
+    public Refusal? HandRefusal { get; set; }
+
+    /// <summary>Whether the page at an address still shows the pane as it is; null where every move takes it away.</summary>
+    [Parameter]
+    public Func<string, bool>? IsKeptAt { get; set; }
+
     /// <summary>The day the task is due unless its name or the person says another, and where it can go, its project's team having it unless its name says someone; null for a task begun on no day.</summary>
     [Parameter]
     public NewTaskDay? Day { get; set; }
@@ -105,18 +135,49 @@
     [Parameter, EditorRequired]
     public EventCallback<long> OnCreated { get; set; }
 
+    /// <summary>Whether the person filled in something that closing the pane would lose.</summary>
+    public bool IsChanged => !_isKept && (IsNamed || _form.ProjectId != _filledProjectId || _form.DueDate != Day?.Day);
+
+    private bool IsNamed => (_name?.Text ?? _form.Name) is var name && !string.IsNullOrWhiteSpace(name) && name != Start?.Name;
+
     /// <summary>The ids of the teams whose projects the task can go to; null for every team.</summary>
     private IReadOnlyList<long>? TeamIds => Hand?.TeamIds ?? Day?.TeamIds;
 
     private Func<Task<NewTaskReach>>? ReadReach => _form.ProjectId is { } projectId ? () => Tasks.GetNewTaskReachAsync(projectId, CancellationToken.None) : null;
 
+    /// <summary>Runs <paramref name="leave" />, which takes the pane off the page, once the person agrees to lose what they filled in; at once when that is nothing.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
+
     protected override Task OnInitializedAsync()
     {
         _form.Name = Start?.Name ?? Typed ?? string.Empty;
-        _form.ProjectId = ProjectId;
+        _form.ProjectId = _filledProjectId = ProjectId;
+        _handedTo = Hand?.Person.Id;
         _form.DueDate = Day?.Day;
         _reading = ReadProjectsAsync();
         return _reading;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsHandAwaited && HandRefusal is null)
+        {
+            _handAwaited ??= new TaskCompletionSource();
+            return;
+        }
+
+        bool isHandedOn = Hand is not null && Hand.Person.Id != _handedTo;
+        if (isHandedOn)
+        {
+            _handedTo = Hand!.Person.Id;
+            _reading = ReadProjectsAsync();
+        }
+
+        TaskCompletionSource? awaited = _handAwaited;
+        _handAwaited = null;
+        awaited?.SetResult();
+        if (isHandedOn)
+            await TryReadAsync(_reading);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -135,11 +196,11 @@
         _isWithoutProject = _worked.Count == 0;
         _projects = _worked.Where(project => TeamIds is null || TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
         if (_projects.All(project => project.Id != _form.ProjectId))
-            _form.ProjectId = null;
-        if (TeamIds is null || _projects.Count != 1)
-            return;
+            _form.ProjectId = _filledProjectId = null;
 
-        _form.ProjectId = _projects[0].Id;
+        if (TeamIds is not null && _projects.Count == 1)
+            _form.ProjectId = _filledProjectId = _projects[0].Id;
+
         await CheckReachAsync();
     }
 
@@ -155,16 +216,64 @@
             _isBeyondReach = reach.People.All(person => person.Id != Hand.Person.Id);
     }
 
+    /// <summary>Waits for <paramref name="read" />, whose refusal is left for creating the task to tell.</summary>
+    private static async Task TryReadAsync(Task read)
+    {
+        try
+        {
+            await read;
+        }
+        catch (RefusedException)
+        {
+        }
+    }
+
+    /// <summary>Waits until whom the task is given to and where it can go are read, refusing when that is refused or takes too long.</summary>
+    private async Task WaitForReadsAsync()
+    {
+        try
+        {
+            await WhenReadAsync().WaitAsync(READ_LIMIT, Clock);
+        }
+        catch (TimeoutException)
+        {
+            throw new RefusedException(Refusal.NoConnection);
+        }
+    }
+
+    private async Task WhenReadAsync()
+    {
+        while (_handAwaited is { } awaited)
+            await awaited.Task;
+
+        if (HandRefusal is { } reason)
+            throw new RefusedException(reason);
+
+        if (_reading.IsFaulted)
+            _reading = ReadProjectsAsync();
+
+        await _reading;
+    }
+
+    /// <summary>Closes the pane once what was typed in it is kept elsewhere.</summary>
+    private Task CloseKeptAsync()
+    {
+        _isKept = true;
+        return OnClose.InvokeAsync();
+    }
+
     private async Task CreateAsync(NewTaskForm form)
     {
-        await _reading;
+        await WaitForReadsAsync();
         if (form.ProjectId is null)
             throw new RefusedException(Refusal.MissingProject);
 
-        if (await _name.ReadAsync() is not { } typed)
+        if (await _name!.ReadAsync() is not { } typed)
             return;
 
         NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, IsForTeam = Day is not null, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day ?? form.DueDate };
-        await OnCreated.InvokeAsync(await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None)));
+        long taskId = await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None));
+        _isKept = true;
+        await OnCreated.InvokeAsync(taskId);
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Extensions;
 
@@ -22,6 +23,9 @@ internal sealed class BuildScope
     public required DateTimeOffset Now { get; init; }
 
     public required WorkingCalendar Calendar { get; init; }
+
+    /// <summary>The organisation's language, in which Hasana writes words of its own among what arrives.</summary>
+    public required Language Language { get; init; }
 
     public required long ProjectId { get; init; }
 
@@ -53,6 +57,12 @@ internal sealed class BuildScope
 
     /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
+
+    /// <summary>The Asana ids of the tasks the load has made so far; a task in several lists may be made more than once.</summary>
+    public HashSet<string> MadeGids { get; } = new();
+
+    /// <summary>The lists about the tasks about to be built that Asana refused the latest crawl, by the Asana ids of the tasks.</summary>
+    public ILookup<string, RefusedList> RefusedLists { get; set; } = Enumerable.Empty<RefusedList>().ToLookup(list => list.Gid);
 
     /// <summary>The <paramref name="writing" /> of <paramref name="node" /> as Markdown, with the people it mentions and the attachments of the node built so far.</summary>
     public string MarkdownOf(TaskNode node, AsanaWriting writing) => MarkdownOf(writing, node.ArrivedAttachments);

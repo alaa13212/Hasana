@@ -56,7 +56,9 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         await Crawl.LoadEverythingAsync();
 
         Assert.Null((await TasksAsync())["2100"].StartDate);
-        Assert.Equal([(ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4))], (await Crawl.LossesAsync()).Select(entry => (entry.Kind, entry.Subject!, entry.Date!.Value)));
+        ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
+        Assert.Equal((ImportReportKind.TaskStartDateDropped, "Write copy", new DateOnly(2027, 1, 4)), (entry.Kind, entry.Subject, entry.Date));
+        Assert.NotNull(entry.Task?.Path);
     }
 
     [Fact]
@@ -203,6 +205,25 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
         Assert.Equal((true, null, new DateOnly(2027, 2, 1)), (launch.IsMilestone, launch.StartDate, launch.DueDate));
         ImportReportRow entry = Assert.Single(await Crawl.LossesAsync());
         Assert.Equal((ImportReportKind.TaskStartDateDropped, delivery, "Launch", new DateOnly(2027, 1, 25)), (entry.Kind, entry.SourceName, entry.Subject, entry.Date));
+        Assert.NotNull(entry.Task?.Path);
+    }
+
+    [Theory]
+    [InlineData("1001", "1002")]
+    [InlineData("1002", "1001")]
+    public async Task The_start_date_a_milestone_loses_is_listed_once_when_it_is_a_subtask_in_a_Backlog(string backlog, string delivery)
+    {
+        const string launch = """[{"gid":"2101","name":"Launch","resource_subtype":"milestone","start_on":"2027-01-25","due_on":"2027-02-01","num_subtasks":0}]""";
+        Crawl.Fill(backlog, """[{"gid":"2100","name":"Plan","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2100/subtasks"] = $$"""{"data":{{launch}}}""";
+        Crawl.Fill(delivery, launch);
+        await Crawl.CrawlAsync();
+        await Crawl.ChooseKindAsync(backlog == "1001" ? SPRING : OLD, ProjectKind.Backlog);
+        await Crawl.ChooseKindAsync(delivery == "1001" ? SPRING : OLD, ProjectKind.Delivery);
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Single(await Crawl.LossesAsync(), entry => entry.Kind == ImportReportKind.TaskStartDateDropped);
     }
 
     [Theory]

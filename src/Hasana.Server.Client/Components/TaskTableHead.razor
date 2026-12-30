@@ -1,3 +1,4 @@
+@using Hasana.Application.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="task-table-head" aria-hidden="true">
@@ -5,10 +6,18 @@
     <span class="task-cell task-cell-lead">@LeadText</span>
     <span class="task-cell task-cell-due">@Localizer["DueDate"]</span>
     <span class="task-cell task-cell-status">@Localizer["Status"]</span>
+    @foreach (FieldColumn field in Fields)
+    {
+        <span @key="field.Id" class="task-cell task-cell-field" title="@field.Name"><UserText Text="@field.Name"/></span>
+    }
 </div>
 
 @code {
     /// <summary>What the column after the names holds, such as the assignee or the project.</summary>
     [Parameter, EditorRequired]
     public string LeadText { get; set; } = string.Empty;
+
+    /// <summary>The Custom fields with a column after the others, in order.</summary>
+    [Parameter]
+    public IReadOnlyList<FieldColumn> Fields { get; set; } = [];
 }

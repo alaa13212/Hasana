@@ -15,6 +15,9 @@ internal sealed record SystemActor(ActorKind Kind, WorkspaceStanding Standing)
     /// <summary>Someone without an account, who has no rights in any team.</summary>
     public static readonly SystemActor OUTSIDE = new(ActorKind.Outside, new WorkspaceStanding(false, new Dictionary<long, TeamRole>()));
 
+    /// <summary>Hasana itself, for a job nobody is behind, which has no rights in any team.</summary>
+    public static readonly SystemActor HASANA = new(ActorKind.Hasana, new WorkspaceStanding(false, new Dictionary<long, TeamRole>()));
+
     /// <summary>The Rule it is; null for another kind.</summary>
     public RuleMark? Rule { get; private init; }
 

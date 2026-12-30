@@ -1,8 +1,8 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="AskedParty" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button asked-button" : null))"
-                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" GroupText="@(party => HasTeams ? Localizer[party.IsTeam ? "Teams" : "People"].Value : null)"
+<PropertyPicker TValue="AskedParty" Id="@Id" Class="asked-picker" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button asked-button" : null))"
+                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" ItemNote="@(party => party.IsOutsider ? Localizer["WillSeeTask"].Value : null)" GroupText="@(party => HasTeams ? Localizer[party.IsTeam ? "Teams" : "People"].Value : null)"
                 SearchLabel="@Localizer[HasTeams ? "FindPersonOrTeam" : "FindPerson"]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="OnPick" Face="Face">
     <Leading Context="party">
         @if (party.IsTeam)

@@ -1,4 +1,6 @@
-using Hasana.Application.Visibility;
+using System.Linq.Expressions;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -9,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Visibility;
 
-internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : ITaskReaders
+internal sealed class TaskReaders(HasanaDbContext db) : ITaskReaders
 {
     public async Task<IReadOnlySet<long>> FindOutsidersAsync(long[] personIds, long taskId, CancellationToken cancellationToken)
     {
@@ -17,8 +19,8 @@ internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : 
         if (personIds.Length == 0 || await task.AnyAsync(ReadScope.ANYBODY.Tasks, cancellationToken))
             return new HashSet<long>();
 
-        IReadOnlyList<ReadScope> scopes = await visibility.GetScopesOfAsync(personIds, cancellationToken);
-        List<long> readers = await scopes.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken);
+        Expression<Func<Person, bool>> isReading = (await ReadingAsync(taskId, cancellationToken)).Or(FollowingBelow(taskId));
+        List<long> readers = await db.People.Where(person => personIds.Contains(person.Id)).Where(isReading).Select(person => person.Id).ToListAsync(cancellationToken);
         return personIds.Except(readers).ToHashSet();
     }
 
@@ -30,19 +32,30 @@ internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : 
         if (project.Visibility == ItemVisibility.Public)
             return true;
 
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        IQueryable<long> gaining = SeatedIn(tree, new TeamReach([project.TeamId], []));
+        Expression<Func<Person, bool>> isReading = await ReadingAsync(taskId, cancellationToken);
+        return await db.People.Where(person => person.DeactivatedAt == null
+                                               && (gaining.Contains(person.Id) || db.Projects.Any(item => item.Id == project.Id && item.Members.Any(member => member.PersonId == person.Id))))
+            .AnyAsync(isReading.Not(), cancellationToken);
+    }
+
+    /// <summary>Whether a person reads the task with <paramref name="taskId" /> other than by following a subtask of it, when not everybody does.</summary>
+    private async Task<Expression<Func<Person, bool>>> ReadingAsync(long taskId, CancellationToken cancellationToken)
+    {
         IQueryable<TaskItem> line = db.Tasks.Where(item => item.Id == taskId || item.Descendants.Any(below => below.TaskId == taskId));
         IQueryable<Project> listing = db.Projects.Where(item => line.Any(task => task.ProjectId == item.Id || task.Homes.Any(home => home.ProjectId == item.Id)));
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         List<long> listingTeamIds = await listing.Select(item => item.TeamId).Distinct().ToListAsync(cancellationToken);
         List<long> holdingTeamIds = await HoldingTeamsOf(line).ToListAsync(cancellationToken);
-        IQueryable<long> gaining = SeatedIn(tree, new TeamReach([project.TeamId], []));
-        IQueryable<long> reading = SeatedIn(tree, new TeamReach(listingTeamIds, holdingTeamIds));
+        IQueryable<long> seated = SeatedIn(tree, new TeamReach(listingTeamIds, holdingTeamIds));
         IQueryable<long> named = NamedOn(line);
-        return await db.People.AnyAsync(person => person.DeactivatedAt == null && !person.IsWorkspaceAdmin
-                                                                               && (gaining.Contains(person.Id) || db.Projects.Any(item => item.Id == project.Id && item.Members.Any(member => member.PersonId == person.Id)))
-                                                                               && !reading.Contains(person.Id) && !named.Contains(person.Id)
-                                                                               && !listing.Any(item => item.Members.Any(member => member.PersonId == person.Id)), cancellationToken);
+        return person => person.IsWorkspaceAdmin || seated.Contains(person.Id) || named.Contains(person.Id) || listing.Any(item => item.Members.Any(member => member.PersonId == person.Id));
     }
+
+    /// <summary>Whether a person follows a subtask, at any depth, of the task with <paramref name="taskId" />.</summary>
+    private Expression<Func<Person, bool>> FollowingBelow(long taskId) =>
+        person => db.Tasks.Any(item => item.Id == taskId && item.Descendants.Any(below => below.Task.Followers.Any(follower => follower.PersonId == person.Id)));
 
     /// <summary>The teams whose leads and Dispatchers read a task of <paramref name="line" /> as one in their team's hands: assigned to it, or awaiting its Work review or Decision.</summary>
     private static IQueryable<long> HoldingTeamsOf(IQueryable<TaskItem> line) =>

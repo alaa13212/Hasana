@@ -73,6 +73,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.MentionedYourTeamInStatusUpdateComment, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Reader, InboxPlace.ProjectOverview },
         { NoticeKind.StatusLate, InboxQueue.Activity, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Others, InboxPlace.ProjectOverview },
+        { NoticeKind.AskedPersonDeactivated, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.OwedStatusLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Reader, InboxPlace.ProjectOverview },
         { NoticeKind.MentionedInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
         { NoticeKind.MentionedYourTeamInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
@@ -105,16 +106,28 @@ public sealed class NoticeFactsTests
         { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
         { NoticeKind.SlackRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.SlackSettings },
         { NoticeKind.SlackLinkRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.NoticeChannels },
+        { NoticeKind.DescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ProjectDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
+        { NoticeKind.GoalDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
+        { NoticeKind.TemplateDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Template },
     };
 
     [Theory]
     [MemberData(nameof(KINDS))]
     public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
-        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, CanGroup = false });
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, IsReplacedText = false, CanGroup = false, ShouldStandAlone = false });
 
     [Fact]
     public void The_kinds_that_tell_of_a_mention_are_those_named_so() =>
         Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.Equal(kind.ToString().StartsWith("Mentioned", StringComparison.Ordinal), NoticeFacts.Of(kind).IsMention));
+
+    [Fact]
+    public void The_kinds_that_tell_of_a_replaced_text_are_those_named_so() =>
+        Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.Equal(kind.ToString().EndsWith("DescriptionReplaced", StringComparison.Ordinal), NoticeFacts.Of(kind).IsReplacedText));
+
+    [Fact]
+    public void Only_a_replaced_task_description_gives_way_to_no_other_notice_of_its_task() =>
+        Assert.Equal([NoticeKind.DescriptionReplaced], Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).ShouldStandAlone));
 
     [Fact]
     public void Only_these_kinds_fold_into_an_Inbox_group() =>

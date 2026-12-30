@@ -61,13 +61,13 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The step of the last authenticator code accepted, so a code works once; null until one is.</summary>
     public long? AuthenticatorLastStep { get; set; }
 
-    /// <summary>How many authenticator codes, or passwords given to add one, in a row were tried without one being right.</summary>
+    /// <summary>How many authenticator codes, or passwords given to add one or to change the password, in a row were tried without one being right.</summary>
     public int AuthenticatorFailedAttempts { get; set; }
 
-    /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
+    /// <summary>Until when every authenticator code, or password given to add one or to change the password, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
 
-    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset, by adding or removing an authenticator code and by reactivating the person.</summary>
+    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset or change, by adding or removing an authenticator code and by reactivating the person.</summary>
     public int SessionVersion { get; set; }
 
     /// <summary>How many pull requests the person had GitHub read since <see cref="PullRequestReadsSince" />, to link them or submit them again.</summary>

@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 
 namespace Hasana.Application.Views;
@@ -37,6 +38,13 @@ public sealed class SavedViewSettings
     /// <summary>Whether the closed tasks gather into one Done group.</summary>
     public bool IsDoneGrouped { get; set; }
 
+    /// <summary>Whether the tasks show without their Tags.</summary>
+    public bool HasTagsHidden { get; set; }
+
+    /// <summary>The ids of the project's Custom fields that the List shows as columns; one the project no longer lists does not come back.</summary>
+    [MaxCount(Refusal.InvalidSavedViewSettings, CustomField.MAX_PER_PROJECT)]
+    public List<long> FieldIds { get; set; } = [];
+
     /// <summary>The queue the Inbox opens on; null for the first queue.</summary>
     public InboxQueue? Queue { get; set; }
 
@@ -55,6 +63,8 @@ public sealed class SavedViewSettings
         Sort = view.Sort,
         IsSortDescending = view.IsSortDescending,
         IsDoneGrouped = view.IsDoneGrouped,
+        HasTagsHidden = view.HasTagsHidden,
+        FieldIds = [.. view.FieldIds],
         Queue = view.Queue,
     };
 
@@ -65,7 +75,7 @@ public sealed class SavedViewSettings
     public bool IsSameBesidesLayout(SavedViewSettings other) =>
         CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
         && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
-        && IsDoneGrouped == other.IsDoneGrouped && Queue == other.Queue;
+        && IsDoneGrouped == other.IsDoneGrouped && HasTagsHidden == other.HasTagsHidden && FieldIds.ToHashSet().SetEquals(other.FieldIds) && Queue == other.Queue;
 
     /// <summary>Puts these settings into <paramref name="view" />.</summary>
     public void WriteTo(SavedView view)
@@ -79,6 +89,8 @@ public sealed class SavedViewSettings
         view.Sort = Sort;
         view.IsSortDescending = IsSortDescending;
         view.IsDoneGrouped = IsDoneGrouped;
+        view.HasTagsHidden = HasTagsHidden;
+        view.FieldIds = FieldIds.Distinct().Order().ToList();
         view.Queue = Queue;
     }
 
@@ -96,6 +108,8 @@ public sealed class SavedViewSettings
             Sort = Sort,
             IsSortDescending = IsSortDescending,
             IsDoneGrouped = IsDoneGrouped,
+            HasTagsHidden = HasTagsHidden,
+            FieldIds = FieldIds,
         },
         SavedViewPage.Intake => new SavedViewSettings { Where = Where, Sort = Sort, IsSortDescending = IsSortDescending },
         SavedViewPage.TeamCalendar => new SavedViewSettings { CalendarSpan = CalendarSpan == Domain.Views.CalendarSpan.Week ? CalendarSpan : null, CompletionFilter = CompletionFilter, Where = Where },

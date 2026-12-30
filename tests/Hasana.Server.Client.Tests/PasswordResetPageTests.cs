@@ -28,15 +28,21 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         Assert.Equal(link, page.Find($"a[href='{ForgotPasswordPage.ROUTE}']").TextContent);
     }
 
-    [Fact]
-    public void Without_email_sign_in_offers_no_password_reset()
+    [Theory]
+    [InlineData("en", "Forgot your password? Ask a workspace admin for a link to choose a new one.")]
+    [InlineData("ar", "هل نسيت كلمة المرور؟ اطلب من مسؤول مساحة العمل رابطًا لاختيار كلمة مرور جديدة.")]
+    public void Without_email_both_pages_send_the_person_to_a_workspace_admin(string code, string said)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
 
-        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+        IRenderedComponent<SignInPage> signIn = Render<SignInPage>();
+        IRenderedComponent<ForgotPasswordPage> forgot = Render<ForgotPasswordPage>();
 
-        Assert.Empty(page.FindAll($"a[href='{ForgotPasswordPage.ROUTE}']"));
+        Assert.Empty(signIn.FindAll($"a[href='{ForgotPasswordPage.ROUTE}']"));
+        Assert.Equal(said, signIn.Find("#forgot-ask-admin").TextContent);
+        Assert.Equal(said, forgot.Find("#forgot-ask-admin").TextContent);
+        Assert.Empty(forgot.FindAll("form"));
     }
 
     [Theory]

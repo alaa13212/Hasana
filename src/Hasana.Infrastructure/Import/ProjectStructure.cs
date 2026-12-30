@@ -57,6 +57,7 @@ internal sealed class ProjectStructure
         };
         Source = new ImportSource(facts.LoadId, facts.Asana.Gid, Project.Name);
         Report = new ImportReport(Source);
+        Report.AddRange(facts.RefusedLists.Select(list => new ReportedLoss(list.Loss)));
         new ProjectPlan(facts).ApplyTo(Project, Report);
         if (IsPrivate(facts.Record) && !PRIVATE_SETTINGS.Contains(facts.Record["privacy_setting"].AsText()))
             Report.Add(new ReportedLoss(ImportReportKind.ProjectPrivacyUnknown));

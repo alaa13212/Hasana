@@ -208,6 +208,66 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_message_stays_while_the_pointer_or_the_focus_is_on_it_and_closes_ten_seconds_after_both_left()
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
+        _clock.Advance(TimeSpan.FromSeconds(9));
+
+        message.Find("#undo-message").PointerEnter(new PointerEventArgs());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        message.Find("#undo-button").FocusIn(new FocusEventArgs());
+        message.Find("#undo-message").PointerLeave(new PointerEventArgs());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Single(message.FindAll("#undo-message"));
+        Assert.Empty(Closed());
+
+        message.Find("#undo-button").FocusOut(new FocusEventArgs());
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        Assert.Single(message.FindAll("#undo-message"));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        message.WaitForAssertion(() => Assert.Equal([TOKEN], Closed()));
+        Assert.Empty(message.FindAll("#undo-message"));
+    }
+
+    [Fact]
+    public void A_message_closed_under_the_pointer_does_not_hold_the_next_one()
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
+        message.Find("#undo-message").PointerEnter(new PointerEventArgs());
+        message.Find("#undo-close").FocusIn(new FocusEventArgs());
+        message.Find("#undo-close").Click();
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+
+        Services.GetRequiredService<IUndoOffers>().Offer(Moved(DUE, LATER));
+        message.WaitForElement("#undo-message");
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+    }
+
+    [Theory]
+    [InlineData("#undo-close", true)]
+    [InlineData("#undo-button", false)]
+    public void A_message_without_Undo_that_takes_over_stays_only_while_the_focus_is_on_Close(string focused, bool isHeld)
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, null));
+        message.Find(focused).FocusIn(new FocusEventArgs());
+
+        Services.GetRequiredService<IUndoOffers>().Offer(UndoOffer.OfWords("Left as it is"));
+        message.WaitForAssertion(() => Assert.Contains("Left as it is", message.Markup, StringComparison.Ordinal));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        message.WaitForAssertion(() => Assert.Equal(isHeld ? 1 : 0, message.FindAll("#undo-message").Count));
+        if (!isHeld)
+            return;
+
+        message.Find("#undo-close").FocusOut(new FocusEventArgs());
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+    }
+
+    [Fact]
     public void Closing_by_hand_reports_it_at_once()
     {
         IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));

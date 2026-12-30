@@ -36,6 +36,9 @@ public sealed record TaskRow(
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
+    /// <summary>The Tags and Custom field values of the task; none in a list that shows neither.</summary>
+    public TaskRowFacets Facets { get; init; } = TaskRowFacets.NONE;
+
     /// <summary>The row of a task that is still being added under <paramref name="name" />, told from the others by <paramref name="id" />, which is below zero.</summary>
     public static TaskRow BeingAdded(long id, string name) => new(id, name, WorkStatus.ToDo, 0);
 
@@ -77,6 +80,9 @@ public sealed record TaskRow(
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 
+    /// <summary>The row with <paramref name="facets" />, which are read beside it.</summary>
+    public TaskRow Showing(TaskRowFacets facets) => this with { Facets = facets };
+
     /// <summary>The row once the reader, called <paramref name="name" />, gave their Like or took it back, as <paramref name="isLiked" /> says.</summary>
     public TaskRow LikedBy(string name, bool isLiked) => this with { Likes = Likes.With(name, isLiked) };
 
@@ -101,6 +107,7 @@ public sealed record TaskRow(
         IsMilestone = After((before.IsMilestone, after.IsMilestone), IsMilestone),
         IsInIntake = After((before.Triage != default, after.Triage != default), IsInIntake),
         Likes = After((before.Likes, after.Likes), Likes),
+        Facets = Facets.Following(before, after),
     };
 
     /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, two rows of its task.</summary>
@@ -116,6 +123,7 @@ public sealed record TaskRow(
         DueDate = After((before.DueDate, after.DueDate), DueDate),
         IsLate = After((before.IsLate, after.IsLate), IsLate),
         IsInIntake = After((before.IsInIntake, after.IsInIntake), IsInIntake),
+        Facets = After((before.Facets, after.Facets), Facets),
     };
 
     /// <summary>What the task has after <paramref name="change" /> when that differs from what it had before; else <paramref name="own" />.</summary>

@@ -6,6 +6,10 @@
 
 <div id="@Id" class="date-saying" role="status">
     <div class="@(Fault is null ? null : "text-error")">@Words</div>
+    @if (IsStartLeftOut)
+    {
+        <div class="date-warning">@Localizer["StartDateNeedsAssignee"]</div>
+    }
     @if (Notes is not null)
     {
         @if (Fault is null && Dates.End is null && HeldDate is not null && Notes.Stakes.HasRepeat)
@@ -47,6 +51,10 @@
     /// <summary>What is wrong with the text typed; null for nothing.</summary>
     [Parameter]
     public string? Fault { get; set; }
+
+    /// <summary>Whether the text typed says a Start date that is left out while the task has no assignee.</summary>
+    [Parameter]
+    public bool IsStartLeftOut { get; set; }
 
     /// <summary>What to say of the task beside its dates; null for a date that is no task's.</summary>
     [Parameter]

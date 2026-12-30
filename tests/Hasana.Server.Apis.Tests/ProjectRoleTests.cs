@@ -121,7 +121,7 @@ public sealed class ProjectRoleTests(PostgresContainer postgres) : IAsyncLifetim
         await GiveAsync(_mona, (_public, _omar.Id, "Designer"));
         await GiveAsync(_mona, (_public, _mona.Id, "Producer"));
 
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _public, Visibility = ItemVisibility.Private }, Ct);
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _public, Visibility = ItemVisibility.Private, Losses = new StandingLossAnswer { ListedPersonIds = [_omar.Id] } }, Ct);
 
         await AssertDroppedAsync(_public, _omar);
         Assert.Equal(_mona.Id, Assert.Single((await OverviewAsync(_mona, _public)).Roles).Person.Id);

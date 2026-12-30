@@ -28,6 +28,9 @@ public sealed class TypedTaskTests
     [InlineData("Draft the post @Karim", "Draft the post", YUSUF, null)]
     [InlineData("Draft the post due on 5 Jan", "Draft the post", null, "2027-01-05")]
     [InlineData("Draft the post next week", "Draft the post", null, "2026-12-20")]
+    [InlineData("Print the flyers @omar next friday", "Print the flyers", OMAR, "2026-12-25")]
+    [InlineData("Print the flyers by this Friday", "Print the flyers", null, "2026-12-18")]
+    [InlineData("اطبع المنشورات في يوم الجمعة القادم", "اطبع المنشورات", null, "2026-12-25")]
     [InlineData("اكتب الإعلان @احمد غدا", "اكتب الإعلان", 3L, "2026-12-15")]
     [InlineData("اكتب الإعلان بحلول يوم الجمعة", "اكتب الإعلان", null, "2026-12-18")]
     public void A_person_and_a_last_day_leave_the_name(string text, string name, long? person, string? day)
@@ -61,6 +64,8 @@ public sealed class TypedTaskTests
     [Theory]
     [InlineData("Friday")]
     [InlineData("by Friday")]
+    [InlineData("Next Friday")]
+    [InlineData("الجمعة القادمة")]
     [InlineData("@Omar")]
     [InlineData("Order 12")]
     [InlineData("Compare 3/4")]

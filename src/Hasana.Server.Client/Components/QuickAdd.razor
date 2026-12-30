@@ -7,10 +7,10 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOffer" OnTyped="CloseOffer" IsInline="true">
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOfferAsync" OnTyped="CloseOfferAsync" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <TaskNameField @ref="_name" Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" Placeholder="@Localizer["AddTaskPlaceholder"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]"
-                   ReadReach="() => TaskService.GetNewTaskReachAsync(ProjectId, CancellationToken.None)" ReachOf="ProjectId" IsDated="OwnDueDate is not null" @bind-Value="_form.Name"/>
+                   ReadReach="() => TaskService.GetNewTaskReachAsync(ProjectId, CancellationToken.None)" ReachOf="ProjectId" IsDated="OwnDueDate is not null" IsOfferingLines="IsOfferingLines" @bind-Value="_form.Name"/>
     @if (OwnDueDate is null)
     {
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" Words="@Localizer["UseTemplate"]" ButtonClass="btn-ghost quick-add-template" OnPick="template => _dialog?.Open(template)"/>
@@ -30,7 +30,7 @@
         }
     </p>
 }
-<PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>
+<PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync" OnShown="NoteOffer"/>
 @if (OwnDueDate is null)
 {
     <TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>

@@ -271,7 +271,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     public void A_lead_who_is_not_an_admin_sees_only_the_rows_they_sign_and_signs_one_off(string code)
     {
         UseLanguage(code);
-        AsanaMappingView view = new([AWAITING], 1, [], [], 0);
+        AsanaMappingView view = new([AWAITING], 1, [], [], 0) { AwaitingCount = 1 };
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.SignOffAsync(default!, default), view);
 
@@ -313,7 +313,30 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
 
         page.WaitForAssertion(() => Assert.Equal(words, page.Find("#asana-mapping p.text-muted:last-of-type").TextContent.Trim()));
-        Assert.Empty(page.FindAll("[role=alert]"));
+        Assert.Empty(page.FindAll("[role=alert], #asana-mapping-hint"));
+    }
+
+    [Theory]
+    [InlineData("en", 1, 1, "These projects wait for your sign-off.")]
+    [InlineData("en", 0, 1, "No project waits for you now.")]
+    [InlineData("en", 0, 0, "All your projects are signed off.")]
+    [InlineData("ar", 1, 1, "هذه المشاريع بانتظار موافقتك.")]
+    [InlineData("ar", 0, 1, "لا مشروع ينتظرك الآن.")]
+    [InlineData("ar", 0, 0, "وافقت على كل مشاريعك.")]
+    public void A_lead_is_told_whether_any_row_waits_and_signs_off_only_rows_not_signed_off(string code, int awaiting, int sentBack, string words)
+    {
+        UseLanguage(code);
+        ProjectMappingRow signed = AWAITING with { SignOff = MappingSignOff.SignedOff, DecidedBy = LINA, DecidedAt = DECIDED };
+        ProjectMappingRow returned = SENT_BACK with { CanSignOff = true };
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([signed, returned], 3, [], [], 0) { AwaitingCount = awaiting, SentBackCount = sentBack });
+
+        IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(LEAD));
+
+        page.WaitForAssertion(() => Assert.StartsWith(words, page.Find("#asana-mapping-hint").TextContent));
+        Assert.Empty(page.FindAll("#sign-off-1"));
+        Assert.NotNull(page.Find("#send-back-1"));
+        Assert.NotNull(page.Find("#sign-off-2"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

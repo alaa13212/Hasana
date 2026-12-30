@@ -20,7 +20,10 @@
             @foreach (TeamRow row in Rows)
             {
                 <tr @key="row.Team.TeamId" id="@($"{Id}-{row.Team.TeamId}")">
-                    <th scope="row"><UserText Text="@row.Team.TeamName"/></th>
+                    <th scope="row">
+                        <UserText Text="@row.Team.TeamName"/>
+                        <HiddenWorkNote Id="@($"{Id}-{row.Team.TeamId}-hidden")" HasTasks="row.Team.HasHiddenTasks" HasProjects="row.Team.HasHiddenProjects"/>
+                    </th>
                     @foreach (CountedNumber number in row.Numbers)
                     {
                         <td @key="number.Kind">

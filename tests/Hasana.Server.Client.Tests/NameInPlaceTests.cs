@@ -51,6 +51,7 @@ public sealed class NameInPlaceTests : LocalisedContextBase
 
         Assert.Equal(["الشخصيات", "Rigging"], page.OptionsOf("owned-by"));
         page.Pick("owned-by", 1);
+        page.Find("#owned-by-confirm").Click();
 
         Assert.Equal("Rigging", page.Find("#owned-by").TextContent.Trim());
         ProjectTeamForm sent = Assert.Single(Server.Sent<IProjectService, ProjectTeamForm>(service => service.SetTeamAsync(default!, default)));

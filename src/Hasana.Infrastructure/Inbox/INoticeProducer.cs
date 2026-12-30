@@ -141,8 +141,8 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceBlockingTasksAddedAsync(IReadOnlyCollection<Dependency> links, IReadOnlySet<Dependency> inConflict, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
-    Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken);
+    /// <summary>Tells the assignee of each of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
+    Task ProduceBlockingTaskCompletedAsync(IReadOnlyCollection<TaskItem> blocked, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the assignee of each task with an id in <paramref name="taskIds" />, unless that is the caller, that a date change left it in conflict, when it is
@@ -162,6 +162,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
+
+    /// <summary>Does as <see cref="ProduceToRequesterAsync" /> for each of <paramref name="tasks" />, in the same queries however many there are.</summary>
+    Task ProduceToRequestersAsync(IReadOnlyCollection<TaskItem> tasks, NoticeKind kind, CancellationToken cancellationToken);
 
     /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
@@ -221,8 +224,8 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they are the Project owner of the project with <paramref name="projectId" />.</summary>
     Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
-    Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
+    Task ProduceAddedToProjectAsync(long projectId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
     Task ProduceAddedToPortfolioAsync(long portfolioId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
@@ -251,6 +254,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people <paramref name="mentions" /> holds, and the leads and Dispatchers of the teams, apart from the caller and whoever is told already.</summary>
     Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken);
 
+    /// <summary>Tells the people of <paramref name="told" /> that words they had saved in a description were replaced.</summary>
+    Task ProduceDescriptionReplacedAsync(ReplacedDescriptionNotice told, CancellationToken cancellationToken);
+
     /// <summary>Tells the people among <paramref name="mentioned" />, new to <paramref name="goal" />'s description, and the leads and Dispatchers of the teams among them.</summary>
     Task ProduceGoalDescriptionMentionsAsync(Goal goal, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
@@ -265,6 +271,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, or the assignee when the Author is deactivated, once for the task, that it cannot go on without a person who was deactivated.</summary>
+    Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);
 
     /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>
     Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
