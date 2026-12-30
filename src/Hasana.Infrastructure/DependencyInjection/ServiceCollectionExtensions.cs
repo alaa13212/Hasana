@@ -206,6 +206,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITurnstileService, TurnstileService>();
         services.AddScoped<IRobotChecks, RobotChecks>();
         services.AddScoped<IRuleService, RuleService>();
+        services.AddScoped<IRuleTrialService, RuleTrialService>();
         services.AddScoped<IRuleConditions, RuleConditions>();
         services.AddScoped<IRuleRunReader, RuleRunReader>();
         services.AddScoped<IRuleAccess, RuleAccess>();

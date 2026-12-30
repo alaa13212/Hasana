@@ -14,7 +14,7 @@ namespace Hasana.Domain.Rules;
 [Index(nameof(ProjectId), nameof(Position))]
 [Index(nameof(TeamId), nameof(Position))]
 [Index(nameof(PersonId), nameof(Position))]
-public sealed class Rule : INamed, IWorkRecord, IPositioned
+public sealed class Rule : INamed, IRuleTaskBounds, IWorkRecord, IPositioned
 {
     /// <summary>The most Rules one project, Intake or person has.</summary>
     public const int MAX_PER_HOLDER = 50;

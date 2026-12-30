@@ -12,6 +12,9 @@ internal sealed class LatestFinds<TItem>
     /// <summary>Whether the answer to the last search is still awaited.</summary>
     public bool IsReading { get; private set; }
 
+    /// <summary>What the last search was refused for; null when it was answered.</summary>
+    public Refusal? Refusal { get; private set; }
+
     /// <summary>Takes what <paramref name="find" /> answers.</summary>
     public async Task SearchAsync(Func<Task<IReadOnlyList<TItem>>> find)
     {
@@ -21,10 +24,12 @@ internal sealed class LatestFinds<TItem>
         {
             IReadOnlyList<TItem> found = await find();
             if (version == _version)
-                Items = found;
+                (Items, Refusal) = (found, null);
         }
-        catch (RefusedException)
+        catch (RefusedException refused)
         {
+            if (version == _version)
+                Refusal = refused.Reason;
         }
         finally
         {

@@ -18,6 +18,9 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
     public async Task<ReadScope> GetScopeOfAsync(long personId, CancellationToken cancellationToken) =>
         await ScopeOfAsync(new Reader(personId, await db.ReadStandingAsync(personId, cancellationToken)), cancellationToken);
 
+    public Task<ReadScope> GetScopeOfAsync(WorkspaceStanding standing, IReadOnlyCollection<long> heldTaskIds, CancellationToken cancellationToken) =>
+        ScopeOfAsync(new Reader(ReadScope.NOBODY_ID, standing) { HeldTaskIds = heldTaskIds }, cancellationToken);
+
     public async Task<IReadOnlyList<ReadScope>> GetScopesOfAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<long, WorkspaceStanding> standings = await db.ReadStandingsAsync(personIds, cancellationToken);

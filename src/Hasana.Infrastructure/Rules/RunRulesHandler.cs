@@ -35,7 +35,6 @@ internal sealed class RunRulesHandler(
     IRuleChecks checks,
     ILiveReach reach,
     IRuleEffects effects,
-    IMyTaskListing listing,
     IOwedAnswers owedAnswers,
     IVisibility visibility,
     TimeProvider clock,
@@ -173,20 +172,11 @@ internal sealed class RunRulesHandler(
         return await conditions.ChooseRouteAsync(rule, taskId, cancellationToken) is { Actions.Count: > 0 } route ? (rule, route) : null;
     }
 
-    /// <summary>Whether the task with <paramref name="taskId" /> is there for <paramref name="rule" />: for a Rule of an Intake, waiting there still, for one of a person, on their My Tasks and not given to them by a Rule unless Rules set it off, and for both no subtask unless the Rule runs on them.</summary>
+    /// <summary>Whether the task with <paramref name="taskId" /> is there for <paramref name="rule" />: for a Rule of an Intake or a person, still one the Rule can be about; for one of a project, not deleted.</summary>
     private async Task<bool> IsThereAsync(Rule rule, long taskId, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> meant = db.Tasks.Where(task => task.Id == taskId);
-        (long? teamId, bool canRunOnSubtasks) = (rule.TeamId, rule.CanRunOnSubtasks);
-        if (teamId is { } intakeTeamId)
-            meant = meant.WaitingIn(intakeTeamId, canRunOnSubtasks);
-
-        if (rule.PersonId is not { } personId)
-            return await meant.AnyAsync(cancellationToken);
-
-        IQueryable<TaskItem> listed = await listing.QueryAsync(personId, cancellationToken);
-        return await listed.AnyAsync(task => task.Id == taskId && (canRunOnSubtasks || task.ParentId == null), cancellationToken)
-               && (rule.CanBeSetOffByRules || !await IsGivenByRuleAsync(personId, taskId, cancellationToken));
+        IQueryable<TaskItem> meant = rule.Holder.IsProject ? db.Tasks : await conditions.TasksWithinAsync(rule, cancellationToken);
+        return await meant.AnyAsync(task => task.Id == taskId, cancellationToken);
     }
 
     /// <summary>Whether a project that lists the task, and that the Rule's person may read, lists a Custom field or Tag whose change started the Rule. Always true for a Rule nothing of the kind started.</summary>
@@ -201,14 +191,6 @@ internal sealed class RunRulesHandler(
         (long[] fieldIds, long[] tagIds) = (subjects[RuleThing.Field].ToArray(), subjects[RuleThing.Tag].ToArray());
         return await db.FieldsListedBy(projectIds).AnyAsync(field => fieldIds.Contains(field.Id), cancellationToken)
                || await db.TagsListedBy(projectIds).AnyAsync(tag => tagIds.Contains(tag.Id), cancellationToken);
-    }
-
-    /// <summary>Whether the task with <paramref name="taskId" /> is assigned to the person with <paramref name="personId" /> and a Rule gave it to them last.</summary>
-    private async Task<bool> IsGivenByRuleAsync(long personId, long taskId, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<ActivityKind> kinds = ActivityKindExtensions.GIVING_KINDS;
-        TaskActivity? last = await FindLastAsync(entry => entry.TaskId == taskId && entry.TargetId == personId && kinds.Contains(entry.Kind), cancellationToken);
-        return last?.RuleId is not null && await db.Tasks.AnyAsync(task => task.Id == taskId && task.AssigneeId == personId, cancellationToken);
     }
 
     /// <summary>Whether other Rules started the Rule on the task <see cref="RuleRun.MAX_SET_OFF_BY_RULES" /> times already after the change the job goes back to.</summary>

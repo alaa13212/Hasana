@@ -18,12 +18,16 @@ internal static class RuleExtensions
         rule.ConditionsText = FilterAddress.Write(form.Conditions);
         rule.RunOnSubtasks(form.CanRunOnSubtasks, at);
         rule.CanBeSetOffByRules = form.CanBeSetOffByRules;
-        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branchPosition: null)).ToList();
-        List<RuleBranch> branches = [];
-        rule.Write(form.Branches, new BranchesWritten(null, branches));
-        rule.Branches = RuleBranches.Of(branches);
+        List<WrittenBranch> branches = Written(form.Branches);
+        rule.Branches = RuleBranches.Of(branches.Select(written => written.Branch).ToList());
+        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branchPosition: null))
+            .Concat(branches.SelectMany(written => written.Form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, written.Branch.Position)))).ToList();
         PositionedList.Number(rule.Actions);
     }
+
+    /// <summary>A Rule that narrows its tasks as <paramref name="form" /> says and does nothing.</summary>
+    public static Rule ToRuleWithoutActions(this RuleForm form) =>
+        new() { Holder = form.Holder, ConditionsText = FilterAddress.Write(form.Conditions), Branches = RuleBranches.Of(Written(form.Branches).Select(written => written.Branch).ToList()) };
 
     /// <summary>The ids of the projects the conditions and actions of <paramref name="rule" /> name.</summary>
     public static IEnumerable<long> ProjectIds(this RuleForm rule) =>
@@ -46,21 +50,27 @@ internal static class RuleExtensions
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
 
-    /// <summary>Adds <paramref name="set" />, with all in it, to what <paramref name="rule" /> does and to the Branches written so far.</summary>
-    private static void Write(this Rule rule, List<RuleBranchForm> set, BranchesWritten written)
+    /// <summary>The Branches of <paramref name="set" />, with all in them, read from the top.</summary>
+    private static List<WrittenBranch> Written(IEnumerable<RuleBranchForm> set)
     {
-        foreach (RuleBranchForm form in set)
+        List<WrittenBranch> written = [];
+        Add(set, null);
+        return written;
+
+        void Add(IEnumerable<RuleBranchForm> branches, int? parentPosition)
         {
-            RuleBranch branch = new(written.Branches.Count + 1, written.ParentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions))
+            foreach (RuleBranchForm form in branches)
             {
-                Id = written.Branches.Exists(other => other.Id == form.Id) ? Guid.NewGuid() : form.Id,
-            };
-            written.Branches.Add(branch);
-            rule.Actions.AddRange(form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branch.Position)));
-            rule.Write(form.Branches, written with { ParentPosition = branch.Position });
+                int position = written.Count + 1;
+                written.Add(new WrittenBranch(form, new RuleBranch(position, parentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions))
+                {
+                    Id = written.Exists(other => other.Branch.Id == form.Id) ? Guid.NewGuid() : form.Id,
+                }));
+                Add(form.Branches, position);
+            }
         }
     }
 
-    /// <summary>The Branches written so far, read from the top, and the position of the one written in; null for the Rule itself.</summary>
-    private readonly record struct BranchesWritten(int? ParentPosition, List<RuleBranch> Branches);
+    /// <summary>A Branch and the answers it is written from.</summary>
+    private readonly record struct WrittenBranch(RuleBranchForm Form, RuleBranch Branch);
 }

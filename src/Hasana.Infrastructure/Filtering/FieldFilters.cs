@@ -118,7 +118,7 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
     /// <summary>The ids of the projects a condition may read: the one the page shows, else every readable one.</summary>
     private IQueryable<long> Projects(FilterRun run)
     {
-        IQueryable<long> readable = db.Projects.Where(run.Scope.Projects).Select(project => project.Id);
+        IQueryable<long> readable = run.Readable(db.Projects).Select(project => project.Id);
         return run.ProjectId is { } projectId ? readable.Where(id => id == projectId) : readable;
     }
 
@@ -147,11 +147,11 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
         return task => tags.Any(tagged => tagged.TaskId == task.Id);
     }
 
-    /// <summary>The tasks related to one of the tasks, or to any task, that the reader may read.</summary>
+    /// <summary>The tasks related to one of the tasks, or to any task, that every reader may read.</summary>
     private Expression<Func<TaskItem, bool>> RelatedTo(WantedIds wanted, FilterRun run)
     {
         (IReadOnlyList<long> relatedIds, bool isAny) = wanted;
-        IQueryable<TaskItem> readable = db.Tasks.Where(run.Scope.Tasks);
+        IQueryable<TaskItem> readable = run.Readable(db.Tasks);
         IQueryable<RelatedTask> links = db.RelatedTasks.Where(link => (isAny || relatedIds.Contains(link.RelatedId)) && readable.Any(related => related.Id == link.RelatedId));
         return task => links.Any(link => link.TaskId == task.Id);
     }
