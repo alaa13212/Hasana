@@ -269,10 +269,10 @@ function showOverPage(menu) {
         else
             following.abort();
     };
-    const sizes = new ResizeObserver(() => follow(takeGrowth));
+    const sizes = new ResizeObserver(() => follow(takeSize));
     sizes.observe(menu);
     signal.addEventListener("abort", () => sizes.disconnect());
-    menu.addEventListener("pointerleave", () => follow(keepInWindow), { signal });
+    menu.addEventListener("pointerleave", () => follow(placeAtOpener), { signal });
     window.addEventListener("resize", () => follow(placeOverPage), { signal });
     document.addEventListener("scroll", event => {
         if (!menu.contains(event.target))
@@ -282,7 +282,7 @@ function showOverPage(menu) {
 
 /** Puts a popover menu below what opened it, or above it when only that side has the room; a sheet on a phone is placed by its styles. */
 function placeOverPage(menu) {
-    Object.assign(menu.style, { top: "", bottom: "", left: "" });
+    Object.assign(menu.style, { top: "", bottom: "", left: "", right: "" });
     menu.classList.remove("is-above");
     if (menu.hasAttribute(PHONE_SHEET) && isPhone())
         return;
@@ -290,31 +290,55 @@ function placeOverPage(menu) {
     const opener = menu.parentElement.getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
     menu.style.setProperty("--opener-size", `${opener.right - opener.left}px`);
-    const { offsetWidth: width, offsetHeight: height } = menu;
+    const height = menu.offsetHeight;
     const isAbove = opener.bottom + GAP_PX + height > clientHeight - EDGE_PX && opener.top - GAP_PX - height >= EDGE_PX;
-    const left = getComputedStyle(menu).direction === "rtl" ? opener.right - width : opener.left;
     menu.classList.toggle("is-above", isAbove);
-    menu.style.left = `${Math.max(EDGE_PX, Math.min(left, clientWidth - width - EDGE_PX))}px`;
+    placeAtOpener(menu);
+}
+
+/** Puts a popover menu at what opened it, on the side of it where the menu stands, moved the least that puts all of it in the window; nothing for a sheet on a phone. */
+function placeAtOpener(menu) {
+    if (menu.hasAttribute(PHONE_SHEET) && isPhone())
+        return;
+
+    const opener = menu.parentElement.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const isAbove = menu.classList.contains("is-above");
+    const isRightToLeft = getComputedStyle(menu).direction === "rtl";
+    menu.style[isRightToLeft ? "right" : "left"] = `${isRightToLeft ? clientWidth - opener.right : opener.left}px`;
     menu.style[isAbove ? "bottom" : "top"] = isAbove ? `${clientHeight - opener.top + GAP_PX}px` : `${opener.bottom + GAP_PX}px`;
     keepInWindow(menu);
 }
 
-/** Keeps a popover menu that has grown in the window, without moving what the pointer is on: until it leaves, the menu scrolls instead. */
-function takeGrowth(menu) {
-    if (!menu.matches(":hover"))
-        keepInWindow(menu);
-    else if (menu.style.top)
-        menu.style.maxHeight = `${document.documentElement.clientHeight - parseFloat(menu.style.top) - EDGE_PX}px`;
+/** Keeps a popover menu whose size changed at what opened it and in the window, without moving what the pointer is on: until it leaves, the menu scrolls instead. */
+function takeSize(menu) {
+    if (!menu.matches(":hover")) {
+        placeAtOpener(menu);
+        return;
+    }
+
+    const { clientWidth, clientHeight } = document.documentElement;
+    if (menu.style.top)
+        menu.style.maxHeight = `${clientHeight - parseFloat(menu.style.top) - EDGE_PX}px`;
+
+    const room = clientWidth - parseFloat(menu.style.left || menu.style.right) - EDGE_PX;
+    if (menu.offsetWidth > room)
+        menu.style.maxWidth = `${room}px`;
 }
 
 /** Moves a popover menu the least that puts all of it in the window. */
 function keepInWindow(menu) {
-    menu.style.maxHeight = "";
-    const { top, bottom } = menu.style;
-    const side = top ? "top" : "bottom";
-    const place = parseFloat(top || bottom);
+    Object.assign(menu.style, { maxWidth: "", maxHeight: "" });
+    const { clientWidth, clientHeight } = document.documentElement;
+    keepOnAxis(menu, menu.style.left ? "left" : "right", clientWidth - menu.offsetWidth);
+    keepOnAxis(menu, menu.style.top ? "top" : "bottom", clientHeight - menu.offsetHeight);
+}
+
+/** Moves a popover menu the least along the side it is placed from, which leaves this many pixels of the window free; nothing for a menu its styles place. */
+function keepOnAxis(menu, side, free) {
+    const place = parseFloat(menu.style[side]);
     if (!Number.isNaN(place))
-        menu.style[side] = `${Math.max(EDGE_PX, Math.min(place, document.documentElement.clientHeight - menu.offsetHeight - EDGE_PX))}px`;
+        menu.style[side] = `${Math.max(EDGE_PX, Math.min(place, free - EDGE_PX))}px`;
 }
 
 /** Scrolls the element with this id sideways until this many pixels of what it holds are past its left edge. */

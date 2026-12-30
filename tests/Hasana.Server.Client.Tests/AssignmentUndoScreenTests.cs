@@ -83,7 +83,8 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IntakeGroup group = new(1, "Art", [new IntakeRow(21, "Set up the rig", WorkStatus.ToDo, MONA, null)], [],
-            [new MemberLoad(MONA, 1, 0, 0, 0)], 6);
+            [new MemberLoad(MONA, 1, 0, 0, 0)], 6)
+        { IsTriagedByReader = true };
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
@@ -105,6 +106,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
             Name = "Rig the hero",
             AssigneeTeam = new AssigneeTeam(1, "Art"),
             RequestedDate = new DateOnly(2026, 12, 20),
+            SuggestedAssignee = MONA,
             Triage = new TriageRights(CanTriage: true, CanClaim: false),
         };
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters

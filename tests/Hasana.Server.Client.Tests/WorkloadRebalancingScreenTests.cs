@@ -13,6 +13,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -475,11 +476,13 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Claim")]
-    [InlineData("ar", "أتولاها")]
-    public void A_member_takes_an_Intake_task_only_by_a_Claim_from_its_pane(string code, string claim)
+    [InlineData("en", "Claim", "Poster is now assigned to you.")]
+    [InlineData("ar", "أتولاها", "Poster مُسنَدة إليك الآن.")]
+    public void A_member_takes_an_Intake_task_only_by_a_Claim_from_its_pane_and_is_told_so(string code, string claim, string words)
     {
         UseLanguage(code);
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Hear;
         Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default), Workload(new TriageRights(false, true)));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
@@ -491,6 +494,9 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Assert.Empty(Server.CallsTo<IWorkloadMoveService>(service => service.GetChoicesAsync(default!, default)));
         page.Find("#workload-claim-21").Click();
         Assert.Equal(POSTER, Assert.Single(Server.Sent<IIntakeService, long>(service => service.ClaimAsync(0, default))));
+        Assert.Equal(words, Assert.Single(said).Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+
+        void Hear(object? sender, string told) => said.Add(told);
     }
 
     [Fact]

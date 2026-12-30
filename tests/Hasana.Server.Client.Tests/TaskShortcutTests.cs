@@ -106,7 +106,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         await Keyboard.PressAsync(Shortcut.AssignToMe);
 
         Assert.Equal(canClaim ? [TASK] : [], Server.Sent<IIntakeService, long>(service => service.ClaimAsync(0, default)));
-        Assert.Equal(canClaim ? string.Empty : "Not available to you here: Assign to me, or Claim.", Said);
+        Assert.Equal(canClaim ? "\u2068Set up the rig\u2069 is now assigned to you." : "Not available to you here: Assign to me, or Claim.", Said);
     }
 
     [Fact]

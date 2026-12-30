@@ -10,8 +10,8 @@ public interface IIntakeService
 {
     /// <summary>
     ///     The open tasks waiting with no person in a team's Intake and in that of every team below it, the team itself
-    ///     first, oldest task first unless the query sorts them, each with its tasks to reassign apart, leaving out tasks the caller may not
-    ///     read or the query's filter turns away; refuses with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.InvalidFilter" />.
+    ///     first, oldest task first unless the query sorts them, each with its tasks to reassign apart, leaving out tasks the
+    ///     query's filter turns away and only counting those the caller may not read; refuses with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<IReadOnlyList<IntakeGroup>> GetIntakeAsync(IntakeQuery query, CancellationToken cancellationToken);
 

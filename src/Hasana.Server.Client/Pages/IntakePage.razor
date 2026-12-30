@@ -57,7 +57,7 @@
             <PageTitle>@Localizer["IntakeOf", groups[0].TeamName.Isolated()]</PageTitle>
 
             <IntakeTriage Groups="groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="groups.Count > 1" Change="ChangeAsync" OnOpenNext="OpenNext"
-                          EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                          IsFiltered="IsFiltered" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>

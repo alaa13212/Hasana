@@ -104,7 +104,7 @@ public static class NamedItems
         new()
         {
             TaskIds = groups.SelectMany(group => group.Tasks.Select(task => task.Id).Concat(group.ToReassign.Select(task => task.Id))).Distinct().ToList(),
-            TriagedTeamIds = groups.Where(group => group.Members is { Count: > 0 }).Select(group => group.TeamId).ToList(),
+            TriagedTeamIds = groups.Where(group => group.IsTriagedByReader).Select(group => group.TeamId).ToList(),
         };
 
     private static CopiedItems? OfInbox(IReadOnlyList<InboxItemView> items) =>

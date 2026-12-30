@@ -23,6 +23,9 @@
     /// <summary>Whether a Rule moved the Due date later, which counts as a push.</summary>
     private bool IsPushedByRule => Entry is { Actor.Kind: ActorKind.Rule, From: { } from, To: { } to } && to.ParseIsoDate() > from.ParseIsoDate();
 
+    /// <summary>Whether a person assigned the task to themselves.</summary>
+    private bool IsTaken => Entry.Actor is { Kind: ActorKind.Person, Id: { } personId } && Entry.Target?.Id == personId;
+
     /// <summary>What the change was, without the person who made it.</summary>
     private RenderFragment Change => Entry.Kind switch
     {
@@ -35,6 +38,7 @@
         ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", Entry.From!, Entry.To!),
         ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
         ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(Entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(Entry.To!))]),
+        ActivityKind.Assigned when IsTaken => Words(Localizer["ActivityTaken"]),
         ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", LinkedText.Of(Entry.Target!)),
         ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Named(Entry.To!)),
         ActivityKind.ReturnedToIntake => Localizer.WithUserText("ActivityReturnedToIntake", Entry.To!),

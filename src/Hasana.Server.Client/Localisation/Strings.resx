@@ -16458,4 +16458,25 @@
   <data name="ReturnedWithNote" xml:space="preserve">
     <value>Returned: {0}</value>
   </data>
+  <data name="ActivityTaken" xml:space="preserve">
+    <value>took the task</value>
+  </data>
+  <data name="NoReadableIntakeTasks" xml:space="preserve">
+    <value>Nothing you can see is waiting here.</value>
+  </data>
+  <data name="PrivateIntakeTasksOne" xml:space="preserve">
+    <value>1 private task you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksTwo" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksFew" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksMany" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="PrivateIntakeTasksOther" xml:space="preserve">
+    <value>{0} private tasks you can't see</value>
+  </data>
 </root>

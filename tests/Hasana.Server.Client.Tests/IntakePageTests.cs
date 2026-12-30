@@ -7,6 +7,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Intake;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -88,7 +89,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             DefaultServerAnswers.INTAKE_GROUPS[0] with
             {
                 Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)],
-                MemberCapacity = 6,
+                MemberCapacity = 6, IsTriagedByReader = true,
             },
             DefaultServerAnswers.INTAKE_GROUPS[1],
         ]);
@@ -134,7 +135,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             DefaultServerAnswers.INTAKE_GROUPS[0] with
             {
                 Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3), new MemberLoad(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), 6, 0, 0, 0)],
-                MemberCapacity = 6,
+                MemberCapacity = 6, IsTriagedByReader = true,
             },
             DefaultServerAnswers.INTAKE_GROUPS[1],
         ]);
@@ -178,11 +179,132 @@ public sealed class IntakePageTests : LocalisedContextBase
         Assert.Equal((21L, (long?)7, (long?)1, (DateOnly?)picked), (sent.TaskId, sent.PersonId, sent.TeamId, sent.DueDate));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task A_team_with_nobody_to_assign_still_offers_every_other_way_out_of_its_Intake(string code)
+    {
+        UseLanguage(code);
+        AnswerIntake(TwoRequests() with { Members = [] });
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal(["intake-forward-21", "intake-merge-21", "intake-actions-21-button"], page.FindAll("#intake-task-21 .intake-actions button[id^=intake-]").Select(button => button.Id).Where(id => id!.EndsWith("-21") || id.EndsWith("-button")));
+        ShortcutTarget row = page.FindComponent<RowHighlight>().Instance.Rows.Single(target => target.TaskId == 21);
+        Assert.Equal([Shortcut.ForwardTask, Shortcut.MergeTask, Shortcut.AskRequester, Shortcut.DeclineTask], row.Actions.Select(action => action.Shortcut));
+        AssertFitsAPhone(page);
+
+        await page.Find("#intake-actions-21-button").ClickAsync();
+        await page.Find("#intake-decline-21").ClickAsync();
+        await page.Find("#intake-decline-reason").ChangeAsync("Out of scope");
+        await page.Find("#intake-decline-form").SubmitAsync();
+
+        Assert.Equal(21, Assert.Single(Server.Sent<IIntakeService, DeclineForm>(service => service.DeclineAsync(default!, default))).TaskId);
+    }
+
+    [Fact]
+    public void Someone_who_does_not_triage_an_Intake_is_offered_no_way_out_of_it()
+    {
+        UseLanguage("en");
+        AnswerIntake(TwoRequests() with { Members = [], IsTriagedByReader = false });
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Empty(page.FindAll(".intake-actions"));
+    }
+
+    [Theory]
+    [InlineData("en", 1, true, "Nothing you can see is waiting here.", "1 private task you can't see")]
+    [InlineData("en", 3, false, null, "3 private tasks you can't see")]
+    [InlineData("ar", 1, true, "لا شيء مما يمكنك رؤيته ينتظر هنا.", "مهمة خاصة واحدة لا يمكنك رؤيتها")]
+    [InlineData("ar", 3, false, null, "3 مهام خاصة لا يمكنك رؤيتها")]
+    public void An_Intake_says_how_many_waiting_tasks_the_person_may_not_see(string code, int count, bool isEmpty, string? empty, string words)
+    {
+        UseLanguage(code);
+        IntakeGroup group = TwoRequests() with { HiddenCount = count };
+        AnswerIntake(isEmpty ? group with { Tasks = [] } : group);
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal(words, page.Find("#intake-private-1").TextContent.Trim());
+        if (isEmpty)
+            Assert.Equal(empty, page.Find("#intake-tasks-1").TextContent.Trim());
+
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void An_Intake_without_tasks_hidden_from_the_person_says_nothing_of_them()
+    {
+        UseLanguage("en");
+        AnswerIntake(TwoRequests() with { Tasks = [] });
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal("Nothing is waiting here.", page.Find("#intake-tasks-1").TextContent.Trim());
+        Assert.Empty(page.FindAll("#intake-private-1"));
+    }
+
+    [Theory]
+    [InlineData("en", "Unassigned", "Choose a person.")]
+    [InlineData("ar", "غير مُسنَد", "اختر شخصًا.")]
+    public async Task Accepting_with_nobody_suggested_starts_with_nobody_and_is_refused_until_a_person_is_picked(string code, string nobody, string refused)
+    {
+        UseLanguage(code);
+        AnswerTask(WAITING with { Triage = new TriageRights(CanTriage: true, CanClaim: false), RequestedDate = new DateOnly(2026, 12, 10), SuggestedAssignee = null });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+        Assert.Equal(nobody, pane.Find("#accept-assignee").TextContent.Trim());
+
+        await pane.Find("#accept-task-form").SubmitAsync();
+
+        Assert.Equal(refused, pane.Find("#accept-assignee-refusal").TextContent.Trim());
+        Assert.Single(pane.FindAll("#accept-task [data-refusal]"));
+        Assert.Empty(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+
+        pane.Pick("accept-assignee", 1);
+        await pane.Find("#accept-task-form").SubmitAsync();
+
+        Assert.Equal(8, Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))).PersonId);
+    }
+
+    [Theory]
+    [InlineData("en", "Set up the rig is now assigned to you.")]
+    [InlineData("ar", "Set up the rig مُسنَدة إليك الآن.")]
+    public async Task Claiming_says_that_the_task_is_the_persons_and_offers_no_Undo(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        List<string> said = Said();
+        IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: false, CanClaim: true));
+
+        await pane.Find("#claim-task").ClickAsync();
+
+        Assert.Equal(words, Assert.Single(said).Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+        Assert.Empty(message.FindAll("#undo-button"));
+    }
+
+    [Theory]
+    [InlineData("en", ActorKind.Person, 8L, "took the task")]
+    [InlineData("ar", ActorKind.Person, 8L, "تولّى المهمة")]
+    [InlineData("en", ActorKind.Person, 7L, "assigned the task to Huda Karim")]
+    [InlineData("en", ActorKind.Agent, 8L, "assigned the task to Mona Al-Saud")]
+    public void The_history_says_that_a_person_took_the_task_only_when_they_assigned_it_to_themselves(string code, ActorKind kind, long assigneeId, string told)
+    {
+        UseLanguage(code);
+        PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
+        PersonSummary assignee = assigneeId == mona.Id ? mona : new PersonSummary(assigneeId, "Huda Karim", "huda@alnoor.example");
+
+        IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
+            .Add(shown => shown.Entry, new ActivityView(mona.AsActor() with { Kind = kind }, default, Domain.Activity.ActivityKind.Assigned, null, null, assignee)));
+
+        Assert.EndsWith(told, string.Concat(sentence.Nodes.Select(node => node.TextContent)).Trim());
+    }
+
     [Fact]
     public void Accepting_in_the_pane_without_a_Due_date_is_refused_before_it_is_sent()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: false));
+        pane.Pick("accept-assignee", 0);
 
         pane.Find("#accept-task-form").Submit();
 
@@ -606,6 +728,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             RequestedDate = new DateOnly(2026, 12, 10),
             DueDate = new DateOnly(2026, 12, 20),
             IsRepeatCopyInIntake = isRepeatCopy,
+            SuggestedAssignee = new PersonSummary(7, "Huda Karim", "huda@alnoor.example"),
         });
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
@@ -658,7 +781,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         void Hear(object? sender, string words) => said.Add(words);
 
         void ShowRow(IntakeRow shown) => Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
-            [DefaultServerAnswers.INTAKE_GROUPS[0] with { Tasks = [shown], Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)], MemberCapacity = 6 }]);
+            [DefaultServerAnswers.INTAKE_GROUPS[0] with { Tasks = [shown], Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)], MemberCapacity = 6, IsTriagedByReader = true }]);
 
         void ShowDetail(TaskDetail shown) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), shown);
     }
@@ -731,11 +854,14 @@ public sealed class IntakePageTests : LocalisedContextBase
         return Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
     }
 
+    private void AnswerIntake(IntakeGroup group) => Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [group]);
+
     private static IntakeGroup TwoRequests() => DefaultServerAnswers.INTAKE_GROUPS[0] with
     {
         Tasks = [DefaultServerAnswers.INTAKE_GROUPS[0].Tasks[0], new IntakeRow(22, "Light the set", WorkStatus.ToDo, null, null)],
         Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)],
         MemberCapacity = 6,
+        IsTriagedByReader = true,
     };
 
     private static async Task TriageAsync(IRenderedComponent<IntakePage> page, string way)

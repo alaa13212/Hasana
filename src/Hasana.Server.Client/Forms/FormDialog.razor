@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Returned="@(_returned is var (answers, refused) && ReferenceEquals(answers, Model) ? refused : null)" Id="@FormId" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
+            <RefusalForm @key="Model" Returned="@(_returned is var (answers, refused) && ReferenceEquals(answers, Model) ? refused : null)" Id="@FormId" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" FindRefusedAnswers="FindRefusedAnswers" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -133,6 +133,10 @@
     /// <summary>Runs when the server refuses the form without naming answers, after the refusal shows.</summary>
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
+
+    /// <summary>The answers a refusal of <see cref="Send" /> names, each with its reason; null, or none, for a refusal about one answer at most.</summary>
+    [Parameter]
+    public Func<RefusedException, IEnumerable<(FieldIdentifier Answer, Refusal Reason)>>? FindRefusedAnswers { get; set; }
 
     /// <summary>Runs as its button opens the dialog, such as to read what the form offers.</summary>
     [Parameter]
