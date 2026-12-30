@@ -17010,7 +17010,7 @@
     }
 
     /* What the comment was refused for stands over the row of tools, which is the last line of the box. */
-    .composer :is(.field-refusal, [role=alert]) {
+    .composer :is(.field-refusal, [role=alert]):not(.editor-link > *) {
         padding-inline: 0.75rem;
     }
 

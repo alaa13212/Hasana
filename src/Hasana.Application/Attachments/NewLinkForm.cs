@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Attachments;
 
@@ -9,10 +10,11 @@ public sealed class NewLinkForm
 {
     public AttachmentPlace Place { get; set; } = new();
 
+    /// <summary>The address; one set without a scheme gets https://.</summary>
     [NotBlank(Refusal.MissingLink)]
     [MaxTextLength(Refusal.LinkTooLong, Attachment.MAX_URL_LENGTH)]
     [WebAddress(Refusal.InvalidLink)]
-    public string Url { get; set; } = string.Empty;
+    public string Url { get; set => field = value.AsWebAddress() ?? value; } = string.Empty;
 
     /// <summary>The title; empty to show the address.</summary>
     [MaxTextLength(Refusal.AttachmentNameTooLong, Attachment.MAX_NAME_LENGTH)]

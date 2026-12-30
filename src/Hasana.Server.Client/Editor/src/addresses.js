@@ -1,3 +1,4 @@
+import { Fragment, Slice } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
@@ -11,12 +12,14 @@ const BRACKETS = { ")": "(", "]": "[", "}": "{" };
 
 /**
  * The plugin that makes links of the addresses of linkSchemes a person pastes or types, and linkTyped(view), which does so for the one just typed
- * when they leave it. findItem answers what a mention of the item at an address of this site
+ * when they leave it, and linkPasted(slice, state), which answers slice with links of the addresses in it, as it reads where state has its cursor.
+ * findItem answers what a mention of the item at an address of this site
  * needs, its words and address, or nothing when the address is not an item's or the person may not read it.
  */
 export function addressesOf({ linkSchemes, findItem }) {
     const start = `(?:(?:${linkSchemes.join("|")}):|www\\.)`;
     const alone = new RegExp(`^${start}\\S+$`, "iu");
+    const each = new RegExp(`(?<![\\p{L}\\p{N}])${start}[^\\s\\ufffc]+`, "giu");
     const last = new RegExp(`(?<![\\p{L}\\p{N}])${start}[^\\s\\ufffc]+$`, "iu");
 
     const plugin = $prose(() => new Plugin({
@@ -39,7 +42,7 @@ export function addressesOf({ linkSchemes, findItem }) {
             handlePaste: (view, event) => !isWordsAlone(view) && paste(view, event.clipboardData?.getData("text/plain") ?? ""),
             handleTextInput(view, from, to, text) {
                 if (text.length > 1)
-                    return text === text.trim() && from === view.state.selection.from && to === view.state.selection.to && paste(view, text);
+                    return from === view.state.selection.from && to === view.state.selection.to && (text === text.trim() && paste(view, text) || pasteWords(view, text));
 
                 const typed = text === " " && from === to ? typedAddress(view.state) : null;
                 if (!typed)
@@ -58,7 +61,7 @@ export function addressesOf({ linkSchemes, findItem }) {
             },
         },
     }));
-    return { plugin, linkTyped };
+    return { plugin, linkTyped, linkPasted };
 
     /** Links the selected words to text, or adds text as a link of its own, when it is one address; false for any other text. */
     function paste(view, text) {
@@ -79,6 +82,56 @@ export function addressesOf({ linkSchemes, findItem }) {
         view.dispatch(tr.removeStoredMark(type).setMeta(LINKED, true).setMeta(TYPED, { add }).scrollIntoView());
         mention(view, add, href);
         return true;
+    }
+
+    /** Adds text that arrives at once with links of the addresses among its words; false when it has none. */
+    function pasteWords(view, text) {
+        const { state } = view;
+        const typed = new Slice(Fragment.from(state.schema.text(text, state.storedMarks ?? state.selection.$from.marks())), 0, 0);
+        const linked = /\S\s+\S/.test(text) && !isInCode(state) ? linkPasted(typed, state) : typed;
+        if (linked.content.eq(typed.content))
+            return false;
+
+        view.dispatch(state.tr.replaceSelection(linked).setMeta(LINKED, true).scrollIntoView());
+        return true;
+    }
+
+    function linkPasted(slice, { selection: { $from } }) {
+        const isInLine = slice.openStart > 0 || slice.content.firstChild?.isInline;
+        const before = isInLine && $from.parent.inlineContent ? wordsOf($from.parent.content.cut(0, $from.parentOffset)) : "";
+        return new Slice(linkBlocks(slice.content, before), slice.openStart, slice.openEnd);
+    }
+
+    /** The content with links of the addresses in its lines, the first of which stands after the words before. */
+    function linkBlocks(content, before) {
+        if (content.firstChild?.isInline)
+            return linkLine(content, before);
+
+        const blocks = [];
+        content.forEach((node, _, index) => blocks.push(node.type.spec.code ? node : node.copy(linkBlocks(node.content, index === 0 ? before : ""))));
+        return Fragment.from(blocks);
+    }
+
+    function linkLine(line, before) {
+        let linked = Fragment.empty;
+        let end = 0;
+        for (const { 0: word, index } of (before + wordsOf(line)).matchAll(each)) {
+            const text = withoutEnd(word);
+            const from = index - before.length;
+            const href = from >= 0 && alone.test(text) ? addressOf(text) : null;
+            if (!href)
+                continue;
+
+            const words = line.cut(from, from + text.length).content;
+            const { link: type, inlineCode } = words[0].type.schema.marks;
+            if (words.some(({ marks }) => type.isInSet(marks) || inlineCode.isInSet(marks)))
+                continue;
+
+            linked = linked.append(line.cut(end, from)).append(Fragment.from(words.map(node => node.mark(type.create({ href }).addToSet(node.marks)))));
+            end = from + text.length;
+        }
+
+        return linked.append(line.cut(end));
     }
 
     /** Puts a mention in place of the pasted link add once it is known to name an item of this site, unless it was changed by then. */
@@ -121,6 +174,11 @@ export function addressesOf({ linkSchemes, findItem }) {
         const type = change.doc.type.schema.marks.link;
         return change.addMark(from, to, type.create({ href })).removeStoredMark(type).setMeta(LINKED, true);
     }
+}
+
+/** The text of a line, with one letter for each piece in it. */
+function wordsOf(line) {
+    return line.textBetween(0, line.size, null, "\ufffc");
 }
 
 /** The address a link to words opens; null when no page can stand at it. */

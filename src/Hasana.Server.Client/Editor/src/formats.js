@@ -9,6 +9,7 @@ import { emptyTable } from "./tables.js";
 export function formatsOf(view, ctx) {
     const { nodes, marks } = view.state.schema;
     const call = command => () => ctx.get(commandsCtx).call(command.key);
+    const list = command => () => run(toggleList(ctx.get(commandsCtx).get(command.key)()));
 
     return {
         heading1: heading(1),
@@ -17,8 +18,8 @@ export function formatsOf(view, ctx) {
         bold: mark(marks.strong),
         italic: mark(marks.emphasis),
         strikethrough: mark(marks.strike_through),
-        bulletList: { run: call(toggleBulletListCommand), isOn: () => isWithin(nodes.bullet_list) },
-        orderedList: { run: call(toggleOrderedListCommand), isOn: () => isWithin(nodes.ordered_list) },
+        bulletList: { run: list(toggleBulletListCommand), isOn: () => isWithin(nodes.bullet_list) },
+        orderedList: { run: list(toggleOrderedListCommand), isOn: () => isWithin(nodes.ordered_list) },
         quote: { run: call(toggleBlockquoteCommand), isOn: () => isWithin(nodes.blockquote) },
         code: mark(marks.inlineCode),
         codeBlock: { run: toggleCodeBlock, isOn: () => isWithin(nodes.code_block) },
@@ -55,6 +56,25 @@ export function formatsOf(view, ctx) {
         }
 
         return false;
+    }
+
+    /** Does what toggle does to the selected lines, once those outside a list are paragraphs, in one change. */
+    function toggleList(toggle) {
+        return (state, dispatch) => {
+            const { $from, $to, from, to } = state.selection;
+            if ($from.blockRange($to, node => node.type === nodes.bullet_list || node.type === nodes.ordered_list))
+                return toggle(state, dispatch);
+
+            const change = state.tr;
+            state.doc.nodesBetween(from, to, (node, position) => {
+                if (node.type === nodes.heading)
+                    change.setNodeMarkup(position, nodes.paragraph);
+            });
+            return toggle(state.apply(change), ({ steps }) => {
+                steps.forEach(step => change.step(step));
+                dispatch(change.scrollIntoView());
+            });
+        };
     }
 
     /** Makes the selected paragraphs one code block, or the code block the cursor is in a paragraph for each line. */

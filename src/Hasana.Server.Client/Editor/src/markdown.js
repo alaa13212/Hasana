@@ -1,5 +1,6 @@
 import { headingSchema, codeBlockSchema, imageSchema, linkSchema } from "@milkdown/kit/preset/commonmark";
 import { tableCellSchema, tableHeaderSchema } from "@milkdown/kit/preset/gfm";
+import { Transform } from "@milkdown/kit/prose/transform";
 import { $nodeSchema, $remark, $view } from "@milkdown/kit/utils";
 import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from "mdast-util-gfm-strikethrough";
 import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
@@ -11,6 +12,8 @@ import { evenRows } from "./tables.js";
 const HASANA = /^hasana:/i;
 const FILE_ID = /^hasana:attachment\/(\d+)/i;
 const MENTION_KIND = /^hasana:([a-z]+)\//i;
+/** The boxes that start an item of a checklist, as its Markdown has them. */
+const BOXES = /^(?:\[[ \txX]\](?:[\s>]+|$))+/;
 /** Hides the kind of a mention from all but screen readers. */
 const HIDDEN_KIND = new CSSStyleSheet();
 HIDDEN_KIND.replaceSync(".kind { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }");
@@ -242,6 +245,36 @@ export function codeView({ noLanguage }) {
 
         return { dom, contentDOM: code, update, stopEvent: event => event.target === choice, ignoreMutation: change => change.type !== "selection" && !code.contains(change.target) };
     });
+}
+
+/** What markdown says, read as doc and by remark as tree, without the boxes of its checklists. */
+export function withoutBoxes(doc, { tree, markdown }) {
+    const counts = boxCounts(tree, markdown);
+    const change = new Transform(doc);
+    let index = 0;
+    doc.descendants((node, position) => {
+        const count = node.type.name === "list_item" ? counts[index++] : 0;
+        if (!count)
+            return;
+
+        const line = node.firstChild;
+        const boxes = new RegExp(`^(?:\\[[ \\txX]\\](?:\\s+|$)){1,${count}}`).exec(line.textBetween(0, line.content.size, null, "\n"));
+        const start = change.mapping.map(position + 2);
+        if (boxes)
+            change.delete(start, start + boxes[0].length);
+    });
+    return change.doc;
+}
+
+/** How many boxes each list item under node starts with, in the order of the text. */
+function boxCounts(node, markdown) {
+    const counts = (node.children ?? []).flatMap(child => boxCounts(child, markdown));
+    if (node.type !== "listItem")
+        return counts;
+
+    const line = node.children[0]?.type === "paragraph" ? node.children[0].position : null;
+    const boxes = line ? BOXES.exec(markdown.slice(line.start.offset, line.end.offset)) : null;
+    return [boxes ? boxes[0].split("[").length - 1 : 0, ...counts];
 }
 
 /** Whether two Markdown texts mean the same to remark, the bounds of their plain text and the space in their lists aside. */

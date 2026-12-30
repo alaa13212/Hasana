@@ -1,8 +1,6 @@
 import { Editor, documentSerializerCtx, editorViewCtx, editorViewOptionsCtx, markdownSourceKey, parserCtx, preserveSourceCtx, remarkCtx, remarkStringifyOptionsCtx, rootCtx, schemaCtx, serializerCtx, sourceParserCtx } from "@milkdown/kit/core";
 import { gapCursorPlugin } from "@milkdown/kit/plugin/cursor";
 import { history } from "@milkdown/kit/plugin/history";
-import * as commonmark from "@milkdown/kit/preset/commonmark";
-import * as gfm from "@milkdown/kit/preset/gfm";
 import { toggleMark } from "@milkdown/kit/prose/commands";
 import { keydownHandler } from "@milkdown/kit/prose/keymap";
 import { undo } from "@milkdown/kit/prose/history";
@@ -14,8 +12,9 @@ import { $prose, replaceAll } from "@milkdown/kit/utils";
 import { addressesOf } from "./addresses.js";
 import { directions, isBlank } from "./directions.js";
 import { formatsOf, paragraphsOf } from "./formats.js";
+import { KIT } from "./kit.js";
 import { isInCode, linkAt, linkTarget, setLink, textBefore } from "./links.js";
-import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture } from "./markdown.js";
+import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, withoutBoxes } from "./markdown.js";
 import { cleanHtml, markOwn } from "./pastedHtml.js";
 import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
 import { deletePiece, deletePieceBefore } from "./pieces.js";
@@ -25,12 +24,6 @@ import { fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, und
 
 /** The name of the bar's button that opens the link box. */
 const LINK = "link";
-const LEFT_OUT = new Set([
-    commonmark.remarkPreserveEmptyLinePlugin, commonmark.syncHeadingIdPlugin, commonmark.inlineCodeKeymap, gfm.remarkGFMPlugin, gfm.extendListItemSchemaForTask, gfm.footnoteDefinitionSchema, gfm.footnoteReferenceSchema,
-].flat());
-const KIT = [
-    commonmark.schema, commonmark.commands, commonmark.keymap, commonmark.plugins, gfm.schema, gfm.commands, gfm.keymap, gfm.plugins, gfm.pasteRules,
-].flat().filter(part => !LEFT_OUT.has(part));
 
 /**
  * Writes Rich text in root, which shows formatted what the Markdown says. settings hold the attributes of its text box, what an empty one shows,
@@ -127,12 +120,17 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         return cleaned.html;
     }
 
-    /** What is pasted, in the shape that the table under the cursor takes. */
+    /** What pasted Markdown says, its checklists as plain lists. */
+    function readPasted(markdown) {
+        return withoutBoxes(ctx.get(parserCtx)(markdown), { tree: ctx.get(remarkCtx).parse(markdown), markdown });
+    }
+
+    /** What is pasted, with links of the addresses in it, in the shape that the table under the cursor takes. */
     function fitTable(slice, view) {
         if (!arriving.isPasted)
             return slice;
 
-        return arriving.isTable ? forTable(view.state, slice) : forCell(view.state, slice);
+        return addresses.linkPasted(arriving.isTable ? forTable(view.state, slice) : forCell(view.state, slice), view.state);
     }
 
     /** Pastes what is on the clipboard as text where it is only words, code or a line of a table; the editor pastes the rest. */
@@ -140,7 +138,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         const text = clipboardData?.getData("text/plain") ?? "";
         const isLiteral = isWordsAlone(view);
         if (text && (isLiteral || isInCode(view.state) || !clipboardData.getData("text/html") || !arriving.isFormatted)) {
-            pasteText(view, text, { parse: ctx.get(parserCtx), isLiteral });
+            pasteText(view, text, { parse: readPasted, link: addresses.linkPasted, isLiteral });
             return true;
         }
 
@@ -153,7 +151,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             return false;
 
         event.preventDefault();
-        pasteText(view, event.data, { parse: ctx.get(parserCtx), isLiteral: false });
+        pasteText(view, event.data, { parse: readPasted, link: addresses.linkPasted, isLiteral: false });
         return true;
     }
 

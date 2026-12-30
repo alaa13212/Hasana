@@ -16,9 +16,10 @@ export function isWordsAlone({ input }) {
 
 /**
  * Pastes text: in code as it is, elsewhere a paragraph for each line, or one line in a table. What it says as Markdown takes its place, in a step of
- * its own that Undo takes back alone, unless isLiteral. parse reads Markdown.
+ * its own that Undo takes back alone, and the addresses in it become links, unless isLiteral. parse reads Markdown, and link answers a slice with
+ * links of its addresses, as it reads at the cursor of a state.
  */
-export function pasteText(view, text, { parse, isLiteral }) {
+export function pasteText(view, text, { parse, link, isLiteral }) {
     const { state } = view;
     const words = text.replace(/\r\n?/g, "\n").replace(/^\n+|\s+$/g, "");
     if (isInCode(state)) {
@@ -28,14 +29,15 @@ export function pasteText(view, text, { parse, isLiteral }) {
 
     const isCell = isInTable(state);
     const typed = isCell ? words.replace(LINE_BREAKS, " ") : words.replace(/\n{2,}/g, "\n");
-    const change = closeHistory(state.tr).replaceSelection(new Slice(Fragment.from(paragraphsOf(state.schema, typed)), 1, 1));
-    view.dispatch(change.setMeta(LINKED, true).scrollIntoView());
     const formatted = isLiteral ? null : formattedOf(parse(isCell ? typed : words), isCell);
+    const plain = new Slice(Fragment.from(paragraphsOf(state.schema, typed)), 1, 1);
+    const change = closeHistory(state.tr).replaceSelection(isLiteral || formatted ? plain : link(plain, state));
+    view.dispatch(change.setMeta(LINKED, true).scrollIntoView());
     if (!formatted)
         return;
 
     const start = change.mapping.map(state.selection.from, -1);
-    const next = closeHistory(view.state.tr).replaceRange(start, view.state.selection.to, formatted);
+    const next = closeHistory(view.state.tr).replaceRange(start, view.state.selection.to, link(formatted, state));
     view.dispatch(next.setMeta(LINKED, true).scrollIntoView());
 }
 
