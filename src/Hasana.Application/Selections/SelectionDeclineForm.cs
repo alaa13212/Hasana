@@ -1,5 +1,6 @@
 using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 
 namespace Hasana.Application.Selections;
@@ -12,4 +13,7 @@ public sealed class SelectionDeclineForm : ISelectionForm
     [NotBlank(Refusal.MissingDeclineReason)]
     [MaxTextLength(Refusal.DeclineReasonTooLong, DeclineForm.MAX_REASON_LENGTH)]
     public string Reason { get; set; } = string.Empty;
+
+    /// <summary>Whether the people concerned are told only once <see cref="ITaskUndoService.CloseEachAsync" /> is called or the Undo tokens expire.</summary>
+    public bool IsNoticeHeld { get; set; }
 }

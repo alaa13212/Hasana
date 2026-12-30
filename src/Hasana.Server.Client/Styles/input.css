@@ -18497,7 +18497,7 @@
             background: var(--color-base-100);
         }
 
-        #task-pane > .task-pane-head > :not(.task-pane-bar, .sr-only) {
+        #task-pane > .task-pane-head > :not(.task-pane-bar, .sr-only, dialog) {
             flex: none;
             margin-inline: 1.25rem 0.75rem;
         }

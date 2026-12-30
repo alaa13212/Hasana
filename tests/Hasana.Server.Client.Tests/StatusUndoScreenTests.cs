@@ -221,6 +221,50 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         AssertDeclineOffered(message, headline);
     }
 
+    [Theory]
+    [InlineData("en", 1, "1 subtask is still open")]
+    [InlineData("en", 3, "3 subtasks are still open")]
+    [InlineData("ar", 2, "ما زالت مهمتان فرعيتان مفتوحتين")]
+    [InlineData("ar", 3, "ما زالت 3 مهام فرعية مفتوحة")]
+    public void Completing_a_task_tells_how_many_subtasks_stay_open(string code, int count, string words)
+    {
+        UseLanguage(code);
+        AnswerProject(WorkStatus.InProgress);
+        Server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), new StatusChangeResult { UndoToken = TOKEN, Status = WorkStatus.Done, OpenSubtaskCount = count });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        ShowProject().Find("#task-21 .check-circle").Click();
+
+        message.WaitForAssertion(() => Assert.Equal(words, message.Find("#undo-open-subtasks").TextContent));
+        Assert.Single(message.FindAll("#undo-button"));
+        AssertFitsAPhone(message);
+    }
+
+    [Theory]
+    [InlineData("en", true, "Marked complete.", "Next one: 19 Jan")]
+    [InlineData("ar", true, "حُدّدت المهمة كمكتملة.", "التالية: 19 يناير")]
+    [InlineData("en", false, "Marked complete.", "Next one: 19 Jan")]
+    public void Completing_a_repeating_task_leads_to_its_next_copy_without_Undo(string code, bool isInPane, string headline, string next)
+    {
+        const string path = "/projects/1?task=77";
+        UseLanguage(code);
+        AnswerProject(WorkStatus.InProgress);
+        Server.Answer<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default),
+            new StatusChangeResult { Status = WorkStatus.Done, StatusBefore = WorkStatus.InProgress, NextCopy = new NextCopy(new DateOnly(2027, 1, 19)) { Path = path } });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        if (isInPane)
+            Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, DefaultServerAnswers.SETUP_TASK)).Find("#pane-complete").Click();
+        else
+            ShowProject().Find("#task-21 .check-circle").Click();
+
+        message.WaitForAssertion(() => Assert.Contains(next, message.Find("#undo-next-copy").TextContent, StringComparison.Ordinal));
+        Assert.Equal(path, message.Find("#undo-next-copy").GetAttribute("href"));
+        Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(message.FindAll("#undo-button"));
+        AssertFitsAPhone(message);
+    }
+
     [Fact]
     public void A_change_without_a_token_offers_nothing_and_a_refused_Undo_says_why()
     {

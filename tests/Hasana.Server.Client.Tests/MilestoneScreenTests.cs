@@ -24,12 +24,15 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
     private static readonly DateOnly DUE = new(2026, 12, 25);
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
+    private readonly StubBrowserElements _elements = new();
+
     public MilestoneScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Server.Answer<ITaskService>(service => service.SetMilestoneAsync(default!, default));
         Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
     }
 
@@ -40,7 +43,6 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Answer(DefaultServerAnswers.BARE_TASK_DETAIL with { CanMarkMilestone = true });
-        Server.Answer<ITaskService>(service => service.SetMilestoneAsync(default!, default));
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
         pane.Find("#task-actions-button").Click();
@@ -53,7 +55,31 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Equal(unmark, pane.Find("#mark-milestone").TextContent.Trim());
         pane.Find("#mark-milestone").Click();
 
-        Assert.Equal([(1L, true), (1L, false)], Server.Sent<ITaskService, MilestoneForm>(service => service.SetMilestoneAsync(default!, default)).Select(form => (form.TaskId, form.IsMilestone)));
+        Assert.Equal([(1L, true), (1L, false)], Marked().Select(form => (form.TaskId, form.IsMilestone)));
+    }
+
+    [Theory]
+    [InlineData("en", true, 0, "The Start date 20 Dec will be removed.")]
+    [InlineData("en", false, -3, "The original due date 22 Dec will be removed.")]
+    [InlineData("en", true, -3, "The Start date 20 Dec and the original due date 22 Dec will be removed.")]
+    [InlineData("ar", true, -3, "سيُزال تاريخ البدء 20 ديسمبر وتاريخ الاستحقاق الأصلي 22 ديسمبر.")]
+    public void Marking_a_task_whose_dates_would_go_names_them_and_asks_first(string code, bool hasStart, int originalOffset, string question)
+    {
+        UseLanguage(code);
+        Answer(DefaultServerAnswers.BARE_TASK_DETAIL with { CanMarkMilestone = true, DueDate = DUE, OriginalDueDate = DUE.AddDays(originalOffset), StartDate = hasStart ? DUE.AddDays(-5) : null });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        pane.Find("#task-actions-button").Click();
+        pane.Find("#mark-milestone").Click();
+
+        Assert.Equal(["mark-milestone-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(question, pane.Find("#mark-milestone-dialog p").TextContent.Trim());
+        Assert.Empty(Marked());
+        AssertFitsAPhone(pane);
+
+        pane.Find("#mark-milestone-confirm").Click();
+
+        Assert.True(Assert.Single(Marked()).IsMilestone);
     }
 
     [Theory]
@@ -247,4 +273,6 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), detail);
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings());
     }
+
+    private IReadOnlyList<MilestoneForm> Marked() => Server.Sent<ITaskService, MilestoneForm>(service => service.SetMilestoneAsync(default!, default));
 }

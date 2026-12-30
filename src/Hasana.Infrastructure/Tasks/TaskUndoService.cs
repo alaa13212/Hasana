@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Changes;
@@ -23,6 +24,24 @@ internal sealed class TaskUndoService(
     public Task UndoAsync(Guid undoToken, CancellationToken cancellationToken) =>
         UndoWithRuleAsync(undoToken, new UndoRule(Refusal.UndoExpired, Refusal.UndoNotYours, IsDatesOnly: false), cancellationToken);
 
+    public async Task<int> UndoEachAsync(IReadOnlyList<Guid> undoTokens, CancellationToken cancellationToken)
+    {
+        int refusedCount = 0;
+        foreach (Guid token in EachOnce(undoTokens).Reverse())
+        {
+            try
+            {
+                await UndoAsync(token, cancellationToken);
+            }
+            catch (RefusedException)
+            {
+                refusedCount++;
+            }
+        }
+
+        return refusedCount;
+    }
+
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) =>
         UndoWithRuleAsync(undoToken, new UndoRule(Refusal.DateUndoExpired, Refusal.DateUndoNotYours, IsDatesOnly: true), cancellationToken);
 
@@ -42,6 +61,12 @@ internal sealed class TaskUndoService(
         }, cancellationToken);
     }
 
+    public async Task CloseEachAsync(IReadOnlyList<Guid> undoTokens, CancellationToken cancellationToken)
+    {
+        foreach (Guid token in EachOnce(undoTokens))
+            await CloseAsync(token, cancellationToken);
+    }
+
     public async Task ExpireAsync(Guid undoToken, CancellationToken cancellationToken)
     {
         List<FoundPart> found = await FindPartsAsync(undoToken, cancellationToken);
@@ -58,6 +83,10 @@ internal sealed class TaskUndoService(
                 await part.ExpireAsync(undoToken, cancellationToken);
         }, cancellationToken);
     }
+
+    /// <summary><paramref name="undoTokens" /> with each once; refuses more than there are tasks in a Selection.</summary>
+    private static IEnumerable<Guid> EachOnce(IReadOnlyList<Guid> undoTokens) =>
+        undoTokens.Count <= SelectionLimits.MAX_COUNT ? undoTokens.Distinct() : throw new RefusedException(Refusal.TooManySelected);
 
     private async Task UndoWithRuleAsync(Guid undoToken, UndoRule rule, CancellationToken cancellationToken)
     {

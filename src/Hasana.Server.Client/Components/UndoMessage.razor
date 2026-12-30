@@ -37,7 +37,8 @@
     private IReadOnlyList<string> _presets = [];
     private Refusal? _refusal;
     private Countdown _countdown = null!;
-    private bool _isReasonFocused;
+    private bool _isPointerOver;
+    private bool _isFocusInside;
     private bool _isReasonSaved;
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
@@ -46,8 +47,10 @@
 
     private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
 
+    private static bool IsReasonAskedBy(UndoOffer? offer) => offer is { UndoToken: not null, IsReasonAsked: true };
+
     private bool IsReasonBeingGiven =>
-        !_isReasonSaved && (_isReasonFocused || !string.IsNullOrEmpty(_reason.ReasonPreset) || !string.IsNullOrWhiteSpace(_reason.ReasonText));
+        !_isReasonSaved && (!string.IsNullOrEmpty(_reason.ReasonPreset) || !string.IsNullOrWhiteSpace(_reason.ReasonText));
 
     public void Dispose()
     {
@@ -87,11 +90,11 @@
     /// <summary>Shows <paramref name="offer" />, with the reasons to pick from when it asks for one.</summary>
     private async Task TakeAsync(UndoOffer offer)
     {
+        _isFocusInside &= offer.CanUndo && !IsReasonAskedBy(_offer);
         _offer = offer;
         _reason = new DateChangeReasonForm { UndoToken = offer.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
-        _isReasonFocused = false;
         _isReasonSaved = false;
-        if (offer is not { UndoToken: not null, IsReasonAsked: true })
+        if (!IsReasonAskedBy(offer))
             return;
 
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
@@ -107,7 +110,11 @@
 
         if (answer.IsCompletedSuccessfully && answer.Result is { } answered)
         {
+            if (!answered.CanUndo)
+                Release(offer);
+
             Task taking = TakeAsync(answered with { Change = offer.Change });
+            RestartCountdown();
             StateHasChanged();
             await taking;
             return;
@@ -126,10 +133,18 @@
 
     private void Withdraw(UndoOffer offer)
     {
-        _countdown.Stop();
-        _offer = null;
+        Leave();
         Release(offer);
         StateHasChanged();
+    }
+
+    /// <summary>Takes the message off the page.</summary>
+    private void Leave()
+    {
+        _countdown.Stop();
+        _offer = null;
+        _isPointerOver = false;
+        _isFocusInside = false;
     }
 
     /// <summary>Has the change of <paramref name="offer" /> be offered no more.</summary>
@@ -141,7 +156,8 @@
 
     /// <summary>The words of <paramref name="offer" />, its details and its buttons.</summary>
     private RenderFragment Message(UndoOffer offer) =>
-        @<div id="undo-message" class="fixed inset-x-4 z-40 sm:start-auto sm:w-80">
+        @<div id="undo-message" class="fixed inset-x-4 z-40 sm:start-auto sm:w-80" @onpointerenter="() => HoldWhile(ref _isPointerOver)" @onpointerleave="() => LetGo(ref _isPointerOver)"
+              @onfocusin="() => HoldWhile(ref _isFocusInside)" @onfocusout="() => LetGo(ref _isFocusInside)">
             <div class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
                 <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1 wrap-anywhere" role="status">
@@ -167,7 +183,26 @@
                         }
                         else if (offer.Status is { } status)
                         {
-                            <p class="text-sm font-semibold">@StatusSentence(status, offer.StatusBefore)</p>
+                            <p class="text-sm font-semibold">
+                                @if (offer.NextCopy is { } copy)
+                                {
+                                    @Localizer["TaskCompletedAndCopied"]
+                                    @(" ")
+                                    @NextCopyLink(copy)
+                                }
+                                else
+                                {
+                                    @StatusSentence(status, offer.StatusBefore)
+                                }
+                            </p>
+                        }
+                        @if (offer.KeptCount > 0)
+                        {
+                            <p id="undo-kept" class="text-xs">@Localizer[KeptKey(offer.Status).PluralKey(offer.KeptCount), offer.KeptCount]</p>
+                        }
+                        @if (offer.OpenSubtaskCount > 0)
+                        {
+                            <p id="undo-open-subtasks" class="text-xs">@Localizer["SubtasksStillOpen".PluralKey(offer.OpenSubtaskCount), offer.OpenSubtaskCount]</p>
                         }
                         @if (offer.TaskName is { } taskName)
                         {
@@ -185,9 +220,9 @@
                 {
                     <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
                 }
-                else if (offer is { UndoToken: not null, IsReasonAsked: true })
+                else if (IsReasonAskedBy(offer))
                 {
-                    <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
+                    <div id="date-undo-reason">
                         <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
                             <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
                                          @bind-Value="_reason.ReasonPreset"/>
@@ -227,6 +262,20 @@
         _ => Localizer["TaskReopened"],
     };
 
+    private static string KeptKey(WorkStatus? status) => status switch
+    {
+        WorkStatus.Done => "SelectionStaysCompleted",
+        WorkStatus.Rejected => "SelectionStaysDeclined",
+        _ => "SelectionStaysOpen",
+    };
+
+    /// <summary>The words for when <paramref name="copy" /> is due, which lead to it when the person may read it.</summary>
+    private RenderFragment NextCopyLink(NextCopy copy)
+    {
+        string words = Localizer["NextCopyDue", Localizer.ShortDate(copy.DueDate, Calendar)];
+        return copy.Path is { } path ? @<a id="undo-next-copy" class="link" href="@path">@words</a> : @<span id="undo-next-copy">@words</span>;
+    }
+
     private string DateSentence(DateChangeResult change)
     {
         if (change.Due.IsMoved && change.IsMilestone)
@@ -248,19 +297,20 @@
     private void ReasonAccepted()
     {
         _isReasonSaved = true;
-        _isReasonFocused = false;
+        _isFocusInside = false;
         RestartCountdown();
     }
 
-    private void HoldForReason()
+    /// <summary>Keeps the message while <paramref name="isInUse" />, the pointer or the focus being on it.</summary>
+    private void HoldWhile(ref bool isInUse)
     {
-        _isReasonFocused = true;
-        _countdown.Stop();
+        isInUse = true;
+        RestartCountdown();
     }
 
-    private void LeaveReason()
+    private void LetGo(ref bool isInUse)
     {
-        _isReasonFocused = false;
+        isInUse = false;
         RestartCountdown();
     }
 
@@ -269,9 +319,8 @@
         if (_offer is not { CanUndo: true } offer)
             return;
 
-        _countdown.Stop();
+        Leave();
         _refusal = null;
-        _offer = null;
         Task undoing = offer.Change?.UndoAsync(() => SendUndoAsync(offer)) ?? SendUndoAsync(offer);
         if (offer.IsOfShiftsAlone && offer.Dates is { } dates)
             ShowShiftsBack(dates.Shifted, undoing);
@@ -280,6 +329,10 @@
         try
         {
             await undoing;
+            Release(offer);
+        }
+        catch (RefusedException) when (offer.UndoTokens.Count > 0)
+        {
             Release(offer);
         }
         catch (Exception failure)
@@ -303,8 +356,27 @@
     {
         if (offer.PutBack is { } putBack)
             await putBack();
+        else if (offer.UndoTokens.Count > 0)
+            await UndoTogetherAsync(offer.UndoTokens);
         else
             await UndoService.UndoAsync(await offer.ReadTokenAsync() ?? throw new RefusedException(Refusal.UndoExpired), CancellationToken.None);
+    }
+
+    /// <summary>Undoes the changes of the tasks of a Selection and tells how many of them could not be; fails when none could.</summary>
+    private async Task UndoTogetherAsync(IReadOnlyList<Guid> tokens)
+    {
+        int leftCount = await UndoService.UndoEachAsync(tokens, CancellationToken.None);
+        if (leftCount == 0)
+            return;
+
+        string words = Localizer["SelectionNotUndone".PluralKey(leftCount), leftCount];
+        if (_offer is null)
+            await ShowAsync(UndoOffer.OfArrangement(words, null));
+        else
+            Toasts.Say(words);
+
+        if (leftCount == tokens.Count)
+            throw new RefusedException(Refusal.UndoChangedSince);
     }
 
     /// <summary>Shows the tasks of <paramref name="shifted" /> on the dates they had until <paramref name="undoing" /> fails.</summary>
@@ -331,8 +403,7 @@
         if (_offer is not { } offer)
             return;
 
-        _countdown.Stop();
-        _offer = null;
+        Leave();
         await ReportClosedAsync(offer);
     }
 
@@ -342,7 +413,9 @@
         Release(offer);
         try
         {
-            if (await offer.ReadTokenAsync() is { } token)
+            if (offer.UndoTokens.Count > 0)
+                await UndoService.CloseEachAsync(offer.UndoTokens, CancellationToken.None);
+            else if (await offer.ReadTokenAsync() is { } token)
                 await UndoService.CloseAsync(token, CancellationToken.None);
         }
         catch (Exception exception) when (exception is HttpRequestException or RefusedException)
@@ -350,10 +423,10 @@
         }
     }
 
-    /// <summary>Starts the time the message stays anew, unless a reason is being given.</summary>
+    /// <summary>Starts the time the message stays anew, unless it is in use or a reason is being given.</summary>
     private void RestartCountdown()
     {
-        if (IsReasonBeingGiven)
+        if (_isPointerOver || _isFocusInside || IsReasonBeingGiven)
             _countdown.Stop();
         else
             _countdown.Restart();

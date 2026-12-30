@@ -1,10 +1,11 @@
 using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Undo;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Status changes a person makes on a screen, each offering Undo when the server gives a token for it.</summary>
+/// <summary>Status changes a person makes on a screen, each offering Undo when the server gives a token for it, or telling of the next copy completing it made.</summary>
 public static class UndoableStatusExtensions
 {
     /// <summary>Moves a task to the status <paramref name="request" /> asks for.</summary>
@@ -19,7 +20,7 @@ public static class UndoableStatusExtensions
                 return null;
 
             StatusChangeResult changed = await tasks.SetStatusAsync(form, CancellationToken.None);
-            return changed.UndoToken is null ? null : UndoOffer.OfStatus(request.Name, changed);
+            return changed.UndoToken is null && changed is not { Status: WorkStatus.Done, NextCopy: not null } ? null : UndoOffer.OfStatus(request.Name, changed);
         }
     }
 }

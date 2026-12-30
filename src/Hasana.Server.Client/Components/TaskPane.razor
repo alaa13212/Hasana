@@ -14,6 +14,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
@@ -124,7 +125,7 @@
                 @if (menued.CanMarkMilestone)
                 {
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
-                                  OnClick="() => MarkMilestone(!menued.IsMilestone)"/>
+                                  OnClick="RequestMilestoneAsync"/>
                 }
                 @if (menued.CanDuplicate)
                 {
@@ -147,6 +148,12 @@
     <Head>
         <SelectionNote/>
         <StatusGuard @ref="_guard" OnApproved="SetStatus"/>
+        @if (Shown is { CanMarkMilestone: true } dated && MilestoneLoss.From(dated) is { IsAny: true } loss)
+        {
+            <ConfirmDialog Id="@MILESTONE_DIALOG_ID" Title="@Localizer["MarkMilestone"]" ConfirmId="mark-milestone-confirm" ConfirmText="@Localizer["MarkMilestone"]" ConfirmClass="btn-primary" OnConfirm="() => MarkMilestone(true)">
+                <Message>@LossSentence(loss)</Message>
+            </ConfirmDialog>
+        }
         @if (Shown?.ParentId is { } parentId && Parent is not null)
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => LeaveForAsync(parentId)">
@@ -416,6 +423,8 @@
     /// <summary>The element id of the dialog that returns the task to its team's Intake.</summary>
     public const string RETURN_ID = "return-task";
 
+    private const string MILESTONE_DIALOG_ID = "mark-milestone-dialog";
+
     /// <summary>The element id of the button that deletes the task.</summary>
     public const string DELETE_ID = "delete-task";
 
@@ -506,6 +515,10 @@
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The Decision requests with a recorded decision.</summary>
     private IReadOnlyList<DecisionRequestView> Decided => (Shown?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
@@ -669,6 +682,9 @@
                 return true;
             case { ControlId: null } when action.Is(TaskAction.DUPLICATE):
                 Duplicate();
+                return true;
+            case { ControlId: null } when action.Is(TaskAction.MARK_MILESTONE):
+                await RequestMilestoneAsync();
                 return true;
             case { ControlId: null }:
                 Make(MadeBy(action, standing), () => QuickActions.RunAsync(new AskedAction(action, standing)));
@@ -884,9 +900,28 @@
         });
     }
 
-    private void MarkMilestone(bool isMilestone)
+    /// <summary>Marks the task a Milestone, or makes it a task again, asking the person first when that takes dates from it.</summary>
+    private Task RequestMilestoneAsync()
     {
         _isMenuOpen = false;
+        if (MilestoneLoss.From(Shown!).IsAny)
+            return Elements.ShowDialogAsync(MILESTONE_DIALOG_ID);
+
+        MarkMilestone(!Shown!.IsMilestone);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The words for the dates that <paramref name="loss" /> says go.</summary>
+    private string LossSentence(MilestoneLoss loss) => loss switch
+    {
+        { Start: { } start, OriginalDue: { } original } => Localizer["MilestoneDropsDates", Localizer.ShortDate(start, Calendar), Localizer.ShortDate(original, Calendar)],
+        { Start: { } start } => Localizer["MilestoneDropsStart", Localizer.ShortDate(start, Calendar)],
+        { OriginalDue: { } original } => Localizer["MilestoneDropsOriginal", Localizer.ShortDate(original, Calendar)],
+        _ => string.Empty,
+    };
+
+    private void MarkMilestone(bool isMilestone)
+    {
         Make(task => task.Marked(isMilestone), () => TaskService.SetMilestoneAsync(new MilestoneForm { TaskId = TaskId, IsMilestone = isMilestone }, CancellationToken.None));
     }
 
@@ -936,7 +971,6 @@
         { Shortcut: Shortcut.AssignToMe } when standing.OwnChoice is { } own && !standing.Task.Triage.CanClaim => TaskAssigned(own.FormFor(TaskId)),
         { Shortcut: Shortcut.FollowTask } when Me is { } me => task => standing.Task.IsFollowing ? task.LeftBy(me.Id) : task.FollowedBy(PersonSummary.Named(me.Id, me.Name)),
         { Shortcut: Shortcut.LikeTask } when Me is { } me => task => task.Liked(task.Likes.With(me.Name, !task.Likes.IsLiked)),
-        _ when action.Is(TaskAction.MARK_MILESTONE) => task => task.Marked(!standing.Task.IsMilestone),
         _ => task => task,
     };
 

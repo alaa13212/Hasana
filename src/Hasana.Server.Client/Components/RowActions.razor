@@ -77,13 +77,15 @@
         return row.OpenAsync();
     }
 
-    /// <summary>Whether <paramref name="asked" /> starts or completes a task that still waits on open tasks, which the pane asks about first.</summary>
-    private static bool ShouldWarn(AskedAction asked) => asked.Action.StatusOf is { } statusOf && StatusRequest.From(asked.Standing.Task, statusOf(asked.Standing)).ShouldWarn;
+    /// <summary>Whether <paramref name="asked" /> starts or completes a task that still waits on open tasks, or takes dates from one it marks a Milestone, which the pane asks about first.</summary>
+    private static bool ShouldWarn(AskedAction asked) => asked.Action.StatusOf is { } statusOf
+        ? StatusRequest.From(asked.Standing.Task, statusOf(asked.Standing)).ShouldWarn
+        : asked.Action.Is(TaskAction.MARK_MILESTONE) && MilestoneLoss.From(asked.Standing.Task).IsAny;
 
-    /// <summary>Whether <paramref name="action" /> sets the status or assignee, which others may have changed since the row was read; the server itself refuses what is no longer allowed of the others.</summary>
-    private static bool IsHeldAgainstRead(TaskAction action) => action.StatusOf is not null || action.Shortcut == Shortcut.AssignToMe;
+    /// <summary>Whether <paramref name="action" /> sets the status or assignee, or marks a Milestone, which others may have changed or dated since the row was read; the server itself refuses what is no longer allowed of the others.</summary>
+    private static bool IsHeldAgainstRead(TaskAction action) => action.StatusOf is not null || action.Shortcut == Shortcut.AssignToMe || action.Is(TaskAction.MARK_MILESTONE);
 
-    /// <summary>Reads the task of <paramref name="row" /> again; whether it still allows <paramref name="action" />, about which the pane asks when the task has come to wait on open tasks.</summary>
+    /// <summary>Reads the task of <paramref name="row" /> again; whether it still allows <paramref name="action" />, about which the pane asks when the task has come to wait on open tasks or to have dates it would lose.</summary>
     private async Task<bool> ConfirmAsync(ShortcutTarget row, TaskAction action)
     {
         TaskStanding now = await Tasks.ReadStandingAsync(row.TaskId!.Value, Me?.Id);

@@ -62,11 +62,11 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task Each_further_task_adds_only_the_read_of_itself_and_of_its_pause_to_a_status()
+    public async Task Each_further_task_adds_only_the_read_of_itself_and_of_its_pause_and_the_record_of_its_Undo_to_a_status()
     {
         (int one, int many) = await CountAsync(taskIds => Selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. taskIds], Status = WorkStatus.InProgress }, Ct));
 
-        Assert.Equal(one + 2 * 2, many);
+        Assert.Equal(one + 2 * 3, many);
     }
 
     [Fact]

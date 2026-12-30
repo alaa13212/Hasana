@@ -38,6 +38,8 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         Sections = [new SectionView(null, null, [Row(11), Row(12)]), new SectionView(SECTION, "Polish", [Row(13), Row(14)])],
     };
 
+    private static readonly IReadOnlyList<Guid> TOKENS = [Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222")];
+
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
     private readonly StubBrowserSelecting _mouse = new();
     private readonly StubBrowserElements _elements = new();
@@ -165,6 +167,83 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
 
         await message.Find("#undo-button").ClickAsync();
         Assert.Equal(token, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default))));
+    }
+
+    [Theory]
+    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "2 tasks marked complete", "1 subtask is still open")]
+    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "حُدّدت مهمتان كمكتملتين", "ما زالت مهمة فرعية واحدة مفتوحة")]
+    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "2 tasks reopened", null)]
+    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "أُعيد فتح مهمتين", null)]
+    [InlineData("en", WorkStatus.ToDo, WorkStatus.InProgress, "2 tasks marked not started", null)]
+    [InlineData("ar", WorkStatus.InProgress, WorkStatus.ToDo, "حُدّدت مهمتان كقيد التنفيذ", null)]
+    [InlineData("en", WorkStatus.Rejected, WorkStatus.ToDo, "2 requests declined", null)]
+    [InlineData("ar", WorkStatus.Rejected, WorkStatus.ToDo, "رُفض طلبان", null)]
+    public async Task A_status_goes_on_all_with_one_Undo(string code, WorkStatus status, WorkStatus before, string words, string? open)
+    {
+        UseLanguage(code);
+        AnswerStatus(new SelectionStatusResult(2) { UndoTokens = TOKENS, StatusBefore = before, OpenSubtaskCount = open is null ? 0 : 1 });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+
+        await GiveAsync(await SelectAsync(), status);
+
+        Assert.Contains(words, message.Find("#undo-message [role=status]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(open, message.FindAll("#undo-open-subtasks").SingleOrDefault()?.TextContent);
+        Assert.Empty(message.FindAll("#undo-kept"));
+        AssertFitsAPhone(message);
+        await message.Find("#undo-button").ClickAsync();
+        Assert.Equal(TOKENS, Assert.Single(Server.Sent<ITaskUndoService, IReadOnlyList<Guid>>(service => service.UndoEachAsync(default!, default))));
+        Assert.Empty(message.FindAll("#undo-message"));
+    }
+
+    [Theory]
+    [InlineData("en", "1 task stays completed: it has no Undo", "1 task could not be put back and stays as it is")]
+    [InlineData("ar", "تبقى مهمة واحدة مكتملة، إذ لا يمكن التراجع عنها", "تعذّرت إعادة مهمة واحدة، فبقيت كما هي")]
+    public async Task Tasks_that_stay_completed_are_told_before_and_after_the_Undo(string code, string kept, string left)
+    {
+        UseLanguage(code);
+        AnswerStatus(new SelectionStatusResult(3) { UndoTokens = TOKENS });
+        Server.Answer<ITaskUndoService, int>(service => service.UndoEachAsync(default!, default), 1);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        await GiveAsync(await SelectAsync(), WorkStatus.Done);
+        Assert.Equal(kept, message.Find("#undo-kept").TextContent);
+
+        await message.Find("#undo-button").ClickAsync();
+
+        message.WaitForAssertion(() => Assert.Contains(left, message.Find("#undo-message [role=status]").TextContent, StringComparison.Ordinal));
+        Assert.Empty(message.FindAll("#undo-button"));
+        AssertFitsAPhone(message);
+    }
+
+    [Fact]
+    public async Task When_no_task_could_be_put_back_the_rows_show_them_completed_again()
+    {
+        AnswerStatus(new SelectionStatusResult(2) { UndoTokens = TOKENS });
+        Server.Answer<ITaskUndoService, int>(service => service.UndoEachAsync(default!, default), 2);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            LAUNCH with { Sections = [new SectionView(null, null, [Row(11), Row(12) with { Status = WorkStatus.Done }]), new SectionView(SECTION, "Polish", [Row(13) with { Status = WorkStatus.Done }, Row(14)])] });
+        await GiveAsync(page, WorkStatus.Done);
+
+        await message.Find("#undo-button").ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("task-done", page.Find("#task-12").ClassList));
+        Assert.Contains("2 tasks could not be put back", message.Find("#undo-message [role=status]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(message.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public async Task An_offer_for_a_Selection_that_closes_by_itself_closes_every_change()
+    {
+        AnswerStatus(new SelectionStatusResult(2) { UndoTokens = TOKENS });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        await GiveAsync(await SelectAsync(), WorkStatus.Rejected);
+        Assert.True(Assert.Single(Server.Sent<ISelectionService, SelectionDeclineForm>(service => service.DeclineAsync(default!, default))).IsNoticeHeld);
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        message.WaitForAssertion(() => Assert.Equal(TOKENS, Assert.Single(Server.Sent<ITaskUndoService, IReadOnlyList<Guid>>(service => service.CloseEachAsync(default!, default)))));
+        Assert.Empty(message.FindAll("#undo-message"));
     }
 
     [Theory]
@@ -413,6 +492,26 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
     private static Task OpenAsync(IRenderedComponent<IComponent> page, string menu) => page.Find($"#selection-{menu}-button").ClickAsync();
 
     private void AnswerStanding(SelectionStanding standing) => Server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), standing);
+
+    private void AnswerStatus(SelectionStatusResult result)
+    {
+        Server.Answer<ISelectionService, SelectionStatusResult>(service => service.SetStatusAsync(default!, default), result);
+        Server.Answer<ISelectionService, SelectionStatusResult>(service => service.DeclineAsync(default!, default), result);
+    }
+
+    /// <summary>Gives the selected tasks <paramref name="status" /> from the bar.</summary>
+    private static async Task GiveAsync(IRenderedComponent<ProjectPage> page, WorkStatus status)
+    {
+        if (status != WorkStatus.Done)
+            await OpenAsync(page, "more");
+
+        await page.Find(status switch { WorkStatus.Done => "#selection-complete", WorkStatus.ToDo => "#selection-settodo", WorkStatus.InProgress => "#selection-setinprogress", _ => "#selection-decline" }).ClickAsync();
+        if (status != WorkStatus.Rejected)
+            return;
+
+        await page.Find("#selection-decline-reason").ChangeAsync("Not this year");
+        await page.Find("#selection-form-decline-form").SubmitAsync();
+    }
 
     /// <summary>Shows the project and selects 12 and 13.</summary>
     private async Task<IRenderedComponent<ProjectPage>> SelectAsync()

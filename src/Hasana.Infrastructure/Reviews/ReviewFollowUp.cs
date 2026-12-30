@@ -24,7 +24,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
         ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);
 
-    public async Task ApplyAsync(TracedTransition traced, CancellationToken cancellationToken)
+    public async Task<TaskItem?> ApplyAsync(TracedTransition traced, CancellationToken cancellationToken)
     {
         (TaskItem task, ReviewTransition transition, StatusChange? record) = traced;
         activity.Record(task, transition.Activity);
@@ -64,11 +64,12 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
         }
 
-        if (!transition.PreviousStatus.IsClosed() && task.IsClosed)
-        {
-            await repeats.MakeNextAsync(task, cancellationToken);
-            await dependencies.ReleaseAsync(task, record, cancellationToken);
-        }
+        if (transition.PreviousStatus.IsClosed() || !task.IsClosed)
+            return null;
+
+        TaskItem? nextCopy = await repeats.MakeNextAsync(task, cancellationToken);
+        await dependencies.ReleaseAsync(task, record, cancellationToken);
+        return nextCopy;
     }
 
     /// <summary>

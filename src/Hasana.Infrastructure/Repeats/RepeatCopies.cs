@@ -12,10 +12,10 @@ namespace Hasana.Infrastructure.Repeats;
 
 internal sealed class RepeatCopies(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, TimeProvider clock) : IRepeatCopies
 {
-    public async Task MakeNextAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<TaskItem?> MakeNextAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (!task.HasNextCopy)
-            return;
+            return null;
 
         Repeat repeat = task.Repeat;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
@@ -28,5 +28,7 @@ internal sealed class RepeatCopies(HasanaDbContext db, IWorkChanges changes, IAc
         activity.Record(task, new ActivityChange(ActivityKind.NextCopyCreated, To: copy.Name, TargetId: copy.Id));
         foreach (TaskItem landed in tree.Copies.Where(made => made.IsInIntake))
             await notices.ProduceLandedAsync(landed, landed.AssigneeTeamId!.Value, cancellationToken);
+
+        return copy;
     }
 }

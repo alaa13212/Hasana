@@ -6018,6 +6018,21 @@
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>حُدّدت المهمة كمكتملة</value>
   </data>
+  <data name="TaskCompletedAndCopied" xml:space="preserve">
+    <value>حُدّدت المهمة كمكتملة.</value>
+  </data>
+  <data name="NextCopyDue" xml:space="preserve">
+    <value>التالية: {0}</value>
+  </data>
+  <data name="MilestoneDropsStart" xml:space="preserve">
+    <value>سيُزال تاريخ البدء {0}.</value>
+  </data>
+  <data name="MilestoneDropsOriginal" xml:space="preserve">
+    <value>سيُزال تاريخ الاستحقاق الأصلي {0}.</value>
+  </data>
+  <data name="MilestoneDropsDates" xml:space="preserve">
+    <value>سيُزال تاريخ البدء {0} وتاريخ الاستحقاق الأصلي {1}.</value>
+  </data>
   <data name="TaskMarkedInProgress" xml:space="preserve">
     <value>حُدّدت المهمة كقيد التنفيذ</value>
   </data>
@@ -11210,6 +11225,156 @@
   </data>
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>تغيّرت تواريخ {0} مهمة</value>
+  </data>
+  <data name="SelectionCompletedOne" xml:space="preserve">
+    <value>حُدّدت مهمة واحدة كمكتملة</value>
+  </data>
+  <data name="SelectionCompletedTwo" xml:space="preserve">
+    <value>حُدّدت مهمتان كمكتملتين</value>
+  </data>
+  <data name="SelectionCompletedFew" xml:space="preserve">
+    <value>حُدّدت {0} مهام كمكتملة</value>
+  </data>
+  <data name="SelectionCompletedMany" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كمكتملة</value>
+  </data>
+  <data name="SelectionCompletedOther" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كمكتملة</value>
+  </data>
+  <data name="SelectionStartedOne" xml:space="preserve">
+    <value>حُدّدت مهمة واحدة كقيد التنفيذ</value>
+  </data>
+  <data name="SelectionStartedTwo" xml:space="preserve">
+    <value>حُدّدت مهمتان كقيد التنفيذ</value>
+  </data>
+  <data name="SelectionStartedFew" xml:space="preserve">
+    <value>حُدّدت {0} مهام كقيد التنفيذ</value>
+  </data>
+  <data name="SelectionStartedMany" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كقيد التنفيذ</value>
+  </data>
+  <data name="SelectionStartedOther" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كقيد التنفيذ</value>
+  </data>
+  <data name="SelectionNotStartedOne" xml:space="preserve">
+    <value>حُدّدت مهمة واحدة كغير مبدوءة</value>
+  </data>
+  <data name="SelectionNotStartedTwo" xml:space="preserve">
+    <value>حُدّدت مهمتان كغير مبدوءتين</value>
+  </data>
+  <data name="SelectionNotStartedFew" xml:space="preserve">
+    <value>حُدّدت {0} مهام كغير مبدوءة</value>
+  </data>
+  <data name="SelectionNotStartedMany" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كغير مبدوءة</value>
+  </data>
+  <data name="SelectionNotStartedOther" xml:space="preserve">
+    <value>حُدّدت {0} مهمة كغير مبدوءة</value>
+  </data>
+  <data name="SelectionReopenedOne" xml:space="preserve">
+    <value>أُعيد فتح مهمة واحدة</value>
+  </data>
+  <data name="SelectionReopenedTwo" xml:space="preserve">
+    <value>أُعيد فتح مهمتين</value>
+  </data>
+  <data name="SelectionReopenedFew" xml:space="preserve">
+    <value>أُعيد فتح {0} مهام</value>
+  </data>
+  <data name="SelectionReopenedMany" xml:space="preserve">
+    <value>أُعيد فتح {0} مهمة</value>
+  </data>
+  <data name="SelectionReopenedOther" xml:space="preserve">
+    <value>أُعيد فتح {0} مهمة</value>
+  </data>
+  <data name="SelectionDeclinedOne" xml:space="preserve">
+    <value>رُفض طلب واحد</value>
+  </data>
+  <data name="SelectionDeclinedTwo" xml:space="preserve">
+    <value>رُفض طلبان</value>
+  </data>
+  <data name="SelectionDeclinedFew" xml:space="preserve">
+    <value>رُفضت {0} طلبات</value>
+  </data>
+  <data name="SelectionDeclinedMany" xml:space="preserve">
+    <value>رُفض {0} طلبًا</value>
+  </data>
+  <data name="SelectionDeclinedOther" xml:space="preserve">
+    <value>رُفض {0} طلب</value>
+  </data>
+  <data name="SelectionStaysCompletedOne" xml:space="preserve">
+    <value>تبقى مهمة واحدة مكتملة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysCompletedTwo" xml:space="preserve">
+    <value>تبقى مهمتان مكتملتين، إذ لا يمكن التراجع عنهما</value>
+  </data>
+  <data name="SelectionStaysCompletedFew" xml:space="preserve">
+    <value>تبقى {0} مهام مكتملة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysCompletedMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مكتملة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysCompletedOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مكتملة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysDeclinedOne" xml:space="preserve">
+    <value>يبقى طلب واحد مرفوضًا، إذ لا يمكن التراجع عنه</value>
+  </data>
+  <data name="SelectionStaysDeclinedTwo" xml:space="preserve">
+    <value>يبقى طلبان مرفوضين، إذ لا يمكن التراجع عنهما</value>
+  </data>
+  <data name="SelectionStaysDeclinedFew" xml:space="preserve">
+    <value>تبقى {0} طلبات مرفوضة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysDeclinedMany" xml:space="preserve">
+    <value>يبقى {0} طلبًا مرفوضًا، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysDeclinedOther" xml:space="preserve">
+    <value>يبقى {0} طلب مرفوضًا، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysOpenOne" xml:space="preserve">
+    <value>تبقى مهمة واحدة مفتوحة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysOpenTwo" xml:space="preserve">
+    <value>تبقى مهمتان مفتوحتين، إذ لا يمكن التراجع عنهما</value>
+  </data>
+  <data name="SelectionStaysOpenFew" xml:space="preserve">
+    <value>تبقى {0} مهام مفتوحة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysOpenMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionStaysOpenOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة، إذ لا يمكن التراجع عنها</value>
+  </data>
+  <data name="SelectionNotUndoneOne" xml:space="preserve">
+    <value>تعذّرت إعادة مهمة واحدة، فبقيت كما هي</value>
+  </data>
+  <data name="SelectionNotUndoneTwo" xml:space="preserve">
+    <value>تعذّرت إعادة مهمتين، فبقيتا كما هما</value>
+  </data>
+  <data name="SelectionNotUndoneFew" xml:space="preserve">
+    <value>تعذّرت إعادة {0} مهام، فبقيت كما هي</value>
+  </data>
+  <data name="SelectionNotUndoneMany" xml:space="preserve">
+    <value>تعذّرت إعادة {0} مهمة، فبقيت كما هي</value>
+  </data>
+  <data name="SelectionNotUndoneOther" xml:space="preserve">
+    <value>تعذّرت إعادة {0} مهمة، فبقيت كما هي</value>
+  </data>
+  <data name="SubtasksStillOpenOne" xml:space="preserve">
+    <value>ما زالت مهمة فرعية واحدة مفتوحة</value>
+  </data>
+  <data name="SubtasksStillOpenTwo" xml:space="preserve">
+    <value>ما زالت مهمتان فرعيتان مفتوحتين</value>
+  </data>
+  <data name="SubtasksStillOpenFew" xml:space="preserve">
+    <value>ما زالت {0} مهام فرعية مفتوحة</value>
+  </data>
+  <data name="SubtasksStillOpenMany" xml:space="preserve">
+    <value>ما زالت {0} مهمة فرعية مفتوحة</value>
+  </data>
+  <data name="SubtasksStillOpenOther" xml:space="preserve">
+    <value>ما زالت {0} مهمة فرعية مفتوحة</value>
   </data>
   <data name="SelectedItems" xml:space="preserve">
     <value>العناصر المحددة</value>

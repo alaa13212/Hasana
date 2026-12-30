@@ -13,10 +13,10 @@ public interface ISelectionService
     Task<SelectionStanding> GetStandingAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets the tasks to To do, In progress or Done, as each is by hand and with no offer to undo it; a review waited on and any open Decision request stop Done.
-    ///     An Approved task counts as Done.
+    ///     Sets the tasks to To do, In progress or Done, as each is by hand; a review waited on and any open Decision request stop Done. An Approved task
+    ///     counts as Done. Answers the tokens that undo it, but none for a task that then has a next copy.
     /// </summary>
-    Task SetStatusAsync(SelectionStatusForm form, CancellationToken cancellationToken);
+    Task<SelectionStatusResult> SetStatusAsync(SelectionStatusForm form, CancellationToken cancellationToken);
 
     /// <summary>Puts a tag on the tasks; one with no project that lists it refuses with <see cref="Refusal.TagNotOffered" />.</summary>
     Task AddTagAsync(SelectionTagForm form, CancellationToken cancellationToken);
@@ -80,8 +80,8 @@ public interface ISelectionService
     /// <summary>Assigns Intake items to the caller, whose teams allow claiming, all with the same Due date when one is named; an agent's call that names none refuses each with <see cref="Refusal.IntakeAssignmentNeedsDueDate" />.</summary>
     Task ClaimAsync(SelectionClaimForm form, CancellationToken cancellationToken);
 
-    /// <summary>Declines Intake items the caller triages, with no offer to undo it.</summary>
-    Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken);
+    /// <summary>Declines Intake items the caller triages and answers the tokens that undo it, but none for a task that then has a next copy.</summary>
+    Task<SelectionStatusResult> DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken);
 
     /// <summary>Returns tasks assigned to the caller to the Intake of the team each is in.</summary>
     Task ReturnToIntakeAsync(SelectionReturnForm form, CancellationToken cancellationToken);

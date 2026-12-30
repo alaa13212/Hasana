@@ -224,6 +224,25 @@ public sealed class RowMenuTests : ShortcutContextBase
     }
 
     [Fact]
+    public async Task A_task_is_marked_a_Milestone_at_once_unless_that_takes_dates_from_it_which_the_pane_asks_about()
+    {
+        TellRights(TaskActs.Change | TaskActs.MarkMilestone);
+        Server.Answer<ITaskService>(service => service.SetMilestoneAsync(default!, default));
+        Answer(MINE_TO_CHANGE with { CanMarkMilestone = true });
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+        await page.Find("#row-menu-act-MarkMilestone").ClickAsync();
+        Assert.True(Assert.Single(Server.Sent<ITaskService, MilestoneForm>(service => service.SetMilestoneAsync(default!, default))).IsMilestone);
+
+        Answer(MINE_TO_CHANGE with { CanMarkMilestone = true, DueDate = new DateOnly(2026, 12, 25), StartDate = new DateOnly(2026, 12, 20) });
+        await AskAsync(page);
+        await page.Find("#row-menu-act-MarkMilestone").ClickAsync();
+
+        Assert.Single(Server.CallsTo<ITaskService>(service => service.SetMilestoneAsync(default!, default)));
+        page.WaitForAssertion(() => Assert.Equal(["mark-milestone-dialog"], Elements.OpenedDialogs));
+    }
+
+    [Fact]
     public async Task A_like_picked_shows_before_the_server_answers()
     {
         Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
