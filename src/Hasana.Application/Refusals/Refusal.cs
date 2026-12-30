@@ -1848,4 +1848,28 @@ public enum Refusal
 
     /// <summary>A reviewer changes an approval that gave the task back to the person who handed it off.</summary>
     VerdictChangeAfterReturn,
+
+    /// <summary>Daily checks are not turned on.</summary>
+    DailyChecksOff,
+
+    /// <summary>No Slack channel was picked for a Daily check.</summary>
+    MissingSlackChannel,
+
+    /// <summary>Slack does not show the app the channel picked, or it was archived.</summary>
+    UnknownSlackChannel,
+
+    /// <summary>The Slack channel has a Daily check already.</summary>
+    DailyCheckChannelTaken,
+
+    /// <summary>The Daily check was deleted.</summary>
+    UnknownDailyCheck,
+
+    /// <summary>Someone else changed a setting of a Daily check after the admin who changes it too had read it.</summary>
+    DailyCheckChangedMeanwhile,
+
+    /// <summary>The Slack app lacks a permission that Daily checks need.</summary>
+    SlackPermissionMissing,
+
+    /// <summary>The Slack workspace does not let the app do what Hasana asked.</summary>
+    SlackRequestRefused,
 }

@@ -5,6 +5,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
@@ -398,6 +399,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<SlackConnection> SlackConnections => Set<SlackConnection>();
 
     public DbSet<SlackLink> SlackLinks => Set<SlackLink>();
+
+    public DbSet<DailyCheck> DailyChecks => Set<DailyCheck>();
 
     public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 

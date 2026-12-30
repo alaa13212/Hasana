@@ -48,6 +48,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
+using Hasana.Application.DailyChecks;
 using Hasana.Application.Slack;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
@@ -380,6 +381,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
         server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([], hasSlack: false));
         server.Answer<INoticeChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), new DailyCheckSettings(false, true, []));
         server.Answer<ISlackLinkService, SlackLinkView>(service => service.GetAsync(default), SlackLinkView.NOT_CONNECTED);
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));

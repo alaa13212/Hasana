@@ -7,6 +7,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
+using Hasana.Infrastructure.DailyChecks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
@@ -19,6 +20,7 @@ internal sealed class OrganisationSettingsService(
     HasanaDbContext db,
     ICurrentPerson currentPerson,
     UploadCeiling ceiling,
+    IDailyCheckDays dailyCheckDays,
     TimeProvider clock) : IOrganisationSettingsService
 {
     public async Task<OrganisationSettings> GetAsync(CancellationToken cancellationToken)
@@ -52,6 +54,8 @@ internal sealed class OrganisationSettingsService(
             if (changes.Any(change => change.Setting == OrganisationSetting.GoalYearStart))
                 await db.Goals.Where(goal => goal.ClosingUpdateId == null).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.RemindersSetAt, clock.GetUtcNow()), cancellationToken);
 
+            if (changes.Any(change => change.Setting is OrganisationSetting.TimeZone or OrganisationSetting.WorkWeek or OrganisationSetting.SlackMessages))
+                await dailyCheckDays.PassOverAsync(cancellationToken);
             if (!organisation.IsPushOn)
                 await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
             if (!organisation.IsSlackOn)

@@ -460,6 +460,10 @@ _Avoid_: Integration, notification settings
 The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there.
 _Avoid_: Slack member, matched account
 
+**Daily check**:
+A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks and never the name of a task, project or team.
+_Avoid_: Daily report, standup, digest
+
 **Reminder hour**:
 The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.
 _Avoid_: Quiet hours

@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
@@ -27,7 +28,7 @@
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
-        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.PasswordSignIn => Switch(value),
+        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.PasswordSignIn or OrganisationSetting.DailyChecks => Switch(value),
         OrganisationSetting.TimeZone => Words(value[0]),
         OrganisationSetting.WorkWeek => Words(Localizer.DayNames(value.Select(Enum.Parse<DayOfWeek>))),
         OrganisationSetting.DefaultLanguage => Words(Language.Find(value[0])?.NativeName ?? value[0]),
@@ -38,6 +39,7 @@
         OrganisationSetting.GroupMapping => MappingText(value),
         OrganisationSetting.TeamStanding => Localizer.WithUserText("TeamStandingOf", value[0], Localizer.Name(Enum.Parse<TeamStanding>(value[1]))),
         OrganisationSetting.SignInProvider => Provider(value),
+        OrganisationSetting.DailyCheck => Check(value),
         OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
         OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
             Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),
@@ -68,6 +70,11 @@
               <span>@Localizer.WithUserText("NamedValue", Localizer["ProviderClientId"].Value, parts[1])</span>
               <span>@Localizer.WithUserText("NamedValue", Localizer["AllowedDomains"].Value, new ListedText(parts.Skip(2).ToList()))</span>
           </span>;
+
+    /// <summary>A Daily check as the change list recorded it: nothing, or its channel, its time and its language.</summary>
+    private RenderFragment Check(IReadOnlyList<string> parts) => parts.Count == 0
+        ? Words(Localizer["NoValue"])
+        : Localizer.WithUserText("NamedValue", parts[0], Localizer["DailyCheckSettings", TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture).ToTimeOfDay(), (Language.Find(parts[2])?.NativeName ?? parts[2]).Isolated()].Value);
 
     private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 

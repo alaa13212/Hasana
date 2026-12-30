@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Web;
@@ -7,7 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Slack answering Hasana's HTTP calls in-process, in the shapes of its Web API: it knows two workspaces, signs people in, and takes messages, refuses them as the test says, or never answers.</summary>
+/// <summary>Slack answering Hasana's HTTP calls in-process, in the shapes of its Web API: it knows two workspaces, signs people in, tells of its channels and who is in them, and takes messages, refuses them as the test says, or never answers.</summary>
 internal sealed class FakeSlack : HttpMessageHandler
 {
     public const string TOKEN = "xoxb-alnoor-first";
@@ -23,6 +25,30 @@ internal sealed class FakeSlack : HttpMessageHandler
     private readonly ConcurrentQueue<JsonObject> _taken = new();
     private readonly ConcurrentDictionary<string, SignIn> _signIns = new();
     private int _asked;
+
+    /// <summary>The channels of the workspace, by id.</summary>
+    public ConcurrentDictionary<string, FakeSlackChannel> Channels { get; } = new();
+
+    /// <summary>The accounts of the workspace and of others it shares channels with, by id.</summary>
+    public ConcurrentDictionary<string, FakeSlackAccount> Accounts { get; } = new();
+
+    /// <summary>The permissions of the tokens.</summary>
+    public IReadOnlyList<string> Permissions { get; set; } = ["chat:write", "channels:read", "groups:read", "users:read"];
+
+    /// <summary>How many entries of a list a page has.</summary>
+    public int PageSize { get; set; } = 100;
+
+    /// <summary>The codes the calls of each method of the Web API but messages are refused with, by the method's name.</summary>
+    public ConcurrentDictionary<string, string> Errors { get; } = new();
+
+    /// <summary>The channel that alone is refused with <see cref="Errors" />; null for all.</summary>
+    public string? RefusedChannel { get; set; }
+
+    /// <summary>The methods of the Web API that are never answered.</summary>
+    public ConcurrentDictionary<string, bool> SilentMethods { get; } = new();
+
+    /// <summary>The methods asked for, oldest first.</summary>
+    public ConcurrentQueue<string> Calls { get; } = new();
 
     /// <summary>The messages taken, oldest first, as they arrived.</summary>
     public IReadOnlyList<JsonObject> Messages => _taken.ToList();
@@ -63,7 +89,7 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>Signs <paramref name="account" /> in at the address Hasana sent the browser to, and gives the code and state Slack sends it back with.</summary>
     public (string Code, string State) SignInAt(string address, string account)
     {
-        System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(new Uri(address).Query);
+        NameValueCollection query = HttpUtility.ParseQueryString(new Uri(address).Query);
         Assert.StartsWith("https://slack.com/openid/connect/authorize?", address, StringComparison.Ordinal);
         Assert.Equal(("code", "openid", CLIENT_ID), (query["response_type"], query["scope"], query["client_id"]));
         string code = Guid.NewGuid().ToString();
@@ -80,15 +106,80 @@ internal sealed class FakeSlack : HttpMessageHandler
 
         return method switch
         {
-            "https://slack.com/api/auth.test" => TellOfToken(request.Headers.Authorization?.Parameter),
+            "https://slack.com/api/auth.test" => Permitted(TellOfToken(request.Headers.Authorization?.Parameter)),
             "https://slack.com/api/openid.connect.token" => Redeem(await request.Content!.ReadAsStringAsync(cancellationToken)),
             "https://slack.com/api/chat.postMessage" => await TakeAsync(request, cancellationToken),
+            _ => await TellOfWorkspaceAsync(method.Split('/')[^1], request, cancellationToken),
+        };
+    }
+
+    /// <summary>Answers a call about channels and people, one page at a time.</summary>
+    private async Task<HttpResponseMessage> TellOfWorkspaceAsync(string method, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls.Enqueue(method);
+        NameValueCollection form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(cancellationToken));
+        if (SilentMethods.ContainsKey(method))
+            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
+        if (request.Headers.Authorization is not { Scheme: "Bearer", Parameter: TOKEN or NEW_TOKEN or OTHER_WORKSPACE_TOKEN })
+            return Refuse("invalid_auth");
+        if (Errors.TryGetValue(method, out string? error) && (RefusedChannel is null || RefusedChannel == form["channel"]))
+            return Refuse(error);
+
+        string needed = method.StartsWith("users.", StringComparison.Ordinal) ? "users:read" : "channels:read";
+        if (!Permissions.Contains(needed))
+            return Refuse("missing_scope");
+
+        FakeSlackChannel? channel = form["channel"] is { } id ? Channels.GetValueOrDefault(id) : null;
+        return method switch
+        {
+            "conversations.list" => Page(("channels", Channels.OrderBy(entry => entry.Key).Where(entry => !entry.Value.IsArchived && (entry.Value.HasApp || !entry.Value.IsPrivate)).Select(entry => DescribeChannel(entry.Key, entry.Value))), form),
+            "conversations.info" when channel is not null => Answer(new JsonObject { ["ok"] = true, ["channel"] = DescribeChannel(form["channel"]!, channel) }),
+            "conversations.members" when channel is not null => Page(("members", channel.Members.Select(member => (JsonNode)member)), form),
+            "users.list" => Page(("members", Accounts.OrderBy(entry => entry.Key).Where(entry => !entry.Value.IsOfOtherWorkspace).Select(entry => DescribeAccount(entry.Key, entry.Value))), form),
+            "users.info" when Accounts.TryGetValue(form["user"]!, out FakeSlackAccount? account) => Answer(new JsonObject { ["ok"] = true, ["user"] = DescribeAccount(form["user"]!, account) }),
+            "users.info" => Refuse("user_not_found"),
+            "conversations.info" or "conversations.members" => Refuse("channel_not_found"),
             _ => throw new InvalidOperationException($"Slack has no {method} here."),
         };
     }
 
-    private static HttpResponseMessage TellOfToken(string? token) => token switch
+    private static JsonNode DescribeChannel(string id, FakeSlackChannel channel) =>
+        new JsonObject { ["id"] = id, ["name"] = channel.Name, ["is_archived"] = channel.IsArchived, ["is_private"] = channel.IsPrivate, ["is_member"] = channel.HasApp };
+
+    private static JsonNode DescribeAccount(string id, FakeSlackAccount account) => new JsonObject
     {
+        ["id"] = id,
+        ["name"] = id.ToLowerInvariant(),
+        ["real_name"] = account.RealName,
+        ["is_bot"] = account.IsBot,
+        ["deleted"] = account.IsClosed,
+        ["profile"] = new JsonObject { ["display_name"] = account.DisplayName, ["real_name"] = account.RealName },
+    };
+
+    /// <summary>The page of <paramref name="list" /> that <paramref name="form" /> asks for.</summary>
+    private HttpResponseMessage Page((string Name, IEnumerable<JsonNode> Items) list, NameValueCollection form)
+    {
+        Assert.InRange(int.Parse(form["limit"]!, CultureInfo.InvariantCulture), 1, 999);
+        int start = form["cursor"] is { Length: > 0 } cursor ? int.Parse(cursor["after-".Length..], CultureInfo.InvariantCulture) : 0;
+        List<JsonNode> all = list.Items.ToList();
+        int end = Math.Min(start + PageSize, all.Count);
+        return Answer(new JsonObject
+        {
+            ["ok"] = true,
+            [list.Name] = new JsonArray([.. all[start..end]]),
+            ["response_metadata"] = new JsonObject { ["next_cursor"] = end < all.Count ? $"after-{end}" : string.Empty },
+        });
+    }
+
+    private HttpResponseMessage Permitted(HttpResponseMessage answer)
+    {
+        answer.Headers.Add("X-OAuth-Scopes", string.Join(',', Permissions));
+        return answer;
+    }
+
+    private HttpResponseMessage TellOfToken(string? token) => token switch
+    {
+        _ when Errors.TryGetValue("auth.test", out string? error) => Refuse(error),
         TOKEN or NEW_TOKEN => Answer(new JsonObject { ["ok"] = true, ["team"] = WORKSPACE_NAME, ["team_id"] = WORKSPACE, ["bot_id"] = "B01" }),
         OTHER_WORKSPACE_TOKEN => Answer(new JsonObject { ["ok"] = true, ["team"] = "Other", ["team_id"] = OTHER_WORKSPACE, ["bot_id"] = "B02" }),
         PERSONS_TOKEN => Answer(new JsonObject { ["ok"] = true, ["team"] = WORKSPACE_NAME, ["team_id"] = WORKSPACE }),
@@ -97,7 +188,7 @@ internal sealed class FakeSlack : HttpMessageHandler
 
     private HttpResponseMessage Redeem(string body)
     {
-        System.Collections.Specialized.NameValueCollection form = HttpUtility.ParseQueryString(body);
+        NameValueCollection form = HttpUtility.ParseQueryString(body);
         if (form["client_id"] != CLIENT_ID)
             return Refuse("invalid_client_id");
         if (form["client_secret"] != CLIENT_SECRET)

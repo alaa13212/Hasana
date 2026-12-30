@@ -37,4 +37,7 @@ public sealed class SlackConnection
 
     /// <summary>Until when Slack asked for no message; null when it did not.</summary>
     public DateTimeOffset? PausedUntil { get; set; }
+
+    /// <summary>Whether Daily checks are on, for which the app needs more permissions.</summary>
+    public bool HasDailyChecks { get; set; }
 }

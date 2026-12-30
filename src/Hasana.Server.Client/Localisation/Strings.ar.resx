@@ -13996,7 +13996,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>من يربط حسابه في Slack يصله ما يأتي إلى الوارد رسائلَ من Hasana، إليه وحده وليس في أي قناة.</value>
+    <value>من يربط حسابه في Slack يصله ما يأتي إلى الوارد رسائلَ من Hasana، إليه وحده. ولا يُنشر في القنوات إلا المتابعة اليومية.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>متصل بمساحة عمل {0} في Slack.</value>
@@ -14014,7 +14014,7 @@
     <value>قطع الاتصال مع Slack؟</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة.</value>
+    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة. ويحذف أيضًا كل متابعة يومية.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>إنشاء التطبيق</value>
@@ -14041,7 +14041,7 @@
     <value>استبدال المفاتيح</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع، وتحذفه مفاتيح مساحة أخرى.</value>
+    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع والمتابعة اليومية، وتحذفهما مفاتيح مساحة أخرى.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>ربط Slack</value>
@@ -14116,10 +14116,133 @@
     <value>مفاتيح Slack</value>
   </data>
   <data name="SlackMessagesHint" xml:space="preserve">
-    <value>بعد ربط Slack، إيقافها يوقف رسائله للجميع ويُسقط ما ينتظر الإرسال منها. ويبقى ربط الجميع واختياراتهم محفوظة.</value>
+    <value>بعد ربط Slack، إيقافها يوقف رسائله للجميع ويُسقط ما ينتظر الإرسال منها ويوقف تقارير المتابعة اليومية. ويبقى ربط الجميع واختياراتهم محفوظة.</value>
   </data>
   <data name="SlackPrivateNamesHint" xml:space="preserve">
     <value>يحتفظ Slack بكل رسالة. وما دام هذا متوقفًا تظهر فيه الأعمال التي لا يحق للجميع قراءتها بلا اسمها ونصها، مثل «مهمة خاصة».</value>
+  </data>
+  <data name="DailyChecks" xml:space="preserve">
+    <value>المتابعة اليومية</value>
+  </data>
+  <data name="DailyChecksHint" xml:space="preserve">
+    <value>في كل يوم عمل يُظهر تقرير في قناة Slack عدد المهام المفتوحة لكل عضو فيها، وكم منها متأخر، وهل لديه ما يُستحق لاحقًا. وتشمل الأرقام المهام الخاصة أيضًا دون ذكر اسم أي مهمة. ويحتفظ Slack بكل تقرير.</value>
+  </data>
+  <data name="DailyChecksOn" xml:space="preserve">
+    <value>نشر المتابعة اليومية</value>
+  </data>
+  <data name="DailyChecksSlackOff" xml:space="preserve">
+    <value>رسائل Slack متوقفة للجميع في إعدادات المنظمة، فلا يُنشر أي تقرير حتى تُشغَّل من جديد.</value>
+  </data>
+  <data name="DailyChecksInvite" xml:space="preserve">
+    <value>ادعُ التطبيق إلى كل قناة بكتابة ‎/invite @Hasana‎ فيها. فلا ينشر إلا حيث هو عضو، ولا يرى القناة الخاصة إلا بعد ذلك.</value>
+  </data>
+  <data name="DailyChecksKept" xml:space="preserve">
+    <value>لا يُنشر شيء ما دامت المتابعة اليومية متوقفة. وتبقى هذه محفوظة حتى تشغّلها من جديد.</value>
+  </data>
+  <data name="NoDailyChecks" xml:space="preserve">
+    <value>لا توجد متابعة يومية بعد.</value>
+  </data>
+  <data name="NewDailyCheck" xml:space="preserve">
+    <value>متابعة يومية جديدة</value>
+  </data>
+  <data name="ChangeDailyCheckIn" xml:space="preserve">
+    <value>تعديل المتابعة اليومية في {0}</value>
+  </data>
+  <data name="DeleteDailyCheck" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="DeleteDailyCheckOf" xml:space="preserve">
+    <value>حذف المتابعة اليومية في {0}</value>
+  </data>
+  <data name="DeleteDailyCheckTitle" xml:space="preserve">
+    <value>حذف المتابعة اليومية؟</value>
+  </data>
+  <data name="DeleteDailyCheckMessage" xml:space="preserve">
+    <value>لن تُنشر تقارير أخرى في {0}. ويبقى ما نُشر منها في Slack.</value>
+  </data>
+  <data name="DailyCheckSettings" xml:space="preserve">
+    <value>{0}، بلغة {1}</value>
+  </data>
+  <data name="DailyCheckFailed" xml:space="preserve">
+    <value>لم يُنشر التقرير الأخير</value>
+  </data>
+  <data name="DailyCheckTime" xml:space="preserve">
+    <value>الوقت</value>
+  </data>
+  <data name="DailyCheckTimeHint" xml:space="preserve">
+    <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فيأتي التقرير التالي في يوم العمل القادم.</value>
+  </data>
+  <data name="DailyCheckPermissionsComplete" xml:space="preserve">
+    <value>لدى التطبيق الصلاحيات التي تحتاج إليها المتابعة اليومية.</value>
+  </data>
+  <data name="DailyCheckPermissionsMissing" xml:space="preserve">
+    <value>ما زال ينقص التطبيق:</value>
+  </data>
+  <data name="DailyCheckStepPermissions" xml:space="preserve">
+    <value>افتح صفحة التطبيق في Slack، وضمن OAuth &amp; Permissions أضف ما يلي إلى Bot Token Scopes:</value>
+  </data>
+  <data name="DailyCheckStepInstall" xml:space="preserve">
+    <value>ثبّت التطبيق في مساحة العمل من جديد، من الصفحة نفسها.</value>
+  </data>
+  <data name="DailyCheckStepToken" xml:space="preserve">
+    <value>إن أعطاك Slack رمز روبوت جديدًا فالصقه أدناه ضمن «استبدال المفاتيح».</value>
+  </data>
+  <data name="DailyCheckAskAgain" xml:space="preserve">
+    <value>التحقق من جديد</value>
+  </data>
+  <data name="EnterTime" xml:space="preserve">
+    <value>أدخل وقتًا.</value>
+  </data>
+  <data name="SlackChannel" xml:space="preserve">
+    <value>القناة</value>
+  </data>
+  <data name="ChooseSlackChannel" xml:space="preserve">
+    <value>اختر قناة</value>
+  </data>
+  <data name="FindSlackChannel" xml:space="preserve">
+    <value>ابحث عن قناة</value>
+  </data>
+  <data name="NoSlackChannels" xml:space="preserve">
+    <value>لا يُظهر Slack للتطبيق أي قناة.</value>
+  </data>
+  <data name="SlackChannelWithoutApp" xml:space="preserve">
+    <value>لم يُدعَ التطبيق</value>
+  </data>
+  <data name="SlackChannelUninvited" xml:space="preserve">
+    <value>ادعُ التطبيق إلى هذه القناة قبل أول تقرير بكتابة ‎/invite @Hasana‎ فيها.</value>
+  </data>
+  <data name="SlackChannelHint" xml:space="preserve">
+    <value>لا تظهر القناة الخاصة هنا إلا بعد دعوة التطبيق إليها.</value>
+  </data>
+  <data name="OrganisationSettingDailyChecks" xml:space="preserve">
+    <value>المتابعة اليومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheck" xml:space="preserve">
+    <value>متابعة يومية في قناة</value>
+  </data>
+  <data name="RefusalDailyChecksOff" xml:space="preserve">
+    <value>المتابعة اليومية متوقفة. شغّلها أولًا.</value>
+  </data>
+  <data name="RefusalMissingSlackChannel" xml:space="preserve">
+    <value>اختر قناة.</value>
+  </data>
+  <data name="RefusalUnknownSlackChannel" xml:space="preserve">
+    <value>لم يعد Slack يُظهر هذه القناة للتطبيق. اختر غيرها أو ادعُ التطبيق إليها.</value>
+  </data>
+  <data name="RefusalDailyCheckChannelTaken" xml:space="preserve">
+    <value>لهذه القناة متابعة يومية بالفعل.</value>
+  </data>
+  <data name="RefusalUnknownDailyCheck" xml:space="preserve">
+    <value>حذف شخص ما هذه المتابعة اليومية.</value>
+  </data>
+  <data name="RefusalDailyCheckChangedMeanwhile" xml:space="preserve">
+    <value>عدّل شخص آخر هذه المتابعة اليومية في هذه الأثناء. ويظهر الآن ما ضبطه، فعدّلها من جديد إن لزم.</value>
+  </data>
+  <data name="RefusalSlackPermissionMissing" xml:space="preserve">
+    <value>ينقص تطبيق Slack صلاحية تحتاج إليها المتابعة اليومية.</value>
+  </data>
+  <data name="RefusalSlackRequestRefused" xml:space="preserve">
+    <value>رفض Slack الرد على التطبيق. قد يلزم أن يسمح بذلك أحد مسؤولي مساحة العمل في Slack.</value>
   </data>
   <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
     <value>لا توجد قناة إشعارات كهذه.</value>
@@ -15430,7 +15553,7 @@
     <value>تابع طلبات السحب من المهام التي تخصها.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
-    <value>أرسل الإشعارات إلى الأشخاص في Slack.</value>
+    <value>أرسل الإشعارات إلى الأشخاص في Slack وانشر المتابعة اليومية في قنواته.</value>
   </data>
   <data name="SettingsAboutAgentConnections" xml:space="preserve">
     <value>اطّلع على الوكلاء المرتبطين بمساحة العمل وأنهِ وصولهم.</value>

@@ -1,0 +1,43 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.DailyChecks;
+
+/// <summary>The organisation's Daily checks; for workspace admins only.</summary>
+[RemoteService]
+public interface IDailyCheckService
+{
+    Task<DailyCheckSettings> GetAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Turns Daily checks on or off, which keeps every check; a check whose time has passed that day posts next on the next Working day. Refuses with <see cref="Refusal.SlackNotConnected" />.
+    /// </summary>
+    Task<DailyCheckSettings> TurnAsync(bool isOn, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Asks Slack which of <see cref="SlackPermissions.FOR_DAILY_CHECKS" /> the connected app lacks. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackNotWorking" />
+    ///     or <see cref="Refusal.SlackUnreachable" />.
+    /// </summary>
+    Task<IReadOnlyList<string>> FindMissingPermissionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The channels Slack shows the app, by name. Refuses as <see cref="FindMissingPermissionsAsync" /> does, and with <see cref="Refusal.DailyChecksOff" />, <see cref="Refusal.SlackPermissionMissing" />
+    ///     or <see cref="Refusal.SlackRequestRefused" />.
+    /// </summary>
+    Task<IReadOnlyList<SlackChannel>> GetChannelsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a check, whose first report comes on the next Working day when its time has passed today. Refuses as <see cref="GetChannelsAsync" /> does, with <see cref="Refusal.UnknownSlackChannel" />
+    ///     a channel Slack does not show the app, and with <see cref="Refusal.DailyCheckChannelTaken" /> one that has a check.
+    /// </summary>
+    Task<DailyCheckSettings> MakeAsync(NewDailyCheckForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Changes the settings of a check that differ from those the admin read. Refuses with <see cref="Refusal.UnknownDailyCheck" />, and with <see cref="Refusal.DailyCheckChangedMeanwhile" />
+    ///     a change to a setting somebody else changed since.
+    /// </summary>
+    Task<DailyCheckSettings> ChangeAsync(DailyCheckForm form, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a check. Refuses with <see cref="Refusal.UnknownDailyCheck" />.</summary>
+    Task<DailyCheckSettings> DeleteAsync(long checkId, CancellationToken cancellationToken);
+}

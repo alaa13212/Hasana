@@ -25,6 +25,12 @@ public enum OrganisationSetting
     SlackPrivateNames,
     SlackConnection,
 
+    /// <summary>Whether Daily checks are on.</summary>
+    DailyChecks,
+
+    /// <summary>One Daily check: made, changed or deleted.</summary>
+    DailyCheck,
+
     /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
     TeamStanding,
 

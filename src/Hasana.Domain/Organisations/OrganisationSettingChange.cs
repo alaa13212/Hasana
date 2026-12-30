@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +17,9 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
     /// <summary>Where the kind of measure stands in a recorded Weekly capacity.</summary>
     private const int CAPACITY_KIND_PART = 2;
+
+    /// <summary>How a time of day is recorded, such as 09:30.</summary>
+    private const string TIME_FORMAT = "HH:mm";
 
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
@@ -56,11 +61,17 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     }
 
     /// <summary>The entry, without who or when, for turning password sign-in on or off.</summary>
-    public static OrganisationSettingChange OfPasswordSignIn(bool isOn) => new()
+    public static OrganisationSettingChange OfPasswordSignIn(bool isOn) => OfSwitch(OrganisationSetting.PasswordSignIn, isOn);
+
+    /// <summary>The entry, without who or when, for turning Daily checks on or off.</summary>
+    public static OrganisationSettingChange OfDailyChecks(bool isOn) => OfSwitch(OrganisationSetting.DailyChecks, isOn);
+
+    /// <summary>The entry, without who or when, for making, changing or deleting a Daily check: the channel's name, the time and the language code on each side it was there.</summary>
+    public static OrganisationSettingChange OfDailyCheck(RecordedDailyCheckChange change) => new()
     {
-        Setting = OrganisationSetting.PasswordSignIn,
-        From = [(!isOn).ToString()],
-        To = [isOn.ToString()],
+        Setting = OrganisationSetting.DailyCheck,
+        From = Describe(change.ChannelName, change.From),
+        To = Describe(change.ChannelName, change.To),
     };
 
     /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
@@ -80,6 +91,16 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
         return fieldName.Length == 0 ? WeeklyCapacityMeasure.TASK_COUNT : WeeklyCapacityMeasure.OfNumber(fieldName);
     }
+
+    private static OrganisationSettingChange OfSwitch(OrganisationSetting setting, bool isOn) => new()
+    {
+        Setting = setting,
+        From = [(!isOn).ToString()],
+        To = [isOn.ToString()],
+    };
+
+    private static string[] Describe(string channelName, DailyCheckValues? check) =>
+        check is null ? [] : [channelName, check.Time.ToString(TIME_FORMAT, CultureInfo.InvariantCulture), check.Language.Code];
 
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
         (measure.IsDuration, capacity) switch

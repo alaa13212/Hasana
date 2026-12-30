@@ -51,7 +51,7 @@ public sealed class OrganisationSettingsForm
     /// <summary>Whether Hasana sends push messages to anyone; turning it off drops the messages still waiting.</summary>
     public bool IsPushOn { get; set; } = true;
 
-    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected; turning it off drops the messages still waiting.</summary>
+    /// <summary>Whether Hasana sends messages in Slack to anyone or posts in a channel there, once it is connected; turning it off drops the messages still waiting.</summary>
     public bool IsSlackOn { get; set; } = true;
 
     /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read; while they may not, it shows as "a private task" and the like.</summary>

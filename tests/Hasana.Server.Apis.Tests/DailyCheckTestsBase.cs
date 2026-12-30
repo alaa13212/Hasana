@@ -1,0 +1,78 @@
+using System.Text.Json.Nodes;
+using Hasana.Application.DailyChecks;
+using Hasana.Application.Settings;
+using Hasana.Domain.DailyChecks;
+using Hasana.Domain.Localisation;
+using Hasana.Domain.Organisations;
+using Hasana.Infrastructure.DailyChecks;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>As <see cref="SlackTestsBase" />, with Slack connected, Huda linked and in a channel with someone Hasana does not know; it is 12:00 on a Tuesday in Riyadh, whose work week is Sunday to Thursday.</summary>
+public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTestsBase(postgres), IAsyncLifetime
+{
+    private protected const string CHANNEL = "C0DAILY";
+    private protected const string OTHER_CHANNEL = "C0OTHER";
+    private protected const string RAMIS_ACCOUNT = "U0RAMI";
+
+    private protected static readonly TimeOnly ONE = new(13, 0);
+    private protected static readonly TimeSpan HOUR = TimeSpan.FromHours(1);
+    private protected static readonly TimeSpan DAY = TimeSpan.FromDays(1);
+    private protected static readonly DateOnly TODAY = new(2026, 12, 8);
+
+    private protected IDailyCheckService Checks => ChecksOf(Workspace.Admin);
+
+    async ValueTask IAsyncLifetime.InitializeAsync()
+    {
+        await InitializeAsync();
+        await ConnectAsync();
+        Slack.Accounts[HUDAS_ACCOUNT] = new FakeSlackAccount("Huda in Slack");
+        Slack.Accounts[RAMIS_ACCOUNT] = new FakeSlackAccount("Rami Real", "rami");
+        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", [HUDAS_ACCOUNT, RAMIS_ACCOUNT]);
+        Slack.Channels[OTHER_CHANNEL] = new FakeSlackChannel("other", [RAMIS_ACCOUNT]);
+    }
+
+    private protected IDailyCheckService ChecksOf(TestWorkspace.Member member) => Workspace.Server.Api<IDailyCheckService>(member.Browser);
+
+    /// <summary>Turns Daily checks on and makes one, in English at one o'clock unless it says otherwise.</summary>
+    private protected async Task<DailyCheckView> MakeAsync(string channel = CHANNEL, DailyCheckValues? values = null)
+    {
+        await Checks.TurnAsync(true, Ct);
+        long[] before = (await Checks.GetAsync(Ct)).Checks.Select(check => check.Id).ToArray();
+        return (await Checks.MakeAsync(New(channel, values), Ct)).Checks.Single(check => !before.Contains(check.Id));
+    }
+
+    private protected static NewDailyCheckForm New(string channel = CHANNEL, DailyCheckValues? values = null) =>
+        new() { ChannelId = channel, Time = values?.Time ?? ONE, Language = values?.Language ?? Language.ENGLISH };
+
+    /// <summary>Makes a check in English at <paramref name="time" />.</summary>
+    private protected Task<DailyCheckView> MakeAtAsync(TimeOnly time) => MakeAsync(CHANNEL, new DailyCheckValues(time, Language.ENGLISH));
+
+    private protected Task RunAsync() => Workspace.Server.RunCheckAsync<DailyCheckWorker>();
+
+    /// <summary>Lets <paramref name="time" /> go by and makes the reports due then.</summary>
+    private protected async Task PassAndRunAsync(TimeSpan time)
+    {
+        Workspace.Server.Clock.Advance(time);
+        await RunAsync();
+    }
+
+    private protected IReadOnlyList<JsonObject> ReportsIn(string channel = CHANNEL) => Slack.Messages.Where(message => message["channel"]!.GetValue<string>() == channel).ToList();
+
+    /// <summary>The rows of the table of <paramref name="report" />, each with its cells set apart by a bar.</summary>
+    private protected static IReadOnlyList<string> RowsOf(JsonObject report)
+    {
+        JsonNode table = Assert.Single(report["blocks"]!.AsArray())!;
+        Assert.Equal("table", table["type"]!.GetValue<string>());
+        return table["rows"]!.AsArray().Select(row => string.Join('|', row!.AsArray().Select(cell =>
+        {
+            Assert.Equal("raw_text", cell!["type"]!.GetValue<string>());
+            return cell["text"]!.GetValue<string>();
+        }))).ToList();
+    }
+
+    /// <summary>The changes to <paramref name="setting" /> in the change list, oldest first.</summary>
+    private protected async Task<IReadOnlyList<(string From, string To)>> ChangesOfAsync(OrganisationSetting setting) =>
+        (await Workspace.Server.Api<IOrganisationSettingsService>(Workspace.Admin.Browser).GetChangesAsync(Ct)).Where(change => change.Setting == setting).Reverse()
+        .Select(change => (string.Join(' ', change.From), string.Join(' ', change.To))).ToList();
+}

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Jobs;
 
-/// <summary>A hosted service that runs a check in its own service scope every quarter of an hour.</summary>
+/// <summary>A hosted service that runs a check in its own service scope, every quarter of an hour unless it says otherwise.</summary>
 internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProvider clock, ILogger logger) : BackgroundService
 {
     /// <summary>How many ids <see cref="ForEachIdAsync" /> reads at a time.</summary>
@@ -14,6 +14,11 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
     private static readonly TimeSpan CHECK_INTERVAL = TimeSpan.FromMinutes(15);
 
     protected TimeProvider Clock { get; } = clock;
+
+    protected IServiceScopeFactory Scopes { get; } = scopes;
+
+    /// <summary>The time from one check to the next.</summary>
+    protected virtual TimeSpan Interval => CHECK_INTERVAL;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -32,14 +37,14 @@ internal abstract class PeriodicWorkerBase(IServiceScopeFactory scopes, TimeProv
                 logger.LogError(exception, "{Worker} failed during its check.", GetType().Name);
             }
 
-            await Task.Delay(CHECK_INTERVAL, Clock, stoppingToken);
+            await Task.Delay(Interval, Clock, stoppingToken);
         }
     }
 
     /// <summary>Runs the check once in its own service scope.</summary>
     internal async Task CheckOnceAsync(CancellationToken cancellationToken)
     {
-        await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+        await using AsyncServiceScope scope = Scopes.CreateAsyncScope();
         await CheckAsync(scope.ServiceProvider, cancellationToken);
     }
 

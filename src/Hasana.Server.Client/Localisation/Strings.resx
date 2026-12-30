@@ -13996,7 +13996,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone and never in a channel.</value>
+    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone. Only daily checks post in channels.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>Connected to the Slack workspace {0}.</value>
@@ -14014,7 +14014,7 @@
     <value>Disconnect Slack?</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept.</value>
+    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept. It also deletes every daily check.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>Create the app</value>
@@ -14041,7 +14041,7 @@
     <value>Replace the keys</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>Keys of the same Slack workspace keep everyone’s links. Keys of another one delete them.</value>
+    <value>Keys of the same Slack workspace keep everyone’s links and the daily checks. Keys of another one delete them.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>Connect Slack</value>
@@ -14116,10 +14116,133 @@
     <value>Slack keys</value>
   </data>
   <data name="SlackMessagesHint" xml:space="preserve">
-    <value>Once Slack is connected, off stops its messages for everyone and drops those still waiting. Everyone’s links and choices are kept.</value>
+    <value>Once Slack is connected, off stops its messages for everyone, drops those still waiting and stops the reports of daily checks. Everyone’s links and choices are kept.</value>
   </data>
   <data name="SlackPrivateNamesHint" xml:space="preserve">
     <value>Slack keeps every message. While this is off, work that not everyone may read shows there without its name or text, such as “a private task”.</value>
+  </data>
+  <data name="DailyChecks" xml:space="preserve">
+    <value>Daily checks</value>
+  </data>
+  <data name="DailyChecksHint" xml:space="preserve">
+    <value>On each Working day, a report in a Slack channel shows how many open tasks each of its members has, how many of those are overdue, and whether something is due later. The figures count private tasks too, without naming any task. Slack keeps every report.</value>
+  </data>
+  <data name="DailyChecksOn" xml:space="preserve">
+    <value>Post daily checks</value>
+  </data>
+  <data name="DailyChecksSlackOff" xml:space="preserve">
+    <value>Slack messages are off for everyone in the organisation settings, so no report goes out until they are on again.</value>
+  </data>
+  <data name="DailyChecksInvite" xml:space="preserve">
+    <value>Invite the app to each channel: write /invite @Hasana there. It can post only where it is a member, and sees a private channel only then.</value>
+  </data>
+  <data name="DailyChecksKept" xml:space="preserve">
+    <value>Nothing is posted while daily checks are off. These are kept until you turn them on again.</value>
+  </data>
+  <data name="NoDailyChecks" xml:space="preserve">
+    <value>No daily checks yet.</value>
+  </data>
+  <data name="NewDailyCheck" xml:space="preserve">
+    <value>New daily check</value>
+  </data>
+  <data name="ChangeDailyCheckIn" xml:space="preserve">
+    <value>Change the daily check in {0}</value>
+  </data>
+  <data name="DeleteDailyCheck" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteDailyCheckOf" xml:space="preserve">
+    <value>Delete the daily check in {0}</value>
+  </data>
+  <data name="DeleteDailyCheckTitle" xml:space="preserve">
+    <value>Delete the daily check?</value>
+  </data>
+  <data name="DeleteDailyCheckMessage" xml:space="preserve">
+    <value>No more reports are posted in {0}. Those already there stay in Slack.</value>
+  </data>
+  <data name="DailyCheckSettings" xml:space="preserve">
+    <value>{0}, in {1}</value>
+  </data>
+  <data name="DailyCheckFailed" xml:space="preserve">
+    <value>The last report was not posted</value>
+  </data>
+  <data name="DailyCheckTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="DailyCheckTimeHint" xml:space="preserve">
+    <value>On Working days, in the organisation’s time zone. If that time has passed today, the next report comes on the next Working day.</value>
+  </data>
+  <data name="DailyCheckPermissionsComplete" xml:space="preserve">
+    <value>The app has the permissions daily checks need.</value>
+  </data>
+  <data name="DailyCheckPermissionsMissing" xml:space="preserve">
+    <value>The app still lacks:</value>
+  </data>
+  <data name="DailyCheckStepPermissions" xml:space="preserve">
+    <value>In Slack, open the app’s page and, under OAuth &amp; Permissions, add these to its Bot Token Scopes:</value>
+  </data>
+  <data name="DailyCheckStepInstall" xml:space="preserve">
+    <value>Install the app to the workspace again, from the same page.</value>
+  </data>
+  <data name="DailyCheckStepToken" xml:space="preserve">
+    <value>If Slack gives you a new bot token, paste it below under “Replace the keys”.</value>
+  </data>
+  <data name="DailyCheckAskAgain" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="EnterTime" xml:space="preserve">
+    <value>Enter a time.</value>
+  </data>
+  <data name="SlackChannel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="ChooseSlackChannel" xml:space="preserve">
+    <value>Choose a channel</value>
+  </data>
+  <data name="FindSlackChannel" xml:space="preserve">
+    <value>Find a channel</value>
+  </data>
+  <data name="NoSlackChannels" xml:space="preserve">
+    <value>Slack shows the app no channels.</value>
+  </data>
+  <data name="SlackChannelWithoutApp" xml:space="preserve">
+    <value>App not invited</value>
+  </data>
+  <data name="SlackChannelUninvited" xml:space="preserve">
+    <value>Invite the app to this channel before the first report: write /invite @Hasana there.</value>
+  </data>
+  <data name="SlackChannelHint" xml:space="preserve">
+    <value>A private channel is listed only once the app was invited to it.</value>
+  </data>
+  <data name="OrganisationSettingDailyChecks" xml:space="preserve">
+    <value>Daily checks</value>
+  </data>
+  <data name="OrganisationSettingDailyCheck" xml:space="preserve">
+    <value>Daily check in a channel</value>
+  </data>
+  <data name="RefusalDailyChecksOff" xml:space="preserve">
+    <value>Daily checks are off. Turn them on first.</value>
+  </data>
+  <data name="RefusalMissingSlackChannel" xml:space="preserve">
+    <value>Choose a channel.</value>
+  </data>
+  <data name="RefusalUnknownSlackChannel" xml:space="preserve">
+    <value>Slack no longer shows the app this channel. Choose another, or invite the app to it.</value>
+  </data>
+  <data name="RefusalDailyCheckChannelTaken" xml:space="preserve">
+    <value>This channel already has a daily check.</value>
+  </data>
+  <data name="RefusalUnknownDailyCheck" xml:space="preserve">
+    <value>Someone deleted this daily check.</value>
+  </data>
+  <data name="RefusalDailyCheckChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this daily check meanwhile. It now shows what they set; change it again if you need to.</value>
+  </data>
+  <data name="RefusalSlackPermissionMissing" xml:space="preserve">
+    <value>The Slack app lacks a permission daily checks need.</value>
+  </data>
+  <data name="RefusalSlackRequestRefused" xml:space="preserve">
+    <value>Slack refused to answer the app. An admin of the Slack workspace may have to allow it.</value>
   </data>
   <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
     <value>There is no such notice channel.</value>
@@ -15430,7 +15553,7 @@
     <value>Follow pull requests from the tasks they belong to.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
-    <value>Send notices to people in Slack.</value>
+    <value>Send notices to people in Slack and post daily checks in its channels.</value>
   </data>
   <data name="SettingsAboutAgentConnections" xml:space="preserve">
     <value>See the agents connected to the workspace and end their access.</value>

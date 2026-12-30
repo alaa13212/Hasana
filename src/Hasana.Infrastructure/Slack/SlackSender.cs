@@ -1,12 +1,10 @@
 using Hasana.Application.Agents;
-using Hasana.Domain.Slack;
 using Hasana.Infrastructure.Inbox;
-using Hasana.Infrastructure.Secrets;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Slack;
 
-internal sealed class SlackSender(ISlackClient client, IOrganisationSecrets secrets, ISlackFailures failures, INoticeWriter writer, IConfiguredAddress address, ILogger<SlackSender> logger) : ISlackSender
+internal sealed class SlackSender(ISlackClient client, ISlackTokens tokens, ISlackFailures failures, INoticeWriter writer, IConfiguredAddress address, ILogger<SlackSender> logger) : ISlackSender
 {
     public async Task<SendingTrouble?> SendAsync(OpenSlackLink link, NoticeMessage message, CancellationToken cancellationToken)
     {
@@ -16,11 +14,8 @@ internal sealed class SlackSender(ISlackClient client, IOrganisationSecrets secr
             return null;
         }
 
-        if (FindToken(link.Connection) is not { } token)
-        {
-            await failures.StopAsync(link.Connection, SlackProblem.TokenUnreadable, cancellationToken);
+        if (await tokens.OpenAsync(link.Connection, cancellationToken) is not { } token)
             return null;
-        }
 
         string text = SlackText.Of(message, new SlackTextLink(address.Root + message.Path, writer.WriteOpen(message.Language)));
         SlackReply<SlackAnswer> reply = await client.PostAsync(token, new SlackPost(link.Link.SlackUserId, text), cancellationToken);
@@ -41,19 +36,5 @@ internal sealed class SlackSender(ISlackClient client, IOrganisationSecrets secr
 
         logger.LogWarning("Slack refused a message through SlackLinkId={SlackLinkId} with Error={Error}.", link.Link.Id, error);
         return SlackErrors.OF_PERSON.Contains(error) ? failures.RefuseLinkAsync(link.Link.Id, cancellationToken) : Task.CompletedTask;
-    }
-
-    /// <summary>The bot token of <paramref name="connection" />; null when it cannot be read, as after the install's secret key changed.</summary>
-    private string? FindToken(SlackConnection connection)
-    {
-        try
-        {
-            return secrets.Decrypt(connection.EncryptedToken, SecretPlace.SLACK_TOKEN);
-        }
-        catch (Exception exception) when (UnreadableSecrets.Match(exception))
-        {
-            logger.LogError("Slack messages stopped: the bot token cannot be read with the install's Hasana__SecretKey. Enter the keys again. Reason={Reason}", exception.Message);
-            return null;
-        }
     }
 }

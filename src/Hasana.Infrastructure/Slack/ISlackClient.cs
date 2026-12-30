@@ -9,6 +9,21 @@ internal interface ISlackClient
     /// <summary>Redeems <paramref name="code" />.</summary>
     Task<SlackReply<SlackSignInTokens>> RedeemAsync(SlackCode code, CancellationToken cancellationToken);
 
-    /// <summary>Sends <paramref name="post" /> as the bot of <paramref name="token" />, to the account itself and with no preview of what it links to.</summary>
+    /// <summary>Asks for a page of the public channels and of the private ones the app was invited to, without the archived.</summary>
+    Task<SlackReply<SlackChannelsAnswer>> ReadChannelsAsync(string token, SlackPage page, CancellationToken cancellationToken);
+
+    /// <summary>Asks for the channel with <paramref name="channelId" />.</summary>
+    Task<SlackReply<SlackChannelAnswer>> ReadChannelAsync(string token, string channelId, CancellationToken cancellationToken);
+
+    /// <summary>Asks for a page of the members of a channel.</summary>
+    Task<SlackReply<SlackMembersAnswer>> ReadMembersAsync(string token, SlackPage page, CancellationToken cancellationToken);
+
+    /// <summary>Asks for a page of the accounts of the Slack workspace.</summary>
+    Task<SlackReply<SlackAccountsAnswer>> ReadAccountsAsync(string token, SlackPage page, CancellationToken cancellationToken);
+
+    /// <summary>Asks for the account with <paramref name="accountId" />, which may be of another Slack workspace that shares a channel.</summary>
+    Task<SlackReply<SlackAccountAnswer>> ReadAccountAsync(string token, string accountId, CancellationToken cancellationToken);
+
+    /// <summary>Sends <paramref name="post" /> as the bot of <paramref name="token" />, with no preview of what it links to.</summary>
     Task<SlackReply<SlackAnswer>> PostAsync(string token, SlackPost post, CancellationToken cancellationToken);
 }

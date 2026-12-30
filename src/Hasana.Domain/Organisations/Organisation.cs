@@ -62,7 +62,7 @@ public sealed class Organisation
     /// <summary>Whether Hasana sends push messages to anyone.</summary>
     public bool IsPushOn { get; set; } = true;
 
-    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected.</summary>
+    /// <summary>Whether Hasana sends messages in Slack to anyone or posts in a channel there, once it is connected.</summary>
     public bool IsSlackOn { get; set; } = true;
 
     /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read.</summary>

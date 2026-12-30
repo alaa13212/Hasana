@@ -1,0 +1,47 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@inject IDailyCheckService Checks
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_missing is { Count: 0 })
+{
+    <p id="daily-check-permissions" role="status">@Localizer["DailyCheckPermissionsComplete"]</p>
+}
+else if (_missing is null && Refusal is null)
+{
+    <Loading/>
+}
+else
+{
+    <div class="flex flex-col gap-2">
+        @if (_missing is not null)
+        {
+            <p id="daily-check-permissions" class="alert alert-soft alert-warning" role="status"><span>@Localizer["DailyCheckPermissionsMissing"] @Listed(_missing)</span></p>
+        }
+        <ol id="daily-check-steps" class="list-decimal space-y-1 ps-6">
+            <li>@Localizer["DailyCheckStepPermissions"] @Listed(SlackPermissions.FOR_DAILY_CHECKS)</li>
+            <li>@Localizer["DailyCheckStepInstall"]</li>
+            <li>@Localizer["DailyCheckStepToken"]</li>
+        </ol>
+        <ActionButton Id="daily-check-ask-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["DailyCheckAskAgain"]" OnClick="LoadAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>The permissions the app lacks; null while Slack has not said.</summary>
+    private IReadOnlyList<string>? _missing;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _missing = await Checks.FindMissingPermissionsAsync(cancellationToken);
+
+    /// <summary>The names of <paramref name="permissions" />, as Slack writes them.</summary>
+    private static RenderFragment Listed(IReadOnlyList<string> permissions) =>
+        @<span class="inline-flex flex-wrap gap-1">
+            @foreach (string permission in permissions)
+            {
+                <code class="badge badge-ghost badge-sm" dir="ltr">@permission</code>
+            }
+        </span>;
+}

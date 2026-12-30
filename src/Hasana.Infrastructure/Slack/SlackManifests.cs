@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Hasana.Application.DailyChecks;
 using Hasana.Application.Slack;
 using Hasana.Infrastructure.Extensions;
 
@@ -12,14 +13,12 @@ internal static class SlackManifests
     private const string MANIFEST_PARAMETER = "manifest_json";
     private const string APP_NAME = "Hasana";
 
-    /// <summary>The scope that lets the app write to people.</summary>
-    private const string WRITE_SCOPE = "chat:write";
-
     private static readonly JsonSerializerOptions JSON = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>The manifest of the app for the install at <paramref name="root" />, which can write to people and sign them in, and nothing else.</summary>
-    public static SlackManifest Of(string root)
+    /// <summary>The manifest of the app for the install at <paramref name="root" />, which can write to people and sign them in, and with <paramref name="hasDailyChecks" /> read channels, their members and people's names, and nothing else.</summary>
+    public static SlackManifest Of(string root, bool hasDailyChecks)
     {
+        string[] permissions = hasDailyChecks ? [SlackPermissions.WRITE, .. SlackPermissions.FOR_DAILY_CHECKS] : [SlackPermissions.WRITE];
         string json = JsonSerializer.Serialize(new
         {
             DisplayInformation = new { Name = APP_NAME },
@@ -28,7 +27,7 @@ internal static class SlackManifests
                 AppHome = new { HomeTabEnabled = false, MessagesTabEnabled = true, MessagesTabReadOnlyEnabled = true },
                 BotUser = new { DisplayName = APP_NAME, AlwaysOnline = true },
             },
-            OauthConfig = new { RedirectUrls = new[] { root + SlackRoutes.NOTICE_CHANNELS_PAGE }, Scopes = new { Bot = new[] { WRITE_SCOPE } } },
+            OauthConfig = new { RedirectUrls = new[] { root + SlackRoutes.NOTICE_CHANNELS_PAGE }, Scopes = new { Bot = permissions } },
             Settings = new { OrgDeployEnabled = false, SocketModeEnabled = false, TokenRotationEnabled = false },
         }, JSON);
         return new SlackManifest(json, QueryStrings.Append(CREATE_ADDRESS, (MANIFEST_PARAMETER, json)));

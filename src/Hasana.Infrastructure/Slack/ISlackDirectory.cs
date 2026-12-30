@@ -1,0 +1,11 @@
+namespace Hasana.Infrastructure.Slack;
+
+/// <summary>Reads the channels of the Slack workspace and who is in them, with the bot token given.</summary>
+internal interface ISlackDirectory
+{
+    /// <summary>The channels Slack shows the app, without the archived.</summary>
+    Task<SlackFinding<IReadOnlyList<FoundSlackChannel>>> ReadChannelsAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>The people among the members of the channel with <paramref name="channelId" />.</summary>
+    Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadPeopleAsync(string token, string channelId, CancellationToken cancellationToken);
+}

@@ -40,6 +40,15 @@ internal static class SlackErrors
         ["messages_tab_disabled"] = SlackProblem.MessagesTabOff,
     }.ToFrozenDictionary();
 
+    /// <summary>The codes that say the app lacks a permission.</summary>
+    public static readonly FrozenSet<string> OF_PERMISSION = new[] { "missing_scope", "invalid_types" }.ToFrozenSet();
+
+    /// <summary>The codes that say the app cannot see or use one channel.</summary>
+    public static readonly FrozenSet<string> OF_CHANNEL = new[] { "channel_not_found", "not_in_channel", "is_archived", "method_not_supported_for_channel_type", "channel_is_limited_access" }.ToFrozenSet();
+
+    /// <summary>What <paramref name="code" /> says is wrong with the token itself; null when it is about something else.</summary>
+    public static SlackProblem? FindTokenProblem(string code) => FindProblem(code) is { } problem and (SlackProblem.TokenInvalid or SlackProblem.TokenRevoked) ? problem : null;
+
     /// <summary>What <paramref name="code" /> says is wrong with the connection; null when it is about something else.</summary>
     public static SlackProblem? FindProblem(string code) => PROBLEMS.TryGetValue(code, out SlackProblem problem) ? problem : null;
 }

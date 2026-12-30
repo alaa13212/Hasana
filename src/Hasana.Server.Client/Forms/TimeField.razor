@@ -1,0 +1,29 @@
+@inherits LabelledFieldBase
+@using System.Linq.Expressions
+@inject IStringLocalizer<Strings> Localizer
+
+<label class="label" for="@Id">@ShownLabel</label>
+<InputDate TValue="TimeOnly" id="@Id" class="input w-36" Type="InputDateType.Time" ParsingErrorMessage="@Localizer["EnterTime"]" aria-describedby="@($"{HintId} {MessageId}")"
+           Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+<p id="@HintId" class="field-hint">@Hint</p>
+<FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
+
+@code {
+    /// <summary>The words shown under the time.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    [Parameter]
+    public TimeOnly Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeOnly> ValueChanged { get; set; }
+
+    /// <summary>The form property the time goes to.</summary>
+    [Parameter]
+    public Expression<Func<TimeOnly>> ValueExpression { get; set; } = null!;
+
+    private string HintId => $"{Id}-hint";
+
+    private string MessageId => $"{Id}-refusal";
+}

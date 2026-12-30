@@ -10,8 +10,6 @@ public sealed class NoticeDelivery
     /// <summary>How long a delivery the other end has trouble with is tried again.</summary>
     public static readonly TimeSpan RETRY_LIMIT = TimeSpan.FromHours(1);
 
-    private static readonly TimeSpan LONGEST_PAUSE = TimeSpan.FromMinutes(15);
-
     public long Id { get; set; }
 
     public long InboxItemId { get; set; }
@@ -44,10 +42,7 @@ public sealed class NoticeDelivery
     /// <summary>Notes trouble at the other end at <paramref name="now" />, which asked for a pause of <paramref name="asked" /> if any; false when no try is left within <see cref="RETRY_LIMIT" />.</summary>
     public bool TryPostpone(DateTimeOffset now, TimeSpan? asked)
     {
-        TimeSpan pause = TimeSpan.FromMinutes(Math.Min(1 << Failures, LONGEST_PAUSE.TotalMinutes));
-        if (asked > pause)
-            pause = asked.Value;
-
+        TimeSpan pause = SendingPause.After(Failures, asked);
         FailingSince ??= now;
         Failures++;
         DueAt = now + pause;

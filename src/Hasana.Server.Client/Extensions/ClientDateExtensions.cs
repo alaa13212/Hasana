@@ -52,5 +52,8 @@ public static class ClientDateExtensions
     public static string MonthName(this int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
 
     /// <summary>The start of the hour <paramref name="hour" /> of a day, from 0, such as "08:00".</summary>
-    public static string HourOfDay(this int hour) => new TimeOnly(hour, 0).ToString(HOUR_FORMAT, CultureInfo.CurrentCulture);
+    public static string HourOfDay(this int hour) => new TimeOnly(hour, 0).ToTimeOfDay();
+
+    /// <summary>The hour and minute of <paramref name="time" />, such as "08:30".</summary>
+    public static string ToTimeOfDay(this TimeOnly time) => time.ToString(HOUR_FORMAT, CultureInfo.CurrentCulture);
 }
