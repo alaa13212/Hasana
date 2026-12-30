@@ -28,6 +28,9 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         if (scope.ProjectKind == ProjectKind.Backlog)
             scope.ReportedMilestones.UnionWith(await ReportedMilestonesAsync(fresh, scope.Source.LoadId, cancellationToken));
 
+        string[] gids = fresh.Select(node => node.Gid).ToArray();
+        scope.MadeGids.UnionWith(await db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == scope.Source.LoadId && gids.Contains(task.AsanaGid)).Select(task => task.AsanaGid!).ToListAsync(cancellationToken));
+        scope.RefusedLists = (await batch.Items.ReadRefusedAsync(RefusedList.OF_TASK, gids, cancellationToken)).ToLookup(list => list.Gid);
         await tags.EnsureAsync(scope.Source.LoadId, nodes, cancellationToken);
         scope.Tags = tags.TagIds;
         scope.AttachmentIds = await db.TakeAttachmentIdsAsync(fresh.Sum(node => node.Attachments.Count), cancellationToken);

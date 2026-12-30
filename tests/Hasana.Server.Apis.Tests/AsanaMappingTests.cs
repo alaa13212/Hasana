@@ -150,6 +150,21 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task The_mapping_counts_a_leads_rows_that_await_sign_off_and_those_sent_back_and_the_import_shows_where_each_stands()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"), ("1002", "Old site", "Art"));
+        await _crawl.CrawlAsync();
+        AsanaMappingView before = await Of(_lead).GetAsync(new AsanaMappingQuery(), Ct);
+        Assert.Equal((2, 0), (before.AwaitingCount, before.SentBackCount));
+
+        await Of(_lead).SignOffAsync(new ProjectSignOff { ProjectId = ProjectId(before, "Spring release") }, Ct);
+        AsanaMappingView after = await Of(_lead).SendBackAsync(new ProjectSendBack { ProjectId = ProjectId(before, "Old site"), Note = "Wrong team" }, Ct);
+
+        Assert.Equal((0, 1), (after.AwaitingCount, after.SentBackCount));
+        Assert.Equal([MappingSignOff.SentBack, MappingSignOff.SignedOff], (await _crawl.Import.GetAsync(Ct)).Projects.OrderBy(project => project.Name).Select(project => project.SignOff));
+    }
+
+    [Fact]
     public async Task A_row_sent_back_keeps_its_note_until_an_admin_changes_the_team_and_every_other_admin_is_told()
     {
         _crawl.Offer(("1001", "Spring release", "Art"));

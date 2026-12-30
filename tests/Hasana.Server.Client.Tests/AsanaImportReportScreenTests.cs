@@ -111,6 +111,26 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "File or link left off the task: Asana did not give it or Hasana did not download it lost.png Task: Film|Approval became an ordinary task; in Asana it was approved Launch|Tasks may be old: Asana did not share the task list again, so an earlier crawl's was used|Comments left out: Asana did not share them Cut Task: Film")]
+    [InlineData("ar", "ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana lost.png المهمة: Film|أصبحت الموافقة مهمة عادية، وكانت مقبولة في Asana Launch|قد تكون المهام قديمة لأن Asana لم تعرض قائمتها مجددًا، فاستُخدمت قائمة جلب سابق|لم تُستورد التعليقات لأن Asana لم تعرضها Cut المهمة: Film")]
+    public void What_a_task_lost_links_to_the_task(string code, string told)
+    {
+        IReadOnlyList<ImportReportRow> entries =
+        [
+            new(1, ImportReportKind.TaskFileDropped, "1001", "Spring release", "lost.png", null) { Task = new ImportReportTask("Film", "/projects/4?task=7") },
+            new(2, ImportReportKind.ApprovalApprovedMadeTask, "1001", "Spring release", "Launch", null) { Task = new ImportReportTask("Launch", "/projects/4?task=8") },
+            new(3, ImportReportKind.TasksOutdated, "1001", "Spring release", null, null),
+            new(4, ImportReportKind.CommentsUnavailable, "1001", "Spring release", "Cut", null) { Task = new ImportReportTask("Film", null) },
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
+
+        Assert.Equal(told.Split('|'), PartsOf(report, "#import-report-1001 li"));
+        Assert.Equal([("Film", "/projects/4?task=7"), ("Launch", "/projects/4?task=8")], report.FindAll("#import-report-1001 a").Select(link => (link.TextContent, link.GetAttribute("href")!)));
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
     [InlineData("en", "Archived portfolio left out|Left out of the portfolio|Can no longer edit the portfolio|Team not added to the portfolio")]
     [InlineData("ar", "محفظة مؤرشفة لم تُستورد|لم يُضف إلى المحفظة|فقد صلاحية تعديل المحفظة|فريق لم يُضف إلى المحفظة")]
     public void What_a_portfolio_lost_is_listed_under_its_name(string code, string kinds)

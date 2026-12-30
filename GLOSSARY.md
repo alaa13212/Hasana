@@ -657,13 +657,13 @@ The Load of one crawled project not yet in Hasana, run on its own after the Bulk
 _Avoid_: Re-import, partial import
 
 **Imported approval**:
-An Asana approval subtask whose approver arrives as a person, turned into a Deliverable of a Work review on its parent task, with the approver as reviewer; any other approval stays an ordinary subtask. A pending one of an open task opens a round; a decided one is history only.
+An Asana approval subtask whose approver arrives as a person, turned into a Deliverable of a Work review on its parent task, with the approver as reviewer; any other approval becomes an ordinary task. A pending one of an open task opens a round; a decided one is history only.
 
 **Closed import**:
 The import after a workspace admin closed it for good: it can never be opened again, only read and its Raw crawl downloaded or deleted.
 
 **Import report**:
-The list each Load leaves for workspace admins of what Asana held of its projects, Task templates, portfolios and goals that did not arrive as it was. It names every Asana project template, with the newest imported project made from it, and says once that Forms and Rules are not brought in.
+The list each Load leaves for workspace admins of what Asana held of its projects, tasks, Task templates, portfolios and goals that did not arrive as it was. It names every Asana project template, with the newest imported project made from it, and says once that Forms and Rules are not brought in.
 _Avoid_: Import log
 
 **Skipped project**:

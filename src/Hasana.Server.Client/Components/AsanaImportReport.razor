@@ -43,10 +43,31 @@
                             else if (entry.Subject is { } subject)
                             {
                                 <span class="min-w-0">
-                                    <UserText Text="@subject"/>
+                                    @if (entry.Task is { Path: { } path } about && about.Name == subject)
+                                    {
+                                        <a class="link" href="@path"><UserText Text="@subject"/></a>
+                                    }
+                                    else
+                                    {
+                                        <UserText Text="@subject"/>
+                                    }
                                     @if (entry.WaitsOn is { } blocking)
                                     {
                                         @(" ")<span class="text-muted">@Localizer["ImportReportWaitsOn"]</span>@(" ")<UserText Text="@blocking"/>
+                                    }
+                                </span>
+                            }
+                            @if (entry.Task is { } task && task.Name != entry.Subject)
+                            {
+                                <span class="min-w-0">
+                                    <span class="text-muted">@Localizer["ImportReportOfTask"]</span>@(" ")
+                                    @if (task.Path is { } taskPath)
+                                    {
+                                        <a class="link" href="@taskPath"><UserText Text="@task.Name"/></a>
+                                    }
+                                    else
+                                    {
+                                        <UserText Text="@task.Name"/>
                                     }
                                 </span>
                             }

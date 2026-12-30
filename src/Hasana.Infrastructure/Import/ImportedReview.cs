@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Hasana.Domain;
+using Hasana.Domain.Import;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
@@ -9,13 +10,19 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>Turns the Asana approvals of one task whose approver arrives as a person into one Work review of the task, with a deliverable for each.</summary>
 internal sealed class ImportedReview(BuildScope scope)
 {
-
-    /// <summary>What a verdict without words says.</summary>
-    private const string WORDLESS_VERDICT = "Imported from Asana without a comment";
-
     /// <summary>Whether the approval is one of a person whose status Asana names; a pending one also needs its approver not deactivated.</summary>
     public bool IsMatched(TaskNode node) =>
         StatusOf(node) is { } status && node.ApproverGid is { } gid && scope.People.TryGetValue(gid, out long personId) && (status != ApprovalStatus.Pending || scope.ActiveApprovers.Contains(personId));
+
+    /// <summary>What the Import report says of an approval that arrives as an ordinary task.</summary>
+    public static ImportReportKind LossOf(TaskNode node) => StatusOf(node) switch
+    {
+        ApprovalStatus.Pending => ImportReportKind.ApprovalPendingMadeTask,
+        ApprovalStatus.Approved => ImportReportKind.ApprovalApprovedMadeTask,
+        ApprovalStatus.Rejected => ImportReportKind.ApprovalRejectedMadeTask,
+        ApprovalStatus.ChangesRequested => ImportReportKind.ApprovalChangesRequestedMadeTask,
+        _ => ImportReportKind.ApprovalMadeTask,
+    };
 
     /// <summary>The comment of a decided approval that gives its verdict the words; every other comment goes to the parent task.</summary>
     public static JsonObject? UsedStory(TaskNode node) => IsPending(node) ? null : VerdictStory(node);
@@ -89,7 +96,7 @@ internal sealed class ImportedReview(BuildScope scope)
         if (VerdictStory(node) is { } story)
             return scope.MarkdownOf(node, AsanaWriting.TextOf(story)).CutMarkdownTo(ReviewVerdict.MAX_COMMENT_LENGTH);
 
-        return VerdictOf(node) == Verdict.Approve ? string.Empty : WORDLESS_VERDICT;
+        return VerdictOf(node) == Verdict.Approve ? string.Empty : ImportStrings.WordlessVerdict(scope.Language);
     }
 
     private static Verdict VerdictOf(TaskNode node) => StatusOf(node) switch

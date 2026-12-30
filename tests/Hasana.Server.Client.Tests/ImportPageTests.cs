@@ -261,7 +261,7 @@ public sealed class ImportPageTests : LocalisedContextBase
         Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportGoalTeamsHaveNoTeam);
         Server.Answer<IImportLoadService, IReadOnlyList<string>>(service => service.GetGoalTeamsWithoutTeamAsync(default!, default), ["Billing", "Recruiting"]);
 
-        page.Find("#start-bulk").Click();
+        page.Find("#start-bulk-confirm").Click();
 
         page.WaitForAssertion(() => Assert.Equal([intro, "Billing", "Recruiting"], page.FindAll("#import-goal-teams-no-team > span").Select(part => part.TextContent.Trim())));
         Assert.Equal(refusal, page.Find("#asana-import [role=alert]").TextContent.Trim());
@@ -277,7 +277,7 @@ public sealed class ImportPageTests : LocalisedContextBase
         Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportPortfoliosHaveNoTeam);
         Server.Refuse<IImportLoadService, IReadOnlyList<string>>(service => service.GetPortfoliosWithoutTeamAsync(default!, default), Refusal.NotWorkspaceAdmin);
 
-        page.Find("#start-bulk").Click();
+        page.Find("#start-bulk-confirm").Click();
 
         page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-import [role=alert]").TextContent));
         Assert.Empty(page.FindAll("#import-portfolios-no-team"));
@@ -293,7 +293,7 @@ public sealed class ImportPageTests : LocalisedContextBase
         Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportPortfoliosHaveNoTeam);
         TaskCompletionSource<IReadOnlyList<string>> held = Server.Hold<IImportLoadService, IReadOnlyList<string>>(service => service.GetPortfoliosWithoutTeamAsync(default!, default));
 
-        page.Find("#start-bulk").Click();
+        page.Find("#start-bulk-confirm").Click();
         page.WaitForAssertion(() => Assert.NotEmpty(page.Find("#asana-import [role=alert]").TextContent));
         clock.Advance(AsanaImportLoad.NAMES_LIMIT);
         held.SetResult(["Launches"]);
@@ -414,6 +414,43 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#import-links-failed, #import-unmade-links, #import-unmade-more, #import-added, #remove-trial"));
         Assert.NotNull(page.Find("#start-trial"));
+    }
+
+    [Theory]
+    [InlineData("en", "It brings in 3 projects.", "2 projects are not signed off or were sent back.", "Every project is signed off.")]
+    [InlineData("ar", "يجلب 3 مشاريع.", "مشروعان لم يُوافَق عليهما بعد أو أُعيدا.", "كل المشاريع موافق عليها.")]
+    public async Task The_bulk_import_asks_first_with_the_counts_as_they_are_when_the_dialog_opens(string code, string count, string unsigned, string signed)
+    {
+        AsanaProjectView signedOff = CRAWLED with { SignOff = MappingSignOff.SignedOff };
+        AsanaImportView all = READY with { Projects = [signedOff, signedOff with { Id = 3 }, signedOff with { Id = 4 }, signedOff with { Id = 5, IsIncluded = false }] };
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [signedOff, signedOff with { Id = 3, SignOff = MappingSignOff.Awaiting }, signedOff with { Id = 4, SignOff = MappingSignOff.SentBack }] });
+        Server.Answer<IImportLoadService>(service => service.StartAsync(default!, default));
+
+        page.Find("#start-bulk").Click();
+        Assert.Empty(Server.CallsTo<IImportLoadService>(service => service.StartAsync(default!, default)));
+        Assert.Equal((count, unsigned), (page.Find("#bulk-count").TextContent, page.Find("#bulk-unsigned").TextContent));
+        AssertFitsAPhone(page);
+
+        Server.Answer<IAsanaImportService, AsanaImportView>(service => service.GetAsync(default), all);
+        await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(LiveItem.ImportMapping));
+        Assert.Equal(unsigned, page.Find("#bulk-unsigned").TextContent);
+        page.Find("#start-bulk").Click();
+        page.WaitForAssertion(() => Assert.Equal((count, signed), (page.Find("#bulk-count").TextContent, page.Find("#bulk-signed").TextContent)));
+
+        page.Find("#start-bulk-confirm").Click();
+        Assert.Single(Server.CallsTo<IImportLoadService>(service => service.StartAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Asana did not share its tasks")]
+    [InlineData("ar", "لم تشارك Asana مهامه")]
+    public void A_project_whose_tasks_Asana_refused_is_marked_on_its_row(string code, string words)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED with { HasRefusedTasks = true }, CRAWLED with { Id = 3 }, CRAWLED with { Id = 4, IsUnavailable = true, HasRefusedTasks = true }] });
+
+        Assert.Equal(words, page.Find("#tasks-refused-1").TextContent);
+        Assert.Single(page.FindAll("[id^=tasks-refused-]"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

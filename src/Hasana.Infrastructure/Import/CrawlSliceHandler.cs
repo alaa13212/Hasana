@@ -392,7 +392,11 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         RawItemKind[] kept = refusedLists.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).ToArray();
         IQueryable<RawItem> itemLists = db.RawItems.Where(item => item.ProjectId == null && item.Kind == RawItemKind.PortfolioItems && item.Round == round);
         await items.RemoveAsync(ItemsTaken().Where(item => item.Kind == RawItemKind.Portfolio && item.Round < round && itemLists.Any(list => list.Gid == item.Gid)), cancellationToken);
-        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind) && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
+        RawItemKind[] keeping = AsanaKinds.KeepingLists;
+        RawItemKind[] keptInProject = keeping.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).Distinct().ToArray();
+        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind)
+                                                          && (item.ProjectId == null || (item.Project!.Items.Any(other => other.Round == round)
+                                                                                         && !(keptInProject.Contains(item.Kind) && item.Project.Items.Any(list => list.IsRefused && list.IsStored && list.Round == round && keeping.Contains(list.Kind)))))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
         await mappingRows.SyncAsync(import.StartedById!.Value, cancellationToken);
         await EndAsync(import, null, cancellationToken);

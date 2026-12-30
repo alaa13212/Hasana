@@ -27,6 +27,11 @@ internal sealed class StoredRawItems(HasanaDbContext db, IAttachmentStorage stor
     public Task<bool> IsRefusedAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
         db.RawItems.AnyAsync(item => item.ProjectId == projectId && item.IsRefused && item.Kind == kind && item.Gid == gid, cancellationToken);
 
+    /// <summary>The lists of <paramref name="kinds" /> about any of <paramref name="gids" /> that Asana refused the latest crawl.</summary>
+    public async Task<IReadOnlyList<RefusedList>> ReadRefusedAsync(RawItemKind[] kinds, string[] gids, CancellationToken cancellationToken) =>
+        await db.RawItems.AsNoTracking().Where(item => item.ProjectId == projectId && item.IsRefused && kinds.Contains(item.Kind) && gids.Contains(item.Gid)).OrderBy(item => item.Kind).ThenBy(item => item.Id)
+            .Select(item => new RefusedList(item.Kind, item.Gid, item.IsStored)).ToListAsync(cancellationToken);
+
     /// <summary>The list the item of <paramref name="kind" /> about <paramref name="gid" /> holds; null when none is stored.</summary>
     public async Task<JsonArray?> ReadListAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) => await ReadAsync(kind, gid, cancellationToken) as JsonArray;
 

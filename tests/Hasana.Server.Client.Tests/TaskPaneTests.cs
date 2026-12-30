@@ -543,9 +543,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda Karim is no longer in Engineering. Assign this task to someone else.")]
-    [InlineData("ar", "لم يعد Huda Karim في فريق Engineering. أسند هذه المهمة إلى شخص آخر.")]
-    public void A_task_to_reassign_says_who_left_which_team_and_offers_the_assignee_picker(string code, string warning)
+    [InlineData("en", "Huda Karim is not in Engineering. Add them to the team or assign this task to someone else.")]
+    [InlineData("ar", "ليس Huda Karim في فريق Engineering. أضفه إلى الفريق أو أسند هذه المهمة إلى شخص آخر.")]
+    public void A_task_to_reassign_says_who_is_not_in_which_team_and_offers_the_assignee_picker(string code, string warning)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),

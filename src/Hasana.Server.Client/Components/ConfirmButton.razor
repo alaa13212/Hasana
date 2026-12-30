@@ -1,6 +1,6 @@
 @inherits ConfirmComponentBase
 
-<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)" @onclick="() => _openings++">
+<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" disabled="@IsDisabled" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)" @onclick="() => _openings++">
     <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
 <DialogPlace Section="@DialogSection">
@@ -25,6 +25,10 @@
     /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-ghost</c>.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
+
+    /// <summary>Whether the button cannot be pressed.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
 
     /// <summary>An icon the button shows in place of <see cref="Text" />, which only screen readers then get; null to show the text.</summary>
     [Parameter]

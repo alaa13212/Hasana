@@ -137,6 +137,10 @@
                                         {
                                             <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
                                         }
+                                        else if (project.HasRefusedTasks)
+                                        {
+                                            <span id="@($"tasks-refused-{project.Id}")" class="badge badge-soft badge-warning badge-sm h-auto"><span>@Localizer.WithUserText("AsanaTasksRefused", BRAND)</span></span>
+                                        }
                                         @if (project.StoredItems > 0 || project.WaitingItems > 0)
                                         {
                                             <span>@Localizer["AsanaProjectItems", project.StoredItems, project.WaitingItems]</span>
@@ -189,7 +193,7 @@
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
-    protected override IEnumerable<LiveItem> Watching => Person.IsWorkspaceAdmin ? [LiveItem.Import] : [];
+    protected override IEnumerable<LiveItem> Watching => Person.IsWorkspaceAdmin ? [LiveItem.Import, LiveItem.ImportMapping] : [];
 
     /// <summary>Why the workspaces cannot be listed, or that the one picked is no longer among them; null when they are listed or not yet read.</summary>
     private Refusal? WorkspacesRefusal => _workspacesRefusal ?? (_workspaces is not null && _view?.Workspace is { } chosen && _workspaces.All(workspace => workspace.Gid != chosen.Gid)

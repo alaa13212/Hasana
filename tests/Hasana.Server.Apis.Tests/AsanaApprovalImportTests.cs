@@ -6,6 +6,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -77,8 +78,8 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
 
     [Theory]
     [InlineData("approved", Verdict.Approve, "")]
-    [InlineData("rejected", Verdict.Reject, "Imported from Asana without a comment")]
-    [InlineData("changes_requested", Verdict.RequestChanges, "Imported from Asana without a comment")]
+    [InlineData("rejected", Verdict.Reject, "استُورد من Asana بلا تعليق")]
+    [InlineData("changes_requested", Verdict.RequestChanges, "استُورد من Asana بلا تعليق")]
     public async Task A_decided_approval_is_history_with_its_verdict_and_changes_nothing_on_the_task(string status, Verdict verdict, string comment)
     {
         await LoadAsync(PENDING_SUBTASK.Replace("\"pending\"", $"\"{status}\"").Replace("\"due_on\"", "\"completed_at\":\"2025-02-03T09:00:00.000Z\",\"due_on\""));
@@ -94,6 +95,18 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         Assert.Equal(verdict, given.Kind);
         Assert.Equal(comment, given.Comment);
         Assert.Equal(new DateTimeOffset(2025, 2, 3, 9, 0, 0, TimeSpan.Zero), given.At);
+    }
+
+    [Fact]
+    public async Task A_verdict_without_words_gets_them_in_the_organisations_language()
+    {
+        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
+            await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.DefaultLanguage, Language.ENGLISH), Ct);
+
+        await LoadAsync(PENDING_SUBTASK.Replace("\"pending\"", "\"rejected\""));
+
+        await using HasanaDbContext check = _workspace.Server.OpenDatabase();
+        Assert.Equal("Imported from Asana without a comment", await check.ReviewVerdicts.Select(verdict => verdict.Comment).SingleAsync(Ct));
     }
 
     [Fact]
@@ -184,6 +197,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         Assert.Equal(WorkStatus.ToDo, task.Status);
         Assert.Equal(["Sign off the layout"], await db.Tasks.Where(item => item.ParentId == task.Id).Select(item => item.Name).ToListAsync(Ct));
         Assert.Empty(await db.WorkReviews.ToListAsync(Ct));
+        Assert.Contains(await _crawl.LossesAsync(), entry => (entry.Kind, entry.Subject) == (ImportReportKind.ApprovalPendingMadeTask, "Sign off the layout"));
     }
 
     [Fact]

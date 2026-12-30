@@ -15,7 +15,7 @@
         <AsanaUnmatchedTeams Teams="view.UnmatchedTeams" OnCreateTeam="CreateTeamAsync"/>
     }
 
-    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
+    <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" AwaitingCount="view.AwaitingCount" SentBackCount="view.SentBackCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
     @if (Import is not { HasBulkImport: true })

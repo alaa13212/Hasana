@@ -81,6 +81,14 @@ public sealed class AsanaImport
         TokenEnding = string.Empty;
     }
 
+    /// <summary>Leaves the crawl as before it was ever started.</summary>
+    public void ForgetCrawl()
+    {
+        State = CrawlState.NotStarted;
+        EndedAt = null;
+        Problem = null;
+    }
+
     /// <summary>Starts a crawl for the person with <paramref name="personId" />: a new round after a finished one or the first, else the same round again.</summary>
     public void Start(long personId, DateTimeOffset now)
     {
