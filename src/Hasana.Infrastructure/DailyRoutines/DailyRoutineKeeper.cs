@@ -193,7 +193,7 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
         public DailyRoutineView ToView() => Outcome switch
         {
             DailyRoutineOutcome.Open => DailyRoutineView.Open(Steps),
-            DailyRoutineOutcome.Finished => DailyRoutineView.Finished(isSaid: Kept is { IsDoneSaid: true }),
+            DailyRoutineOutcome.Finished => DailyRoutineView.Finished(Today, isSaid: Kept is { IsDoneSaid: true }),
             _ when BeginsIn is { } wait => DailyRoutineView.Beginning(wait),
             _ => DailyRoutineView.NONE,
         };

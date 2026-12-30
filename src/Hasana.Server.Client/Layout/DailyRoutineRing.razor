@@ -93,8 +93,8 @@
     private bool _isPanelOpen;
     private bool _isSayingDone;
 
-    /// <summary>Whether this screen has said that every step of the day is done.</summary>
-    private bool _hasSaidDone;
+    /// <summary>The last day this screen has said every step of is done.</summary>
+    private DateOnly? _saidDay;
 
     /// <summary>Whether Hasana is to be told, once it shows, that this screen says so.</summary>
     private bool _shouldNoteSaid;
@@ -185,12 +185,10 @@
     /// <summary>Shows <paramref name="routine" />, and says that every step is done when no screen has said so.</summary>
     private void Take(DailyRoutineView routine)
     {
-        bool isDone = routine.Phase is DailyRoutinePhase.FinishedUnsaid or DailyRoutinePhase.Finished;
         _shouldNoteSaid = routine.Phase == DailyRoutinePhase.FinishedUnsaid;
-        _hasSaidDone &= isDone;
-        _isSayingDone &= isDone;
-        if (_shouldNoteSaid && !_hasSaidDone)
-            SayDone();
+        _isSayingDone &= routine.FinishedDay is not null;
+        if (_shouldNoteSaid && _saidDay != routine.FinishedDay)
+            SayDone(routine.FinishedDay);
 
         _routine = routine;
         _hasPanelGone |= _isPanelOpen && !IsOpen && !_isSayingDone;
@@ -201,10 +199,11 @@
             : null;
     }
 
-    private void SayDone()
+    /// <summary>Says for a while that every step of <paramref name="day" /> is done.</summary>
+    private void SayDone(DateOnly? day)
     {
         _isSayingDone = true;
-        _hasSaidDone = true;
+        _saidDay = day;
         _saying?.Dispose();
         _saying = Clock.CreateTimer(_ => InvokeAsync(StopSaying), null, SAYING, Timeout.InfiniteTimeSpan);
     }
@@ -232,6 +231,7 @@
     private void TurnPanel(bool isOpen)
     {
         _isPanelOpen = isOpen;
+        _hasPanelGone |= _isSayingDone && !isOpen;
         _isSayingDone &= isOpen;
         ForgetRefusal();
     }
