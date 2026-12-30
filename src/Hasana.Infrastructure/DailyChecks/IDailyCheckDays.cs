@@ -3,6 +3,6 @@ namespace Hasana.Infrastructure.DailyChecks;
 /// <summary>The days Daily checks make a report on.</summary>
 internal interface IDailyCheckDays
 {
-    /// <summary>Makes no report today, any more, for each check whose time has passed by the organisation's calendar as saved.</summary>
+    /// <summary>Has each check whose time has passed by the organisation's calendar as saved make no report today any more, and each other make one unless its report is settled.</summary>
     Task PassOverAsync(CancellationToken cancellationToken);
 }

@@ -35,7 +35,7 @@
 
         @if (settings.Connection is not null)
         {
-            <DailyChecksSection @key="_keysSaved" OnChanged="ReloadAsync"/>
+            <DailyChecksSection @key="_keysSaved" CanReplaceKeys="settings.Manifest is not null" OnChanged="ReloadAsync"/>
         }
 
         @if (settings.Manifest is not { } manifest)

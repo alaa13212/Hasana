@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Slack;
 /// <summary>An account as Slack describes it.</summary>
 internal sealed record SlackAccount
 {
-    /// <summary>The account of Slackbot, which Slack does not mark as a bot.</summary>
+    /// <summary>Slack's id of the account of Slackbot.</summary>
     private const string SLACKBOT = "USLACKBOT";
 
     [JsonPropertyName("id")]

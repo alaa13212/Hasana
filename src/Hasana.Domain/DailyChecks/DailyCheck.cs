@@ -28,14 +28,20 @@ public sealed class DailyCheck
     /// <summary>The language of the report.</summary>
     public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
 
-    /// <summary>The last day no more report is made for, whether it went out, was refused or was passed over; null before the first.</summary>
+    /// <summary>The last day whose report went out, was refused, or was dropped with a part of it posted; null before the first.</summary>
     public DateOnly? SettledOn { get; set; }
+
+    /// <summary>The day no report is made for because its time had passed when the check or the calendar was set; null for none.</summary>
+    public DateOnly? PassedOverOn { get; set; }
 
     /// <summary>The day the report was last begun for; null before the first.</summary>
     public DateOnly? BegunOn { get; set; }
 
     /// <summary>Slack's ids of the accounts in the messages of a report that has more to come.</summary>
     public string[] ReportedAccounts { get; set; } = [];
+
+    /// <summary>How many messages of the day's report were on their way to Slack when last heard of.</summary>
+    public int UnansweredMessages { get; set; }
 
     /// <summary>Until when a process that is making the report keeps the check from others; null while none is.</summary>
     public DateTimeOffset? TakenUntil { get; set; }
@@ -46,7 +52,7 @@ public sealed class DailyCheck
     /// <summary>How many times Slack had trouble with the day's report.</summary>
     public int Failures { get; set; }
 
-    /// <summary>Whether the last try to post a report failed.</summary>
+    /// <summary>Whether the last try to post a report failed, or may have lost a part of it.</summary>
     public bool DidLastRunFail { get; set; }
 
     public DailyCheckValues Values => new(Time, Language);
@@ -59,9 +65,7 @@ public sealed class DailyCheck
             return;
 
         Time = values.Time;
-        TakenUntil = null;
-        if (Time <= calendar.TimeOfDay && !(SettledOn >= calendar.Today))
-            SettledOn = calendar.Today;
+        PassedOverOn = Time <= calendar.TimeOfDay ? calendar.Today : null;
     }
 
     /// <summary>Keeps the check from other processes until <paramref name="until" /> for the report of <paramref name="day" />.</summary>
@@ -73,15 +77,35 @@ public sealed class DailyCheck
 
         BegunOn = day;
         ReportedAccounts = [];
+        UnansweredMessages = 0;
         Failures = 0;
     }
 
-    /// <summary>Notes that no more report is made for <paramref name="day" />, because it went out or because Slack refused it.</summary>
+    /// <summary>Notes that a message about <paramref name="accountIds" /> is on its way, and keeps the check from other processes until <paramref name="until" />.</summary>
+    public void NoteSending(IEnumerable<string> accountIds, DateTimeOffset until)
+    {
+        ReportedAccounts = [.. ReportedAccounts, .. accountIds];
+        UnansweredMessages++;
+        TakenUntil = until;
+    }
+
+    /// <summary>Notes that the message on its way arrived.</summary>
+    public void NoteArrival() => UnansweredMessages--;
+
+    /// <summary>Notes that the message about <paramref name="accountIds" /> did not arrive.</summary>
+    public void NoteLoss(IEnumerable<string> accountIds)
+    {
+        ReportedAccounts = ReportedAccounts.Except(accountIds).ToArray();
+        UnansweredMessages--;
+    }
+
+    /// <summary>Notes that no more report is made for <paramref name="day" />, which failed when <paramref name="didFail" /> says so or a message of it was never answered for.</summary>
     public void Settle(DateOnly day, bool didFail)
     {
         SettledOn = day;
-        DidLastRunFail = didFail;
+        DidLastRunFail = didFail || UnansweredMessages > 0;
         ReportedAccounts = [];
+        UnansweredMessages = 0;
         TakenUntil = null;
         NextTryAt = null;
     }

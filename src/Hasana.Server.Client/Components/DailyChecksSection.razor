@@ -24,7 +24,7 @@
             {
                 <p id="daily-checks-slack-off" class="alert alert-soft alert-warning" role="status">@Localizer["DailyChecksSlackOff"]</p>
             }
-            <DailyCheckPermissions/>
+            <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys"/>
             <p id="daily-checks-invite" class="field-hint">@Localizer["DailyChecksInvite"]</p>
         }
         else if (settings.Checks.Count > 0)
@@ -51,7 +51,7 @@
                         <TimeField Id="@($"daily-check-{check.Id}-time")" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="form.Time"/>
                         <LanguageField Id="@($"daily-check-{check.Id}-language")" @bind-Value="form.Language"/>
                     </FormDialog>
-                    <ConfirmButton Id="@($"delete-daily-check-{check.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["DeleteDailyCheck"]"
+                    <ConfirmButton Id="@($"delete-daily-check-{check.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Delete"]"
                                    AriaLabel="@Localizer["DeleteDailyCheckOf", check.ChannelName.Isolated()]" Title="@Localizer["DeleteDailyCheckTitle"]" OnConfirm="() => DeleteAsync(check)">
                         <Message>@Localizer.WithUserText("DeleteDailyCheckMessage", check.ChannelName)</Message>
                     </ConfirmButton>
@@ -64,19 +64,12 @@
 @code {
     private readonly ShownWithChanges<DailyCheckSettings> _settings;
     private readonly PolicyRowForms<DailyCheckView, DailyCheckForm> _forms = new(check => check.Id, DailyCheckForm.From);
-    private NewDailyCheckForm _new = new();
-    private IReadOnlyList<SlackChannel>? _channels;
-    private Refusal? _channelsRefusal;
 
-    private RenderFragment NewDialog => @<FormDialog Id="new-daily-check" Title="@Localizer["NewDailyCheck"]" ButtonClass="btn-ghost btn-sm" Model="_new" Send="MakeAsync" OnOpening="ReadChannelsAsync" OnAccepted="() => _new = new NewDailyCheckForm()">
-        <RefusalAlert Refusal="_channelsRefusal"/>
-        @if (_channelsRefusal is null)
-        {
-            <SlackChannelField Id="daily-check-channel" Channels="_channels" @bind-Value="_new.ChannelId"/>
-        }
-        <TimeField Id="daily-check-time" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="_new.Time"/>
-        <LanguageField Id="daily-check-language" @bind-Value="_new.Language"/>
-    </FormDialog>;
+    /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
+    [Parameter, EditorRequired]
+    public bool CanReplaceKeys { get; set; }
+
+    private RenderFragment NewDialog => @<NewDailyCheckDialog OnMade="_settings.Take"/>;
 
     public DailyChecksSection() => _settings = new ShownWithChanges<DailyCheckSettings>(StateHasChanged);
 
@@ -85,21 +78,6 @@
     protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Checks.GetAsync(cancellationToken));
 
     private Task TurnAsync(bool isOn) => ActAsync(() => _settings.ExchangeAsync(settings => settings with { IsOn = isOn }, () => Checks.TurnAsync(isOn, CancellationToken.None)), shouldReload: false);
-
-    private async Task ReadChannelsAsync()
-    {
-        (_channels, _channelsRefusal) = (null, null);
-        try
-        {
-            _channels = await Checks.GetChannelsAsync(CancellationToken.None);
-        }
-        catch (RefusedException refused)
-        {
-            _channelsRefusal = refused.Reason;
-        }
-    }
-
-    private async Task MakeAsync(NewDailyCheckForm form) => _settings.Take(await Checks.MakeAsync(form, CancellationToken.None));
 
     private async Task ChangeAsync(DailyCheckForm form) => _settings.Take(await Checks.ChangeAsync(form, CancellationToken.None));
 

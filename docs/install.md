@@ -132,9 +132,9 @@ A Daily check posts a report in one Slack channel on every Working day, at a tim
 4. In each channel, write `/invite @Hasana`. The app posts only where it is a member.
 5. Back in Hasana, choose **Check again**, which asks Slack whether a permission is still missing, then **New daily check**.
 
-The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account appears under their name in Hasana; anyone else under their name in Slack, with dashes for figures.
+The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account appears under their name in Hasana; anyone else under their name in Slack, or their Slack ID when Slack does not tell the name, with dashes for figures.
 
-A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and the **Slack** page shows which report failed. Turning Slack messages off in **Organisation settings** stops the reports too.
+A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and the **Slack** page shows which report failed. Turning Slack messages off in **Organisation settings** stops the reports too.
 
 ### What Slack keeps
 

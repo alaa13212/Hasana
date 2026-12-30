@@ -22,7 +22,10 @@ else
         <ol id="daily-check-steps" class="list-decimal space-y-1 ps-6">
             <li>@Localizer["DailyCheckStepPermissions"] @Listed(SlackPermissions.FOR_DAILY_CHECKS)</li>
             <li>@Localizer["DailyCheckStepInstall"]</li>
-            <li>@Localizer["DailyCheckStepToken"]</li>
+            @if (CanReplaceKeys)
+            {
+                <li>@Localizer["DailyCheckStepToken"]</li>
+            }
         </ol>
         <ActionButton Id="daily-check-ask-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["DailyCheckAskAgain"]" OnClick="LoadAsync"/>
     </div>
@@ -31,6 +34,10 @@ else
 @code {
     /// <summary>The permissions the app lacks; null while Slack has not said.</summary>
     private IReadOnlyList<string>? _missing;
+
+    /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
+    [Parameter, EditorRequired]
+    public bool CanReplaceKeys { get; set; }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

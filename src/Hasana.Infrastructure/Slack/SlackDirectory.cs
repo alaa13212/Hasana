@@ -15,17 +15,13 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
 
         HashSet<string> missing = memberIds.ToHashSet();
         List<SlackAccount> accounts = [];
-        string? cursor = null;
-        do
+        SlackReply<SlackAccountsAnswer>? failed = await ReadPagesAsync<SlackAccountsAnswer, SlackAccount>(cursor => client.ReadAccountsAsync(token, new SlackPage(cursor), cancellationToken), page =>
         {
-            SlackReply<SlackAccountsAnswer> reply = await client.ReadAccountsAsync(token, new SlackPage(cursor), cancellationToken);
-            if (reply.Answer is not { IsOk: true } page)
-                return SlackFinding<IReadOnlyList<SlackAccount>>.Without(reply);
-
-            accounts.AddRange(page.Accounts.Where(account => missing.Remove(account.Id)));
-            cursor = page.End?.NextCursor;
-        }
-        while (missing.Count > 0 && !string.IsNullOrEmpty(cursor));
+            accounts.AddRange(page.Where(account => missing.Remove(account.Id)));
+            return missing.Count > 0;
+        });
+        if (failed is not null)
+            return SlackFinding<IReadOnlyList<SlackAccount>>.Without(failed);
 
         foreach (string accountId in missing)
         {
@@ -33,7 +29,10 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
             if (reply.Answer is { IsOk: true, Account: { } account })
                 accounts.Add(account);
             else if (reply.Answer?.Error is { } error && SlackErrors.OF_PERSON.Contains(error))
+            {
+                accounts.Add(new SlackAccount { Id = accountId });
                 logger.LogWarning("Slack does not say who SlackUserId={SlackUserId} in ChannelId={ChannelId} is. Error={Error}", accountId, channelId, error);
+            }
             else
                 return SlackFinding<IReadOnlyList<SlackAccount>>.Without(reply);
         }
@@ -46,18 +45,29 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
         where TAnswer : SlackPageAnswerBase<TItem>
     {
         List<TItem> items = [];
+        SlackReply<TAnswer>? failed = await ReadPagesAsync<TAnswer, TItem>(ask, page =>
+        {
+            items.AddRange(page);
+            return true;
+        });
+        return failed is null ? new SlackFinding<IReadOnlyList<TItem>>(items) : SlackFinding<IReadOnlyList<TItem>>.Without(failed);
+    }
+
+    /// <summary>Hands <paramref name="take" /> what each page lists that <paramref name="ask" /> gets for the cursor of each, while it asks for more; the reply that brought no page, null when all did.</summary>
+    private static async Task<SlackReply<TAnswer>?> ReadPagesAsync<TAnswer, TItem>(Func<string?, Task<SlackReply<TAnswer>>> ask, Func<IReadOnlyList<TItem>, bool> take)
+        where TAnswer : SlackPageAnswerBase<TItem>
+    {
         string? cursor = null;
         do
         {
             SlackReply<TAnswer> reply = await ask(cursor);
             if (reply.Answer is not { IsOk: true } page)
-                return SlackFinding<IReadOnlyList<TItem>>.Without(reply);
+                return reply;
 
-            items.AddRange(page.Items);
-            cursor = page.End?.NextCursor;
+            cursor = take(page.Items) ? page.End?.NextCursor : null;
         }
         while (!string.IsNullOrEmpty(cursor));
 
-        return new SlackFinding<IReadOnlyList<TItem>>(items);
+        return null;
     }
 }

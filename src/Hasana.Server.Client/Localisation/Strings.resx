@@ -14148,9 +14148,6 @@
   <data name="ChangeDailyCheckIn" xml:space="preserve">
     <value>Change the daily check in {0}</value>
   </data>
-  <data name="DeleteDailyCheck" xml:space="preserve">
-    <value>Delete</value>
-  </data>
   <data name="DeleteDailyCheckOf" xml:space="preserve">
     <value>Delete the daily check in {0}</value>
   </data>
@@ -14164,7 +14161,7 @@
     <value>{0}, in {1}</value>
   </data>
   <data name="DailyCheckFailed" xml:space="preserve">
-    <value>The last report was not posted</value>
+    <value>The last report failed</value>
   </data>
   <data name="DailyCheckTime" xml:space="preserve">
     <value>Time</value>

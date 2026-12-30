@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230181006_AddDailyChecks")]
+[Migration("20261230184501_AddDailyChecks")]
 partial class AddDailyChecks
 {
     /// <inheritdoc />
@@ -1092,6 +1092,10 @@ partial class AddDailyChecks
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("next_try_at");
 
+                b.Property<DateOnly?>("PassedOverOn")
+                    .HasColumnType("date")
+                    .HasColumnName("passed_over_on");
+
                 b.PrimitiveCollection<string[]>("ReportedAccounts")
                     .IsRequired()
                     .HasColumnType("text[]")
@@ -1108,6 +1112,10 @@ partial class AddDailyChecks
                 b.Property<TimeOnly>("Time")
                     .HasColumnType("time without time zone")
                     .HasColumnName("time");
+
+                b.Property<int>("UnansweredMessages")
+                    .HasColumnType("integer")
+                    .HasColumnName("unanswered_messages");
 
                 b.HasKey("Id")
                     .HasName("pk_daily_checks");

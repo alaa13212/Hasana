@@ -12,7 +12,6 @@ internal sealed class DailyCheckDays(HasanaDbContext db, TimeProvider clock) : I
             return;
 
         (DateOnly today, TimeOnly time) = (calendar.Today, calendar.TimeOfDay);
-        await db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today))
-            .ExecuteUpdateAsync(set => set.SetProperty(check => check.SettledOn, today), cancellationToken);
+        await db.DailyChecks.ExecuteUpdateAsync(set => set.SetProperty(check => check.PassedOverOn, check => check.Time <= time ? today : null), cancellationToken);
     }
 }

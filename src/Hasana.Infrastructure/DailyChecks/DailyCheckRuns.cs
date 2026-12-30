@@ -27,6 +27,20 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
             .OrderBy(check => check.Time).ThenBy(check => check.Id).Select(check => check.Id).ToListAsync(cancellationToken);
     }
 
+    public async Task DropUnfinishedAsync(CancellationToken cancellationToken)
+    {
+        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar || !await Unfinished(calendar).AnyAsync(cancellationToken))
+            return;
+
+        await db.ChangeHoldingSlackAsync(async () =>
+        {
+            foreach (DailyCheck check in await Unfinished(calendar).ToListAsync(cancellationToken))
+                check.Settle(check.BegunOn!.Value, didFail: true);
+
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
     public async Task RunAsync(long checkId, CancellationToken cancellationToken)
     {
         if (await TakeAsync(checkId, cancellationToken) is not { } run || await tokens.OpenAsync(run.Connection, cancellationToken) is not { } token)
@@ -46,34 +60,33 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         {
             if (index > 0)
                 await Task.Delay(SPACING, clock, cancellationToken);
-            if (!await NoteSendingAsync(run, parts[index], cancellationToken))
-            {
-                await ChangeAsync(run, check => check.TakenUntil = null, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!await PostAsync(run, new ReportMessage(token, new SlackPost(run.Check.ChannelId, report.Title, parts[index].Table), parts[index].AccountIds)))
                 return;
-            }
-
-            SlackReply<SlackAnswer> reply = await client.PostAsync(token, new SlackPost(run.Check.ChannelId, report.Title, parts[index].Table), cancellationToken);
-            if (reply.Answer is { IsOk: true })
-                continue;
-
-            await ChangeAsync(run, check => check.ReportedAccounts = check.ReportedAccounts.Except(parts[index].AccountIds).ToArray(), cancellationToken);
-            await GiveUpAsync(run, (reply.Answer?.Error, reply.Trouble), cancellationToken);
-            return;
         }
 
         await ChangeAsync(run, check => check.Settle(run.Day, didFail: false), cancellationToken);
     }
 
-    /// <summary>The end of a lease that starts at <paramref name="now" />, in the whole milliseconds the database keeps as they are.</summary>
+    /// <summary>The end of a lease that starts at <paramref name="now" />, in whole milliseconds.</summary>
     private static DateTimeOffset LeaseFrom(DateTimeOffset now) => DateTimeOffset.FromUnixTimeMilliseconds((now + LEASE).ToUnixTimeMilliseconds());
 
     /// <summary>The checks that today still brings a report of, their time having come, while Daily checks and Slack messages are on and nothing keeps messages from Slack.</summary>
     private IQueryable<DailyCheck> Open(WorkingCalendar calendar)
     {
         (DateTimeOffset now, DateOnly today, TimeOnly time) = (calendar.Now, calendar.Today, calendar.TimeOfDay);
-        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today)
+        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today) && check.PassedOverOn != today
                                              && db.Organisations.Any(organisation => organisation.IsSlackOn)
                                              && db.SlackConnections.Any(connection => connection.HasDailyChecks && connection.Problem == null && (connection.PausedUntil == null || connection.PausedUntil <= now)));
+    }
+
+    /// <summary>The checks that no process has and whose report was posted in part and gets no more: its day has ended or was passed over, or Daily checks are off.</summary>
+    private IQueryable<DailyCheck> Unfinished(WorkingCalendar calendar)
+    {
+        (DateTimeOffset now, DateOnly today) = (calendar.Now, calendar.Today);
+        return db.DailyChecks.Where(check => check.ReportedAccounts.Length > 0 && (check.TakenUntil == null || check.TakenUntil <= now)
+                                             && (check.BegunOn != today || check.PassedOverOn == today || !db.SlackConnections.Any(connection => connection.HasDailyChecks)));
     }
 
     /// <summary>Keeps the check with <paramref name="checkId" /> from other processes; null when it is not due any more.</summary>
@@ -95,8 +108,29 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         return run;
     }
 
-    /// <summary>Notes that <paramref name="part" /> is on its way; false when it must not go out any more, as when the day has ended or an admin changed what the report needs.</summary>
-    private async Task<bool> NoteSendingAsync(DailyCheckRun run, DailyCheckReportPart part, CancellationToken cancellationToken)
+    /// <summary>Sends <paramref name="message" /> and notes what came of it, both to their end even while Hasana shuts down; whether it arrived.</summary>
+    private async Task<bool> PostAsync(DailyCheckRun run, ReportMessage message)
+    {
+        if (!await NoteSendingAsync(run, message.AccountIds, CancellationToken.None))
+        {
+            await ChangeAsync(run, check => check.TakenUntil = null, CancellationToken.None);
+            return false;
+        }
+
+        SlackReply<SlackAnswer> reply = await client.PostAsync(message.Token, message.Post, CancellationToken.None);
+        if (reply.Answer is { IsOk: true })
+        {
+            await ChangeAsync(run, check => check.NoteArrival(), CancellationToken.None);
+            return true;
+        }
+
+        await ChangeAsync(run, check => check.NoteLoss(message.AccountIds), CancellationToken.None);
+        await GiveUpAsync(run, (reply.Answer?.Error, reply.Trouble), CancellationToken.None);
+        return false;
+    }
+
+    /// <summary>Notes that a message about <paramref name="accountIds" /> is on its way; false when it must not go out any more, as when the day has ended or an admin changed what the report needs.</summary>
+    private async Task<bool> NoteSendingAsync(DailyCheckRun run, IReadOnlyList<string> accountIds, CancellationToken cancellationToken)
     {
         bool canGo = false;
         await db.ChangeHoldingSlackAsync(async () =>
@@ -107,10 +141,10 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
                 || !await db.SlackConnections.AnyAsync(connection => connection.EncryptedToken == run.Connection.EncryptedToken, cancellationToken))
                 return;
 
-            check.ReportedAccounts = [.. check.ReportedAccounts, .. part.AccountIds];
-            check.TakenUntil = LeaseFrom(calendar.Now);
+            DateTimeOffset until = LeaseFrom(calendar.Now);
+            check.NoteSending(accountIds, until);
             await db.SaveChangesAsync(cancellationToken);
-            run.TakenUntil = check.TakenUntil.Value;
+            run.TakenUntil = until;
             canGo = true;
         });
         return canGo;
@@ -153,12 +187,15 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
             .ToDictionaryAsync(link => link.SlackUserId, cancellationToken);
         long[] personIds = linked.Values.Select(link => link.PersonId).ToArray();
         Dictionary<long, MemberFigures> figures = (await db.Tasks.Where(task => task.ClosedAt == null && personIds.Contains(task.AssigneeId!.Value))
-            .SelectTested(db.IsLateOn(today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate, IsPlanned = task.DueDate >= today || db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) })
+            .SelectTested(db.IsLateOn(today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate, IsFutureDue = task.DueDate >= today || db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) })
             .GroupBy(task => task.PersonId)
-            .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasPlanned = tasks.Any(task => task.IsPlanned) })
-            .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasPlanned));
+            .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasFutureDue = tasks.Any(task => task.IsFutureDue) })
+            .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasFutureDue));
         return accounts.Select(account => linked.TryGetValue(account.Id, out var link)
             ? new ReportedMember(account.Id, link.Name, figures.GetValueOrDefault(link.PersonId, MemberFigures.NONE))
             : new ReportedMember(account.Id, account.ShownName, null)).ToList();
     }
+
+    /// <summary>A message of a report, sent with <paramref name="Token" />, and Slack's ids of the accounts in it.</summary>
+    private sealed record ReportMessage(string Token, SlackPost Post, IReadOnlyList<string> AccountIds);
 }

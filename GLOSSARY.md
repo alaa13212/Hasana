@@ -461,7 +461,7 @@ The tie between a person and their one account in the Slack workspace the organi
 _Avoid_: Slack member, matched account
 
 **Daily check**:
-A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks and never the name of a task, project or team.
+A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks.
 _Avoid_: Daily report, standup, digest
 
 **Reminder hour**:

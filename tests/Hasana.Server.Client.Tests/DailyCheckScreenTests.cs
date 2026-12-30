@@ -72,7 +72,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         AnswerChecks(ON);
         Server.Refuse<IDailyCheckService, IReadOnlyList<string>>(service => service.FindMissingPermissionsAsync(default), Refusal.SlackUnreachable);
 
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
 
         Assert.Contains(told, section.Find("#daily-checks").TextContent, StringComparison.Ordinal);
         Assert.NotNull(section.Find("#daily-check-steps"));
@@ -80,14 +80,14 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "design-daily 13:00, in English", "sales-daily The last report was not posted 09:30, in العربية")]
-    [InlineData("ar", "design-daily 13:00، بلغة English", "sales-daily لم يُنشر التقرير الأخير 09:30، بلغة العربية")]
+    [InlineData("en", "design-daily 13:00, in English", "sales-daily The last report failed 09:30, in العربية")]
+    [InlineData("ar", "design-daily 13:00، بلغة English", "sales-daily فشل التقرير الأخير 09:30، بلغة العربية")]
     public void Each_check_shows_its_channel_time_and_language_and_whether_its_last_report_failed(string code, string first, string second)
     {
         UseLanguage(code);
         AnswerChecks(ON);
 
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
 
         Assert.Equal([first, second], section.FindAll("#daily-check-list > li > .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll("bdi, .badge, .text-muted").Select(WordsOf))));
         Assert.Empty(section.FindAll("#daily-checks-slack-off, #daily-checks-kept"));
@@ -102,7 +102,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerChecks(ON with { IsSlackOn = false });
 
-        Assert.StartsWith(told, Render<DailyChecksSection>().Find("#daily-checks-slack-off").TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(told, RenderSection().Find("#daily-checks-slack-off").TextContent, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -113,7 +113,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerChecks(ON with { IsOn = false });
 
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
 
         Assert.StartsWith(told, section.Find("#daily-checks-kept").TextContent, StringComparison.Ordinal);
         Assert.Equal(2, section.FindAll("#daily-check-list > li").Count);
@@ -129,7 +129,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         AnswerChecks(ON with { Checks = [] });
         Server.Answer<IDailyCheckService, IReadOnlyList<SlackChannel>>(service => service.GetChannelsAsync(default), [new SlackChannel("C1", "design-daily", true), new SlackChannel("C2", "open", false)]);
         Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.MakeAsync(default!, default), ON with { Checks = [DAILY] });
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
         await section.Find("#new-daily-check-open").ClickAsync();
         await section.Find("#new-daily-check-form").SubmitAsync();
         Assert.Contains(missing, section.Find("#new-daily-check-form").TextContent, StringComparison.Ordinal);
@@ -147,6 +147,64 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Channel: Choose a channel", "Choose a channel.")]
+    [InlineData("ar", "القناة: اختر قناة", "اختر قناة.")]
+    public async Task Each_opening_of_the_new_check_dialog_starts_with_no_channel(string code, string none, string missing)
+    {
+        UseLanguage(code);
+        AnswerChecks(ON);
+        AnswerChannels(new SlackChannel("C1", "design-daily", true));
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        await section.Find("#new-daily-check-open").ClickAsync();
+        await section.Find("#daily-check-channel").ClickAsync();
+        await section.Find("#daily-check-channel-option-0").ClickAsync();
+        AnswerChannels();
+
+        await section.Find("#new-daily-check-open").ClickAsync();
+        Assert.Equal(none, Plain(section.Find("#daily-check-channel").GetAttribute("aria-label")!));
+        await section.Find("#new-daily-check-form").SubmitAsync();
+
+        Assert.Contains(missing, section.Find("#new-daily-check-form").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Server.CallsTo<IDailyCheckService>(service => service.MakeAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_older_answer_about_the_channels_changes_nothing_once_a_later_one_came(bool isRefused)
+    {
+        AnswerChecks(ON);
+        TaskCompletionSource<IReadOnlyList<SlackChannel>> older = Server.HoldNext<IDailyCheckService, IReadOnlyList<SlackChannel>>(service => service.GetChannelsAsync(default));
+        AnswerChannels(new SlackChannel("C1", "design-daily", true));
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        Task first = section.Find("#new-daily-check-open").ClickAsync();
+        await section.Find("#new-daily-check-open").ClickAsync();
+
+        if (isRefused)
+            older.SetException(new RefusedException(Refusal.SlackUnreachable));
+        else
+            older.SetResult([new SlackChannel("C2", "stale", true)]);
+        await first;
+
+        await section.Find("#daily-check-channel").ClickAsync();
+        Assert.Contains("design-daily", section.Find("#daily-check-channel-option-0").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_steps_say_nothing_of_pasting_a_token_while_the_page_takes_no_keys()
+    {
+        AnswerChecks(ON);
+        AnswerMissing(SlackPermissions.PEOPLE);
+        Server.Answer<ISlackConnectionService, SlackSettings>(service => service.GetSettingsAsync(default), CONNECTED with { Manifest = null });
+
+        IRenderedComponent<SlackPage> page = Render<SlackPage>();
+
+        Assert.Empty(page.FindAll("#slack-keys"));
+        Assert.DoesNotContain("Replace the keys", page.Find("#daily-check-steps").TextContent, StringComparison.Ordinal);
+        Assert.Equal(2, page.FindAll("#daily-check-steps > li").Count);
+    }
+
+    [Theory]
     [InlineData("en", "The Slack app lacks a permission daily checks need.")]
     [InlineData("ar", "ينقص تطبيق Slack صلاحية تحتاج إليها المتابعة اليومية.")]
     public async Task The_new_check_dialog_says_why_there_are_no_channels(string code, string told)
@@ -154,7 +212,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerChecks(ON);
         Server.Refuse<IDailyCheckService, IReadOnlyList<SlackChannel>>(service => service.GetChannelsAsync(default), Refusal.SlackPermissionMissing);
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
 
         await section.Find("#new-daily-check-open").ClickAsync();
 
@@ -169,7 +227,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerChecks(ON);
         Server.Refuse<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), Refusal.DailyCheckChangedMeanwhile);
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
         await section.Find("#edit-daily-check-4-open").ClickAsync();
         Assert.Equal(title, WordsOf(section.Find("#edit-daily-check-4-title")));
         await section.Find("#daily-check-4-time").ChangeAsync(string.Empty);
@@ -196,7 +254,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerChecks(ON);
         Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.DeleteAsync(default, default), ON with { Checks = [FAILED] });
-        IRenderedComponent<DailyChecksSection> section = Render<DailyChecksSection>();
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
         Assert.Contains(message, section.Find("#delete-daily-check-4-dialog").TextContent, StringComparison.Ordinal);
         AnswerChecks(ON with { Checks = [FAILED] });
 
@@ -236,9 +294,15 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Assert.All([turned, on, made, check], told => Assert.Contains(told, words, StringComparison.Ordinal));
     }
 
+    private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));
+
     /// <summary>The words of <paramref name="element" /> with one space between them and without the marks that isolate names.</summary>
     private static string WordsOf(IElement element) =>
-        string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
+        Plain(string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+    private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
+
+    private void AnswerChannels(params IReadOnlyList<SlackChannel> channels) => Server.Answer<IDailyCheckService, IReadOnlyList<SlackChannel>>(service => service.GetChannelsAsync(default), channels);
 
     private void AnswerChecks(DailyCheckSettings settings) => Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), settings);
 

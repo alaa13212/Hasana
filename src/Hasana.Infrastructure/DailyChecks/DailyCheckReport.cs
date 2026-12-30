@@ -57,7 +57,7 @@ internal sealed class DailyCheckReport(Language language)
     private static int LengthOf(IReadOnlyList<string> row) => row.Sum(cell => cell.Length);
 
     private IReadOnlyList<string> RowOf(ReportedMember member) => member.Figures is { } figures
-        ? [member.Name, figures.Total.ToString(_culture), figures.Overdue.ToString(_culture), figures.HasPlanned ? YES : NO]
+        ? [member.Name, figures.Total.ToString(_culture), figures.Overdue.ToString(_culture), figures.HasFutureDue ? YES : NO]
         : [member.Name, UNKNOWN, UNKNOWN, UNKNOWN];
 
     private string WordsOf(string key) => STRINGS.GetString(key, _culture) ?? throw new InvalidOperationException($"DailyCheckStrings has no {key}.");

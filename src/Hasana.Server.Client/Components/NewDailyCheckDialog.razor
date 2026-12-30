@@ -1,0 +1,39 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@inject IDailyCheckService Checks
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="new-daily-check" Title="@Localizer["NewDailyCheck"]" ButtonClass="btn-ghost btn-sm" Model="_form" Send="MakeAsync" OnOpening="StartAsync">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Refusal is null)
+    {
+        <SlackChannelField Id="daily-check-channel" Channels="_channels" @bind-Value="_form.ChannelId"/>
+    }
+    <TimeField Id="daily-check-time" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="_form.Time"/>
+    <LanguageField Id="daily-check-language" @bind-Value="_form.Language"/>
+</FormDialog>
+
+@code {
+    private NewDailyCheckForm _form = new();
+    private IReadOnlyList<SlackChannel>? _channels;
+
+    /// <summary>Runs with the organisation's Daily checks once one was made.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<DailyCheckSettings> OnMade { get; set; }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<SlackChannel> channels = await Checks.GetChannelsAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _channels = channels;
+    }
+
+    /// <summary>Starts a new form and reads the channels it offers.</summary>
+    private Task StartAsync()
+    {
+        (_form, _channels) = (new NewDailyCheckForm(), null);
+        return LoadAsync();
+    }
+
+    private async Task MakeAsync(NewDailyCheckForm form) => await OnMade.InvokeAsync(await Checks.MakeAsync(form, CancellationToken.None));
+}

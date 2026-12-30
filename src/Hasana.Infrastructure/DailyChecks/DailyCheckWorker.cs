@@ -9,11 +9,15 @@ internal sealed class DailyCheckWorker(IServiceScopeFactory scopes, TimeProvider
 {
     private const int MAX_AT_ONCE = 8;
 
-    protected override TimeSpan Interval { get; } = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(10);
+
+    protected override TimeSpan Interval => POLL_INTERVAL;
 
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        IReadOnlyList<long> due = await services.GetRequiredService<IDailyCheckRuns>().ReadDueAsync(cancellationToken);
+        IDailyCheckRuns runs = services.GetRequiredService<IDailyCheckRuns>();
+        await runs.DropUnfinishedAsync(cancellationToken);
+        IReadOnlyList<long> due = await runs.ReadDueAsync(cancellationToken);
         await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = MAX_AT_ONCE, CancellationToken = cancellationToken }, async (checkId, token) =>
         {
             await using AsyncServiceScope scope = Scopes.CreateAsyncScope();

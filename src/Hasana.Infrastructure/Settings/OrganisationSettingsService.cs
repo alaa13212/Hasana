@@ -36,7 +36,7 @@ internal sealed class OrganisationSettingsService(
         if (form.AttachmentSizeLimitMegabytes > ceiling.Megabytes)
             throw new RefusedException(Refusal.InvalidAttachmentSizeLimit);
 
-        await db.ChangeHoldingOrganisationAsync(async () =>
+        await db.ChangeHoldingSlackAsync(() => db.ChangeHoldingOrganisationAsync(async () =>
         {
             Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
             OrganisationSettingsEdit edit = form.ToEdit();
@@ -60,7 +60,7 @@ internal sealed class OrganisationSettingsService(
                 await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
             if (!organisation.IsSlackOn)
                 await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
-        });
+        }));
     }
 
     public async Task<int> CountFormsOpenToAnyoneAsync(CancellationToken cancellationToken)

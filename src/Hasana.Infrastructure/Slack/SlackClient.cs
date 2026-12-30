@@ -27,6 +27,11 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
     private const string CHANNEL = "channel";
     private const string CURSOR = "cursor";
     private const string LIMIT = "limit";
+    private const string USER = "user";
+    private const string CHANNEL_TYPES = "types";
+    private const string PUBLIC_AND_PRIVATE = "public_channel,private_channel";
+    private const string WITHOUT_ARCHIVED = "exclude_archived";
+    private const string YES = "true";
 
     /// <summary>The header in which Slack names the permissions of the token it was asked with.</summary>
     private const string PERMISSIONS_HEADER = "X-OAuth-Scopes";
@@ -53,7 +58,7 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
         })), cancellationToken);
 
     public Task<SlackReply<SlackChannelsAnswer>> ReadChannelsAsync(string token, SlackPage page, CancellationToken cancellationToken) =>
-        AskAsync<SlackChannelsAnswer>(new SlackRequest(LIST_CHANNELS, PageForm(page, ("types", "public_channel,private_channel"), ("exclude_archived", "true")), token), cancellationToken);
+        AskAsync<SlackChannelsAnswer>(new SlackRequest(LIST_CHANNELS, PageForm(page, (CHANNEL_TYPES, PUBLIC_AND_PRIVATE), (WITHOUT_ARCHIVED, YES)), token), cancellationToken);
 
     public Task<SlackReply<SlackChannelAnswer>> ReadChannelAsync(string token, string channelId, CancellationToken cancellationToken) =>
         AskAsync<SlackChannelAnswer>(new SlackRequest(FIND_CHANNEL, new FormUrlEncodedContent(new Dictionary<string, string> { [CHANNEL] = channelId }), token), cancellationToken);
@@ -65,7 +70,7 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
         AskAsync<SlackAccountsAnswer>(new SlackRequest(LIST_ACCOUNTS, PageForm(page), token), cancellationToken);
 
     public Task<SlackReply<SlackAccountAnswer>> ReadAccountAsync(string token, string accountId, CancellationToken cancellationToken) =>
-        AskAsync<SlackAccountAnswer>(new SlackRequest(FIND_ACCOUNT, new FormUrlEncodedContent(new Dictionary<string, string> { ["user"] = accountId }), token), cancellationToken);
+        AskAsync<SlackAccountAnswer>(new SlackRequest(FIND_ACCOUNT, new FormUrlEncodedContent(new Dictionary<string, string> { [USER] = accountId }), token), cancellationToken);
 
     public Task<SlackReply<SlackAnswer>> PostAsync(string token, SlackPost post, CancellationToken cancellationToken) =>
         AskAsync<SlackAnswer>(new SlackRequest(POST_MESSAGE, JsonContent.Create(new Message(post.ReceiverId, post.Text) { Blocks = post.Table is null ? null : [TableBlock.Of(post.Table)] }), token), cancellationToken);

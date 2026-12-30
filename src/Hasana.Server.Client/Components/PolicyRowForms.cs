@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>The forms a Team policies section keeps open: one per row being changed, and one for the row being added.</summary>
+/// <summary>The forms a list of settings keeps open: one per row being changed, and one for the row being added.</summary>
 public sealed class PolicyRowForms<TRow, TForm>(Func<TRow, long> idOf, Func<TRow, TForm> fill) where TForm : class, new()
 {
     private readonly Dictionary<long, TForm> _changing = new();
