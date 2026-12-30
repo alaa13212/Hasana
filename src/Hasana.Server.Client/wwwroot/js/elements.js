@@ -269,10 +269,10 @@ function showOverPage(menu) {
         else
             following.abort();
     };
-    const sizes = new ResizeObserver(() => follow(takeGrowth));
+    const sizes = new ResizeObserver(() => follow(takeSize));
     sizes.observe(menu);
     signal.addEventListener("abort", () => sizes.disconnect());
-    menu.addEventListener("pointerleave", () => follow(keepInWindow), { signal });
+    menu.addEventListener("pointerleave", () => follow(placeAtOpener), { signal });
     window.addEventListener("resize", () => follow(placeOverPage), { signal });
     document.addEventListener("scroll", event => {
         if (!menu.contains(event.target))
@@ -292,17 +292,28 @@ function placeOverPage(menu) {
     menu.style.setProperty("--opener-size", `${opener.right - opener.left}px`);
     const height = menu.offsetHeight;
     const isAbove = opener.bottom + GAP_PX + height > clientHeight - EDGE_PX && opener.top - GAP_PX - height >= EDGE_PX;
-    const isRightToLeft = getComputedStyle(menu).direction === "rtl";
     menu.classList.toggle("is-above", isAbove);
+    placeAtOpener(menu);
+}
+
+/** Puts a popover menu at what opened it, on the side of it where the menu stands, moved the least that puts all of it in the window; nothing for a sheet on a phone. */
+function placeAtOpener(menu) {
+    if (menu.hasAttribute(PHONE_SHEET) && isPhone())
+        return;
+
+    const opener = menu.parentElement.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const isAbove = menu.classList.contains("is-above");
+    const isRightToLeft = getComputedStyle(menu).direction === "rtl";
     menu.style[isRightToLeft ? "right" : "left"] = `${isRightToLeft ? clientWidth - opener.right : opener.left}px`;
     menu.style[isAbove ? "bottom" : "top"] = isAbove ? `${clientHeight - opener.top + GAP_PX}px` : `${opener.bottom + GAP_PX}px`;
     keepInWindow(menu);
 }
 
-/** Keeps a popover menu that has grown in the window, without moving what the pointer is on: until it leaves, the menu scrolls instead. */
-function takeGrowth(menu) {
+/** Keeps a popover menu whose size changed at what opened it and in the window, without moving what the pointer is on: until it leaves, the menu scrolls instead. */
+function takeSize(menu) {
     if (!menu.matches(":hover")) {
-        keepInWindow(menu);
+        placeAtOpener(menu);
         return;
     }
 

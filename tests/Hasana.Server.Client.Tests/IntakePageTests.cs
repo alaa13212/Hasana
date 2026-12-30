@@ -256,7 +256,8 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         await pane.Find("#accept-task-form").SubmitAsync();
 
-        Assert.Contains(refused, pane.Find("#accept-task").TextContent);
+        Assert.Equal(refused, pane.Find("#accept-assignee-refusal").TextContent.Trim());
+        Assert.Single(pane.FindAll("#accept-task [data-refusal]"));
         Assert.Empty(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
 
         pane.Pick("accept-assignee", 1);

@@ -10,6 +10,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 
@@ -101,6 +102,18 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
 
         Assert.Empty(triaged.Members!);
         Assert.Equal((Organisation.DEFAULT_MEMBER_CAPACITY, null, null), (triaged.MemberCapacity, seen.Members, seen.MemberCapacity));
+    }
+
+    [Fact]
+    public async Task An_Intake_tells_how_many_tasks_wait_there_that_the_person_may_not_read()
+    {
+        long secret = await Cast.Lina.CreateProjectAsync("Reorganisation", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Lina.AssignTeamAsync(await Cast.Lina.QuickAddAsync(secret, "Merge teams"), Cast.ArtId);
+        await using McpClient omar = await OpenAsync(Cast.Omar, AgentAccess.ReadOnly);
+
+        AgentIntakeTeam seen = (await omar.ReadAsync<AgentIntakeList>("list_intake", new { teamId = Cast.ArtId })).Teams[0];
+
+        Assert.Equal((0, 1), (seen.Tasks.Count, seen.HiddenCount));
     }
 
     [Fact]

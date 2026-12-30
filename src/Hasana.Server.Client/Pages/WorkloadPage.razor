@@ -1,7 +1,6 @@
 @attribute [Route(WorkloadPage.ROUTE)]
 @attribute [Route(WorkloadPage.PORTFOLIO_ROUTE)]
 @inherits ActingComponentBase
-@using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.SignIn
@@ -11,12 +10,13 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Rebalancing
+@using Hasana.Server.Client.Triage
 @using Hasana.Server.Client.Undo
 @using Hasana.Application.Teams
 @inject ITeamService TeamService
 @inject IWorkloadService Workloads
 @inject IWorkloadMoveService Moves
-@inject IIntakeService Intake
+@inject ITriage Triage
 @inject IUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -251,13 +251,13 @@ else
         _intakePicked = null;
     }
 
-    /// <summary>Claims <paramref name="task" /> from its Intake for the reader and closes its pane.</summary>
+    /// <summary>Claims <paramref name="task" /> from its Intake for the reader, who is told so, and closes its pane.</summary>
     private Task ClaimAsync(WorkloadTask task)
     {
         WorkloadSeat? own = _intakePicked is { } intake && Me is { } me ? new WorkloadSeat(intake.TeamId, me.Id) : null;
         WorkloadMoveForm claim = new() { Scope = Scope, TaskId = task.TaskId!.Value, Seat = own };
         _intakePicked = null;
-        return ActAsync(() => _workload.MakeAsync(workload => Moved(workload, claim), () => Intake.ClaimAsync(claim.TaskId, CancellationToken.None)));
+        return ActAsync(() => _workload.MakeAsync(workload => Moved(workload, claim), () => Triage.ClaimAsync(new TriagedTask(claim.TaskId, task.Name!), Me?.Id)));
     }
 
     /// <summary><paramref name="workload" /> once <paramref name="move" /> is made; the same one while the calendar is read.</summary>

@@ -57,6 +57,36 @@ test("a menu over the page that widens as its options arrive stays whole in the 
     assert.deepEqual([arabic.left, arabic.right], [EDGE_PX, EDGE_PX + 320]);
 });
 
+test("a menu over the page that shrinks after it was moved stands at what opened it again, in English and Arabic", () => {
+    const english = open({ top: 300, bottom: 330, left: 1000, right: 1030 }, 400);
+    english.widen(320);
+    english.grow(500);
+    assert.deepEqual([english.left, english.top], [WIDTH - EDGE_PX - 320, HEIGHT - EDGE_PX - 500]);
+    english.widen(200);
+    english.grow(100);
+    assert.deepEqual([english.left, english.top, english.classes.has("is-above")], [1000, 336, false]);
+
+    const arabic = open({ top: 600, bottom: 630, left: 250, right: 280 }, 400, "rtl");
+    arabic.widen(320);
+    assert.equal(arabic.left, EDGE_PX);
+    arabic.widen(200);
+    arabic.grow(100);
+    assert.deepEqual([arabic.right, arabic.bottom, arabic.classes.has("is-above")], [280, 594, true]);
+});
+
+test("a menu over the page that shrinks under the pointer stands at what opened it again once the pointer leaves", () => {
+    const menu = open({ top: 100, bottom: 130, left: 1000, right: 1030 }, 400);
+    menu.widen(320);
+    const moved = menu.left;
+
+    menu.point(true);
+    menu.widen(200);
+    assert.equal(menu.left, moved);
+
+    menu.point(false);
+    assert.equal(menu.left, 1000);
+});
+
 test("a menu over the page that widens under the pointer stays where it is and is narrowed to the window until the pointer leaves", () => {
     const menu = open({ top: 100, bottom: 130, left: 1000, right: 1030 }, 400);
 
@@ -92,7 +122,7 @@ function open(opener, height, direction = "ltr") {
         showPopover: () => shown.push("menu"),
         previousElementSibling: { showPopover: () => shown.push("backdrop") },
         parentElement: { getBoundingClientRect: () => ({ left: 0, right: 100, ...opener }) },
-        classList: { remove: name => classes.delete(name), toggle: (name, isOn) => isOn ? classes.add(name) : classes.delete(name) }
+        classList: { contains: name => classes.has(name), remove: name => classes.delete(name), toggle: (name, isOn) => isOn ? classes.add(name) : classes.delete(name) }
     };
     globalThis.window = new EventTarget();
     globalThis.document = Object.assign(new EventTarget(), { getElementById: () => menu, documentElement: { clientWidth: WIDTH, clientHeight: HEIGHT } });
