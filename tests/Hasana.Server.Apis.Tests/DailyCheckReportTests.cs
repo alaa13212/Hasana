@@ -16,8 +16,8 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyCheckTestsBase(postgres)
 {
-    private const string HEADING = "Name|Total|Overdue|Future Due";
-    private const string RAMI = "rami|–|–|–";
+    private const string HEADING = "Name|Total|Overdue|Future Due|Daily Update";
+    private const string RAMI = "rami|–|–|–|❌";
 
     [Fact]
     public async Task The_report_arrives_at_its_time_and_shows_those_Hasana_does_not_know_by_their_Slack_name()
@@ -28,18 +28,18 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
 
         await PassAndRunAsync(SECOND);
 
-        Assert.Equal([HEADING, "Huda Karim|0|0|❌", RAMI], RowsOf(Assert.Single(ReportsIn())));
+        Assert.Equal([HEADING, "Huda Karim|0|0|❌|❌", RAMI], RowsOf(Assert.Single(ReportsIn())));
         Assert.Equal("Daily check", ReportsIn()[0]["text"]!.GetValue<string>());
     }
 
     [Fact]
     public async Task The_report_is_in_the_language_of_the_check()
     {
-        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, Language.ARABIC));
+        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, Language.ARABIC, DailyCheckValues.FIRST_REASONS));
 
         await PassAndRunAsync(HOUR);
 
-        Assert.Equal("الاسم|الإجمالي|المتأخرة|المستحقة لاحقًا", RowsOf(Assert.Single(ReportsIn()))[0]);
+        Assert.Equal("الاسم|الإجمالي|المتأخرة|المستحقة لاحقًا|التحديث اليومي", RowsOf(Assert.Single(ReportsIn()))[0]);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         await Huda.QuickAddOwnAsync(ProjectId, "An open task");
         await Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = await Huda.QuickAddOwnAsync(ProjectId, "A completed task"), Status = WorkStatus.Done }, Ct);
 
-        Assert.Equal("Huda Karim|3|0|❌", await HudasRowAsync());
+        Assert.Equal("Huda Karim|3|0|❌|❌", await HudasRowAsync());
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         if (isPaused)
             await Workspace.PauseAsync(task);
 
-        Assert.Equal($"Huda Karim|{expected}", await HudasRowAsync());
+        Assert.Equal($"Huda Karim|{expected}|❌", await HudasRowAsync());
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         long task = await Huda.QuickAddAsync(new QuickAddForm { ProjectId = ProjectId, Name = "Sketch", OwnDueDate = TODAY.AddDays(3) });
         await Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
 
-        Assert.Equal("Huda Karim|0|0|❌", await HudasRowAsync());
+        Assert.Equal("Huda Karim|0|0|❌|❌", await HudasRowAsync());
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
 
         await PassAndRunAsync(HOUR);
 
-        Assert.Equal([HEADING, "Huda Karim|1|0|❌", $"{RAMIS_ACCOUNT}|–|–|–"], RowsOf(Assert.Single(ReportsIn())));
+        Assert.Equal([HEADING, "Huda Karim|1|0|❌|❌", $"{RAMIS_ACCOUNT}|–|–|–|❌"], RowsOf(Assert.Single(ReportsIn())));
         Assert.Contains($"ChannelId={CHANNEL}", Workspace.Server.Log.Single($"SlackUserId={RAMIS_ACCOUNT}"), StringComparison.Ordinal);
     }
 
@@ -315,13 +315,14 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
 
         await PassAndRunAsync(HOUR);
 
-        Assert.Contains("<!channel> *rami* & <@U0HUDA>|–|–|–", RowsOf(Assert.Single(ReportsIn())));
+        Assert.Contains("<!channel> *rami* & <@U0HUDA>|–|–|–|❌", RowsOf(Assert.Single(ReportsIn())));
         string posted = ReportsIn()[0].ToJsonString();
         Assert.All(["Sketch", "Spring release", "Art"], name => Assert.DoesNotContain(name, posted, StringComparison.Ordinal));
     }
 
     [Theory]
     [InlineData("conversations.members")]
+    [InlineData("conversations.history")]
     [InlineData("users.list")]
     public async Task A_Slack_that_does_not_answer_is_tried_again_the_same_day_and_holds_up_no_personal_message(string method)
     {
@@ -401,12 +402,14 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Single(ReportsIn());
     }
 
-    [Fact]
-    public async Task A_channel_whose_members_Slack_does_not_give_stops_that_report_alone()
+    [Theory]
+    [InlineData("conversations.members")]
+    [InlineData("conversations.history")]
+    public async Task A_channel_whose_members_or_messages_Slack_does_not_give_stops_that_report_alone(string method)
     {
         await MakeAsync();
         await MakeAsync(OTHER_CHANNEL);
-        Slack.Errors["conversations.members"] = "access_denied";
+        Slack.Errors[method] = "access_denied";
         Slack.RefusedChannel = CHANNEL;
 
         await PassAndRunAsync(HOUR);
@@ -445,6 +448,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         await PassAndRunAsync(MINUTE);
 
         Assert.Equal(members, ReportsIn().SelectMany(report => RowsOf(report).Skip(1)).Select(row => row.Split('|')[0]));
+        Assert.Equal([1, 0], ReportsIn().Select(report => OpeningOf(report).Count));
         Assert.Empty(await ReportedAccountsAsync());
         Assert.False(await DidLastRunFailAsync());
     }

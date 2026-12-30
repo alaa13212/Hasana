@@ -1,5 +1,6 @@
 @using System.Globalization
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.DailyChecks
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
@@ -72,10 +73,13 @@
               <span>@Localizer.WithUserText("NamedValue", Localizer["AllowedDomains"].Value, new ListedText(parts.Skip(2).ToList()))</span>
           </span>;
 
-    /// <summary>A Daily check as the change list recorded it: nothing, or its channel, its time and its language.</summary>
+    /// <summary>A Daily check as the change list recorded it: nothing, or its channel, its time, its language and its reasons to mention people.</summary>
     private RenderFragment Check(IReadOnlyList<string> parts) => parts.Count == 0
         ? Words(Localizer["NoValue"])
-        : Localizer.WithUserText("NamedValue", parts[0], Localizer["DailyCheckSettings", TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture).ToTimeOfDay(), (Language.Find(parts[2])?.NativeName ?? parts[2]).Isolated()].Value);
+        : @<span class="flex min-w-0 flex-col wrap-anywhere">
+              <span>@Localizer.WithUserText("NamedValue", parts[0], Localizer["DailyCheckSettings", TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture).ToTimeOfDay(), (Language.Find(parts[2])?.NativeName ?? parts[2]).Isolated()].Value)</span>
+              <span>@Localizer.MentionsFor(Enum.Parse<MentionReason>(parts[3]))</span>
+          </span>;
 
     private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 

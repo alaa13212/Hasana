@@ -53,16 +53,23 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
             return;
         }
 
-        DailyCheckReport report = new(run.Check.Language);
-        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(accounts, run.Day, cancellationToken);
-        IReadOnlyList<DailyCheckReportPart> parts = report.Write(members.Where(member => !run.Check.ReportedAccounts.Contains(member.AccountId)));
+        SlackFinding<IReadOnlySet<string>> posters = await directory.ReadPostersAsync(token, new SlackChannelSince(run.Check.ChannelId, run.DayStart), cancellationToken);
+        if (posters.Found is not { } posterIds)
+        {
+            await GiveUpAsync(run, (posters.Error, posters.Trouble), cancellationToken);
+            return;
+        }
+
+        DailyCheckReport report = new(run.Check.Language, run.Check.Reasons);
+        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(new ChannelPeople(accounts, posterIds), run.Day, cancellationToken);
+        IReadOnlyList<DailyCheckReportPart> parts = report.Write(members, run.Check.ReportedAccounts);
         for (int index = 0; index < parts.Count; index++)
         {
             if (index > 0)
                 await Task.Delay(SPACING, clock, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!await PostAsync(run, new ReportMessage(token, new SlackPost(run.Check.ChannelId, report.Title, parts[index].Table), parts[index].AccountIds)))
+            if (!await PostAsync(run, new ReportMessage(token, new SlackPost(run.Check.ChannelId, report.Title, parts[index].Table) { Opening = parts[index].Opening }, parts[index].AccountIds)))
                 return;
         }
 
@@ -100,7 +107,7 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
                 return;
 
             DailyCheck check = await db.DailyChecks.SingleAsync(item => item.Id == checkId, cancellationToken);
-            run = new DailyCheckRun(check, await db.SlackConnections.AsNoTracking().SingleAsync(cancellationToken), calendar.Today) { TakenUntil = LeaseFrom(calendar.Now) };
+            run = new DailyCheckRun(check, await db.SlackConnections.AsNoTracking().SingleAsync(cancellationToken), calendar.Today) { DayStart = calendar.StartOf(calendar.Today), TakenUntil = LeaseFrom(calendar.Now) };
             check.Take(run.Day, run.TakenUntil);
             await db.SaveChangesAsync(cancellationToken);
         });
@@ -197,9 +204,9 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         logger.LogWarning("Slack refused the report of DailyCheckId={DailyCheckId} in ChannelId={ChannelId} with Error={Error}.", run.Check.Id, run.Check.ChannelId, error);
     }
 
-    private async Task<IReadOnlyList<ReportedMember>> ReadMembersAsync(IReadOnlyList<SlackAccount> accounts, DateOnly today, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ReportedMember>> ReadMembersAsync(ChannelPeople channel, DateOnly today, CancellationToken cancellationToken)
     {
-        string[] accountIds = accounts.Select(account => account.Id).ToArray();
+        string[] accountIds = channel.Accounts.Select(account => account.Id).ToArray();
         Dictionary<string, RecognisedSlackAccount> recognised = await db.RecognisedSlackAccounts().Where(account => accountIds.Contains(account.SlackUserId))
             .ToDictionaryAsync(account => account.SlackUserId, cancellationToken);
         long[] personIds = recognised.Values.Select(account => account.PersonId).ToArray();
@@ -208,10 +215,13 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
             .GroupBy(task => task.PersonId)
             .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasFutureDue = tasks.Any(task => task.IsFutureDue) })
             .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasFutureDue));
-        return accounts.Select(account => recognised.TryGetValue(account.Id, out RecognisedSlackAccount? known)
-            ? new ReportedMember(account.Id, known.PersonName, figures.GetValueOrDefault(known.PersonId, MemberFigures.NONE))
-            : new ReportedMember(account.Id, account.ShownName, null)).ToList();
+        return channel.Accounts.Select(account => recognised.TryGetValue(account.Id, out RecognisedSlackAccount? known)
+            ? new ReportedMember(account.Id, known.PersonName, figures.GetValueOrDefault(known.PersonId, MemberFigures.NONE), channel.PosterIds.Contains(account.Id))
+            : new ReportedMember(account.Id, account.ShownName, null, channel.PosterIds.Contains(account.Id))).ToList();
     }
+
+    /// <summary>The accounts of the people in a channel, and Slack's ids of the accounts that posted there that day.</summary>
+    private sealed record ChannelPeople(IReadOnlyList<SlackAccount> Accounts, IReadOnlySet<string> PosterIds);
 
     /// <summary>A message of a report, sent with <paramref name="Token" />, and Slack's ids of the accounts in it.</summary>
     private sealed record ReportMessage(string Token, SlackPost Post, IReadOnlyList<string> AccountIds);

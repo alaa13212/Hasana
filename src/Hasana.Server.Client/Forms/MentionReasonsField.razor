@@ -1,0 +1,28 @@
+@using Hasana.Domain.DailyChecks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<fieldset id="@Id" class="fieldset" aria-describedby="@HintId">
+    <legend class="fieldset-legend">@Localizer["MentionReasons"]</legend>
+    @foreach (MentionReason reason in MentionReasons.ALL)
+    {
+        bool isOn = Value.HasFlag(reason);
+        <ToggleField @key="reason" Id="@($"{Id}-{reason}")" Label="@Localizer.Name(reason)" Value="isOn" ValueChanged="() => ValueChanged.InvokeAsync(Value ^ reason)" ValueExpression="() => isOn"/>
+    }
+    <p id="@HintId" class="field-hint">@Localizer["MentionReasonsHint"]</p>
+</fieldset>
+
+@code {
+    /// <summary>The element id of the group, which each switch's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The reasons that are on.</summary>
+    [Parameter]
+    public MentionReason Value { get; set; }
+
+    [Parameter]
+    public EventCallback<MentionReason> ValueChanged { get; set; }
+
+    private string HintId => $"{Id}-hint";
+}

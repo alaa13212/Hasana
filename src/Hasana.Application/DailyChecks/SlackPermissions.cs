@@ -12,6 +12,12 @@ public static class SlackPermissions
     /// <summary>To see the private channels the app was invited to, and their members.</summary>
     public const string PRIVATE_CHANNELS = "groups:read";
 
+    /// <summary>To see who posted in public channels the app was invited to.</summary>
+    public const string PUBLIC_MESSAGES = "channels:history";
+
+    /// <summary>To see who posted in private channels the app was invited to.</summary>
+    public const string PRIVATE_MESSAGES = "groups:history";
+
     /// <summary>To see people's names, and which accounts are bots.</summary>
     public const string PEOPLE = "users:read";
 
@@ -19,10 +25,10 @@ public static class SlackPermissions
     public const string EMAILS = "users:read.email";
 
     /// <summary>What a report needs of a public channel.</summary>
-    private static readonly IReadOnlyList<string> OF_PUBLIC_CHANNELS = [PUBLIC_CHANNELS];
+    private static readonly IReadOnlyList<string> OF_PUBLIC_CHANNELS = [PUBLIC_CHANNELS, PUBLIC_MESSAGES];
 
     /// <summary>What a report needs of a private channel.</summary>
-    private static readonly IReadOnlyList<string> OF_PRIVATE_CHANNELS = [PRIVATE_CHANNELS];
+    private static readonly IReadOnlyList<string> OF_PRIVATE_CHANNELS = [PRIVATE_CHANNELS, PRIVATE_MESSAGES];
 
     /// <summary>All that reports need, in channels of either kind.</summary>
     public static readonly IReadOnlyList<string> FOR_REPORTS = [WRITE, .. OF_PUBLIC_CHANNELS, .. OF_PRIVATE_CHANNELS, PEOPLE];

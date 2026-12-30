@@ -27,6 +27,17 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
         return account.Error == SlackErrors.NO_ACCOUNT ? account : NamelessWhenUndescribed(account, new AskedAccount(accountId, null));
     }
 
+    public async Task<SlackFinding<IReadOnlySet<string>>> ReadPostersAsync(string token, SlackChannelSince channel, CancellationToken cancellationToken)
+    {
+        HashSet<string> posters = [];
+        SlackReply<SlackMessagesAnswer>? failed = await ReadPagesAsync<SlackMessagesAnswer, SlackChannelMessage>(cursor => client.ReadMessagesAsync(token, new SlackPage(cursor, channel.ChannelId, channel.Since), cancellationToken), page =>
+        {
+            posters.UnionWith(page.Where(message => message.IsUpdate).Select(message => message.AccountId!));
+            return true;
+        });
+        return failed is null ? new SlackFinding<IReadOnlySet<string>>(posters) : SlackFinding<IReadOnlySet<string>>.Without(failed);
+    }
+
     /// <summary>The people among the accounts of <paramref name="asked" />; one Slack does not describe has only an id.</summary>
     private async Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadAccountsAsync(string token, AskedAccounts asked, CancellationToken cancellationToken)
     {

@@ -9,7 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Slack answering Hasana's HTTP calls in-process, in the shapes of its Web API: it knows two workspaces, signs people in, tells of its channels and who is in them, and takes messages, refuses them as the test says, or never answers.</summary>
+/// <summary>Slack answering Hasana's HTTP calls in-process, in the shapes of its Web API: it knows two workspaces, signs people in, tells of its channels, who is in them and what they posted, and takes messages, refuses them as the test says, or never answers.</summary>
 internal sealed class FakeSlack : HttpMessageHandler
 {
     public const string TOKEN = "xoxb-alnoor-first";
@@ -32,8 +32,11 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The accounts of the workspace and of others it shares channels with, by id.</summary>
     public ConcurrentDictionary<string, FakeSlackAccount> Accounts { get; } = new();
 
+    /// <summary>The messages people, bots and Slack itself posted in the channels, each channel's oldest first.</summary>
+    public ConcurrentQueue<(string Channel, JsonObject Message)> Posted { get; } = new();
+
     /// <summary>The permissions of the tokens.</summary>
-    public IReadOnlyList<string> Permissions { get; set; } = ["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"];
+    public IReadOnlyList<string> Permissions { get; set; } = ["chat:write", "channels:read", "channels:history", "groups:read", "groups:history", "users:read", "users:read.email"];
 
     /// <summary>How many entries of a list a page has.</summary>
     public int PageSize { get; set; } = 100;
@@ -89,6 +92,9 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The messages taken for <paramref name="account" />, as text, oldest first.</summary>
     public IReadOnlyList<string> TextsTo(string account) => Messages.Where(message => message["channel"]!.GetValue<string>() == account).Select(message => message["text"]!.GetValue<string>()).ToList();
 
+    /// <summary><paramref name="moment" /> as Slack writes the time of a message.</summary>
+    public static string TimeOf(DateTimeOffset moment) => (moment.ToUnixTimeMilliseconds() / 1000m).ToString("0.000000", CultureInfo.InvariantCulture);
+
     /// <summary>Signs <paramref name="account" /> in at the address Hasana sent the browser to, and gives the code and state Slack sends it back with.</summary>
     public (string Code, string State) SignInAt(string address, string account)
     {
@@ -131,7 +137,13 @@ internal sealed class FakeSlack : HttpMessageHandler
             return Refuse(error);
 
         FakeSlackChannel? channel = form["channel"] is { } id ? Channels.GetValueOrDefault(id) : null;
-        string needed = method.StartsWith("users.", StringComparison.Ordinal) ? "users:read" : channel is { IsPrivate: true } ? "groups:read" : "channels:read";
+        string channels = channel is { IsPrivate: true } ? "groups" : "channels";
+        string needed = method switch
+        {
+            "conversations.history" => $"{channels}:history",
+            _ when method.StartsWith("users.", StringComparison.Ordinal) => "users:read",
+            _ => $"{channels}:read",
+        };
         if (!Permissions.Contains(needed))
             return Refuse("missing_scope");
 
@@ -140,12 +152,20 @@ internal sealed class FakeSlack : HttpMessageHandler
             "conversations.list" => Page(("channels", Channels.OrderBy(entry => entry.Key).Where(entry => !entry.Value.IsArchived && (entry.Value.HasApp || !entry.Value.IsPrivate)).Select(entry => DescribeChannel(entry.Key, entry.Value))), form),
             "conversations.info" when channel is not null => Answer(new JsonObject { ["ok"] = true, ["channel"] = DescribeChannel(form["channel"]!, channel) }),
             "conversations.members" when channel is not null => Page(("members", channel.Members.Select(member => (JsonNode)member)), form),
+            "conversations.history" when channel is not null => Page(("messages", Posted.Where(post => post.Channel == form["channel"] && IsFrom(post.Message, form)).Reverse().Select(post => post.Message.DeepClone())), form),
             "users.list" => Page(("members", Accounts.OrderBy(entry => entry.Key).Where(entry => !entry.Value.IsOfOtherWorkspace).Select(entry => DescribeAccount(entry.Key, entry.Value))), form),
             "users.info" when Accounts.TryGetValue(form["user"]!, out FakeSlackAccount? account) => Answer(new JsonObject { ["ok"] = true, ["user"] = DescribeAccount(form["user"]!, account) }),
             "users.info" => Refuse("user_not_found"),
-            "conversations.info" or "conversations.members" => Refuse("channel_not_found"),
+            "conversations.info" or "conversations.members" or "conversations.history" => Refuse("channel_not_found"),
             _ => throw new InvalidOperationException($"Slack has no {method} here."),
         };
+    }
+
+    /// <summary>Whether <paramref name="message" /> is from the moment on that <paramref name="form" /> asks for.</summary>
+    private static bool IsFrom(JsonObject message, NameValueCollection form)
+    {
+        int order = decimal.Parse(message["ts"]!.GetValue<string>(), CultureInfo.InvariantCulture).CompareTo(decimal.Parse(form["oldest"]!, CultureInfo.InvariantCulture));
+        return order > 0 || (order == 0 && form["inclusive"] == "true");
     }
 
     private static JsonNode DescribeChannel(string id, FakeSlackChannel channel)

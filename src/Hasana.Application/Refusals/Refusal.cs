@@ -1881,4 +1881,7 @@ public enum Refusal
 
     /// <summary>The tie to a Slack account was removed.</summary>
     UnknownSlackTie,
+
+    /// <summary>A reason to mention people in a Daily check is none Hasana knows.</summary>
+    UnknownMentionReason,
 }

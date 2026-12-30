@@ -27,4 +27,22 @@
   <data name="FutureDue" xml:space="preserve">
     <value>المستحقة لاحقًا</value>
   </data>
+  <data name="DailyUpdate" xml:space="preserve">
+    <value>التحديث اليومي</value>
+  </data>
+  <data name="Mentions" xml:space="preserve">
+    <value>👀 ما زال هناك ما ينتظركم اليوم، انظروا صفوفكم أدناه:</value>
+  </data>
+  <data name="Praise" xml:space="preserve">
+    <value>🎉 أحسنتم جميعًا!</value>
+  </data>
+  <data name="PraiseNoDailyUpdate" xml:space="preserve">
+    <value>وصلت كل التحديثات اليومية.</value>
+  </data>
+  <data name="PraiseNoFutureDue" xml:space="preserve">
+    <value>العمل مخطط له اليوم أو لاحقًا.</value>
+  </data>
+  <data name="PraiseOverdue" xml:space="preserve">
+    <value>لا مهام متأخرة.</value>
+  </data>
 </root>

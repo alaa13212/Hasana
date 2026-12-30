@@ -18,6 +18,9 @@ internal interface ISlackClient
     /// <summary>Asks for a page of the members of a channel.</summary>
     Task<SlackReply<SlackMembersAnswer>> ReadMembersAsync(string token, SlackPage page, CancellationToken cancellationToken);
 
+    /// <summary>Asks for a page of the messages of a channel, newest first, without the replies in threads that are not shown in the channel too.</summary>
+    Task<SlackReply<SlackMessagesAnswer>> ReadMessagesAsync(string token, SlackPage page, CancellationToken cancellationToken);
+
     /// <summary>Asks for a page of the accounts of the Slack workspace.</summary>
     Task<SlackReply<SlackAccountsAnswer>> ReadAccountsAsync(string token, SlackPage page, CancellationToken cancellationToken);
 

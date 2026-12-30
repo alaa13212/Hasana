@@ -14125,7 +14125,7 @@
     <value>Daily checks</value>
   </data>
   <data name="DailyChecksHint" xml:space="preserve">
-    <value>On each Working day, a report in a Slack channel shows how many open tasks each of its members has, how many of those are overdue, and whether something is due later. The figures count private tasks too, without naming any task. Slack keeps every report.</value>
+    <value>On each Working day, a report in a Slack channel shows how many open tasks each of its members has, how many of those are overdue, whether something is due later, and whether they posted in the channel that day. The figures count private tasks too, without naming any task. Hasana never stores what people write there. Slack keeps every report.</value>
   </data>
   <data name="DailyChecksOn" xml:space="preserve">
     <value>Post daily checks</value>
@@ -14198,6 +14198,30 @@
   </data>
   <data name="DailyCheckTimeHint" xml:space="preserve">
     <value>On Working days, in the organisation’s time zone. If that time has passed today, the next report comes on the next Working day.</value>
+  </data>
+  <data name="MentionReasons" xml:space="preserve">
+    <value>Mention people in the report for</value>
+  </data>
+  <data name="MentionReasonsHint" xml:space="preserve">
+    <value>Each person is mentioned once. When nobody has a reason you chose, the report praises everyone. With none chosen, it does neither.</value>
+  </data>
+  <data name="MentionReasonNoDailyUpdate" xml:space="preserve">
+    <value>No daily update</value>
+  </data>
+  <data name="MentionReasonNoFutureDue" xml:space="preserve">
+    <value>No future due date</value>
+  </data>
+  <data name="MentionReasonOverdue" xml:space="preserve">
+    <value>Overdue tasks</value>
+  </data>
+  <data name="MentionsFor" xml:space="preserve">
+    <value>Mentions people for: {0}</value>
+  </data>
+  <data name="MentionsNobody" xml:space="preserve">
+    <value>Mentions nobody</value>
+  </data>
+  <data name="RefusalUnknownMentionReason" xml:space="preserve">
+    <value>Hasana does not know this reason to mention people. Reload the page and try again.</value>
   </data>
   <data name="DailyCheckPermissionsComplete" xml:space="preserve">
     <value>The app has the permissions daily checks need.</value>

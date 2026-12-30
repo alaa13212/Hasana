@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Localisation;
@@ -20,6 +21,10 @@ public sealed class DailyCheckForm
     [ListedLanguage]
     public Language? Language { get; set; }
 
+    /// <summary>The reasons the report mentions people for.</summary>
+    [DefinedValue(Refusal.UnknownMentionReason)]
+    public MentionReason Reasons { get; set; }
+
     /// <summary>A form holding the settings of <paramref name="check" />, to be changed.</summary>
     public static DailyCheckForm From(DailyCheckView check)
     {
@@ -29,8 +34,8 @@ public sealed class DailyCheckForm
     }
 
     /// <summary>What the admin makes of the settings they read.</summary>
-    public DailyCheckEdit ToEdit() => new(Before, new DailyCheckValues(Time, Language!));
+    public DailyCheckEdit ToEdit() => new(Before, new DailyCheckValues(Time, Language!, Reasons));
 
     /// <summary>Shows <paramref name="latest" /> in place of what the admin read and changed.</summary>
-    public void Take(DailyCheckValues latest) => (Before, Time, Language) = (latest, latest.Time, latest.Language);
+    public void Take(DailyCheckValues latest) => (Before, Time, Language, Reasons) = (latest, latest.Time, latest.Language, latest.Reasons);
 }

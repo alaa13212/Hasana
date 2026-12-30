@@ -58,6 +58,7 @@
                             }
                         </span>
                         <span class="text-muted text-sm">@Localizer["DailyCheckSettings", check.Values.Time.ToTimeOfDay(), check.Values.Language.NativeName.Isolated()]</span>
+                        <span class="text-muted text-sm" id="@($"daily-check-{check.Id}-mentions")">@Localizer.MentionsFor(check.Values.Reasons)</span>
                         @if (check.Problem is { } problem)
                         {
                             <div id="@($"daily-check-{check.Id}-problem")" class="alert alert-soft alert-error mt-2" role="status">
@@ -84,6 +85,7 @@
                                 Model="form" Send="ChangeAsync" OnOpening="() => _forms.Forget(check)" OnRefused="reason => TakeLatestAsync(check, reason)" OnClosed="ReloadAsync">
                         <TimeField Id="@($"daily-check-{check.Id}-time")" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="form.Time"/>
                         <LanguageField Id="@($"daily-check-{check.Id}-language")" @bind-Value="form.Language"/>
+                        <MentionReasonsField Id="@($"daily-check-{check.Id}-reasons")" @bind-Value="form.Reasons"/>
                     </FormDialog>
                     <ConfirmButton Id="@($"delete-daily-check-{check.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Delete"]"
                                    AriaLabel="@Localizer["DeleteDailyCheckOf", check.ChannelName.Isolated()]" Title="@Localizer["DeleteDailyCheckTitle"]" OnConfirm="() => DeleteAsync(check)">

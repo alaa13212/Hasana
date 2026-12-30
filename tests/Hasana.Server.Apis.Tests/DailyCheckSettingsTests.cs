@@ -13,12 +13,12 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyCheckTestsBase(postgres)
 {
     [Fact]
-    public async Task The_manifest_asks_for_four_more_permissions_only_while_Daily_checks_are_on()
+    public async Task The_manifest_asks_for_more_permissions_only_while_Daily_checks_are_on()
     {
         Assert.Equal(["chat:write"], await PermissionsAsync());
 
         Assert.True((await Checks.TurnAsync(true, Ct)).IsOn);
-        Assert.Equal(["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"], await PermissionsAsync());
+        Assert.Equal(["chat:write", "channels:read", "channels:history", "groups:read", "groups:history", "users:read", "users:read.email"], await PermissionsAsync());
 
         Assert.False((await Checks.TurnAsync(false, Ct)).IsOn);
         Assert.Equal(["chat:write"], await PermissionsAsync());
@@ -30,11 +30,11 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
     {
         await Checks.TurnAsync(true, Ct);
         Slack.Permissions = ["chat:write", "users:read"];
-        Assert.Equal(["channels:read", "groups:read", "users:read.email"], await Checks.FindMissingPermissionsAsync(Ct));
+        Assert.Equal(["channels:read", "channels:history", "groups:read", "groups:history", "users:read.email"], await Checks.FindMissingPermissionsAsync(Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackPermissionMissing, () => Checks.GetChannelsAsync(Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackPermissionMissing, () => Checks.MakeAsync(New(), Ct));
 
-        Slack.Permissions = ["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"];
+        Slack.Permissions = ["chat:write", "channels:read", "channels:history", "groups:read", "groups:history", "users:read", "users:read.email"];
         Assert.Empty(await Checks.FindMissingPermissionsAsync(Ct));
     }
 
@@ -69,14 +69,14 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
     public async Task Making_changing_and_deleting_a_check_is_in_the_change_list()
     {
         DailyCheckView check = await MakeAsync();
-        Assert.Equal(("daily", new DailyCheckValues(ONE, Language.ENGLISH), false), (check.ChannelName, check.Values, check.DidLastRunFail));
+        Assert.Equal(("daily", new DailyCheckValues(ONE, Language.ENGLISH, DailyCheckValues.FIRST_REASONS), false), (check.ChannelName, check.Values, check.DidLastRunFail));
 
         DailyCheckForm form = DailyCheckForm.From(check);
-        (form.Time, form.Language) = (new TimeOnly(9, 30), Language.ARABIC);
-        Assert.Equal(new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC), Assert.Single((await Checks.ChangeAsync(form, Ct)).Checks).Values);
+        (form.Time, form.Language, form.Reasons) = (new TimeOnly(9, 30), Language.ARABIC, MentionReason.NoFutureDue | MentionReason.Overdue);
+        Assert.Equal(new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC, MentionReason.NoFutureDue | MentionReason.Overdue), Assert.Single((await Checks.ChangeAsync(form, Ct)).Checks).Values);
         Assert.Empty((await Checks.DeleteAsync(check.Id, Ct)).Checks);
 
-        Assert.Equal([("", "daily 13:00 en"), ("daily 13:00 en", "daily 09:30 ar"), ("daily 09:30 ar", "")], await ChangesOfAsync(OrganisationSetting.DailyCheck));
+        Assert.Equal([("", "daily 13:00 en NoDailyUpdate"), ("daily 13:00 en NoDailyUpdate", "daily 09:30 ar NoFutureDue, Overdue"), ("daily 09:30 ar NoFutureDue, Overdue", "")], await ChangesOfAsync(OrganisationSetting.DailyCheck));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDailyCheck, () => Checks.DeleteAsync(check.Id, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDailyCheck, () => Checks.ChangeAsync(form, Ct));
     }
@@ -117,7 +117,28 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
         await Checks.ChangeAsync(second, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.DailyCheckChangedMeanwhile, () => Checks.ChangeAsync(third, Ct));
 
-        Assert.Equal(new DailyCheckValues(new TimeOnly(14, 0), Language.ARABIC), Assert.Single((await Checks.GetAsync(Ct)).Checks).Values);
+        Assert.Equal(new DailyCheckValues(new TimeOnly(14, 0), Language.ARABIC, DailyCheckValues.FIRST_REASONS), Assert.Single((await Checks.GetAsync(Ct)).Checks).Values);
+    }
+
+    [Fact]
+    public async Task Each_check_keeps_its_own_reasons_and_each_reason_is_changed_alone()
+    {
+        DailyCheckView check = await MakeAsync();
+        await MakeAsync(OTHER_CHANNEL);
+        Assert.Equal(MentionReason.NoDailyUpdate, check.Values.Reasons);
+        TestWorkspace.Member omar = await Workspace.AddAdminAsync("Omar Salem");
+        (DailyCheckForm first, DailyCheckForm second) = (DailyCheckForm.From(check), DailyCheckForm.From(check));
+        first.Reasons = MentionReason.None;
+        second.Reasons |= MentionReason.Overdue;
+
+        await Task.WhenAll(Checks.ChangeAsync(first, Ct), ChecksOf(omar).ChangeAsync(second, Ct));
+
+        Assert.Equal([MentionReason.Overdue, MentionReason.NoDailyUpdate], (await Checks.GetAsync(Ct)).Checks.Select(item => item.Values.Reasons));
+        second.Reasons = (MentionReason)8;
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownMentionReason, () => Checks.ChangeAsync(second, Ct));
+        NewDailyCheckForm made = New();
+        made.Reasons = (MentionReason)9;
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownMentionReason, () => Checks.MakeAsync(made, Ct));
     }
 
     [Fact]
@@ -159,7 +180,7 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
         DailyCheckSettings settings = await Checks.GetAsync(Ct);
         Assert.False(settings.IsOn);
         Assert.Empty(settings.Checks);
-        Assert.Equal([("", "daily 13:00 en"), ("daily 13:00 en", "")], await ChangesOfAsync(OrganisationSetting.DailyCheck));
+        Assert.Equal([("", "daily 13:00 en NoDailyUpdate"), ("daily 13:00 en NoDailyUpdate", "")], await ChangesOfAsync(OrganisationSetting.DailyCheck));
         Assert.Equal(("True", "False"), (await ChangesOfAsync(OrganisationSetting.DailyChecks))[^1]);
         Assert.Equal(["chat:write"], await PermissionsAsync());
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackNotConnected, () => Checks.TurnAsync(true, Ct));

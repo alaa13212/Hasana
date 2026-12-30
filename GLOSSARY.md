@@ -465,7 +465,7 @@ What a workspace admin says of whose a Slack account is, so that a **Daily check
 _Avoid_: Slack member, matched account, admin's link
 
 **Daily check**:
-A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks.
+A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks and whether they posted in the channel that day.
 _Avoid_: Daily report, standup, digest
 
 **Reminder hour**:

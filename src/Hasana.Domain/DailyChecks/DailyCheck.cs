@@ -28,6 +28,9 @@ public sealed class DailyCheck
     /// <summary>The language of the report.</summary>
     public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
 
+    /// <summary>The reasons the report mentions people for.</summary>
+    public MentionReason Reasons { get; set; } = DailyCheckValues.FIRST_REASONS;
+
     /// <summary>The last day whose report went out, was refused, or was dropped with a part of it posted; null before the first.</summary>
     public DateOnly? SettledOn { get; set; }
 
@@ -61,12 +64,13 @@ public sealed class DailyCheck
     /// <summary>Whether the workspace admins were told that the check cannot run, since it last could.</summary>
     public bool IsProblemTold { get; private set; }
 
-    public DailyCheckValues Values => new(Time, Language);
+    public DailyCheckValues Values => new(Time, Language, Reasons);
 
     /// <summary>Sets <paramref name="values" />; a time that has passed by <paramref name="calendar" /> counts from the next day.</summary>
     public void Set(DailyCheckValues values, WorkingCalendar calendar)
     {
         Language = values.Language;
+        Reasons = values.Reasons;
         if (values.Time == Time && Id != 0)
             return;
 

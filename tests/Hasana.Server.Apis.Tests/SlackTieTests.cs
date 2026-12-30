@@ -359,7 +359,7 @@ public sealed class SlackTieTests(PostgresContainer postgres) : DailyCheckTestsB
     public async Task Without_the_email_permission_nobody_is_suggested_and_tying_by_hand_works()
     {
         await SuggestMonaAsync();
-        Slack.Permissions = ["chat:write", "channels:read", "groups:read", "users:read"];
+        Slack.Permissions = SlackPermissions.FOR_REPORTS;
 
         Assert.Equal(["users:read.email"], await Checks.FindMissingPermissionsAsync(Ct));
         Assert.Null(Assert.Single((await Ties.FindUnrecognisedAsync(Ct)).Accounts).Suggestion);
