@@ -311,7 +311,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<TeamSummary> teams = (await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
             .Select(TeamSummary.From)
             .ToList();
-        IReadOnlyList<DeliverableKind> offeredKinds = await kinds.ReadOfferedAsync(task, cancellationToken);
+        KindOffering offeredKinds = await kinds.ReadOfferedAsync(task, cancellationToken);
         IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, offeredKinds, cancellationToken);
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
@@ -324,7 +324,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             UnableRequired = await ReadUnableAsync(requirement, personId, cancellationToken),
             StandIns = await ReadStandInsAsync(task, requirement, cancellationToken),
         };
-        return ReviewRequestOptions.From(askable, offeredKinds.Select(DeliverableKindView.From).ToList());
+        return ReviewRequestOptions.From(askable, offeredKinds.Offered.Select(DeliverableKindView.From).ToList());
     });
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)
@@ -479,7 +479,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return added;
     }
 
-    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, IReadOnlyList<DeliverableKind> offeredKinds, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<OfferedReviewType>> ReadOfferedAsync(TaskItem task, KindOffering offeredKinds, CancellationToken cancellationToken)
     {
         IReadOnlyList<TypeOffer> offers = await types.ReadOfferedAsync(task, cancellationToken);
         if (offers.Count == 0)
@@ -502,7 +502,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 isPersonAsked || offer.PersonBeforeId is null ? null : offer.SourceTeamId,
                 DefaultDueOf(new TypedRound(type, asked), calendar).Date,
                 review?.Deliverables.Any(deliverable => deliverable.TypeId == type.Id && deliverable.IsPending) ?? false,
-                offeredKinds.IdStandingFor(type.DeliverableKind)));
+                offeredKinds.IdPreselectedBy(offer)));
         }).ToList();
     }
 

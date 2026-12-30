@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -164,6 +165,34 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
         Assert.Empty((await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Kinds);
         DeliverableKindView own = Assert.Single((await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct)).DeliverableKinds, kind => kind.Carries == DeliverableCarries.Link);
         Assert.Equal((artLink, null, false), (own.Id, own.OwnId, own.IsOffered));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_type_preselects_the_kind_that_counts_for_its_own_team_and_not_a_sibling_teams(bool isTurnedOff)
+    {
+        TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
+        long design = await Cast.Workspace.CreateTeamAsync("Design", Cast.StudioId);
+        long studioLink = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.Link);
+        long artLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        long designLink = await Cast.Workspace.KindIdAsync(design, DeliverableCarries.Link);
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            db.TeamMemberships.Add(new TeamMembership { PersonId = Cast.Mona.Id, TeamId = design, Role = TeamRole.Member });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Cast.Lina.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.ArtId, Name = "Art check", DeliverableKindId = artLink }, Ct);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.StudioId, Id = studioLink, Name = "Web page" }, Ct);
+        await head.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = design, Id = designLink, Name = "Design page" }, Ct);
+        if (isTurnedOff)
+            await Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = artLink, IsOffered = false }, Ct);
+
+        ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct);
+
+        Assert.Contains(designLink, options.Kinds.Select(kind => kind.Id));
+        Assert.Equal(isTurnedOff ? null : studioLink, Assert.Single(options.Types).DeliverableKindId);
     }
 
     [Fact]

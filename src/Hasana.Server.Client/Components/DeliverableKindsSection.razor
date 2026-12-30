@@ -3,8 +3,8 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="team-deliverable-kinds" Heading="@Localizer["DeliverableKinds"]" Actions="@(CanEdit ? AddDialog : null)">
-    <ItemList TItem="DeliverableKindView" Id="deliverable-kind-list" IsPlain="true" Items="Kinds" EmptyText="@Localizer["NoDeliverableKinds"]" ItemId="@(kind => $"deliverable-kind-{kind.Id}")"
-              ItemKey="@(kind => kind.Id)">
+    <ItemList TItem="DeliverableKindView" Id="deliverable-kind-list" IsPlain="true" Items="Kinds" EmptyText="@Localizer["NoDeliverableKinds"]" ItemId="@(kind => $"deliverable-kind-{ChangedIdOf(kind)}")"
+              ItemKey="@(kind => ChangedIdOf(kind))">
         <ItemTemplate Context="kind">
             <Icon Name="kind.Icon.ToIconName()" Class="size-5 shrink-0"/>
             <div class="list-col-grow flex min-w-0 flex-col">
@@ -31,13 +31,13 @@
             @if (CanEdit && kind.Id > 0 && (kind.TeamId == TeamId || kind.OwnId is not null))
             {
                 DeliverableKindForm form = _forms.For(kind);
-                <FormDialog Id="@($"edit-deliverable-kind-{kind.Id}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                <FormDialog Id="@($"edit-deliverable-kind-{ChangedIdOf(kind)}")" Title="@Localizer["ChangeDeliverableKind"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
                             ButtonClass="btn-ghost btn-sm" Model="form" IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(kind)">
                     @if (kind.TeamId != TeamId)
                     {
-                        <p id="@($"deliverable-kind-{kind.Id}-inherited")" class="field-hint">@Localizer.WithUserText("DeliverableKindInheritedHint", kind.TeamName)</p>
+                        <p id="@($"deliverable-kind-{ChangedIdOf(kind)}-inherited")" class="field-hint">@Localizer.WithUserText("DeliverableKindInheritedHint", kind.TeamName)</p>
                     }
-                    <DeliverableKindFields Id="@($"deliverable-kind-{kind.Id}-fields")" Form="form" DefaultName="@DefaultNameOf(kind)"/>
+                    <DeliverableKindFields Id="@($"deliverable-kind-{ChangedIdOf(kind)}-fields")" Form="form" DefaultName="@DefaultNameOf(kind)"/>
                 </FormDialog>
             }
         </ItemTemplate>
@@ -67,17 +67,20 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    public DeliverableKindsSection() => _forms = new PolicyRowForms<DeliverableKindView, DeliverableKindForm>(kind => kind.Id, FormFor);
-
     private RenderFragment AddDialog => @<FormDialog Id="new-deliverable-kind" Title="@Localizer["NewDeliverableKind"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
                                                      IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <DeliverableKindFields Id="new-deliverable-kind-fields" Form="_forms.New(Seat)"/>
     </FormDialog>;
 
+    public DeliverableKindsSection() => _forms = new PolicyRowForms<DeliverableKindView, DeliverableKindForm>(ChangedIdOf, FormFor);
+
+    /// <summary>The id a change of <paramref name="kind" /> is saved under: that of the team's own kind that gives way to it, else its own.</summary>
+    private static long ChangedIdOf(DeliverableKindView kind) => kind.OwnId ?? kind.Id;
+
     /// <summary>The form that changes <paramref name="kind" />, or the team's own kind that gives way to it.</summary>
     private DeliverableKindForm FormFor(DeliverableKindView kind) => new()
     {
-        Id = kind.OwnId ?? kind.Id,
+        Id = ChangedIdOf(kind),
         TeamId = TeamId,
         Name = kind.Name,
         Carries = kind.Carries,

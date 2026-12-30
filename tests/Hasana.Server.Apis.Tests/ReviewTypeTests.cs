@@ -86,26 +86,49 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(DefaultReviewer.PersonBefore, false)]
     public async Task A_task_nobody_asked_for_offers_the_types_of_its_assignees_teams_or_the_callers_and_names_no_reviewer(DefaultReviewer reviewer, bool isAssigned)
     {
-        ReviewTypeForm art = Form("Art check");
-        art.DefaultReviewer = reviewer;
-        await DefineAsync(art);
+        (TestWorkspace.Member Lead, long TeamId) art = (_cast.Lina, _cast.ArtId);
+        (TestWorkspace.Member Lead, long TeamId) engineering = (_cast.Rami, _cast.EngineeringId);
+        ((TestWorkspace.Member Lead, long TeamId) deciding, (TestWorkspace.Member Lead, long TeamId) other) = isAssigned ? (engineering, art) : (art, engineering);
+        ReviewTypeForm foreign = Form("Other check");
+        foreign.TeamId = other.TeamId;
+        await other.Lead.Teams.SaveReviewTypeAsync(foreign, Ct);
+        ReviewTypeForm work = Form("Work check");
+        work.TeamId = deciding.TeamId;
+        work.DefaultReviewer = reviewer;
+        await deciding.Lead.Teams.SaveReviewTypeAsync(work, Ct);
         ReviewTypeForm call = Form("Budget call");
         call.Kind = ReviewKind.DecisionRequest;
+        call.TeamId = deciding.TeamId;
         call.DefaultReviewer = reviewer;
-        await DefineAsync(call);
+        await deciding.Lead.Teams.SaveReviewTypeAsync(call, Ct);
         if (isAssigned)
-            await _cast.Lina.AssignAsync(_cast.TaskId, _cast.Mona.Id);
+            await AskForOmarAsync();
 
         await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
             await db.Tasks.Where(task => task.Id == _cast.TaskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.RequesterId, (long?)null), Ct);
 
         IReadOnlyList<OfferedReviewType> offered = (await _cast.Mona.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types;
 
-        Assert.Equal(["Art check", "Budget call"], offered.Select(type => type.Name));
+        Assert.Equal(["Budget call", "Work check"], offered.Select(type => type.Name));
         Assert.All(offered, type => Assert.Equal((null, null), (type.ReviewerId, type.TeamId)));
-        await _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _cast.TaskId, TypeId = offered[1].Id, Question = "Spend it?", DeciderId = _cast.Lina.Id }, Ct);
-        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [new DeliverableForm { TypeId = offered[0].Id, ReviewerIds = [_cast.Lina.Id] }] }, Ct);
-        Assert.Equal("Art check", Assert.Single((await _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct)).Review!.Deliverables).Name);
+        await _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = _cast.TaskId, TypeId = offered[0].Id, Question = "Spend it?", DeciderId = _cast.Lina.Id }, Ct);
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [new DeliverableForm { TypeId = offered[1].Id, ReviewerIds = [_cast.Lina.Id] }] }, Ct);
+        Assert.Equal("Work check", Assert.Single((await _cast.Mona.Tasks.GetTaskAsync(_cast.TaskId, Ct)).Review!.Deliverables).Name);
+    }
+
+    [Fact]
+    public async Task An_unassigned_task_offers_the_types_of_its_Requesters_teams_to_whoever_asks()
+    {
+        await DefineAsync(Form("Art check"));
+        ReviewTypeForm engineering = Form("Code check");
+        engineering.TeamId = _cast.EngineeringId;
+        await _cast.Rami.Teams.SaveReviewTypeAsync(engineering, Ct);
+        await _cast.Mona.AssignTeamAsync(_cast.TaskId, _cast.EngineeringId);
+
+        TaskDetail detail = await _cast.Rami.Tasks.GetTaskAsync(_cast.TaskId, Ct);
+
+        Assert.Equal((null, _cast.Mona.Id), (detail.Assignee?.Id, detail.Requester?.Id));
+        Assert.Equal(["Art check"], await OfferedNamesAsync(_cast.Rami));
     }
 
     [Fact]

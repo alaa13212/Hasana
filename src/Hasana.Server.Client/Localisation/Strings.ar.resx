@@ -4015,7 +4015,10 @@
     <value>هل تريد استبدال الاتصال؟</value>
   </data>
   <data name="GitHubReplaceMessage" xml:space="preserve">
-    <value>تتوقف Hasana عن استخدام التطبيق {0} وتستخدم التطبيق الذي تخصه هذه المفاتيح.</value>
+    <value>تحل هذه المفاتيح محل المفاتيح التي تستخدمها Hasana الآن للتطبيق {0}.</value>
+  </data>
+  <data name="GitHubReplaceAppMessage" xml:space="preserve">
+    <value>عندما يعيدك GitHub بالتطبيق الجديد، تتوقف Hasana عن استخدام التطبيق {0} وتستخدم الجديد.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>تصل إشعارات Webhook إلى هذا العنوان:</value>

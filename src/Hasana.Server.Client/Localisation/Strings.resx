@@ -4015,7 +4015,10 @@
     <value>Replace the connection?</value>
   </data>
   <data name="GitHubReplaceMessage" xml:space="preserve">
-    <value>Hasana stops using the app {0} and uses the one these keys belong to.</value>
+    <value>These keys take the place of those Hasana uses now for the app {0}.</value>
+  </data>
+  <data name="GitHubReplaceAppMessage" xml:space="preserve">
+    <value>Once GitHub brings you back with the new app, Hasana stops using the app {0} and uses the new one.</value>
   </data>
   <data name="GitHubWebhookAddress" xml:space="preserve">
     <value>Webhooks are delivered to this address:</value>

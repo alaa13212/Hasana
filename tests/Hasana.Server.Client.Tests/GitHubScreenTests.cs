@@ -66,6 +66,27 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Create GitHub App", "Once GitHub brings you back")]
+    [InlineData("ar", "إنشاء تطبيق GitHub", "عندما يعيدك GitHub")]
+    public void A_connected_page_asks_before_a_new_app_replaces_the_connection(string code, string button, string message)
+    {
+        UseLanguage(code);
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED);
+        Server.Answer<IGitHubService, GitHubManifest>(service => service.StartManifestAsync(default!, default), new GitHubManifest("https://github.com/settings/apps/new?state=abc", "{}"));
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        Assert.Empty(page.FindAll("#github-manifest-form button[type=submit]"));
+        Assert.Equal(button, page.Find("#github-replace-app").TextContent.Trim());
+        string asked = page.Find("#github-replace-app-dialog").TextContent;
+        Assert.All([message, "hasana-alnoor"], words => Assert.Contains(words, asked));
+        Assert.Empty(Server.Sent<IGitHubService, GitHubManifestForm>(service => service.StartManifestAsync(default!, default)));
+
+        page.Find("#github-replace-app-confirm").Click();
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#github-manifest-post")));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void An_unconnected_page_shows_both_ways_to_connect_and_saves_keys_without_asking(string code)
     {
@@ -73,7 +94,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED with { App = null });
         IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
 
-        Assert.Empty(page.FindAll("#github-replace, #github-replace-keys"));
+        Assert.Empty(page.FindAll("#github-replace, #github-replace-keys, #github-replace-app"));
         Assert.NotNull(page.Find("#github-manifest-form"));
         Assert.NotNull(page.Find("#github-keys-form button[type=submit]"));
     }

@@ -55,6 +55,7 @@
     private readonly GitHubKeysForm _keysForm = new();
     private readonly ShownWithChanges<GitHubSettings> _settings;
     private GitHubManifest? _manifest;
+    private RefusalForm<GitHubManifestForm> _creation = null!;
     private RefusalForm<GitHubKeysForm> _keys = null!;
 
     /// <summary>The code GitHub sends the browser back with once it creates the app.</summary>
@@ -65,12 +66,11 @@
     [Parameter, SupplyParameterFromQuery(Name = "state")]
     public string? State { get; set; }
 
-    public GitHubPage() => _settings = new ShownWithChanges<GitHubSettings>(StateHasChanged);
-
     /// <summary>The two ways to connect an app: creating it, and pasting the keys of one that exists.</summary>
     private RenderFragment Connecting => @<text>
         <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
-            <RefusalForm Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]" OnAccepted="StateHasChanged">
+            <RefusalForm @ref="_creation" Id="github-manifest-form" Model="_manifestForm" Send="StartAsync" SubmitText="@Localizer["GitHubCreate"]"
+                         Buttons="@ReplaceButton(new Replacing("github-replace-app", "GitHubCreate", "GitHubReplaceAppMessage"), () => _creation.SubmitAsync())" OnAccepted="StateHasChanged">
                 <FormSection>
                     <TextField Id="github-manifest-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                                Hint="@Localizer["GitHubServerAddressHint"]" @bind-Value="_manifestForm.ServerAddress"/>
@@ -85,7 +85,8 @@
         </PageSection>
 
         <PageSection Id="github-keys" Heading="@Localizer["GitHubPasteKeys"]" Hint="@Localizer["GitHubPasteKeysHint"]">
-            <RefusalForm @ref="_keys" Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]" Buttons="ReplaceButton" OnAccepted="ForgetSecrets">
+            <RefusalForm @ref="_keys" Id="github-keys-form" Model="_keysForm" Send="SaveKeysAsync" SubmitText="@Localizer["Save"]"
+                         Buttons="@ReplaceButton(new Replacing("github-replace-keys", "GitHubReplace", "GitHubReplaceMessage"), () => _keys.SubmitAsync())" OnAccepted="ForgetSecrets">
                 <FormSection>
                     <TextField Id="github-keys-server" Label="@Localizer["GitHubServerAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                                @bind-Value="_keysForm.ServerAddress"/>
@@ -99,11 +100,7 @@
         </PageSection>
     </text>;
 
-    /// <summary>What sends the keys once the person confirms that they replace those in use; null while no app is connected.</summary>
-    private RenderFragment<bool>? ReplaceButton => _settings.Shown?.App is not { } app ? null : isSending =>
-        @<ConfirmButton Id="github-replace-keys" Class="btn-primary" Text="@Localizer["GitHubReplace"]" Title="@Localizer["GitHubReplaceTitle"]" IsDisabled="isSending" OnConfirm="() => _keys.SubmitAsync()">
-            <Message>@Localizer.WithUserText("GitHubReplaceMessage", app.Slug)</Message>
-        </ConfirmButton>;
+    public GitHubPage() => _settings = new ShownWithChanges<GitHubSettings>(StateHasChanged);
 
     protected override async Task OnInitializedAsync()
     {
@@ -135,4 +132,13 @@
 
     private Task DisconnectAsync() =>
         ActAsync(() => _settings.ExchangeAsync(settings => settings.Disconnected(), () => GitHub.DisconnectAsync(CancellationToken.None)), shouldReload: false);
+
+    /// <summary>What runs <paramref name="submit" /> once the person confirms <paramref name="replacing" /> the app in use; null while no app is connected.</summary>
+    private RenderFragment<bool>? ReplaceButton(Replacing replacing, Func<Task> submit) => _settings.Shown?.App is not { } app ? null : isSending =>
+        @<ConfirmButton Id="@replacing.ButtonId" Class="btn-primary" Text="@Localizer[replacing.TextKey]" Title="@Localizer["GitHubReplaceTitle"]" IsDisabled="isSending" OnConfirm="submit">
+            <Message>@Localizer.WithUserText(replacing.MessageKey, app.Slug)</Message>
+        </ConfirmButton>;
+
+    /// <summary>A way to replace the connection: its button's element id, and the keys of the button's words and of what the person confirms.</summary>
+    private readonly record struct Replacing(string ButtonId, string TextKey, string MessageKey);
 }

@@ -3,6 +3,7 @@ using Hasana.Application.Reviews;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,7 @@ namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) : IDeliverableKinds
 {
-    public async Task<IReadOnlyList<DeliverableKind>> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<KindOffering> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
     {
         TypeOffering offering = await types.ReadOfferingAsync(task, cancellationToken);
         long[] teamIds = offering.SourceOf.Keys.ToArray();
@@ -20,13 +21,13 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
             .Where(kind => teamIds.Contains(kind.TeamId))
             .OrderBy(kind => kind.Team.Name).ThenBy(kind => kind.Name).ThenBy(kind => kind.Id)
             .ToListAsync(cancellationToken);
-        return own.WithoutShadowed(await db.ReadTeamTreeAsync(cancellationToken))
-            .Where(kind => kind.IsOffered && (isGitHubConnected || !kind.IsMirrored))
-            .ToList();
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        List<DeliverableKind> offered = own.WithoutShadowed(tree).Where(kind => kind.IsOffered && (isGitHubConnected || !kind.IsMirrored)).ToList();
+        return new KindOffering(offered, own, tree);
     }
 
     public async Task<DeliverableKind> RequireOfferedAsync(TaskItem task, long kindId, CancellationToken cancellationToken) =>
-        (await ReadOfferedAsync(task, cancellationToken)).SingleOrDefault(kind => kind.Id == kindId) ?? throw new RefusedException(Refusal.UnknownDeliverableKind);
+        (await ReadOfferedAsync(task, cancellationToken)).Offered.SingleOrDefault(kind => kind.Id == kindId) ?? throw new RefusedException(Refusal.UnknownDeliverableKind);
 
     public async Task<IReadOnlyDictionary<DeliverableForm, DeliverableKind>> RequireAskedAsync(TaskItem task, IEnumerable<DeliverableForm> forms, CancellationToken cancellationToken)
     {
