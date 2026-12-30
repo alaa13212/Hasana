@@ -407,6 +407,23 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Pull_requests_read_together_move_the_Due_date_once()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await _mona.Dates.ChangeDatesAsync(new ChangeDatesForm { TaskId = _task, Due = new DateUpdate(new DateOnly(2026, 12, 17)) }, Ct);
+        await RequestAsync(Linked(pull), Linked(GitHub.Pull(8)));
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        await AgeReadsAsync();
+
+        await PollAsync();
+
+        Assert.Equal(WorkStatus.ChangesRequested, (await DetailAsync()).Status);
+        Assert.Single(await FeedAsync(), entry => entry.Kind == ActivityKind.DueDateExtended);
+    }
+
+    [Fact]
     public async Task Where_the_project_requires_merging_an_approved_pull_request_waits_in_review_with_the_Due_date_paused()
     {
         await ConnectAsync();

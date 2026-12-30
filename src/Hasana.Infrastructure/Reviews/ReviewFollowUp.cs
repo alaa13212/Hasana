@@ -140,7 +140,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         (TaskItem task, DueDatePause pause, DateOnly? due, bool isCalledOff) = resumption;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         bool isPutBack = task.DueDate != due;
-        bool hasLeastDay = !isCalledOff && (isPutBack || !await db.TaskActivities.HasWaitingMovedDueDateAsync(task.Id, calendar.StartOf(calendar.Today), cancellationToken));
+        bool hasLeastDay = !isCalledOff && !task.IsClosed && (isPutBack || !await db.TaskActivities.HasWaitingMovedDueDateAsync(task.Id, calendar.StartOf(calendar.Today), cancellationToken));
         int days = pause.Resume(calendar, hasLeastDay ? DueDatePause.LEAST_DAYS_WHEN_ANSWERED : 0);
         (DateOnly?, DateOnly?) before = (task.DueDate, task.OriginalDueDate);
         DueDateChange change = task.IsClosed || days == 0 ? default : task.ExtendDueDate(days, calendar);

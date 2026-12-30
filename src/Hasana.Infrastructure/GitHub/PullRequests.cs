@@ -175,6 +175,8 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             }
 
             await TakeOverAsync(new Mirroring(task, state, deliverable, snapshot), cancellationToken);
+            // The next pull request reads from the database whether this one ended the pause.
+            await changes.SaveSoFarAsync(cancellationToken);
         }
     }
 
