@@ -234,7 +234,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
         page.Find("#rule-filter-0-operator").Change("1");
         Assert.Contains(denies, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
-        Assert.All(Server.Sent<ISearchService, SearchNameForm>(service => service.NameAsync(default!, default)), asked => Assert.True(asked.Where is null || FilterRules.IsValid(asked.Where)));
+        Assert.All(Server.Sent<ISearchService, SearchNameForm>(service => service.NameAsync(default!, default)), asked => Assert.All(asked.MoreFilters, filter => Assert.True(FilterRules.IsValid(filter))));
         page.Find("#rule-name").Change("Send on");
         page.Find("#rule-trigger").Click();
         page.Find("#rule-choice-RuleTriggerKindAddedToProjectAny").Click();

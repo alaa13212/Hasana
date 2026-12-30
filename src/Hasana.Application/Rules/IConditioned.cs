@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
@@ -7,4 +8,7 @@ public interface IConditioned
 {
     /// <summary>The filter a task must pass; null for none.</summary>
     FilterGroup? Conditions { get; }
+
+    /// <summary>The <see cref="RuleBranch.Id" /> of the Branch; null for the Rule itself.</summary>
+    Guid? BranchId => null;
 }

@@ -1483,6 +1483,9 @@ public enum Refusal
     /// <summary>Someone saved the Rule after the caller opened it.</summary>
     RuleSavedMeanwhile,
 
+    /// <summary>A condition of the Rule that the caller may not see stands among others than it was saved with, or its Branch is gone.</summary>
+    RuleHiddenConditionLost,
+
     /// <summary>The date that started the Rule was moved, cleared or paused while the Rule ran, or its task was closed or left the project.</summary>
     RuleDateMoved,
 

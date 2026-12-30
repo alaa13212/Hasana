@@ -28,7 +28,7 @@ internal static class RuleUses
             .ToDictionary(named => named.Key, named => named.Contains(true));
 
     /// <summary>The Custom fields that conditions of <paramref name="rule" /> and its Branches ask for by name; none for one of a project.</summary>
-    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => rule.Holder.IsProject ? [] : FieldNamesOf(new FilterGroup { Groups = RuleFilters.Of(rule).All.ToList() });
+    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => rule.Holder.IsProject ? [] : FieldNamesOf(FilterGroup.Together(RuleFilters.Of(rule).All));
 
     /// <summary>The Custom fields that <paramref name="conditions" /> of a Rule of an Intake or a person ask for by name.</summary>
     public static IReadOnlyCollection<NamedField> FieldNamesOf(FilterGroup conditions) =>

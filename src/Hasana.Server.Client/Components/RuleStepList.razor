@@ -10,7 +10,7 @@
 {
     if (OnDropped.HasDelegate)
     {
-        <DragByHandle Id="@ListId" Lists="@ListId" OnDropped="drop => OnDropped.InvokeAsync(new RuleActionDrop(Part.Branch as RuleBranchForm, (int)drop.ItemId - Part.ActionsBefore, drop.Position - 1))">@Actions</DragByHandle>
+        <DragByHandle Id="@ListId" Lists="@ListId" OnDropped="drop => OnDropped.InvokeAsync(new RuleActionDrop<TBranch>(Part.Branch, (int)drop.ItemId - Part.ActionsBefore, drop.Position - 1))">@Actions</DragByHandle>
     }
     else
     {
@@ -38,7 +38,7 @@
                 else
                 {
                     <div id="@InsideIdOf(branch)" class="rule-branch-inside" role="group" aria-label="@Localizer.BranchName(branch)">
-                        <RuleStepList TAction="TAction" TBranch="TBranch" Part="branch" Folded="Folded" ActionStep="ActionStep" BranchStep="BranchStep" Ending="Ending" BranchesEnding="BranchesEnding" IsBrokenInside="IsBrokenInside" OnDropped="OnDropped"/>
+                        <RuleStepList TAction="TAction" TBranch="TBranch" Part="branch" Folded="Folded" ActionStep="ActionStep" BranchStep="BranchStep" Ending="Ending" BranchesEnding="BranchesEnding" ActionKey="ActionKey" IsBrokenInside="IsBrokenInside" OnDropped="OnDropped"/>
                     </div>
                 }
             </li>
@@ -54,7 +54,7 @@
 
     /// <summary>The <see cref="RuleOutline{TAction,TBranch}.Key" /> of each Branch that only counts what it holds.</summary>
     [Parameter, EditorRequired]
-    public HashSet<object> Folded { get; set; } = null!;
+    public HashSet<Guid> Folded { get; set; } = null!;
 
     /// <summary>Shows one action.</summary>
     [Parameter, EditorRequired]
@@ -72,13 +72,17 @@
     [Parameter]
     public RenderFragment<RuleOutline<TAction, TBranch>>? BranchesEnding { get; set; }
 
+    /// <summary>What tells an action from the others of its list while it is moved; null for its place there.</summary>
+    [Parameter]
+    public Func<TAction, object>? ActionKey { get; set; }
+
     /// <summary>Whether something in a Branch, its own conditions left out, needs fixing.</summary>
     [Parameter, EditorRequired]
     public Func<RuleOutline<TAction, TBranch>, bool> IsBrokenInside { get; set; } = null!;
 
     /// <summary>Runs with where an action was dropped in its own list; without it none is dragged.</summary>
     [Parameter]
-    public EventCallback<RuleActionDrop> OnDropped { get; set; }
+    public EventCallback<RuleActionDrop<TBranch>> OnDropped { get; set; }
 
     private string ListId => $"rule-actions-{Part.Position}";
 
@@ -86,7 +90,7 @@
         @<ol class="rule-chain" data-drop-list>
             @foreach ((int index, TAction action) in Part.Steps.Actions.Index())
             {
-                <li @key="action is RuleActionForm ? action : index" class="rule-link" data-drag-id="@(Part.ActionsBefore + index)">
+                <li @key="ActionKey?.Invoke(action) ?? index" class="rule-link" data-drag-id="@(Part.ActionsBefore + index)">
                     @ActionStep(new RuleActionStep<TAction, TBranch>(Part, action, index))
                 </li>
             }
@@ -97,11 +101,11 @@
     private RenderFragment FoldButton(RuleOutline<TAction, TBranch> branch)
     {
         bool isFolded = Folded.Contains(branch.Key);
-        return @<button id="@($"rule-branch-fold-{branch.Position}")" type="button" class="btn btn-ghost btn-sm btn-square rule-branch-fold" aria-expanded="@(isFolded ? "false" : "true")" aria-controls="@(isFolded ? null : InsideIdOf(branch))"
-                         aria-label="@Localizer["RuleBranchContents", Localizer.BranchName(branch).Isolated()]" @onclick="() => Fold(branch.Key)"><Icon Name="IconName.ChevronDown" Class="size-4"/></button>;
+        return @<ExpandButton Id="@($"rule-branch-fold-{branch.Position}")" Class="rule-branch-fold" IsExpanded="!isFolded" Controls="@(isFolded ? null : InsideIdOf(branch))"
+                              AriaLabel="@Localizer["RuleBranchContents", Localizer.BranchName(branch).Isolated()]" OnClick="() => Fold(branch.Key)"/>;
     }
 
-    private void Fold(object key)
+    private void Fold(Guid key)
     {
         if (!Folded.Remove(key))
             Folded.Add(key);

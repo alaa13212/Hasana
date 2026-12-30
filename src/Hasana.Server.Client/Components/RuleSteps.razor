@@ -21,7 +21,7 @@
         <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="ConditionsOf(Content)" IsSelected="Selected == Content"
                   Marks="new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions))" OnOpened="() => OnOpened.InvokeAsync(Content)"/>
     </div>
-    <RuleStepList TAction="RuleActionForm" TBranch="RuleBranchForm" Part="_outline" Folded="_folded" IsBrokenInside="HasFaultInside" OnDropped="drop => MoveActionAsync(ActionsOf(drop.Branch), drop.From, drop.To)">
+    <RuleStepList TAction="RuleActionForm" TBranch="RuleBranchForm" Part="_outline" Folded="_folded" ActionKey="action => action" IsBrokenInside="HasFaultInside" OnDropped="drop => MoveActionAsync(ActionsOf(drop.Branch), drop.From, drop.To)">
         <ActionStep Context="step">
             <RuleStep Id="@ActionId(step.Place)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(step.Index, step.Part.Steps.Actions.Count)" Sentence="Localizer.Draft(step.Action, Choices)"
                       Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
@@ -51,7 +51,7 @@
         </ActionStep>
         <BranchStep Context="step">
             <RuleStep Id="@BranchId(step.Branch.Position)" IsBranch="true" Icon="IconName.Split" Order="@Localizer.Name(step.Branch.Kind)" Sentence="ConditionsOf(step.Branch.Branch!)" Handle="step.Fold" IsSelected="Selected == step.Branch.Branch"
-                      IsBroken="step.Branch.Branch!.HasGone(Content.Holder)" Marks="new FieldIdentifier(step.Branch.Branch!, nameof(RuleBranchForm.HasCompleteConditions))" OnOpened="OpeningOf(step.Branch.Branch!)">
+                      IsBroken="step.Branch.Branch!.HasGone()" Marks="new FieldIdentifier(step.Branch.Branch!, nameof(RuleBranchForm.HasCompleteConditions))" OnOpened="OpeningOf(step.Branch.Branch!)">
                 <Tools>@MenuOf(step.Branch)</Tools>
             </RuleStep>
         </BranchStep>
@@ -104,7 +104,7 @@
     /// <summary>The element id of the step that narrows the tasks the Rule runs on.</summary>
     public const string CONDITIONS_ID = "rule-conditions";
 
-    private readonly HashSet<object> _folded = [];
+    private readonly HashSet<Guid> _folded = [];
     private RuleOutline<RuleActionForm, RuleBranchForm> _outline = null!;
     private int _actionCount;
     private object? _openMenu;
@@ -135,6 +135,9 @@
     /// <summary>Whether each list of the Rule has one action or Branches and no more, as those of a person's My Tasks do.</summary>
     private bool IsSingle => Content.Holder.IsPerson;
 
+    /// <summary>The list of Branches of the Rule and of each Branch, the empty ones included.</summary>
+    private IEnumerable<List<RuleBranchForm>> Sets => Content.BranchesInside().Select(part => part.Branches).Prepend(Content.Branches);
+
     public void Dispose() => _isDisposed = true;
 
     protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
@@ -148,7 +151,7 @@
             Unfold(Selected);
         }
 
-        return _names.LoadAsync(new SearchNameForm { Where = Asked() });
+        return _names.LoadAsync(new SearchNameForm { MoreFilters = Content.AllConditions().Select(conditions => conditions.WithoutRoles()).ToList() });
     }
 
     /// <summary>The element id of the action at <paramref name="place" /> of the whole Rule, the first at none.</summary>
@@ -195,7 +198,7 @@
     private List<RuleBranchForm> BranchesOf(RuleBranchForm? branch) => branch?.Branches ?? Content.Branches;
 
     /// <summary>The set <paramref name="branch" /> is one of.</summary>
-    private List<RuleBranchForm> SetOf(RuleBranchForm branch) => Content.BranchesInside().Select(part => part.Branches).Prepend(Content.Branches).First(set => set.Contains(branch));
+    private List<RuleBranchForm> SetOf(RuleBranchForm branch) => Sets.First(set => set.Contains(branch));
 
     private void Read()
     {
@@ -213,15 +216,8 @@
             _folded.Remove(around.Key);
     }
 
-    /// <summary>All conditions together, for their names; null for none.</summary>
-    private FilterGroup? Asked()
-    {
-        List<FilterGroup> asked = Content.AllConditions().Select(conditions => conditions.WithoutRoles()).ToList();
-        return asked.Count == 0 ? null : new FilterGroup { Groups = asked };
-    }
-
     private bool HasFaultInside(RuleOutline<RuleActionForm, RuleBranchForm> branch) =>
-        branch.Branch!.BranchesInside().Any(inner => inner.HasGone(Content.Holder)) || branch.Branch!.ActionsInside().Any(action => Localizer.HasFault(action, Choices));
+        branch.Branch!.BranchesInside().Any(inner => inner.HasGone()) || branch.Branch!.ActionsInside().Any(action => Localizer.HasFault(action, Choices));
 
     private Task ChangedAsync()
     {
@@ -325,7 +321,7 @@
 
         Task PutBackAsync() => InvokeAsync(async () =>
         {
-            bool isThere = !_isDisposed && Content == content && Content.BranchesInside().Select(part => part.Branches).Prepend(Content.Branches).Contains(set);
+            bool isThere = !_isDisposed && Content == content && Sets.Contains(set);
             if (!isThere || !set.SequenceEqual(after) || IsSingle && _outline.WithAllInside().Any(part => BranchesOf(part.Branch) == set && part.Steps.Actions.Count > 0))
                 throw new RefusedException(Refusal.UndoChangedSince);
 

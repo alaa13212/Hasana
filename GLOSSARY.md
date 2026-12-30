@@ -153,7 +153,7 @@ Something a project, a team's Intake or a person's My Tasks does by itself: one 
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
 **Branch**:
-One of the ways a Rule goes on after its actions: If, any number of Otherwise if, and Otherwise for the tasks none of them match. Each does actions of its own and may end in Branches too. All are chosen before the Rule's first action, not on the way.
+One of the alternatives a Rule's actions may end in: an If or an Otherwise if with conditions of its own, or the Otherwise for the tasks none of them match. It has actions, and may end in Branches too.
 _Avoid_: Path, fork, sub-rule
 
 **Rule run**:

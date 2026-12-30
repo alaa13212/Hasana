@@ -12222,6 +12222,9 @@
   <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
     <value>حفظ أحدهم هذه القاعدة منذ فتحتها. أعد تحميل الصفحة.</value>
   </data>
+  <data name="RefusalRuleHiddenConditionLost" xml:space="preserve">
+    <value>تسأل هذه القاعدة عن حقل خاص لا يمكنك رؤيته، وقد تغيّرت الشروط التي معه أو أُزيل فرعها. احذف ذلك الشرط، أو أعد تحميل الصفحة لتبدأ من القاعدة المحفوظة.</value>
+  </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>تغيّر التاريخ الذي انتظرته هذه القاعدة.</value>
   </data>

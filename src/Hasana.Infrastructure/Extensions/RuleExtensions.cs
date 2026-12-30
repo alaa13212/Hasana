@@ -51,7 +51,10 @@ internal static class RuleExtensions
     {
         foreach (RuleBranchForm form in set)
         {
-            RuleBranch branch = new(written.Branches.Count + 1, written.ParentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions));
+            RuleBranch branch = new(written.Branches.Count + 1, written.ParentPosition, form.IsOtherwise ? null : FilterAddress.Write(form.Conditions))
+            {
+                Id = written.Branches.Exists(other => other.Id == form.Id) ? Guid.NewGuid() : form.Id,
+            };
             written.Branches.Add(branch);
             rule.Actions.AddRange(form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value, branch.Position)));
             rule.Write(form.Branches, written with { ParentPosition = branch.Position });

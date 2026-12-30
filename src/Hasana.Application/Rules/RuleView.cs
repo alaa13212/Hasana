@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>A Rule with what starts it, the tasks it runs on what it does, in order, and the Branches that ends in.</summary>
+/// <summary>A Rule with what starts it, the tasks it runs on, what it does, in order, and the Branches that ends in.</summary>
 public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigger, IReadOnlyList<RuleEffect> Actions) : INamed, IRuleSteps<RuleEffect, RuleBranchView>, IConditioned
 {
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
@@ -39,7 +39,10 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     public RuleHealth Health => RuleFault.HealthOf(Faults);
 
     /// <summary>The filters of the Rule and of its Branches, read from the top.</summary>
-    public IReadOnlyList<FilterGroup> AllConditions() => this.BranchesInside().Prepend<IConditioned>(this).Select(part => part.Conditions).OfType<FilterGroup>().ToList();
+    public IReadOnlyList<FilterGroup> AllConditions() => ConditionedParts().Select(part => part.Conditions).OfType<FilterGroup>().ToList();
+
+    /// <summary>The Rule itself and each of its Branches.</summary>
+    public IEnumerable<IConditioned> ConditionedParts() => this.BranchesInside().Prepend<IConditioned>(this);
 
     /// <summary>The view once the Rule is switched on, or off.</summary>
     public RuleView Switched(bool isOn) => this with { IsOn = isOn };
@@ -60,7 +63,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
         new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, readout.ActionsOf(rule, null))
         {
             Conditions = readout.Filters.OnlyIf,
-            Branches = RuleBranchView.ListIn((rule, null), readout),
+            Branches = RuleBranchView.ListOf(rule, readout),
             CanRunOnSubtasks = rule.CanRunOnSubtasks,
             CanBeSetOffByRules = rule.CanBeSetOffByRules,
             Version = rule.Version,

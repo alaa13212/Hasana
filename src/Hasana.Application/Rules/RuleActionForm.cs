@@ -98,6 +98,15 @@ public sealed class RuleActionForm : RuleStepFormBase
         return form;
     }
 
+    /// <summary>An action with the same answers, those still to finish included, that can be changed on its own.</summary>
+    public RuleActionForm Copy()
+    {
+        RuleActionForm copy = (RuleActionForm)MemberwiseClone();
+        (copy.FollowerIds, copy.FollowerRoleIds) = ([.. FollowerIds], [.. FollowerRoleIds]);
+        copy.NewTasks = NewTasks.Select(task => task.Copy()).ToList();
+        return copy;
+    }
+
     private void Take(RuleEffect effect)
     {
         (Kind, SectionId, Status) = (effect.Kind, effect.SectionId, effect.Status);

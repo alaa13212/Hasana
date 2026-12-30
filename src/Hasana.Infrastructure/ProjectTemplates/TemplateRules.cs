@@ -32,7 +32,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         long[] assignedIds = effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
         TemplateRuleChoicesReadout own = new(template.OwnFields(), await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken));
         return ProjectRules.From(template, new ProjectRulesReadout(canChange, RuleChoices.In(template, own).With(await ReadNamesAsync(rules, cancellationToken)), views,
-            await conditions.NameInTemplateAsync(new FilterGroup { Groups = named }, template, cancellationToken)));
+            await conditions.NameInTemplateAsync(FilterGroup.Together(named), template, cancellationToken)));
     }
 
     public async Task<RuleChoices> ReadChoicesAsync(ProjectTemplate template, long? partId, CancellationToken cancellationToken)

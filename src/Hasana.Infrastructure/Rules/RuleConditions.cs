@@ -39,7 +39,7 @@ internal sealed class RuleConditions(
     public async Task<ChosenRoute?> ChooseRouteAsync(Rule rule, long taskId, CancellationToken cancellationToken)
     {
         RuleFilters filters = RuleFilters.Of(rule);
-        FilterGroup all = new() { Groups = filters.All.ToList() };
+        FilterGroup all = FilterGroup.Together(filters.All);
         await stale.MarkAsync(all, new ThingBounds(null, rule.ProjectId), cancellationToken);
         if (all.AllConditions().Any(condition => RuleFilter.IsGone(condition, rule.Holder)))
         {
@@ -47,7 +47,7 @@ internal sealed class RuleConditions(
             return null;
         }
 
-        if (filters.OnlyIf is { } onlyIf && await FindFirstMetAsync([onlyIf], (rule, taskId), cancellationToken) is null)
+        if (filters.OnlyIf is { } onlyIf && await FindFirstMetAsync(new FiltersTried([onlyIf], rule.ProjectId, taskId), cancellationToken) is null)
             return null;
 
         List<RuleAction> actions = [];
@@ -60,7 +60,8 @@ internal sealed class RuleConditions(
             if (set.Count == 0)
                 return new ChosenRoute(taken.Count == 0 ? null : new RuleRoute(taken, false), actions);
 
-            if (await FindFirstMetAsync(set.Select(branch => filters.OfBranches.GetValueOrDefault(branch.Position)).ToList(), (rule, taskId), cancellationToken) is not { } first)
+            FiltersTried tried = new(set.Select(branch => filters.OfBranches.GetValueOrDefault(branch.Position)).ToList(), rule.ProjectId, taskId);
+            if (await FindFirstMetAsync(tried, cancellationToken) is not { } first)
                 return new ChosenRoute(new RuleRoute(taken, true), actions);
 
             taken.Add(new RuleRouteStep(first + 1, set[first].ConditionsText));
@@ -168,7 +169,7 @@ internal sealed class RuleConditions(
         foreach (FilterGroup group in conditions)
             FilterRules.EnforceTasks(group, canNameRoles: true);
 
-        return new FilterGroup { Groups = conditions.ToList() };
+        return FilterGroup.Together(conditions);
     }
 
     /// <summary>Refuses <paramref name="held" /> as <see cref="IRuleConditions.RequireKnownAsync" /> says, <paramref name="names" /> being what they name.</summary>
@@ -182,10 +183,10 @@ internal sealed class RuleConditions(
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Which of <paramref name="filters" /> of the Rule the task passes first, counting from 0 and null being one every task passes; null for none of them.</summary>
-    private async Task<int?> FindFirstMetAsync(IReadOnlyList<FilterGroup?> filters, (Rule Rule, long TaskId) turn, CancellationToken cancellationToken)
+    /// <summary>Which of the filters of <paramref name="tried" /> the task passes first, counting from 0; null for none of them.</summary>
+    private async Task<int?> FindFirstMetAsync(FiltersTried tried, CancellationToken cancellationToken)
     {
-        (long? projectId, long taskId) = (turn.Rule.ProjectId, turn.TaskId);
+        (IReadOnlyList<FilterGroup?> filters, long? projectId, long taskId) = tried;
         _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<IQueryable<int>> met = [];
@@ -253,6 +254,10 @@ internal sealed class RuleConditions(
 
         condition.OptionIds = ids;
     }
+
+    /// <summary>The filters of a Rule that one task is tried against, in order, null being one every task passes.</summary>
+    /// <param name="ProjectId">The id of the project the Rule belongs to; null for any other Rule.</param>
+    private readonly record struct FiltersTried(IReadOnlyList<FilterGroup?> Filters, long? ProjectId, long TaskId);
 
     /// <summary>The conditions of a Rule of <paramref name="Holder" />.</summary>
     private readonly record struct HeldConditions(RuleHolder Holder, FilterGroup Conditions);

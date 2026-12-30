@@ -136,6 +136,19 @@ public sealed class ProjectTemplateRoleConditionTests(PostgresContainer postgres
     }
 
     [Fact]
+    public async Task A_role_of_a_branch_that_a_team_filled_says_so()
+    {
+        RuleForm rule = RuleOf(("Start", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson }));
+        rule.Branches = [BranchCast.When(Names(FilterField.Assignee, FilterValues.OfRole(CrewId)), RuleCast.Set(WorkStatus.InProgress)), BranchCast.Otherwise(RuleCast.Set(WorkStatus.Done))];
+        await Parts(Cast.Mona).SaveRuleAsync(new TemplateRuleForm { TemplateId = Template.Id, Rule = rule }, Ct);
+
+        ProjectFromTemplate made = await UseAsync(new TemplateRoleFill(CrewId, TeamId: AirId));
+
+        RuleFault fault = Assert.Single(Assert.Single(await RulesOfAsync(made.ProjectId)).Faults);
+        Assert.Equal((RulePart.OfBranch(1).About(RuleThing.Role, CrewId), RuleFaultReason.FilledByTeam), (fault.Part, fault.Reason));
+    }
+
+    [Fact]
     public async Task One_role_stops_only_the_conditions_that_cannot_take_who_fills_it()
     {
         await AddRuleAsync(Names(FilterField.Assignee, FilterValues.OfRole(CrewId)), Names(FilterField.AssigneeTeam, FilterValues.OfRole(CrewId)));

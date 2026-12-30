@@ -29,9 +29,9 @@ public sealed class RuleBranchScreenTests : RuleScreenContextBase
     {
         Branches =
         [
-            new RuleBranchView(1, false, Named("Red"), [DONE, TO_DOING], [new RuleBranchView(2, false, Named("Poster"), [DONE], [new RuleBranchView(3, false, Named("Large"), [TO_DOING], [])]), new RuleBranchView(4, true, null, [], [])]),
-            new RuleBranchView(5, false, Named("Blue"), [TO_DOING], []),
-            new RuleBranchView(6, true, null, [STARTED], []),
+            new RuleBranchView(1, false, Named("Red"), [DONE, TO_DOING], [new RuleBranchView(2, false, Named("Poster"), [DONE], [new RuleBranchView(3, false, Named("Large"), [TO_DOING], []) { Id = IdOf(3) }]) { Id = IdOf(2) }, new RuleBranchView(4, true, null, [], []) { Id = IdOf(4) }]) { Id = IdOf(1) },
+            new RuleBranchView(5, false, Named("Blue"), [TO_DOING], []) { Id = IdOf(5) },
+            new RuleBranchView(6, true, null, [STARTED], []) { Id = IdOf(6) },
         ],
     };
 
@@ -146,6 +146,8 @@ public sealed class RuleBranchScreenTests : RuleScreenContextBase
         page.Find("#rule-builder").Submit();
 
         Assert.Equal(["Red", "Blue", "Blue", null], Saved().Branches.Select(branch => branch.Conditions?.Conditions[0].Values[0]));
+        Assert.Equal([null, null, IdOf(5), null], Saved().Branches.Select(branch => branch.CopyOf));
+        Assert.Equal(4, Saved().Branches.Select(branch => branch.Id).Distinct().Count());
     }
 
     [Theory]
@@ -199,7 +201,7 @@ public sealed class RuleBranchScreenTests : RuleScreenContextBase
     public async Task Actions_move_by_handle_menu_and_dragging_within_their_own_list(string code)
     {
         UseLanguage(code);
-        Answer(SORTING with { Actions = [], Branches = [new RuleBranchView(1, false, Named("Red"), [DONE, TO_DOING], []), new RuleBranchView(2, true, null, [], [])] });
+        Answer(SORTING with { Actions = [], Branches = [new RuleBranchView(1, false, Named("Red"), [DONE, TO_DOING], []) { Id = IdOf(1) }, new RuleBranchView(2, true, null, [], []) { Id = IdOf(2) }] });
         IRenderedComponent<RulePage> page = Show();
 
         page.Find("#rule-action-handle-0").KeyDown("ArrowUp");
@@ -243,6 +245,43 @@ public sealed class RuleBranchScreenTests : RuleScreenContextBase
         Assert.Single(page.FindAll("#rule-action-2 .rule-fault"));
         page.Find("#rule-branch-fold-1").Click();
         Assert.Single(page.FindAll("#rule-branch-holds-1 .badge"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_custom_field_just_chosen_in_a_branch_needs_no_fixing(string code)
+    {
+        UseLanguage(code);
+        FilterGroup chosen = new() { Conditions = [new FilterCondition { Field = FilterField.CustomField, CustomName = "Size", CustomKind = CustomFieldKind.Text, Operator = FilterOperator.IsEmpty }] };
+        Answer(SORTING with { Branches = [SORTING.Branches[0] with { Branches = [SORTING.Branches[0].Branches[0] with { Conditions = chosen }, SORTING.Branches[0].Branches[1]] }, .. SORTING.Branches.Skip(1)] });
+        IRenderedComponent<RulePage> page = Show();
+
+        Assert.Empty(page.FindAll("#rule-branch-2-fixing"));
+        page.Find("#rule-branch-fold-1").Click();
+        Assert.Empty(page.FindAll("#rule-branch-holds-1 .badge"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_names_of_all_conditions_are_asked_for_within_the_limits_of_a_filter(string code)
+    {
+        UseLanguage(code);
+        FilterGroup inner = new() { IsAny = true, Groups = [new FilterGroup { Conditions = [Section(DOING)] }], Conditions = [Section(SORT)] };
+        FilterGroup deep = new() { Groups = [inner], Conditions = [Section(DOING)] };
+        FilterGroup wide = new() { Conditions = [.. Enumerable.Repeat(0, 30).Select(_ => Section(GONE))] };
+        Assert.All([deep, wide], conditions => Assert.True(FilterRules.IsValid(conditions)));
+        Server.Answer<ISearchService, SearchNameForm, SearchNames>(service => service.NameAsync(default!, default), asked =>
+        {
+            FilterGroup[] filters = [.. asked.MoreFilters, .. asked.Where is null ? [] : new[] { asked.Where }];
+            Assert.All(filters, filter => FilterRules.Enforce(filter));
+            return new SearchNames(filters.SelectMany(filter => filter.NamedIds(FilterValueType.Section)).Distinct().Select(id => new SearchName(FilterValueType.Section, id, $"Section {id}")).ToList());
+        });
+        Answer(SORTING with { Conditions = deep, Branches = [SORTING.Branches[1] with { Conditions = wide }, SORTING.Branches[1] with { Id = Guid.NewGuid(), Conditions = wide }, SORTING.Branches[2]] });
+
+        IRenderedComponent<RulePage> page = Show();
+
+        Assert.Contains($"Section {SORT}", page.Find("#rule-conditions").TextContent, StringComparison.Ordinal);
+        Assert.Contains($"Section {GONE}", page.Find("#rule-branch-2").TextContent, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -294,6 +333,18 @@ public sealed class RuleBranchScreenTests : RuleScreenContextBase
         Assert.Equal(none, route[2].TextContent);
         AssertFitsAPhone(page);
     }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            Services.GetRequiredService<IUndoOffers>().Offered -= Keep;
+
+        base.Dispose(disposing);
+    }
+
+    private static Guid IdOf(int position) => new(position, 0, 0, [0, 0, 0, 0, 0, 0, 0, 0]);
+
+    private static FilterCondition Section(long id) => new() { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [$"{id}"] };
 
     private static FilterGroup Named(string word) => new() { Conditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = [word] }] };
 

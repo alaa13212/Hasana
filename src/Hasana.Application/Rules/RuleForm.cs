@@ -107,7 +107,7 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm, IRuleSteps<Ru
         TakeOver(Conditions, rule.Conditions);
         foreach ((RuleBranchForm mine, RuleBranchView saved) in this.BranchesInside().Zip(rule.BranchesInside()))
         {
-            mine.SavedPosition = saved.Position;
+            (mine.Id, mine.CopyOf) = (saved.Id, null);
             TakeOver(mine.Conditions, saved.Conditions);
         }
     }

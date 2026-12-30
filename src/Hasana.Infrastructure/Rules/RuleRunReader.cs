@@ -49,7 +49,7 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         {
             Route = run.Route is { } route ? RuleRouteView.From(route) : null,
         })).ToList();
-        FilterGroup passed = new() { Groups = views.SelectMany(run => run.Route?.Taken ?? []).Select(step => step.Conditions).OfType<FilterGroup>().ToList() };
+        FilterGroup passed = FilterGroup.Together(views.SelectMany(run => run.Route?.Taken ?? []).Select(step => step.Conditions).OfType<FilterGroup>());
         await stale.MarkAsync(passed, new ThingBounds(null, holder.ProjectId), cancellationToken);
         if (holder.IsIntake)
             await conditions.HideAsync(new Dictionary<long, FilterGroup> { [query.RuleId] = passed }, cancellationToken);

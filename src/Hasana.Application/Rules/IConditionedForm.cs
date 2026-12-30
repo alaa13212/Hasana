@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
@@ -9,6 +10,9 @@ public interface IConditionedForm : IConditioned
 
     /// <summary>Whether the conditions miss nothing.</summary>
     bool HasCompleteConditions { get; }
+
+    /// <summary>The <see cref="RuleBranch.Id" /> of the Branch this one was copied from since the last save; null for the Rule and for any other Branch.</summary>
+    Guid? CopyOf => null;
 
     FilterGroup? IConditioned.Conditions => Conditions;
 }

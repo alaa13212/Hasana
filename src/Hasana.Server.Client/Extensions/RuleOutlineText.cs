@@ -1,7 +1,6 @@
 using Hasana.Application.Extensions;
 using Hasana.Application.Rules;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Rules;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -13,7 +12,7 @@ public static class RuleOutlineText
 {
     /// <summary>What tells the Branch from every other of its Rule, such as "Otherwise if 2.1".</summary>
     public static string BranchName<TAction, TBranch>(this IStringLocalizer<Strings> localizer, RuleOutline<TAction, TBranch> branch) where TBranch : class, IRuleBranch<TAction, TBranch> =>
-        localizer["RuleBranchNumbered", localizer.Name(branch.Kind), branch.Path.Isolated()];
+        localizer["RuleBranchNumbered", localizer.Name(branch.Kind), branch.Number.Isolated()];
 
     /// <summary>What tells the action at <paramref name="index" /> of <paramref name="part" />, counting from 0, from every other of the Rule, such as "Then 2 (If 1)".</summary>
     public static string ActionName<TAction, TBranch>(this IStringLocalizer<Strings> localizer, RuleOutline<TAction, TBranch> part, int index) where TBranch : class, IRuleBranch<TAction, TBranch>
@@ -30,6 +29,6 @@ public static class RuleOutlineText
         return branches == 0 ? does : localizer["RuleListed", does.Isolated(), localizer["RuleBranchBranches".PluralKey(branches), branches].Value];
     }
 
-    /// <summary>Whether a condition of a Rule of <paramref name="holder" /> names something that is gone.</summary>
-    public static bool HasGone(this IConditioned part, RuleHolder holder) => part.Conditions?.AllConditions().Any(condition => RuleFilter.IsGone(condition, holder)) == true;
+    /// <summary>Whether a condition of <paramref name="part" /> names something that is gone.</summary>
+    public static bool HasGone(this IConditioned part) => part.Conditions?.AllConditions().Any(condition => condition.IsUnavailable) == true;
 }

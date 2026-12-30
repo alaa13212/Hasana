@@ -300,6 +300,20 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Null(hidden.NameOf(FilterValueType.Section, section));
     }
 
+    [Fact]
+    public async Task Several_filters_are_named_together_each_within_limits_of_its_own()
+    {
+        FilterGroup people = new() { Conditions = [.. Enumerable.Repeat(0, FilterRules.MAX_PARTS).Select(_ => TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, _lina.Id))] };
+        FilterGroup deep = new() { Groups = [new FilterGroup { Groups = [new FilterGroup { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Project, _secret)] }] }] };
+        FilterGroup tooDeep = new() { Groups = [deep] };
+
+        SearchNames names = await NameAsync(_mona, new SearchNameForm { MoreFilters = [people, deep] });
+
+        Assert.Equal(("Lina Haddad", "Secret plans"), (names.NameOf(FilterValueType.Person, _lina.Id), names.NameOf(FilterValueType.Project, _secret)));
+        Assert.Equal(2, names.Items.Count);
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, () => NameAsync(_mona, new SearchNameForm { MoreFilters = [people, tooDeep] }));
+    }
+
     private static List<long> Sorted(params long[] ids) => ids.Order().ToList();
 
     private Task<SearchResults> SearchAsync(TestWorkspace.Member member, SearchForm form) => _workspace.Server.Api<ISearchService>(member.Browser).SearchAsync(form, Ct);

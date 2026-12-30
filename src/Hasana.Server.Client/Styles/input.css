@@ -4855,7 +4855,7 @@
         white-space: normal;
     }
 
-    /* A Rule with Branches is tall, so its cells start together at the top. */
+    /* The cells of a Rule with Branches start at the top. */
     .rule-table .list-row:has(.rule-branch-words) > :is(.item-name, .item-cell) {
         align-content: flex-start;
         align-items: flex-start;
@@ -5093,16 +5093,11 @@
         font-weight: 600;
     }
 
-    .rule-branch-fold {
+    .expand-button.rule-branch-fold {
+        flex: none;
+        inline-size: 2rem;
+        block-size: 2rem;
         margin-inline-start: 0.35rem;
-    }
-
-    .rule-branch-fold[aria-expanded="false"] > svg {
-        transform: rotate(-90deg);
-    }
-
-    [dir="rtl"] .rule-branch-fold[aria-expanded="false"] > svg {
-        transform: rotate(90deg);
     }
 
     .rule-branch-holds {

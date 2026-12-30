@@ -15,19 +15,19 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
     {
         RuleChoices choices = rules.Choices.For(rule);
         return EachOnce(ThingsIn(rule.Trigger).Concat(rule.ActionsInside().SelectMany(ThingsIn)).Select(named => Of(named, choices))
-            .Concat(rule.AllConditions().SelectMany(conditions => InConditions(conditions, (choices, rules.ConditionNames)))));
+            .Concat(rule.AllConditions().SelectMany(conditions => InConditions(conditions, new KnownNames(choices, rules.ConditionNames)))));
     }
 
     /// <summary>What the actions of <paramref name="run" /> and the Branches its task took name, each once, as far as <paramref name="readout" /> tells.</summary>
     public static IReadOnlyList<AgentRuleName> ListOf(RuleRunView run, AgentRuleRunReadout readout) =>
         EachOnce(run.Actions.Select(action => action.Effect).OfType<RuleEffect>().SelectMany(ThingsIn).Select(named => Of(named, readout.Choices))
-            .Concat((run.Route?.Taken ?? []).Select(step => step.Conditions).OfType<FilterGroup>().SelectMany(conditions => InConditions(conditions, (readout.Choices, readout.ConditionNames)))));
+            .Concat((run.Route?.Taken ?? []).Select(step => step.Conditions).OfType<FilterGroup>().SelectMany(conditions => InConditions(conditions, new KnownNames(readout.Choices, readout.ConditionNames)))));
 
     /// <summary>Each thing <paramref name="names" /> name once, with its name where one of them has it.</summary>
     private static IReadOnlyList<AgentRuleName> EachOnce(IEnumerable<AgentRuleName> names) =>
         names.OrderBy(named => named.Name is null).DistinctBy(named => (named.Thing, named.Id)).OrderBy(named => named.Thing).ThenBy(named => named.Id).ToList();
 
-    private static IEnumerable<AgentRuleName> InConditions(FilterGroup conditions, (RuleChoices Choices, SearchNames Names) known)
+    private static IEnumerable<AgentRuleName> InConditions(FilterGroup conditions, KnownNames known)
     {
         foreach (FilterValueType type in FilterFields.NamedTypes)
         {
@@ -106,6 +106,9 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
             .. NamedThing.Each(RuleThing.Role, [.. effect.RoleIds]),
         ];
     }
+
+    /// <summary>What names the things steps use, and what conditions ask for.</summary>
+    private readonly record struct KnownNames(RuleChoices Choices, SearchNames Names);
 
     /// <summary>A thing a step names.</summary>
     private readonly record struct NamedThing(RuleThing Thing, long Id)

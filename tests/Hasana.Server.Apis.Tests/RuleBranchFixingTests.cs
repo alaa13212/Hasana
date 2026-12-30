@@ -1,9 +1,12 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -69,6 +72,28 @@ public sealed class RuleBranchFixingTests(PostgresContainer postgres) : RuleFixi
 
         Assert.Equal(RuleHealth.Works, (await ReadAsync(rule)).Health);
         Assert.Equal((WorkStatus.Done, null), await Rules.OutcomeAsync(await AddAsync("Sketch")));
+    }
+
+    [Fact]
+    public async Task A_condition_that_lost_its_field_is_marked_although_another_field_took_the_name()
+    {
+        await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
+        FilterCondition asks = new() { Field = FilterField.CustomField, CustomName = "Notes", CustomKind = CustomFieldKind.Text, Operator = FilterOperator.IsEmpty };
+        RuleForm form = FormOf(("Sort", RuleCast.Added));
+        form.Branches = [BranchCast.When(asks, RuleCast.Say("Empty"))];
+        long rule = await Rules.MakeAsync(Cast.Mona, form);
+        Assert.False(Assert.Single((await ReadAsync(rule)).Branches[0].Conditions!.Conditions).IsUnavailable);
+
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            Rule stored = await db.Rules.SingleAsync(item => item.Id == rule, Ct);
+            stored.Branches = RuleBranches.Of([stored.Branches!.All[0] with { ConditionsText = FilterAddress.Write(BranchCast.Only(asks)) }]);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        RuleView read = await ReadAsync(rule);
+        Assert.Equal(RuleHealth.Stops, read.Health);
+        Assert.True(Assert.Single(read.Branches[0].Conditions!.Conditions).IsUnavailable);
     }
 
     private static FilterCondition In(long sectionId) => new() { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [$"{sectionId}"] };

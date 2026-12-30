@@ -57,6 +57,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     public async Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken)
     {
         FilterRules.Enforce(form.Where);
+        form.MoreFilters.ForEach(filter => FilterRules.Enforce(filter));
         ReportCondition.Enforce(form.Report);
         return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }

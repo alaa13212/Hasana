@@ -7,6 +7,7 @@
 @attribute [Route(RulePage.NEW_TEMPLATE_ROUTE)]
 @attribute [Route(RulePage.TEMPLATE_ROUTE)]
 @inherits AddressedPageBase<(RuleHolder Holder, long? TemplateId, long? RuleId)>
+@using Hasana.Application.Extensions
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -325,7 +326,9 @@ else if (Saved is { } rule)
         _unfinished = UnfinishedConditions.NONE;
         try
         {
+            List<RuleBranchForm> sent = content.BranchesInside().ToList();
             content.Version = (await Home.SaveAsync(content)).Version;
+            sent.ForEach(branch => branch.CopyOf = null);
         }
         catch (RefusedException refused) when (RuleId is not null && refused.Reason is Application.Refusals.Refusal.UnknownRule or Application.Refusals.Refusal.RuleSavedMeanwhile)
         {

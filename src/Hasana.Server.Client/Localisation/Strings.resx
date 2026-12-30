@@ -12222,6 +12222,9 @@
   <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
     <value>Someone saved this rule since you opened it. Reload the page.</value>
   </data>
+  <data name="RefusalRuleHiddenConditionLost" xml:space="preserve">
+    <value>This rule asks for a private field that you can’t see, and the conditions around it were changed or their branch was removed. Take that condition out, or reload the page to start again from the saved rule.</value>
+  </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>The date this rule waited for was moved.</value>
   </data>

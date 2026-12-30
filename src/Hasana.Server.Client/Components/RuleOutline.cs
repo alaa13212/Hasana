@@ -19,7 +19,7 @@ public sealed class RuleOutline<TAction, TBranch> where TBranch : class, IRuleBr
     public RuleBranchKind Kind { get; private init; }
 
     /// <summary>Its number in its set after those of the Branches it is in, such as 2.1; empty for the Rule itself.</summary>
-    public string Path { get; private init; } = string.Empty;
+    public string Number { get; private init; } = string.Empty;
 
     /// <summary>How deep it is; 0 for the Rule itself.</summary>
     public int Level { get; private init; }
@@ -30,14 +30,14 @@ public sealed class RuleOutline<TAction, TBranch> where TBranch : class, IRuleBr
     /// <summary>The Branches right within it.</summary>
     public IReadOnlyList<RuleOutline<TAction, TBranch>> Branches { get; private set; } = [];
 
-    /// <summary>What tells the Branch from the others while it is moved: the answers being changed, or the place of one only read.</summary>
-    public object Key => Branch as RuleBranchForm ?? (object)Position;
+    /// <summary>What tells the Branch from the others wherever it is moved; empty for the Rule itself.</summary>
+    public Guid Key => Branch?.Id ?? Guid.Empty;
 
     /// <summary>The whole Rule <paramref name="rule" />.</summary>
     public static RuleOutline<TAction, TBranch> Of(IRuleSteps<TAction, TBranch> rule)
     {
         RuleOutline<TAction, TBranch> root = new() { Steps = rule };
-        root.ReadBranches((0, rule.Actions.Count));
+        root.ReadBranches(0, rule.Actions.Count);
         return root;
     }
 
@@ -45,10 +45,10 @@ public sealed class RuleOutline<TAction, TBranch> where TBranch : class, IRuleBr
     public IEnumerable<RuleOutline<TAction, TBranch>> WithAllInside() => Branches.SelectMany(branch => branch.WithAllInside()).Prepend(this);
 
     /// <summary>The Branches that <paramref name="branch" /> of this Rule is within, itself left out.</summary>
-    public IEnumerable<RuleOutline<TAction, TBranch>> Around(RuleOutline<TAction, TBranch> branch) => WithAllInside().Where(part => part.Level > 0 && branch.Path.StartsWith(part.Path + ".", StringComparison.Ordinal));
+    public IEnumerable<RuleOutline<TAction, TBranch>> Around(RuleOutline<TAction, TBranch> branch) => WithAllInside().Where(part => part.Level > 0 && branch.Number.StartsWith(part.Number + ".", StringComparison.Ordinal));
 
-    /// <summary>Reads the Branches right within, <paramref name="before" /> telling how many Branches and actions come before them.</summary>
-    private void ReadBranches((int Branches, int Actions) before)
+    /// <summary>Reads the Branches right within, before which come <paramref name="branchesBefore" /> Branches and <paramref name="actionsBefore" /> actions.</summary>
+    private void ReadBranches(int branchesBefore, int actionsBefore)
     {
         List<RuleOutline<TAction, TBranch>> branches = [];
         foreach ((int index, TBranch branch) in Steps.Branches.Index())
@@ -57,15 +57,16 @@ public sealed class RuleOutline<TAction, TBranch> where TBranch : class, IRuleBr
             {
                 Branch = branch,
                 Steps = branch,
-                Position = before.Branches + 1,
+                Position = branchesBefore + 1,
                 Kind = RuleStepsExtensions.KindAt(index, branch.IsOtherwise),
-                Path = Level == 0 ? $"{index + 1}" : $"{Path}.{index + 1}",
+                Number = Level == 0 ? $"{index + 1}" : $"{Number}.{index + 1}",
                 Level = Level + 1,
-                ActionsBefore = before.Actions,
+                ActionsBefore = actionsBefore,
             };
-            read.ReadBranches((before.Branches + 1, before.Actions + branch.Actions.Count));
+            read.ReadBranches(branchesBefore + 1, actionsBefore + branch.Actions.Count);
             branches.Add(read);
-            before = (before.Branches + 1 + branch.BranchesInside().Count(), before.Actions + branch.ActionsInside().Count());
+            branchesBefore += 1 + branch.BranchesInside().Count();
+            actionsBefore += branch.ActionsInside().Count();
         }
 
         Branches = branches;

@@ -17,7 +17,7 @@ public sealed record RuleRunView(long Id, DateTimeOffset At, RuleRunTask Task, R
     /// <summary>The view of <paramref name="run" />, read with its actions, person and Rule; on a task the reader may not read, only how many actions there were, which were skipped and whether it was stopped.</summary>
     public static RuleRunView From(RuleRun run, RuleRunReadout readout) =>
         new(run.Id, run.At, readout.Task, run.Trigger, readout.Task.IsReadable ? CauseOf(run, readout) : null,
-            run.Actions.OrderBy(action => action.Position).Select((action, index) => RuleRunActionView.From(action, (index + 1, readout.Task.IsReadable))).ToList())
+            run.Actions.OrderBy(action => action.Position).Select((action, index) => readout.Task.IsReadable ? RuleRunActionView.From(action) : RuleRunActionView.Untold(action, index + 1)).ToList())
         {
             IsStopped = run.IsStopped,
             Route = readout.Task.IsReadable ? readout.Route : null,

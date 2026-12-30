@@ -2,15 +2,17 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
-using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
 /// <summary>One Branch of a Rule, as it is chosen.</summary>
 public sealed class RuleBranchForm : IRuleBranch<RuleActionForm, RuleBranchForm>, IConditionedForm
 {
-    /// <summary>The <see cref="RuleBranch.Position" /> of the saved Branch this one, or the one it is a copy of, was read from; null for a new one.</summary>
-    public int? SavedPosition { get; set; }
+    /// <summary>What tells the Branch from the others of its Rule through every save, wherever it is moved.</summary>
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>The <see cref="Id" /> of the Branch this one was copied from since the last save; null for any other.</summary>
+    public Guid? CopyOf { get; set; }
 
     /// <summary>Whether every task takes the Branch that no earlier one of its set matches.</summary>
     public bool IsOtherwise { get; set; }
@@ -35,20 +37,20 @@ public sealed class RuleBranchForm : IRuleBranch<RuleActionForm, RuleBranchForm>
     /// <summary>The answers of <paramref name="branch" />, to be changed.</summary>
     public static RuleBranchForm From(RuleBranchView branch) => new()
     {
-        SavedPosition = branch.Position,
+        Id = branch.Id,
         IsOtherwise = branch.IsOtherwise,
         Conditions = branch.Conditions?.Copy(),
         Actions = branch.Actions.Select(RuleActionForm.From).ToList(),
         Branches = branch.Branches.Select(From).ToList(),
     };
 
-    /// <summary>A Branch with the same answers that can be changed on its own.</summary>
+    /// <summary>Another Branch with the same answers, that can be changed on its own.</summary>
     public RuleBranchForm Copy() => new()
     {
-        SavedPosition = SavedPosition,
+        CopyOf = CopyOf ?? Id,
         IsOtherwise = IsOtherwise,
         Conditions = Conditions?.Copy(),
-        Actions = Actions.Select(action => action.ToEffect() is { } effect ? RuleActionForm.From(effect) : new RuleActionForm()).ToList(),
+        Actions = Actions.Select(action => action.Copy()).ToList(),
         Branches = Branches.Select(branch => branch.Copy()).ToList(),
     };
 
