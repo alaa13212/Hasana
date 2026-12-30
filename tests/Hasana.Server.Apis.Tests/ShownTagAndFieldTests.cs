@@ -60,7 +60,7 @@ public sealed class ShownTagAndFieldTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal([Named("Hero"), Named("Urgent")], RowOf(plain, _task).Facets.Tags.Select(tag => tag.Name));
         Assert.Empty(RowOf(plain, _task).Facets.Values);
         Assert.Equal([(notes, "Notes"), (points, "Points"), (size, "Size")], plain.Fields.Select(field => (field.Id, field.Name)));
-        Assert.Equal([new TaskRowValue(points, null, 3.5m), new TaskRowValue(size, "Large", null)], RowOf(asked, _task).Facets.Values);
+        Assert.Equal([new TaskRowValue(points, null, 3.5m), new TaskRowValue(size, "Large", null, large)], RowOf(asked, _task).Facets.Values);
     }
 
     [Fact]

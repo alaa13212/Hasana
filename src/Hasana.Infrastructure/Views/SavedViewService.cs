@@ -153,10 +153,16 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         return where;
     }
 
-    /// <summary>Takes the Custom fields that the project of <paramref name="view" /> does not list out of it, as it was read.</summary>
+    /// <summary>Takes the Custom fields that the project of <paramref name="view" /> does not list out of what it shows and groups by, as it was read.</summary>
     private async Task LeaveOutGoneFieldsAsync(SavedView view, CancellationToken cancellationToken)
     {
-        if (view is not { FieldIds: { Count: > 0 } fieldIds, ProjectId: { } projectId })
+        if (view.ProjectId is not { } projectId)
+            return;
+
+        if (view.GroupFieldId is { } groupedBy && !await db.DropdownsListedBy(projectId).AnyAsync(field => field.Id == groupedBy, cancellationToken))
+            (view.GroupBy, view.GroupFieldId) = TaskGrouping.NONE;
+
+        if (view.FieldIds is not { Count: > 0 } fieldIds)
             return;
 
         view.FieldIds = await db.FieldsListedBy([projectId]).Where(field => fieldIds.Contains(field.Id)).OrderBy(field => field.Id).Select(field => field.Id).ToListAsync(cancellationToken);

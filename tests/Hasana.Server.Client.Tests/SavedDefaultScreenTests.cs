@@ -278,6 +278,8 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Serve(new SavedViewSettings());
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
         page.Find("#sort-menu").Click();
+        Assert.Single(page.FindAll("#task-sort-Name"));
+        Assert.Empty(page.FindAll("#task-sort-Assignee, #task-sort-CreatedAt"));
 
         page.Find("#task-sort-DueDate").Click();
 

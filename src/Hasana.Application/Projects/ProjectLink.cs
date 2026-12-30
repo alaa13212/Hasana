@@ -51,8 +51,11 @@ public static class ProjectLink
     /// <summary>The value of <see cref="GROUP_QUERY" /> that gathers the closed tasks into one Done group.</summary>
     public const string DONE_GROUP = "done";
 
-    /// <summary>The value of <see cref="GROUP_QUERY" /> that leaves the closed tasks in their sections, as an address without one does.</summary>
+    /// <summary>The value of <see cref="GROUP_QUERY" /> that leaves the closed tasks in their sections, and of <see cref="GROUP_BY_QUERY" /> that groups by nothing, as an address without one does.</summary>
     public const string NO_GROUP = "none";
+
+    /// <summary>The query name that holds what the tasks are grouped by inside each section.</summary>
+    public const string GROUP_BY_QUERY = "by";
 
     /// <summary>The query name that holds what the tasks show of their Tags and Custom fields.</summary>
     public const string FIELDS_QUERY = "fields";

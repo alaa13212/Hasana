@@ -71,9 +71,24 @@
                 </Actions>
             </TaskGroupHeading>
             <div hidden="@isFolded">
-                <ul id="@($"tasks-{DONE_KEY}")" class="list">
-                    @Rows(done, false)
-                </ul>
+                @if (GroupsOf(done) is { } groups)
+                {
+                    @foreach (TaskGroup group in groups)
+                    {
+                        <div @key="group.Key">
+                            <TaskGroupTitle Id="@($"group-{DONE_KEY}-{group.Key}")" Group="group"/>
+                            <ul id="@($"tasks-{DONE_KEY}-{group.Key}")" class="list" aria-labelledby="@($"group-{DONE_KEY}-{group.Key}")">
+                                @Rows(group.Tasks, false)
+                            </ul>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <ul id="@($"tasks-{DONE_KEY}")" class="list">
+                        @Rows(done, false)
+                    </ul>
+                }
             </div>
         </section>
     }
@@ -210,8 +225,19 @@
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id" aria-busy="@(AreOthersWaiting ? "true" : null)">
-            @Rows(section.Tasks, Detail.CanEdit)
+        IReadOnlyList<TaskGroup>? groups = GroupsOf(section.Tasks);
+        string key = SectionKeys.Of(section.Id);
+        @foreach (TaskGroup group in groups ?? [])
+        {
+            <div @key="group.Key">
+                <TaskGroupTitle Id="@($"group-{key}-{group.Key}")" Group="group"/>
+                <ul id="@($"tasks-{key}-{group.Key}")" class="list task-drop-list" aria-labelledby="@($"group-{key}-{group.Key}")" data-drop-list data-section-id="@section.Id" data-group="@group.Key">
+                    @Rows(group.Tasks, Detail.CanEdit)
+                </ul>
+            </div>
+        }
+        <ul id="@($"tasks-{key}")" class="@(groups is null ? "list task-drop-list" : "list task-drop-list task-drop-rest")" data-drop-list data-section-id="@section.Id" aria-busy="@(AreOthersWaiting ? "true" : null)">
+            @Rows(groups is null ? section.Tasks : [], Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))
         {

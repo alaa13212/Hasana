@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Changes;
 using Hasana.Application.LiveUpdates;
@@ -235,6 +236,30 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         SavedViewSettings settings = Sent().Views[1].Settings;
         Assert.True(settings.HasTagsHidden);
         Assert.Equal([5L], settings.FieldIds);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Group by")]
+    [InlineData("ar", "تجميع حسب")]
+    public void A_view_groups_by_one_of_the_saved_Dropdown_fields(string code, string label)
+    {
+        UseLanguage(code);
+        _template = _template with
+        {
+            Fields = [new TemplateFieldForm { Id = 5, Name = "المنصة", Kind = CustomFieldKind.Dropdown }, new TemplateFieldForm { Id = 6, Name = "Points", Kind = CustomFieldKind.Number }],
+        };
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find("#template-view-1-open").Click();
+        Assert.Equal(label, page.Find("label:has(#template-view-1-group) .label").TextContent.Trim());
+        IElement choice = page.FindAll("#template-view-1-group option").Single(option => option.TextContent.Contains("المنصة", StringComparison.Ordinal));
+        Assert.DoesNotContain("Points", page.Find("#template-view-1-group").TextContent);
+
+        page.Find("#template-view-1-group").Change(choice.GetAttribute("value"));
+        page.Find("#template-view-1-form").Submit();
+        page.Find("#template-form").Submit();
+
+        Assert.Equal(TaskGrouping.ByField(5), Sent().Views[1].Settings.Grouping);
         AssertFitsAPhone(page);
     }
 

@@ -33,6 +33,12 @@ public sealed record TaskRow(
     /// <summary>Whether the task is still being added.</summary>
     public bool IsBeingAdded => Id < 0;
 
+    /// <summary>When the task was created; null while it is being added and in a list that does not say.</summary>
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>When the task was closed; null while it is open, while its closing is being saved and in a list that does not say.</summary>
+    public DateTimeOffset? ClosedAt { get; init; }
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
@@ -59,7 +65,11 @@ public sealed record TaskRow(
             assignee, task.Review != null,
             toReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             isLate, task.ClosedAt == null && openPauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
-            holding.Count(dependency => dependency.BlockedTaskId == task.Id), task.IsMilestone, isInIntake, task.AssigneeTeam!.Name);
+            holding.Count(dependency => dependency.BlockedTaskId == task.Id), task.IsMilestone, isInIntake, task.AssigneeTeam!.Name)
+        {
+            CreatedAt = task.CreatedAt,
+            ClosedAt = task.ClosedAt,
+        };
         ParameterExpression row = Expression.Parameter(typeof(TaskItem), "row");
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
         return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(queries.IsLate, row), Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
@@ -69,7 +79,7 @@ public sealed record TaskRow(
     public TaskRow Counting(int count) => count == SubtaskCount ? this : this with { SubtaskCount = count };
 
     /// <summary>The row moved to <paramref name="status" />.</summary>
-    public TaskRow MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, IsLate = IsLate && !status.IsClosed() };
+    public TaskRow MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, ClosedAt = status.IsClosed() ? ClosedAt : null, IsLate = IsLate && !status.IsClosed() };
 
     /// <summary>The row from <paramref name="start" /> to <paramref name="due" />, in place of its own dates.</summary>
     public TaskRow Dated(DateOnly? start, DateOnly? due) => this with { StartDate = start, DueDate = due, IsLate = IsLate && due == DueDate };

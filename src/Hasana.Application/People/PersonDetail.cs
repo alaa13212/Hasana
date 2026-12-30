@@ -1,4 +1,6 @@
+using Hasana.Application.Tasks;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Application.People;
 
@@ -28,10 +30,6 @@ public sealed record PersonDetail(
         CompletedThisWeek = change(CompletedThisWeek),
     };
 
-    /// <summary>The page with the tasks of each group in order of Due date, those without one last.</summary>
-    public PersonDetail ByDueDate() => this with
-    {
-        Groups = Groups.Select(group => group.ByDueDate()).ToList(),
-        CompletedThisWeek = CompletedThisWeek.OrderBy(row => row.Task.DueDate ?? DateOnly.MaxValue).ToList(),
-    };
+    /// <summary>The page with the tasks of each group by <paramref name="sort" />.</summary>
+    public PersonDetail By(TaskSort sort) => Changing(rows => TaskRowOrder.Sorted(rows, sort));
 }

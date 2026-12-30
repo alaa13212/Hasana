@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.MyWork;
@@ -88,8 +89,9 @@ public sealed record MyTaskGroup(
         return WaitingOnOthers.Count + CompletedThisWeek.Count == 0 ? spans.ToList() : [.. spans, this with { YourMove = [], Span = MyTaskSpan.Folded }];
     }
 
-    /// <summary>The group with each of its parts in order of Due date, tasks without one last and those of one day as they stood.</summary>
-    public MyTaskGroup ByDueDate() => this with { YourMove = Sorted(YourMove), WaitingOnOthers = Sorted(WaitingOnOthers), CompletedThisWeek = Sorted(CompletedThisWeek) };
+    /// <summary>The group with each of its parts by <paramref name="sort" />.</summary>
+    public MyTaskGroup By(TaskSort sort) =>
+        this with { YourMove = TaskRowOrder.Sorted(YourMove, sort), WaitingOnOthers = TaskRowOrder.Sorted(WaitingOnOthers, sort), CompletedThisWeek = TaskRowOrder.Sorted(CompletedThisWeek, sort) };
 
     private static MyTaskSpan SpanOf(DateOnly? dueDate, WorkingCalendar calendar)
     {
@@ -101,6 +103,4 @@ public sealed record MyTaskGroup(
 
         return due <= WorkingCalendar.EndOfWeek(calendar.StartOfWeek(calendar.Today)) ? MyTaskSpan.ThisWeek : MyTaskSpan.Later;
     }
-
-    private static List<MyTaskRow> Sorted(IEnumerable<MyTaskRow> rows) => rows.OrderBy(row => row.Task.DueDate ?? DateOnly.MaxValue).ToList();
 }

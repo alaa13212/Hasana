@@ -83,7 +83,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>Moves an item one place up or down with the arrow keys on its handle, into the next section at the end of its own, and keeps the handle focused.</summary>
     protected async Task NudgeItemAsync(TaskRow item, int places)
     {
-        if (ShownSections.PlaceBeside(item.Id, isUp: places < 0) is not { } place)
+        if (ListsAround(ShownSections, item.Id).PlaceBeside(item.Id, isUp: places < 0) is not { } place)
             return;
 
         await DropItemAsync(place);
@@ -93,8 +93,11 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>The element id of the handle that drags <paramref name="item" />.</summary>
     protected string HandleIdOf(TaskRow item) => $"{ItemHandlePrefix}{item.Id}";
 
+    /// <summary>The <paramref name="sections" /> with only the items that the one with <paramref name="itemId" /> takes its place among.</summary>
+    protected virtual IReadOnlyList<SectionView> ListsAround(IReadOnlyList<SectionView> sections, long itemId) => sections;
+
     /// <summary>Moves an item to the place <paramref name="drop" /> names.</summary>
-    protected virtual Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop, []));
+    protected virtual Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, ListsAround(DropSections, drop.ItemId).NeighbourOf(drop, []));
 
     /// <summary>Moves an item the person dragged to the place <paramref name="drop" /> names.</summary>
     protected virtual Task DropDraggedAsync(ItemDrop drop) => DropItemAsync(drop);

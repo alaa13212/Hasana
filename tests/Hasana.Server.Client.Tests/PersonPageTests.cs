@@ -232,6 +232,7 @@ public sealed class PersonPageTests : LocalisedContextBase
         IRenderedComponent<PersonPage> page = Show();
         page.Find("#sort-menu").Click();
         Assert.Equal(lastAssigned, page.Find("#task-sort-Position").TextContent.Trim());
+        Assert.Equal(["Position", "Name", "Status", "DueDate", "CreatedAt"], page.FindAll("#sort-panel button").Select(choice => choice.Id!.Split('-')[^1]));
 
         page.Find("#task-sort-DueDate").Click();
 

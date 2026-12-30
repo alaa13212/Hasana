@@ -6,6 +6,7 @@
 @using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
@@ -32,7 +33,7 @@
                     <Tools>
                         <div class="view-tools">
                             <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-                            <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                            <SortMenu Sort="Sort" Sorts="SORTS" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                             <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                             @if (groups is [{ } only])
@@ -66,6 +67,9 @@
 
 @code {
     private const string TASK_QUERY = "task";
+
+    /// <summary>The orders offered: every one but by assignee, whom nobody waiting has, and by created date, which the first one is.</summary>
+    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>().Except([TaskSort.Assignee, TaskSort.CreatedAt]).ToList();
 
     private readonly ShownWithChanges<IReadOnlyList<IntakeGroup>> _groups;
     private IReadOnlyList<TeamSummary> _teams = [];
