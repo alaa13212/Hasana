@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,6 +36,9 @@ internal sealed class FakePushService : HttpMessageHandler
     /// <summary>How many messages reached the services, taken or not.</summary>
     public int Asked => Volatile.Read(ref _asked);
 
+    /// <summary>How long the services were told to keep each message they took, oldest first.</summary>
+    public ConcurrentQueue<TimeSpan> Lifetimes { get; } = new();
+
     /// <summary>The keys and contacts that signed the messages.</summary>
     public ConcurrentBag<(string Key, string? Contact)> Signers { get; } = new();
 
@@ -59,6 +63,7 @@ internal sealed class FakePushService : HttpMessageHandler
         if (!IsSigned(request) || !request.Headers.Contains("TTL") || !request.Content!.Headers.ContentEncoding.Contains("aes128gcm"))
             return new HttpResponseMessage(HttpStatusCode.Forbidden);
 
+        Lifetimes.Enqueue(TimeSpan.FromSeconds(int.Parse(Assert.Single(request.Headers.GetValues("TTL")), CultureInfo.InvariantCulture)));
         _taken.Enqueue((request.RequestUri!.OriginalString, await request.Content.ReadAsByteArrayAsync(cancellationToken)));
         return new HttpResponseMessage(HttpStatusCode.Created);
     }

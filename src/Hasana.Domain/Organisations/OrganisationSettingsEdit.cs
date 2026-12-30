@@ -8,6 +8,11 @@ public sealed record OrganisationSettingsEdit(OrganisationSettingValues Before, 
     /// <summary>The settings the admin changed.</summary>
     public IReadOnlyList<OrganisationSettingPart> Changed => OrganisationSettingPart.ALL.Where(part => !part.IsSame(Before, After)).ToList();
 
+    /// <summary>This edit without the Skip dates before <paramref name="today" />, except those the admin adds.</summary>
+    public OrganisationSettingsEdit From(DateOnly today) => new(
+        Before with { DailyRoutineSkipDates = Before.DailyRoutineSkipDates.Where(date => date >= today).ToArray() },
+        After with { DailyRoutineSkipDates = After.DailyRoutineSkipDates.Where(date => date >= today || !Before.DailyRoutineSkipDates.Contains(date)).ToArray() });
+
     /// <summary>Whether <paramref name="now" /> has another value than the admin read, and than they want, for a setting they changed.</summary>
     public bool IsOvertakenBy(OrganisationSettingValues now) => Changed.Any(part => !part.IsSame(now, Before) && !part.IsSame(now, After));
 

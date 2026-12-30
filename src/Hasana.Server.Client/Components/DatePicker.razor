@@ -112,6 +112,10 @@
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
+    /// <summary>Whether each date picked is added to a list elsewhere; the picker then holds none and offers another.</summary>
+    [Parameter]
+    public bool IsForAdding { get; set; }
+
     /// <summary>Whether the picker also takes a Start date, which makes it a range; it then answers through <see cref="RangeChanged" /> alone.</summary>
     [Parameter]
     public bool HasStart { get; set; }
@@ -402,7 +406,9 @@
             return;
         }
 
-        Value = range.End;
+        if (!IsForAdding)
+            Value = range.End;
+
         await ValueChanged.InvokeAsync(range.End);
     }
 }

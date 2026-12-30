@@ -1,0 +1,52 @@
+@typeparam TItem
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Items.Count > 0)
+{
+    <ul id="@($"{Id}-picked")" class="picked-chips">
+        @foreach (TItem item in Items)
+        {
+            <li @key="ItemKey(item)" class="picked-chip">
+                @ChildContent(item)
+                @if (CanRemove?.Invoke(item) != false)
+                {
+                    <ActionButton Id="@($"{Id}-remove-{ItemKey(item)}")" Class="btn-ghost btn-xs btn-circle" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", ItemName(item).Isolated()]"
+                                  OnClick="() => OnRemove.InvokeAsync(item)">
+                        <Icon Name="IconName.Close" Class="size-3"/>
+                    </ActionButton>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The element id of what picks the items, which the ids of the list and its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The items picked, in the order they show.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>What tells an item from the others, which the id of its button ends with.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ItemKey { get; set; } = null!;
+
+    /// <summary>What an item is called in the name of its button.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ItemName { get; set; } = null!;
+
+    /// <summary>What a chip shows of its item.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ChildContent { get; set; } = null!;
+
+    /// <summary>Whether an item can be taken off; null when every item can.</summary>
+    [Parameter]
+    public Func<TItem, bool>? CanRemove { get; set; }
+
+    /// <summary>Runs with the item to take off.</summary>
+    [Parameter]
+    public EventCallback<TItem> OnRemove { get; set; }
+}

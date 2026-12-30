@@ -1,0 +1,74 @@
+@using System.Linq.Expressions
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inherits LabelledFieldBase
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Calendar is not null)
+{
+    <div class="picked-field">
+        <DatePicker Id="@Id" Label="@Label" LabelContent="LabelContent" ButtonLabel="@Localizer["SettingValue", Label.Isolated(), Localizer["AddDate"]]" Placeholder="@Localizer["AddDate"]" IsIconShown="true" TriggerClass="input-sm"
+                    IsForAdding="true" ValueChanged="AddAsync"/>
+        <RemovableChips TItem="DateOnly" Id="@Id" Items="Value.Order().ToList()" ItemKey="date => date.ToIsoDate()" ItemName="TextOf" OnRemove="RemoveAsync">
+            <bdi>@TextOf(context)</bdi>
+        </RemovableChips>
+        <p class="field-hint">@Hint</p>
+        <RefusalAlert IsSmall="true" Refusal="_refusal"/>
+        <FieldMessages Id="@($"{Id}-refusal")" Field="Field"/>
+    </div>
+}
+
+@code {
+    /// <summary>What the date last picked was not added for; null when it was.</summary>
+    private Refusal? _refusal;
+
+    /// <summary>The words shown under the dates.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>What a date before today is not added for.</summary>
+    [Parameter, EditorRequired]
+    public Refusal Passed { get; set; }
+
+    /// <summary>The dates, in any order.</summary>
+    [Parameter]
+    public IReadOnlyList<DateOnly> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<DateOnly>> ValueChanged { get; set; }
+
+    /// <summary>The form property the dates go to.</summary>
+    [Parameter]
+    public Expression<Func<IReadOnlyList<DateOnly>>> ValueExpression { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, without which nothing shows.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string TextOf(DateOnly date) => date.ToShortWeekdayAndDay(Calendar!.Today);
+
+    private Task AddAsync(DateOnly? picked)
+    {
+        if (picked is not { } date)
+            return Task.CompletedTask;
+
+        _refusal = date < Calendar!.Today ? Passed : null;
+        return _refusal is not null || Value.Contains(date) ? Task.CompletedTask : ChangeAsync([.. Value, date]);
+    }
+
+    private Task RemoveAsync(DateOnly date) => ChangeAsync(Value.Where(kept => kept != date).ToList());
+
+    private async Task ChangeAsync(IReadOnlyList<DateOnly> dates)
+    {
+        _refusal = null;
+        await ValueChanged.InvokeAsync(dates);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

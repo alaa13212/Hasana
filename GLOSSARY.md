@@ -453,7 +453,7 @@ What Hasana tells a person when something happens that concerns them, such as be
 _Avoid_: Notification, alert
 
 **Notice channel**:
-A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
+A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. It also carries the reminder of the Daily routine, which is no Notice.
 _Avoid_: Integration, notification settings
 
 **Slack link**:
@@ -467,6 +467,10 @@ _Avoid_: Quiet hours
 **Daily routine**:
 The steps a person goes through at the start of a Working day, each done by the work itself.
 _Avoid_: Morning ritual
+
+**Skip date**:
+A date on which nobody has the Daily routine, such as a public holiday; it stays a Working day for everything else.
+_Avoid_: Holiday, day off, exception
 
 **Inbox**:
 A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.

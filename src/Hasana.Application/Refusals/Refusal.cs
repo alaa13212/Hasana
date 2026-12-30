@@ -1860,4 +1860,16 @@ public enum Refusal
 
     /// <summary>The Daily routine is neither for everyone nor for chosen teams.</summary>
     UnknownDailyRoutineAudience,
+
+    /// <summary>The reminder of the Daily routine, or its deadline without a reminder, would not come after the Reminder hour.</summary>
+    DailyRoutineTimesTooEarly,
+
+    /// <summary>The reminder of the Daily routine is not one Hasana has.</summary>
+    UnknownDailyRoutineReminder,
+
+    /// <summary>A new Skip date is before today.</summary>
+    SkipDatePassed,
+
+    /// <summary>There are more Skip dates than there may be.</summary>
+    TooManySkipDates,
 }

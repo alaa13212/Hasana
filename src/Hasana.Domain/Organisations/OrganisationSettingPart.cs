@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Organisations;
@@ -5,6 +6,8 @@ namespace Hasana.Domain.Organisations;
 /// <summary>One setting of <see cref="OrganisationSettingValues" />: how the change list records its value, and how the value goes from one set of values to another or to the organisation.</summary>
 public sealed class OrganisationSettingPart
 {
+    private const string TIME_FORMAT = "HH:mm";
+
     /// <summary>Every setting of <see cref="OrganisationSettingValues" />.</summary>
     public static readonly IReadOnlyList<OrganisationSettingPart> ALL =
     [
@@ -41,6 +44,12 @@ public sealed class OrganisationSettingPart
             (values, organisation) => (organisation.DailyRoutineAudience, organisation.DailyRoutineTeamIds) = (values.DailyRoutineAudience, values.DailyRoutineTeamIds.ToArray())),
         new(OrganisationSetting.DailyRoutineSteps, values => values.DailyRoutineSteps.Select(step => step.ToString()).ToArray(), (from, to) => to with { DailyRoutineSteps = from.DailyRoutineSteps },
             (values, organisation) => organisation.DailyRoutineSteps = values.DailyRoutineSteps.ToArray()),
+        new(OrganisationSetting.DailyRoutineDeadline, values => [values.DailyRoutineDeadline.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)], (from, to) => to with { DailyRoutineDeadline = from.DailyRoutineDeadline },
+            (values, organisation) => organisation.DailyRoutineDeadline = values.DailyRoutineDeadline),
+        new(OrganisationSetting.DailyRoutineReminder, values => [values.DailyRoutineReminder.ToString()], (from, to) => to with { DailyRoutineReminder = from.DailyRoutineReminder },
+            (values, organisation) => organisation.DailyRoutineReminder = values.DailyRoutineReminder),
+        new(OrganisationSetting.DailyRoutineSkipDates, values => values.DailyRoutineSkipDates.Select(date => date.ToIsoDate()).ToArray(), (from, to) => to with { DailyRoutineSkipDates = from.DailyRoutineSkipDates },
+            (values, organisation) => organisation.DailyRoutineSkipDates = values.DailyRoutineSkipDates.ToArray()),
         new(OrganisationSetting.NamedFigures, values => [values.HasNamedFigures.ToString()], (from, to) => to with { HasNamedFigures = from.HasNamedFigures },
             (values, organisation) => organisation.HasNamedFigures = values.HasNamedFigures),
         new(OrganisationSetting.PublicForms, values => [values.CanOpenFormsToAnyone.ToString()], (from, to) => to with { CanOpenFormsToAnyone = from.CanOpenFormsToAnyone },

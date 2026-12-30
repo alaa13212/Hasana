@@ -2,7 +2,7 @@ using Hasana.Domain.Inbox;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>The notices on their way to Push devices and in Slack.</summary>
+/// <summary>The notices and the reminders of the Daily routine on their way to Push devices and in Slack.</summary>
 internal interface INoticeDeliveries
 {
     /// <summary>The ids of the next deliveries of <paramref name="channel" /> that are due and wait for no Reminder hour, the longest due first, only some of one person's at a time and one for all that can go in one message with a count.</summary>

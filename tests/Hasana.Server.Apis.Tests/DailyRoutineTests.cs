@@ -214,7 +214,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
     public async Task It_shows_from_the_Reminder_hour_until_midnight_on_Working_days_only()
     {
         await TurnOnAsync();
-        await ChangeSettingsAsync(form => form.ReminderHour = 13);
+        await ChangeSettingsAsync(form => (form.ReminderHour, form.DailyRoutineDeadline) = (13, new TimeOnly(15, 0)));
 
         Assert.Equal((DailyRoutinePhase.None, TimeSpan.FromHours(1)), await PhaseAndWaitAsync());
         Assert.Empty(await KeptAsync());
@@ -363,7 +363,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
     public async Task Skipping_does_nothing_before_it_begins_and_after_it_is_done()
     {
         await TurnOnAsync(DailyRoutineStep.LateTasks);
-        await ChangeSettingsAsync(form => form.ReminderHour = 13);
+        await ChangeSettingsAsync(form => (form.ReminderHour, form.DailyRoutineDeadline) = (13, new TimeOnly(15, 0)));
         long poster = await AddOwnAsync(TODAY.AddDays(-1));
 
         await RoutineOf(_mona).SkipTodayAsync(Ct);

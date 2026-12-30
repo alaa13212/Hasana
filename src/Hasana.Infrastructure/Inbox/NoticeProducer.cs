@@ -539,7 +539,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             item.TellOf(newest);
         }
 
-        await db.NoticeDeliveries.Where(delivery => turnedBackIds.Contains(delivery.InboxItemId) && delivery.QueuedAt >= comment.CreatedAt).ExecuteDeleteAsync(cancellationToken);
+        await db.NoticeDeliveries.Where(delivery => turnedBackIds.Contains(delivery.InboxItemId!.Value) && delivery.QueuedAt >= comment.CreatedAt).ExecuteDeleteAsync(cancellationToken);
     }
 
     public Task ProduceMentionsAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken) =>

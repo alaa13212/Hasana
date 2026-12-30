@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.DailyRoutines
 @using Hasana.Domain.Organisations
@@ -36,6 +37,9 @@
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
         OrganisationSetting.DailyRoutinePeople => RoutinePeople(value),
         OrganisationSetting.DailyRoutineSteps => Words(value.Count == 0 ? Localizer["NoValue"] : Localizer.ListOfWords(value.Select(step => Localizer.Name(Enum.Parse<DailyRoutineStep>(step))))),
+        OrganisationSetting.DailyRoutineDeadline => Words(TimeOnly.Parse(value[0], CultureInfo.InvariantCulture).ToTimeOfDay()),
+        OrganisationSetting.DailyRoutineReminder => Words(Localizer.Name(Enum.Parse<DailyRoutineReminder>(value[0]))),
+        OrganisationSetting.DailyRoutineSkipDates => Words(value.Count == 0 ? Localizer["NoValue"] : Localizer.ListOfWords(value.Select(date => date.ParseIsoDate().ToWholeDate()))),
         OrganisationSetting.TurnstileKeys or OrganisationSetting.SlackConnection => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),

@@ -104,6 +104,66 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
         Assert.Equal(["Done", "1 late", "Done"], ring.FindAll(".daily-routine-left").Select(left => left.TextContent));
     }
 
+    [Theory]
+    [InlineData("en", "30 min", "Daily routine: 1 of 3 steps done, 30 minutes until the deadline", "Finish by 13:00", "Finish by 13:00, in 30 minutes", "1 min", "Finish by 13:00, in 1 minute", "The deadline was 13:00. Finishing late is fine.")]
+    [InlineData("ar", "30 د", "الروتين اليومي: أُنجز 1 من 3 من الخطوات، والموعد بعد 30 دقيقة", "أنهه قبل 13:00", "أنهه قبل 13:00، خلال 30 دقيقة", "1 د", "أنهه قبل 13:00، خلال دقيقة واحدة", "كان الموعد 13:00. لا بأس بإنهائه متأخرًا.")]
+    public async Task From_the_reminder_to_the_deadline_it_warns_with_the_minutes_left_and_is_plain_before_and_after(string code, string half, string label, string by, string soon, string last, string lastWords, string passed)
+    {
+        UseLanguage(code);
+        Answer(OneOfThreeIn(45));
+        IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
+        AssertShows(ring, (false, "1/3", by));
+
+        await PassAsync(ring, TimeSpan.FromMinutes(15));
+
+        Assert.Equal(label, ring.Find("#daily-routine").GetAttribute("aria-label"));
+        AssertShows(ring, (true, half, soon));
+        await PassAsync(ring, TimeSpan.FromMinutes(29));
+        AssertShows(ring, (true, last, lastWords));
+        await PassAsync(ring, TimeSpan.FromMinutes(1));
+        AssertShows(ring, (false, "1/3", passed));
+        Assert.NotNull(NextOf(ring).Href);
+    }
+
+    [Theory]
+    [InlineData(30, "30 min")]
+    [InlineData(29.01, "30 min")]
+    [InlineData(0.1, "1 min")]
+    public void Opened_while_the_deadline_is_near_it_warns_at_once(double minutes, string words)
+    {
+        Answer(OneOfThreeIn(minutes));
+
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+
+        Assert.Equal(words, ring.Find("#daily-routine.is-warning").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Without_a_reminder_it_never_warns_and_still_names_the_deadline()
+    {
+        IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
+
+        await PassAsync(ring, TimeSpan.FromMinutes(59));
+        AssertShows(ring, (false, "1/3", "Finish by 13:00"));
+        await PassAsync(ring, TimeSpan.FromMinutes(1));
+
+        AssertShows(ring, (false, "1/3", "The deadline was 13:00. Finishing late is fine."));
+    }
+
+    [Fact]
+    public async Task Once_nothing_is_left_it_warns_no_more()
+    {
+        Answer(OneOfThreeIn(20));
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        Assert.NotEmpty(ring.FindAll(".is-warning"));
+
+        Answer(DailyRoutineView.Finished(TODAY, isSaid: false));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Empty(ring.FindAll(".is-warning"));
+        Assert.Equal("All done for today", ring.Find("#daily-routine").TextContent.Trim());
+    }
+
     [Fact]
     public async Task Changed_settings_are_followed()
     {
@@ -389,8 +449,27 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
         Assert.Empty(shell.FindAll("#daily-routine-panel"));
     }
 
-    private static DailyRoutineView Open(params (DailyRoutineStep Step, int LeftCount)[] steps) =>
-        DailyRoutineView.Open(steps.Select(step => DailyRoutineStepView.Of(step.Step, step.LeftCount)).ToList());
+    /// <summary>An open routine whose deadline is an hour away, with no reminder.</summary>
+    private static DailyRoutineView Open(params (DailyRoutineStep Step, int LeftCount)[] steps) => OpenUntil(new DailyRoutineDeadline(new TimeOnly(13, 0), TimeSpan.FromHours(1), null), steps);
+
+    private static DailyRoutineView OpenUntil(DailyRoutineDeadline deadline, params (DailyRoutineStep Step, int LeftCount)[] steps) =>
+        DailyRoutineView.Open(steps.Select(step => DailyRoutineStepView.Of(step.Step, step.LeftCount)).ToList(), deadline);
+
+    /// <summary>One step of three done of a routine with its deadline at 13:00, in <paramref name="minutes" />, and a reminder half an hour before.</summary>
+    private static DailyRoutineView OneOfThreeIn(double minutes) =>
+        OpenUntil(new DailyRoutineDeadline(new TimeOnly(13, 0), TimeSpan.FromMinutes(minutes), TimeSpan.FromMinutes(30)), (DailyRoutineStep.Inbox, 3), (DailyRoutineStep.LateTasks, 2), (DailyRoutineStep.PlannedWork, 0));
+
+    private Task PassAsync(IRenderedComponent<DailyRoutineRing> ring, TimeSpan time) => ring.InvokeAsync(() => _clock.Advance(time));
+
+    /// <summary>Fails unless the ring says <c>Ring</c>, with the warning colour or not, and its panel <c>Deadline</c> on the deadline.</summary>
+    private static void AssertShows(IRenderedComponent<DailyRoutineRing> ring, (bool IsWarning, string Ring, string Deadline) expected) => ring.WaitForAssertion(() =>
+    {
+        IElement button = ring.Find("#daily-routine");
+        Assert.Equal(expected, (button.ClassList.Contains("is-warning"), button.TextContent.Trim(), Plain(ring.Find("#daily-routine-deadline").TextContent)));
+    });
+
+    /// <summary><paramref name="text" /> without the marks that keep a time apart from the words around it.</summary>
+    private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
 
     private static (string Text, string? Href) NextOf(IRenderedComponent<DailyRoutineRing> ring)
     {

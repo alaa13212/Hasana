@@ -63,4 +63,11 @@ public enum OrganisationSetting
     DailyRoutinePeople,
 
     DailyRoutineSteps,
+
+    DailyRoutineDeadline,
+
+    /// <summary>How long before the deadline the Daily routine reminds, if at all.</summary>
+    DailyRoutineReminder,
+
+    DailyRoutineSkipDates,
 }

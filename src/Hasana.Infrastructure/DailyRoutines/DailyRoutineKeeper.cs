@@ -3,6 +3,7 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.DailyRoutines;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -58,6 +59,37 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
             .ExecuteUpdateAsync(setters => setters.SetProperty(day => day.IsDoneSaid, true), cancellationToken);
     }
 
+    public Task RemindAsync(long personId, Action queue, CancellationToken cancellationToken) => ChangeHoldingAsync(personId, async () =>
+    {
+        Organisation organisation = await ReadOrganisationAsync(cancellationToken);
+        if (!organisation.IsDailyRoutineReminderDue(CalendarOf(organisation)))
+            return;
+
+        Reading reading = await ReadStepsAsync(personId, organisation, cancellationToken);
+        if (reading is not { Outcome: DailyRoutineOutcome.Open, Kept: null or { IsReminded: false } })
+            return;
+
+        queue();
+        await KeepAsync(new DailyRoutineDay { PersonId = personId, Day = reading.Today, Outcome = DailyRoutineOutcome.Open, IsReminded = true }, cancellationToken);
+    }, cancellationToken);
+
+    public async Task<DailyRoutineLeft?> FindLeftAsync(long personId, DateTimeOffset queuedAt, CancellationToken cancellationToken)
+    {
+        Organisation organisation = await ReadOrganisationAsync(cancellationToken);
+        WorkingCalendar calendar = CalendarOf(organisation);
+        TimeSpan untilDeadline = organisation.DailyRoutineDeadline - calendar.TimeOfDay;
+        if (organisation.DailyRoutineReminder == DailyRoutineReminder.None || calendar.DayOf(queuedAt) != calendar.Today || calendar.TimeOfDay >= organisation.DailyRoutineDeadline)
+            return null;
+
+        Language? language = await db.People.Where(person => person.Id == personId && person.DeactivatedAt == null).Select(person => person.Language).SingleOrDefaultAsync(cancellationToken);
+        Reading reading = await ReadStepsAsync(personId, organisation, cancellationToken);
+        if (language is null || reading.Outcome != DailyRoutineOutcome.Open)
+            return null;
+
+        IReadOnlyList<DailyRoutineStep> left = reading.Steps.Where(step => !step.IsDone).Select(step => step.Step).ToList();
+        return new DailyRoutineLeft(left, await CountNewAsync(personId, cancellationToken), organisation.DailyRoutineDeadline, calendar.Now + untilDeadline, language);
+    }
+
     private Task<Organisation> ReadOrganisationAsync(CancellationToken cancellationToken) => db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
 
     private WorkingCalendar CalendarOf(Organisation organisation) => new(new CalendarSettings(organisation.WorkWeek, organisation.TimeZone), clock);
@@ -70,13 +102,18 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
             await change();
         });
 
-    /// <summary>Keeps <paramref name="day" /> in place of the person's last one.</summary>
+    /// <summary>Keeps <paramref name="day" /> in place of the person's last one, reminded when that was the same day and was.</summary>
     private async Task KeepAsync(DailyRoutineDay day, CancellationToken cancellationToken)
     {
         if (await db.DailyRoutineDays.SingleOrDefaultAsync(item => item.PersonId == day.PersonId, cancellationToken) is { } last)
+        {
+            day.IsReminded |= last.IsReminded && last.Day == day.Day;
             db.Entry(last).CurrentValues.SetValues(day);
+        }
         else
+        {
             db.DailyRoutineDays.Add(day);
+        }
 
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -99,9 +136,11 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
     }
 
     /// <summary>The routine of the person with <paramref name="personId" />, with what is left in each step while it is not over.</summary>
-    private async Task<Reading> ReadStepsAsync(long personId, CancellationToken cancellationToken)
+    private async Task<Reading> ReadStepsAsync(long personId, CancellationToken cancellationToken) => await ReadStepsAsync(personId, await ReadOrganisationAsync(cancellationToken), cancellationToken);
+
+    /// <summary>As <see cref="ReadStepsAsync(long, CancellationToken)" />, by the settings of <paramref name="organisation" />.</summary>
+    private async Task<Reading> ReadStepsAsync(long personId, Organisation organisation, CancellationToken cancellationToken)
     {
-        Organisation organisation = await ReadOrganisationAsync(cancellationToken);
         Reading reading = await ReadDayAsync(personId, organisation, cancellationToken);
         if (!reading.IsOn || reading.Kept is { Outcome: not DailyRoutineOutcome.Open })
             return reading;
@@ -116,12 +155,9 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
     /// <summary>Whether the person with <paramref name="personId" /> has the routine of <paramref name="organisation" /> now, and how their day is kept.</summary>
     private async Task<Reading> ReadDayAsync(long personId, Organisation organisation, CancellationToken cancellationToken)
     {
-        if (!organisation.IsDailyRoutineOn)
-            return new Reading();
-
         WorkingCalendar calendar = CalendarOf(organisation);
         DateOnly today = calendar.Today;
-        if (!calendar.IsWorkingDay(today) || !await HasRoutineAsync(personId, organisation, cancellationToken))
+        if (!organisation.HasDailyRoutineOn(today, calendar) || !await HasRoutineAsync(personId, organisation, cancellationToken))
             return new Reading();
 
         TimeSpan wait = TimeSpan.FromHours(organisation.ReminderHour) - calendar.TimeOfDay.ToTimeSpan();
@@ -129,7 +165,7 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
             return new Reading { BeginsIn = wait };
 
         DailyRoutineDay? kept = await db.DailyRoutineDays.AsNoTracking().SingleOrDefaultAsync(day => day.PersonId == personId && day.Day == today, cancellationToken);
-        return new Reading { IsOn = true, Today = today, Kept = kept, Outcome = kept?.Outcome };
+        return new Reading { IsOn = true, Today = today, Kept = kept, Outcome = kept?.Outcome, Deadline = new DailyRoutineDeadline(organisation.DailyRoutineDeadline, organisation.DailyRoutineDeadline.ToTimeSpan() - calendar.TimeOfDay.ToTimeSpan(), organisation.DailyRoutineTimes.Warning) };
     }
 
     /// <summary>Whether the person with <paramref name="personId" /> is among those <paramref name="organisation" /> has the routine for.</summary>
@@ -187,12 +223,15 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
 
         public IReadOnlyList<DailyRoutineStepView> Steps { get; init; } = [];
 
+        /// <summary>Today's deadline; null while the person has no routine.</summary>
+        public DailyRoutineDeadline? Deadline { get; init; }
+
         /// <summary>Whether the day stands otherwise than it is kept.</summary>
         public bool ShouldKeep => Outcome != Kept?.Outcome;
 
         public DailyRoutineView ToView() => Outcome switch
         {
-            DailyRoutineOutcome.Open => DailyRoutineView.Open(Steps),
+            DailyRoutineOutcome.Open => DailyRoutineView.Open(Steps, Deadline!),
             DailyRoutineOutcome.Finished => DailyRoutineView.Finished(Today, isSaid: Kept is { IsDoneSaid: true }),
             _ when BeginsIn is { } wait => DailyRoutineView.Beginning(wait),
             _ => DailyRoutineView.NONE,

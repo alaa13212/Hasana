@@ -16744,7 +16744,7 @@
     <value>خطوات الروتين اليومي</value>
   </data>
   <data name="DailyRoutineHint" xml:space="preserve">
-    <value>في أيام العمل تظهر حلقة أعلى Hasana ترشد الشخص عبر هذه الخطوات ابتداءً من ساعة التذكير. لا تُرسل أي رسالة، ولا يرى أحد غيره إلى أين وصل.</value>
+    <value>في أيام العمل تظهر حلقة أعلى Hasana ترشد الشخص عبر هذه الخطوات ابتداءً من ساعة التذكير. ولا يرى أحد غيره إلى أين وصل.</value>
   </data>
   <data name="DailyRoutineTeams" xml:space="preserve">
     <value>الفرق التي لديها الروتين اليومي</value>
@@ -16838,5 +16838,137 @@
   </data>
   <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
     <value>{0} طلب ينتظر</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineDeadline" xml:space="preserve">
+    <value>موعد إنهاء الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineReminder" xml:space="preserve">
+    <value>التذكير بالروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSkipDates" xml:space="preserve">
+    <value>أيام بلا روتين يومي</value>
+  </data>
+  <data name="DailyRoutineDeadlineHint" xml:space="preserve">
+    <value>بتوقيت المنظمة. ويمكن إنهاؤه بعد ذلك في اليوم نفسه.</value>
+  </data>
+  <data name="DailyRoutineReminderHint" xml:space="preserve">
+    <value>رسالة واحدة عبر قنوات الإشعارات، لمن بقي لديه شيء فقط. وإن كان الوقت قد مضى اليوم فيبدأ التذكير من يوم العمل القادم.</value>
+  </data>
+  <data name="DailyRoutineSkipDatesHint" xml:space="preserve">
+    <value>لا روتين يومي لأحد في هذه التواريخ، كالعطل الرسمية. وتبقى أيام عمل في كل ما عدا ذلك.</value>
+  </data>
+  <data name="DailyRoutineReminderNone" xml:space="preserve">
+    <value>بلا تذكير</value>
+  </data>
+  <data name="DailyRoutineReminderQuarterHour" xml:space="preserve">
+    <value>قبل الموعد بـ 15 دقيقة</value>
+  </data>
+  <data name="DailyRoutineReminderHalfHour" xml:space="preserve">
+    <value>قبل الموعد بـ 30 دقيقة</value>
+  </data>
+  <data name="DailyRoutineReminderHour" xml:space="preserve">
+    <value>قبل الموعد بساعة</value>
+  </data>
+  <data name="EnterTime" xml:space="preserve">
+    <value>أدخل وقتًا.</value>
+  </data>
+  <data name="AddDate" xml:space="preserve">
+    <value>إضافة تاريخ</value>
+  </data>
+  <data name="RefusalSkipDatePassed" xml:space="preserve">
+    <value>مضى هذا التاريخ. اختر اليوم أو تاريخًا بعده.</value>
+  </data>
+  <data name="RefusalTooManySkipDates" xml:space="preserve">
+    <value>لا تزيد التواريخ على 366 تاريخًا.</value>
+  </data>
+  <data name="RefusalDailyRoutineTimesTooEarly" xml:space="preserve">
+    <value>يجب أن يأتي التذكير، أو موعد الإنهاء إن لم يكن هناك تذكير، بعد ساعة التذكير. اختر موعدًا متأخرًا أكثر أو ساعة تذكير أبكر.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineReminder" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="DailyRoutinePreview" xml:space="preserve">
+    <value>يوم الشخص</value>
+  </data>
+  <data name="DailyRoutinePreviewOff" xml:space="preserve">
+    <value>الروتين اليومي متوقف: لا تظهر الحلقة لأحد ولا يصل أي تذكير.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingZero" xml:space="preserve">
+    <value>تظهر الحلقة بلا خطوات من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOne" xml:space="preserve">
+    <value>تظهر الحلقة بخطوة واحدة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingTwo" xml:space="preserve">
+    <value>تظهر الحلقة بخطوتين من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingFew" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوات من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingMany" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOther" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewReminder" xml:space="preserve">
+    <value>إن بقي شيء، تأخذ الحلقة لون التنبيه وتصل رسالة واحدة عبر قنوات الإشعارات.</value>
+  </data>
+  <data name="DailyRoutinePreviewQuiet" xml:space="preserve">
+    <value>يهدأ كل شيء. ويمكن إنهاء الروتين حتى منتصف الليل.</value>
+  </data>
+  <data name="DailyRoutinePreviewDeadline" xml:space="preserve">
+    <value>يمضي الموعد بلا تذكير. ويمكن إنهاء الروتين حتى منتصف الليل.</value>
+  </data>
+  <data name="DailyRoutinePreviewNext" xml:space="preserve">
+    <value>اليوم التالي</value>
+  </data>
+  <data name="DailyRoutinePreviewClean" xml:space="preserve">
+    <value>يبدأ يوم العمل التالي من جديد.</value>
+  </data>
+  <data name="DailyRoutineMinutesShort" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
+  <data name="DailyRoutineDeadlineAt" xml:space="preserve">
+    <value>أنهه قبل {0}</value>
+  </data>
+  <data name="DailyRoutineDeadlinePassed" xml:space="preserve">
+    <value>كان الموعد {0}. لا بأس بإنهائه متأخرًا.</value>
+  </data>
+  <data name="DailyRoutineDeadlineInZero" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOne" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInTwo" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال دقيقتين</value>
+  </data>
+  <data name="DailyRoutineDeadlineInFew" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقائق</value>
+  </data>
+  <data name="DailyRoutineDeadlineInMany" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقيقة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOther" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningZero" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningOne" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineRingWarningTwo" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد دقيقتين</value>
+  </data>
+  <data name="DailyRoutineRingWarningFew" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقائق</value>
+  </data>
+  <data name="DailyRoutineRingWarningMany" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningOther" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقيقة</value>
   </data>
 </root>

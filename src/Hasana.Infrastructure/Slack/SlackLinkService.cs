@@ -133,7 +133,7 @@ internal sealed class SlackLinkService(
 
     private async Task DeleteLinkAsync(long personId, CancellationToken cancellationToken)
     {
-        await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack && delivery.InboxItem.RecipientId == personId, cancellationToken);
+        await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack && delivery.RecipientId == personId, cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
     }
 

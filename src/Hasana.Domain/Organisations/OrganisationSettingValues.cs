@@ -58,6 +58,15 @@ public record OrganisationSettingValues
     /// <summary>The steps of the Daily routine, in order.</summary>
     public IReadOnlyList<DailyRoutineStep> DailyRoutineSteps { get; init; } = Organisation.DEFAULT_DAILY_ROUTINE_STEPS;
 
+    /// <summary>The time of day by which the Daily routine is to be finished, in the organisation's time zone.</summary>
+    public TimeOnly DailyRoutineDeadline { get; init; } = Organisation.DEFAULT_DAILY_ROUTINE_DEADLINE;
+
+    /// <summary>When the Daily routine reminds those with something left.</summary>
+    public DailyRoutineReminder DailyRoutineReminder { get; init; } = Organisation.DEFAULT_DAILY_ROUTINE_REMINDER;
+
+    /// <summary>The Skip dates of the Daily routine, in order.</summary>
+    public IReadOnlyList<DateOnly> DailyRoutineSkipDates { get; init; } = [];
+
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; init; } = true;
 
@@ -84,6 +93,9 @@ public record OrganisationSettingValues
         DailyRoutineAudience = organisation.DailyRoutineAudience,
         DailyRoutineTeamIds = organisation.DailyRoutineTeamIds,
         DailyRoutineSteps = organisation.DailyRoutineSteps,
+        DailyRoutineDeadline = organisation.DailyRoutineDeadline,
+        DailyRoutineReminder = organisation.DailyRoutineReminder,
+        DailyRoutineSkipDates = organisation.DailyRoutineSkipDates,
         HasNamedFigures = organisation.HasNamedFigures,
         CanOpenFormsToAnyone = organisation.CanOpenFormsToAnyone,
     };
