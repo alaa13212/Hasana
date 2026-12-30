@@ -168,7 +168,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Answer(RULES with { IsPaused = true, Rules = [] });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
         Assert.Equal(paused, page.Find("#rules-paused").TextContent);
-        Assert.StartsWith(none, page.Find("#no-rules").TextContent);
+        Assert.Equal(none, page.Find("#no-rules").TextContent.Trim());
 
         Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_HOLDER).Select(id => STARTING with { Id = id }).ToList() });
         page = ShowRules();

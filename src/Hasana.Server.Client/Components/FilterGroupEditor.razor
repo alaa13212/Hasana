@@ -1,7 +1,7 @@
 @using Hasana.Application.Filtering
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="filter-group flex flex-col gap-2">
+<div id="@Id" class="filter-group flex flex-col gap-2" role="@(IsMarked ? "group" : null)" aria-describedby="@(IsMarked ? RefusalId : null)">
     <ChoiceChips TValue="bool" Id="@($"{Id}-match")" Label="@Localizer["FilterMatchLabel"]" Items="MATCHES" ItemText="MatchText" IsPicked="isAny => isAny == Group.IsAny"
                  ValueChanged="MatchAsync"/>
     @for (int index = 0; index < Group.Conditions.Count; index++)
@@ -17,6 +17,10 @@
             <FilterGroupEditor Id="@($"{Id}-g{index}")" Group="inner" Setup="Setup" Depth="Depth + 1" OnChanged="OnChanged"/>
             <ActionButton Id="@($"{Id}-g{index}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["FilterRemoveGroup"]" OnClick="() => RemoveGroupAsync(inner)"/>
         </div>
+    }
+    @if (IsMarked)
+    {
+        <p id="@RefusalId" class="text-error text-sm">@Localizer["FilterGroupUnfinished"]</p>
     }
     <div class="flex flex-wrap gap-2">
         <ActionButton Id="@($"{Id}-add")" Class="btn-sm" Text="@Localizer["FilterAddCondition"]" OnClick="AddAsync"/>
@@ -47,6 +51,10 @@
     /// <summary>Runs once the group or anything in it was changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    private bool IsMarked => Setup.IsMarked(Group);
+
+    private string RefusalId => $"{Id}-refusal";
 
     private string MatchText(bool isAny) => Localizer[isAny ? "FilterMatchAny" : "FilterMatchAll"];
 

@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
@@ -20,6 +21,9 @@ public static class ConditionWordsText
             return new ConditionWords(localizer["RuleSomethingPrivate"]);
 
         ConditionWords field = localizer.FieldOf(condition, naming);
+        if (naming.IsUnansweredByField && !RuleFilter.IsComplete(condition))
+            return field;
+
         TypedValue? typed = TypedConditions.ValueOf(condition);
         bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
         if (isFlag && typed is not null)

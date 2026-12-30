@@ -10084,7 +10084,7 @@
     <value>هذا المشروع مكتمل، لذا تنتظر قواعده حتى يُعاد فتحه.</value>
   </data>
   <data name="NoRules" xml:space="preserve">
-    <value>لا قواعد بعد. تنتظر القاعدة حدوث شيء لمهمة، ثم تقوم بالخطوة التالية عنك.</value>
+    <value>لا قواعد بعد.</value>
   </data>
   <data name="NewRule" xml:space="preserve">
     <value>قاعدة جديدة</value>
@@ -11931,6 +11931,12 @@
   <data name="RuleConditionToChoose" xml:space="preserve">
     <value>(لم يُختر بعد)</value>
   </data>
+  <data name="FilterConditionUnfinished" xml:space="preserve">
+    <value>اختر قيمة لهذا الشرط.</value>
+  </data>
+  <data name="FilterGroupUnfinished" xml:space="preserve">
+    <value>أضف شرطًا إلى هذه المجموعة أو أزلها.</value>
+  </data>
   <data name="RuleAnd" xml:space="preserve">
     <value>و</value>
   </data>
@@ -12050,6 +12056,9 @@
   </data>
   <data name="RuleActionSkippedFor" xml:space="preserve">
     <value>تم التخطي: {0}</value>
+  </data>
+  <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
+    <value>أُضيف دون إشارة إلى أحد: لم يكن في المهمة من يُشار إليه.</value>
   </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>أُزيل القسم.</value>
@@ -12547,7 +12556,16 @@
     <value>بعد تشغيل القاعدة</value>
   </data>
   <data name="RuleTeamDateHint" xml:space="preserve">
+    <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط.</value>
+  </data>
+  <data name="RuleSetDueDateHint" xml:space="preserve">
     <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. ويُحسب تأخير تاريخ الاستحقاق تأجيلًا.</value>
+  </data>
+  <data name="RuleSetStartDateHint" xml:space="preserve">
+    <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. وتُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
+  </data>
+  <data name="RuleIntakeStartDateHint" xml:space="preserve">
+    <value>تُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
   </data>
   <data name="RuleRequestedDateHint" xml:space="preserve">
     <value>للمهام التي ليس لها طالب فقط، وإلا فهو وحده من يغيّر هذا التاريخ.</value>
@@ -12626,12 +12644,6 @@
   </data>
   <data name="MyTasksRulesOrder" xml:space="preserve">
     <value>لا يرى هذه القواعد أحد غيرك. تنقل مهامك بين أقسامك من الأعلى إلى الأسفل، وإذا نقلت قاعدتان المهمة نفسها فالغلبة للأخيرة.</value>
-  </data>
-  <data name="NoIntakeRules" xml:space="preserve">
-    <value>لا قواعد بعد. يمكن للقاعدة أن تُسند المهمة المنتظرة هنا أو تحوّلها أو تسأل عنها، دون أن يفتحها أحد.</value>
-  </data>
-  <data name="NoMyTasksRules" xml:space="preserve">
-    <value>لا قواعد بعد. يمكن للقاعدة أن تنقل العمل إلى القسم المناسب فور وصوله إليك.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>لا شيء</value>

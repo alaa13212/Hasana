@@ -15,6 +15,9 @@ public sealed class RuleRunAction : RuleEffectBase
     [StringLength(MAX_REASON_LENGTH)]
     public string? SkippedFor { get; set; }
 
+    /// <summary>What there is to say about the action that was done; null for nothing and for one that was skipped.</summary>
+    public RuleRunNote? Note { get; set; }
+
     public RuleRun Run { get; set; } = null!;
 
     /// <summary>The place of <paramref name="action" /> in a run that has yet to come to it, skipped until then for the reason named <paramref name="skippedFor" />.</summary>

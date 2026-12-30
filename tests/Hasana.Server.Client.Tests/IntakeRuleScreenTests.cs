@@ -81,13 +81,14 @@ public sealed class IntakeRuleScreenTests : RuleScreenContextBase
     }
 
     [Theory]
-    [InlineData("en", "No date yet? Ask for one", "Ask the Requester a question", "When do you need this?")]
-    [InlineData("ar", "لا تاريخ بعد؟ اسأل عنه", "اسأل طالب المهمة سؤالًا", "متى تحتاج إلى هذا؟")]
-    public void An_Intake_without_rules_offers_its_own_examples(string code, string example, string asks, string question)
+    [InlineData("en", "No rules yet.", "No date yet? Ask for one", "Ask the Requester a question", "When do you need this?")]
+    [InlineData("ar", "لا قواعد بعد.", "لا تاريخ بعد؟ اسأل عنه", "اسأل طالب المهمة سؤالًا", "متى تحتاج إلى هذا؟")]
+    public void An_Intake_without_rules_offers_its_own_examples(string code, string none, string example, string asks, string question)
     {
         UseLanguage(code);
         Answer(RULES with { Rules = [] });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        Assert.Equal(none, page.Find("#no-rules").TextContent.Trim());
         Assert.Equal(["rule-example-FormWork", "rule-example-AskForDate", "rule-example-LongWait"], page.FindAll("#rule-examples a").Select(link => link.Id));
         Assert.Contains(example, page.Find("#rule-example-AskForDate").TextContent);
         AssertFitsAPhone(page);
@@ -218,6 +219,21 @@ public sealed class IntakeRuleScreenTests : RuleScreenContextBase
         Assert.Equal(told, Plain(page.Find("#rule-conditions .rule-fault").TextContent));
         Assert.EndsWith(fault, Plain(page.Find("#rule-faults li").TextContent), StringComparison.Ordinal);
         Assert.Equal(isKnown, page.Markup.Contains("Codename", StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "A task without a due date is skipped.")]
+    [InlineData("ar", "تُتخطّى المهمة التي ليس لها تاريخ استحقاق.")]
+    public void Setting_the_Start_date_in_an_Intake_tells_only_that_it_needs_a_Due_date(string code, string skipped)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("RuleActionKindSetDate");
+        Assert.Empty(page.FindAll("#rule-action-0-hint"));
+
+        page.Find("#rule-action-date").Change("1");
+
+        Assert.Equal(skipped, page.Find("#rule-action-0-hint").TextContent);
         AssertFitsAPhone(page);
     }
 

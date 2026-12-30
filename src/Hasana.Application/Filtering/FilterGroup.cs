@@ -55,6 +55,9 @@ public sealed class FilterGroup
     /// <summary>The conditions of the group and of the groups in it, at any depth.</summary>
     public IEnumerable<FilterCondition> AllConditions() => Conditions.Concat(Groups.SelectMany(inner => inner.AllConditions()));
 
+    /// <summary>The group and the groups in it, at any depth.</summary>
+    public IEnumerable<FilterGroup> AllGroups() => Groups.SelectMany(inner => inner.AllGroups()).Prepend(this);
+
     /// <summary>The distinct ids the conditions of the group and of the groups in it name of one <paramref name="type" /> of thing.</summary>
     public List<long> NamedIds(FilterValueType type) => AllConditions()
         .Where(condition => condition.Field != FilterField.CustomField && FilterFields.ShapeOf(condition).ValueType == type)

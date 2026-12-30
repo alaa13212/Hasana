@@ -41,7 +41,8 @@ public static class RuleActionText
         { Kind: RuleActionKind.Assign, RoleId: { } roleId } when choices.Roles.NameOf(roleId) is not null => new RulePhrase("RuleRoleHint"),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
-        { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } when date == RuleDate.Requested || !choices.IsOfIntake => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
+        { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } when date == RuleDate.Requested || !choices.IsOfIntake => new RulePhrase(DateHintKeyOf(action.Value.Kind, date)),
+        { Kind: RuleActionKind.SetDate, Date: RuleDate.Start } => new RulePhrase("RuleIntakeStartDateHint"),
         { Kind: RuleActionKind.RemoveFromProject } => new RulePhrase("RuleRemoveHint"),
         { Kind: RuleActionKind.CreateTask, IsComplete: true } => new RulePhrase("RuleCreateHint"),
         _ => null,
@@ -146,6 +147,15 @@ public static class RuleActionText
 
         return details.Count == 0 ? name : new RulePhrase("RuleNewTaskWith", name, Joined(details));
     }
+
+    /// <summary>The key of the words for which tasks an action of <paramref name="kind" /> on <paramref name="date" /> is for, and what comes of it.</summary>
+    private static string DateHintKeyOf(RuleActionKind kind, RuleDate date) => (kind, date) switch
+    {
+        (_, RuleDate.Requested) => "RuleRequestedDateHint",
+        (RuleActionKind.SetDate, RuleDate.Due) => "RuleSetDueDateHint",
+        (RuleActionKind.SetDate, RuleDate.Start) => "RuleSetStartDateHint",
+        _ => "RuleTeamDateHint",
+    };
 
     private static RulePhrase? AssigneeHint(long personId, RuleChoices choices)
     {

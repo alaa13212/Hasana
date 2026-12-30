@@ -40,14 +40,27 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
     }
 
     [Fact]
-    public async Task Those_who_are_nothing_to_the_task_are_left_out_and_nobody_at_all_skips_the_comment()
+    public async Task Those_who_are_nothing_to_the_task_are_left_out_and_with_nobody_at_all_the_comment_is_added_and_the_run_notes_it()
     {
         long whole = await Rules.MakeAsync(("Assignee and starter", RuleCast.Added), RuleCast.Say("Hello", RuleRoles.Assignee | RuleRoles.SetOffBy), RuleCast.Say("Alone", RuleRoles.Assignee));
 
         long task = await AddAsync("Sketch");
 
-        Assert.Equal([null, Refusal.RuleNobodyToMention], await Rules.SkippedAsync(whole));
-        Assert.Contains("Mona Al-Saud", Assert.Single(await Of(Cast.Mona).GetCommentsAsync(task, Ct)).BodyHtml, StringComparison.Ordinal);
+        Assert.Equal([(false, null, null), (false, null, RuleRunNote.NobodyMentioned)], await OutcomesAsync(whole));
+        IReadOnlyList<CommentView> comments = await Of(Cast.Mona).GetCommentsAsync(task, Ct);
+        Assert.Contains("Mona Al-Saud", Assert.Single(comments, comment => comment.BodyHtml.Contains("Hello", StringComparison.Ordinal)).BodyHtml, StringComparison.Ordinal);
+        Assert.Equal("<p dir=\"ltr\">Alone</p>", Assert.Single(comments, comment => comment.BodyHtml.Contains("Alone", StringComparison.Ordinal)).BodyHtml.Trim());
+    }
+
+    [Fact]
+    public async Task A_comment_that_shows_no_words_is_skipped_when_there_is_nobody_to_mention()
+    {
+        long rule = await Rules.MakeAsync(("Tell", RuleCast.Added), RuleCast.Say("-", RuleRoles.Assignee));
+
+        long task = await AddAsync("Sketch");
+
+        Assert.Equal([(true, Refusal.RuleNobodyToMention, null)], await OutcomesAsync(rule));
+        Assert.Empty(await Of(Cast.Mona).GetCommentsAsync(task, Ct));
     }
 
     [Fact]
@@ -57,7 +70,7 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
 
         long task = await AddAsync("Sketch");
 
-        Assert.Equal([null, null], await Rules.SkippedAsync(rule));
+        Assert.Equal([(false, null, null), (false, null, null)], await OutcomesAsync(rule));
         Assert.Equal(2, (await Of(Cast.Mona).GetCommentsAsync(task, Ct)).Count);
         Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Rules.InboxAsync(Cast.Omar, task)).Item.Kind);
     }
@@ -187,6 +200,10 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
     private Task RefusedAsync(Refusal expected, RuleActionForm action) => TestWorkspace.AssertRefusedAsync(expected, () => Rules.MakeAsync(("Refused", RuleCast.Added), action));
 
     private ICommentService Of(TestWorkspace.Member member) => Cast.Workspace.Server.Api<ICommentService>(member.Browser);
+
+    /// <summary>What became of each action in the only run of the Rule, as Mona reads it.</summary>
+    private async Task<IReadOnlyList<(bool IsSkipped, Refusal? SkippedFor, RuleRunNote? Note)>> OutcomesAsync(long ruleId) =>
+        Assert.Single((await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct)).Runs).Actions.Select(action => (action.IsSkipped, action.SkippedFor, action.Note)).ToList();
 
     private async Task SetOffAsync(long taskId)
     {

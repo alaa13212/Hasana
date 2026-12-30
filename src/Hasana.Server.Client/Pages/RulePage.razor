@@ -89,7 +89,7 @@ else if (_content is { } content)
                     }
                     else if (_selected is RuleForm)
                     {
-                        <RuleConditionsPane Content="content" Home="Home" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnEdited="ChangeStep"/>
+                        <RuleConditionsPane Content="content" Home="Home" Offered="ChoicesOf(rules)" Unfinished="_unfinished" OnClose="ClosePane" OnEdited="ChangeStep"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -147,6 +147,7 @@ else if (Saved is { } rule)
     private EditContext? _marks;
     private RuleView? _theirs;
     private object? _selected;
+    private UnfinishedConditions _unfinished = UnfinishedConditions.NONE;
     private bool _isChanged;
     private bool _isSaved;
     private bool _isNameTyped;
@@ -321,6 +322,7 @@ else if (Saved is { } rule)
     {
         _isSaved = false;
         _isChanged = false;
+        _unfinished = UnfinishedConditions.NONE;
         try
         {
             content.Version = (await Home.SaveAsync(content)).Version;
@@ -405,17 +407,19 @@ else if (Saved is { } rule)
 
     private void ClosePane() => _selected = null;
 
-    /// <summary>Goes to the first answer <paramref name="marks" /> hold, a step's in the choices that change it.</summary>
+    /// <summary>Goes to the first answer <paramref name="marks" /> hold, a step's in the choices that change it, and keeps which conditions they find unfinished.</summary>
     private void OpenFirstMark(EditContext marks)
     {
         _marks = marks;
         RuleForm content = _content!;
+        bool areConditionsMarked = !marks.IsValid(() => content.HasCompleteConditions);
+        _unfinished = areConditionsMarked ? RuleFilter.UnfinishedIn(content.Conditions!) : UnfinishedConditions.NONE;
         bool isNameMarked = !marks.IsValid(() => content.Name);
         if (isNameMarked && RuleId is not null)
             FocusOnceShown(NAME_ID);
         else if (!marks.IsValid(() => content.Trigger.IsComplete))
             Open(content.Trigger);
-        else if (!marks.IsValid(() => content.HasCompleteConditions))
+        else if (areConditionsMarked)
             Open(content);
         else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete) || !marks.IsValid(() => action.Comment)) is { } marked)
             Open(marked);

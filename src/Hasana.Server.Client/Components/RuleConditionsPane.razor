@@ -14,7 +14,7 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (_choices is { } choices)
             {
-                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles }" OnChanged="TellAsync"/>
+                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles, Refused = Unfinished }" OnChanged="TellAsync"/>
                 @if (!Home.IsTemplate)
                 {
                     <RuleMatchCount Content="Content"/>
@@ -44,6 +44,10 @@
     [Parameter, EditorRequired]
     public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
+    /// <summary>The conditions and groups the last refused Save found unfinished.</summary>
+    [Parameter, EditorRequired]
+    public UnfinishedConditions Unfinished { get; set; } = UnfinishedConditions.NONE;
+
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
@@ -56,6 +60,8 @@
     private EditContext EditContext { get; set; } = null!;
 
     protected override ReadSource LoadsFor => new(Content);
+
+    private FieldIdentifier Conditions => new(Content, nameof(RuleForm.HasCompleteConditions));
 
     protected override Task OnParametersSetAsync()
     {
@@ -71,7 +77,7 @@
     private Task TellAsync()
     {
         Content.Conditions = _group.IsEmpty ? null : _group;
-        EditContext.NotifyFieldChanged(new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions)));
+        EditContext.NotifyFieldChanged(Conditions);
         return OnEdited.InvokeAsync();
     }
 }

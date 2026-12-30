@@ -5094,7 +5094,7 @@
         min-inline-size: 0;
     }
 
-    .run-skipped {
+    :is(.run-skipped, .run-note) {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
     }

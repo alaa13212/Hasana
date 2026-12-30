@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="filter-condition flex items-start gap-2">
+<div id="@Id" class="filter-condition flex items-start gap-2" role="@(IsMarked ? "group" : null)" aria-describedby="@(IsMarked ? RefusalId : null)">
     <div class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
         <OptionPicker TValue="FilterFieldOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" IsLabelHidden="true" Items="Fields" ItemText="FieldText"
                       Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
@@ -14,6 +14,10 @@
         {
             <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
         }
+        @if (IsMarked)
+        {
+            <p id="@RefusalId" class="text-error basis-full text-sm">@Localizer["FilterConditionUnfinished"]</p>
+        }
     </div>
     <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["FilterRemove"]" AriaLabel="@Localizer["FilterRemove"]"
                   OnClick="OnRemove"/>
@@ -23,6 +27,10 @@
     /// <summary>Runs when the person takes the condition out.</summary>
     [Parameter]
     public EventCallback OnRemove { get; set; }
+
+    private bool IsMarked => Setup.IsMarked(Condition);
+
+    private string RefusalId => $"{Id}-refusal";
 
     private FilterFieldOption Current => Setup.Fields.FirstOrDefault(option => option.IsOf(Condition)) ?? FilterFieldOption.Of(Condition);
 

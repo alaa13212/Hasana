@@ -153,7 +153,7 @@ Something a project, a team's Intake or a person's My Tasks does by itself: one 
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
 **Rule run**:
-One time a Rule ran on a task: when, what set it off, and which actions were done or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
+One time a Rule ran on a task: when, what set it off, and which actions were done, perhaps with a note, or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
 _Avoid_: Execution, log
 
 **Needs fixing**:
