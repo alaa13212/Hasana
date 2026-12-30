@@ -242,7 +242,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
         long[] leaders = task.QuestionAskedByTeamId is { } teamId ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken) : [];
-        long[] told = [.. new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Union(leaders)];
+        long[] told = task.QuestionAskedById is { } askerId ? [askerId] : leaders;
         Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }

@@ -170,7 +170,7 @@ internal interface INoticeProducer
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question, for a Rule of an Intake the leads and Dispatchers of its team, that
+    ///     Tells whoever asked the Requester of <paramref name="task" /> a question, for a Rule of an Intake the leads and Dispatchers of its team, that
     ///     <paramref name="answer" /> answers it, apart from its author.
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);

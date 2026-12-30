@@ -155,26 +155,18 @@ internal sealed class StatusChangeUndoPart(
         return db.TaskActivities.Where(entry => entry.TaskId == change.TaskId && entry.Id > last);
     }
 
-    /// <summary>
-    ///     Ends the question that undoing <paramref name="change" /> put back on <paramref name="task" /> when its Requester has answered it since, telling of
-    ///     the answer, or was assigned the task.
-    /// </summary>
+    /// <summary>Ends the question that undoing <paramref name="change" /> put back on <paramref name="task" /> when its Requester has answered it since, telling of the answer.</summary>
     private async Task EndQuestionAsync(TaskItem task, StatusChange change, CancellationToken cancellationToken)
     {
         if (task.QuestionAsker.IsNobody)
             return;
 
-        DateTimeOffset? assignedAt = await EntriesAfter(change)
-            .Where(entry => entry.Kind == ActivityKind.Assigned && entry.TargetId == task.RequesterId)
-            .MinAsync(entry => (DateTimeOffset?)entry.At, cancellationToken);
         Comment? answer = await db.Comments.Include(comment => comment.Mentions)
             .Where(comment => comment.TaskId == task.Id && comment.AuthorId == task.RequesterId && comment.DeletedAt == null)
-            .Where(comment => comment.CreatedAt > change.ClosedAtAfter && (assignedAt == null || comment.CreatedAt < assignedAt))
+            .Where(comment => comment.CreatedAt > change.ClosedAtAfter)
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (answer is not null)
             await answers.TakeAsync(task, answer, cancellationToken);
-        else if (assignedAt is not null)
-            task.QuestionAsker = default;
     }
 }

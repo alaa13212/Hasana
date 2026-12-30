@@ -422,13 +422,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return true;
     }
 
-    /// <summary>Puts the task where <paramref name="placement" /> says.</summary>
+    /// <summary>Puts the task where <paramref name="placement" /> says; a person who gets it ends an unanswered question.</summary>
     public void Place(AssignmentPlacement placement, DateTimeOffset now)
     {
         if (AssigneeId != placement.AssigneeId)
             AssignedAt = placement.AssigneeId is null ? null : now;
 
-        if (placement.AssigneeId is not null && placement.AssigneeId == RequesterId)
+        if (placement.AssigneeId is not null)
             QuestionAsker = default;
 
         AssigneeTeamId = placement.TeamId;
@@ -446,10 +446,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         LeaveIntake();
     }
 
-    /// <summary>Leaves the question of <paramref name="asker" /> unanswered, unless the task has no Requester or is theirs.</summary>
+    /// <summary>Leaves the question of <paramref name="asker" /> unanswered, unless the task has no Requester or is assigned to a person.</summary>
     public void KeepQuestion(QuestionAsker asker)
     {
-        if (RequesterId is not null && RequesterId != AssigneeId)
+        if (RequesterId is not null && AssigneeId is null)
             QuestionAsker = asker;
     }
 
@@ -551,7 +551,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             return;
 
         ClosedAt = change.ClosedAtBefore;
-        QuestionAsker = change.QuestionAskerBefore;
+        KeepQuestion(change.QuestionAskerBefore);
         IntakeEnteredAt = change.IntakeEnteredAtBefore;
         TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
         MilestoneLateToldFor = change.MilestoneLateToldForBefore;

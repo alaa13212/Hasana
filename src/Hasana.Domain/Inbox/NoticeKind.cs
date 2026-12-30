@@ -141,7 +141,7 @@ public enum NoticeKind
     /// <summary>An import from the Raw crawl into Hasana failed and what it had added was removed.</summary>
     ImportFailed,
 
-    /// <summary>The Requester answered a question the recipient asked, one on a task assigned to the recipient, or one a Rule asked for the Intake of a team whose leads and Dispatchers the recipient is among.</summary>
+    /// <summary>The Requester answered a question the recipient asked, or one a Rule asked for the Intake of a team whose leads and Dispatchers the recipient is among.</summary>
     QuestionAnswered,
 
     /// <summary>Rows of the Asana project mapping await the recipient's sign-off.</summary>

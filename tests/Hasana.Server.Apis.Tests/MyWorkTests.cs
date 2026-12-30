@@ -142,38 +142,33 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_unanswered_Ask_requester_question_waits_on_others_until_the_Requester_answers()
+    public async Task An_Ask_requester_question_no_longer_waits_once_the_task_is_assigned_and_a_later_comment_is_no_answer()
     {
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
         await _lead.AcceptAsync(task, _mona.Id);
 
-        Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
+        Assert.Equal([task], Ids((await MineAsync(_mona)).YourMove));
+        Assert.Empty((await MineAsync(_mona)).WaitingOnOthers);
         Assert.Contains(await ItemsAsync(_sara, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAsked);
-
-        await CommentAsync(_huda, (task, "I wonder too"));
-        Assert.Equal([task], Ids((await MineAsync(_mona)).WaitingOnOthers));
 
         await CommentAsync(_sara, (task, "A2"));
 
-        Assert.True(Assert.Single((await MineAsync(_mona)).YourMove).IsBack);
-        Assert.Contains(await ItemsAsync(_mona, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAnswered);
-        Assert.Contains(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind == NoticeKind.QuestionAnswered);
+        Assert.False(Assert.Single((await MineAsync(_mona)).YourMove).IsBack);
+        Assert.Equal((0, 0), (await _workspace.ToldAsync(_mona, NoticeKind.QuestionAnswered), await _workspace.ToldAsync(_lead, NoticeKind.QuestionAnswered)));
     }
 
     [Fact]
-    public async Task An_answer_that_mentions_the_assignees_team_tells_its_lead_once()
+    public async Task An_answer_that_mentions_the_team_of_whoever_asked_tells_them_once()
     {
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
         await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
-        await _lead.AcceptAsync(task, _lead.Id);
 
         await CommentAsync(_sara, (task, $"A2 [@Art](hasana:team/{_art})"));
 
-        Assert.Single(await ItemsAsync(_lead, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAnswered);
-        Assert.DoesNotContain(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind == NoticeKind.MentionedYourTeam);
+        Assert.Single(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind is NoticeKind.QuestionAnswered or NoticeKind.MentionedYourTeam);
     }
 
     [Fact]

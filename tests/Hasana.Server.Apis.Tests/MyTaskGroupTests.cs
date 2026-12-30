@@ -1,7 +1,6 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
-using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
@@ -187,7 +186,6 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         long open = await _sara.QuickAddOwnAsync(_project, "Rig");
         long task = await _sara.QuickAddAsync(_project, "Poster");
         await _sara.AssignTeamAsync(task, _art);
-        await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = task, Question = "Which size?" }, Ct);
         await _lead.AcceptAsync(task, _mona.Id);
         await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = open }, Ct);
         await _workspace.Server.Api<IDependencyService>(lina.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = secret }, Ct);
@@ -195,7 +193,7 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
 
         MyTaskRow waiting = Assert.Single((await MineAsync(_mona)).WaitingOnOthers);
 
-        Assert.Equal([null, "Legal", "Rig", "Sara Nasser", "Tariq Mansour"], waiting.WaitsOn.Select(waited => waited.Name).Order());
+        Assert.Equal([null, "Legal", "Rig", "Tariq Mansour"], waiting.WaitsOn.Select(waited => waited.Name).Order());
         Assert.Equal([new WaitedOn("Rig", open)], waiting.WaitsOn.Where(waited => waited.TaskId is not null));
     }
 

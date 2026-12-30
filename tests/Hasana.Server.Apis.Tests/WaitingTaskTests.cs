@@ -1,6 +1,5 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
-using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -40,30 +39,24 @@ public sealed class WaitingTaskTests(PostgresContainer postgres) : IAsyncLifetim
     {
         long decided = await _mona.QuickAddOwnAsync(_project, "Palette");
         long reviewed = await _mona.QuickAddOwnAsync(_project, "Sketch");
-        long asked = await _sara.QuickAddAsync(_project, "Poster");
-        await _sara.AssignTeamAsync(asked, _art);
         await _mona.QuickAddOwnAsync(_project, "My move");
         long done = await _mona.QuickAddOwnAsync(_project, "Finished");
         await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done }, Ct);
         DateTimeOffset reviewAt = Step();
         await _mona.RequestApprovalAsync(reviewed, _sara);
-        DateTimeOffset questionAt = Step();
-        await _workspace.Server.Api<IIntakeService>(_lead.Browser).AskRequesterAsync(new AskRequesterForm { TaskId = asked, Question = "Which size?" }, Ct);
-        Step();
-        await _lead.AcceptAsync(asked, _mona.Id);
         DateTimeOffset decisionAt = Step();
         await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = decided, Question = "Which?", DeciderId = _lead.Id }, Ct);
         Step();
 
         WaitingTasks waiting = await ReadAsync(_mona, 10);
 
-        Assert.Equal(3, waiting.TotalCount);
-        Assert.Equal([(reviewed, reviewAt, "Sara Nasser"), (asked, questionAt, "Sara Nasser"), (decided, decisionAt, "Tariq Mansour")],
+        Assert.Equal(2, waiting.TotalCount);
+        Assert.Equal([(reviewed, reviewAt, "Sara Nasser"), (decided, decisionAt, "Tariq Mansour")],
             waiting.Tasks.Select(task => (task.Row.Task.Id, task.Since, Assert.Single(task.Row.WaitsOn).Name)));
         Assert.All(waiting.Tasks, task => Assert.Equal((true, "Spring release"), (task.Row.IsAssigned, task.Row.ProjectName)));
         Assert.Empty((await ReadAsync(_sara, 10)).Tasks);
         SearchResults rest = await _workspace.Server.Api<ISearchService>(_mona.Browser).SearchAsync(new SearchForm { Where = ReadyFilters.WaitingOnOthers() }, Ct);
-        Assert.Equal(new[] { decided, reviewed, asked }.Order(), rest.Tasks.Items.Select(task => task.Id).Order());
+        Assert.Equal(new[] { decided, reviewed }.Order(), rest.Tasks.Items.Select(task => task.Id).Order());
     }
 
     [Fact]
