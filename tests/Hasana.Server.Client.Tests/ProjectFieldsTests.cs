@@ -290,6 +290,27 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Answers_refused_after_their_dialog_closed_come_back_with_focus_on_what_was_refused()
+    {
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        TaskCompletionSource<object?> sending = Server.Hold<ICustomFieldService>(service => service.CreateCustomFieldAsync(default!, default));
+        IRenderedComponent<ProjectFields> list = Show();
+        list.Find("#new-field-name").Change("Notes");
+        list.Find("#new-field-form").Submit();
+        list.WaitForAssertion(() => Assert.Equal(["new-field"], elements.ClosedDialogs));
+        list.Find("#new-field").TriggerEvent("onclose", EventArgs.Empty);
+        Assert.Empty(elements.RefusalsGoneTo);
+
+        sending.SetException(new RefusedException(Refusal.DuplicateFieldName));
+
+        list.WaitForAssertion(() => Assert.Contains("new-field-form", elements.RefusalsGoneTo));
+        Assert.Equal(["new-field"], elements.OpenedDialogs);
+        Assert.Equal("Notes", list.Find("#new-field-name").GetAttribute("value"));
+        Assert.NotEmpty(list.FindAll("#new-field-form [data-refusal]"));
+    }
+
+    [Fact]
     public void Unlisting_a_field_reloads_the_list_once()
     {
         UseLanguage("en");

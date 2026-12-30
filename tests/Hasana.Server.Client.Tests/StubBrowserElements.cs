@@ -61,6 +61,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the forms whose first refused answer the page moved focus to.</summary>
     public List<string> RefusalsGoneTo { get; } = new();
 
+    /// <summary>The ids of the forms whose refusal the page moved focus off.</summary>
+    public List<string> RefusalsLeft { get; } = new();
+
     /// <summary>The ids of the elements the page waits for to come in sight.</summary>
     public List<string> AwaitedInSight { get; } = new();
 
@@ -177,6 +180,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task GoToRefusalAsync(string formId)
     {
         RefusalsGoneTo.Add(formId);
+        return Task.CompletedTask;
+    }
+
+    public Task LeaveRefusalAsync(string formId)
+    {
+        RefusalsLeft.Add(formId);
         return Task.CompletedTask;
     }
 

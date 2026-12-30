@@ -429,7 +429,7 @@ export function goTo(elementId) {
     box.scrollBy({ top: element.getBoundingClientRect().top - box.getBoundingClientRect().top - margin, behavior });
 }
 
-/** Moves focus to the first refused answer of the form with this id, or to the refusal itself when it names no answer, and scrolls both into sight; nothing while the person writes elsewhere. */
+/** Moves focus to the first refused answer of the form with this id, or to the refusal itself when it names no answer, and scrolls both into sight; nothing while the person writes elsewhere, or once they have left a form that saves by itself. */
 export function goToRefusal(formId) {
     const form = document.getElementById(formId);
     const refusal = form && [...form.querySelectorAll("[data-refusal]")].find(isShown);
@@ -447,6 +447,17 @@ export function goToRefusal(formId) {
     }
 }
 
+/** Moves focus from a refusal of the form with this id to its submit button, or to its first answer when it shows none; nothing while focus is elsewhere. */
+export function leaveRefusal(formId) {
+    const form = document.getElementById(formId);
+    const active = document.activeElement;
+    if (!form?.contains(active) || !active.matches("[data-refusal]"))
+        return;
+
+    const controls = [...form.querySelectorAll(ANSWERS)].filter(takesFocus);
+    (controls.find(control => control.matches("[type='submit']")) ?? controls[0])?.focus({ preventScroll: true });
+}
+
 /** Whether the middle of this element is in the window with nothing over it, such as a header that stays in place. */
 function isInSight(element) {
     const { left, top, width, height } = element.getBoundingClientRect();
@@ -456,10 +467,10 @@ function isInSight(element) {
 /** Whether the person has gone on from this form: to another place to write in, or out of a form that saves as they leave it. */
 function isElsewhere(form) {
     const active = document.activeElement;
-    if (!active || active === document.body || form.contains(active))
+    if (form.contains(active))
         return false;
 
-    return form.classList.contains("autosave") || active.isContentEditable || active.matches("input, select, textarea");
+    return form.classList.contains("autosave") || Boolean(active) && (active.isContentEditable || active.matches("input, select, textarea"));
 }
 
 /** The control whose answer this refusal is about: the one it describes, the one it is named after, or the one just before it, and of several the first left empty; undefined when it is about no single answer. */

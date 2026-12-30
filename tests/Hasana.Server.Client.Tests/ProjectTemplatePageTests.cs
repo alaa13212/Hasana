@@ -185,6 +185,22 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
             Sent().Fields.Select(field => (field.Name, field.Kind, string.Join(",", field.OptionNames))));
     }
 
+    [Theory]
+    [InlineData("en", "Add at least one option.")]
+    [InlineData("ar", "أضف خيارًا واحدًا على الأقل.")]
+    public void A_Dropdown_left_without_options_is_refused_beside_them(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+
+        while (page.FindAll("#edit-field-1-options-0-remove") is [{ } remove])
+            remove.Click();
+        page.Find("#edit-field-1-form").Submit();
+
+        Assert.Equal(refusal, page.Find("#edit-field-1-options-refusal").TextContent);
+        Assert.Single(page.FindAll("#edit-field-1-form [role=alert]"));
+    }
+
     [Fact]
     public void Tags_are_added_once_and_removed()
     {

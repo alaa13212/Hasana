@@ -438,6 +438,46 @@ public sealed class UnsentTextTests : LocalisedContextBase
         Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>().Name(Refusal.NoConnection), task.Find($"{COMPARISON} [role=alert]").TextContent.Trim());
     }
 
+    [Fact]
+    public async Task A_newer_text_that_could_not_be_read_is_read_once_the_connection_is_back()
+    {
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        await StoreAsync("Ink");
+        RefuseSaves(Refusal.DescriptionChangedMeanwhile);
+        IRenderedComponent<TaskDescription> task = Show();
+        IElement compare = task.WaitForElement($"{NOTE}-compare");
+        Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.NoConnection);
+        await task.InvokeAsync(connection.Lose);
+        compare.Click();
+        Assert.NotEmpty(task.FindAll($"{COMPARISON} [role=alert]"));
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), TASK with { Description = "Pencil", DescriptionVersion = 9 });
+
+        await task.InvokeAsync(connection.Answer);
+
+        task.WaitForAssertion(() => Assert.Equal("Pencil", task.Find($"{COMPARISON}-newer").GetAttribute("value")));
+        Assert.Empty(task.FindAll($"{COMPARISON} [role=alert]"));
+    }
+
+    [Fact]
+    public async Task A_picked_text_refused_for_no_connection_loses_its_refusal_once_there_is_one_and_is_not_sent_again()
+    {
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        await StoreAsync("Ink");
+        RefuseSaves(Refusal.DescriptionChangedMeanwhile);
+        IRenderedComponent<TaskDescription> task = Show();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), TASK with { Description = "Pencil", DescriptionVersion = 9 });
+        task.WaitForElement($"{NOTE}-compare").Click();
+        RefuseSaves(Refusal.NoConnection);
+        await task.InvokeAsync(connection.Lose);
+        task.Find($"{COMPARISON}-keep-mine").Click();
+        task.WaitForAssertion(() => Assert.NotEmpty(task.FindAll($"{COMPARISON} [role=alert]")));
+
+        await task.InvokeAsync(connection.Answer);
+
+        task.WaitForAssertion(() => Assert.Empty(task.FindAll($"{COMPARISON} [role=alert]")));
+        Assert.Equal("Ink", task.Find($"{COMPARISON}-mine").GetAttribute("value"));
+    }
+
     private static UnsentText TextOf(long noteId, string text) =>
         new() { Place = new UnsentPlace(UnsentKind.PrivateNoteText, noteId), Name = "Paper", Text = text, Over = new WrittenOver { Version = 1 }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 } };
 

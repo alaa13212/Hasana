@@ -7,6 +7,7 @@
 @using Hasana.Server.Client.Offline
 @inject IBrowserElements Elements
 @inject IConnection Connection
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <EditForm id="@FormId" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="FormAttributes"
@@ -38,6 +39,9 @@
 
     /// <summary>Whether focus goes to the first refused answer after the next render.</summary>
     private bool _isRefusalUnseen;
+
+    /// <summary>Whether the person has typed in the form since it was last sent.</summary>
+    private bool _isTypedSinceSent;
 
     /// <summary>Whether the answers are saved as they show.</summary>
     private bool _isSaved;
@@ -116,7 +120,7 @@
 
     /// <summary>
     ///     Runs with the marks when answers break their rules, or when <see cref="FindRefusedAnswers" /> names some the server refused, and shows them; without it
-    ///     focus goes to the first refused answer, or to the refusal of the whole form.
+    ///     focus goes to the first refused answer, or to the refusal of the whole form, unless the person has gone on typing.
     /// </summary>
     [Parameter]
     public EventCallback<EditContext> OnMarked { get; set; }
@@ -137,7 +141,7 @@
 
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
-    /// <summary>What ends a press while one lasts, and what tells of typing.</summary>
+    /// <summary>What ends a press while one lasts, and what tells of typing while that matters.</summary>
     private IReadOnlyDictionary<string, object> FormAttributes
     {
         get
@@ -149,7 +153,7 @@
                     attributes[ending] = EventCallback.Factory.Create(this, Release);
             }
 
-            if (_isPressing || _isSaved || OnTyped.HasDelegate)
+            if (_isPressing || _isSaved || _isSending || OnTyped.HasDelegate)
                 attributes[TYPED_EVENT] = EventCallback.Factory.Create(this, TypeAsync);
 
             return attributes;
@@ -201,7 +205,11 @@
     /// </summary>
     public async Task SubmitAsync()
     {
-        if (_isSending || !await WaitForFilesAsync())
+        if (_isSending)
+            return;
+
+        _isTypedSinceSent = false;
+        if (!await WaitForFilesAsync())
             return;
 
         _isSaved = false;
@@ -255,7 +263,7 @@
         _messages = new ValidationMessageStore(_editContext);
         _editContext.OnValidationRequested += CheckAnswers;
         _editContext.OnFieldChanged += CheckChangedAnswer;
-        _connectionReturn = new ConnectionReturn(Connection, () => InvokeAsync(ForgetNoConnection));
+        _connectionReturn = new ConnectionReturn(Connection, Clock, InvokeAsync, ForgetNoConnectionAsync);
         if (Returned is { } refused)
             Mark(refused);
     }
@@ -279,15 +287,20 @@
         return Task.CompletedTask;
     }
 
+    /// <summary>Moves focus to what was refused after the next render, unless the person has gone on typing.</summary>
     private void GoToRefusal()
     {
+        if (_isTypedSinceSent)
+            return;
+
         _isRefusalUnseen = true;
         StateHasChanged();
     }
 
-    /// <summary>Takes the refusal for having no connection away, whose only place is the whole form.</summary>
-    private void ForgetNoConnection()
+    /// <summary>Takes the refusal for having no connection away, whose only place is the whole form, and focus off it first.</summary>
+    private async Task ForgetNoConnectionAsync()
     {
+        await Elements.LeaveRefusalAsync(FormId);
         _messages.Clear(WholeForm);
         _editContext.NotifyValidationStateChanged();
     }
@@ -358,6 +371,7 @@
     {
         Release();
         _isSaved = false;
+        _isTypedSinceSent = true;
         return OnTyped.InvokeAsync();
     }
 

@@ -11,6 +11,7 @@
 @inject IFormatter Formatter
 @inject IBrowserElements Elements
 @inject IConnection Connection
+@inject TimeProvider Clock
 
 <ActorAvatar Actor="Comment.Author"/>
 <div id="@($"{IdPrefix}-{Comment.Id}")" class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
@@ -130,15 +131,13 @@ else if (Comment.IsOwn && _edited is null)
 
     public void Dispose() => _connectionReturn.Dispose();
 
-    protected override void OnInitialized() => _connectionReturn = new ConnectionReturn(Connection, () => InvokeAsync(ForgetNoConnection));
+    protected override void OnInitialized() => _connectionReturn = new ConnectionReturn(Connection, Clock, InvokeAsync, ForgetRefusalAsync);
 
-    private void ForgetNoConnection()
+    private Task ForgetRefusalAsync()
     {
-        if (_refusal != Refusal.NoConnection)
-            return;
-
         _refusal = null;
         StateHasChanged();
+        return Task.CompletedTask;
     }
 
     /// <summary>Shows the comment to read again, with focus on the button that opened its editor.</summary>

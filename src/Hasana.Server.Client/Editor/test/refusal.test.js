@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goToRefusal } from "../../wwwroot/js/elements.js";
+import { goToRefusal, leaveRefusal } from "../../wwwroot/js/elements.js";
 
 /** An element of the page that notes in `heard` when it takes focus. */
 function element(heard, name, { id = "", tag = "input", place = 0, isShown = true } = {}) {
@@ -18,18 +18,23 @@ function element(heard, name, { id = "", tag = "input", place = 0, isShown = tru
     };
 }
 
-/** A form with these answers and refusals, whose first refusal is gone to while `active` has the focus. */
-function go({ answers = [], refusals = [], described = {}, active = null, classes = [], covered = [] }) {
+/** Goes to the first refusal of a form with these answers and refusals while `active` has the focus. */
+function go(shown) {
+    show(shown);
+    goToRefusal("form");
+}
+
+/** Shows a form with these answers and refusals while `active` has the focus. */
+function show({ answers = [], refusals = [], described = {}, active = null, classes = [], covered = [] }) {
     const form = {
         classList: { contains: name => classes.includes(name) },
-        contains: other => answers.includes(other),
+        contains: other => answers.includes(other) || refusals.includes(other),
         querySelectorAll: selector => selector === "[data-refusal]" ? refusals : answers,
         querySelector: selector => Object.entries(described).find(([id]) => selector.includes(`"${id}"`))?.[1] ?? null,
     };
     globalThis.CSS = { escape: text => text };
     globalThis.Node = { DOCUMENT_POSITION_FOLLOWING: 4 };
     globalThis.document = { activeElement: active, body: {}, elementFromPoint: (_, y) => [...answers, ...refusals].find(shown => shown.place === y && !covered.includes(shown)) ?? null, getElementById: id => id === "form" ? form : answers.find(answer => answer.id === id) ?? null };
-    goToRefusal("form");
 }
 
 test("focus goes to the answer the first refusal in sight describes", () => {
@@ -69,6 +74,36 @@ test("who writes elsewhere by now, or has left a form that saves by itself, keep
 
     go({ refusals, active: element(heard, "a button", { tag: "button" }) });
     assert.deepEqual(heard, ["refusal"]);
+});
+
+test("a click on a blank part of the page is no way back into a form that saves by itself", () => {
+    const heard = [];
+    const refusals = [element(heard, "refusal")];
+
+    go({ refusals, active: element(heard, "page", { tag: "body" }), classes: ["autosave"] });
+    assert.deepEqual(heard, []);
+
+    go({ refusals, active: element(heard, "page", { tag: "body" }) });
+    assert.deepEqual(heard, ["refusal"]);
+});
+
+test("focus leaves a refusal for the submit button, or the first answer when none shows", () => {
+    const heard = [];
+    const name = element(heard, "name", { place: 1 });
+    const submit = isShown => ({ ...element(heard, "submit", { place: 3, isShown }), matches: selector => selector.includes("button") || selector === "[type='submit']" });
+    const refusal = { ...element(heard, "refusal", { place: 2 }), matches: selector => selector === "[data-refusal]" };
+
+    show({ answers: [name, submit(true)], refusals: [refusal], active: refusal });
+    leaveRefusal("form");
+    show({ answers: [name, submit(false)], refusals: [refusal], active: refusal });
+    leaveRefusal("form");
+    assert.deepEqual(heard, ["submit", "name"]);
+
+    show({ answers: [name, submit(true)], refusals: [refusal], active: name });
+    leaveRefusal("form");
+    show({ answers: [name, submit(true)], refusals: [refusal], active: element(heard, "elsewhere", { place: 9 }) });
+    leaveRefusal("form");
+    assert.deepEqual(heard, ["submit", "name"]);
 });
 
 test("only what is out of sight, or under something, is scrolled to", () => {

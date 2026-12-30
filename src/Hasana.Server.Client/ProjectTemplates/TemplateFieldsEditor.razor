@@ -55,14 +55,15 @@
     private Task AddAsync(TemplateFieldForm form)
     {
         RequireFreeName(form.Name, 0);
-        RequireOptions(form.Kind, form.OptionNames.Count);
         return ChangeAsync(_drafts.Append(TemplateFieldDraft.From(++_lastId, form) with { Name = form.Name.Trim() }));
     }
 
     private Task EditAsync(EditTemplateFieldForm form)
     {
         RequireFreeName(form.Name, form.FieldId);
-        RequireOptions(_drafts.First(draft => draft.Id == form.FieldId).Kind, form.Options.Count);
+        if (form.Options.Count == 0 && _drafts.First(draft => draft.Id == form.FieldId).Kind == CustomFieldKind.Dropdown)
+            throw new RefusedException(Refusal.MissingFieldOptions);
+
         return ChangeAsync(_drafts.Select(draft => draft.Id == form.FieldId
             ? draft with { Name = form.Name.Trim(), Options = CustomFieldOptionSummary.Unsaved(form.Options.Select(option => option.Name)) }
             : draft));
@@ -83,12 +84,6 @@
     {
         if (_drafts.Any(draft => draft.Id != id && string.Equals(draft.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
             throw new RefusedException(Refusal.DuplicateFieldName);
-    }
-
-    private static void RequireOptions(CustomFieldKind kind, int count)
-    {
-        if (kind == CustomFieldKind.Dropdown && count == 0)
-            throw new RefusedException(Refusal.MissingFieldOptions);
     }
 
     private Task ChangeAsync(IEnumerable<TemplateFieldDraft> drafts)

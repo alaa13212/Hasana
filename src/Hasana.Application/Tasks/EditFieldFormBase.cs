@@ -11,6 +11,7 @@ public abstract class EditFieldFormBase
     [ValidDisplayName(Refusal.MissingFieldName)]
     public string Name { get; set; } = string.Empty;
 
+    [LeftToService(Refusal.MissingFieldOptions)]
     [ValidDisplayNames(Refusal.MissingFieldOptionName)]
     [DistinctNames(Refusal.DuplicateFieldOption)]
     public IReadOnlyList<FieldOptionAnswer> Options { get; set; } = [];

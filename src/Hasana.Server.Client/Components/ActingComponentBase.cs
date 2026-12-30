@@ -363,17 +363,15 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (_isDisposed)
             return;
 
-        _connectionReturn ??= new ConnectionReturn(Connection, () => InvokeAsync(ForgetNoConnection));
+        _connectionReturn ??= new ConnectionReturn(Connection, Clock, InvokeAsync, ForgetNoConnectionAsync);
         _connectionReturn.AwaitAfter(refused);
     }
 
-    private void ForgetNoConnection()
+    private Task ForgetNoConnectionAsync()
     {
-        if (_isDisposed || Refusal != Application.Refusals.Refusal.NoConnection)
-            return;
-
         ForgetRefusal();
         StateHasChanged();
+        return Task.CompletedTask;
     }
 
     /// <summary>Reloads once <paramref name="change" /> has finished, unless a read has begun since the reload was asked for.</summary>

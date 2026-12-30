@@ -84,7 +84,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         await AssertRefusedAsync(Refusal.MissingFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown });
         await AssertRefusedAsync(Refusal.DuplicateFieldOption, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = ["Low", "low"] });
         await AssertRefusedAsync(Refusal.MissingFieldOptionName, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Dropdown, OptionNames = [""] });
-        await AssertRefusedAsync(Refusal.InvalidFieldOptions, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Number, OptionNames = ["Low"] });
+        await AssertRefusedAsync(Refusal.FieldOptionsOutsideDropdown, new NewCustomFieldForm { Name = "Level", Kind = CustomFieldKind.Number, OptionNames = ["Low"] });
         await AssertRefusedAsync(Refusal.UnknownFieldKind, new NewCustomFieldForm { Name = "Level", Kind = (CustomFieldKind)99 });
     }
 

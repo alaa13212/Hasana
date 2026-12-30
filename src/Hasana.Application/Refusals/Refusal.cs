@@ -244,7 +244,7 @@ public enum Refusal
     UnknownFieldKind,
 
     /// <summary>A field that is no Dropdown has options.</summary>
-    InvalidFieldOptions,
+    FieldOptionsOutsideDropdown,
 
     /// <summary>A Dropdown has no options.</summary>
     MissingFieldOptions,
@@ -1561,7 +1561,7 @@ public enum Refusal
     /// <summary>The person has given the task no Appreciation to change.</summary>
     UnknownAppreciation,
 
-    /// <summary>No project was picked for a new task.</summary>
+    /// <summary>No project was picked for a task to go in.</summary>
     MissingProject,
 
     /// <summary>No project was picked for the copy of a Task template.</summary>

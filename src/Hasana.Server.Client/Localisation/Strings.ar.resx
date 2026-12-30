@@ -1524,7 +1524,7 @@
   <data name="RefusalUnknownFieldKind" xml:space="preserve">
     <value>اختر نصًا أو رقمًا أو قائمة منسدلة.</value>
   </data>
-  <data name="RefusalInvalidFieldOptions" xml:space="preserve">
+  <data name="RefusalFieldOptionsOutsideDropdown" xml:space="preserve">
     <value>الخيارات للقائمة المنسدلة وحدها.</value>
   </data>
   <data name="RefusalMissingFieldOptions" xml:space="preserve">
