@@ -7,6 +7,7 @@
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject ISigningOut SigningOut
+@inject IDailyRoutineGuide Routine
 @inject IStringLocalizer<Strings> Localizer
 
 <ClosingLock IsLost="IsLostOnClosing ?? IsUnsaved" OnMoving="HoldAsync"/>
@@ -174,7 +175,14 @@
         return leave;
     }
 
-    private Task StayAsync() => TakeLeave() is null ? Task.CompletedTask : OnStay.InvokeAsync();
+    private Task StayAsync()
+    {
+        if (TakeLeave() is null)
+            return Task.CompletedTask;
+
+        Routine.Stay();
+        return OnStay.InvokeAsync();
+    }
 
     private Task LeaveAsync() => TakeLeave() is { } leave ? LeaveAsync(leave) : Task.CompletedTask;
 }

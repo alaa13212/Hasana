@@ -16941,6 +16941,12 @@
   <data name="DailyRoutineNext" xml:space="preserve">
     <value>التالي</value>
   </data>
+  <data name="DailyRoutineNextStep" xml:space="preserve">
+    <value>التالي: {0}</value>
+  </data>
+  <data name="DailyRoutineStepFinished" xml:space="preserve">
+    <value>اكتملت الخطوة: {0}</value>
+  </data>
   <data name="DailyRoutineStepDone" xml:space="preserve">
     <value>تم</value>
   </data>

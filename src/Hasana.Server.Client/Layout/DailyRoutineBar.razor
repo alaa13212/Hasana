@@ -1,0 +1,84 @@
+@implements IDisposable
+@using Hasana.Domain.DailyRoutines
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IDailyRoutineGuide Guide
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Guide.Step is not null)
+{
+    <div class="daily-routine-room">
+        @if (_shown != Shown.Nothing)
+        {
+            <section id="daily-routine-bar" aria-label="@Localizer["DailyRoutine"]" @onfocusin="() => _isFocusInside = true" @onfocusout="() => _isFocusInside = false">
+                <p><Icon Name="IconName.Check" Class="size-4"/><span>@Words</span></p>
+                @if (_shown == Shown.RoutineDone)
+                {
+                    <ActionButton Id="@CLOSE_ID" Class="btn-sm" Text="@Localizer["Close"]" OnClick="Guide.End"/>
+                }
+                else if (Guide.Next is { } next)
+                {
+                    <DailyRoutineStepLink Id="daily-routine-bar-next" Class="btn btn-primary btn-sm" Step="next">@Localizer["DailyRoutineNextStep", Localizer.Name(next)]</DailyRoutineStepLink>
+                }
+            </section>
+        }
+    </div>
+}
+<span id="daily-routine-bar-status" class="sr-only" role="status">@Words</span>
+
+@code {
+    private const string CLOSE_ID = "daily-routine-bar-close";
+
+    private Shown _shown;
+    private bool _isFocusInside;
+
+    /// <summary>The id of what gets the focus that was in a part of the bar which has just gone; null for none.</summary>
+    private string? _focusNext;
+
+    /// <summary>What the bar says; empty while it does not show.</summary>
+    private string Words => _shown switch
+    {
+        Shown.RoutineDone => Localizer["DailyRoutineRingDone"],
+        Shown.StepDone when Guide.Step is { } step => Localizer["DailyRoutineStepFinished", Localizer.Name(step)],
+        _ => string.Empty,
+    };
+
+    protected override void OnInitialized() => Guide.Changed += Refresh;
+
+    public void Dispose() => Guide.Changed -= Refresh;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusNext is not { } id)
+            return;
+
+        _focusNext = null;
+        await Elements.FocusIfLostAsync(id);
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(() =>
+    {
+        Shown shown = Guide switch
+        {
+            { IsRoutineDone: true } => Shown.RoutineDone,
+            { IsStepDone: true } => Shown.StepDone,
+            _ => Shown.Nothing,
+        };
+        if (_isFocusInside && shown != _shown)
+            _focusNext = shown == Shown.RoutineDone ? CLOSE_ID : CreateMenu.BUTTON_ID;
+
+        _shown = shown;
+        _isFocusInside &= shown != Shown.Nothing;
+        StateHasChanged();
+    });
+
+    /// <summary>What the bar tells.</summary>
+    private enum Shown
+    {
+        Nothing,
+        StepDone,
+        RoutineDone,
+    }
+}

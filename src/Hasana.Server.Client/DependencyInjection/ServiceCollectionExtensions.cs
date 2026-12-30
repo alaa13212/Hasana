@@ -61,6 +61,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRecentItems, RecentItems>();
         services.AddScoped<IFilterChoiceMemory, FilterChoiceMemory>();
         services.AddScoped<IPageInView, PageInView>();
+        services.AddScoped<IDailyRoutineGuide, DailyRoutineGuide>();
         services.AddScoped<IPaletteActions, PaletteActions>();
         services.AddSingleton<ISigningOut, SigningOut>();
         services.AddScoped<ISignOut, SignOut>();

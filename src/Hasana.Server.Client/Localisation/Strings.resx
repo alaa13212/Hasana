@@ -16941,6 +16941,12 @@
   <data name="DailyRoutineNext" xml:space="preserve">
     <value>Next</value>
   </data>
+  <data name="DailyRoutineNextStep" xml:space="preserve">
+    <value>Next: {0}</value>
+  </data>
+  <data name="DailyRoutineStepFinished" xml:space="preserve">
+    <value>Step done: {0}</value>
+  </data>
   <data name="DailyRoutineStepDone" xml:space="preserve">
     <value>Done</value>
   </data>
