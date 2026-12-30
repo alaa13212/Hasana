@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Mentions;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
@@ -8,7 +7,6 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -21,8 +19,6 @@ namespace Hasana.Infrastructure.Mentions;
 
 internal sealed class MentionService(HasanaDbContext db, IVisibility visibility, ITaskReaders readers) : IMentionService
 {
-    private const char NUMBER_SIGN = '#';
-
     /// <summary>How many of the caller's last mentioned items are looked through for some they may still read.</summary>
     private const int RECENT_COUNT = 4 * MentionSuggestForm.MAX_COUNT;
 
@@ -62,31 +58,17 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility,
     private static Task<string?> NameOfAsync<T>(IQueryable<T> items, long id, CancellationToken cancellationToken) where T : class, INamed =>
         items.Where(item => item.Id == id).Select(item => item.Name).SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>The number of the task <paramref name="text" /> names, such as 118 or #118, in any digits; null for other words.</summary>
-    private static long? NumberIn(string text) =>
-        long.TryParse(string.Concat(text.Trim().TrimStart(NUMBER_SIGN).Select(letter => letter.ToWesternDigit())), NumberStyles.None, CultureInfo.InvariantCulture, out long number) ? number : null;
-
-    /// <summary>Whether <paramref name="text" /> asks for a task by its number, as #118 does.</summary>
-    private static bool IsNumbered(string text) => text.AsSpan().TrimStart().StartsWith([NUMBER_SIGN]);
-
     /// <summary>What <paramref name="text" /> may mean among <paramref name="items" />, in the order the menu lists it.</summary>
     private static async Task<IReadOnlyList<MentionCandidate>> SearchAsync(string text, MentionableItems items, CancellationToken cancellationToken)
     {
-        long? number = NumberIn(text);
-        List<IQueryable<RankedCandidate<MentionCandidate>>> found = new();
-        if (number is not null)
-            found.Add(items.Tasks.Where(task => task.Id == number).Select(task => new RankedCandidate<MentionCandidate> { Item = task, Match = MentionMatch.Number }));
-
-        if (SearchFolding.SearchTerms(text) is { Count: > 0 } terms)
-        {
-            MentionWords words = new(text.Trim(), terms);
-            found.Add(items.Tasks.Where(task => number == null || task.Id != number).Rank(words));
-            if (!IsNumbered(text))
-                found.AddRange(items.Others.Select(others => others.Rank(words)));
-        }
-
-        if (found.Count == 0)
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(text);
+        if (terms.Count == 0)
             return [];
+
+        MentionWords words = new(text.Trim(), terms);
+        List<IQueryable<RankedCandidate<MentionCandidate>>> found = [items.Tasks.RankTasks(words)];
+        if (!words.IsNumbered)
+            found.AddRange(items.Others.Select(others => others.Rank(words)));
 
         return await found.Aggregate(Queryable.Concat)
             .OrderBy(ranked => ranked.Match != MentionMatch.Number)

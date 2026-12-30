@@ -70,9 +70,9 @@
         }
     }
 
-    private SideNavRow RowOf(SavedSearchListing search) => SideNavRow.From(search, IsOpen(search.Id));
+    private SideNavRow RowOf(SavedSearchListing search) => SideNavRow.From(search, IsOpen(search));
 
-    private bool IsOpen(long searchId) => SearchPage.SavedIdOf(Navigation) == searchId;
+    private bool IsOpen(SavedSearchListing search) => SearchPage.SavedKeyOf(Navigation) == search.LinkKey;
 
     private void Refresh(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
 
@@ -89,7 +89,7 @@
     private async Task DeleteAsync(long searchId)
     {
         _openMenu = null;
-        bool isOpen = IsOpen(searchId);
+        bool isOpen = Searches.Any(search => search.Id == searchId && IsOpen(search));
         await ActAsync(() => _changes.MakeAsync(searches => searches.Without(search => search.Id == searchId), () => SavedSearches.DeleteSavedSearchAsync(searchId, CancellationToken.None)));
         if (Refusal is null && isOpen)
             Navigation.NavigateTo(SearchAddress.Write(SearchPage.QueryOf(Navigation)!), replace: true);

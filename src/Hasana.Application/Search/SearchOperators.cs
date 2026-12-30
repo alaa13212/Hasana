@@ -27,7 +27,7 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for Outside requests.</summary>
     public const string OUTSIDE = "outside";
 
-    /// <summary>The value of <see cref="SearchOperator.Is" /> for late projects.</summary>
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for late tasks or projects.</summary>
     public const string LATE = "late";
 
     /// <summary>The value of <see cref="SearchOperator.Status" /> for projects with no Status update yet.</summary>

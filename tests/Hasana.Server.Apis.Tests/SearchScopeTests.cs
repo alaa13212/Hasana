@@ -220,6 +220,25 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(["Reviewed"], tags.Select(tag => tag.Name));
     }
 
+    [Theory]
+    [InlineData(SearchOperator.Assignee)]
+    [InlineData(SearchOperator.Requester)]
+    [InlineData(SearchOperator.Follower)]
+    [InlineData(SearchOperator.Reviewer)]
+    [InlineData(SearchOperator.Owner)]
+    [InlineData(SearchOperator.Team)]
+    [InlineData(SearchOperator.Project)]
+    [InlineData(SearchOperator.Form)]
+    public async Task An_operator_without_a_value_suggests_the_first_names_by_alphabet(SearchOperator searchOperator)
+    {
+        IReadOnlyList<string> names = (await SuggestAsync(_omar, Typed(searchOperator, string.Empty))).Select(found => found.Name).ToList();
+
+        Assert.Equal(names.Order(StringComparer.InvariantCultureIgnoreCase), names);
+        Assert.Equal(searchOperator == SearchOperator.Form, names.Count == 0);
+        if (searchOperator == SearchOperator.Project)
+            Assert.Equal(["Autumn release", "Spring release"], names);
+    }
+
     [Fact]
     public async Task What_the_searcher_may_not_read_is_never_suggested_and_a_project_narrows_the_sections()
     {

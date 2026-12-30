@@ -18,8 +18,12 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     private const long LOGO = 7;
     private const long POSTER = 8;
     private const long OWN = 30;
-    private const long OTHERS = 31;
-    private const long MADE = 60;
+
+    private static readonly Guid LOGO_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07");
+    private static readonly Guid POSTER_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a08");
+    private static readonly Guid OWN_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a30");
+    private static readonly Guid OTHERS_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a31");
+    private static readonly Guid GONE_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a99");
 
     private static readonly FilterGroup LATE = ReadyFilters.Of(ReadyFilter.Late);
 
@@ -35,11 +39,11 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
         Server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default),
-            [new SavedSearchListing(LOGO, "Logo work"), new SavedSearchListing(POSTER, "Posters")]);
-        Server.Answer<ISavedSearchService, long, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), id => new FoundSavedSearch(id switch
+            [new SavedSearchListing(LOGO, "Logo work", LOGO_KEY), new SavedSearchListing(POSTER, "Posters", POSTER_KEY)]);
+        Server.Answer<ISavedSearchService, Guid, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), key => new FoundSavedSearch(key switch
         {
-            OWN => new SavedSearchSummary(OWN, "Late logos", new SearchQuery("logo", LATE), true),
-            OTHERS => new SavedSearchSummary(OTHERS, "Their logos", new SearchQuery("logo", LATE), false),
+            _ when key == OWN_KEY => new SavedSearchSummary(OWN, "Late logos", new SearchQuery("logo", LATE), true) { LinkKey = OWN_KEY },
+            _ when key == OTHERS_KEY => new SavedSearchSummary(31, "Their logos", new SearchQuery("logo", LATE), false) { LinkKey = OTHERS_KEY },
             _ => null,
         }));
     }
@@ -47,7 +51,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Saved searches")]
     [InlineData("ar", "عمليات البحث المحفوظة")]
-    public void The_sidebar_lists_the_saved_searches_in_order_with_no_count_and_each_opens_by_its_id(string code, string heading)
+    public void The_sidebar_lists_the_saved_searches_in_order_with_no_count_and_each_opens_by_its_key(string code, string heading)
     {
         UseLanguage(code);
 
@@ -55,7 +59,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
 
         Assert.Equal(heading, shell.Find("#saved-searches .menu-title").TextContent);
         Assert.Equal(["Logo work", "Posters"], shell.FindAll("#saved-searches .nav-row-link").Select(link => link.TextContent.Trim()).ToArray());
-        Assert.Equal($"search?saved={LOGO}", shell.Find($"#saved-search-{LOGO}").GetAttribute("href"));
+        Assert.Equal($"search?saved={LOGO_KEY}", shell.Find($"#saved-search-{LOGO}").GetAttribute("href"));
         Assert.Contains(new LiveItem(LiveItemKind.SavedSearches, DefaultServerAnswers.ADMIN.Id), _changes.Watching);
         AssertFitsAPhone(shell);
     }
@@ -76,7 +80,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        Server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), [new SavedSearchListing(POSTER, "Posters")]);
+        Server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), [new SavedSearchListing(POSTER, "Posters", POSTER_KEY)]);
 
         await shell.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.SavedSearches, DefaultServerAnswers.ADMIN.Id)));
 
@@ -87,7 +91,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     public void The_sidebar_marks_the_saved_search_the_page_shows()
     {
         UseLanguage("en");
-        Navigation.NavigateTo($"/search?q=logo&saved={POSTER}");
+        Navigation.NavigateTo($"/search?q=logo&saved={POSTER_KEY}");
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
@@ -165,7 +169,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
 
         NewSavedSearchForm sent = Assert.Single(Server.Sent<ISavedSearchService, NewSavedSearchForm>(service => service.SaveSearchAsync(default!, default)));
         Assert.Equal(("logo", FilterAddress.Write(LATE)), (sent.Content.Text, FilterAddress.Write(sent.Content.Where)));
-        Assert.Contains($"saved={MADE}", Navigation.Uri);
+        Assert.Contains($"saved={DefaultServerAnswers.MADE_SEARCH_KEY}", Navigation.Uri);
         AssertFitsAPhone(page);
     }
 
@@ -196,11 +200,11 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OWN));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OWN_KEY));
 
         SearchForm sent = Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)).Last();
         Assert.Equal(("logo", FilterAddress.Write(LATE)), (sent.Text, FilterAddress.Write(sent.Where)));
-        Assert.Contains($"saved={OWN}", Navigation.Uri);
+        Assert.Contains($"saved={OWN_KEY}", Navigation.Uri);
         Assert.Empty(page.FindAll("#saved-search-gone"));
     }
 
@@ -209,7 +213,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OTHERS));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OTHERS_KEY));
 
         Assert.Equal("Save a copy", page.Find("#save-search-open").TextContent.Trim());
         Assert.Equal("logo", page.Find("#save-search-name").GetAttribute("value"));
@@ -225,7 +229,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery(string.Empty, LATE), OTHERS));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery(string.Empty, LATE), OTHERS_KEY));
 
         Assert.Equal(name, page.Find("#save-search-name").GetAttribute("value"));
     }
@@ -234,8 +238,8 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     public void The_owner_may_save_changed_words_and_filter_onto_the_saved_search()
     {
         UseLanguage("en");
-        Show(SearchAddress.WriteSaved(OWN));
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("poster"), OWN));
+        Show(SearchAddress.WriteSaved(OWN_KEY));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("poster"), OWN_KEY));
 
         Assert.Equal("Save changes", page.Find("#save-search-changes").TextContent.Trim());
         page.Find("#save-search-changes").Click();
@@ -249,7 +253,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         TaskCompletionSource<object?> saving = Server.Hold<ISavedSearchService>(service => service.ChangeSavedSearchAsync(default!, default));
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("poster"), OWN));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("poster"), OWN_KEY));
 
         page.Find("#save-search-changes").Click();
 
@@ -264,7 +268,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OWN));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.WriteSaved(OWN_KEY));
 
         Assert.Empty(page.FindAll("#save-search-changes"));
     }
@@ -274,10 +278,22 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
 
-        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("logo"), 999));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("logo"), GONE_KEY));
 
         Assert.Equal("That saved search was deleted.", page.Find("#saved-search-gone").TextContent);
         Assert.Equal("Save search", page.Find("#save-search-open").TextContent.Trim());
+    }
+
+    [Fact]
+    public void An_address_that_names_a_saved_search_by_a_number_opens_the_search_alone()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<SearchPage> page = Show("/search?q=logo&saved=7");
+
+        Assert.Empty(Server.CallsTo<ISavedSearchService>(service => service.GetSavedSearchAsync(default, default)));
+        Assert.Equal("logo", Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)).Last().Text);
+        Assert.Empty(page.FindAll("#saved-search-gone"));
     }
 
     private IRenderedComponent<SearchPage> Show(string path)

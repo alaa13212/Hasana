@@ -42,7 +42,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             .. (await FirstOfAsync(items.Of(MentionKind.Team), words, cancellationToken)).Select(team => PaletteItem.From(team, new PaletteItemReadout(PaletteKind.Team, team.IsClosed, null))),
             .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Person), words, cancellationToken),
                 new Places(PaletteKind.Person, db.People.Select(person => new Placed { Id = person.Id, Place = person.Email })), cancellationToken),
-            .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks, words, cancellationToken), scope, cancellationToken),
+            .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks.RankTasks(words), cancellationToken), new TaskReading(scope, words.Number), cancellationToken),
             .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Portfolio), words, cancellationToken),
                 new Places(PaletteKind.Portfolio, db.Portfolios.Select(portfolio => new Placed { Id = portfolio.Id, Place = portfolio.Team.Name })), cancellationToken),
             .. await DescribeAsync(await FirstOfAsync(GoalsOf(scope), words, cancellationToken),
@@ -63,8 +63,13 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
 
     /// <summary>The first few of <paramref name="items" /> whose name has every one of <paramref name="words" />, the open ones first and the best match first among each.</summary>
     private static Task<List<T>> FirstOfAsync<T>(IQueryable<T> items, MentionWords words, CancellationToken cancellationToken) where T : NamedCandidate =>
-        items.Rank(words)
-            .OrderBy(ranked => ranked.Item.IsClosed)
+        FirstOfAsync(items.Rank(words), cancellationToken);
+
+    /// <summary>The first few of <paramref name="found" />: the task whose number was typed, then the open ones, the best match first among each.</summary>
+    private static Task<List<T>> FirstOfAsync<T>(IQueryable<RankedCandidate<T>> found, CancellationToken cancellationToken) where T : NamedCandidate =>
+        found
+            .OrderBy(ranked => ranked.Match != MentionMatch.Number)
+            .ThenBy(ranked => ranked.Item.IsClosed)
             .ThenBy(ranked => ranked.Match)
             .ThenByDescending(ranked => ranked.Item.IsPreferred)
             .ThenBy(ranked => ranked.Item.Name)
@@ -98,7 +103,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         long[] projectIds = links.IdsOf(MentionKind.Project);
         List<MentionCandidate> tasks = taskIds.Length == 0 ? [] : await new MentionableItems(db, scope, null).Tasks.Where(task => taskIds.Contains(task.Id)).ToListAsync(cancellationToken);
         List<MentionCandidate> projects = projectIds.Length == 0 ? [] : await ProjectsOf(scope).Where(project => projectIds.Contains(project.Id)).ToListAsync(cancellationToken);
-        Dictionary<(PaletteKind, long), PaletteItem> found = (await DescribeTasksAsync(tasks, scope, cancellationToken))
+        Dictionary<(PaletteKind, long), PaletteItem> found = (await DescribeTasksAsync(tasks, new TaskReading(scope, null), cancellationToken))
             .Concat(await DescribeProjectsAsync(projects, cancellationToken)).ToDictionary(item => (item.Kind, item.Id));
         return links.Select(link => found.GetValueOrDefault((KindOf(link.Kind), link.Id))).OfType<PaletteItem>().ToList();
     }
@@ -116,11 +121,11 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             : await db.SavedSearches.Where(search => search.OwnerId == scope.PersonId).OrderBy(search => search.Position).ThenBy(search => search.Id)
                 .Select(PaletteItem.FROM_SAVED_SEARCH).ToListAsync(cancellationToken);
 
-    private async Task<IEnumerable<PaletteItem>> DescribeTasksAsync(IReadOnlyList<MentionCandidate> found, ReadScope scope, CancellationToken cancellationToken)
+    private async Task<IEnumerable<PaletteItem>> DescribeTasksAsync(IReadOnlyList<MentionCandidate> found, TaskReading reading, CancellationToken cancellationToken)
     {
-        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, IdsOf(found), cancellationToken)).ToDictionary(page => page.Id);
+        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(reading.Scope, IdsOf(found), cancellationToken)).ToDictionary(page => page.Id);
         return found.Where(task => pages.ContainsKey(task.Id))
-            .Select(task => PaletteItem.From(task, new PaletteItemReadout(PaletteKind.Task, task.IsClosed, pages[task.Id].PageProjectName, pages[task.Id].PageProjectId)));
+            .Select(task => PaletteItem.From(task, new PaletteItemReadout(PaletteKind.Task, task.IsClosed, pages[task.Id].PageProjectName, pages[task.Id].PageProjectId, IsNumbered: task.Id == reading.Number)));
     }
 
     private Task<IReadOnlyList<PaletteItem>> DescribeProjectsAsync(IReadOnlyList<MentionCandidate> found, CancellationToken cancellationToken) =>
@@ -151,4 +156,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
 
     /// <summary>What tells the items of <c>Kind</c> apart.</summary>
     private readonly record struct Places(PaletteKind Kind, IQueryable<Placed> Rows);
+
+    /// <summary>What the person may read and the number of the task they typed; null for none.</summary>
+    private readonly record struct TaskReading(ReadScope Scope, long? Number);
 }

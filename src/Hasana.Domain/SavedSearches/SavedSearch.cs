@@ -7,6 +7,7 @@ namespace Hasana.Domain.SavedSearches;
 
 /// <summary>A search, its words, filter, scope and number of a Report, that a person keeps under a name in their own sidebar.</summary>
 [Index(nameof(OwnerId), nameof(Position))]
+[Index(nameof(LinkKey), IsUnique = true)]
 public sealed class SavedSearch : IPositioned
 {
     /// <summary>The longest name a saved search has.</summary>
@@ -16,6 +17,9 @@ public sealed class SavedSearch : IPositioned
     public const int MAX_TEXT_LENGTH = 200;
 
     public long Id { get; set; }
+
+    /// <summary>What the link of the saved search names it by; whoever has it may open the search.</summary>
+    public Guid LinkKey { get; private set; } = Guid.NewGuid();
 
     public long OwnerId { get; set; }
 

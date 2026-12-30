@@ -22,31 +22,29 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
         return own.Select(SavedSearchListing.From).ToList();
     }
 
-    public async Task<FoundSavedSearch> GetSavedSearchAsync(long savedSearchId, CancellationToken cancellationToken)
+    public async Task<FoundSavedSearch> GetSavedSearchAsync(Guid linkKey, CancellationToken cancellationToken)
     {
         long personId = RequireOwner();
-        SavedSearch? found = await db.SavedSearches.AsNoTracking().SingleOrDefaultAsync(search => search.Id == savedSearchId, cancellationToken);
+        SavedSearch? found = await db.SavedSearches.AsNoTracking().SingleOrDefaultAsync(search => search.LinkKey == linkKey, cancellationToken);
         return new FoundSavedSearch(found is null ? null : SavedSearchSummary.From(found, personId));
     }
 
-    public async Task<long> SaveSearchAsync(NewSavedSearchForm form, CancellationToken cancellationToken)
+    public async Task<SavedSearchListing> SaveSearchAsync(NewSavedSearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         RefusalRules.Enforce(form.Content);
         long personId = RequireOwner();
         FilterRules.Enforce(form.Content.Where);
         RequireSearchable(form.Content);
-        long id = 0;
+        SavedSearch added = new() { OwnerId = personId, Name = form.Name.Trim() };
+        Fill(added, form.Content);
         await db.ChangeHoldingPersonAsync(personId, async () =>
         {
-            int place = await db.SavedSearches.Where(search => search.OwnerId == personId).NextPlaceAsync(cancellationToken);
-            SavedSearch added = new() { OwnerId = personId, Name = form.Name.Trim(), Position = place };
-            Fill(added, form.Content);
+            added.Position = await db.SavedSearches.Where(search => search.OwnerId == personId).NextPlaceAsync(cancellationToken);
             db.SavedSearches.Add(added);
             await db.SaveChangesAsync(cancellationToken);
-            id = added.Id;
         });
-        return id;
+        return SavedSearchListing.From(added);
     }
 
     public Task ChangeSavedSearchAsync(ChangeSavedSearchForm form, CancellationToken cancellationToken)

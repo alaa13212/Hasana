@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Web;
 using Hasana.Application.Filtering;
 
@@ -22,17 +21,17 @@ public static class SearchAddress
     /// <summary>The query parameter that holds the number of a Report whose tasks are listed.</summary>
     public const string REPORT_QUERY = "report";
 
-    /// <summary>The query parameter that holds the id of the saved search the page shows.</summary>
+    /// <summary>The query parameter that holds the link key of the saved search the page shows.</summary>
     public const string SAVED_QUERY = "saved";
 
     /// <summary>The address of <paramref name="query" />, the parameters that are empty left out but the words.</summary>
     public static string Write(SearchQuery query) => Write(query, null);
 
-    /// <summary>The address that opens the saved search with <paramref name="savedId" /> in its latest version.</summary>
-    public static string WriteSaved(long savedId) => $"{PATH}?{SAVED_QUERY}={savedId}";
+    /// <summary>The address that opens the saved search with <paramref name="savedKey" /> in its latest version.</summary>
+    public static string WriteSaved(Guid savedKey) => $"{PATH}?{SAVED_QUERY}={savedKey}";
 
-    /// <summary>The address of <paramref name="query" /> as an edit of the saved search with <paramref name="savedId" />; no saved search when null.</summary>
-    public static string Write(SearchQuery query, long? savedId)
+    /// <summary>The address of <paramref name="query" /> as an edit of the saved search with <paramref name="savedKey" />; no saved search when null.</summary>
+    public static string Write(SearchQuery query, Guid? savedKey)
     {
         List<string> parts = [$"{TEXT_QUERY}={Uri.EscapeDataString(query.Text)}"];
         if (query.Kind is { } kind)
@@ -47,15 +46,17 @@ public static class SearchAddress
         if (query.Report is { } report)
             parts.Add($"{REPORT_QUERY}={Uri.EscapeDataString(report.Write())}");
 
-        if (savedId is { } saved)
+        if (savedKey is { } saved)
             parts.Add($"{SAVED_QUERY}={saved}");
 
         return $"{PATH}?{string.Join('&', parts)}";
     }
 
-    /// <summary>The id of the saved search the query string of an address names; null for none.</summary>
-    public static long? ReadSaved(string? queryString) =>
-        long.TryParse(HttpUtility.ParseQueryString(queryString ?? string.Empty)[SAVED_QUERY], NumberStyles.None, CultureInfo.InvariantCulture, out long id) ? id : null;
+    /// <summary>The link key of the saved search the query string of an address names; null for none.</summary>
+    public static Guid? ReadSaved(string? queryString) => ReadSavedKey(HttpUtility.ParseQueryString(queryString ?? string.Empty)[SAVED_QUERY]);
+
+    /// <summary>The link key <paramref name="text" />, the value of <see cref="SAVED_QUERY" />, holds; null when it is none.</summary>
+    public static Guid? ReadSavedKey(string? text) => Guid.TryParse(text, out Guid key) ? key : null;
 
     /// <summary>The search the query string of an address holds, with or without its leading question mark; what it names wrongly is left out.</summary>
     public static SearchQuery Read(string? queryString)

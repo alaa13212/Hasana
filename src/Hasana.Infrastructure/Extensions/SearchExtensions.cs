@@ -19,20 +19,17 @@ internal static class SearchExtensions
     /// <summary>The rows whose <paramref name="text" /> has <paramref name="term" />, as <see cref="Matches{T}" /> says.</summary>
     public static IQueryable<T> Matching<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, SearchTerm term) => rows.Where(Matches(text, term));
 
-    /// <summary>The rows whose <paramref name="text" /> has every one of <paramref name="terms" />.</summary>
-    public static IQueryable<T> MatchingAll<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) => rows.Where(MatchesAll(text, terms));
+    /// <summary>The rows whose <paramref name="text" /> has every one of <paramref name="terms" />; with no terms, all of them.</summary>
+    public static IQueryable<T> MatchingAll<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) =>
+        terms.Count == 0 ? rows : rows.Where(MatchesAll(text, terms));
 
     /// <summary>The rows whose search text has every one of <paramref name="terms" />, by name; with no terms, all of them.</summary>
     public static IQueryable<T> NamedWith<T>(this IQueryable<T> rows, IReadOnlyList<SearchTerm> terms) where T : class, INamed, ISearchable =>
-        (terms.Count == 0 ? rows : rows.MatchingAll(row => row.SearchText, terms)).OrderBy(row => row.Name).ThenBy(row => row.Id);
+        rows.MatchingAll(row => row.SearchText, terms).OrderBy(row => row.Name).ThenBy(row => row.Id);
 
     /// <summary>The tasks the <paramref name="scope" /> may read whose name has every word a search for <paramref name="text" /> looks for; with no words, all of them.</summary>
-    public static IQueryable<TaskItem> ReadableNamed(this IQueryable<TaskItem> tasks, ReadScope scope, string text)
-    {
-        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(text);
-        IQueryable<TaskItem> readable = tasks.Where(scope.Tasks);
-        return terms.Count == 0 ? readable : readable.MatchingAll(task => task.NameSearchText, terms);
-    }
+    public static IQueryable<TaskItem> ReadableNamed(this IQueryable<TaskItem> tasks, ReadScope scope, string text) =>
+        tasks.Where(scope.Tasks).MatchingAll(task => task.NameSearchText, SearchFolding.SearchTerms(text));
 
     /// <summary>
     ///     Whether the <paramref name="text" /> of a row has <paramref name="term" />: a word that starts with it once English word forms

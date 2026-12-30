@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
@@ -41,21 +40,23 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
         IsLoaded = Active is not null && Reading.NamedTypeOf(Active.Operator) is null;
     }
 
-    /// <summary>Adds the values <paramref name="token" /> may name to its static ones; true when <see cref="Items" /> then holds them.</summary>
+    /// <summary>Adds the values <paramref name="token" /> may name to its static ones, which stay alone when the others cannot be read; true when <see cref="Items" /> then holds them.</summary>
     public async Task<bool> LoadAsync(SearchToken token, SearchScope? scope)
     {
         if (Reading.NamedTypeOf(token.Operator) is null)
             return false;
 
         long version = ++_version;
+        bool isRead = false;
         List<SuggestedValue> items = StaticItems(token).ToList();
         SearchSuggestForm form = new() { Operator = token.Operator, Text = token.Value, ProjectId = scope is { Kind: SearchScopeKind.Project } project ? project.Id : null };
         try
         {
             IReadOnlyList<SearchSuggestion> found = await searching.SuggestAsync(form, CancellationToken.None);
             items.AddRange(found.Select(suggestion => new SuggestedValue(suggestion.Name, suggestion.Detail, Reading.ConditionOf(token.Operator, suggestion.Id))));
+            isRead = true;
         }
-        catch (RefusedException)
+        catch (Exception exception) when (exception.IsUnansweredCall() || exception is OperationCanceledException)
         {
         }
 
@@ -63,7 +64,7 @@ public sealed class SearchValueSuggestions(ISearchService searching, IStringLoca
             return false;
 
         Items = items;
-        IsLoaded = true;
+        IsLoaded = isRead || items.Count > 0;
         return true;
     }
 

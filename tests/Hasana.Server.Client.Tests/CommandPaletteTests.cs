@@ -36,6 +36,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         new() { Kind = PaletteKind.Project, Id = 4, Name = "Design system", Place = "Design", IsClosed = true },
     ];
 
+    private readonly StubBrowserAppearance _appearance = new();
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserShortcuts _keyboard = new();
     private readonly StubBrowserStorage _storage = new();
@@ -52,6 +53,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
     public CommandPaletteTests()
     {
+        Services.AddSingleton<IBrowserAppearance>(_appearance);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserShortcuts>(_keyboard);
         Services.AddSingleton<IBrowserStorage>(_storage);
@@ -251,7 +253,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         await SearchAsync(shell, "cover");
         Assert.Equal(["Design the cover"], Names(shell).SkipLast(1));
 
-        held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover late" }]);
+        held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover late", LinkKey = new Guid("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07") }]);
         await opening;
         Assert.Equal(["Tasks", "Saved searches"], Headings(shell));
     }
@@ -337,6 +339,51 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         Assert.NotNull(shell.Find($"dialog#{dialog}"));
     }
 
+    [Theory]
+    [InlineData("en", "theme", "Device theme", "Light theme", "Dark theme")]
+    [InlineData("en", "appearance", "Device theme", "Light theme", "Dark theme")]
+    [InlineData("ar", "theme", "مظهر الجهاز", "المظهر الفاتح", "المظهر الداكن")]
+    [InlineData("ar", "مظهر", "مظهر الجهاز", "المظهر الفاتح", "المظهر الداكن")]
+    public async Task The_themes_are_found_in_the_interface_language_and_in_English(string code, string text, params string[] themes)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await SearchAsync(shell, text);
+
+        Assert.Equal(themes.Order(), Names(shell).Intersect(themes).Order());
+        AssertFitsAPhone(shell);
+    }
+
+    [Theory]
+    [InlineData("en", "dark")]
+    [InlineData("ar", "داكن")]
+    public async Task Picking_a_theme_shows_it_at_once_and_on_every_picker(string code, string text)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AppearancePicker> picker = Render<AppearancePicker>();
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        await SearchAsync(shell, text);
+
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Equal(Appearance.Dark, _appearance.Chosen);
+        picker.WaitForAssertion(() => Assert.Equal("appearance-dark", Assert.Single(picker.FindAll("[aria-pressed=true]")).Id));
+    }
+
+    [Fact]
+    public async Task The_task_whose_number_is_typed_is_listed_before_every_other_name_that_holds_it()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "118 nights" }, COVER with { IsNumbered = true }]);
+
+        await SearchAsync(shell, "#118");
+
+        Assert.Equal(["Tasks", "Projects"], Headings(shell));
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal("projects/1?task=118", Address);
+    }
+
     [Fact]
     public async Task A_person_signs_out_from_it()
     {
@@ -351,7 +398,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     [Fact]
     public async Task Own_Intakes_and_saved_searches_are_found_by_name()
     {
-        AnswerFound([new PaletteItem { Kind = PaletteKind.Intake, Id = 3, Name = "Design" }, new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Design late" }]);
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Intake, Id = 3, Name = "Design" }, new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Design late", LinkKey = new Guid("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07") }]);
         IRenderedComponent<MainLayout> shell = await OpenAsync();
         AnswerFound([]);
 
@@ -360,7 +407,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         Assert.Equal(["Intake", "Saved searches"], Headings(shell));
         await PressAsync(shell, KeyNames.ARROW_DOWN);
         await PressAsync(shell, KeyNames.ENTER);
-        Assert.Equal("search?saved=7", Address);
+        Assert.Equal("search?saved=0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07", Address);
     }
 
     [Fact]

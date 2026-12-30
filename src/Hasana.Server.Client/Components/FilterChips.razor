@@ -12,7 +12,7 @@
 @if (!string.IsNullOrEmpty(Text) && Filter is null)
 {
     <div class="filter-chips">
-        <p id="@($"{Id}-unreadable")" class="alert alert-warning alert-soft" role="alert">@Localizer["FilterUnreadable"]</p>
+        <p id="@($"{Id}-unreadable")" class="alert alert-warning alert-soft" role="alert">@(UnreadableText ?? Localizer["FilterUnreadable"])</p>
         <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
     </div>
 }
@@ -107,6 +107,10 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
     /// <summary>The quick filters the page shows as pressed buttons, whose conditions get no chip.</summary>
     [Parameter]
     public IReadOnlyList<QuickFilter> QuickFilters { get; set; } = [];
+
+    /// <summary>What is said of a filter that cannot be read; null for that everything is shown.</summary>
+    [Parameter]
+    public string? UnreadableText { get; set; }
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]

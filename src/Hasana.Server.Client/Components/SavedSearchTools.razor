@@ -6,7 +6,7 @@
 @inject ISavedSearchService SavedSearches
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Saved is { IsOwn: true } owned && !owned.Holds(Query) && _changedTo != SearchAddress.Write(Query, owned.Id))
+@if (Saved is { IsOwn: true } owned && !owned.Holds(Query) && _changedTo != SearchAddress.Write(Query, owned.LinkKey))
 {
     <ActionButton Id="save-search-changes" Class="btn-sm" Text="@Localizer["SaveSearchChanges"]" OnClick="ChangeAsync"/>
 }
@@ -19,7 +19,7 @@
 @code {
     private NewSavedSearchForm _new = new();
     private string? _prefilledFor;
-    private long _savedId;
+    private Guid _savedKey;
 
     /// <summary>The address of the search last sent as what the saved one holds now; null for none, or after a refusal.</summary>
     private string? _changedTo;
@@ -32,14 +32,14 @@
     [Parameter]
     public SavedSearchSummary? Saved { get; set; }
 
-    /// <summary>Runs with the id of the saved search made.</summary>
+    /// <summary>Runs with the link key of the saved search made.</summary>
     [Parameter]
-    public EventCallback<long> OnSaved { get; set; }
+    public EventCallback<Guid> OnSaved { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        string prefilledFor = SearchAddress.Write(Query, Saved?.Id);
+        string prefilledFor = SearchAddress.Write(Query, Saved?.LinkKey);
         if (_prefilledFor == prefilledFor)
             return;
 
@@ -57,15 +57,15 @@
     private async Task SaveAsync(NewSavedSearchForm form)
     {
         form.Content = SavedSearchContent.From(Query);
-        _savedId = await SavedSearches.SaveSearchAsync(form, CancellationToken.None);
+        _savedKey = (await SavedSearches.SaveSearchAsync(form, CancellationToken.None)).LinkKey;
     }
 
-    private Task SavedAsync() => OnSaved.InvokeAsync(_savedId);
+    private Task SavedAsync() => OnSaved.InvokeAsync(_savedKey);
 
     private Task ChangeAsync()
     {
         ChangeSavedSearchForm form = new() { SavedSearchId = Saved!.Id, Content = SavedSearchContent.From(Query) };
-        _changedTo = SearchAddress.Write(Query, Saved.Id);
+        _changedTo = SearchAddress.Write(Query, Saved.LinkKey);
         return ActAsync(async () =>
         {
             try
