@@ -13,6 +13,7 @@ using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Selecting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -50,8 +51,29 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal(owner, page.Find("#portfolios li:nth-child(1) .portfolio-owner").TextContent);
         Assert.Empty(page.FindAll("#portfolios li:nth-child(1) .badge-ghost"));
         Assert.Equal(marker, page.Find("#portfolios li:nth-child(2) .badge-ghost").TextContent);
-        Assert.Equal([LiveItem.PortfolioList], _feed.Watching);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_portfolios_list_follows_a_change_in_a_listed_portfolio(string code)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
+        Services.AddSingleton<TimeProvider>(clock);
+        PortfolioSummary roadmap = DefaultServerAnswers.PORTFOLIOS[0] with { Rollup = new PortfolioRollup(3, 0, 0, null) { ProjectCount = 3 } };
+        Server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), [roadmap]);
+        IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
+        LiveItem listed = new(LiveItemKind.Portfolio, roadmap.Id);
+        Assert.Equal([LiveItem.PortfolioList, listed], _feed.Watching);
+        string before = page.Find("#portfolios .status-mix-words").TextContent;
+        Server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default),
+            [roadmap with { Rollup = new PortfolioRollup(2, 1, 0, null) { ProjectCount = 3 } }]);
+
+        _ = page.InvokeAsync(() => _feed.RaiseAsync(listed));
+        clock.Advance(TimeSpan.FromSeconds(6));
+
+        page.WaitForAssertion(() => Assert.NotEqual(before, page.Find("#portfolios .status-mix-words").TextContent));
     }
 
     [Theory]

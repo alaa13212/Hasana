@@ -557,6 +557,8 @@
     /// <summary>The task as last read, for the parts that ask the server for more with every new read.</summary>
     private TaskDetail LastRead => _changes.Read!;
 
+    protected override bool IsReadOnNewDay => true;
+
     public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, Candidates, Me?.Id);
 
     public override async ValueTask DisposeAsync()
@@ -575,7 +577,7 @@
     /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
 
-    protected override async Task ReloadOnReturnAsync()
+    protected override async Task ReadShownAgainAsync()
     {
         await RefreshAsync();
         StateHasChanged();

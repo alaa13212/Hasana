@@ -35,6 +35,8 @@ public abstract class DeadlinesComponentBase : ActingComponentBase
     /// <summary>Whether it lists what is past instead of what is coming.</summary>
     protected virtual bool IsPast => false;
 
+    protected override bool IsReadOnNewDay => true;
+
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
 
     protected DeadlinesComponentBase() => _deadlines = new ShownWithChanges<WidgetDeadlines>(StateHasChanged) { WithRow = TaskListChanges.WithRow };

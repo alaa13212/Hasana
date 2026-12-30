@@ -114,6 +114,8 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
 
+    protected override IEnumerable<LiveItem> WatchingGathered => (_portfolios.Shown ?? []).Select(portfolio => new LiveItem(LiveItemKind.Portfolio, portfolio.Id));
+
     public PortfoliosPage() => _portfolios = new ShownWithChanges<IReadOnlyList<PortfolioSummary>>(StateHasChanged);
 
     protected override Task OnInitializedAsync()

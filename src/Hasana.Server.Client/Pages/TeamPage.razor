@@ -3,6 +3,7 @@
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.Capacity
 @using Hasana.Application.HomePages
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
@@ -248,6 +249,15 @@ else
     private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true && !IsProviderSource;
 
     private bool CanCreateSubTeam => Team is { IsRetired: false } team && team.Rights.Has(TeamRight.CreateSubTeam);
+
+    /// <summary>The projects listed and the team's Workload, or its calendar for those who may not see that.</summary>
+    protected override IEnumerable<LiveItem> WatchingGathered => Team is { } team
+        ?
+        [
+            new(team.Rights.Has(TeamRight.SeeWorkload) ? LiveItemKind.Workload : LiveItemKind.TeamCalendar, team.Id),
+            .. (_contents.Shown?.Projects ?? []).Select(project => new LiveItem(LiveItemKind.Project, project.Id)),
+        ]
+        : [];
 
     private TeamTree Tree => new(Teams!.Select(team => team.ToNode()));
 
