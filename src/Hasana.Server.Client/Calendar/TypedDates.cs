@@ -75,7 +75,7 @@ public sealed class TypedDates(WorkingCalendar calendar)
     private DateOnly? ReadStartFolded(string folded, DateOnly end)
     {
         if (DateWords.WeekdayOf(folded) is { } weekday)
-            return Next(weekday) is var next && next <= end ? next : weekday.FirstDayOfWeekOf(end);
+            return Next(weekday) is var next && (next <= end || DateWords.IsThis(folded)) ? next : weekday.FirstDayOfWeekOf(end);
 
         if (WrittenDayOf(folded) is not { } written)
             return ReadFolded(folded);

@@ -2,7 +2,7 @@ using Hasana.Application.Tasks;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>What a picker of a task's dates marks and says beside them.</summary>
+/// <summary>What a picker of a task's dates knows of the task: what it marks and says beside them, and whether a Start date waits for an assignee.</summary>
 public sealed record DateNotes
 {
     /// <summary>The Due date as saved, which says whether another one newly passes the Requested date; null for none.</summary>

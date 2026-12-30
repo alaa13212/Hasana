@@ -156,6 +156,23 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     }
 
     [Fact]
+    public void A_range_typed_on_a_row_without_an_assignee_sets_the_due_date_alone()
+    {
+        Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult());
+        IRenderedComponent<ProjectPage> page = ShowRows();
+        page.Find($"#due-of-{EMPTY}").Click();
+
+        page.Find($"#due-of-{EMPTY}-end").Input("20 dec - 24 dec");
+        page.Find($"#due-of-{EMPTY}-end").KeyDown("Enter");
+
+        page.WaitForAssertion(() =>
+        {
+            ChangeDatesForm form = Assert.Single(Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)));
+            Assert.Equal((new DateOnly(2026, 12, 24), null), (form.Due?.Date, form.Start));
+        });
+    }
+
+    [Fact]
     public void Rows_stay_plain_when_what_the_reader_may_change_cannot_be_read()
     {
         Server.Fault<ITaskService>(service => service.GetRowRightsAsync(default!, default), new InvalidOperationException("The database is away."));

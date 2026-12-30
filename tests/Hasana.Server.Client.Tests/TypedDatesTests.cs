@@ -134,6 +134,8 @@ public sealed class TypedDatesTests
     [InlineData("20", "2026-12-28", "2026-12-20")]
     [InlineData("20", "2027-02-28", "2027-02-20")]
     [InlineData("mon", "2027-01-28", "2026-12-28")]
+    [InlineData("fri", "2026-12-24", "2026-12-18")]
+    [InlineData("this fri", "2026-12-24", "2026-12-25")]
     [InlineData("29 dec", "2026-12-28", "2026-12-29")]
     [InlineData("tomorrow", "2026-12-23", "2026-12-24")]
     [InlineData("20", null, "2027-01-20")]

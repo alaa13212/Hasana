@@ -53,7 +53,10 @@ internal static class DateWords
     public static string Fold(string text) => Fold(text, true);
 
     /// <summary>The weekday <paramref name="folded" /> names, "this" before it or not; null for none.</summary>
-    public static DayOfWeek? WeekdayOf(string folded) => PlainWeekdayOf(folded.StartsWith(THIS, StringComparison.Ordinal) ? folded[THIS.Length..] : folded);
+    public static DayOfWeek? WeekdayOf(string folded) => PlainWeekdayOf(IsThis(folded) ? folded[THIS.Length..] : folded);
+
+    /// <summary>Whether "this" stands before the day <paramref name="folded" /> names.</summary>
+    public static bool IsThis(string folded) => folded.StartsWith(THIS, StringComparison.Ordinal);
 
     /// <summary>The weekday of next week <paramref name="folded" /> names, such as "next friday"; null for none.</summary>
     public static DayOfWeek? NextWeekdayOf(string folded)
