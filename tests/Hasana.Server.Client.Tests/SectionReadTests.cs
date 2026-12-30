@@ -139,7 +139,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         Assert.Empty(pane.OptionsOf($"route-review-{DELIVERABLE}"));
-        Assert.Empty(pane.OptionsOf($"hand-review-{DELIVERABLE}"));
+        Assert.Empty(pane.FindAll($"#hand-review-{DELIVERABLE}"));
         Assert.Empty(pane.OptionsOf($"route-decision-target-{DECISION}"));
         Assert.Empty(pane.FindAll("#add-home-open, #add-tag-button, .task-pane-body [role=alert]"));
         Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, pane.Find("#task-name").GetAttribute("value"));

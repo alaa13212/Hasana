@@ -33,6 +33,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Turnstile;
+using Hasana.Domain.Templates;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -126,7 +127,7 @@ internal static class EntityReach
 
     /// <summary>
     ///     The entities no watched screen shows: when an Appreciation was last told of, sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, Task templates, when a person last opened a Report, how much of a task's activity they have seen,
+    ///     workings of an import, Project templates, Task templates, the histories of their descriptions, when a person last opened a Report, how much of a task's activity they have seen,
     ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, what limits how often people send a Form, what limits and checks Outside requests, and the uploads being received.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
@@ -187,6 +188,7 @@ internal static class EntityReach
         typeof(TeamDeparture),
         typeof(TeamPolicyChange),
         typeof(TemplateDependency),
+        typeof(TemplateDescriptionChange),
         typeof(TemplateTaskField),
         typeof(TemplateTaskFollower),
         typeof(TemplateTaskOwnField),
@@ -223,6 +225,7 @@ internal static class EntityReach
         [typeof(ProjectDescriptionRevision)] = typeof(ProjectActivity),
         [typeof(PullRequest)] = typeof(WorkReview),
         [typeof(RecordedDecisionDecider)] = typeof(RecordedDecisionChange),
+        [typeof(ReplacedDescription)] = typeof(InboxItem),
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),

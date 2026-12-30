@@ -29,6 +29,7 @@ public sealed class ReadRoutesTests
         "SearchService/Search",
         "SearchService/Suggest",
         "TeamRemovalService/Check",
+        "TeamService/CountTasksLeftBy",
     ];
 
     [Fact]

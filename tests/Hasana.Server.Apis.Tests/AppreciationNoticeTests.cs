@@ -150,7 +150,9 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
         await GiveAsync(_cast.Dina);
         InboxItemView before = await SingleAsync();
         await ChangeAsync(Celebration.Flowers);
-        Assert.Equal(before, await SingleAsync());
+        InboxItemView after = await SingleAsync();
+        Assert.Equal(before.Tags, after.Tags);
+        Assert.Equal(before, after with { Tags = before.Tags });
         Assert.Equal(Celebration.Flowers, Assert.Single(await SeeAsync()).Celebration);
 
         await ChangeAsync(Celebration.Balloons);
