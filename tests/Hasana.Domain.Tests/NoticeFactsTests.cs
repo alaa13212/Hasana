@@ -114,11 +114,15 @@ public sealed class NoticeFactsTests
     [Theory]
     [MemberData(nameof(KINDS))]
     public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
-        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, CanGroup = false, ShouldStandAlone = false });
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, IsReplacedText = false, CanGroup = false, ShouldStandAlone = false });
 
     [Fact]
     public void The_kinds_that_tell_of_a_mention_are_those_named_so() =>
         Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.Equal(kind.ToString().StartsWith("Mentioned", StringComparison.Ordinal), NoticeFacts.Of(kind).IsMention));
+
+    [Fact]
+    public void The_kinds_that_tell_of_a_replaced_text_are_those_named_so() =>
+        Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.Equal(kind.ToString().EndsWith("DescriptionReplaced", StringComparison.Ordinal), NoticeFacts.Of(kind).IsReplacedText));
 
     [Fact]
     public void Only_a_replaced_task_description_gives_way_to_no_other_notice_of_its_task() =>

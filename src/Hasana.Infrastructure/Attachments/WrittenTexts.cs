@@ -29,7 +29,7 @@ internal static class WrittenTexts
         UNION ALL SELECT description, false FROM task_template_tasks
         """;
 
-    /// <summary>As <see cref="QUERY" />, with what the descriptions of tasks, projects and goals and the reasons of Recorded decisions said before too.</summary>
+    /// <summary>As <see cref="QUERY" />, with what the descriptions of tasks, projects, goals and templates and the reasons of Recorded decisions said before too.</summary>
     public const string QUERY_WITH_HISTORY =
         $"""
         {QUERY}
@@ -39,6 +39,8 @@ internal static class WrittenTexts
         UNION ALL SELECT after, false FROM project_description_revisions
         UNION ALL SELECT before, false FROM goal_description_revisions
         UNION ALL SELECT after, false FROM goal_description_revisions
+        UNION ALL SELECT before, false FROM template_description_changes
+        UNION ALL SELECT after, false FROM template_description_changes
         UNION ALL SELECT from_why, false FROM recorded_decision_changes
         """;
 }

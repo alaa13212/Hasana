@@ -5,9 +5,9 @@ namespace Hasana.Domain.Inbox;
 /// <summary>
 ///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
 ///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for, the least it
-///     weighs in any queue, whether it tells of a mention, whether alike ones fold into an Inbox group and whether it gives way to none.
+///     weighs in any queue, whether it tells of a mention, whether it tells that words of the recipient were replaced, whether alike ones fold into an Inbox group and whether it gives way to none.
 /// </summary>
-public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false, bool CanGroup = false, bool ShouldStandAlone = false)
+public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false, bool IsReplacedText = false, bool CanGroup = false, bool ShouldStandAlone = false)
 {
     /// <summary>The kinds that tell of a task waiting for somebody to be assigned, whose items are taken back when it leaves within the change that brought it.</summary>
     public static readonly NoticeKind[] ARRIVALS = [NoticeKind.LandedInIntake, NoticeKind.FormTaskUnassigned];
@@ -113,10 +113,10 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.SlackRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.SlackSettings) },
         { NoticeKind.SlackLinkRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.NoticeChannels) },
         { NoticeKind.Appreciated, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
-        { NoticeKind.DescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, ShouldStandAlone: true) },
-        { NoticeKind.ProjectDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.GoalDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
-        { NoticeKind.TemplateDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Template) },
+        { NoticeKind.DescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, IsReplacedText: true, ShouldStandAlone: true) },
+        { NoticeKind.ProjectDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsReplacedText: true) },
+        { NoticeKind.GoalDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsReplacedText: true) },
+        { NoticeKind.TemplateDescriptionReplaced, new NoticeFacts(InboxQueue.Activity, InboxPlace.Template, IsReplacedText: true) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

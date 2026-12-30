@@ -24,7 +24,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
 
     /// <summary>Whether it tells that words of the reader were replaced, which <see cref="IInboxService.GetReplacedTextAsync" /> shows.</summary>
     [JsonIgnore]
-    public bool IsAboutReplacedText => Kind is NoticeKind.DescriptionReplaced or NoticeKind.ProjectDescriptionReplaced or NoticeKind.GoalDescriptionReplaced or NoticeKind.TemplateDescriptionReplaced;
+    public bool IsAboutReplacedText => NoticeFacts.Of(Kind).IsReplacedText;
 
     /// <summary>The id of the Rule that needs fixing, for a notice about one; null for any other.</summary>
     public long? AboutRuleId { get; init; }

@@ -79,6 +79,19 @@ public sealed class ReplacedDescriptionTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task A_writer_whose_words_somebody_else_had_already_replaced_is_not_told()
+    {
+        int read = await EditorOf(_sara).SaveAsync("Call", null);
+        int omars = await EditorOf(_omar).SaveAsync("Call the phone", read);
+        await EditorOf(_huda).SaveAsync("Call the door", omars);
+
+        await EditorOf(_sara).SaveAsync("Call me", read);
+
+        Assert.Empty(await ToldAsync(_omar));
+        Assert.Single(await ToldAsync(_huda));
+    }
+
+    [Fact]
     public async Task Everybody_whose_words_were_lost_is_told_once_for_each_editor()
     {
         int read = await EditorOf(_sara).SaveAsync("The text", null);
@@ -144,6 +157,7 @@ public sealed class ReplacedDescriptionTests(PostgresContainer postgres) : IAsyn
         await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_sara.Browser)).AccessToken);
 
         await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "The text by Omar\n\nand more" } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "The long text\n\nby Omar\n\nand more" } });
         Assert.Empty(await ToldAsync(_omar));
 
         await EditorOf(_huda).SaveAsync("The text by Huda", (await _sara.Tasks.GetTaskAsync(_task, Ct)).DescriptionVersion);
@@ -156,6 +170,18 @@ public sealed class ReplacedDescriptionTests(PostgresContainer postgres) : IAsyn
         await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "And anew" } });
         Assert.Single(await ToldAsync(_huda));
         Assert.Empty(await ToldAsync(_sara));
+    }
+
+    [Fact]
+    public async Task An_Agent_that_replaces_a_project_description_tells_whoever_saved_it_last()
+    {
+        await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = "By Omar", StartedFrom = 0 }, Ct);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_sara.Browser)).AccessToken);
+
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, description = "Written anew" } });
+
+        InboxItemView told = Assert.Single(await ToldAsync(_omar));
+        Assert.Equal((NoticeKind.ProjectDescriptionReplaced, ActorKind.Agent, _sara.Id), (told.Kind, told.Actor.Kind, told.Actor.Id));
     }
 
     [Fact]

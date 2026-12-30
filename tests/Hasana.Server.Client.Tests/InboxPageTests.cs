@@ -911,16 +911,36 @@ public sealed class InboxPageTests : LocalisedContextBase
     [Fact]
     public void Opening_word_of_a_replaced_task_description_shows_the_replaced_text_over_the_task()
     {
+        IRenderedComponent<InboxPage> page = ShowReplacedTask();
+
+        Assert.Contains("inbox-replaced-text", _elements.OpenedDialogs);
+        Assert.NotNull(page.Find("#close-task"));
+    }
+
+    [Fact]
+    public void Clicking_the_same_row_again_shows_the_replaced_text_that_was_closed_once_more()
+    {
+        IRenderedComponent<InboxPage> page = ShowReplacedTask();
+
+        page.Find("#inbox-replaced-text").TriggerEvent("onclose", EventArgs.Empty);
+        Assert.Empty(page.FindAll("#inbox-replaced-text"));
+        Assert.NotNull(page.Find("#close-task"));
+        page.Find("#inbox-items a.row-link").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#inbox-replaced-text del").TextContent));
+        Assert.Equal(2, _elements.OpenedDialogs.Count(id => id == "inbox-replaced-text"));
+    }
+
+    /// <summary>The Inbox opened on word of a replaced task description, whose replaced text shows.</summary>
+    private IRenderedComponent<InboxPage> ShowReplacedTask()
+    {
         UseLanguage("en");
         AnswerInbox(ItemAbout(6, NoticeKind.DescriptionReplaced));
         Server.Answer<IInboxService, ReplacedText>(service => service.GetReplacedTextAsync(0, default),
             new ReplacedText("Omar replaced words", DefaultServerAnswers.POSTED, new DescriptionDiff([new DiffLine(DiffKind.Removed, [new DiffPart(DiffKind.Removed, "Mine")])])));
-
         IRenderedComponent<InboxPage> page = Show(InboxLink.PathOf(InboxView.All, 6));
-
         page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#inbox-replaced-text del").TextContent));
-        Assert.Contains("inbox-replaced-text", _elements.OpenedDialogs);
-        Assert.NotNull(page.Find("#close-task"));
+        return page;
     }
 
     private static InboxItemView ItemAbout(long id, NoticeKind kind) => DefaultServerAnswers.INBOX_ITEMS[0] with { Id = id, TaskId = 20 + id, Kind = kind };

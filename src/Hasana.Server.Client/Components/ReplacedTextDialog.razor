@@ -1,30 +1,15 @@
-@inherits ActingComponentBase
 @using Hasana.Application.Inbox
 @using Hasana.Server.Client.Browser
 @inject IInboxService Inbox
 @inject IBrowserElements Elements
-@inject IStringLocalizer<Strings> Localizer
 
-@if (ItemId is not null)
+@if (ItemId is { } itemId)
 {
-    <Modal Id="@Id" Title="@Localizer["DescriptionChanges"]" BoxClass="is-wide" OnClosed="OnClosed">
-        <div class="flex flex-col gap-3">
-            <RefusalAlert Refusal="Refusal"/>
-            @if (_replaced is { } replaced)
-            {
-                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><span>@replaced.Text</span> <RelativeTime At="replaced.At"/></p>
-                <DescriptionDiffView Id="@Id" Diff="replaced.Changes"/>
-            }
-            else if (Refusal is null)
-            {
-                <Loading/>
-            }
-        </div>
-    </Modal>
+    <DescriptionDiffModal @ref="_modal" Id="@Id" ChangeId="itemId" Read="ReadAsync" OnClosed="OnClosed"/>
 }
 
 @code {
-    private ReplacedText? _replaced;
+    private DescriptionDiffModal? _modal;
     private long? _shownId;
 
     /// <summary>The dialog's element id.</summary>
@@ -41,27 +26,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await base.OnAfterRenderAsync(firstRender);
         if (_shownId == ItemId)
             return;
 
         _shownId = ItemId;
-        _replaced = null;
-        if (ItemId is null)
+        if (ItemId is null || _modal is not { } modal)
             return;
 
         await Elements.ShowDialogAsync(Id);
-        await LoadAsync();
-        StateHasChanged();
+        await modal.LoadOpenedAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    private async Task<ShownDescriptionChange> ReadAsync(long itemId, CancellationToken cancellationToken)
     {
-        if (_shownId is not { } itemId)
-            return;
-
         ReplacedText replaced = await Inbox.GetReplacedTextAsync(itemId, cancellationToken);
-        if (itemId == _shownId)
-            _replaced = replaced;
+        return new ShownDescriptionChange(@<span>@replaced.Text</span>, replaced.At, replaced.Changes);
     }
 }

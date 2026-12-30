@@ -138,7 +138,7 @@
                                 }
                                 else
                                 {
-                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" data-replaces-step="@PaneSteps.MarkOf(OpenTaskId is not null)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
+                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" data-replaces-step="@PaneSteps.MarkOf(OpenTaskId is not null)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)" @onclick="() => ShowReplacedAgain(row.Item)">
                                         @if (row.IsWithin && row.Item.Subject is { } name)
                                         {
                                             <span class="inbox-which"><UserText Text="@name"/></span>
@@ -224,7 +224,7 @@
         </OpenTaskPane>
     </Pane>
 </PaneLayout>
-<ReplacedTextDialog Id="inbox-replaced-text" ItemId="_replacedItemId"/>
+<ReplacedTextDialog Id="inbox-replaced-text" ItemId="_replacedItemId" OnClosed="() => _replacedItemId = null"/>
 
 @code {
     /// <summary>Where the Inbox lives.</summary>
@@ -430,7 +430,7 @@
 
     private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
         ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsItem = !IsUnfolded(row), IsOpenedBeside = false, Actions = ActionsOf(row) }
-        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => StepTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => OpenItem(row.Item))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
 
     /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
     private long? NextBeside(IReadOnlyList<InboxItemView> leaving)
@@ -681,7 +681,7 @@
         InboxItemView? opened = asked.View == InboxView.Intake ? null : Listed.FirstOrDefault(item => item.Id == Item);
         _openedTaskId = asked.View == InboxView.Intake ? asked.Id : opened?.TaskId;
         _openProjectId = opened?.ProjectId;
-        _replacedItemId = opened is { TaskId: not null, IsAboutReplacedText: true } ? opened.Id : null;
+        _replacedItemId = ReplacedOver(opened);
         if (opened is not null)
         {
             _unfolded.Add(opened.Id);
@@ -691,6 +691,24 @@
         FollowOpening();
         _leavingFor = opened is { TaskId: null } ? PageOf(opened) : null;
         await MarkOpenedSeenAsync(opened);
+    }
+
+    /// <summary>The id of <paramref name="opened" /> when its replaced text shows over its task; null for any other.</summary>
+    private static long? ReplacedOver(InboxItemView? opened) => opened is { TaskId: not null, IsAboutReplacedText: true } ? opened.Id : null;
+
+    /// <summary>Shows the replaced text of <paramref name="item" /> once more when the address names the item already.</summary>
+    private void ShowReplacedAgain(InboxItemView item)
+    {
+        if (item.Id == Item)
+            _replacedItemId = ReplacedOver(item);
+    }
+
+    /// <summary>Opens <paramref name="item" />, as a click on its row does.</summary>
+    private void OpenItem(InboxItemView item)
+    {
+        ShowReplacedAgain(item);
+        StepTo(InboxLink.PathOf(Shown, item.Id));
+        StateHasChanged();
     }
 
     /// <summary>Marks the item the address names seen with the others its message stands for, or <paramref name="opened" /> alone in a feed.</summary>

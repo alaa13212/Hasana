@@ -317,6 +317,19 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_save_of_words_typed_before_a_newer_version_came_names_the_version_they_were_started_from()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        task.Find(TEXT).Input("Rig the sidekick");
+        Read(task, Of("Rig nobody", ++_version));
+
+        _clock.Advance(PAUSE);
+
+        task.WaitForAssertion(() => Assert.Equal(TASK.DescriptionVersion,
+            Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default))).StartedFrom));
+    }
+
+    [Fact]
     public void What_others_saved_after_a_save_that_is_on_its_way_shows_once_it_is_answered()
     {
         IRenderedComponent<TaskDescription> task = Open();
