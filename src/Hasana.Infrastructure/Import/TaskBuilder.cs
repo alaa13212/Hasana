@@ -108,7 +108,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             ArriveAsMilestone(task);
 
         if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
-            ReportOf(task, new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
+            ReportStartDate(task, start);
 
         IReadOnlyList<Attachment> attachments = BuildAttachments(node, task);
         task.Describe(StoredText.Of(scope.MarkdownOf(node, AsanaWriting.NotesOf(json)).CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
@@ -273,6 +273,16 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
 
         return built;
+    }
+
+    /// <summary>Reports that <paramref name="task" /> lost its start date <paramref name="start" />: a Milestone's always, another task's unless the load made that task before.</summary>
+    private void ReportStartDate(TaskItem task, DateOnly start)
+    {
+        ReportedLoss loss = new(ImportReportKind.TaskStartDateDropped, task.Name, start);
+        if (task.IsMilestone)
+            _report.Add(loss with { Gid = task.AsanaGid });
+        else
+            ReportOf(task, loss);
     }
 
     /// <summary>Reports <paramref name="loss" /> as one of <paramref name="task" />, unless the load made that task before.</summary>

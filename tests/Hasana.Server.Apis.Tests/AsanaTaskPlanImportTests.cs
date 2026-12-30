@@ -209,6 +209,24 @@ public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : Asana
     }
 
     [Theory]
+    [InlineData("1001", "1002")]
+    [InlineData("1002", "1001")]
+    public async Task The_start_date_a_milestone_loses_is_listed_once_when_it_is_a_subtask_in_a_Backlog(string backlog, string delivery)
+    {
+        const string launch = """[{"gid":"2101","name":"Launch","resource_subtype":"milestone","start_on":"2027-01-25","due_on":"2027-02-01","num_subtasks":0}]""";
+        Crawl.Fill(backlog, """[{"gid":"2100","name":"Plan","num_subtasks":1}]""");
+        Crawl.Asana.Changed["tasks/2100/subtasks"] = $$"""{"data":{{launch}}}""";
+        Crawl.Fill(delivery, launch);
+        await Crawl.CrawlAsync();
+        await Crawl.ChooseKindAsync(backlog == "1001" ? SPRING : OLD, ProjectKind.Backlog);
+        await Crawl.ChooseKindAsync(delivery == "1001" ? SPRING : OLD, ProjectKind.Delivery);
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Single(await Crawl.LossesAsync(), entry => entry.Kind == ImportReportKind.TaskStartDateDropped);
+    }
+
+    [Theory]
     [InlineData(AUTUMN, OLD)]
     [InlineData(OLD, AUTUMN)]
     [InlineData(SPRING, AUTUMN)]
