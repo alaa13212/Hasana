@@ -33,6 +33,7 @@ public static class DescriptionFolds
             return DescriptionFold.Cancelled;
 
         revision.After = edit.After;
+        revision.Version = edit.Version;
         return DescriptionFold.Extended;
     }
 

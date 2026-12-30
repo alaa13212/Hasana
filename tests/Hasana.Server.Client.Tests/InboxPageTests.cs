@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Activity;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
@@ -889,6 +890,37 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll(".intake-group, #intake-quiet"));
         Assert.NotEmpty(page.Find("#intake-empty").TextContent);
+    }
+
+    [Theory]
+    [InlineData(NoticeKind.ProjectDescriptionReplaced, 2, null, null, null, "/projects/2?view=overview&replaced=5")]
+    [InlineData(NoticeKind.GoalDescriptionReplaced, null, 4, null, null, "/goals/4?replaced=5")]
+    [InlineData(NoticeKind.TemplateDescriptionReplaced, null, null, 6, null, "/project-templates/6?replaced=5")]
+    [InlineData(NoticeKind.TemplateDescriptionReplaced, null, null, 6, 7, "/project-templates/6/task-templates/7?replaced=5")]
+    [InlineData(NoticeKind.TemplateDescriptionReplaced, 2, null, null, 7, "/projects/2/task-templates/7?replaced=5")]
+    public void Opening_word_of_a_replaced_description_goes_to_its_page_with_the_replaced_text(NoticeKind kind, int? projectId, int? goalId, int? projectTemplateId, int? taskTemplateId, string address)
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = kind, TaskId = null, ProjectId = projectId, GoalId = goalId, ProjectTemplateId = projectTemplateId, TaskTemplateId = taskTemplateId });
+
+        Show(InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith(address, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Opening_word_of_a_replaced_task_description_shows_the_replaced_text_over_the_task()
+    {
+        UseLanguage("en");
+        AnswerInbox(ItemAbout(6, NoticeKind.DescriptionReplaced));
+        Server.Answer<IInboxService, ReplacedText>(service => service.GetReplacedTextAsync(0, default),
+            new ReplacedText("Omar replaced words", DefaultServerAnswers.POSTED, new DescriptionDiff([new DiffLine(DiffKind.Removed, [new DiffPart(DiffKind.Removed, "Mine")])])));
+
+        IRenderedComponent<InboxPage> page = Show(InboxLink.PathOf(InboxView.All, 6));
+
+        page.WaitForAssertion(() => Assert.Equal("Mine", page.Find("#inbox-replaced-text del").TextContent));
+        Assert.Contains("inbox-replaced-text", _elements.OpenedDialogs);
+        Assert.NotNull(page.Find("#close-task"));
     }
 
     private static InboxItemView ItemAbout(long id, NoticeKind kind) => DefaultServerAnswers.INBOX_ITEMS[0] with { Id = id, TaskId = 20 + id, Kind = kind };

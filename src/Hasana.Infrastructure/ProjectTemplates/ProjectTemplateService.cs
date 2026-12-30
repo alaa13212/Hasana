@@ -16,6 +16,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Templates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
@@ -44,6 +45,8 @@ internal sealed class ProjectTemplateService(
     IStaleConditions stale,
     IRichText richText,
     ISelfSavedTexts texts,
+    ITemplateDescriptionHistory descriptions,
+    IReplacedDescriptions replacements,
     ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
@@ -155,11 +158,14 @@ internal sealed class ProjectTemplateService(
         await templates.ChangeAsync(form.TemplateId, async template =>
         {
             StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.ProjectTemplate(template.Id), description, cancellationToken));
-            standing = await texts.DescribeAsync(template, WrittenText.From(form, owned), cancellationToken);
+            (string previous, WrittenText written) = (template.Description, WrittenText.From(form, owned));
+            standing = await texts.DescribeAsync(template, written, cancellationToken);
             if (!standing.DidChange)
                 return;
 
             template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+            TemplateDescriptionChange? change = await descriptions.RecordAsync(new TemplateDescriptionEdit(template, previous), cancellationToken);
+            await replacements.TellAsync(new DescriptionReplacement(template, previous, written, change), cancellationToken);
             await pictures.FollowAsync(TextOwner.ProjectTemplate(template.Id), cancellationToken);
         }, cancellationToken);
         return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);

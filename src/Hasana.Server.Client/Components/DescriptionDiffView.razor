@@ -1,0 +1,141 @@
+@using Microsoft.AspNetCore.Components.Rendering
+@using Hasana.Application.Activity
+@using Hasana.Server.Client.Browser
+@inject IBrowserClipboard Clipboard
+@inject IStringLocalizer<Strings> Localizer
+
+@if (EarlierText().Length > 0)
+{
+    <div class="flex justify-end">
+        <button id="@($"{Id}-copy")" type="button" class="btn btn-sm" @onclick="() => CopyAsync()">@(_isCopied ? Localizer["Copied"] : Localizer["CopyEarlierText"])</button>
+        <span class="sr-only" role="status">@(_isCopied ? Localizer["Copied"].Value : string.Empty)</span>
+    </div>
+}
+
+@if (!Diff.HasChanges())
+{
+    <p id="@($"{Id}-nothing")">@Localizer["DiffNothingVisible"]</p>
+}
+else
+{
+    <div id="@($"{Id}-diff")" class="description-diff">
+        @for (int index = 0; index < Diff.Lines.Count; index++)
+        {
+            @ShowLine(Diff.Lines[index], index)
+        }
+    </div>
+}
+
+@code {
+    private readonly HashSet<int> _openedFolds = new();
+    private DescriptionDiff? _shown;
+    private bool _isCopied;
+
+    /// <summary>What the element ids of its parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the description change added and removed.</summary>
+    [Parameter, EditorRequired]
+    public DescriptionDiff Diff { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Diff))
+            return;
+
+        _shown = Diff;
+        _isCopied = false;
+        _openedFolds.Clear();
+    }
+
+    private string EarlierText() =>
+        string.Join('\n', Diff.Lines.SelectMany(line => line.Folded ?? [line]).Where(line => line.Kind != DiffKind.Added)
+            .Select(line => string.Concat(line.Parts.Where(part => part.Kind != DiffKind.Added).Select(part => part.PrivateKind is { } kind ? Localizer[$"Private{kind}"].Value : part.Text))));
+
+    private async Task CopyAsync() => _isCopied = await Clipboard.CopyAsync(EarlierText());
+
+    private void Toggle(int index)
+    {
+        if (!_openedFolds.Remove(index))
+            _openedFolds.Add(index);
+    }
+
+    private string FoldId(int index) => $"{Id}-fold-{index}";
+
+    private RenderFragment ShowLine(DiffLine line, int index) =>
+        @<text>
+            @if (line.Folded is { } folded)
+            {
+                bool isOpened = _openedFolds.Contains(index);
+
+                <div class="diff-hidden">
+                    <button type="button" aria-expanded="@(isOpened ? "true" : "false")" aria-controls="@FoldId(index)" @onclick="() => Toggle(index)">@Localizer["DiffUnchangedLines", folded.Count]</button>
+                </div>
+                <div id="@FoldId(index)" class="diff-folded" hidden="@(!isOpened)">
+                    @if (isOpened)
+                    {
+                        @foreach (DiffLine unchanged in folded)
+                        {
+                            @ShowRow(unchanged)
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                @ShowRow(line)
+            }
+        </text>;
+
+    private RenderFragment ShowRow(DiffLine line) =>
+        @<div class="diff-line @(line.Kind == DiffKind.Added ? "diff-line-added" : line.Kind == DiffKind.Removed ? "diff-line-removed" : null)" dir="auto">
+            @if (line.Kind != DiffKind.Same && line.Parts.Count == 0)
+            {
+                <span class="sr-only">@Localizer[line.Kind == DiffKind.Added ? "DiffAddedBlankLine" : "DiffRemovedBlankLine"]</span>
+            }
+            @foreach (DiffPart part in line.Parts)
+            {
+                @Show(part)
+            }
+        </div>;
+
+    private RenderFragment Show(DiffPart part) => builder =>
+    {
+        string element = part.Kind switch { DiffKind.Added => "ins", DiffKind.Removed => "del", _ => "span" };
+        builder.OpenElement(0, element);
+        builder.AddAttribute(1, "class", part.PrivateKind is null ? null : "mention mention-private");
+        builder.AddAttribute(12, "dir", part.IsName ? "auto" : null);
+        if (part.PrivateKind is { } kind)
+        {
+            builder.AddContent(2, Localizer[$"Private{kind}"]);
+        }
+        else
+        {
+            string[] segments = part.Text.Split('\n');
+            for (int index = 0; index < segments.Length; index++)
+            {
+                if (index > 0)
+                    ShowBreak(builder, part.Kind);
+
+                builder.AddContent(3, segments[index]);
+            }
+        }
+
+        builder.CloseElement();
+    };
+
+    private void ShowBreak(RenderTreeBuilder builder, DiffKind kind)
+    {
+        builder.OpenElement(4, "span");
+        builder.AddAttribute(5, "class", "diff-break");
+        builder.AddAttribute(6, "aria-hidden", "true");
+        builder.AddContent(7, "↵");
+        builder.CloseElement();
+        builder.OpenElement(8, "span");
+        builder.AddAttribute(9, "class", "sr-only");
+        builder.AddContent(10, Localizer[kind == DiffKind.Added ? "DiffAddedLineBreak" : "DiffRemovedLineBreak"]);
+        builder.CloseElement();
+        builder.AddContent(11, "\n");
+    }
+}

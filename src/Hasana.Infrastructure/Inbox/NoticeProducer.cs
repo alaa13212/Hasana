@@ -496,6 +496,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await TellMentionedAsync(notice, mentioned, cancellationToken);
     }
 
+    public Task ProduceDescriptionReplacedAsync(ReplacedDescriptionNotice told, CancellationToken cancellationToken) =>
+        DeliverAsync([new Delivery(told.Notice, told.PersonIds)], cancellationToken);
+
     public async Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInStatusUpdate, ActorId = actor.RequirePersonId(), ProjectId = update.ProjectId, At = clock.GetUtcNow() };

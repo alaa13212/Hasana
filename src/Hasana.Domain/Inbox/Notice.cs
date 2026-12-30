@@ -82,6 +82,15 @@ public sealed record Notice
     /// <summary>The id of the attachment that is the Wizard round the notice is about; null for any other kind.</summary>
     public long? WizardRoundId { get; init; }
 
+    /// <summary>The id of the project template whose description, or the description of a task of whose Task template, was replaced; null for any other kind.</summary>
+    public long? ProjectTemplateId { get; init; }
+
+    /// <summary>The id of the Task template the description of a task of which was replaced; null for any other kind.</summary>
+    public long? TaskTemplateId { get; init; }
+
+    /// <summary>The change that replaced the recipients' words, which may not be saved yet; null for any other kind.</summary>
+    public ReplacedDescription? ReplacedDescription { get; init; }
+
     /// <summary>The Review rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
     public IReadOnlyList<ReviewRound> ReviewRounds { get; init; } = [];
 

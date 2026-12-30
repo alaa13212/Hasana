@@ -8,19 +8,24 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectDescriptionHistory(HasanaDbContext db, IProjectActivityLog activity, IChangeActor actor, TimeProvider clock) : IProjectDescriptionHistory
 {
-    public async Task RecordAsync(ProjectDescriptionEdit edit, CancellationToken cancellationToken)
+    public async Task<ProjectDescriptionRevision?> RecordAsync(ProjectDescriptionEdit edit, CancellationToken cancellationToken)
     {
         ProjectActivity? latest = await db.ProjectActivities.Include(entry => entry.Revision)
             .Where(entry => entry.ProjectId == edit.ProjectId && entry.Kind == ProjectActivityKind.DescriptionChanged)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After));
+        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After, edit.Version));
         if (fold == DescriptionFold.Cancelled)
+        {
             db.ProjectActivities.Remove(latest!);
+            return null;
+        }
 
-        if (fold != DescriptionFold.Separate)
-            return;
+        if (fold == DescriptionFold.Extended)
+            return latest!.Revision;
 
-        activity.Record(edit.ProjectId, new ProjectActivityChange(ProjectActivityKind.DescriptionChanged)).Revision = new ProjectDescriptionRevision { Before = edit.Before, After = edit.After };
+        ProjectDescriptionRevision revision = new() { Before = edit.Before, After = edit.After, Version = edit.Version };
+        activity.Record(edit.ProjectId, new ProjectActivityChange(ProjectActivityKind.DescriptionChanged)).Revision = revision;
+        return revision;
     }
 }

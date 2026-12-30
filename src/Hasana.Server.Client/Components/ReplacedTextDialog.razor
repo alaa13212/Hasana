@@ -1,0 +1,67 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Inbox
+@using Hasana.Server.Client.Browser
+@inject IInboxService Inbox
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (ItemId is not null)
+{
+    <Modal Id="@Id" Title="@Localizer["DescriptionChanges"]" BoxClass="is-wide" OnClosed="OnClosed">
+        <div class="flex flex-col gap-3">
+            <RefusalAlert Refusal="Refusal"/>
+            @if (_replaced is { } replaced)
+            {
+                <p class="text-muted flex flex-wrap gap-x-2 text-sm"><span>@replaced.Text</span> <RelativeTime At="replaced.At"/></p>
+                <DescriptionDiffView Id="@Id" Diff="replaced.Changes"/>
+            }
+            else if (Refusal is null)
+            {
+                <Loading/>
+            }
+        </div>
+    </Modal>
+}
+
+@code {
+    private ReplacedText? _replaced;
+    private long? _shownId;
+
+    /// <summary>The dialog's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Inbox item whose replaced text opens; null for none.</summary>
+    [Parameter, EditorRequired]
+    public long? ItemId { get; set; }
+
+    /// <summary>Runs when the dialog closes.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_shownId == ItemId)
+            return;
+
+        _shownId = ItemId;
+        _replaced = null;
+        if (ItemId is null)
+            return;
+
+        await Elements.ShowDialogAsync(Id);
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_shownId is not { } itemId)
+            return;
+
+        ReplacedText replaced = await Inbox.GetReplacedTextAsync(itemId, cancellationToken);
+        if (itemId == _shownId)
+            _replaced = replaced;
+    }
+}

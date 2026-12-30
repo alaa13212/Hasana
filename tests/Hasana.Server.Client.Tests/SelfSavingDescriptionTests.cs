@@ -71,6 +71,36 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Every_opening_of_the_editor_is_an_editing_session_that_names_the_version_it_started_from()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskDescription> task = Open();
+        task.Find(TEXT).Input("One");
+        _clock.Advance(PAUSE);
+        task.WaitForAssertion(() => Assert.Single(Saves));
+        task.Find(TEXT).Input("One two");
+        _clock.Advance(PAUSE);
+        task.WaitForAssertion(() => Assert.Equal(2, Saves.Count));
+        await task.LeaveTextAsync(_textArea, "task-description");
+
+        task.WaitForAssertion(() => Assert.Empty(task.FindAll(TEXT)));
+        task.EditDescription();
+        task.Find(TEXT).Input("Three");
+        _clock.Advance(PAUSE);
+
+        TaskDescriptionForm[] sent = [];
+        task.WaitForAssertion(() =>
+        {
+            sent = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)).ToArray();
+            Assert.Contains(sent, form => form.Description == "Three");
+        });
+        Assert.Equal(TASK.DescriptionVersion, sent[0].StartedFrom);
+        Assert.Equal(sent[0].Turn.EditorId, sent[1].Turn.EditorId);
+        Assert.NotEqual(sent[0].Turn.EditorId, sent[^1].Turn.EditorId);
+        Assert.True(sent[^1].StartedFrom > sent[0].StartedFrom);
+    }
+
+    [Fact]
     public void Someone_who_never_stops_typing_is_still_saved_every_ten_seconds()
     {
         IRenderedComponent<TaskDescription> task = Open();

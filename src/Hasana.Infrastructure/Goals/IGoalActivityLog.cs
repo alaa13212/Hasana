@@ -14,6 +14,7 @@ internal interface IGoalActivityLog
     /// <summary>
     ///     Adds <paramref name="edit" />, saved with the next save: folded
     ///     into the caller's latest entry when they made it within five minutes of that entry's first save, which an edit back to the entry's start removes.
+    ///     Answers what the entry keeps; null for one removed.
     /// </summary>
-    Task RecordDescriptionAsync(GoalDescriptionEdit edit, CancellationToken cancellationToken);
+    Task<GoalDescriptionRevision?> RecordDescriptionAsync(GoalDescriptionEdit edit, CancellationToken cancellationToken);
 }

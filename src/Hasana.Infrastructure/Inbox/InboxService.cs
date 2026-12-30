@@ -4,16 +4,19 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IInboxItemReader items, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IInboxService
+internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, IInboxItemReader items, IRichText richText, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IInboxService
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
@@ -41,6 +44,16 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         return await items.ReadAsync(InboxReading.OfInbox(scope), items.ReadableBy(scope).Where(item => item.ArchivedAt != null).OrderByDescending(item => item.ArchivedAt).ThenByDescending(item => item.Id), cancellationToken);
+    }
+
+    public async Task<ReplacedText> GetReplacedTextAsync(long itemId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<InboxItem> told = items.ReadableBy(scope).Where(item => item.Id == itemId && item.ReplacedDescriptionId != null);
+        InboxItemView view = (await items.ReadAsync(InboxReading.OfInbox(scope), told, cancellationToken)).SingleOrDefault() ?? throw new RefusedException(Refusal.UnknownInboxItem);
+        ReplacedDescription replaced = await db.ReplacedDescriptions.AsNoTracking().Include(change => change.TaskRevision).Include(change => change.ProjectRevision).Include(change => change.GoalRevision).Include(change => change.TemplateChange)
+            .SingleAsync(change => told.Any(item => item.ReplacedDescriptionId == change.Id), cancellationToken);
+        return ReplacedText.From(view, await DescriptionDiffer.ChangesOfAsync(replaced.Revision, richText, cancellationToken));
     }
 
     public async Task MarkQueueSeenAsync(InboxQueue queue, CancellationToken cancellationToken) =>

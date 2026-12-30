@@ -305,4 +305,16 @@ public enum NoticeKind
 
     /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late, and the recipient owes the Status update.</summary>
     OwedStatusLate,
+
+    /// <summary>A save of a task's description replaced words the recipient had saved in it.</summary>
+    DescriptionReplaced,
+
+    /// <summary>A save of a Project description replaced words the recipient had saved in it.</summary>
+    ProjectDescriptionReplaced,
+
+    /// <summary>A save of a goal's description replaced words the recipient had saved in it.</summary>
+    GoalDescriptionReplaced,
+
+    /// <summary>A save of the description of a project template, or of a task of a Task template, replaced words the recipient had saved in it.</summary>
+    TemplateDescriptionReplaced,
 }

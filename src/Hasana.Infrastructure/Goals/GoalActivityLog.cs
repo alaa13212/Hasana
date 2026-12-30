@@ -13,18 +13,21 @@ internal sealed class GoalActivityLog(HasanaDbContext db, IChangeActor actor, Ti
 
     public void RecordByHasana(GoalActivity entry) => Add(entry, Maker.HASANA);
 
-    public async Task RecordDescriptionAsync(GoalDescriptionEdit edit, CancellationToken cancellationToken)
+    public async Task<GoalDescriptionRevision?> RecordDescriptionAsync(GoalDescriptionEdit edit, CancellationToken cancellationToken)
     {
         IQueryable<GoalActivity> changes = db.GoalActivities.Where(entry => entry.GoalId == edit.GoalId && entry.Kind == GoalActivityKind.DescriptionChanged);
         GoalActivity? latest = await changes.Include(entry => entry.Revision).OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).FirstOrDefaultAsync(cancellationToken);
-        switch (DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After)))
+        switch (DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After, edit.Version)))
         {
             case DescriptionFold.Cancelled:
                 db.GoalActivities.Remove(latest!);
-                break;
-            case DescriptionFold.Separate:
-                Record(new GoalActivity { GoalId = edit.GoalId, Kind = GoalActivityKind.DescriptionChanged, Revision = new GoalDescriptionRevision { Before = edit.Before, After = edit.After } });
-                break;
+                return null;
+            case DescriptionFold.Extended:
+                return latest!.Revision;
+            default:
+                GoalDescriptionRevision revision = new() { Before = edit.Before, After = edit.After, Version = edit.Version };
+                Record(new GoalActivity { GoalId = edit.GoalId, Kind = GoalActivityKind.DescriptionChanged, Revision = revision });
+                return revision;
         }
     }
 

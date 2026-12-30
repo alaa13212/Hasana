@@ -17,6 +17,9 @@ public static class InboxLink
     /// <summary>The query part that names an item whose Inbox group shows unfolded, once for each item that may lead to it.</summary>
     public const string GROUP_QUERY = "group";
 
+    /// <summary>The query part, on the page of what a text belongs to, that names the item telling that it was replaced.</summary>
+    public const string REPLACED_QUERY = "replaced";
+
     /// <summary>The most items of an Inbox group its address names.</summary>
     private const int MAX_OF_GROUP = 50;
 

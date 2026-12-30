@@ -28,7 +28,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals, ISectionProgressReader sectionProgress) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, IReplacedDescriptions replacements, ITextPictures pictures, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals, ISectionProgressReader sectionProgress) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -78,7 +78,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
                 standing = await texts.DescribeAsync(project, WrittenText.From(form, owned), cancellationToken);
                 if (standing.DidChange)
                 {
-                    await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, owned.Value), cancellationToken);
+                    ProjectDescriptionRevision? revision = await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, owned.Value, project.DescriptionVersion), cancellationToken);
+                    await replacements.TellAsync(new DescriptionReplacement(project, previous, WrittenText.From(form, owned), revision), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, owned.Value), cancellationToken);
                     await pictures.FollowAsync(TextOwner.Project(project.Id), cancellationToken);
                 }

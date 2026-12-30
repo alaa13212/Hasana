@@ -1,0 +1,12 @@
+@using Hasana.Application.Inbox
+@inject NavigationManager Navigation
+
+<ReplacedTextDialog Id="replaced-text" ItemId="ItemId" OnClosed="Forget"/>
+
+@code {
+    /// <summary>The id of the Inbox item whose replaced text the address opens over its page; null for none.</summary>
+    [SupplyParameterFromQuery(Name = InboxLink.REPLACED_QUERY)]
+    private long? ItemId { get; set; }
+
+    private void Forget() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(InboxLink.REPLACED_QUERY, (long?)null), replace: true);
+}
