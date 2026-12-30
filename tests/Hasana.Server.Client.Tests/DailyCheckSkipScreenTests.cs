@@ -185,7 +185,7 @@ public sealed class DailyCheckSkipScreenTests : DailyCheckContextBase
         Assert.All([setting, none, people, emoji, date], told => Assert.Contains(told, words, StringComparison.Ordinal));
     }
 
-    private static DailyCheckSettings SettingsOf(DailyCheckView check) => new(true, true, [check]);
+    private static DailyCheckSettings SettingsOf(DailyCheckView check) => new(true, true, [check], false);
 
     private static SettingChange Change(OrganisationSetting setting, params string[] items) =>
         new() { Setting = setting, From = ["design-daily"], To = ["design-daily", .. items], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED };
