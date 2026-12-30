@@ -69,11 +69,11 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
     public async Task Making_changing_and_deleting_a_check_is_in_the_change_list()
     {
         DailyCheckView check = await MakeAsync();
-        Assert.Equal(("daily", new DailyCheckValues(ONE, Language.ENGLISH), false), (check.ChannelName, check.Values, check.DidLastRunFail));
+        Assert.Equal(("daily", new DailyCheckValues(ONE, Language.ENGLISH, DailyCheckValues.FIRST_REASONS), false), (check.ChannelName, check.Values, check.DidLastRunFail));
 
         DailyCheckForm form = DailyCheckForm.From(check);
         (form.Time, form.Language, form.Reasons) = (new TimeOnly(9, 30), Language.ARABIC, MentionReason.NoFutureDue | MentionReason.Overdue);
-        Assert.Equal(new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC) { Reasons = MentionReason.NoFutureDue | MentionReason.Overdue }, Assert.Single((await Checks.ChangeAsync(form, Ct)).Checks).Values);
+        Assert.Equal(new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC, MentionReason.NoFutureDue | MentionReason.Overdue), Assert.Single((await Checks.ChangeAsync(form, Ct)).Checks).Values);
         Assert.Empty((await Checks.DeleteAsync(check.Id, Ct)).Checks);
 
         Assert.Equal([("", "daily 13:00 en NoDailyUpdate"), ("daily 13:00 en NoDailyUpdate", "daily 09:30 ar NoFutureDue, Overdue"), ("daily 09:30 ar NoFutureDue, Overdue", "")], await ChangesOfAsync(OrganisationSetting.DailyCheck));
@@ -117,7 +117,7 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
         await Checks.ChangeAsync(second, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.DailyCheckChangedMeanwhile, () => Checks.ChangeAsync(third, Ct));
 
-        Assert.Equal(new DailyCheckValues(new TimeOnly(14, 0), Language.ARABIC), Assert.Single((await Checks.GetAsync(Ct)).Checks).Values);
+        Assert.Equal(new DailyCheckValues(new TimeOnly(14, 0), Language.ARABIC, DailyCheckValues.FIRST_REASONS), Assert.Single((await Checks.GetAsync(Ct)).Checks).Values);
     }
 
     [Fact]

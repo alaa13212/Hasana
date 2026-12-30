@@ -46,7 +46,7 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
         new() { ChannelId = channel, Time = values?.Time ?? ONE, Language = values?.Language ?? Language.ENGLISH, Reasons = values?.Reasons ?? DailyCheckValues.FIRST_REASONS };
 
     /// <summary>Makes a check in English at <paramref name="time" />.</summary>
-    private protected Task<DailyCheckView> MakeAtAsync(TimeOnly time) => MakeAsync(CHANNEL, new DailyCheckValues(time, Language.ENGLISH));
+    private protected Task<DailyCheckView> MakeAtAsync(TimeOnly time) => MakeAsync(CHANNEL, new DailyCheckValues(time, Language.ENGLISH, DailyCheckValues.FIRST_REASONS));
 
     private protected Task RunAsync() => Workspace.Server.RunCheckAsync<DailyCheckWorker>();
 

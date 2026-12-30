@@ -58,7 +58,7 @@ public sealed class DailyCheck
     /// <summary>Whether the last try to post a report failed, or may have lost a part of it.</summary>
     public bool DidLastRunFail { get; set; }
 
-    public DailyCheckValues Values => new(Time, Language) { Reasons = Reasons };
+    public DailyCheckValues Values => new(Time, Language, Reasons);
 
     /// <summary>Sets <paramref name="values" />; a time that has passed by <paramref name="calendar" /> counts from the next day.</summary>
     public void Set(DailyCheckValues values, WorkingCalendar calendar)

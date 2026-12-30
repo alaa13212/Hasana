@@ -4,7 +4,7 @@
 
 <fieldset id="@Id" class="fieldset" aria-describedby="@HintId">
     <legend class="fieldset-legend">@Localizer["MentionReasons"]</legend>
-    @foreach (MentionReason reason in MentionReasonText.REASONS)
+    @foreach (MentionReason reason in MentionReasons.ALL)
     {
         bool isOn = Value.HasFlag(reason);
         <ToggleField @key="reason" Id="@($"{Id}-{reason}")" Label="@Localizer.Name(reason)" Value="isOn" ValueChanged="() => ValueChanged.InvokeAsync(Value ^ reason)" ValueExpression="() => isOn"/>

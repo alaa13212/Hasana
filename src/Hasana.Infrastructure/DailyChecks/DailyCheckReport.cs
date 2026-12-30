@@ -21,9 +21,6 @@ internal sealed class DailyCheckReport(Language language, MentionReason reasons)
     /// <summary>The keys of the names of the columns, in order.</summary>
     private static readonly string[] COLUMN_KEYS = ["Name", "Total", "Overdue", "FutureDue", "DailyUpdate"];
 
-    /// <summary>The reasons to mention people, in the order of the praise for having none of them.</summary>
-    private static readonly MentionReason[] REASONS = [MentionReason.NoDailyUpdate, MentionReason.NoFutureDue, MentionReason.Overdue];
-
     private readonly CultureInfo _culture = language.CreateCulture();
 
     /// <summary>What notifications say of the report.</summary>
@@ -73,7 +70,7 @@ internal sealed class DailyCheckReport(Language language, MentionReason reasons)
 
         string[] mentions = members.Where(member => (member.Reasons & reasons) != MentionReason.None).Select(member => $"<@{member.AccountId}>").ToArray();
         if (mentions.Length == 0)
-            return [string.Join(' ', REASONS.Where(reason => reasons.HasFlag(reason)).Select(reason => WordsOf(PRAISE_KEY + reason)).Prepend(WordsOf(PRAISE_KEY)))];
+            return [string.Join(' ', MentionReasons.In(reasons).Select(reason => WordsOf(PRAISE_KEY + reason)).Prepend(WordsOf(PRAISE_KEY)))];
 
         List<string> paragraphs = [WordsOf(MENTIONS_KEY)];
         foreach (string mention in mentions)

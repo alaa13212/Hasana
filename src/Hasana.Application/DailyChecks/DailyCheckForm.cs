@@ -34,7 +34,7 @@ public sealed class DailyCheckForm
     }
 
     /// <summary>What the admin makes of the settings they read.</summary>
-    public DailyCheckEdit ToEdit() => new(Before, new DailyCheckValues(Time, Language!) { Reasons = Reasons });
+    public DailyCheckEdit ToEdit() => new(Before, new DailyCheckValues(Time, Language!, Reasons));
 
     /// <summary>Shows <paramref name="latest" /> in place of what the admin read and changed.</summary>
     public void Take(DailyCheckValues latest) => (Before, Time, Language, Reasons) = (latest, latest.Time, latest.Language, latest.Reasons);

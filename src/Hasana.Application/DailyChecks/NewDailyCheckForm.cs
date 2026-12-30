@@ -25,5 +25,5 @@ public sealed class NewDailyCheckForm
     [DefinedValue(Refusal.UnknownMentionReason)]
     public MentionReason Reasons { get; set; } = DailyCheckValues.FIRST_REASONS;
 
-    public DailyCheckValues ToValues() => new(Time, Language!) { Reasons = Reasons };
+    public DailyCheckValues ToValues() => new(Time, Language!, Reasons);
 }

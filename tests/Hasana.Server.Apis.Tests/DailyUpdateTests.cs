@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using Hasana.Application.Tasks;
 using Hasana.Domain.DailyChecks;
@@ -56,15 +55,15 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
     }
 
     [Theory]
-    [InlineData("Pacific/Kiritimati", "2026-12-07T10:00:00Z", 23)]
-    [InlineData("Pacific/Honolulu", "2026-12-07T10:00:00Z", 23)]
-    public async Task The_day_starts_in_the_time_zone_of_the_organisation(string timeZone, string start, int hour)
+    [InlineData("Pacific/Kiritimati")]
+    [InlineData("Pacific/Honolulu")]
+    public async Task The_day_starts_in_the_time_zone_of_the_organisation(string timeZone)
     {
         await ChangeSettingsAsync(form => (form.TimeZone, form.WorkWeek) = (timeZone, Enum.GetValues<DayOfWeek>()));
-        DateTimeOffset midnight = DateTimeOffset.Parse(start, CultureInfo.InvariantCulture);
+        DateTimeOffset midnight = new(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
         PostInSlack(RAMIS_ACCOUNT, new JsonObject { ["ts"] = FakeSlack.TimeOf(midnight - SECOND) });
         PostInSlack(HUDAS_ACCOUNT, new JsonObject { ["ts"] = FakeSlack.TimeOf(midnight) });
-        await MakeAtAsync(new TimeOnly(hour, 30));
+        await MakeAtAsync(new TimeOnly(23, 30));
 
         await PassAndRunAsync(TimeSpan.FromMinutes(30));
 
@@ -81,6 +80,20 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
 
         Assert.Equal(("Huda Karim", "0|0|❌|✅"), (await UpdatesAsync())[0]);
         Assert.Equal(4, Slack.Calls.Count(method => method == "conversations.history"));
+    }
+
+    [Fact]
+    public async Task Without_the_permission_to_see_messages_no_report_goes_out_and_the_page_names_it()
+    {
+        Slack.Permissions = Slack.Permissions.Where(permission => permission != "channels:history").ToList();
+        await MakeAsync();
+
+        await PassAndRunAsync(HOUR);
+
+        Assert.Empty(ReportsIn());
+        Assert.True(Assert.Single((await Checks.GetAsync(Ct)).Checks).DidLastRunFail);
+        Assert.Equal(["channels:history"], await Checks.FindMissingPermissionsAsync(Ct));
+        Assert.Null((await Connection.GetSettingsAsync(Ct)).Connection!.Problem);
     }
 
     [Theory]
@@ -181,7 +194,7 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
     /// <summary>The report of a check made now in <paramref name="language" /> that mentions people for <paramref name="reasons" />.</summary>
     private async Task<JsonObject> ReportAsync(Language language, MentionReason reasons)
     {
-        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, language) { Reasons = reasons });
+        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, language, reasons));
         await PassAndRunAsync(HOUR);
         return Assert.Single(ReportsIn());
     }

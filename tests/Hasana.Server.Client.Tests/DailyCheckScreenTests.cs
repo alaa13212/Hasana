@@ -14,8 +14,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class DailyCheckScreenTests : LocalisedContextBase
 {
-    private static readonly DailyCheckView DAILY = new(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH), false);
-    private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC) { Reasons = MentionReason.NoFutureDue | MentionReason.Overdue }, true);
+    private static readonly DailyCheckView DAILY = new(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH, DailyCheckValues.FIRST_REASONS), false);
+    private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC, MentionReason.NoFutureDue | MentionReason.Overdue), true);
     private static readonly DailyCheckSettings ON = new(true, true, [DAILY, FAILED]);
     private static readonly SlackSettings CONNECTED = new(new ConnectedSlack("Al Noor Studio", null), new SlackManifest("{ \"first\": 1 }", "https://api.slack.com/apps?new_app=1"));
 

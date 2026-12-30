@@ -35,7 +35,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     [Fact]
     public async Task The_report_is_in_the_language_of_the_check()
     {
-        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, Language.ARABIC));
+        await MakeAsync(CHANNEL, new DailyCheckValues(ONE, Language.ARABIC, DailyCheckValues.FIRST_REASONS));
 
         await PassAndRunAsync(HOUR);
 
