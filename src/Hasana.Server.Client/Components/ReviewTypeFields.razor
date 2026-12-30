@@ -1,6 +1,5 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -75,12 +74,12 @@ else
     public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
 
     /// <summary>None, then the team's kinds: a pull request only while the team offers it or the form has it picked.</summary>
-    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.Carries.IsMirrored() || kind.IsOffered || kind.Id == Form.DeliverableKindId).Select(kind => (long?)kind.Id)];
+    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.IsMirrored || kind.IsOffered || kind.Id == Form.DeliverableKindId).Select(kind => (long?)kind.Id)];
 
     private DeliverableKindView? Picked => Kinds.FirstOrDefault(kind => kind.Id == Form.DeliverableKindId);
 
     /// <summary>Whether GitHub decides the reviews the type starts.</summary>
-    private bool IsLeftToGitHub => Form.Kind == ReviewKind.WorkReview && IsMirrored(Picked);
+    private bool IsLeftToGitHub => Form.Kind == ReviewKind.WorkReview && Picked is { IsMirrored: true };
 
     protected override void OnParametersSet()
     {
@@ -90,15 +89,13 @@ else
         _carries = Picked?.Carries ?? DeliverableCarries.Link;
     }
 
-    private static bool IsMirrored(DeliverableKindView? kind) => kind is not null && kind.Carries.IsMirrored();
-
     /// <summary>Takes the kind picked: a pull request needs a number of approvals, and any other kind has the rule back that was set before it.</summary>
     private void Preselect(long? kindId)
     {
-        bool wasMirrored = IsMirrored(Picked);
+        bool wasMirrored = Picked is { IsMirrored: true };
         Form.DeliverableKindId = kindId;
         _carries = Picked?.Carries ?? DeliverableCarries.Link;
-        if (IsMirrored(Picked) == wasMirrored)
+        if (Picked is { IsMirrored: true } == wasMirrored)
             return;
 
         if (!wasMirrored)

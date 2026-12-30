@@ -906,7 +906,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal((_pullKind, ApprovalRule.AtLeast, 1), (single.DeliverableKindId, single.Rule, single.ApprovalsAsked));
         Assert.Equal((VerdictNames.Standard, DefaultReviewer.PersonBefore, 3, 2), (twice.Verdicts, twice.DefaultReviewer, twice.DueWorkingDays, twice.ApprovalsAsked));
+        changed.Rule = ApprovalRule.All;
+        changed.ApprovalsAsked = 5;
+        await _lead.Teams.SaveReviewTypeAsync(changed, Ct);
+        Assert.Equal((ApprovalRule.AtLeast, 5), ((await TypeAsync()).Rule, (await TypeAsync()).ApprovalsAsked));
         changed.ApprovalsAsked = 0;
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => _lead.Teams.SaveReviewTypeAsync(changed, Ct));
+        changed.Rule = ApprovalRule.AtLeast;
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => _lead.Teams.SaveReviewTypeAsync(changed, Ct));
 
         await _lead.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Id = _pullKind, Carries = DeliverableCarries.PullRequest, IsOffered = false }, Ct);
@@ -981,9 +987,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
         await RequestAsync(await TypedAsync(pull));
-        pull.Review("octocat", "CHANGES_REQUESTED");
-        await DeliverAsync("pull_request_review.submitted", pull);
-        Assert.Equal(ReviewOutcome.ChangesRequested, (await OnlyAsync()).Outcome);
+        await AskForChangesAsync(pull);
         DeliverableForm again = new() { TypeId = (await TypeAsync()).Id, PullRequestUrl = pull.Url, ApprovalsAsked = 3 };
         await TestWorkspace.AssertRefusedAsync(Refusal.GitHubDecidesReview,
             () => RequestAsync(new DeliverableForm { TypeId = again.TypeId, ReviewerIds = [_sara.Id] }));
@@ -992,6 +996,42 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         DeliverableView next = await OnlyAsync();
         Assert.Equal((2, ReviewOutcome.Pending, 3, true), (next.Rounds.Count, next.Outcome, next.ApprovalsNeeded, next.PullRequest!.IsDeciding));
+    }
+
+    [Fact]
+    public async Task A_request_with_a_type_that_names_no_number_of_approvals_takes_the_types_and_again_the_pull_requests_own()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        asked.ApprovalsAsked = null;
+        await RequestAsync(asked);
+        Assert.Equal(2, (await OnlyAsync()).ApprovalsNeeded);
+
+        await AskForChangesAsync(pull);
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: 4, id: asked.TypeId), Ct);
+        await RequestAsync(new DeliverableForm { TypeId = asked.TypeId, PullRequestUrl = pull.Url });
+
+        DeliverableView next = await OnlyAsync();
+        Assert.Equal((2, 2), (next.Rounds.Count, next.ApprovalsNeeded));
+    }
+
+    [Fact]
+    public async Task Asking_a_type_again_is_refused_for_another_pull_request()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        await RequestAsync(asked);
+        await AskForChangesAsync(pull);
+
+        DeliverableForm again = new() { TypeId = asked.TypeId, PullRequestUrl = GitHub.Pull(8).Url };
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableKindCarriesOther, () => RequestAsync(again));
+        Assert.Single((await OnlyAsync()).Rounds);
+
+        again.PullRequestUrl = $"{pull.Url}/files";
+        await RequestAsync(again);
+        Assert.Equal(2, (await OnlyAsync()).Rounds.Count);
     }
 
     [Theory]
@@ -1003,10 +1043,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         FakePullRequest pull = GitHub.Pull(7);
         await RequestAsync(await TypedAsync(pull));
         if (isAskedAgain)
-        {
-            pull.Review("octocat", "CHANGES_REQUESTED");
-            await DeliverAsync("pull_request_review.submitted", pull);
-        }
+            await AskForChangesAsync(pull);
 
         GitHub.Uninstalled["alnoor/site"] = true;
         await DeliverAsync("pull_request.closed", pull);
@@ -1037,6 +1074,14 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         ApprovalsAsked = approvals,
         DeliverableKindId = _pullKind,
     };
+
+    /// <summary>Has GitHub send <paramref name="pull" /> back.</summary>
+    private async Task AskForChangesAsync(FakePullRequest pull)
+    {
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ReviewOutcome.ChangesRequested, (await OnlyAsync()).Outcome);
+    }
 
     private async Task<ReviewTypeView> TypeAsync() => Assert.Single((await _lead.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes);
 

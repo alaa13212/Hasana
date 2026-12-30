@@ -204,17 +204,13 @@
     private RequestApprovalForm ReviewOf(OfferedReviewType type)
     {
         DeliverableView? asked = AskedBefore(type.Id);
-        DeliverableKindView? kind = _options.Kinds.FirstOrDefault(offered => offered.Id == type.DeliverableKindId);
-        bool isPullRequest = kind is not null && kind.Carries.IsMirrored();
         DeliverableForm part = asked is null
             ? new DeliverableForm
             {
-                ReviewerIds = type.ReviewerId is { } reviewerId && !isPullRequest ? [reviewerId] : [],
-                TeamId = isPullRequest ? null : type.TeamId,
-                Rule = isPullRequest ? default : type.Rule,
+                ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [],
+                TeamId = type.TeamId,
+                Rule = type.Rule,
                 ApprovalsAsked = type.ApprovalsAsked,
-                KindId = kind?.Id,
-                IsPullRequestKind = isPullRequest,
             }
             : new DeliverableForm
             {
@@ -227,15 +223,18 @@
                 Link = asked.Link,
                 PullRequestUrl = asked.PullRequestLeftToGitHub?.Url ?? string.Empty,
             };
+        if (asked is null)
+            part.Become(_options.Kinds.FirstOrDefault(offered => offered.Id == type.DeliverableKindId), type.ApprovalsAsked);
+
         part.TypeId = type.Id;
         part.DueDate = type.DueDate;
         return new RequestApprovalForm { Deliverables = [part] };
     }
 
-    /// <summary>How many approvals the next round of <paramref name="asked" /> asks for: as many as before, or as many as there are still people and a team to ask.</summary>
+    /// <summary>How many approvals the next round of <paramref name="asked" /> asks for: as many as before, or as many as there are still people and a team to ask in Hasana.</summary>
     private int? ApprovalsAskedAgain(DeliverableView asked)
     {
-        IReadOnlyList<long> required = asked.IsOptional ? [] : _options.RequiredOn(asked.Id, Me?.Id);
+        IReadOnlyList<long> required = asked.IsOptional || asked.PullRequest is not null ? [] : _options.RequiredOn(asked.Id, Me?.Id);
         int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Count(id => id != Me?.Id) + (asked.Team is null ? 0 : 1);
         return asked.ApprovalsAsked is { } count && askedCount > 0 ? Math.Min(count, askedCount) : asked.ApprovalsAsked;
     }

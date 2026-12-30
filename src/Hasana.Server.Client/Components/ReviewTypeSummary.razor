@@ -38,7 +38,7 @@
     @Separator @Localizer["DurationWorkingDays".PluralKey(Type.DueWorkingDays), Type.DueWorkingDays]
     @if (Type.Kind == ReviewKind.WorkReview)
     {
-        @Separator @(Type.IsLeftToGitHub ? Localizer["ApprovalsAsked"] : Localizer.Name(Type.Rule))
+        @Separator @(Type.IsLeftToGitHub ? Localizer["GitHubApprovalsAsked"] : Localizer.Name(Type.Rule))
         @if (Type.ApprovalsAsked is { } asked)
         {
             <span> (@asked)</span>

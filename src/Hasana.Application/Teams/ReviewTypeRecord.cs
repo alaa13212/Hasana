@@ -24,7 +24,7 @@ public sealed record ReviewTypeRecord(
     /// <summary>The record of the type <paramref name="view" /> shows, which preselects one of <paramref name="kinds" /> or none.</summary>
     public static ReviewTypeRecord From(ReviewTypeView view, IReadOnlyList<DeliverableKindView> kinds) =>
         new(view.Name, view.Kind, view.Verdicts, view.DefaultReviewer, view.DueWorkingDays, view.Rule, view.ApprovalsAsked, view.IsRequired, view.Outcomes,
-            kinds.Any(kind => kind.Id == view.DeliverableKindId && kind.Carries.IsMirrored()));
+            kinds.Any(kind => kind.Id == view.DeliverableKindId && kind.IsMirrored));
 
     /// <summary>The record stored as <paramref name="values" />.</summary>
     public static ReviewTypeRecord From(IReadOnlyList<string> values) => new(

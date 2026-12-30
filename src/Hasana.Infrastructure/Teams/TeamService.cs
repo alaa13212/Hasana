@@ -297,6 +297,9 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     {
         bool isWork = form.Kind == ReviewKind.WorkReview;
         bool isLeftToGitHub = type.DeliverableKind is { IsMirrored: true };
+        if (isLeftToGitHub && form.ApprovalsAsked < 1)
+            throw new RefusedException(Refusal.InvalidApprovalCount);
+
         type.Kind = form.Kind;
         type.Name = form.Name.Trim();
         type.Verdicts = !isWork || isLeftToGitHub
@@ -319,7 +322,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         type.DefaultReviewer = isLeftToGitHub ? DefaultReviewer.PersonBefore : form.DefaultReviewer;
         type.DueWorkingDays = form.DueWorkingDays;
         type.Rule = isLeftToGitHub ? ApprovalRule.AtLeast : isWork ? form.Rule : ApprovalRule.All;
-        type.ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : isLeftToGitHub ? Deliverable.DEFAULT_GITHUB_APPROVALS : null;
+        type.ApprovalsAsked = isLeftToGitHub ? form.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS : form.IsCounted ? form.ApprovalsAsked : null;
         type.IsRequired = !isWork && form.IsRequired;
         type.DeliverableKindId = type.DeliverableKind?.Id;
     }

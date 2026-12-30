@@ -389,8 +389,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     }
 
     /// <summary>
-    ///     Asks with a Review type: the next round of the task's deliverable of that type, or a new one with the type's name and verdict
-    ///     names, on the review the task has or a new one.
+    ///     Asks with a Review type: the next round of the task's deliverable of that type, or a new one with the type's name, and its verdict
+    ///     names unless it is a pull request, on the review the task has or a new one.
     /// </summary>
     private async Task AskWithTypeAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
@@ -437,7 +437,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         }, cancellationToken);
     }
 
-    /// <summary>What GitHub says of the pull request a request with a Review type links or asks about again, read only once nothing else refuses the request.</summary>
+    /// <summary>What GitHub says of the pull request a request with a Review type links or asks about again; refuses what <see cref="CheckTypedAsync" /> refuses.</summary>
     private async Task<TypedRead> ReadTypedAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
@@ -469,7 +469,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         PullRequestLink? link = (await RequireLinksAsync(added, cancellationToken)).GetValueOrDefault(asked);
         DeliverableKind? kind = (await kinds.RequireAskedAsync(task, added, cancellationToken)).GetValueOrDefault(asked);
         if (existing is not null)
+        {
             kinds.RequireLinkFits(existing, asked.Link);
+            await RequireSamePullRequestAsync(existing, asked.PullRequestUrl, cancellationToken);
+        }
 
         if (existing is { IsMirrored: true, PullRequest.IsUnreadable: false } && IsNamingReviewers(asked))
             throw new RefusedException(Refusal.GitHubDecidesReview);
@@ -478,7 +481,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         bool isLeftToGitHub = link is not null || (existing is { IsMirrored: true } && !IsNamingReviewers(asked));
         string name = existing?.Name ?? offer.Type.Name;
         DeliverableTerms terms = isLeftToGitHub
-            ? PullRequestTermsOf(asked, name)
+            ? PullRequestTermsOf(asked, new PullRequestDefaults(name, existing is null ? offer.Type.ApprovalsAsked : existing.ApprovalsAsked))
             : TermsOf(asked, new Seating(existing?.PullRequest is null ? (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(existing, authorId) : [], authorId));
         terms = terms with { Name = name, IsTyped = true };
         RequireOptionalLetsNothingGo(new OptionalAsking(state.Work, existing, terms));
@@ -582,7 +585,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         await HoldAskedAsync(task, NamedIn(form), cancellationToken);
         IReadOnlyList<long> required = (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(deliverable: null, authorId);
         List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => links.TryGetValue(deliverable, out PullRequestLink? link)
-            ? PullRequestTermsOf(deliverable, DefaultNameOf(form, link.Address))
+            ? PullRequestTermsOf(deliverable, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
             : TermsOf(deliverable, new Seating(required, authorId))).ToList();
         Require(asked);
         await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, new HashSet<long>()), cancellationToken);
@@ -613,9 +616,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
             long authorId = existing?.CurrentRound.AuthorId ?? personId;
             DeliverableTerms terms = links.TryGetValue(deliverableForm, out PullRequestLink? link)
-                ? PullRequestTermsOf(deliverableForm, DefaultNameOf(form, link.Address))
+                ? PullRequestTermsOf(deliverableForm, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
                 : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
-                    ? PullRequestTermsOf(deliverableForm, DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number)))
+                    ? PullRequestTermsOf(deliverableForm, new PullRequestDefaults(DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))))
                     : TermsOf(deliverableForm, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, authorId) : [], authorId));
             return (existing, existing is { TypeName.Length: > 0 } ? terms with { Name = existing.Name, IsTyped = true } : terms, deliverableForm);
         }).ToList();
@@ -667,6 +670,17 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return linking.Zip(links).ToDictionary(pair => pair.First, pair => pair.Second);
     }
 
+    /// <summary>Refuses an address typed for <paramref name="existing" />, empty for none, that is not the one of its pull request.</summary>
+    private async Task RequireSamePullRequestAsync(Deliverable existing, string url, CancellationToken cancellationToken)
+    {
+        string typed = url.Trim();
+        if (typed.Length == 0 || string.Equals(typed, existing.PullRequest?.Url, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (existing.PullRequest is not { } pull || (await pulls.RequireLinksAsync([typed], cancellationToken))[0].Address != new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))
+            throw new RefusedException(Refusal.DeliverableKindCarriesOther);
+    }
+
     /// <summary>
     ///     What GitHub says of the pull requests a request links, read only once <paramref name="check" />, which names them, refuses nothing;
     ///     none when it links none.
@@ -702,14 +716,14 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(snapshot, cancellationToken));
     }
 
-    private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, string defaultName)
+    private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, PullRequestDefaults defaults)
     {
-        int approvals = form.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
+        int approvals = form.ApprovalsAsked ?? defaults.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
         if (approvals < 1)
             throw new RefusedException(Refusal.InvalidApprovalCount);
 
         string name = form.Name.Trim();
-        return new DeliverableTerms(name.Length == 0 ? defaultName : name, form.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
+        return new DeliverableTerms(name.Length == 0 ? defaults.Name : name, form.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
     }
 
     /// <summary>What a pull request its Author names nothing is called: nothing when it is the only deliverable asked.</summary>
@@ -885,6 +899,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     /// <summary>Terms asked with a type, on a deliverable the review has or a new one.</summary>
     private readonly record struct OptionalAsking(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);
+
+    /// <summary>What a pull request is called, and how many approvals it asks, unless its form says; null for <see cref="Deliverable.DEFAULT_GITHUB_APPROVALS" />.</summary>
+    private readonly record struct PullRequestDefaults(string Name, int? ApprovalsAsked = null);
 
     private readonly record struct ReviewerSelection(IReadOnlyList<long> ReviewerIds, IReadOnlyList<long> TeamIds, long AuthorId, IReadOnlySet<long> KeptIds);
 

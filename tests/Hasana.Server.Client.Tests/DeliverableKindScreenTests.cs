@@ -6,6 +6,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
@@ -443,8 +444,8 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "GitHub decides", "Approvals needed")]
-    [InlineData("ar", "القرار في GitHub", "عدد الموافقات المطلوبة")]
+    [InlineData("en", "GitHub decides", "Approvals needed when GitHub requires none")]
+    [InlineData("ar", "القرار في GitHub", "الموافقات المطلوبة حين لا يشترط GitHub شيئًا")]
     public void A_type_that_starts_with_a_pull_request_is_summed_up_without_verdicts(string code, string decides, string approvals)
     {
         UseLanguage(code);
@@ -484,10 +485,10 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_type_that_starts_with_a_pull_request_asks_for_its_address_with_the_types_defaults(string code)
+    public async Task A_type_that_starts_with_a_pull_request_asks_for_its_address_with_the_types_defaults(string code)
     {
         UseLanguage(code);
-        IRenderedComponent<RequestApproval> ask = AskCodeReview(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
 
         Assert.Empty(ask.FindAll("#review-reviewers-0, [id^=review-reviewers-0-remove]"));
         Assert.Equal("2", ask.Find("#review-github-approvals-0").GetAttribute("value"));
@@ -505,23 +506,57 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void Another_kind_picked_for_such_a_type_asks_reviewers_again_and_the_pull_request_its_approvals(string code)
+    public async Task Another_kind_picked_for_such_a_type_asks_as_the_type_says_and_the_pull_request_its_approvals(string code)
     {
         UseLanguage(code);
-        IRenderedComponent<RequestApproval> ask = AskCodeReview(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
 
         Pick(ask, ("#review-kind-0", 1));
         Assert.Empty(ask.FindAll("#review-pull-request-0, #review-github-approvals-0"));
         Pick(ask, ("#review-kind-0", 2));
-
         Assert.Equal("2", ask.Find("#review-github-approvals-0").GetAttribute("value"));
+        Pick(ask, ("#review-kind-0", 1));
+        ask.Find("#review-link-0").Change(FIGMA);
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((LINK.Id, string.Empty, ApprovalRule.AtLeast, 2), (sent.KindId, sent.PullRequestUrl, sent.Rule, sent.ApprovalsAsked));
+        Assert.Equal([DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.OMAR.Id], sent.ReviewerIds);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_pull_request_picked_and_left_again_keeps_whom_the_request_asked(string code)
+    {
+        UseLanguage(code);
+        TeamSummary team = new(TEAM, "Studio", null, TeamRights.NONE);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD, DefaultServerAnswers.OMAR], [], [team], [], [LINK, PULL]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        await ask.WaitForElement("#request-approval-open").ClickAsync();
+        ask.WaitForElement("#review-kind-0");
+        ask.Pick("review-reviewers-0", 0);
+        ask.Pick("review-reviewers-0-add", 0);
+        ask.Pick("review-reviewers-0-add", 0);
+        ask.Find("#review-rule-0").Change(((int)ApprovalRule.AtLeast).ToString());
+        ask.Find("#review-approvals-0").Change("3");
+
+        Pick(ask, ("#review-kind-0", 2));
+        Assert.Empty(ask.FindAll("#review-rule-0, #review-approvals-0"));
+        ask.Find("#review-github-approvals-0").Change("1");
+        Pick(ask, ("#review-kind-0", 0));
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((null, TEAM, ApprovalRule.AtLeast, 3), (sent.KindId, sent.TeamId, sent.Rule, sent.ApprovalsAsked));
+        Assert.Equal([DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.OMAR.Id], sent.ReviewerIds);
     }
 
     [Theory]
     [InlineData("en", false)]
     [InlineData("en", true)]
     [InlineData("ar", true)]
-    public void Asking_such_a_type_again_keeps_its_pull_request_and_offers_reviewers_only_when_GitHub_cannot_be_read(string code, bool isUnreadable)
+    public async Task Asking_such_a_type_again_keeps_its_pull_request_and_offers_reviewers_only_when_GitHub_cannot_be_read(string code, bool isUnreadable)
     {
         UseLanguage(code);
         TaskDetail detail = Asked(PULL, string.Empty);
@@ -530,17 +565,19 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
             TypeId = 8,
             IsPending = false,
             Outcome = ReviewOutcome.ChangesRequested,
+            Rule = ApprovalRule.AtLeast,
             ApprovalsAsked = 2,
             PullRequest = new PullRequestView(PULL_URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, isUnreadable, false, true, []),
         };
-        IRenderedComponent<RequestApproval> ask = AskCodeReview(detail with { Review = detail.Review with { Deliverables = [sentBack] } });
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(detail with { Review = detail.Review with { Deliverables = [sentBack] } });
 
         Assert.Empty(ask.FindAll("#review-pull-request-0"));
+        Assert.Equal("2", ask.Find(isUnreadable ? "#review-approvals-0" : "#review-github-approvals-0").GetAttribute("value"));
         Assert.Equal(isUnreadable, ask.FindAll("[id^=review-reviewers-0]:not([id$=refusal])").Count > 0);
         ask.Find("#request-approval-form").Submit();
 
         DeliverableForm sent = SentPart();
-        Assert.Equal((8L, PULL_URL, 0), (sent.TypeId, sent.PullRequestUrl, sent.ReviewerIds.Count));
+        Assert.Equal((8L, PULL_URL, 0, 2), (sent.TypeId, sent.PullRequestUrl, sent.ReviewerIds.Count, sent.ApprovalsAsked));
     }
 
     [Theory]
@@ -610,14 +647,13 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         shown.Find(option.Select).Change(shown.FindAll($"{option.Select} option")[option.Place].GetAttribute("value"));
 
     /// <summary>The request form of <paramref name="task" /> opened on a Code review type that starts with a pull request.</summary>
-    private IRenderedComponent<RequestApproval> AskCodeReview(TaskDetail task)
+    private async Task<IRenderedComponent<RequestApproval>> AskCodeReviewAsync(TaskDetail task)
     {
         OfferedReviewType type = new(8, ReviewKind.WorkReview, "Code review", null, DefaultServerAnswers.SAAD.Id, null, new DateOnly(2026, 12, 18), ApprovalRule.AtLeast, 2, false, false, PULL.Id);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [type], [LINK, PULL]));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(task));
-        ask.WaitForAssertion(() => Assert.NotNull(ask.Find("#ask-type-8")));
-        ask.Find("#ask-type-8").Click();
+        await ask.WaitForElement("#ask-type-8").ClickAsync();
         return ask;
     }
 
