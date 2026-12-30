@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230203614_TodaysUpdates";
+    public override string LastMigrationId => "20261230204441_DailyRoutineDeadlines";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1166,6 +1166,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDoneSaid")
                     .HasColumnType("boolean")
                     .HasColumnName("is_done_said");
+
+                b.Property<bool>("IsReminded")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_reminded");
 
                 b.Property<int>("Outcome")
                     .HasColumnType("integer")
@@ -3900,7 +3904,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("failures");
 
-                b.Property<long>("InboxItemId")
+                b.Property<long?>("InboxItemId")
                     .HasColumnType("bigint")
                     .HasColumnName("inbox_item_id");
 
@@ -3911,6 +3915,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ReceiverId")
                     .HasColumnType("bigint")
                     .HasColumnName("receiver_id");
+
+                b.Property<long>("RecipientId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("recipient_id");
 
                 b.Property<bool>("ShouldWaitForReminderHour")
                     .HasColumnType("boolean")
@@ -3928,6 +3936,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("InboxItemId")
                     .HasDatabaseName("ix_notice_deliveries_inbox_item_id");
+
+                b.HasIndex("RecipientId")
+                    .HasDatabaseName("ix_notice_deliveries_recipient_id");
 
                 b.HasIndex("Channel", "ReceiverId")
                     .HasDatabaseName("ix_notice_deliveries_channel_receiver_id");
@@ -4112,6 +4123,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("daily_routine_audience");
 
+                b.Property<TimeOnly>("DailyRoutineDeadline")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("daily_routine_deadline");
+
+                b.Property<DateOnly?>("DailyRoutineRemindedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("daily_routine_reminded_on");
+
+                b.Property<int>("DailyRoutineReminder")
+                    .HasColumnType("integer")
+                    .HasColumnName("daily_routine_reminder");
+
+                b.PrimitiveCollection<DateOnly[]>("DailyRoutineSkipDates")
+                    .IsRequired()
+                    .HasColumnType("date[]")
+                    .HasColumnName("daily_routine_skip_dates");
+
                 b.PrimitiveCollection<int[]>("DailyRoutineSteps")
                     .IsRequired()
                     .HasColumnType("integer[]")
@@ -4121,6 +4149,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("bigint[]")
                     .HasColumnName("daily_routine_team_ids");
+
+                b.PrimitiveCollection<long[]>("DailyRoutineUnremindedIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("daily_routine_unreminded_ids");
 
                 b.Property<string>("DarkColour")
                     .HasMaxLength(7)
@@ -12302,10 +12335,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("InboxItemId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_notice_deliveries_inbox_items_inbox_item_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notice_deliveries_people_recipient_id");
+
                 b.Navigation("InboxItem");
+
+                b.Navigation("Recipient");
             });
 
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>

@@ -101,7 +101,7 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
     [Fact]
     public async Task It_can_be_written_from_the_Reminder_hour_until_the_day_ends_on_Working_days_only()
     {
-        await ChangeSettingsAsync(form => form.ReminderHour = 13);
+        await ChangeSettingsAsync(form => (form.ReminderHour, form.DailyRoutineDeadline) = (13, new TimeOnly(15, 0)));
         Assert.Equal(TodaysUpdateView.None(TODAY, TimeSpan.FromHours(1)), await ReadAsync(_mona));
         await TestWorkspace.AssertRefusedAsync(Refusal.TodaysUpdateClosed, () => SaveAsync(_mona, TEXT));
 
@@ -235,7 +235,7 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
     {
         await SaveAsync(_mona, TEXT);
 
-        await ChangeSettingsAsync(form => form.ReminderHour = 13);
+        await ChangeSettingsAsync(form => (form.ReminderHour, form.DailyRoutineDeadline) = (13, new TimeOnly(15, 0)));
         Assert.Equal(new TodaysUpdateView(TODAY, TodaysUpdatePhase.ReadOnly, TEXT, TimeSpan.FromHours(1)), await ReadAsync(_mona));
 
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));

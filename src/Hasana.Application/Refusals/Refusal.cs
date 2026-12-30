@@ -1923,4 +1923,10 @@ public enum Refusal
 
     /// <summary>The person saved another text for today since they last saw what was saved.</summary>
     TodaysUpdateSavedMeanwhile,
+
+    /// <summary>The reminder of the Daily routine, or its deadline without a reminder, would not come after the Reminder hour.</summary>
+    DailyRoutineTimesTooEarly,
+
+    /// <summary>The reminder of the Daily routine is not one Hasana has.</summary>
+    UnknownDailyRoutineReminder,
 }

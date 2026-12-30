@@ -337,7 +337,7 @@ public sealed class DailyRoutineBarTests : LocalisedContextBase
     }
 
     private static DailyRoutineView Open(params (DailyRoutineStep Step, int LeftCount)[] steps) =>
-        DailyRoutineView.Open(steps.Select(step => DailyRoutineStepView.Of(step.Step, step.LeftCount)).ToList());
+        DailyRoutineView.Open(steps.Select(step => DailyRoutineStepView.Of(step.Step, step.LeftCount)).ToList(), new DailyRoutineDeadline(new TimeOnly(13, 0), TimeSpan.FromHours(1), null));
 
     private void Answer(DailyRoutineView routine) => Server.Answer<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), routine);
 

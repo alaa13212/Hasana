@@ -95,9 +95,9 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
   Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
 - **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
 
-A notice waits a minute before it goes. Notices of one Inbox group, or of the Due dates one change moved, go as one message with a count and no task names, once a minute passes without another and at most 5 minutes after the first.
+A notice waits a minute before it goes; the reminder of the Daily routine goes at once. Notices of one Inbox group, or of the Due dates one change moved, go as one message with a count and no task names, once a minute passes without another and at most 5 minutes after the first.
 
-When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
+When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox. The reminder of the Daily routine is retried only until the deadline and is never in the Inbox.
 
 Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox. One person can have push on for 20 devices: turning it on for one more ends it on the one they used longest ago.
 
@@ -107,7 +107,7 @@ Hasana can send people the notices of their Inbox as messages in Slack, each to 
 
 It needs:
 
-- **HTTPS and the install's address.** Slack sends people back only to an `https` address. Set `Hasana__PublicUrl` to it, on the worker containers too, because each message links to its Inbox item. While neither it nor `Hasana__Email__PublicUrl` is an `https` address, nobody can connect or link Slack and no message goes there.
+- **HTTPS and the install's address.** Slack sends people back only to an `https` address. Set `Hasana__PublicUrl` to it, on the worker containers too, because each message links to Hasana: to its Inbox item, or for the reminder of the Daily routine to where its first step is done. While neither it nor `Hasana__Email__PublicUrl` is an `https` address, nobody can connect or link Slack and no message goes there.
 - **`Hasana__SecretKey`**, which encrypts the Slack keys. If it is lost or changed, messages stop until an admin pastes the keys again.
 - **A way out to Slack.** Let every `hasana` container make HTTPS connections, on port 443, to `slack.com`. Slack does not need to reach your server; only people's browsers do.
 
@@ -120,7 +120,7 @@ To connect it:
 
 If you move the install to another address, change the redirect URL of the app in Slack, under **OAuth & Permissions**, to the new address with `/notice-channels` after it.
 
-Hasana sends a person about one message a second, and waits as long as Slack asks it to. When Slack cannot be reached, it retries a message for up to an hour and then drops it; the notice stays in the Inbox. When Slack refuses the bot token, Hasana stops sending, tells workspace admins in the Activity of their Inbox and shows the reason on the **Slack** page. Paste a new token of the same Slack workspace there: every link stays, and nothing missed meanwhile is sent. A token of another Slack workspace deletes every link, as **Disconnect Slack** does, and with them every Daily check and what admins said of whose an account is.
+Hasana sends a person about one message a second, and waits as long as Slack asks it to. When Slack cannot be reached, it retries a message for up to an hour and then drops it; the notice stays in the Inbox. The reminder of the Daily routine is retried only until the deadline and is never in the Inbox. When Slack refuses the bot token, Hasana stops sending, tells workspace admins in the Activity of their Inbox and shows the reason on the **Slack** page. Paste a new token of the same Slack workspace there: every link stays, and nothing missed meanwhile is sent. A token of another Slack workspace deletes every link, as **Disconnect Slack** does, and with them every Daily check and what admins said of whose an account is.
 
 ### Daily checks
 
@@ -160,7 +160,7 @@ This serves the reports only. It sends nobody a personal message, and the person
 
 ### What Slack keeps
 
-A message holds the sentence of the Inbox row, a link and up to the first 150 or so letters of what was written. Slack stores it on its servers for as long as your Slack workspace keeps messages, and whoever may export direct messages from that workspace can read it. Hasana does not change or delete a message once it is sent, not even when the task or the comment is deleted, the person is deactivated or Slack is disconnected.
+A message holds the sentence of the Inbox row, a link and up to the first 150 or so letters of what was written; the reminder of the Daily routine holds the steps left, how many rows of the Inbox are New and a link. Slack stores it on its servers for as long as your Slack workspace keeps messages, and whoever may export direct messages from that workspace can read it. Hasana does not change or delete a message once it is sent, not even when the task or the comment is deleted, the person is deactivated or Slack is disconnected.
 
 So a task that not everyone in Hasana may read appears as "a private task" with none of its text, and private projects, portfolios, goals and forms, and any Asana project, without their names. A workspace admin can allow the names and text of private work under **Organisation settings**; the change is listed there. The names of the people who act always appear.
 

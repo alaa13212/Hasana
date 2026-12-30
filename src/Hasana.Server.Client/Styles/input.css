@@ -2055,6 +2055,24 @@
         transition: stroke-dasharray 300ms ease-out;
     }
 
+    /* From the reminder until the deadline. */
+    .daily-routine-button.is-warning {
+        margin-inline-end: 0.5rem;
+        background: color-mix(in oklab, var(--color-warning) 18%, transparent);
+    }
+
+    .daily-routine-button.is-warning .daily-routine-track {
+        stroke: color-mix(in oklab, var(--color-warning) 35%, transparent);
+    }
+
+    .daily-routine-button.is-warning .daily-routine-done {
+        stroke: var(--color-warning);
+    }
+
+    .daily-routine-soon {
+        font-weight: 600;
+    }
+
     .daily-routine-panel {
         gap: 0.5rem;
         inline-size: 22rem;
@@ -2177,6 +2195,33 @@
         #daily-routine-bar {
             padding-inline: 2rem;
         }
+    }
+
+    /* A person's day with the Daily routine, as the settings make it. */
+    .daily-routine-preview {
+        margin-block-start: 0.75rem;
+        padding: 0.875rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        font-size: 0.875rem;
+    }
+
+    .daily-routine-preview h3 {
+        margin-block-end: 0.5rem;
+        font-weight: 600;
+    }
+
+    .daily-routine-preview li {
+        display: flex;
+        gap: 0.75rem;
+        padding-block: 0.25rem;
+    }
+
+    .daily-routine-preview strong {
+        flex: none;
+        inline-size: 5.5rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
     /* On a phone a box under the ring says that every step is done. */

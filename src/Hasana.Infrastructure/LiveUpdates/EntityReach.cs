@@ -681,6 +681,7 @@ internal static class EntityReach
         reach.IsEveryBacklogReached |= change.HasChanged(nameof(Organisation.BacklogCompletionWindowDays));
         if (change.HasChanged(
                 nameof(Organisation.IsDailyRoutineOn), nameof(Organisation.DailyRoutineAudience), nameof(Organisation.DailyRoutineTeamIds), nameof(Organisation.DailyRoutineSteps),
+                nameof(Organisation.DailyRoutineDeadline), nameof(Organisation.DailyRoutineReminder), nameof(Organisation.DailyRoutineSkipDates),
                 nameof(Organisation.ReminderHour), nameof(Organisation.TimeZone), nameof(Organisation.WorkWeek)))
             reach.Items.Add(LiveItem.DailyRoutineSettings);
     }

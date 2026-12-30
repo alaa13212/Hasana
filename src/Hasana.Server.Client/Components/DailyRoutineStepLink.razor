@@ -1,9 +1,10 @@
+@using Hasana.Application.DailyRoutines
 @using Hasana.Domain.DailyRoutines
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
 @inject IDailyRoutineGuide Guide
 
-<a id="@Id" class="@Class" href="@Step.PageOf()" aria-current="@(IsCurrent ? "step" : null)" @onclick="PressAsync">@ChildContent</a>
+<a id="@Id" class="@Class" href="@DailyRoutineLink.PathOf(Step)" aria-current="@(IsCurrent ? "step" : null)" @onclick="PressAsync">@ChildContent</a>
 
 @code {
     /// <summary>The step whose page it opens.</summary>

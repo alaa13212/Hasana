@@ -20,7 +20,7 @@
 
 @if (_isSayingDone || IsOpen)
 {
-    <Dropdown ButtonId="@BUTTON_ID" ContentId="@PANEL_ID" Title="@Localizer["DailyRoutine"]" AriaLabel="@ButtonLabel" ButtonClass="btn-ghost btn-sm daily-routine-button" ContentClass="daily-routine-panel"
+    <Dropdown ButtonId="@BUTTON_ID" ContentId="@PANEL_ID" Title="@Localizer["DailyRoutine"]" AriaLabel="@ButtonLabel" ButtonClass="@($"btn-ghost btn-sm daily-routine-button {(WarnedMinutes is null ? null : "is-warning")}".TrimEnd())" ContentClass="daily-routine-panel"
               IsOpen="_isPanelOpen" IsOpenChanged="TurnPanel">
         <ButtonContent>
             <svg class="daily-routine-ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -33,6 +33,10 @@
             @if (_isSayingDone)
             {
                 <span class="daily-routine-said">@Localizer["DailyRoutineDone"]</span>
+            }
+            else if (WarnedMinutes is { } warned)
+            {
+                <span id="daily-routine-warning">@Localizer["DailyRoutineMinutesShort", warned]</span>
             }
             else
             {
@@ -48,6 +52,10 @@
             else
             {
                 <p id="daily-routine-minutes" class="text-muted">@Localizer["DailyRoutineMinutes".PluralKey(_routine.MinutesLeft), _routine.MinutesLeft]</p>
+                @if (_routine.Deadline is { } deadline)
+                {
+                    <p id="daily-routine-deadline" class="@(WarnedMinutes is null ? "text-muted" : "daily-routine-soon")">@DeadlineWords(deadline)</p>
+                }
                 <ol>
                     @foreach (DailyRoutineStepView step in _routine.Steps)
                     {
@@ -106,6 +114,12 @@
     private RoutineBeginning? _beginning;
     private ITimer? _saying;
 
+    /// <summary>Shows the deadline afresh when what the ring tells of it changes.</summary>
+    private ITimer? _nearing;
+
+    /// <summary>When the routine shown was read.</summary>
+    private DateTimeOffset _readAt;
+
     protected override IEnumerable<LiveItem> Watching => IsOpen
         ? [new(LiveItemKind.DailyRoutine, Person.Id), new(LiveItemKind.Inbox, Person.Id), new(LiveItemKind.MyWork, Person.Id)]
         : [new(LiveItemKind.DailyRoutine, Person.Id)];
@@ -116,9 +130,18 @@
 
     private bool IsOpen => _routine.Phase == DailyRoutinePhase.Open;
 
-    private string ButtonLabel => _isSayingDone
-        ? Localizer["DailyRoutineRingDone"]
-        : Localizer["DailyRoutineRing", _routine.DoneCount, _routine.Steps.Count];
+    /// <summary>How long it is until the deadline, zero or less once it has passed; null without one.</summary>
+    private TimeSpan? UntilDeadline => _routine.Deadline is { } deadline ? deadline.Left - (Clock.GetUtcNow() - _readAt) : null;
+
+    /// <summary>How many minutes, begun ones included, the ring warns are left until the deadline; null while it does not warn.</summary>
+    private int? WarnedMinutes => IsOpen && !_isSayingDone && UntilDeadline is { } left && left > TimeSpan.Zero && left <= _routine.Deadline?.Warning ? MinutesOf(left) : null;
+
+    private string ButtonLabel => this switch
+    {
+        { _isSayingDone: true } => Localizer["DailyRoutineRingDone"],
+        { WarnedMinutes: { } warned } => Localizer["DailyRoutineRingWarning".PluralKey(warned), _routine.DoneCount, _routine.Steps.Count, warned],
+        _ => Localizer["DailyRoutineRing", _routine.DoneCount, _routine.Steps.Count],
+    };
 
     /// <summary>How much of the ring is filled, out of 100.</summary>
     private int DoneShare => _isSayingDone ? 100 : 100 * _routine.DoneCount / _routine.Steps.Count;
@@ -128,6 +151,7 @@
         Navigation.LocationChanged -= ClosePanelOnNewPage;
         _beginning?.Dispose();
         _saying?.Dispose();
+        _nearing?.Dispose();
         await base.DisposeAsync();
     }
 
@@ -173,6 +197,9 @@
         }
     }
 
+    /// <summary>The minutes in <paramref name="left" />, one begun counted whole.</summary>
+    private static int MinutesOf(TimeSpan left) => (int)Math.Ceiling(left.TotalMinutes);
+
     private string LeftWords(DailyRoutineStepView step) => step switch
     {
         { IsDone: true } => Localizer["DailyRoutineStepDone"],
@@ -180,6 +207,38 @@
         { Step: DailyRoutineStep.TodaysUpdate } => Localizer["DailyRoutineNotWritten"],
         _ => Localizer[$"DailyRoutineLeft{step.Step}".PluralKey(step.LeftCount), step.LeftCount],
     };
+
+    /// <summary>When <paramref name="deadline" /> is, how near while the ring warns, and that finishing late is fine once it has passed.</summary>
+    private string DeadlineWords(DailyRoutineDeadline deadline)
+    {
+        string time = deadline.Time.ToTimeOfDay();
+        if (WarnedMinutes is { } warned)
+            return Localizer["DailyRoutineDeadlineIn".PluralKey(warned), time.Isolated(), warned];
+
+        return Localizer[UntilDeadline > TimeSpan.Zero ? "DailyRoutineDeadlineAt" : "DailyRoutineDeadlinePassed", time.Isolated()];
+    }
+
+    /// <summary>Waits for the next moment at which the ring tells something else of the deadline: as it begins to warn, at each minute then, and as the deadline passes.</summary>
+    private void WaitForDeadline()
+    {
+        _nearing?.Dispose();
+        _nearing = null;
+        if (!IsOpen || UntilDeadline is not { } left || left <= TimeSpan.Zero)
+            return;
+
+        TimeSpan warning = _routine.Deadline!.Warning ?? TimeSpan.Zero;
+        TimeSpan wait = left > warning ? left - warning : left - TimeSpan.FromMinutes(MinutesOf(left) - 1);
+        _nearing = Clock.CreateTimer(_ => InvokeAsync(ShowNearer), null, wait, Timeout.InfiniteTimeSpan);
+    }
+
+    private void ShowNearer()
+    {
+        if (HasLeft)
+            return;
+
+        WaitForDeadline();
+        StateHasChanged();
+    }
 
     /// <summary>Shows <paramref name="routine" />, and says that every step is done when no screen has said so.</summary>
     private void Take(DailyRoutineView routine)
@@ -190,7 +249,8 @@
         if (_shouldNoteSaid && _saidDay != routine.FinishedDay)
             SayDone(routine.FinishedDay);
 
-        _routine = routine;
+        (_routine, _readAt) = (routine, Clock.GetUtcNow());
+        WaitForDeadline();
         _hasPanelGone |= _isPanelOpen && !IsOpen && !_isSayingDone;
         _isPanelOpen &= IsOpen || _isSayingDone;
         _beginning ??= new RoutineBeginning(Clock, () => InvokeAsync(ReloadAsync));

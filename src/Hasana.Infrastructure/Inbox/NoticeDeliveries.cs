@@ -1,4 +1,5 @@
 using Hasana.Domain.Inbox;
+using Hasana.Infrastructure.DailyRoutines;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner, IEnumerable<INoticeOutlet> outlets, TimeProvider clock, ILogger<NoticeDeliveries> logger) : INoticeDeliveries
+internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner, IDailyRoutineReminders routineReminders, IEnumerable<INoticeOutlet> outlets, TimeProvider clock, ILogger<NoticeDeliveries> logger) : INoticeDeliveries
 {
     /// <summary>How many deliveries are read at a time.</summary>
     private const int BATCH_SIZE = 64;
@@ -25,7 +26,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         DateTimeOffset now = clock.GetUtcNow();
         IQueryable<NoticeDelivery> ready = (await ReadyAsync(channel, cancellationToken)).Where(delivery => delivery.DueAt <= now);
         List<NoticeDelivery> due = await db.People
-            .SelectMany(person => ready.Where(delivery => delivery.InboxItem.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(maxPerPerson))
+            .SelectMany(person => ready.Where(delivery => delivery.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(maxPerPerson))
             .OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(BATCH_SIZE).Include(delivery => delivery.InboxItem).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, SharedMessageKey> keys = await ReadKeysAsync(due, cancellationToken);
         HashSet<(long ReceiverId, SharedMessageKey Key)> counted = [];
@@ -71,7 +72,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         DateTimeOffset now = clock.GetUtcNow();
         DateTimeOffset? heldFrom = await FindHeldFromAsync(cancellationToken);
         return OutletOf(channel).Free(db.NoticeDeliveries).Where(delivery => delivery.Channel == channel && (delivery.TakenUntil == null || delivery.TakenUntil <= now)
-                                                                              && (!delivery.ShouldWaitForReminderHour || heldFrom == null || delivery.InboxItem.CreatedAt < heldFrom));
+                                                                              && (!delivery.ShouldWaitForReminderHour || heldFrom == null || delivery.InboxItem!.CreatedAt < heldFrom));
     }
 
     /// <summary>The start of today while its Reminder hour is still to come; null once it came.</summary>
@@ -86,7 +87,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
 
     /// <summary>
     ///     The delivery with <paramref name="deliveryId" />, first, and those ready to its receiver that can go in one message with it or with one about its task; none when it is no
-    ///     longer due.
+    ///     longer due. A reminder of the Daily routine goes alone.
     /// </summary>
     private async Task<IReadOnlyList<NoticeDelivery>> ReadBesideAsync(long deliveryId, CancellationToken cancellationToken)
     {
@@ -98,21 +99,24 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         if (await ready.SingleOrDefaultAsync(delivery => delivery.Id == deliveryId && delivery.DueAt <= now, cancellationToken) is not { } picked)
             return [];
 
+        if (picked.InboxItem is not { } pickedItem)
+            return [picked];
+
         IQueryable<NoticeDelivery> others = ready.Where(delivery => delivery.ReceiverId == picked.ReceiverId && delivery.Id != deliveryId).OrderBy(delivery => delivery.Id);
         List<NoticeDelivery> found = [picked];
-        if (picked.InboxItem.TaskId is { } taskId)
-            found.AddRange(await others.Where(delivery => delivery.InboxItem.TaskId == taskId).Take(MAX_BESIDE).ToListAsync(cancellationToken));
+        if (pickedItem.TaskId is { } taskId)
+            found.AddRange(await others.Where(delivery => delivery.InboxItem!.TaskId == taskId).Take(MAX_BESIDE).ToListAsync(cancellationToken));
 
         Dictionary<long, SharedMessageKey> foundKeys = await ReadKeysAsync(found, cancellationToken);
         if (foundKeys.Count == 0)
             return found;
 
         long[] foundIds = found.Select(delivery => delivery.Id).ToArray();
-        List<InboxItem> keyed = found.Where(delivery => foundKeys.ContainsKey(delivery.Id)).Select(delivery => delivery.InboxItem).ToList();
+        List<InboxItem> keyed = found.Where(delivery => foundKeys.ContainsKey(delivery.Id)).Select(delivery => delivery.InboxItem!).ToList();
         string[] groupKeys = keyed.Select(item => item.GroupKey).OfType<string>().Distinct().ToArray();
         Guid[] causeIds = keyed.Where(item => item.GroupKey is null).Select(item => item.CauseId).OfType<Guid>().Distinct().ToArray();
         List<NoticeDelivery> alike = await others
-            .Where(delivery => !foundIds.Contains(delivery.Id) && (groupKeys.Contains(delivery.InboxItem.GroupKey!) || causeIds.Contains(delivery.InboxItem.CauseId!.Value)))
+            .Where(delivery => !foundIds.Contains(delivery.Id) && (groupKeys.Contains(delivery.InboxItem!.GroupKey!) || causeIds.Contains(delivery.InboxItem.CauseId!.Value)))
             .Take(MAX_BESIDE - (found.Count - 1)).ToListAsync(cancellationToken);
         Dictionary<long, SharedMessageKey> alikeKeys = await ReadKeysAsync(alike, cancellationToken);
         HashSet<SharedMessageKey> keys = foundKeys.Values.ToHashSet();
@@ -128,7 +132,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         Dictionary<long, SharedMessageKey> keys = [];
         foreach (NoticeDelivery delivery in deliveries)
         {
-            if (SharedMessageKey.Of(delivery.InboxItem) is { } key)
+            if (delivery.InboxItem is { } item && SharedMessageKey.Of(item) is { } key)
                 keys.Add(delivery.Id, key);
         }
 
@@ -136,14 +140,14 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         if (keyed.Count == 0)
             return keys;
 
-        Dictionary<long, IReadOnlySet<NoticeTopic>> topics = await ReadTopicsAsync(keyed[0].Channel, keyed.Select(delivery => delivery.InboxItem.RecipientId).Distinct().ToArray(), cancellationToken);
-        List<NoticeDelivery> turnedOff = keyed.Where(delivery => !topics[delivery.InboxItem.RecipientId].Contains(delivery.InboxItem.Topic)).ToList();
+        Dictionary<long, IReadOnlySet<NoticeTopic>> topics = await ReadTopicsAsync(keyed[0].Channel, keyed.Select(delivery => delivery.RecipientId).Distinct().ToArray(), cancellationToken);
+        List<NoticeDelivery> turnedOff = keyed.Where(delivery => !topics[delivery.RecipientId].Contains(delivery.InboxItem!.Topic)).ToList();
         if (turnedOff.Count == 0)
             return keys;
 
-        long[] itemIds = turnedOff.Select(delivery => delivery.InboxItemId).Distinct().ToArray();
+        long[] itemIds = turnedOff.Select(delivery => delivery.InboxItemId!.Value).Distinct().ToArray();
         List<long> inFront = await db.InboxItems.Where(item => itemIds.Contains(item.InFrontId!.Value)).Select(item => item.InFrontId!.Value).Distinct().ToListAsync(cancellationToken);
-        foreach (NoticeDelivery delivery in turnedOff.Where(delivery => inFront.Contains(delivery.InboxItemId)))
+        foreach (NoticeDelivery delivery in turnedOff.Where(delivery => inFront.Contains(delivery.InboxItemId!.Value)))
             keys.Remove(delivery.Id);
 
         return keys;
@@ -163,9 +167,12 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         NoticeDelivery picked = beside[0];
         try
         {
-            long recipientId = picked.InboxItem.RecipientId;
+            if (picked.InboxItem is null)
+                return JoinedNotices.OfDailyRoutine(picked.Id, await routineReminders.FindMessageAsync(picked, cancellationToken));
+
+            long recipientId = picked.RecipientId;
             IReadOnlySet<NoticeTopic> topics = (await ReadTopicsAsync(picked.Channel, [recipientId], cancellationToken))[recipientId];
-            List<WaitingNotice> waiting = beside.Select(delivery => new WaitingNotice(delivery.Id, delivery.InboxItem, delivery.QueuedAt)).ToList();
+            List<WaitingNotice> waiting = beside.Select(delivery => new WaitingNotice(delivery.Id, delivery.InboxItem!, delivery.QueuedAt)).ToList();
             return await joiner.JoinAsync(new WaitingNotices(waiting[0], waiting, topics) { CanNamePrivateWork = receiver.CanNamePrivateWork }, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -262,7 +269,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         if (done.Count == 0)
             return;
 
-        long[] itemIds = done.Select(delivery => delivery.InboxItemId).ToArray();
+        long[] itemIds = done.Select(delivery => delivery.InboxItemId).OfType<long>().ToArray();
         await db.ChangeHoldingAsync($"SELECT 1 FROM inbox_items WHERE id = ANY({itemIds}) ORDER BY id FOR NO KEY UPDATE", async () =>
         {
             await Among(done).ExecuteDeleteAsync(cancellationToken);

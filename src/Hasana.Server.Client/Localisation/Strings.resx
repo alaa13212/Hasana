@@ -13981,7 +13981,7 @@
     <value>Notice channels</value>
   </data>
   <data name="NoticeChannelsIntro" xml:space="preserve">
-    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and what is sent.</value>
+    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and which of it is sent. A reminder of the Daily routine comes whatever you choose to be sent.</value>
   </data>
   <data name="NoticeChannelPush" xml:space="preserve">
     <value>Push</value>
@@ -13996,7 +13996,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone. Only daily checks post in channels.</value>
+    <value>People who link their Slack account get messages from Hasana there, to them alone: what they choose of what arrives in their Inbox, and the reminder of the Daily routine. Only daily checks post in channels.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>Connected to the Slack workspace {0}.</value>
@@ -17032,7 +17032,7 @@
     <value>Steps of the Daily routine</value>
   </data>
   <data name="DailyRoutineHint" xml:space="preserve">
-    <value>On Working days, a ring at the top of Hasana leads people through these steps from the Reminder hour on. No message goes out, and nobody else sees how far a person is.</value>
+    <value>On Working days, a ring at the top of Hasana leads people through these steps from the Reminder hour on. Nobody else sees how far a person is.</value>
   </data>
   <data name="DailyRoutineTeams" xml:space="preserve">
     <value>Teams with the Daily routine</value>
@@ -17168,5 +17168,125 @@
   </data>
   <data name="TodaysUpdateSavedText" xml:space="preserve">
     <value>The saved text</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineDeadline" xml:space="preserve">
+    <value>Deadline of the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineReminder" xml:space="preserve">
+    <value>Reminder of the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSkipDates" xml:space="preserve">
+    <value>Skip dates of the Daily routine</value>
+  </data>
+  <data name="DailyRoutineDeadlineHint" xml:space="preserve">
+    <value>In the organisation’s time zone. It can still be finished later that day.</value>
+  </data>
+  <data name="DailyRoutineReminderHint" xml:space="preserve">
+    <value>One message through people’s notice channels, only to those with something left. A time that has passed today counts from the next Working day.</value>
+  </data>
+  <data name="DailyRoutineSkipDatesHint" xml:space="preserve">
+    <value>Nobody has the Daily routine on these dates, such as public holidays. They stay Working days everywhere else.</value>
+  </data>
+  <data name="DailyRoutineReminderNone" xml:space="preserve">
+    <value>No reminder</value>
+  </data>
+  <data name="DailyRoutineReminderQuarterHour" xml:space="preserve">
+    <value>15 minutes before</value>
+  </data>
+  <data name="DailyRoutineReminderHalfHour" xml:space="preserve">
+    <value>30 minutes before</value>
+  </data>
+  <data name="DailyRoutineReminderHour" xml:space="preserve">
+    <value>1 hour before</value>
+  </data>
+  <data name="RefusalDailyRoutineTimesTooEarly" xml:space="preserve">
+    <value>The reminder, or the deadline when there is none, must come after the Reminder hour. Choose a later deadline or an earlier Reminder hour.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineReminder" xml:space="preserve">
+    <value>Hasana does not know this choice. Reload the page and try again.</value>
+  </data>
+  <data name="DailyRoutinePreview" xml:space="preserve">
+    <value>A person’s day</value>
+  </data>
+  <data name="DailyRoutinePreviewOff" xml:space="preserve">
+    <value>The Daily routine is off: nobody sees a ring or gets a reminder.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingZero" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOne" xml:space="preserve">
+    <value>The ring appears with {0} step, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingTwo" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingFew" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingMany" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOther" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewReminder" xml:space="preserve">
+    <value>If something is left, the ring takes the warning colour and one message goes out through their notice channels.</value>
+  </data>
+  <data name="DailyRoutinePreviewQuiet" xml:space="preserve">
+    <value>It goes quiet. The routine can still be finished until midnight.</value>
+  </data>
+  <data name="DailyRoutinePreviewDeadline" xml:space="preserve">
+    <value>The deadline passes without a reminder. The routine can still be finished until midnight.</value>
+  </data>
+  <data name="DailyRoutinePreviewNext" xml:space="preserve">
+    <value>Next day</value>
+  </data>
+  <data name="DailyRoutinePreviewClean" xml:space="preserve">
+    <value>The next Working day starts clean.</value>
+  </data>
+  <data name="DailyRoutineMinutesShort" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="DailyRoutineDeadlineAt" xml:space="preserve">
+    <value>Finish by {0}</value>
+  </data>
+  <data name="DailyRoutineDeadlinePassed" xml:space="preserve">
+    <value>The deadline was {0}. Finishing late is fine.</value>
+  </data>
+  <data name="DailyRoutineDeadlineInZero" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOne" xml:space="preserve">
+    <value>Finish by {0}, in {1} minute</value>
+  </data>
+  <data name="DailyRoutineDeadlineInTwo" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInFew" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInMany" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOther" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineRingWarningZero" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningOne" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minute until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningTwo" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningFew" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningMany" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningOther" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
   </data>
 </root>

@@ -69,8 +69,15 @@ internal sealed class PushSender(IHttpClientFactory clients, IPushKeys keys, Pus
         authentication.Subject = from;
 
         PushServiceClient service = new(clients.CreateClient(HTTP_CLIENT_NAME)) { AutoRetryAfter = false };
-        Lib.Net.Http.WebPush.PushMessage content = new(JsonSerializer.Serialize(message, JSON)) { TimeToLive = (int)LIFETIME.TotalSeconds };
+        Lib.Net.Http.WebPush.PushMessage content = new(JsonSerializer.Serialize(message, JSON)) { TimeToLive = (int)LifetimeOf(message).TotalSeconds };
         await service.RequestPushMessageDeliveryAsync(target, content, authentication, VapidAuthenticationScheme.Vapid, cancellationToken);
+    }
+
+    /// <summary>How long the push service is to keep <paramref name="message" />: until it is of no more use, at most <see cref="LIFETIME" />.</summary>
+    private TimeSpan LifetimeOf(PushMessage message)
+    {
+        TimeSpan left = message.EndsAt - clock.GetUtcNow() ?? LIFETIME;
+        return left < TimeSpan.Zero ? TimeSpan.Zero : left < LIFETIME ? left : LIFETIME;
     }
 
     private PushOutcome OutcomeOf(PushServiceClientException exception) => exception.StatusCode switch

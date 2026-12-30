@@ -65,7 +65,7 @@ internal sealed class DailyRoutineGuide : IDailyRoutineGuide, IDisposable
     {
         DailyRoutineStep? step = _chosen ?? Step;
         _chosen = null;
-        Step = step is { } opened && _navigation.IsOn(opened.PageOf()) ? opened : null;
+        Step = step is { } opened && _navigation.IsOn(DailyRoutineLink.PathOf(opened)) ? opened : null;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

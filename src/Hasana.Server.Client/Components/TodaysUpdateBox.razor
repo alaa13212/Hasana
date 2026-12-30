@@ -18,7 +18,7 @@
 
 @if (_update is { } update && (update.CanWrite || update.IsSaved || _isTyped))
 {
-    <section id="@ID" class="todays-update" aria-labelledby="@TITLE_ID">
+    <section id="@DailyRoutineLink.TODAYS_UPDATE_ID" class="todays-update" aria-labelledby="@TITLE_ID">
         <h2 id="@TITLE_ID">
             @if (update.IsSaved && !_isTyped && !_isSaving)
             {
@@ -60,10 +60,6 @@
 <LeaveUnsaved Id="todays-update-leave" IsUnsaved="() => _isTyped" IsKeptAt="IsHome" OnStay="() => Elements.FocusAsync(TEXT_ID)"/>
 
 @code {
-    /// <summary>The address that shows the box in view on the Home page.</summary>
-    public const string PLACE = $"{Home.ROUTE}#{ID}";
-
-    private const string ID = "todays-update";
     private const string TITLE_ID = "todays-update-title";
     private const string FOLD_ID = "todays-update-fold";
     private const string TEXT_ID = "todays-update-text";

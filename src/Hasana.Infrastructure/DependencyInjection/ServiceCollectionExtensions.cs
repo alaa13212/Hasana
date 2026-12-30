@@ -487,6 +487,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IPrivateNoteService, PrivateNoteService>();
         services.AddScoped<IDailyRoutineKeeper, DailyRoutineKeeper>();
+        services.AddScoped<IDailyRoutineReminders, DailyRoutineReminders>();
         services.AddScoped<IDailyRoutineService, DailyRoutineService>();
         services.AddScoped<ITodaysUpdateService, TodaysUpdateService>();
         services.AddScoped<IWidgetTeams, WidgetTeams>();
@@ -572,6 +573,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<LeftTextPictureWorker>();
         services.AddHostedService<OldDailyRoutineWorker>();
         services.AddHostedService<OpenDailyRoutineWorker>();
+        services.AddHostedService<DailyRoutineReminderWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

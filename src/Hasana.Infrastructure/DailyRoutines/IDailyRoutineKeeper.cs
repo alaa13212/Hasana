@@ -22,4 +22,10 @@ internal interface IDailyRoutineKeeper
 
     /// <summary>Runs <paramref name="change" /> with <see cref="ReadUpdateStepAsync" />, which stays true until it is saved.</summary>
     Task ChangeHoldingUpdateStepAsync(long personId, Func<TodaysUpdateStep, Task> change, CancellationToken cancellationToken);
+
+    /// <summary>Notes that the person with <paramref name="personId" /> was reminded today and saves what <paramref name="queue" /> adds, when the reminder is due, a step is left and none went out to them today; opens a day not begun.</summary>
+    Task RemindAsync(long personId, Action queue, CancellationToken cancellationToken);
+
+    /// <summary>What is left now of the routine that the person with <paramref name="personId" /> had at <paramref name="queuedAt" />; null when nothing is, its deadline has passed, the person is deactivated or the organisation has no reminder any more.</summary>
+    Task<DailyRoutineLeft?> FindLeftAsync(long personId, DateTimeOffset queuedAt, CancellationToken cancellationToken);
 }

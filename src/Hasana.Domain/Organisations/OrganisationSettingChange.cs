@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.DailyChecks;
@@ -18,9 +17,6 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
     /// <summary>Where the kind of measure stands in a recorded Weekly capacity.</summary>
     private const int CAPACITY_KIND_PART = 2;
-
-    /// <summary>How a time of day is recorded, such as 09:30.</summary>
-    private const string TIME_FORMAT = "HH:mm";
 
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
@@ -144,7 +140,7 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     };
 
     private static string[] Describe(string channelName, DailyCheckValues? check) =>
-        check is null ? [] : [channelName, check.Time.ToString(TIME_FORMAT, CultureInfo.InvariantCulture), check.Language.Code, check.Reasons.ToString()];
+        check is null ? [] : [channelName, check.Time.ToTimeOfDay(), check.Language.Code, check.Reasons.ToString()];
 
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
         (measure.IsDuration, capacity) switch

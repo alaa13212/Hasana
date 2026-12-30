@@ -109,6 +109,20 @@ public sealed class OrganisationSettingsFormTests
         Assert.Equal((7, 7, 10), (form.MemberCapacity, form.Before.MemberCapacity, form.ReminderHour));
     }
 
+    [Fact]
+    public void An_added_Skip_date_stays_when_only_the_day_turned_since_the_settings_were_read()
+    {
+        DateOnly today = new(2026, 12, 9);
+        OrganisationSettingsForm form = new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = [DayOfWeek.Sunday], DailyRoutineSkipDates = [today.AddDays(-1), today.AddDays(2)] }.ToForm();
+        form.DailyRoutineSkipDates = [.. form.DailyRoutineSkipDates, today.AddDays(5)];
+
+        form.DropPassedSkipDates(today);
+        form.Take(new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = [DayOfWeek.Sunday], DailyRoutineSkipDates = [today.AddDays(2)] }, shouldDropOvertaken: true);
+
+        Assert.Equal([today.AddDays(2), today.AddDays(5)], form.DailyRoutineSkipDates);
+        Assert.Equal([today.AddDays(2)], form.Before.DailyRoutineSkipDates);
+    }
+
     private static OrganisationSettingsForm Form(params string[] presets)
     {
         OrganisationSettingsForm form = new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = [DayOfWeek.Sunday] }.ToForm();
