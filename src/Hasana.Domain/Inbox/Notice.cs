@@ -44,7 +44,7 @@ public sealed record Notice
     /// <summary>The verdict the notice tells of or that mentions the recipients or their team, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in or was returned to, whose triage target passed, asked to review or decide, whose Intake a task left for a person, that a task was sent to instead of its assignee, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 
     /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>

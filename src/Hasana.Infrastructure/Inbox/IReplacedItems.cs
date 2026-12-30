@@ -11,7 +11,7 @@ internal interface IReplacedItems
 
     /// <summary>
     ///     Of <paramref name="delivered" />, those no later one of them replaces, each in the newest item outside the Archive it takes the place of among those with <paramref name="heldIds" />;
-    ///     the other items it replaces are deleted.
+    ///     the other items it replaces are deleted, and one that asks for more loses the Review rounds the notice takes over.
     /// </summary>
     Task<IReadOnlyList<DeliveredNotice>> PlaceAsync(IReadOnlyList<DeliveredNotice> delivered, long[] heldIds, CancellationToken cancellationToken);
 }

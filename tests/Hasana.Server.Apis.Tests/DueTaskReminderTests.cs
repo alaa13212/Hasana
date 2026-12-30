@@ -55,12 +55,27 @@ public sealed class DueTaskReminderTests(PostgresContainer postgres) : InboxNews
         await RemindAsync();
 
         await Cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Asked, Day(14)), Ct);
-        Assert.True(Assert.Single(await RemindersAsync()).Standing.IsSettled);
+        InboxItemView moved = Assert.Single(await RemindersAsync());
+        Assert.Equal((false, true), (moved.IsNew, moved.Standing.IsSettled));
 
         GoTo(14);
         await RemindAsync();
         InboxItemView again = Assert.Single(await RemindersAsync());
         Assert.Equal((NoticeKind.TaskDue, true, false), (again.Kind, again.IsNew, again.Standing.IsSettled));
+    }
+
+    [Fact]
+    public async Task Word_of_a_late_task_settles_when_the_Due_date_moves_ahead()
+    {
+        await GiveAsync(due: 10);
+        GoTo(13);
+        await RemindAsync();
+        Assert.True(Assert.Single(await RemindersAsync()).IsNew);
+
+        await Cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Asked, Day(14)), Ct);
+
+        InboxItemView late = Assert.Single(await RemindersAsync());
+        Assert.Equal((NoticeKind.TaskLate, false, true), (late.Kind, late.IsNew, late.Standing.IsSettled));
     }
 
     [Fact]

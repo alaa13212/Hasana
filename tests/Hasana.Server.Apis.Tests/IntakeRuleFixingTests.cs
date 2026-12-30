@@ -30,8 +30,9 @@ public sealed class IntakeRuleFixingTests(PostgresContainer postgres) : RuleFixi
         await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = requests }, Ct);
         await Rules.RunAsync();
         Assert.All(await HealthsAsync(), health => Assert.Equal(RuleHealth.Works, health));
+        Assert.Equal((0, 0), await NewsAsync(Cast.Sami));
         await Cast.Workspace.Server.Api<IDeletionService>(Cast.Sami.Browser).DeleteProjectAsync(requests, Ct);
-        Assert.Equal((4, 4), await ToldAsync(Cast.Sami));
+        Assert.Equal(((2, 2), (2, 2)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
     }
 
     [Fact]
@@ -66,9 +67,9 @@ public sealed class IntakeRuleFixingTests(PostgresContainer postgres) : RuleFixi
         Assert.Equal((0, 2), await ToldAsync(Cast.Sami));
 
         await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = requests, Name = "size", Kind = CustomFieldKind.Text }, Ct);
-        await Rules.RunAsync();
+        Assert.Equal((0, 0), await NewsAsync(Cast.Sami));
         await RenameAsync(Assert.Single(await Cast.Mona.Fields.GetProjectFieldsAsync(requests, Ct), field => field.Name == "size").Id, "Shape");
-        Assert.Equal((0, 4), await ToldAsync(Cast.Sami));
+        Assert.Equal(((0, 2), (0, 2)), (await ToldAsync(Cast.Sami), await NewsAsync(Cast.Sami)));
     }
 
     [Theory]

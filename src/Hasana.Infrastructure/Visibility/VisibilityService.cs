@@ -1,6 +1,5 @@
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
-using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -21,11 +20,9 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
 
     public async Task<IReadOnlyList<ReadScope>> GetScopesOfAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
-        List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
-        ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken))
-            .ToLookup(membership => membership.PersonId);
+        IReadOnlyDictionary<long, WorkspaceStanding> standings = await db.ReadStandingsAsync(personIds, cancellationToken);
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        return people.Select(person => new ReadScope(person.Id, ReachIn(tree, WorkspaceStanding.Of(person, memberships[person.Id])))).ToList();
+        return standings.Select(own => new ReadScope(own.Key, ReachIn(tree, own.Value))).ToList();
     }
 
     public async Task<IReadOnlySet<AccessItem>> ReadableAmongAsync(ReadScope scope, IReadOnlyCollection<AccessItem> items, CancellationToken cancellationToken)

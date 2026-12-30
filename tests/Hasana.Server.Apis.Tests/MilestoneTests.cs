@@ -440,6 +440,19 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_told_of_a_late_Milestone_stops_being_new_once_its_date_moves_ahead()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await CheckOnAsync(DUE.AddDays(1));
+        Assert.True(Assert.Single(await NoticesAsync(_cast.Mona)).IsNew);
+
+        await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED), Ct);
+
+        Assert.False(Assert.Single(await NoticesAsync(_cast.Mona)).IsNew);
+    }
+
+    [Fact]
     public async Task What_told_of_a_late_Milestone_is_dealt_with_once_it_is_reached_moved_or_unmarked()
     {
         await MarkAsync(_cast.Mona, _task);
@@ -455,11 +468,12 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED), Ct);
         Assert.True(await IsSettledAsync());
         await CheckOnAsync(MOVED.AddDays(1));
-        Assert.False(await IsSettledAsync());
+        Assert.Equal((false, true), (await IsSettledAsync(), await IsNewAsync()));
 
         await UnmarkAsync(_cast.Mona, _task);
-        Assert.True(await IsSettledAsync());
+        Assert.Equal((true, false), (await IsSettledAsync(), await IsNewAsync()));
 
+        async Task<bool> IsNewAsync() => Assert.Single(await NoticesAsync(_cast.Mona)).IsNew;
         async Task<bool> IsSettledAsync() => Assert.Single(await NoticesAsync(_cast.Mona)).Standing.IsSettled;
     }
 

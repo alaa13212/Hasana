@@ -9,10 +9,10 @@ namespace Hasana.Infrastructure.Extensions;
 internal static class GivenReasonExtensions
 {
     /// <summary>The changes a person tells the reason of to whoever is told that they made them.</summary>
-    public static readonly ActivityKind[] REASONED = [ActivityKind.Declined, ActivityKind.ReviewDeclined, ActivityKind.ReturnedToIntake];
+    public static readonly ActivityKind[] REASONED = Enum.GetValues<NoticeKind>().Select(kind => NoticeFacts.Of(kind).Reason).OfType<ActivityKind>().Distinct().ToArray();
 
     /// <summary>Whether a notice of <paramref name="kind" /> tells of one of <see cref="REASONED" />.</summary>
-    public static bool HasReason(this NoticeKind kind) => kind is NoticeKind.Declined or NoticeKind.ReviewDeclined or NoticeKind.ReturnedToIntake;
+    public static bool HasReason(this NoticeKind kind) => NoticeFacts.Of(kind).Reason is not null;
 
     /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each item had when the item was made, by the id of the item.</summary>
     public static async Task<IReadOnlyDictionary<long, string?>> ReadReasonsAsync(this HasanaDbContext db, long[] itemIds, ActivityKind[] kinds, CancellationToken cancellationToken) =>

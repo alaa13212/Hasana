@@ -1,3 +1,4 @@
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
@@ -5,14 +6,15 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader standings, TimeProvider clock) : IInboxSettling
+internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader standings, IChangeActor actor, TimeProvider clock) : IInboxSettling
 {
-    /// <summary>The kinds that wait for somebody over a task.</summary>
+    /// <summary>The kinds that wait for somebody, whose items are settled when they are about a noted task.</summary>
     private static readonly NoticeKind[] TASK_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind) is { Subject: not InboxSubject.None, Answerer: not InboxAnswerer.Nobody }).ToArray();
 
     private static readonly NoticeKind[] RULE_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).Subject == InboxSubject.Rule).ToArray();
@@ -35,6 +37,9 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
                 case WizardAnswersFile { Attachment.TaskId: { } taskId }:
                     _taskIds.Add(taskId);
                     break;
+                case Attachment { TaskId: { } taskId } attachment when db.Entry(attachment).Property(file => file.DeletedAt).IsModified:
+                    _taskIds.Add(taskId);
+                    break;
                 case Rule rule when entry.State == EntityState.Modified:
                     _ruleIds.Add(rule.Id);
                     break;
@@ -54,14 +59,8 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
             .Where(item => item.SeenAt == null && item.InFrontId == null)
             .Where(item => (taskIds.Contains(item.TaskId!.Value) && TASK_KINDS.Contains(item.Kind)) || (ruleIds.Contains(item.RuleId!.Value) && RULE_KINDS.Contains(item.Kind)))
             .ToListAsync(cancellationToken);
-        Dictionary<long, InboxItem> settled = [];
-        foreach (IGrouping<long, InboxItem> own in asking.GroupBy(item => item.RecipientId))
-        {
-            IReadOnlyDictionary<long, AskedStanding> read = await standings.ReadAsync(own.Key, own.ToList(), cancellationToken);
-            foreach (InboxItem item in own.Where(item => read[item.Id].Standing.IsSettled))
-                settled.Add(item.Id, item);
-        }
-
+        IReadOnlyDictionary<long, AskedStanding> read = await standings.ReadAsync(asking, cancellationToken);
+        Dictionary<long, InboxItem> settled = asking.Where(item => read[item.Id].Standing.IsSettled && !IsClosedByAnother(item)).ToDictionary(item => item.Id);
         if (settled.Count == 0)
             return false;
 
@@ -80,8 +79,12 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
         _ruleIds.Clear();
     }
 
-    /// <summary>Whether the save closes or reopens the task, or moves it to another person, team or place in an Intake.</summary>
+    /// <summary>Whether the item tells its recipient of a task still assigned to them that is closed, and the open change is not theirs.</summary>
+    private bool IsClosedByAnother(InboxItem item) =>
+        NoticeFacts.Of(item.Kind).Subject == InboxSubject.Assignment && item.Task is { IsClosed: true } task && task.AssigneeId == item.RecipientId && actor.PersonId != item.RecipientId;
+
+    /// <summary>Whether the save closes or reopens the task, moves its Due date or it to another person, team or place in an Intake, or makes it a Milestone or none.</summary>
     private static bool HasMovedOn(EntityEntry<TaskItem> entry) =>
         entry.Property(task => task.ClosedAt).IsModified || entry.Property(task => task.AssigneeId).IsModified || entry.Property(task => task.AssigneeTeamId).IsModified
-        || entry.Property(task => task.IntakeEnteredAt).IsModified;
+        || entry.Property(task => task.IntakeEnteredAt).IsModified || entry.Property(task => task.DueDate).IsModified || entry.Property(task => task.IsMilestone).IsModified;
 }
