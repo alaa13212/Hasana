@@ -208,10 +208,10 @@
         if (_isSending)
             return;
 
-        _isTypedSinceSent = false;
         if (!await WaitForFilesAsync())
             return;
 
+        _isTypedSinceSent = false;
         _isSaved = false;
         _isPressing = false;
         _changedWhilePressing.Clear();
