@@ -60,5 +60,12 @@ else
     /// <summary>None, then the kinds that carry a link or a file.</summary>
     private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.Carries.IsMirrored()).Select(kind => (long?)kind.Id)];
 
+    protected override void OnParametersSet()
+    {
+        if (Form.DeliverableKindId is > 0 && Kinds.Count > 0 && Kinds.All(kind => kind.Id != Form.DeliverableKindId))
+            Form.DeliverableKindId = Kinds.FirstOrDefault(kind => kind is { IsBuiltIn: true, Carries: DeliverableCarries.Link })?.Id;
+    }
+
+    /// <summary>The words that offer the kind with <paramref name="kindId" />.</summary>
     private string KindText(long? kindId) => Kinds.FirstOrDefault(kind => kind.Id == kindId) is { } picked ? Localizer.KindName(picked.Carries, picked.Name) : Localizer["NoPreselectedKind"].Value;
 }

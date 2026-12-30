@@ -3960,6 +3960,24 @@
   <data name="DeliverableKindInheritedHint" xml:space="preserve">
     <value>This kind comes from {0}. What you save here replaces it for this team and the teams below.</value>
   </data>
+  <data name="FollowUpperKind" xml:space="preserve">
+    <value>Use the upper team’s again</value>
+  </data>
+  <data name="FollowUpperKindNamed" xml:space="preserve">
+    <value>Use the upper team’s again: {0}</value>
+  </data>
+  <data name="FollowUpperKindConfirm" xml:space="preserve">
+    <value>This team’s own version of {0} goes away. This team, and the teams below that follow it, use the upper team’s again. Deliverables already asked for stay as they are.</value>
+  </data>
+  <data name="FollowDefaultKind" xml:space="preserve">
+    <value>Use Hasana’s default again</value>
+  </data>
+  <data name="FollowDefaultKindNamed" xml:space="preserve">
+    <value>Use Hasana’s default again: {0}</value>
+  </data>
+  <data name="FollowDefaultKindConfirm" xml:space="preserve">
+    <value>This team’s own version of {0} goes away. This team, and the teams below that follow it, use Hasana’s default again. Deliverables already asked for stay as they are.</value>
+  </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>Turned off</value>
   </data>
