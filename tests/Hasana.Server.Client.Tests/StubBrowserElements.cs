@@ -1,11 +1,17 @@
 using Hasana.Server.Client.Browser;
+using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>An <see cref="IBrowserElements" /> that counts the times text was selected and records what was focused, closed and shown.</summary>
 internal sealed class StubBrowserElements : IBrowserElements
 {
+    private readonly List<Func<Task>> _nearing = [];
+
     public int Selections { get; private set; }
+
+    /// <summary>What the page runs when what it has not drawn yet comes near the window, in the order it came to wait for that.</summary>
+    public IReadOnlyList<Func<Task>> Nearing => _nearing;
 
     /// <summary>The ids of the elements the page moved focus to, those it moved to only when focus was lost included.</summary>
     public List<string> Focused { get; } = new();
@@ -235,6 +241,19 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         Neared[elementId] = neared;
         return Task.FromResult<IAsyncDisposable>(Stream.Null);
+    }
+
+    /// <summary>Brings everything the page has not drawn yet near the window, until all of it is drawn.</summary>
+    public async Task NearAllAsync()
+    {
+        while (_nearing.Count > 0)
+            await _nearing[0]();
+    }
+
+    public Task<IAsyncDisposable> WatchNearingAsync(ElementReference element, Func<Task> neared)
+    {
+        _nearing.Add(neared);
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _nearing.Remove(neared)));
     }
 
     public Task EnableResizingAsync(string elementId) => Task.CompletedTask;

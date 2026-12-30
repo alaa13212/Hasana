@@ -18,6 +18,9 @@ public sealed record TimelineRow(TimelineRowKind Kind, string Key, SectionView? 
     /// <summary>Whether the row's task is in other projects only.</summary>
     public bool IsOutside => Task is { IsOutside: true };
 
+    /// <summary>How many rows stand above it.</summary>
+    public int CountAbove => Top / HEIGHT;
+
     /// <summary>The classes that draw the row.</summary>
     public string Class => Kind == TimelineRowKind.Band ? "timeline-row is-section" : Task is { IsUnderParent: true } ? "timeline-row is-subtask" : "timeline-row";
 

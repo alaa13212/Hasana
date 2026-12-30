@@ -15,7 +15,7 @@ public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExc
     public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await SendAsync(route, arguments, cancellationToken);
-        if (IsUtf8(response.Content) && RemoteAnswerReader.Read<TResult>(await response.Content.ReadAsByteArrayAsync(cancellationToken)) is { } answer)
+        if (IsUtf8(response.Content) && await RemoteAnswerReader.ReadAsync<TResult>(await response.Content.ReadAsByteArrayAsync(cancellationToken), cancellationToken) is { } answer)
             return answer;
 
         RemoteEnvelope envelope = await ReadSuccessAsync(route, response, cancellationToken);

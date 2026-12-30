@@ -18,6 +18,9 @@ const GAP_PX = 6;
 /** Marks a menu that is a sheet from the bottom on a phone. */
 const PHONE_SHEET = "data-phone-sheet";
 
+/** What a person does that may scroll what they see. */
+const ACTS = ["pointerdown", "touchstart", "wheel", "keydown"];
+
 /** Moves focus to the text input with this id and selects all its text, unless on a phone; returns whether it did. */
 export function writeUnlessPhone(elementId) {
     if (isPhone() || !document.getElementById(elementId))
@@ -326,7 +329,8 @@ export function scrollSidewaysBy(elementId, left) {
 
 /**
  * Scrolls the element with this id to its opening once, as soon as it is in sight and has one: the element its data-opens-on
- * names at its top, or as many pixels as its data-opens-at says past its left edge.
+ * names at its top, or as many pixels as its data-opens-at says past its left edge. An element opened at its top stays there
+ * while those beside it change their height, until the person presses, scrolls or types.
  */
 export function scrollToOpening(elementId) {
     const element = document.getElementById(elementId);
@@ -347,9 +351,33 @@ export function scrollToOpening(elementId) {
         sizes.disconnect();
         openings.disconnect();
         if (item)
-            element.scrollTo({ top: startOf(firstInSight(item)) });
+            stayAt(item);
         else
             element.scrollTo({ left: Number(opensAt) });
+    }
+
+    function stayAt(item) {
+        const heights = new ResizeObserver(scroll);
+        const acting = new AbortController();
+        for (const child of element.children)
+            heights.observe(child);
+
+        for (const act of ACTS)
+            document.addEventListener(act, stop, { capture: true, passive: true, signal: acting.signal });
+
+        scroll();
+
+        function scroll() {
+            if (item.isConnected)
+                element.scrollTo({ top: startOf(firstInSight(item)) });
+            else
+                stop();
+        }
+
+        function stop() {
+            heights.disconnect();
+            acting.abort();
+        }
     }
 
     function startOf(child) {

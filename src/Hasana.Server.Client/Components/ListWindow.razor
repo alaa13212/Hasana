@@ -1,8 +1,4 @@
 @typeparam TItem
-@using System.Globalization
-@using Hasana.Server.Client.Browser
-@inject IBrowserElements Elements
-@inject IStringLocalizer<Strings> Localizer
 
 @if (IsNewestLast)
 {
@@ -26,7 +22,6 @@
     private int _shownCount;
     private int _hiddenCount;
     private object? _startedFor;
-    private int? _placeToFocus;
 
     /// <summary>The element id of the list that <see cref="ChildContent" /> draws.</summary>
     [Parameter, EditorRequired]
@@ -60,8 +55,10 @@
 
     private RenderFragment? MoreButton => _hiddenCount == 0
         ? null
-        : @<ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer[IsNewestLast ? "ShowEarlierLeft" : "ShowMoreLeft", _hiddenCount.ToString("N0", CultureInfo.CurrentCulture)]"
-                         data-works-offline OnClick="ShowMore"/>;
+        : @<MoreButton ListId="@ListId" LeftCount="_hiddenCount" IsEarlier="IsNewestLast" Class="-ms-3 self-start" FirstNewPlace="FirstNewPlace" FocusId="@FocusIdOf?.Invoke(Items![FirstNewPlace])" OnClick="ShowMore"/>;
+
+    /// <summary>The place in the list of the first item that <see cref="ShowMore" /> adds.</summary>
+    private int FirstNewPlace => IsNewestLast ? 0 : _shownCount;
 
     private int GrownCount => Math.Min(_shownCount * GROWTH, _shownCount + MOST_ADDED);
 
@@ -92,22 +89,9 @@
             TryWiden(kept);
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_placeToFocus is not { } place)
-            return;
-
-        _placeToFocus = null;
-        if (FocusIdOf is null)
-            await Elements.FocusRowAsync(ListId, place);
-        else
-            await Elements.FocusAsync(FocusIdOf(Items![place]));
-    }
-
     private void ShowMore()
     {
         int count = Items!.Count;
-        _placeToFocus = IsNewestLast ? 0 : _shownCount;
         _shownCount = Math.Min(GrownCount, count);
         _hiddenCount = count - _shownCount;
     }

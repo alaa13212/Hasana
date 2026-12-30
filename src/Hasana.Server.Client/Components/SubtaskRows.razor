@@ -43,6 +43,10 @@
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
 
+    /// <summary>The subtasks as they were last read, listed until they are read again; null for none.</summary>
+    [Parameter]
+    public IReadOnlyList<TaskRow>? LastRead { get; set; }
+
     /// <summary>Whether the reader may complete a subtask.</summary>
     [Parameter]
     public Func<TaskRow, bool> CanComplete { get; set; } = _ => false;
@@ -73,6 +77,12 @@
 
     [CascadingParameter]
     private TaskRowEditing? Editing { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _subtasks = LastRead;
+        base.OnInitialized();
+    }
 
     /// <summary>Reads the subtasks; none when the person may no longer read the task.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)

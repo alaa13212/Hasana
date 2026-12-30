@@ -234,7 +234,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
     }
 
     [Fact]
-    public void A_task_that_runs_for_centuries_is_listed_when_it_starts_when_it_is_due_and_in_the_weeks_around_now()
+    public async Task A_task_that_runs_for_centuries_is_listed_when_it_starts_when_it_is_due_and_in_the_weeks_around_now()
     {
         UseLanguage("en");
         TaskRow[] far =
@@ -244,6 +244,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
         ];
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, far)] });
+        await _elements.NearAllAsync();
 
         string[] weeks = page.FindAll("#timeline-agenda section").Select(week => week.Id!).ToArray();
         Assert.Equal(("agenda-week-0001-01-01", "agenda-week-9999-12-26"), (weeks[0], weeks[^1]));

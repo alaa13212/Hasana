@@ -7,7 +7,6 @@
 @inject IUndoableAssignments UndoableAssignments
 @inject IUndoableDates UndoableDates
 @inject IBrowserDocument Document
-@inject TimeProvider Clock
 @inject ILogger<TaskRowEditing> Logger
 
 <RefusalAlert Refusal="Refusal"/>
@@ -15,12 +14,6 @@
 <CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
 
 @code {
-    /// <summary>How many times rows wait <see cref="WAIT" /> for the reader's rights before they show without them.</summary>
-    public const int WAIT_COUNT = 10;
-
-    /// <summary>One wait for the reader's rights; a browser busy for longer uses up no more than one.</summary>
-    public static readonly TimeSpan WAIT = TimeSpan.FromMilliseconds(50);
-
     /// <summary>How many rows show while the others wait.</summary>
     public const int FIRST_ROWS = 30;
 
@@ -44,29 +37,13 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
-    /// <summary>Whether the rows wait for the first read of the reader's rights, for a moment, to show with them at once.</summary>
-    [Parameter]
-    public bool ShouldAwaitRights { get; set; }
-
     /// <summary>Shows a change of a row at once and sends the change; null for rows that change once they are read again.</summary>
     [Parameter]
     public Func<RowChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
-    /// <summary>Whether the rows wait for the reader's rights now.</summary>
-    private bool IsAwaitingRights { get; set; }
-
     protected override bool ShouldShowRecent => true;
 
-    /// <summary>Whether only the first rows show for now: until the reader's rights are known, or until those rows are drawn.</summary>
-    public bool AreOthersWaiting => IsAwaitingRights || _isDrawingFirst;
-
     protected override ReadSource LoadsFor => new(Source);
-
-    public override ValueTask DisposeAsync()
-    {
-        IsAwaitingRights = false;
-        return base.DisposeAsync();
-    }
 
     /// <summary>What the reader may change of <paramref name="task" />; null while that is not known.</summary>
     public TaskRowRights? RightsTo(TaskRow task) => _rights.GetValueOrDefault(task.Id);
@@ -74,7 +51,7 @@
     /// <summary>Those of <paramref name="rows" /> that show now: all of them, or while others wait those of the first <see cref="FIRST_ROWS" /> that <paramref name="visibleIds" /> finds, the tasks on the page that are not folded away.</summary>
     public IReadOnlyList<TRow> ShownNow<TRow>(IReadOnlyList<TRow> rows, Func<TRow, long> idOf, Func<IEnumerable<long>> visibleIds)
     {
-        if (!AreOthersWaiting)
+        if (!_isDrawingFirst)
             return rows;
 
         HashSet<long> first = visibleIds().Take(FIRST_ROWS).ToHashSet();
@@ -88,13 +65,7 @@
     public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form, DateRange dates) =>
         ActAsync(() => ShowAndSendAsync(new RowChange(task.Id, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(DatesChange.Of(task, form))), shouldReload: false);
 
-    protected override void OnInitialized() => IsAwaitingRights = ShouldAwaitRights;
-
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        _hasRendered = true;
-        return firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
-    }
+    protected override void OnAfterRender(bool firstRender) => _hasRendered = true;
 
     private Task MakeAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => ShowAndSendAsync(new RowChange(asked.Form.TaskId, asked.RowOnceMade ?? (row => row)), () => UndoableAssignments.AssignAsync(asked))), shouldReload: false);
 
@@ -105,10 +76,7 @@
     {
         TaskRowRightsQuery query = new() { TaskIds = Tasks.Where(task => !task.IsBeingAdded).Select(task => task.Id).Distinct().ToList() };
         if (query.TaskIds.Count == 0)
-        {
-            IsAwaitingRights = false;
             return;
-        }
 
         try
         {
@@ -120,28 +88,11 @@
             Logger.LogWarning(exception, "Task list: reading the rights to {Count} rows failed.", query.TaskIds.Count);
         }
 
-        if (cancellationToken.IsCancellationRequested)
-            return;
-
-        IsAwaitingRights = false;
-        if (_hasRendered || query.TaskIds.Count <= FIRST_ROWS)
+        if (cancellationToken.IsCancellationRequested || _hasRendered || query.TaskIds.Count <= FIRST_ROWS)
             return;
 
         _isDrawingFirst = true;
         await Document.WhenDrawnAsync();
         _isDrawingFirst = false;
-    }
-
-    /// <summary>Shows the rows without the reader's rights when these are not read in time.</summary>
-    private async Task ShowWhenLateAsync()
-    {
-        for (int wait = 0; wait < WAIT_COUNT && IsAwaitingRights; wait++)
-            await Task.Delay(WAIT, Clock);
-
-        if (!IsAwaitingRights)
-            return;
-
-        IsAwaitingRights = false;
-        StateHasChanged();
     }
 }

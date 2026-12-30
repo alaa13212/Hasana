@@ -1,0 +1,16 @@
+@using Hasana.Server.Client.Timelines
+
+@foreach ((int place, TimelineRow[] block) in Rows.Chunk(TimelineBlock.SIZE).Index())
+{
+    <TimelineBlock @key="place" Rows="block" IsDrawnFirst="place == 0" ChildContent="ChildContent"/>
+}
+
+@code {
+    /// <summary>All the rows of the Timeline, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
+
+    /// <summary>Draws those of the rows given to it.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyList<TimelineRow>> ChildContent { get; set; } = null!;
+}

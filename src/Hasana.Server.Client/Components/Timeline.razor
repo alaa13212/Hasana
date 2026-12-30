@@ -59,26 +59,29 @@
                         {
                             <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
                         }
-                        @foreach (TimelineRow row in _rows)
-                        {
-                            <div @key="row.Key" class="@row.Class" style="@row.Place">
-                                @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
-                                {
-                                    <TimelineBar @ref="_bars[task.Row.Id]" Task="task" Scale="scale" IsOpen="task.Row.Id == OpenTaskId"
-                                                 IsWaitingOnPrivate="Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id)" CanChange="Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id)"
-                                                 CanDraw="CanDrawFrom(row)" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
-                                    <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", task.Row.Name.Isolated()]" @onclick="() => ShowBarAsync(task)">
-                                        <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
-                                        <span class="timeline-task-name"><UserText Text="@task.Row.Name"/></span>
-                                        <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered" IsHeading="true"/>
-                                }
-                            </div>
-                        }
+                        <TimelineBlocks Rows="_rows" Context="rows">
+                            @foreach (TimelineRow row in rows)
+                            {
+                                <div @key="row.Key" class="@row.Class" style="@row.Place">
+                                    @if (row is { Kind: TimelineRowKind.Task, Task: { } task })
+                                    {
+                                        <RenderedOnChange Inputs="InputsOf(row, task, scale)" Context="shown">
+                                            <TimelineBar @ref="_bars[shown.Task.Row.Id]" Task="shown.Task" Scale="shown.Scale!" IsOpen="shown.IsOpen" IsWaitingOnPrivate="shown.IsWaitingOnPrivate" CanChange="shown.CanChange"
+                                                         CanDraw="shown.CanDraw" OnDrawing="ForgetRefusal" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
+                                            <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", shown.Task.Row.Name.Isolated()]" @onclick="() => ShowBarAsync(shown.Task)">
+                                                <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
+                                                <span class="timeline-task-name"><UserText Text="@shown.Task.Row.Name"/></span>
+                                                <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
+                                            </button>
+                                        </RenderedOnChange>
+                                    }
+                                    else
+                                    {
+                                        <TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered" IsHeading="true"/>
+                                    }
+                                </div>
+                            }
+                        </TimelineBlocks>
                         <TimelineLinks Links="_links" OpenTaskId="OpenTaskId" PickedId="@_picked?.LinkId" OnPick="OpenCard"/>
                         <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
                         @foreach (TimelineLine line in _lines)
@@ -139,6 +142,7 @@ else
     private readonly Dictionary<long, TimelineBar> _bars = new();
 
     private TimelineZoom _zoom;
+    private (ProjectDetail Detail, WorkingCalendar Calendar, DateOnly Today)? _laidOut;
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
     private IReadOnlyList<TimelineRow> _rows = [];
@@ -209,7 +213,9 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        LayOut();
+        if (Calendar is { } calendar && _laidOut != (Detail, calendar, calendar.Today))
+            LayOut();
+
         await base.OnParametersSetAsync();
     }
 
@@ -426,6 +432,14 @@ else
         await Elements.FocusIfLostAsync(SCROLL_ID);
     }
 
+    private TimelineRowInputs InputsOf(TimelineRow row, TimelineTask task, TimelineScale scale) => new(task, task.Row.Id == OpenTaskId)
+    {
+        Scale = scale,
+        IsWaitingOnPrivate = Detail.Dependencies.TaskIdsWaitingOnPrivate.Contains(task.Row.Id),
+        CanChange = Detail.Dependencies.ChangeableTaskIds.Contains(task.Row.Id),
+        CanDraw = CanDrawFrom(row),
+    };
+
     /// <summary>Whether the person may link the project's task on <paramref name="row" /> to another one on the chart.</summary>
     private bool CanDrawFrom(TimelineRow row) =>
         row is { IsOutside: false, Task.Row.Id: var taskId }
@@ -445,6 +459,7 @@ else
         if (Calendar is not { } calendar)
             return;
 
+        _laidOut = (Detail, calendar, calendar.Today);
         _rows = TimelineRow.ListOf(Detail);
         _unscheduled = new TimelineTasks(Detail).Unscheduled.ToList();
         IEnumerable<DateOnly> tasks = _rows.Select(row => row.Task).OfType<TimelineTask>().SelectMany(task => new[] { task.Start, task.Due });

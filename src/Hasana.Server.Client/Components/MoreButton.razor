@@ -1,0 +1,47 @@
+@using System.Globalization
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<ActionButton Id="@($"{ListId}-more")" Class="@($"btn-ghost btn-sm {Class}")" Text="@Localizer[IsEarlier ? "ShowEarlierLeft" : "ShowMoreLeft", LeftCount.ToString("N0", CultureInfo.CurrentCulture)]" data-works-offline OnClick="ShowAsync"/>
+
+@code {
+    /// <summary>The element id of the list whose further items the button shows.</summary>
+    [Parameter, EditorRequired]
+    public string ListId { get; set; } = string.Empty;
+
+    /// <summary>How many items do not show yet.</summary>
+    [Parameter, EditorRequired]
+    public int LeftCount { get; set; }
+
+    /// <summary>Whether those are earlier items, not later ones.</summary>
+    [Parameter]
+    public bool IsEarlier { get; set; }
+
+    /// <summary>The place in the list, counted from 0, of the first item the button shows, whose row takes focus.</summary>
+    [Parameter, EditorRequired]
+    public int FirstNewPlace { get; set; }
+
+    /// <summary>The element id that takes focus in place of that row; null for the row.</summary>
+    [Parameter]
+    public string? FocusId { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Shows more items.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+
+    /// <summary>Shows more items and moves focus to the first of them once it is drawn.</summary>
+    private async Task ShowAsync()
+    {
+        (int place, string? focusId) = (FirstNewPlace, FocusId);
+        await OnClick.InvokeAsync();
+        await Task.Yield();
+        if (focusId is null)
+            await Elements.FocusRowAsync(ListId, place);
+        else
+            await Elements.FocusAsync(focusId);
+    }
+}
