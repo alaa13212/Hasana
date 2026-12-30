@@ -78,7 +78,7 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
         await reach.RecordCapacityAsync(db, form.PersonId, cancellationToken);
     }
 
-    private Task UpsertAsync<T>(IQueryable<T> scope, T capacity, CancellationToken cancellationToken) where T : WeeklyCapacityBase =>
+    private Task UpsertAsync(IQueryable<WeeklyCapacityOverride> scope, WeeklyCapacityOverride capacity, CancellationToken cancellationToken) =>
         db.ChangeResolvingConflictsAsync(async () =>
         {
             WeeklyCapacityMeasureKind kind = capacity.Kind;
@@ -89,11 +89,11 @@ internal sealed class WeeklyCapacityService(HasanaDbContext db, ICurrentPerson c
             if (updated > 0)
                 return;
 
-            db.Set<T>().Add(capacity);
+            db.WeeklyCapacityOverrides.Add(capacity);
             await db.SaveChangesAsync(cancellationToken);
         });
 
-    private static Task RemoveAsync<T>(IQueryable<T> scope, WeeklyCapacityMeasure measure, CancellationToken cancellationToken) where T : WeeklyCapacityBase
+    private static Task RemoveAsync(IQueryable<WeeklyCapacityOverride> scope, WeeklyCapacityMeasure measure, CancellationToken cancellationToken)
     {
         WeeklyCapacityMeasureKind kind = measure.Kind;
         string fieldName = measure.FieldName;

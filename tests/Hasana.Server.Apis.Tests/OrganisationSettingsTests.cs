@@ -154,6 +154,19 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_change_that_does_not_say_what_all_the_settings_were_is_refused()
+    {
+        await using Install install = await SetUpAsync();
+
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = null!);
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = new OrganisationSettingValues());
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = form.Before with { TimeZone = null! });
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = form.Before with { WorkWeek = null! });
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = form.Before with { DefaultLanguage = null! });
+        await install.AssertRefusedAsync(Refusal.IncompleteSettingsBefore, form => form.Before = form.Before with { DueDateReasonPresets = null! });
+    }
+
+    [Fact]
     public async Task Saving_leaves_what_another_admin_changed_meanwhile_unless_it_changes_the_same_setting()
     {
         await using Install install = await SetUpAsync();

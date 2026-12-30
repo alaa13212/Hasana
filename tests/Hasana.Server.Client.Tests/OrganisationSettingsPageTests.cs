@@ -279,6 +279,21 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task The_note_that_changes_were_saved_goes_as_a_preset_is_dragged()
+    {
+        UseLanguage("en");
+        StubBrowserDragging dragging = new();
+        Services.AddSingleton<IBrowserDragging>(dragging);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        await page.Find("form").SubmitAsync();
+        Assert.Single(page.FindAll("#settings-saved"));
+
+        await page.InvokeAsync(() => dragging.DropAsync(new ItemDrop(1, null, 1)));
+
+        Assert.Empty(page.FindAll("#settings-saved"));
+    }
+
+    [Fact]
     public void Presets_move_by_their_handles_and_no_further_than_the_ends_of_the_list()
     {
         UseLanguage("en");

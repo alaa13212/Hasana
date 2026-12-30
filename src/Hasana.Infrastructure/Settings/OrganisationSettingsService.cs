@@ -11,7 +11,6 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.Settings;
 
@@ -34,26 +33,26 @@ internal sealed class OrganisationSettingsService(
         if (form.AttachmentSizeLimitMegabytes > ceiling.Megabytes)
             throw new RefusedException(Refusal.InvalidAttachmentSizeLimit);
 
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        Organisation organisation = await db.Organisations.FromSql($"SELECT * FROM organisations FOR UPDATE").SingleAsync(cancellationToken);
-        OrganisationSettingsEdit edit = form.ToEdit();
-        if (edit.IsOvertakenBy(OrganisationSettingValues.Of(organisation, ceiling.Megabytes)))
-            throw new RefusedException(Refusal.OrganisationSettingChangedMeanwhile);
+        await db.ChangeHoldingOrganisationAsync(async () =>
+        {
+            Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
+            OrganisationSettingsEdit edit = form.ToEdit();
+            if (edit.IsOvertakenBy(OrganisationSettingValues.Of(organisation, ceiling.Megabytes)))
+                throw new RefusedException(Refusal.OrganisationSettingChangedMeanwhile);
 
-        IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, ceiling.Megabytes);
-        changes.RecordAuthor(admin, clock.GetUtcNow());
-        db.OrganisationSettingChanges.AddRange(changes);
+            IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, ceiling.Megabytes);
+            changes.RecordAuthor(admin, clock.GetUtcNow());
+            db.OrganisationSettingChanges.AddRange(changes);
 
-        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
-        if (changes.Any(change => change.Setting == OrganisationSetting.GoalYearStart))
-            await db.Goals.Where(goal => goal.ClosingUpdateId == null).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.RemindersSetAt, clock.GetUtcNow()), cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+            if (changes.Any(change => change.Setting == OrganisationSetting.GoalYearStart))
+                await db.Goals.Where(goal => goal.ClosingUpdateId == null).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.RemindersSetAt, clock.GetUtcNow()), cancellationToken);
 
-        if (!organisation.IsPushOn)
-            await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
-        if (!organisation.IsSlackOn)
-            await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
+            if (!organisation.IsPushOn)
+                await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
+            if (!organisation.IsSlackOn)
+                await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
+        });
     }
 
     public async Task<int> CountFormsOpenToAnyoneAsync(CancellationToken cancellationToken)

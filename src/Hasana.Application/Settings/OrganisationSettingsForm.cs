@@ -10,6 +10,7 @@ namespace Hasana.Application.Settings;
 public sealed class OrganisationSettingsForm
 {
     /// <summary>The settings as the admin read them, which tell those they changed from the others.</summary>
+    [CompleteSettings]
     public OrganisationSettingValues Before { get; set; } = new();
 
     /// <summary>The organisation's IANA time zone, such as Asia/Riyadh.</summary>

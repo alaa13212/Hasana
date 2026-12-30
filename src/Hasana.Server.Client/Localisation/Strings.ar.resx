@@ -132,6 +132,9 @@
   <data name="CalendarChangeHint" xml:space="preserve">
     <value>تغيير المنطقة الزمنية أو أسبوع العمل لا ينقل أي تاريخ. ما هو متأخر أو مستحق اليوم يتبعهما فورًا.</value>
   </data>
+  <data name="RefusalIncompleteSettingsBefore" xml:space="preserve">
+    <value>لم يُحفظ شيء: الإعدادات كما قرأتها آخر مرة مفقودة أو ناقصة. أعد تحميل الصفحة ثم حاول من جديد.</value>
+  </data>
   <data name="RefusalOrganisationSettingChangedMeanwhile" xml:space="preserve">
     <value>لم يُحفظ شيء: غيّر شخص آخر إعدادًا غيّرته أنت أيضًا. تظهر الآن قيمته الجديدة. راجعها ثم احفظ من جديد.</value>
   </data>

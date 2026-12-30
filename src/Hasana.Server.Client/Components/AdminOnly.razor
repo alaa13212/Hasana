@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (!Person.IsWorkspaceAdmin || Refused == Refusal.NotWorkspaceAdmin)
+@if (!Person.IsStillWorkspaceAdmin(Refused))
 {
     <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
 }

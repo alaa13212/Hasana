@@ -267,7 +267,12 @@
     /// <summary>Checks an answer that changed: at once, or at the end of the press during which it did.</summary>
     private void CheckChangedAnswer(object? sender, FieldChangedEventArgs args)
     {
-        _isSaved = false;
+        if (_isSaved)
+        {
+            _isSaved = false;
+            StateHasChanged();
+        }
+
         _ = OnAnswerChanged.InvokeAsync();
 
         if (_isPressing)
