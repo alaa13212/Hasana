@@ -427,7 +427,7 @@
         SelectionAction.SetRequestedDate => OpenFormAsync(action, SelectionFormKind.RequestedDate),
         SelectionAction.AddToProject => OpenFormAsync(action, SelectionFormKind.Project),
         SelectionAction.Forward => OpenFormAsync(action, SelectionFormKind.Forward),
-        SelectionAction.Claim => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.ClaimAsync(new SelectionClaimForm { TaskIds = [.. TaskIds] }, CancellationToken.None)),
+        SelectionAction.Claim => ChangeUnlessBlockedAsync(() => BlockingOf(action), ClaimAsync),
         SelectionAction.Decline => OpenFormAsync(action, SelectionFormKind.Decline),
         SelectionAction.ReturnToIntake => OpenFormAsync(action, SelectionFormKind.ReturnToIntake),
         SelectionAction.HandOff => OpenFormAsync(action, SelectionFormKind.HandOff),
@@ -459,6 +459,14 @@
         SelectionStatusForm form = new() { TaskIds = [.. TaskIds], Status = status, IsNoticeHeld = true };
         return ChangeNowAsync(SelectionChange.Of(form.TaskIds, row => row.MovedTo(status)), async () =>
             OfferUndo(status, await Selections.SetStatusAsync(form, CancellationToken.None)));
+    }
+
+    /// <summary>Claims every task and says how many are now the person's.</summary>
+    private async Task ClaimAsync()
+    {
+        SelectionClaimForm form = new() { TaskIds = [.. TaskIds] };
+        await Selections.ClaimAsync(form, CancellationToken.None);
+        Shortcuts.Say(Localizer["SelectionClaimed".PluralKey(form.TaskIds.Count), form.TaskIds.Count]);
     }
 
     /// <summary>Declines every task and offers to undo it.</summary>
