@@ -31,11 +31,15 @@ internal interface IDeliverableKinds
 /// <summary>The kinds a task offers, and all the kinds of the teams it offers them of, turned off or not, which stand in <paramref name="Tree" />.</summary>
 internal readonly record struct KindOffering(IReadOnlyList<DeliverableKind> Offered, IReadOnlyList<DeliverableKind> All, TeamTree Tree)
 {
-    /// <summary>The id of the offered kind that <paramref name="offer" /> preselects, as it counts for the team the type is offered through; null for none.</summary>
+    /// <summary>The id of the offered kind that <paramref name="offer" /> preselects, as it counts for the team the type is offered through, or for a team below it that takes its place; null for none.</summary>
     public long? IdPreselectedBy(TypeOffer offer)
     {
         long[] teamIds = Tree.SelfAndAbove(offer.SourceTeamId);
         long? standingId = All.Where(kind => teamIds.Contains(kind.TeamId)).ToList().WithoutShadowed(Tree).IdStandingFor(offer.Type.DeliverableKind);
-        return Offered.Any(kind => kind.Id == standingId) ? standingId : null;
+        if (All.FirstOrDefault(kind => kind.Id == standingId) is not { IsOffered: true } standing)
+            return null;
+
+        TeamTree tree = Tree;
+        return Offered.Where(kind => tree.IsSameOrBelow(kind.TeamId, offer.SourceTeamId) || kind.Id == standing.Id).ToList().IdStandingFor(standing);
     }
 }

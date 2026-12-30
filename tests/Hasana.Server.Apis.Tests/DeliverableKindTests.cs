@@ -5,6 +5,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -193,6 +194,27 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
 
         Assert.Contains(designLink, options.Kinds.Select(kind => kind.Id));
         Assert.Equal(isTurnedOff ? null : studioLink, Assert.Single(options.Types).DeliverableKindId);
+    }
+
+    [Fact]
+    public async Task A_type_of_a_team_whose_kind_a_team_below_shadows_preselects_the_lower_teams_kind()
+    {
+        TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
+        long studioLink = await Cast.Workspace.KindIdAsync(Cast.StudioId, DeliverableCarries.Link);
+        long lowerLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            (await db.Teams.SingleAsync(team => team.Id == Cast.ArtId, Ct)).Name = "Web";
+            db.TeamMemberships.Add(new TeamMembership { PersonId = Cast.Mona.Id, TeamId = Cast.StudioId, Role = TeamRole.Member });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await head.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.StudioId, Name = "Studio check", DeliverableKindId = studioLink }, Ct);
+
+        ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct);
+
+        Assert.DoesNotContain(studioLink, options.Kinds.Select(kind => kind.Id));
+        Assert.Equal(lowerLink, Assert.Single(options.Types).DeliverableKindId);
     }
 
     [Fact]
