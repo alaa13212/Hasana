@@ -486,6 +486,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPrivateNoteService, PrivateNoteService>();
         services.AddScoped<IDailyRoutineKeeper, DailyRoutineKeeper>();
         services.AddScoped<IDailyRoutineService, DailyRoutineService>();
+        services.AddScoped<ITodaysUpdateService, TodaysUpdateService>();
         services.AddScoped<IWidgetTeams, WidgetTeams>();
         services.AddScoped<IWidgetNumbersService, WidgetNumbersService>();
         services.AddScoped<IWidgetProjectsService, WidgetProjectsService>();

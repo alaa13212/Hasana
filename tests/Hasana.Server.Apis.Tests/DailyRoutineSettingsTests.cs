@@ -38,7 +38,7 @@ public sealed class DailyRoutineSettingsTests(PostgresContainer postgres) : IAsy
         OrganisationSettings settings = await Settings.GetAsync(Ct);
 
         Assert.Equal((false, DailyRoutineAudience.Everyone), (settings.IsDailyRoutineOn, settings.DailyRoutineAudience));
-        Assert.Equal([DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork], settings.DailyRoutineSteps);
+        Assert.Equal([DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate], settings.DailyRoutineSteps);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class DailyRoutineSettingsTests(PostgresContainer postgres) : IAsy
             [
                 (OrganisationSetting.DailyRoutine, (string[])["False"], (string[])["True"]),
                 (OrganisationSetting.DailyRoutinePeople, ["Everyone"], ["ChosenTeams", "Art", "Print"]),
-                (OrganisationSetting.DailyRoutineSteps, ["Inbox", "LateTasks", "PlannedWork"], ["Inbox", "Answers"]),
+                (OrganisationSetting.DailyRoutineSteps, ["Inbox", "LateTasks", "PlannedWork", "TodaysUpdate"], ["Inbox", "Answers"]),
             ],
             changes.OrderBy(change => change.Setting).Select(change => (change.Setting, change.From.ToArray(), change.To.ToArray())));
     }

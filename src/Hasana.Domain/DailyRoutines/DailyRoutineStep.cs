@@ -14,4 +14,7 @@ public enum DailyRoutineStep
 
     /// <summary>An open task of theirs is due today or later, or its Due date is paused.</summary>
     PlannedWork,
+
+    /// <summary>The person saved Today's update.</summary>
+    TodaysUpdate,
 }

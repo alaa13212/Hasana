@@ -16839,4 +16839,40 @@
   <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
     <value>{0} طلب ينتظر</value>
   </data>
+  <data name="DailyRoutineStepTodaysUpdate" xml:space="preserve">
+    <value>اكتب ما ستعمله اليوم</value>
+  </data>
+  <data name="DailyRoutineNotWritten" xml:space="preserve">
+    <value>لم يُكتب</value>
+  </data>
+  <data name="TodaysUpdateTitle" xml:space="preserve">
+    <value>ماذا ستعمل اليوم؟</value>
+  </data>
+  <data name="TodaysUpdatePlaceholder" xml:space="preserve">
+    <value>اكتب سطرًا لكل ما ستعمله اليوم</value>
+  </data>
+  <data name="TodaysUpdateHint" xml:space="preserve">
+    <value>لا يقرؤه أحد غيرك، ويختفي غدًا. لا ينشره Hasana في أي مكان.</value>
+  </data>
+  <data name="TodaysUpdateSave" xml:space="preserve">
+    <value>احفظ وانسخ لـ Slack</value>
+  </data>
+  <data name="TodaysUpdateSaved" xml:space="preserve">
+    <value>تحديث اليوم محفوظ</value>
+  </data>
+  <data name="TodaysUpdateCopied" xml:space="preserve">
+    <value>حُفظ ونُسخ. الصقه في Slack.</value>
+  </data>
+  <data name="TodaysUpdateNotCopied" xml:space="preserve">
+    <value>حُفظ، لكن المتصفح لم يسمح لـ Hasana بنسخه. النص محدد: انسخه بنفسك.</value>
+  </data>
+  <data name="RefusalEmptyTodaysUpdate" xml:space="preserve">
+    <value>اكتب أولًا ما ستعمله اليوم.</value>
+  </data>
+  <data name="RefusalTodaysUpdateTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. اختصره واحفظه مرة أخرى.</value>
+  </data>
+  <data name="RefusalTodaysUpdateClosed" xml:space="preserve">
+    <value>لم يعد بالإمكان حفظ تحديث اليوم: انتهى اليوم، أو لم يعد جزءًا من روتينك اليومي الآن. انسخ النص إن كنت لا تزال تحتاجه.</value>
+  </data>
 </root>

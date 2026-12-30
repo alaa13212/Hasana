@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230184654_DailyRoutineDays";
+    public override string LastMigrationId => "20261230194132_TodaysUpdates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1073,6 +1073,28 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_daily_routine_days");
 
                 b.ToTable("daily_routine_days");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.TodaysUpdate", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(10000)
+                    .HasColumnType("character varying(10000)")
+                    .HasColumnName("text");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_todays_updates");
+
+                b.ToTable("todays_updates");
             });
 
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
@@ -11041,6 +11063,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_daily_routine_days_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.TodaysUpdate", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_todays_updates_people_person_id");
 
                 b.Navigation("Person");
             });

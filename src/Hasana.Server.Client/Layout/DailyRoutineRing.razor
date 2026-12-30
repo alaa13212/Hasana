@@ -173,12 +173,18 @@
         }
     }
 
-    private static string PlaceOf(DailyRoutineStep step) => step == DailyRoutineStep.Inbox ? InboxPage.ROUTE : MyTasksPage.ROUTE;
+    private static string PlaceOf(DailyRoutineStep step) => step switch
+    {
+        DailyRoutineStep.Inbox => InboxPage.ROUTE,
+        DailyRoutineStep.TodaysUpdate => TodaysUpdateBox.PLACE,
+        _ => MyTasksPage.ROUTE,
+    };
 
     private string LeftWords(DailyRoutineStepView step) => step switch
     {
         { IsDone: true } => Localizer["DailyRoutineStepDone"],
         { Step: DailyRoutineStep.PlannedWork } => Localizer["DailyRoutineNothingPlanned"],
+        { Step: DailyRoutineStep.TodaysUpdate } => Localizer["DailyRoutineNotWritten"],
         _ => Localizer[$"DailyRoutineLeft{step.Step}".PluralKey(step.LeftCount), step.LeftCount],
     };
 

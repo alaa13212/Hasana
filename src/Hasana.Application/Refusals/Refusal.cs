@@ -1860,4 +1860,13 @@ public enum Refusal
 
     /// <summary>The Daily routine is neither for everyone nor for chosen teams.</summary>
     UnknownDailyRoutineAudience,
+
+    /// <summary>Today's update would be saved without a text.</summary>
+    EmptyTodaysUpdate,
+
+    /// <summary>The text of Today's update is too long.</summary>
+    TodaysUpdateTooLong,
+
+    /// <summary>Today's update was written for another day, or the person has nothing to write today.</summary>
+    TodaysUpdateClosed,
 }

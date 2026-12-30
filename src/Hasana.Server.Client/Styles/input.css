@@ -2148,6 +2148,61 @@
         }
     }
 
+    /* Today's update: a card above the Widgets, and one slim line once it is saved. */
+    .todays-update {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem 1.25rem 1rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        scroll-margin-block-start: calc(var(--topbar-size) + 1rem);
+    }
+
+    .todays-update h2 {
+        font-weight: 600;
+    }
+
+    .todays-update:has(.todays-update-fold[aria-expanded="false"]) {
+        gap: 0;
+        padding-block: 0.25rem;
+    }
+
+    .todays-update-fold {
+        justify-content: flex-start;
+        inline-size: calc(100% + 1.5rem);
+        margin-inline: -0.75rem;
+        padding-inline: 0.75rem;
+    }
+
+    .todays-update-fold > :last-child {
+        margin-inline-start: auto;
+    }
+
+    .todays-update-said {
+        font-size: 0.875rem;
+    }
+
+    .todays-update h2:has(> [aria-expanded="false"]) + .todays-update-said {
+        margin-block-end: 0.5rem;
+    }
+
+    .todays-update-said:empty {
+        display: none;
+    }
+
+    .todays-update-form {
+        max-inline-size: none;
+    }
+
+    .todays-update-form .textarea {
+        field-sizing: content;
+        min-block-size: 5rem;
+        max-block-size: 24rem;
+        resize: none;
+        unicode-bidi: plaintext;
+    }
+
     .create-menu-none {
         max-inline-size: 16rem;
         padding: 0.5rem 0.75rem;

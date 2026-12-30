@@ -66,13 +66,13 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     [Fact]
     public void A_step_is_a_link_to_the_page_where_its_work_is_and_has_no_tick()
     {
-        Answer(Open((DailyRoutineStep.Inbox, 1), (DailyRoutineStep.LateTasks, 1), (DailyRoutineStep.Answers, 1), (DailyRoutineStep.PlannedWork, 1)));
+        Answer(Open((DailyRoutineStep.Inbox, 1), (DailyRoutineStep.LateTasks, 1), (DailyRoutineStep.Answers, 1), (DailyRoutineStep.PlannedWork, 1), (DailyRoutineStep.TodaysUpdate, 1)));
 
         IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
 
-        Assert.Equal([InboxPage.ROUTE, MyTasksPage.ROUTE, MyTasksPage.ROUTE, MyTasksPage.ROUTE], ring.FindAll("ol a").Select(step => step.GetAttribute("href")));
+        Assert.Equal([InboxPage.ROUTE, MyTasksPage.ROUTE, MyTasksPage.ROUTE, MyTasksPage.ROUTE, "/#todays-update"], ring.FindAll("ol a").Select(step => step.GetAttribute("href")));
         Assert.Empty(ring.FindAll("input"));
-        Assert.Equal(["1 waiting", "Nothing planned"], ring.FindAll(".daily-routine-left").Skip(2).Select(left => left.TextContent));
+        Assert.Equal(["1 waiting", "Nothing planned", "Not written"], ring.FindAll(".daily-routine-left").Skip(2).Select(left => left.TextContent));
     }
 
     [Fact]

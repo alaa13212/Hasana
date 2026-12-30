@@ -32,7 +32,7 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
         Assert.Equal(people, page.Find("label:has(#daily-routine-people) .label, label[for=daily-routine-people]").TextContent);
         Assert.Equal([everyone, chosen], page.FindAll("#daily-routine-people option").Select(option => option.TextContent));
         Assert.Equal(steps, page.Find("fieldset:has(#daily-routine-steps-Inbox) legend").TextContent);
-        Assert.Equal([true, true, false, true], page.FindAll("[id^=daily-routine-steps-]").Select(step => step.HasAttribute("checked")));
+        Assert.Equal([true, true, false, true, true], page.FindAll("[id^=daily-routine-steps-]").Select(step => step.HasAttribute("checked")));
         Assert.Contains(inbox, page.Find("label:has(#daily-routine-steps-Inbox)").TextContent, StringComparison.Ordinal);
         Assert.Contains(answers, page.Find("label:has(#daily-routine-steps-Answers)").TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
@@ -53,7 +53,7 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
         OrganisationSettingValues sent = Assert.Single(Sent()).ToEdit().After;
         Assert.Equal((true, DailyRoutineAudience.ChosenTeams), (sent.IsDailyRoutineOn, sent.DailyRoutineAudience));
         Assert.Equal([DefaultServerAnswers.ART], sent.DailyRoutineTeamIds);
-        Assert.Equal([DailyRoutineStep.LateTasks, DailyRoutineStep.Answers, DailyRoutineStep.PlannedWork], sent.DailyRoutineSteps);
+        Assert.Equal([DailyRoutineStep.LateTasks, DailyRoutineStep.Answers, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate], sent.DailyRoutineSteps);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
         IRenderedComponent<OrganisationSettingsPage> page = Open(SETTINGS);
         page.Find("#daily-routine-on").Change(true);
         page.Find("#daily-routine-people").Change("1");
-        foreach (DailyRoutineStep step in new[] { DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork })
+        foreach (DailyRoutineStep step in new[] { DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate })
             page.Find($"#daily-routine-steps-{step}").Change(false);
 
         page.Find("form").Submit();

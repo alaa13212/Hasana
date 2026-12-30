@@ -468,6 +468,10 @@ _Avoid_: Quiet hours
 The steps a person goes through at the start of a Working day, each done by the work itself.
 _Avoid_: Morning ritual
 
+**Today's update**:
+What a person writes that they will do today, as a step of their Daily routine. Nobody else reads it, workspace admins and their own Agents included, and it is gone when the day ends.
+_Avoid_: Status update (that tells how a project goes), Private note
+
 **Inbox**:
 A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.
 

@@ -176,6 +176,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<DailyRoutineDay> DailyRoutineDays => Set<DailyRoutineDay>();
 
+    public DbSet<TodaysUpdate> TodaysUpdates => Set<TodaysUpdate>();
+
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
     public DbSet<ProjectTemplateSection> ProjectTemplateSections => Set<ProjectTemplateSection>();

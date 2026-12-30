@@ -10,6 +10,9 @@ internal sealed class StubBrowserClipboard : IBrowserClipboard
     /// <summary>Whether the browser blocks copying.</summary>
     public bool IsBlocked { get; set; }
 
+    /// <summary>Whether the browser never answers whether it copied a text.</summary>
+    public bool IsSilent { get; set; }
+
     /// <summary>The texts copied, in order.</summary>
     public List<string> Copied { get; } = new();
 
@@ -19,7 +22,7 @@ internal sealed class StubBrowserClipboard : IBrowserClipboard
     public Task<bool> CopyAsync(string text)
     {
         Copied.Add(text);
-        return Task.FromResult(!IsBlocked);
+        return IsSilent ? new TaskCompletionSource<bool>().Task : Task.FromResult(!IsBlocked);
     }
 
     public Task<bool> CopyLinksAsync(IReadOnlyList<CopiedLink> links)

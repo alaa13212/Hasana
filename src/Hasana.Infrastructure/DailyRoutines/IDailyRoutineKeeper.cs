@@ -16,4 +16,10 @@ internal interface IDailyRoutineKeeper
 
     /// <summary>Notes that a screen told the person with <paramref name="personId" /> that every step of today is done.</summary>
     Task NoteDoneSaidAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the person with <paramref name="personId" /> has Today's update to write now.</summary>
+    Task<DailyRoutineStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Runs <paramref name="change" /> with <see cref="ReadStandingAsync" />, which stays true until it is saved.</summary>
+    Task ChangeStandingAsync(long personId, Func<DailyRoutineStanding, Task> change, CancellationToken cancellationToken);
 }
