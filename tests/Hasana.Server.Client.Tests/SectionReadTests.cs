@@ -179,7 +179,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [DefaultServerAnswers.OMAR]);
         await ChangeElsewhereAsync(pane);
 
-        Assert.Contains(DefaultServerAnswers.OMAR.Name, pane.Find("#accept-assignee").TextContent);
+        Assert.Equal("Unassigned", pane.Find("#accept-assignee").TextContent.Trim());
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class SectionReadTests : LocalisedContextBase
 
         await pane.Find("#accept-task").TriggerEventAsync("onclose", EventArgs.Empty);
 
-        Assert.Contains(DefaultServerAnswers.OMAR.Name, pane.Find("#accept-assignee").TextContent);
+        Assert.Equal("Unassigned", pane.Find("#accept-assignee").TextContent.Trim());
     }
 
     [Fact]

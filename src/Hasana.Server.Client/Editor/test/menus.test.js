@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { showMenu } from "../../wwwroot/js/elements.js";
 
+const WIDTH = 1280;
 const HEIGHT = 800;
 const EDGE_PX = 8;
 
@@ -41,7 +42,30 @@ test("a menu over the page knows how wide what opened it is", () => {
 test("a menu over the page starts where what opened it does, from the right in Arabic, and stays in the window", () => {
     assert.equal(open({ top: 100, bottom: 130, left: 40, right: 140 }, 400).left, 40);
     assert.equal(open({ top: 100, bottom: 130, left: 600, right: 700 }, 400, "rtl").left, 440);
-    assert.equal(open({ top: 100, bottom: 130, left: 1200, right: 1270 }, 400).left, 1280 - 260 - EDGE_PX);
+    assert.equal(open({ top: 100, bottom: 130, left: 1200, right: 1270 }, 400).left, WIDTH - 260 - EDGE_PX);
+});
+
+test("a menu over the page that widens as its options arrive stays whole in the window, in English and Arabic", () => {
+    const english = open({ top: 100, bottom: 130, left: 1000, right: 1030 }, 400);
+    assert.equal(english.left, 1000);
+    english.widen(320);
+    assert.deepEqual([english.left, english.right], [WIDTH - EDGE_PX - 320, WIDTH - EDGE_PX]);
+
+    const arabic = open({ top: 100, bottom: 130, left: 250, right: 280 }, 400, "rtl");
+    assert.deepEqual([arabic.left, arabic.right], [20, 280]);
+    arabic.widen(320);
+    assert.deepEqual([arabic.left, arabic.right], [EDGE_PX, EDGE_PX + 320]);
+});
+
+test("a menu over the page that widens under the pointer stays where it is and is narrowed to the window until the pointer leaves", () => {
+    const menu = open({ top: 100, bottom: 130, left: 1000, right: 1030 }, 400);
+
+    menu.point(true);
+    menu.widen(320);
+    assert.deepEqual([menu.left, menu.maxWidth], [1000, WIDTH - EDGE_PX - 1000]);
+
+    menu.point(false);
+    assert.deepEqual([menu.right, menu.maxWidth], [WIDTH - EDGE_PX, null]);
 });
 
 test("the backdrop of a menu over the page is shown before the menu, which stands on it", () => {
@@ -71,7 +95,7 @@ function open(opener, height, direction = "ltr") {
         classList: { remove: name => classes.delete(name), toggle: (name, isOn) => isOn ? classes.add(name) : classes.delete(name) }
     };
     globalThis.window = new EventTarget();
-    globalThis.document = Object.assign(new EventTarget(), { getElementById: () => menu, documentElement: { clientWidth: 1280, clientHeight: HEIGHT } });
+    globalThis.document = Object.assign(new EventTarget(), { getElementById: () => menu, documentElement: { clientWidth: WIDTH, clientHeight: HEIGHT } });
     globalThis.getComputedStyle = () => ({ direction });
     globalThis.ResizeObserver = class {
         constructor(tell) {
@@ -86,7 +110,10 @@ function open(opener, height, direction = "ltr") {
         shown,
         openerSize: style["--opener-size"],
         get left() {
-            return parseFloat(style.left);
+            return style.left ? parseFloat(style.left) : WIDTH - parseFloat(style.right) - menu.offsetWidth;
+        },
+        get right() {
+            return this.left + menu.offsetWidth;
         },
         get top() {
             return style.top ? parseFloat(style.top) : HEIGHT - parseFloat(style.bottom) - menu.offsetHeight;
@@ -97,6 +124,9 @@ function open(opener, height, direction = "ltr") {
         get maxHeight() {
             return style.maxHeight ? parseFloat(style.maxHeight) : null;
         },
+        get maxWidth() {
+            return style.maxWidth ? parseFloat(style.maxWidth) : null;
+        },
         point(isOn) {
             isPointedAt = isOn;
             if (!isOn)
@@ -104,6 +134,10 @@ function open(opener, height, direction = "ltr") {
         },
         grow(size) {
             menu.offsetHeight = size;
+            resize();
+        },
+        widen(size) {
+            menu.offsetWidth = size;
             resize();
         }
     };

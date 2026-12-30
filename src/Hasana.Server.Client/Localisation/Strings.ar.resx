@@ -16434,4 +16434,25 @@
   <data name="ReturnedWithNote" xml:space="preserve">
     <value>أُعيدت: {0}</value>
   </data>
+  <data name="ActivityTaken" xml:space="preserve">
+    <value>تولّى المهمة</value>
+  </data>
+  <data name="NoReadableIntakeTasks" xml:space="preserve">
+    <value>لا شيء مما يمكنك رؤيته ينتظر هنا.</value>
+  </data>
+  <data name="PrivateIntakeTasksOne" xml:space="preserve">
+    <value>مهمة خاصة واحدة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksTwo" xml:space="preserve">
+    <value>مهمتان خاصتان لا يمكنك رؤيتهما</value>
+  </data>
+  <data name="PrivateIntakeTasksFew" xml:space="preserve">
+    <value>{0} مهام خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksMany" xml:space="preserve">
+    <value>{0} مهمة خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="PrivateIntakeTasksOther" xml:space="preserve">
+    <value>{0} مهمة خاصة لا يمكنك رؤيتها</value>
+  </data>
 </root>

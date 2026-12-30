@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Projects;
@@ -224,6 +225,38 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([_task, hidden], Assert.Single(await IntakeAsync(_cast.Lina, _cast.EngineeringId)).Tasks.Select(row => row.Id));
         Assert.Equal([_task, hidden], Assert.Single(await IntakeAsync(_cast.Mona, _cast.EngineeringId)).Tasks.Select(row => row.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => IntakeAsync(outsider, TestWorkspace.UNKNOWN_ID));
+    }
+
+    [Fact]
+    public async Task An_Intake_counts_the_waiting_tasks_its_reader_may_not_see_whatever_the_filter()
+    {
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
+        long hidden = await _cast.Mona.QuickAddAsync(secret, "Merge teams");
+        long closed = await _cast.Mona.QuickAddAsync(secret, "Tell everyone");
+        foreach (long task in new[] { _task, hidden, closed })
+            await _cast.Mona.AssignTeamAsync(task, _cast.EngineeringId);
+
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
+
+        Assert.Equal(1, Assert.Single(await IntakeAsync(_cast.Omar, _cast.EngineeringId)).HiddenCount);
+        Assert.Equal(0, Assert.Single(await IntakeAsync(_cast.Lina, _cast.EngineeringId)).HiddenCount);
+
+        IntakeQuery filtered = new() { TeamId = _cast.EngineeringId, Where = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = ["nothing"] }] } };
+        IntakeGroup none = Assert.Single(await _cast.Workspace.Server.Api<IIntakeService>(_cast.Omar.Browser).GetIntakeAsync(filtered, Ct));
+        Assert.Equal((0, 1), (none.Tasks.Count, none.HiddenCount));
+    }
+
+    [Fact]
+    public async Task An_Intake_tells_who_triages_it_though_its_team_has_nobody_to_assign()
+    {
+        long empty = await _cast.Workspace.CreateTeamAsync("Video", _cast.EngineeringId);
+        await _cast.Mona.AssignTeamAsync(_task, empty);
+
+        IntakeGroup lead = Assert.Single(await IntakeAsync(_cast.Lina, empty));
+        IntakeGroup other = Assert.Single(await IntakeAsync(_cast.Mona, empty));
+
+        Assert.Equal((true, 0), (lead.IsTriagedByReader, lead.Members!.Count));
+        Assert.False(other.IsTriagedByReader);
     }
 
     [Fact]

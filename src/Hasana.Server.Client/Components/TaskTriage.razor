@@ -36,7 +36,7 @@
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="@ACCEPT_ID" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Shortcut="Shortcut.AssignTask" Send="form => form.RequireDueDateAsync()" OnOpening="() => _isDialogOpen = true" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
+                            Shortcut="Shortcut.AssignTask" Send="form => form.RequirePersonAndDueDateAsync()" OnOpening="() => _isDialogOpen = true" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="_assignable.Select(person => (long?)person.Id).ToList()" ItemText="NameOf"
                                  @bind-Value="_accept.PersonId">
                         <Control Context="choice">
@@ -200,12 +200,10 @@
         FillAccept();
     }
 
-    /// <summary>Puts the suggested assignee and Due date in the accept form, leaving what the person picked there while it can still be picked.</summary>
+    /// <summary>Puts the suggested assignee, nobody when none can be picked, and the Due date in the accept form, leaving what the person picked there while it can still be picked.</summary>
     private void FillAccept()
     {
-        long? personId = Detail.SuggestedAssignee is { } suggested && _assignable.Any(person => person.Id == suggested.Id)
-            ? suggested.Id
-            : _assignable.FirstOrDefault()?.Id;
+        long? personId = _assignable.FirstOrDefault(person => person.Id == Detail.SuggestedAssignee?.Id)?.Id;
         DateOnly? dueDate = new AcceptDates(Detail.RequestedDate, Detail.DueDate, Detail.IsRepeatCopyInIntake).DueDateWhenNoneNamed;
         if (_assigneeGuard.ShouldFill(personId, _accept.PersonId) || _assignable.All(person => person.Id != _accept.PersonId))
             _accept.PersonId = personId;

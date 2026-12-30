@@ -103,7 +103,7 @@
 
             @if (Shown == InboxView.Intake)
             {
-                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="OpenTaskId" IsStepReplaced="true" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="OpenTaskId" IsStepReplaced="true" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" OnChanged="ReloadAsync"/>
             }
             else if (contents.ListOf(Shown) is null)
             {

@@ -21,7 +21,7 @@ public interface ITriage
     /// <summary>Accepts <paramref name="task" /> for the person <paramref name="form" /> names, offering to undo it.</summary>
     Task AcceptAsync(TriagedTask task, AssignTaskForm form);
 
-    /// <summary>Assigns <paramref name="task" /> to the caller with <paramref name="personId" />, who claims it.</summary>
+    /// <summary>Assigns <paramref name="task" /> to the caller with <paramref name="personId" />, who claims it and is told so, with nothing to undo it.</summary>
     Task ClaimAsync(TriagedTask task, long? personId);
 
     /// <summary>Moves <paramref name="task" /> to the Intake of the team with <paramref name="teamId" />, offering to undo it.</summary>
