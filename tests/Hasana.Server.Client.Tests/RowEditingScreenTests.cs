@@ -185,14 +185,14 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     }
 
     [Fact]
-    public void My_tasks_offers_the_due_date_of_a_row_too()
+    public async Task My_tasks_offers_the_due_date_of_a_row_too()
     {
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(new MyTaskRow(TASKS.Tasks[1], null, true)));
 
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
 
-        page.WaitForAssertion(() => page.Find($"#my-task-{EMPTY} #due-of-{EMPTY}").Click());
+        await page.WaitForElement($"#my-task-{EMPTY} #due-of-{EMPTY}").ClickAsync();
         Assert.Single(page.FindAll(".date-menu"));
     }
 

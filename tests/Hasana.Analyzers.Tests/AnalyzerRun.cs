@@ -47,6 +47,10 @@ internal static class AnalyzerRun
     public static Task<string[]> IdsInAsync(string assemblyName, params (string Path, string Source)[] files) =>
         IdsAsync(Compile(assemblyName, files));
 
+    /// <summary>What the diagnostics with the id say about the files.</summary>
+    public static async Task<string[]> MessagesAsync(string id, params (string Path, string Source)[] files) =>
+        (await DiagnosticsAsync(Compile(ASSEMBLY_NAME, files))).Where(diagnostic => diagnostic.Id == id).Select(diagnostic => diagnostic.GetMessage()).ToArray();
+
     /// <summary>The ids raised in the last assembly when each compiles against those before it, as a layer compiles against the layers below it.</summary>
     public static Task<string[]> IdsAboveAsync(params (string Name, string Source)[] layers)
     {
@@ -78,13 +82,16 @@ internal static class AnalyzerRun
         return CSharpCompilation.Create(assemblyName, trees, REFERENCES, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
-    private static async Task<string[]> IdsAsync(CSharpCompilation compilation)
+    private static async Task<string[]> IdsAsync(CSharpCompilation compilation) =>
+        (await DiagnosticsAsync(compilation)).Select(diagnostic => diagnostic.Id).Where(id => id.StartsWith(ID_PREFIX, StringComparison.Ordinal)).Distinct().Order().ToArray();
+
+    private static async Task<ImmutableArray<Diagnostic>> DiagnosticsAsync(CSharpCompilation compilation)
     {
         ImmutableArray<Diagnostic> diagnostics = await compilation.WithAnalyzers(ANALYZERS).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
         Diagnostic? crash = diagnostics.FirstOrDefault(diagnostic => diagnostic.Id == ANALYZER_EXCEPTION);
         if (crash is not null)
             throw new InvalidOperationException(crash.GetMessage());
 
-        return diagnostics.Select(diagnostic => diagnostic.Id).Where(id => id.StartsWith(ID_PREFIX, StringComparison.Ordinal)).Distinct().Order().ToArray();
+        return diagnostics;
     }
 }
