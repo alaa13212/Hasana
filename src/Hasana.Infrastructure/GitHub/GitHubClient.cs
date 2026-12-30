@@ -28,7 +28,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
     private const string DECISION_FIELD = "reviewDecision";
 
     private const string PULL_REQUEST_FIELDS = $$"""
-        title state isDraft {{DECISION_FIELD}}
+        title state isDraft mergedAt closedAt {{DECISION_FIELD}}
         latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { id state submittedAt author { __typename login } } }
         reviewRequests(first: 100) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } } }
         """;
@@ -250,6 +250,12 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             "CLOSED" => PullRequestState.Closed,
             _ => PullRequestState.Open,
         };
+        DateTimeOffset? closedAt = state switch
+        {
+            PullRequestState.Merged => TimeOf(pull.GetProperty("mergedAt")),
+            PullRequestState.Closed => TimeOf(pull.GetProperty("closedAt")),
+            _ => null,
+        };
         if (state == PullRequestState.Open && answer.IsDecisionUnknown)
             throw new InvalidOperationException("GitHub could not tell the review decision.");
 
@@ -264,12 +270,14 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         if (isDecidedByReviews && NodesOf(given).Count() < given.GetProperty("nodes").GetArrayLength())
             throw new InvalidOperationException("GitHub hides a review that may decide the outcome.");
 
-        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, answer.AskedAt);
+        return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, closedAt, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, answer.AskedAt);
     }
 
     /// <summary>The nodes of a GraphQL connection, without its null ones.</summary>
     private static IEnumerable<JsonElement> NodesOf(JsonElement connection) =>
         connection.GetProperty("nodes").EnumerateArray().Where(node => node.ValueKind != JsonValueKind.Null);
+
+    private static DateTimeOffset? TimeOf(JsonElement time) => time.ValueKind == JsonValueKind.Null ? null : time.GetDateTimeOffset();
 
     private static SnapshotReview? ReviewOf(JsonElement review)
     {

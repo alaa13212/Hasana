@@ -14,11 +14,12 @@ public sealed class PullRequest : IWorkRecord
     public const int MAX_TITLE_LENGTH = 300;
     public const int MAX_ADDRESS_LENGTH = 500;
 
-    /// <summary>Whether GitHub is asked about a pull request again: an open one, or a closed one whose reopening starts the next round of an open task.</summary>
+    /// <summary>Whether GitHub is asked about a pull request again: an open one, or, while its task is open and its current round is not over, a closed one or a merged one whose merge has not approved that round.</summary>
     public static readonly Expression<Func<PullRequest, bool>> IS_FOLLOWED = pull =>
         pull.State == PullRequestState.Open
-        || (pull.State == PullRequestState.Closed && pull.Deliverable.Review.Task.ClosedAt == null
-            && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null));
+        || (pull.Deliverable.Review.Task.ClosedAt == null
+            && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null
+                && (pull.State == PullRequestState.Closed || round.MirroredOutcome != ReviewOutcome.Approved)));
 
     public long Id { get; set; }
 
@@ -72,7 +73,7 @@ public sealed class PullRequest : IWorkRecord
     /// <summary>Takes over what GitHub says of it; whether anything but the time of the read changed.</summary>
     public bool TakeOver(PullRequestSnapshot snapshot)
     {
-        (string, PullRequestState, bool, bool, ReviewDecision?, string) before = Shown();
+        Shown before = NoteShown();
         List<StandingReview> standing = snapshot.Reviews.OrderBy(review => review.At).Select(review => new StandingReview { Login = review.Login, Kind = review.Kind, At = review.At }).ToList();
         bool hasOtherReviews = !standing.Select(Told).SequenceEqual(StandingReviews.Select(Told));
 
@@ -86,10 +87,14 @@ public sealed class PullRequest : IWorkRecord
         if (hasOtherReviews)
             StandingReviews = standing;
 
-        return hasOtherReviews || Shown() != before;
+        return hasOtherReviews || NoteShown() != before;
 
-        (string, PullRequestState, bool, bool, ReviewDecision?, string) Shown() => (Title, State, IsDraft, IsUnreadable, Decision, string.Join('\n', RequestedNames));
+        Shown NoteShown() => new(Title, State, IsDraft, IsUnreadable, Decision, string.Join('\n', RequestedNames));
 
         static (string, Verdict, DateTimeOffset) Told(StandingReview review) => (review.Login, review.Kind, review.At);
     }
+
+    /// <summary>What a page shows of a pull request beside its reviews and the time of the read.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
+    private sealed record Shown(string Title, PullRequestState State, bool IsDraft, bool IsUnreadable, ReviewDecision? Decision, string RequestedNames);
 }

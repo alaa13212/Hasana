@@ -4239,9 +4239,6 @@
   <data name="PullRequestUnreadable" xml:space="preserve">
     <value>GitHub cannot be read. This is the last state Hasana saw.</value>
   </data>
-  <data name="PullRequestAwaitingMerge" xml:space="preserve">
-    <value>Approved, waiting to be merged</value>
-  </data>
   <data name="ReviewOnGitHub" xml:space="preserve">
     <value>Review on GitHub:</value>
   </data>

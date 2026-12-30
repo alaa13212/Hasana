@@ -305,11 +305,13 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(ReviewOutcome.Pending)]
-    [InlineData(ReviewOutcome.ChangesRequested)]
-    public void The_line_of_several_deliverables_names_GitHub_and_none_of_its_reviewers(ReviewOutcome outcome)
+    [InlineData("en", ReviewOutcome.Pending)]
+    [InlineData("ar", ReviewOutcome.Pending)]
+    [InlineData("en", ReviewOutcome.ChangesRequested)]
+    [InlineData("ar", ReviewOutcome.ChangesRequested)]
+    public void The_line_of_several_deliverables_names_GitHub_and_none_of_its_reviewers(string code, ReviewOutcome outcome)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         WorkReviewView review = Asked(Pull() with { RequestedNames = ["octocat"] }).Review!;
         DeliverableView site = review.Deliverables[0] with { Name = "site#7", Outcome = outcome, IsPending = outcome == ReviewOutcome.Pending };
         DeliverableView shop = site with { Id = 6, Name = "shop#8", Outcome = ReviewOutcome.Approved, IsPending = false };

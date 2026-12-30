@@ -44,6 +44,8 @@
 </p>
 
 @code {
+    private static readonly Named GITHUB = new(null);
+
     /// <summary>The line's element id.</summary>
     [Parameter]
     public string Id { get; set; } = "task-review-status";
@@ -98,7 +100,7 @@
             List<DeliverableView> waiting = Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver).ToList();
             return waiting.SelectMany(deliverable => deliverable.WaitingOn.Select(person => (new Named(person), deliverable)))
                 .Concat(waiting.Where(deliverable => deliverable.PullRequest is { IsDeciding: true, IsAwaitingMerge: false, IsDraft: false })
-                    .Select(deliverable => (GitHub, deliverable)))
+                    .Select(deliverable => (GITHUB, deliverable)))
                 .Concat(waiting.Where(deliverable => deliverable.Team is not null)
                     .Select(deliverable => (new Named(null, deliverable.Team), deliverable)));
         }
@@ -118,8 +120,6 @@
         _ => "RoundWaitingForGitHub",
     };
 
-    private Named GitHub => new(null, GitHubName: Localizer["GitHub"].Value);
-
     /// <summary>Who gave the verdict that decided the outcome, in a current round.</summary>
     private IEnumerable<(Named Who, DeliverableView Deliverable)> Objectors
     {
@@ -129,7 +129,7 @@
             return Spoken.SelectMany(deliverable => deliverable.Rounds[^1].Verdicts
                 .Where(verdict => verdict.IsObjection && verdict.Verdict == deciding)
                 .Select(verdict => (new Named(verdict.GivenBy), deliverable))
-                .Concat(deliverable.Rounds[^1].IsMirrored && deliverable.Outcome == Outcome ? [(GitHub, deliverable)] : []));
+                .Concat(deliverable.Rounds[^1].IsMirrored && deliverable.Outcome == Outcome ? [(GITHUB, deliverable)] : []));
         }
     }
 
@@ -148,8 +148,7 @@
         {
             IReadOnlyList<PersonSummary> people = names.Select(name => name.Who.Person).OfType<PersonSummary>().ToList();
             IReadOnlyList<TeamSummary> teams = names.Select(name => name.Who.Team).OfType<TeamSummary>().ToList();
-            IEnumerable<string> onGitHub = names.Select(name => name.Who.GitHubName).OfType<string>();
-            return @<text><NameList People="people" Teams="teams"/> <UserTextList Texts="onGitHub"/></text>;
+            return @<NameList People="people" Teams="teams"/>;
         }
 
         return @<text>
@@ -159,14 +158,16 @@
                 {
                     @Localizer["ListSeparator"]
                 }
-                <span><UserText Text="@who.Name"/> (<UserTextList Texts="deliverables"/>)</span>
+                <span>@NameOf(who) (<UserTextList Texts="deliverables"/>)</span>
             }
         </text>;
     }
 
-    /// <summary>A person, a team or GitHub itself, as the line names them.</summary>
-    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null, string? GitHubName = null)
+    private RenderFragment NameOf(Named who) => who.Name is { } name ? @<UserText Text="@name"/> : @<bdi>@Localizer["GitHub"]</bdi>;
+
+    /// <summary>A person or a team as the line names them, or GitHub itself when neither.</summary>
+    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null)
     {
-        public string Name => Person?.Name ?? Team?.Name ?? GitHubName!;
+        public string? Name => Person?.Name ?? Team?.Name;
     }
 }

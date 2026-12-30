@@ -5,6 +5,8 @@
         "title": "A recorded pull request: merged",
         "state": "MERGED",
         "isDraft": false,
+        "mergedAt": "2026-12-16T17:12:31Z",
+        "closedAt": "2026-12-16T17:12:31Z",
         "reviewDecision": "APPROVED",
         "latestOpinionatedReviews": {
           "nodes": [

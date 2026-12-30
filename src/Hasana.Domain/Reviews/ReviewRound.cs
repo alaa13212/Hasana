@@ -65,7 +65,7 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
     /// <summary>What GitHub's state of the pull request comes to on a mirrored round.</summary>
     public ReviewOutcome MirroredOutcome { get; set; }
 
-    /// <summary>When the read of GitHub that brought a mirrored round to its outcome was asked; null while it waits.</summary>
+    /// <summary>When the review, merge or close that brought a mirrored round to its outcome was made on GitHub; null while it waits.</summary>
     public DateTimeOffset? MirroredAt { get; set; }
 
     /// <summary>Whether the merge of its pull request approved a mirrored round.</summary>
@@ -105,15 +105,15 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
         set => TeamLateRemindedFor = value;
     }
 
-    /// <summary>Takes the outcome <paramref name="snapshot" /> brings a mirrored round to, keeping what decided one that already had it.</summary>
-    public void Mirror(ReviewOutcome outcome, PullRequestSnapshot snapshot)
+    /// <summary>Takes what <paramref name="decision" /> brings a mirrored round to, keeping what decided one that already had its outcome.</summary>
+    public void Mirror(MirroredDecision decision)
     {
-        if (outcome == MirroredOutcome)
+        if (decision.Outcome == MirroredOutcome)
             return;
 
-        MirroredOutcome = outcome;
-        MirroredAt = outcome == ReviewOutcome.Pending ? null : snapshot.AskedAt;
-        IsApprovedByMerge = snapshot.State == PullRequestState.Merged;
+        MirroredOutcome = decision.Outcome;
+        MirroredAt = decision.At;
+        IsApprovedByMerge = decision.IsByMerge;
     }
 
     /// <summary>Takes the date verdicts are wanted by.</summary>

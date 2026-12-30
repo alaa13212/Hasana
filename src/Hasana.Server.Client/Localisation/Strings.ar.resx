@@ -4239,9 +4239,6 @@
   <data name="PullRequestUnreadable" xml:space="preserve">
     <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها Hasana.</value>
   </data>
-  <data name="PullRequestAwaitingMerge" xml:space="preserve">
-    <value>وُوفق عليه، بانتظار الدمج</value>
-  </data>
   <data name="ReviewOnGitHub" xml:space="preserve">
     <value>المراجعة على GitHub:</value>
   </data>

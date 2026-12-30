@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -540,7 +541,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await DeliverAsync("pull_request_review.submitted", pull);
         DeliverableView approved = await OnlyAsync();
         Assert.Equal((ReviewDecision.Approved, "octocat"), (approved.PullRequest!.ReviewState, Assert.Single(approved.PullRequest.Reviews).Login));
-        Assert.Equal((ReviewOutcome.Approved, false, approved.PullRequest.ReadAt), (approved.Outcome, approved.Rounds[0].IsApprovedByMerge, approved.Rounds[0].MirroredAt));
+        Assert.Equal((ReviewOutcome.Approved, false, HasanaServer.START), (approved.Outcome, approved.Rounds[0].IsApprovedByMerge, approved.Rounds[0].MirroredAt));
 
         pull.Dismiss("octocat");
         pull.Decision = "REVIEW_REQUIRED";
@@ -577,6 +578,42 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.All(deliverables, deliverable => Assert.Equal((PullRequestState.Merged, ReviewOutcome.Approved), (deliverable.PullRequest!.State, deliverable.Outcome)));
         Assert.Equal((approvedAt, false), (deliverables[0].Rounds[0].MirroredAt, deliverables[0].Rounds[0].IsApprovedByMerge));
         Assert.True(deliverables[1].Rounds[0].IsApprovedByMerge);
+    }
+
+    [Theory]
+    [InlineData(null, "APPROVED")]
+    [InlineData("APPROVED", "APPROVED")]
+    [InlineData(null, "CHANGES_REQUESTED")]
+    [InlineData("CHANGES_REQUESTED", "CHANGES_REQUESTED")]
+    public async Task A_review_given_before_the_pull_request_was_linked_decides_the_round_at_the_time_GitHub_tells(string? decision, string review)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.Decision = decision;
+        pull.ReviewedAt = HasanaServer.START.AddDays(-3);
+        pull.Review("octocat", review);
+
+        await RequestAsync(Linked(pull));
+
+        Assert.Equal(HasanaServer.START.AddDays(-3), (await OnlyAsync()).Rounds[0].MirroredAt);
+    }
+
+    [Theory]
+    [InlineData("MERGED")]
+    [InlineData("CLOSED")]
+    public async Task A_merge_or_a_close_read_late_decides_the_round_at_the_time_GitHub_tells(string state)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        pull.State = state;
+        pull.ClosedAt = _workspace.Server.Clock.GetUtcNow().AddMinutes(1);
+        DateTimeOffset closedAt = pull.ClosedAt;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(30));
+
+        await PollAsync();
+
+        Assert.Equal(closedAt, (await OnlyAsync()).Rounds[0].MirroredAt);
     }
 
     [Fact]
@@ -633,6 +670,75 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await _sara.Reviews.GiveVerdictAsync(verdict, Ct);
 
         await WaitForAsync(async () => (await DetailAsync()).Review!.Deliverables[0].Rounds.Count == 2, TimeSpan.FromSeconds(1));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_merge_while_the_task_was_closed_approves_its_round_later_when_GitHub_could_not_be_read_as_the_task_opened_again(bool isOpeningTheTask, bool isSentBack)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm optional = Linked(pull);
+        optional.IsOptional = true;
+        await RequestAsync(optional, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] });
+        if (isSentBack)
+        {
+            pull.Review("octocat", "CHANGES_REQUESTED");
+            await DeliverAsync("pull_request_review.submitted", pull);
+        }
+
+        ReviewOutcome before = isSentBack ? ReviewOutcome.ChangesRequested : ReviewOutcome.Pending;
+        VerdictForm verdict = new() { TaskId = _task, DeliverableId = (await DetailAsync()).Review!.Deliverables[1].Id, Round = 1, Verdict = Verdict.Approve };
+        await _sara.Reviews.GiveVerdictAsync(verdict, Ct);
+        pull.State = "MERGED";
+        await DeliverAsync("pull_request.closed", pull);
+        TaskDetail closed = await DetailAsync();
+        Assert.Equal((WorkStatus.Approved, PullRequestState.Merged, before), (closed.Status, closed.Review!.Deliverables[0].PullRequest!.State, closed.Review.Deliverables[0].Outcome));
+
+        verdict.Verdict = Verdict.RequestChanges;
+        verdict.Comment = "Shorter.";
+        verdict.IsChange = true;
+        GitHub.Uninstalled["alnoor/site"] = true;
+        await _sara.Reviews.GiveVerdictAsync(verdict, Ct);
+        await WaitForAsync(async () => (await DetailAsync()).Review!.Deliverables[0].PullRequest!.IsUnreadable, TimeSpan.FromSeconds(1));
+        GitHub.Uninstalled.Clear();
+        if (isOpeningTheTask)
+        {
+            await WaitForAsync(async () => IsApproved(await DetailAsync()), TimeSpan.FromSeconds(1));
+        }
+        else
+        {
+            await AgeReadsAsync();
+            await PollAsync();
+            Assert.True(IsApproved(await DetailAsync()));
+        }
+
+        int queries = GitHub.Queries;
+        await AgeReadsAsync();
+        await PollAsync();
+        Assert.Equal(queries, GitHub.Queries);
+
+        static bool IsApproved(TaskDetail detail) => detail.Review!.Deliverables[0] is { Outcome: ReviewOutcome.Approved } deliverable && deliverable.Rounds[0].IsApprovedByMerge;
+    }
+
+    [Fact]
+    public async Task A_read_that_changes_nothing_but_its_time_reaches_the_pages_that_show_the_task_and_is_no_change_of_the_Review()
+    {
+        await ConnectAsync();
+        await RequestAsync(Linked(GitHub.Pull(7)));
+        DateTimeOffset readAt = (await OnlyAsync()).PullRequest!.ReadAt;
+        int entries = (await FeedAsync()).Count;
+        int version = await ReviewVersionAsync();
+        ChangeSignal onTask = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, _task), onTask.SignalAsync);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(30));
+
+        await onTask.HearAsync(PollAsync);
+
+        Assert.True((await OnlyAsync()).PullRequest!.ReadAt >= readAt.AddMinutes(30));
+        Assert.Equal((entries, version), ((await FeedAsync()).Count, await ReviewVersionAsync()));
     }
 
     [Fact]
@@ -880,10 +986,10 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("pull_request.approved-without-rule", PullRequestState.Open, ReviewOutcome.Approved)]
-    [InlineData("pull_request.changes-requested", PullRequestState.Open, ReviewOutcome.ChangesRequested)]
-    [InlineData("pull_request.merged", PullRequestState.Merged, ReviewOutcome.Approved)]
-    public async Task A_recorded_GraphQL_reply_is_read_as_GitHub_wrote_it(string reply, PullRequestState state, ReviewOutcome expected)
+    [InlineData("pull_request.approved-without-rule", PullRequestState.Open, ReviewOutcome.Approved, "2026-12-16T19:47:04Z")]
+    [InlineData("pull_request.changes-requested", PullRequestState.Open, ReviewOutcome.ChangesRequested, "2026-12-16T12:45:03Z")]
+    [InlineData("pull_request.merged", PullRequestState.Merged, ReviewOutcome.Approved, "2026-12-16T17:12:31Z")]
+    public async Task A_recorded_GraphQL_reply_is_read_as_GitHub_wrote_it(string reply, PullRequestState state, ReviewOutcome expected, string decidedAt)
     {
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
@@ -895,6 +1001,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         DeliverableView read = await OnlyAsync();
         Assert.Equal((pull.Recorded["title"]!.GetValue<string>(), state, expected), (read.PullRequest!.Title, read.PullRequest.State, read.Outcome));
         Assert.NotEmpty(read.Rounds[^1].GitHubReviews!);
+        Assert.Equal(DateTimeOffset.Parse(decidedAt, CultureInfo.InvariantCulture), read.Rounds[^1].MirroredAt);
     }
 
     [Fact]
@@ -1172,6 +1279,12 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Single(await db.InboxItems.Where(item => item.RecipientId == member.Id && item.Kind == expected.Kind && item.TaskId == expected.TaskId && item.ActorKind == ActorKind.GitHub).ToListAsync(Ct));
+    }
+
+    private async Task<int> ReviewVersionAsync()
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        return await db.WorkReviews.Where(review => review.TaskId == _task).Select(review => review.Version).SingleAsync(Ct);
     }
 
     /// <summary>Makes every read of a pull request half an hour older.</summary>
