@@ -89,10 +89,13 @@
 
     protected override void OnInitialized() => Start();
 
-    /// <summary>Starts the answers from the view as it is.</summary>
+    /// <summary>Starts the answers from the view as it is, without a grouping that is no longer offered.</summary>
     private void Start()
     {
         _draft = View is null ? new TemplateViewForm() : JsonSerializer.Deserialize<TemplateViewForm>(JsonSerializer.Serialize(View))!;
+        if (!Groupings.Contains(_draft.Settings.Grouping))
+            _draft.Settings.Grouping = TaskGrouping.NONE;
+
         _where = _draft.Settings.Where ?? new FilterGroup();
     }
 

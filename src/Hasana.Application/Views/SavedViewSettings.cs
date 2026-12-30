@@ -139,7 +139,7 @@ public sealed class SavedViewSettings
             CalendarSpan = SpanOfLayout,
             CompletionFilter = Layout == ViewLayout.Calendar ? CompletionFilter : null,
             Where = Where,
-            Sort = TaskRowOrder.Offered(Sort),
+            Sort = TaskRowOrder.Among(TaskRowOrder.MY_TASKS_SORTS, Sort),
         },
         _ => new SavedViewSettings { Queue = Queue },
     };

@@ -9309,6 +9309,9 @@
   <data name="GroupToChange" xml:space="preserve">
     <value>لنقل مهمة إلى مجموعة أخرى، غيّر قيمتها في المهمة نفسها.</value>
   </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.</value>
+  </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>رتّب حسب ترتيب القسم لنقل المهام.</value>
   </data>

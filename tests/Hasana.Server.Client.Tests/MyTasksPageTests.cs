@@ -5,6 +5,7 @@ using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.People;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -494,10 +495,10 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "", "My order", "Sort by My order to reorder.", "Name", "Status", "Due date", "Created on")]
-    [InlineData("ar", "", "ترتيبي", "رتّب حسب ترتيبي لإعادة الترتيب.", "الاسم", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
-    [InlineData("en", "?view=board", "My order", null, "Name", "Status", "Due date", "Created on")]
-    [InlineData("ar", "?view=board", "ترتيبي", null, "الاسم", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
+    [InlineData("en", "", "My order", "Sort by My order to reorder.", "Name", "Assignee", "Status", "Due date", "Created on")]
+    [InlineData("ar", "", "ترتيبي", "رتّب حسب ترتيبي لإعادة الترتيب.", "الاسم", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
+    [InlineData("en", "?view=board", "My order", null, "Name", "Assignee", "Status", "Due date", "Created on")]
+    [InlineData("ar", "?view=board", "ترتيبي", null, "الاسم", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
     public void Sorting_by_Due_date_orders_each_group_turns_dragging_off_and_My_order_brings_the_own_order_back(string code, string layout, string myOrder, string? hint, params string[] others)
     {
         UseLanguage(code);
@@ -529,18 +530,19 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData("Name", new[] { 13L, 11, 12 })]
+    [InlineData("Assignee", new[] { 11L, 13, 12 })]
     [InlineData("Status", new[] { 12L, 11, 13 })]
     [InlineData("CreatedAt", new[] { 12L, 13, 11 })]
-    public void Name_status_and_created_date_order_my_tasks_too(string sort, long[] expected)
+    public void Name_assignee_status_and_created_date_order_my_tasks_too(string sort, long[] expected)
     {
         UseLanguage("en");
         AnswerMine(RECENT with
         {
             YourMove =
             [
-                Made(new TaskRow(11, "Lip sync", WorkStatus.InProgress, 0), 3),
+                Made(new TaskRow(11, "Lip sync", WorkStatus.InProgress, 0, new PersonSummary(1, "Huda", "huda@alnoor.example")), 3),
                 Made(new TaskRow(12, "Rig the tail", WorkStatus.ToDo, 0), 1),
-                Made(new TaskRow(13, "Blocking", WorkStatus.InReview, 0), 2),
+                Made(new TaskRow(13, "Blocking", WorkStatus.InReview, 0, new PersonSummary(2, "Mona", "mona@alnoor.example")), 2),
             ],
         }, LATER with { YourMove = [] });
         Navigation.NavigateTo($"{MyTasksPage.ROUTE}?sort={sort}");

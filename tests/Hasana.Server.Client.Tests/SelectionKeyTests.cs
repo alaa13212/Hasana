@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.MyWork;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
@@ -190,6 +191,26 @@ public sealed class SelectionKeyTests : ShortcutContextBase
 
         IEnumerable<(long?, long, string)> Moves() =>
             Server.Sent<ISelectionService, SelectionMoveForm>(service => service.MoveAsync(default!, default)).Select(form => (form.SectionId, form.NeighbourId!.Value, string.Join(' ', form.TaskIds)));
+    }
+
+    [Theory]
+    [InlineData("list", "task-")]
+    [InlineData("board", "board-task-")]
+    public async Task Tasks_of_several_groups_of_a_section_move_within_their_groups(string view, string prefix)
+    {
+        PersonSummary huda = new(1, "Huda", "huda@alnoor.example");
+        PersonSummary mona = new(2, "Mona", "mona@alnoor.example");
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            CanEdit = true,
+            Sections = [new SectionView(null, null, [Row(11) with { Assignee = huda }, Row(12) with { Assignee = huda }, Row(14) with { Assignee = mona }, Row(13) with { Assignee = mona }])],
+        });
+        await SelectAsync($"{view}&by=Assignee", prefix);
+
+        await Keyboard.PressAsync(Shortcut.MoveRowUp);
+
+        Assert.Equal([(11L, "12"), (14L, "13")],
+            Server.Sent<ISelectionService, SelectionMoveForm>(service => service.MoveAsync(default!, default)).Select(form => (form.NeighbourId!.Value, string.Join(' ', form.TaskIds))));
     }
 
     [Fact]

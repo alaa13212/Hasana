@@ -63,7 +63,7 @@
                 }
                 <div class="view-tools">
                     <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
+                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.PERSON_SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
                 </div>
             </div>
 
@@ -192,7 +192,7 @@
 
     private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
 
-    private TaskSort ShownSort => TaskRowOrder.Offered(SortAddress.Read(SortText)?.Sort ?? TaskSort.Position);
+    private TaskSort ShownSort => TaskRowOrder.Among(TaskRowOrder.PERSON_SORTS, SortAddress.Read(SortText)?.Sort ?? TaskSort.Position);
 
     /// <summary>Whether the page shows a filter that can be run.</summary>
     private bool IsFiltered => Address.Where is not null;

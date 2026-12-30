@@ -75,7 +75,7 @@
                 @Narrowed
                 <div class="view-tools">
                     @Narrowing
-                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
+                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.MY_TASKS_SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
                 </div>
             </div>
         }
@@ -261,7 +261,7 @@
 
     private bool IsBoard => !IsPhone && Layout == ViewLayout.Board;
 
-    private TaskSort ShownSort => TaskRowOrder.Offered(Sort);
+    private TaskSort ShownSort => TaskRowOrder.Among(TaskRowOrder.MY_TASKS_SORTS, Sort);
 
     /// <summary>Whether the page shows every task in the person's own order, which they may then change.</summary>
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;

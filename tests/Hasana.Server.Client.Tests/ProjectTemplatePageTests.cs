@@ -264,6 +264,20 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_view_grouped_by_a_field_that_is_gone_opens_without_grouping()
+    {
+        _template.Views[0].Settings.Grouping = TaskGrouping.ByField(99);
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find("#template-view-0-open").Click();
+        Assert.Equal("No grouping", page.Find("#template-view-0-group option[selected]").TextContent);
+
+        page.Find("#template-view-0-form").Submit();
+        page.Find("#template-form").Submit();
+
+        Assert.Equal(TaskGrouping.NONE, Sent().Views[0].Settings.Grouping);
+    }
+
+    [Fact]
     public void Changing_a_view_keeps_what_the_dialog_does_not_show()
     {
         IRenderedComponent<ProjectTemplatePage> page = Show();

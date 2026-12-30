@@ -142,10 +142,33 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
 
             await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, null, 1, Group: "8")));
             await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, POLISH, 1, Group: "8")));
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, null, 1)));
 
-            Assert.Equal([words, words], said);
+            Assert.Equal([words, words, words], said);
             Assert.Empty(Moves());
             Assert.Equal([11L, 12, 21], Shown(view));
+        }
+
+        void Keep(object? sender, string text) => said.Add(text);
+    }
+
+    [Theory]
+    [InlineData("en", "Tasks stand by the day they were completed, so they can't move to another group.")]
+    [InlineData("ar", "تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.")]
+    public async Task A_drop_into_another_day_of_completion_says_that_it_stands(string code, string words)
+    {
+        UseLanguage(code);
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Keep;
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements(Holding([Row(11), Closed(12, DefaultServerAnswers.POSTED)], []), new TaskGrouping(TaskGroupBy.CompletedOn)))
+        {
+            said.Clear();
+
+            await view.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, null, 1, Group: nameof(TaskGroupSpan.Today))));
+
+            Assert.Equal([words], said);
+            Assert.Empty(Moves());
         }
 
         void Keep(object? sender, string text) => said.Add(text);

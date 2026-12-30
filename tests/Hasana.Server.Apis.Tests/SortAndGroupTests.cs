@@ -134,9 +134,11 @@ public sealed class SortAndGroupTests(PostgresContainer postgres) : IAsyncLifeti
         SavedViewSettings byName = (await Views.GetDefaultAsync(mine, Ct)).View!.Settings;
         await Views.SaveDefaultAsync(new SaveDefaultForm { Target = mine, Settings = new SavedViewSettings { Sort = TaskSort.Assignee } }, Ct);
         SavedViewSettings byAssignee = (await Views.GetDefaultAsync(mine, Ct)).View!.Settings;
+        await Views.SaveDefaultAsync(new SaveDefaultForm { Target = mine, Settings = new SavedViewSettings { Sort = TaskSort.PushCount } }, Ct);
+        SavedViewSettings byPushes = (await Views.GetDefaultAsync(mine, Ct)).View!.Settings;
 
         Assert.Equal((TaskSort.Name, TaskGrouping.NONE), (byName.Sort, byName.Grouping));
-        Assert.Equal(TaskSort.Position, byAssignee.Sort);
+        Assert.Equal((TaskSort.Assignee, TaskSort.Position), (byAssignee.Sort, byPushes.Sort));
     }
 
     [Fact]

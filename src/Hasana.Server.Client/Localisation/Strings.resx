@@ -9309,6 +9309,9 @@
   <data name="GroupToChange" xml:space="preserve">
     <value>To move a task to another group, change its value in the task.</value>
   </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>Tasks stand by the day they were completed, so they can't move to another group.</value>
+  </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>Sort by section order to move tasks.</value>
   </data>

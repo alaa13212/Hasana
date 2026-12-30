@@ -41,7 +41,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     private UnreadTasks? _unread;
 
     /// <summary>The sections as they were last parted into groups, with what that was made of; null before that.</summary>
-    private (object Of, GroupedSections Sections)? _grouped;
+    private (GroupingSource Of, GroupedSections Sections)? _grouped;
 
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
@@ -142,8 +142,8 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     {
         get
         {
-            object of = (Detail, IsDoneGrouped, Grouping, Calendar, Calendar?.Today);
-            if (_grouped is { } last && last.Of.Equals(of))
+            GroupingSource of = new(Detail, IsDoneGrouped, Grouping, Calendar, Calendar?.Today);
+            if (_grouped is { } last && last.Of == of)
                 return last.Sections;
 
             GroupedSections sections = new(DoneSplit.Of(Detail.Sections, IsDoneGrouped), new TaskGrouper(Grouping, Localizer) { Field = Detail.GroupField, Calendar = Calendar });
@@ -266,11 +266,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         : IsInSectionOrder ? row with { CanMove = true }
         : row with { WhyFixed = Localizer["SortToReorder"].Value };
 
-    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into; where tasks stay in their sections, those of each move within it.</summary>
+    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into; where tasks stay in their sections, or when those moving from its section are of several groups, those of each section and group move within it.</summary>
     protected async Task MoveRowAsync(RowMove move)
     {
         IReadOnlyList<long> movingIds = Selection.MovingWith(move.Id);
-        if (movingIds.Count > 1 && !CanMovePastSection)
+        if (movingIds.Count > 1 && (!CanMovePastSection || AreOfSeveralGroups(movingIds, move.Id)))
         {
             await MoveWithinSectionsAsync(movingIds, move.IsUp);
             return;
@@ -301,13 +301,13 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected override IReadOnlyList<SectionView> ListsAround(IReadOnlyList<SectionView> sections, long itemId) =>
         GroupOf(itemId) is { } group ? sections.Select(section => section.Holding(section.Tasks.Where(task => Grouped.KeyOf(task) == group).ToList())).ToList() : sections;
 
-    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it; under another order than that of the sections, only those that come from other sections, and says why when none does. A drop into another group moves nothing and says why.</summary>
+    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it; under another order than that of the sections, only those that come from other sections, and says why when none does. A drop into another group, or below the groups of the task's own section, moves nothing and says why.</summary>
     protected override Task DropDraggedAsync(ItemDrop drop)
     {
         string? group = GroupOf(drop.ItemId);
-        if (drop.Group is not null && drop.Group != group)
+        if (group is not null && (drop.Group is null ? IsInSection(drop.ItemId, drop.SectionId) : drop.Group != group))
         {
-            Shortcuts.Say(Localizer["GroupToChange"]);
+            Shortcuts.Say(Localizer[Grouping.By == TaskGroupBy.CompletedOn ? "GroupedByCompletion" : "GroupToChange"]);
             return Task.CompletedTask;
         }
 
@@ -358,6 +358,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         string? group = GroupOf(drop.ItemId);
         return movingIds.Where(id => !IsInSection(id, drop.SectionId) || (IsInSectionOrder && GroupOf(id) == group)).ToList();
     }
+
+    /// <summary>Whether those of <paramref name="movingIds" /> in the section shown with <paramref name="taskId" /> fall in more than one group.</summary>
+    private bool AreOfSeveralGroups(IReadOnlyList<long> movingIds, long taskId) =>
+        ShownSections.First(section => section.Tasks.Any(task => task.Id == taskId)).Tasks.Where(task => movingIds.Contains(task.Id)).Select(Grouped.KeyOf).Distinct().Count() > 1;
 
     private bool IsInSection(long taskId, long? sectionId) => Detail.Sections.Any(section => section.Id == sectionId && section.Tasks.Any(task => task.Id == taskId));
 
@@ -425,6 +429,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The move of the tasks of <paramref name="tasks" /> together beside <paramref name="neighbour" />.</summary>
     private SelectionMoveForm MoveOf(TasksDrop tasks, Neighbour neighbour) =>
         new() { TaskIds = [.. tasks.Ids], ProjectId = Detail.Id, SectionId = tasks.Drop.SectionId, IsDropped = true, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
+
+    /// <summary>What the sections are parted into groups by, on the day <paramref name="Today" />.</summary>
+    private readonly record struct GroupingSource(ProjectDetail Detail, bool IsDoneGrouped, TaskGrouping Grouping, WorkingCalendar? Calendar, DateOnly? Today);
 
     /// <summary>Tasks that go together where one of them is dropped.</summary>
     private readonly record struct TasksDrop(IReadOnlyList<long> Ids, ItemDrop Drop);

@@ -68,8 +68,8 @@
 @code {
     private const string TASK_QUERY = "task";
 
-    /// <summary>The orders offered: every one but by assignee, whom nobody waiting has, and by created date, which the first one is.</summary>
-    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>().Except([TaskSort.Assignee, TaskSort.CreatedAt]).ToList();
+    /// <summary>The orders offered: every one but by assignee.</summary>
+    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>().Except([TaskSort.Assignee]).ToList();
 
     private readonly ShownWithChanges<IReadOnlyList<IntakeGroup>> _groups;
     private IReadOnlyList<TeamSummary> _teams = [];
