@@ -224,7 +224,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-action-menu-2-button").Click();
         page.Find("#rule-action-up-2").Click();
         await _dragging.DropAsync(new ItemDrop(0, null, 3));
-        page.WaitForElement("#rule-action-menu-0-button").Click();
+        await page.WaitForElement("#rule-action-menu-0-button").ClickAsync();
         page.Find("#rule-action-remove-0").Click();
         page.Find("#rule-action-handle-1").KeyDown("ArrowUp");
         page.Find("#rule-builder").Submit();

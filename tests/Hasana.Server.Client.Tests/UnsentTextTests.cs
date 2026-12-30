@@ -56,7 +56,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     {
         UseLanguage(code);
         await Unsent.OpenAsync(ME);
-        IRenderedComponent<TaskDescription> task = Type("Ink");
+        IRenderedComponent<TaskDescription> task = await TypeAsync("Ink");
 
         Assert.Equal(words, task.Find(NOTE).TextContent.Trim());
         UnsentText kept = Assert.Single(Unsent.Items);
@@ -69,7 +69,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     public async Task What_is_typed_after_that_is_stored_with_every_change()
     {
         await Unsent.OpenAsync(ME);
-        IRenderedComponent<TaskDescription> task = Type("Ink");
+        IRenderedComponent<TaskDescription> task = await TypeAsync("Ink");
 
         task.Find(TEXT).Input("Ink and colour");
 
@@ -80,7 +80,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     public async Task Once_the_connection_is_back_the_open_editor_sends_its_text_over_what_its_writer_had_read()
     {
         await Unsent.OpenAsync(ME);
-        IRenderedComponent<TaskDescription> task = Type("Ink");
+        IRenderedComponent<TaskDescription> task = await TypeAsync("Ink");
         AcceptSaves();
 
         await task.InvokeAsync(Unsent.SendAsync);
@@ -120,10 +120,10 @@ public sealed class UnsentTextTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Mentions_and_files_need_a_connection_and_formatting_does_not()
+    public async Task Mentions_and_files_need_a_connection_and_formatting_does_not()
     {
         IRenderedComponent<TaskDescription> task = Show();
-        task.EditDescription();
+        await task.EditDescriptionAsync();
 
         Assert.Equal([$"{TEXT[1..]}-mention-open", $"{TEXT[1..]}-file-pick"], task.FindAll(".editor-bar [data-needs-connection]").Select(button => button.Id));
     }
@@ -134,7 +134,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         await Unsent.OpenAsync(ME);
         TaskCompletionSource<SavedDescription> saving = Server.Hold<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         IRenderedComponent<TaskDescription> task = Show();
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input("Ink");
 
         Task leaving = _page.LeaveAsync();
@@ -193,7 +193,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         RefuseSaves(Refusal.DescriptionChangedMeanwhile);
         IRenderedComponent<TaskDescription> task = Show();
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), TASK with { Description = "Pencil", DescriptionVersion = 9 });
-        task.WaitForElement($"{NOTE}-compare").Click();
+        await task.WaitForElement($"{NOTE}-compare").ClickAsync();
         AcceptSaves();
 
         task.Find($"{COMPARISON}-newer").Input("Pencil and ink");
@@ -235,7 +235,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         await Unsent.OpenAsync(ME);
         Server.Hold<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         IRenderedComponent<TaskDescription> task = Show();
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input("Ink");
         _ = _page.LeaveAsync();
         AcceptSaves();
@@ -253,7 +253,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     public async Task Each_text_without_an_answer_has_its_own_number_and_keeps_it()
     {
         await Unsent.OpenAsync(ME);
-        IRenderedComponent<TaskDescription> task = Type("Ink");
+        IRenderedComponent<TaskDescription> task = await TypeAsync("Ink");
         task.Find(TEXT).Input("Ink and colour");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Equal(2, Saves.Count));
@@ -268,7 +268,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     public async Task What_is_typed_on_after_another_tab_sent_the_stored_text_is_saved_too()
     {
         await Unsent.OpenAsync(ME);
-        IRenderedComponent<TaskDescription> task = Type("Ink");
+        IRenderedComponent<TaskDescription> task = await TypeAsync("Ink");
         task.Find(TEXT).Input("Ink and");
         (int Number, string Text) taken = (0, string.Empty);
         Server.Answer<ITaskService, TaskDescriptionForm, SavedDescription>(service => service.DescribeTaskAsync(default!, default), form =>
@@ -432,7 +432,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         IElement compare = task.WaitForElement($"{NOTE}-compare");
         Assert.True(compare.HasAttribute("data-needs-connection"));
 
-        compare.Click();
+        await compare.ClickAsync();
 
         Assert.Empty(task.FindAll($"{COMPARISON}-newer"));
         Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>().Name(Refusal.NoConnection), task.Find($"{COMPARISON} [role=alert]").TextContent.Trim());
@@ -448,7 +448,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         IElement compare = task.WaitForElement($"{NOTE}-compare");
         Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.NoConnection);
         await task.InvokeAsync(connection.Lose);
-        compare.Click();
+        await compare.ClickAsync();
         Assert.NotEmpty(task.FindAll($"{COMPARISON} [role=alert]"));
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), TASK with { Description = "Pencil", DescriptionVersion = 9 });
 
@@ -466,7 +466,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
         RefuseSaves(Refusal.DescriptionChangedMeanwhile);
         IRenderedComponent<TaskDescription> task = Show();
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), TASK with { Description = "Pencil", DescriptionVersion = 9 });
-        task.WaitForElement($"{NOTE}-compare").Click();
+        await task.WaitForElement($"{NOTE}-compare").ClickAsync();
         RefuseSaves(Refusal.NoConnection);
         await task.InvokeAsync(connection.Lose);
         task.Find($"{COMPARISON}-keep-mine").Click();
@@ -488,7 +488,7 @@ public sealed class UnsentTextTests : LocalisedContextBase
     private async Task StoreAsync(string text)
     {
         await Unsent.OpenAsync(ME);
-        await Type(text).InvokeAsync(DisposeComponentsAsync);
+        await (await TypeAsync(text)).InvokeAsync(DisposeComponentsAsync);
         Assert.Equal(text, Assert.Single(Unsent.Items).Text);
         Server.ClearCalls();
     }
@@ -502,10 +502,10 @@ public sealed class UnsentTextTests : LocalisedContextBase
         await task.InvokeAsync(DisposeComponentsAsync);
     }
 
-    private IRenderedComponent<TaskDescription> Type(string text)
+    private async Task<IRenderedComponent<TaskDescription>> TypeAsync(string text)
     {
         IRenderedComponent<TaskDescription> task = Show();
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input(text);
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.NotEmpty(Unsent.Items));

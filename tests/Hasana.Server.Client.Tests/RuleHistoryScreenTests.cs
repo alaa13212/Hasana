@@ -424,7 +424,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Sara Haddad saved this rule", "Save mine over it", "Drop mine and see theirs")]
     [InlineData("ar", "حُفظت هذه القاعدة بواسطة Sara Haddad", "حفظ نسختي فوقه", "ترك نسختي وعرض المحفوظ")]
-    public void Saving_over_a_rule_someone_saved_meanwhile_asks_each_time(string code, string saved, string mine, string theirs)
+    public async Task Saving_over_a_rule_someone_saved_meanwhile_asks_each_time(string code, string saved, string mine, string theirs)
     {
         UseLanguage(code);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
@@ -438,7 +438,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Answer(RULES with { Rules = [CLOSING with { Name = "Theirs again", Version = 6 }] });
         page.Find("#save-mine").Click();
         page.WaitForAssertion(() => Assert.Equal([4, 5], Saved().Select(form => form.Version)));
-        page.WaitForElement("#see-theirs").Click();
+        await page.WaitForElement("#see-theirs").ClickAsync();
 
         Assert.Equal("Theirs again", NameIn(page));
         Assert.Empty(page.FindAll("#rule-saved-meanwhile"));

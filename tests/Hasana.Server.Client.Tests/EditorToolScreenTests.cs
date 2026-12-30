@@ -31,7 +31,7 @@ public sealed class EditorToolScreenTests : LocalisedContextBase
         UseLanguage(code);
         await _document.ResizeAsync(true);
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
 
         Assert.Empty(pane.FindAll(".editor-bar"));
         foreach (string field in new[] { COMMENT, DESCRIPTION })

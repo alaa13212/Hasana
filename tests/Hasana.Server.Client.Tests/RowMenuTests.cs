@@ -294,11 +294,12 @@ public sealed class RowMenuTests : ShortcutContextBase
         int place = page.FindAll(".task-item").ToList().FindIndex(row => row.QuerySelector($"#check-{TASK}") is not null);
         string copy = NamesOf(page)[place + 1];
         Assert.EndsWith("(copy)", copy, StringComparison.Ordinal);
-        message.WaitForElement("#undo-button").Click();
+        Task pressing = message.WaitForElement("#undo-button").ClickAsync();
         page.WaitForAssertion(() => Assert.Equal(before, NamesOf(page)));
         Assert.Empty(Server.Sent<IDeletionService, long>(service => service.DeleteTaskAsync(0, default)));
 
         copying.SetResult(98);
+        await pressing;
 
         DuplicateTaskForm sent = Assert.Single(Server.Sent<ITaskCopyService, DuplicateTaskForm>(service => service.DuplicateAsync(default!, default)));
         Assert.Equal((TASK, copy), (sent.TaskId, sent.Name));

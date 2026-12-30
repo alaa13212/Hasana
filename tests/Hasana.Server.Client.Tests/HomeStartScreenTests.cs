@@ -85,10 +85,10 @@ public sealed class HomeStartScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Once_dismissed_it_stays_away_for_that_person_alone()
+    public async Task Once_dismissed_it_stays_away_for_that_person_alone()
     {
         IRenderedComponent<Home> home = RenderSignedIn<Home>(MEMBER);
-        home.WaitForElement("#home-start-dismiss").Click();
+        await home.WaitForElement("#home-start-dismiss").ClickAsync();
 
         Assert.Empty(home.FindAll("#home-start"));
         Assert.Equal([$"{HomeStart.DISMISSED_KEY}{MEMBER.Id}"], _storage.Values.Keys);

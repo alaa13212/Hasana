@@ -46,10 +46,10 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_description_saves_two_seconds_after_typing_stops_and_nothing_speaks_of_it(string code)
+    public async Task A_description_saves_two_seconds_after_typing_stops_and_nothing_speaks_of_it(string code)
     {
         UseLanguage(code);
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         string before = Said();
 
         task.Find(TEXT).Input("One");
@@ -74,7 +74,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     public async Task Every_opening_of_the_editor_is_an_editing_session_that_names_the_version_it_started_from()
     {
         UseLanguage("en");
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("One");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Single(Saves));
@@ -84,7 +84,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         await task.LeaveTextAsync(_textArea, "task-description");
 
         task.WaitForAssertion(() => Assert.Empty(task.FindAll(TEXT)));
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input("Three");
         _clock.Advance(PAUSE);
 
@@ -101,9 +101,9 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Someone_who_never_stops_typing_is_still_saved_every_ten_seconds()
+    public async Task Someone_who_never_stops_typing_is_still_saved_every_ten_seconds()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
 
         for (int second = 1; second <= 10; second++)
         {
@@ -117,7 +117,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Leaving_the_text_saves_what_is_left_and_shows_it_to_read()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         Assert.Equal(TEXT[1..], _elements.Focused[^1]);
         task.Find(TEXT).Input("Rig the villain");
 
@@ -133,16 +133,16 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Leaving_a_text_that_is_saved_already_tells_so_once_and_leaving_one_only_looked_at_tells_nothing()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         await LeaveAsync(task);
         Assert.Equal(0, LeaveCount);
 
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input("One");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Equal([("One", false)], Saves));
         await LeaveAsync(task);
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         await LeaveAsync(task);
 
         Assert.Single(Saves);
@@ -156,7 +156,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     {
         UseLanguage(code);
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
 
         await LeaveAsync(task);
@@ -177,7 +177,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     public async Task Someone_back_in_a_text_that_could_not_be_saved_keeps_the_editor_when_it_is()
     {
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
         await LeaveAsync(task);
 
@@ -197,7 +197,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Refuse<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), Refusal.DescriptionTooLong);
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Too long");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Equal(words, task.Find(UNSAVED).TextContent.Trim()));
@@ -219,7 +219,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     {
         UseLanguage(code);
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
 
         await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
@@ -240,12 +240,12 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [InlineData(false, 10, false)]
     [InlineData(true, 10, true)]
     [InlineData(false, 40_000, true)]
-    public void The_browser_asks_before_the_page_closes_when_the_words_could_be_lost(bool isFailing, int length, bool isAsked)
+    public async Task The_browser_asks_before_the_page_closes_when_the_words_could_be_lost(bool isFailing, int length, bool isAsked)
     {
         if (isFailing)
             FailSaves();
 
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input(new string('a', length));
         if (isFailing)
             _clock.Advance(PAUSE);
@@ -257,7 +257,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     public async Task Someone_who_keeps_editing_is_back_in_the_text()
     {
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
         await LeaveAsync(task);
         await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
@@ -275,7 +275,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Hiding_the_page_saves_and_closing_it_tells_that_the_writer_left()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("One");
         await task.InvokeAsync(_page.HideAsync);
         Assert.Equal([("One", false)], Saves);
@@ -291,7 +291,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task A_description_taken_off_the_page_is_saved_and_left_and_no_longer_listens_to_the_page()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Almost");
 
         await DisposeComponentsAsync();
@@ -301,9 +301,9 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void What_others_save_shows_in_an_editor_nobody_types_in_and_not_under_someone_who_does()
+    public async Task What_others_save_shows_in_an_editor_nobody_types_in_and_not_under_someone_who_does()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         Read(task, Of("Rig the villain", ++_version));
         Assert.Equal("Rig the villain", task.Find(TEXT).GetAttribute("value"));
 
@@ -317,9 +317,9 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_save_of_words_typed_before_a_newer_version_came_names_the_version_they_were_started_from()
+    public async Task A_save_of_words_typed_before_a_newer_version_came_names_the_version_they_were_started_from()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the sidekick");
         Read(task, Of("Rig nobody", ++_version));
 
@@ -330,9 +330,9 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void What_others_saved_after_a_save_that_is_on_its_way_shows_once_it_is_answered()
+    public async Task What_others_saved_after_a_save_that_is_on_its_way_shows_once_it_is_answered()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         task.Find(TEXT).Input("Mine");
         _clock.Advance(PAUSE);
@@ -348,7 +348,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task What_is_typed_while_a_save_is_on_its_way_stays_and_is_saved_next()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         task.Find(TEXT).Input("Rig it");
         _clock.Advance(PAUSE);
@@ -364,9 +364,9 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void An_older_read_that_arrives_after_a_save_does_not_bring_the_old_words_back()
+    public async Task An_older_read_that_arrives_after_a_save_does_not_bring_the_old_words_back()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Single(Saves));
@@ -377,11 +377,11 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_mention_named_anew_changes_no_word_of_an_open_text()
+    public async Task A_mention_named_anew_changes_no_word_of_an_open_text()
     {
         TaskDetail opened = TASK with { Description = "[Old](hasana:task/7)" };
         IRenderedComponent<TaskDescription> task = Show(opened);
-        task.EditDescription();
+        await task.EditDescriptionAsync();
 
         task.Render(parameters => parameters.Add(description => description.Detail, opened with { Description = "[New](hasana:task/7)" }));
         _clock.Advance(PAUSE);
@@ -404,14 +404,14 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Losing_the_right_to_write_closes_a_saved_text_and_keeps_words_that_are_not()
+    public async Task Losing_the_right_to_write_closes_a_saved_text_and_keeps_words_that_are_not()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Render(parameters => parameters.Add(description => description.Detail, TASK with { CanEdit = false }));
         Assert.Empty(task.FindAll(TEXT));
 
         task.Render(parameters => parameters.Add(description => description.Detail, TASK));
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         task.Find(TEXT).Input("Rig the villain");
         task.Render(parameters => parameters.Add(description => description.Detail, TASK with { CanEdit = false }));
 
@@ -421,7 +421,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Undoing_what_an_unanswered_save_sent_is_saved_too()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         FailSaves();
         task.Find(TEXT).Input("AB");
         _clock.Advance(PAUSE);
@@ -438,7 +438,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Undoing_while_a_save_that_fails_is_on_its_way_is_saved_after_it()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         task.Find(TEXT).Input("AB");
         _clock.Advance(PAUSE);
@@ -459,7 +459,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     {
         UseLanguage(code);
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
         await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
         Assert.DoesNotContain("/projects", Navigation.Uri);
@@ -475,7 +475,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     public async Task Closing_the_question_keeps_the_person_where_they_are_once_the_words_are_saved()
     {
         FailSaves();
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         task.Find(TEXT).Input("Rig the villain");
         await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
 
@@ -491,7 +491,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Keystrokes_the_editor_has_not_handed_over_are_saved_before_going_to_another_page()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         _textArea.Unflushed = () => task.Find(TEXT).InputAsync("Last words");
 
         await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
@@ -503,7 +503,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task Keystrokes_the_editor_has_not_handed_over_stay_when_others_save()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         _textArea.Unflushed = () => task.Find(TEXT).InputAsync("Last words");
 
         Read(task, Of("Theirs", ++_version));
@@ -516,7 +516,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Fact]
     public async Task A_save_sent_as_the_page_closes_is_numbered_after_the_one_still_on_its_way()
     {
-        IRenderedComponent<TaskDescription> task = Open();
+        IRenderedComponent<TaskDescription> task = await OpenAsync();
         TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         task.Find(TEXT).Input("One");
         _clock.Advance(PAUSE);
@@ -537,10 +537,10 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
 
     private void FailSaves() => Server.Fault<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new HttpRequestException());
 
-    private IRenderedComponent<TaskDescription> Open()
+    private async Task<IRenderedComponent<TaskDescription>> OpenAsync()
     {
         IRenderedComponent<TaskDescription> task = Show(TASK);
-        task.EditDescription();
+        await task.EditDescriptionAsync();
         return task;
     }
 

@@ -244,7 +244,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Withdraw")]
     [InlineData("ar", "سحب")]
-    public void Withdrawing_from_the_details_sends_it(string code, string withdraw)
+    public async Task Withdrawing_from_the_details_sends_it(string code, string withdraw)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
@@ -252,7 +252,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 
         IElement button = page.WaitForElement("#recorded-decision-details-withdraw");
         Assert.Equal(withdraw, button.TextContent.Trim());
-        button.Click();
+        await button.ClickAsync();
 
         page.WaitForAssertion(() => Assert.Equal([SHIP.Id], Server.Sent<IRecordedDecisionService, long>(service => service.WithdrawAsync(0, default))));
     }
@@ -284,16 +284,16 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Someone else changed this decision")]
     [InlineData("ar", "غيّر شخص آخر هذا القرار")]
-    public void A_save_over_a_newer_change_is_refused_once_and_the_next_save_replaces_it(string code, string refused)
+    public async Task A_save_over_a_newer_change_is_refused_once_and_the_next_save_replaces_it(string code, string refused)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#recorded-decision-open-5").Click();
-        page.WaitForElement("#recorded-decision-details-edit-open").Click();
+        await page.WaitForElement("#recorded-decision-details-edit-open").ClickAsync();
         Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default), SHIP_VIEW with { LatestChangeId = 9 });
         Server.Refuse<IRecordedDecisionService>(service => service.EditAsync(default!, default), Refusal.RecordedDecisionChanged);
 
-        page.WaitForElement("#recorded-decision-details-edit-fields-what").Change("Ship in July");
+        await page.WaitForElement("#recorded-decision-details-edit-fields-what").ChangeAsync("Ship in July");
         page.Find("#recorded-decision-details-edit").Submit();
 
         page.WaitForAssertion(() => Assert.Contains(refused, page.Find("#recorded-decision-details-edit").TextContent));
@@ -482,7 +482,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Supersede an earlier decision")]
     [InlineData("ar", "استبدال قرار سابق")]
-    public void Recording_sends_the_decisions_picked_to_supersede(string code, string label)
+    public async Task Recording_sends_the_decisions_picked_to_supersede(string code, string label)
     {
         UseLanguage(code);
         AnswerDecisions(new ProjectDecisions([ProjectDecisionEntry.From(SHIP), ProjectDecisionEntry.From(STYLE with { SupersededBy = null })], [SARA], false, true, NONE_SUPERSEDED, NONE_WITHDRAWN));
@@ -492,9 +492,9 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 
         Assert.Equal(label, page.Find("#record-decision-fields-supersede").GetAttribute("aria-label"));
         page.SearchFor("record-decision-fields-supersede", "ship");
-        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
+        await page.WaitForElement("#record-decision-fields-supersede-option-0").ClickAsync();
         page.SearchFor("record-decision-fields-supersede", "style");
-        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
+        await page.WaitForElement("#record-decision-fields-supersede-option-0").ClickAsync();
         Assert.Equal(2, page.FindAll("#record-decision-fields-supersedes li").Count);
         page.Find("#record-decision-fields-what").Change("Ship in June");
         page.Find("#record-decision-form").Submit();

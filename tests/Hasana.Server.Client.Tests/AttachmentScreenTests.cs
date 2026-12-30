@@ -267,7 +267,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
         int before = _textAreas.FileRefreshCount;
 

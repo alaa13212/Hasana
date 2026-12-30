@@ -468,7 +468,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         left.SetResult(new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Layout = ViewLayout.Board, Sort = TaskSort.DueDate }), true));
         await saving;
         OpenViewMenu(page);
-        page.WaitForAssertion(() => page.Find("#reset-default").Click());
+        await page.WaitForElement("#reset-default").ClickAsync();
 
         Assert.DoesNotContain("view=board", Navigation.Uri);
         Assert.Contains(ProjectLink.PathOf(PROJECT + 1), Navigation.Uri);

@@ -223,17 +223,17 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Cancelling_a_changed_Recorded_decision_asks_first_and_an_unchanged_one_does_not()
+    public async Task Cancelling_a_changed_Recorded_decision_asks_first_and_an_unchanged_one_does_not()
     {
         UseLanguage("en");
         Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default),
             new RecordedDecisionView(new RecordedDecisionSummary(5, 1, "Ship in May", new DateOnly(2026, 12, 7), []), "Launch", true, "Budget", "<p>Budget</p>", [], [], new RecordedDecisionHistory([], HasMore: false), [], 2));
         IRenderedComponent<RecordedDecisionDetails> details = Render<RecordedDecisionDetails>(parameters => parameters.Add(shown => shown.Id, "details").Add(shown => shown.DecisionId, 5));
-        details.WaitForElement("#details-edit-open").Click();
-        details.WaitForElement("#details-cancel").Click();
+        await details.WaitForElement("#details-edit-open").ClickAsync();
+        await details.WaitForElement("#details-cancel").ClickAsync();
         Assert.Empty(_elements.OpenedDialogs);
         details.Find("#details-edit-open").Click();
-        details.WaitForElement("#details-edit-fields-why").Input("Budget and time");
+        await details.WaitForElement("#details-edit-fields-why").InputAsync("Budget and time");
 
         details.Find("#details-cancel").Click();
 
@@ -244,13 +244,13 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Closing_the_task_with_a_changed_comment_asks_first_and_an_unchanged_one_does_not()
+    public async Task Closing_the_task_with_a_changed_comment_asks_first_and_an_unchanged_one_does_not()
     {
         UseLanguage("en");
         AnswerOwnComment();
         int closings = 0;
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).Add(shown => shown.OnClose, () => closings++));
-        pane.WaitForElement("#edit-comment-2").Click();
+        await pane.WaitForElement("#edit-comment-2").ClickAsync();
         pane.Find($"#{TaskPane.CLOSE_ID}").Click();
         Assert.Empty(_elements.OpenedDialogs);
         Assert.Equal(1, closings);
