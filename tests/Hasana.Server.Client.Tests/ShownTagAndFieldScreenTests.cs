@@ -18,6 +18,7 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
     private const long PLATFORM = 12;
     private const long POINTS = 15;
     private const long VIEW = 7;
+    private const long GONE = 99;
 
     private static readonly TagSummary[] TAGS =
         [new(1, "Bug", TagColour.Red), new(2, "عاجل", TagColour.Blue), new(3, "Film", TagColour.Green), new(4, "Later", TagColour.Red)];
@@ -125,6 +126,21 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         SavedViewSettings saved = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default))).Settings;
         Assert.True(saved.HasTagsHidden);
         Assert.Equal([PLATFORM, POINTS], saved.FieldIds);
+    }
+
+    [Fact]
+    public void A_field_taken_off_the_project_leaves_the_view_unchanged_and_the_address_at_the_next_pick()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?fields=tags.{GONE}");
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+
+        page.Find("#fields-menu").Click();
+        page.Find($"#show-field-{POINTS}").Click();
+
+        Assert.EndsWith($"fields=tags.{POINTS}", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
     }
 
     private ProjectQuery LastLoad() => Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1];

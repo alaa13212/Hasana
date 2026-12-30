@@ -1,6 +1,7 @@
 @using System.Text.Json
 @using Hasana.Application.Filtering
 @using Hasana.Application.ProjectTemplates
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
@@ -26,11 +27,10 @@
                 <ToggleField Id="@($"{Id}-tags")" Label="@Localizer["Tags"]" Value="!_draft.Settings.HasTagsHidden" ValueChanged="isShown => _draft.Settings.HasTagsHidden = !isShown" ValueExpression="() => _draft.Settings.HasTagsHidden"/>
                 @if (_draft.Settings.Layout == ViewLayout.List)
                 {
-                    @foreach (TemplateFieldForm field in Fields)
-                    {
-                        long fieldId = field.Id!.Value;
-                        <ToggleField @key="fieldId" Id="@($"{Id}-field-{fieldId}")" Label="@field.Name" IsTypedLabel="true" Value="_draft.Settings.FieldIds.Contains(fieldId)" ValueChanged="_ => TurnField(fieldId)" ValueExpression="() => _draft.Settings.HasTagsHidden"/>
-                    }
+                    <Checkboxes TValue="TemplateFieldForm" Id="@($"{Id}-field")" Items="Fields" ItemKey="field => field.Id!.Value.ToInvariantString()" IsPicked="field => _draft.Settings.FieldIds.Contains(field.Id!.Value)"
+                                OnToggle="field => TurnField(field.Id!.Value)" LabelClass="max-w-full justify-start gap-2 py-1 whitespace-normal" BoxClass="checkbox-sm">
+                        <ItemTemplate Context="field"><span class="text-base-content min-w-0 wrap-anywhere"><UserText Text="@field.Name"/></span></ItemTemplate>
+                    </Checkboxes>
                 }
             </FormSection>
         }

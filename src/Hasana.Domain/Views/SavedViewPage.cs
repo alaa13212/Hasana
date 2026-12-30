@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Views;
 
-/// <summary>A page whose layout, filter, sort and grouping can be saved as a default.</summary>
+/// <summary>A page whose layout, filter, sort, grouping and shown Tags and Custom fields can be saved as a default.</summary>
 public enum SavedViewPage
 {
     /// <summary>A project's List, Board, Timeline and Calendar views; the default is shared by everyone who reads the project.</summary>

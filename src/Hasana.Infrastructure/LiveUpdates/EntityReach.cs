@@ -85,7 +85,7 @@ internal static class EntityReach
         On<SupersededDecision>(AddSupersededDecision),
         On<CustomField>(AddCustomField),
         On<CustomFieldOption>(AddCustomFieldOption),
-        On<Tag>((tag, reach) => AddTagListings(tag, reach)),
+        OnChange<Tag>(AddTag),
         On<ProjectTag>(AddProjectTag),
         On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
         On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
@@ -104,6 +104,8 @@ internal static class EntityReach
         On<CommentLike>(AddCommentLike),
         On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
         On<WizardAsk>(AddWizardAsk),
+        On<TaskTag>((tagged, reach) => AddListedTask(tagged.TaskId, reach)),
+        On<TaskFieldValue>((value, reach) => AddListedTask(value.TaskId, reach)),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -452,6 +454,14 @@ internal static class EntityReach
             reach.Add(LiveItemKind.ProjectFields, field.ProjectId);
     }
 
+    private static void AddTag(PendingChange change, SaveReach reach)
+    {
+        Tag tag = (Tag)change.Entity;
+        AddTagListings(tag, reach);
+        if (change.State != EntityState.Added)
+            reach.ReshownTagIds.Add(tag.Id);
+    }
+
     private static void AddTagListings(Tag tag, SaveReach reach)
     {
         foreach (ProjectTag listing in tag.Listings)
@@ -462,6 +472,7 @@ internal static class EntityReach
     {
         reach.Add(LiveItemKind.ProjectTags, listing.ProjectId);
         AddTagListings(listing.Tag, reach);
+        reach.ReshownTagIds.Add(listing.TagId);
     }
 
     /// <summary>Adds the page the view is saved for.</summary>

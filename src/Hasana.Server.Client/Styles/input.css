@@ -10494,6 +10494,11 @@
         inline-size: 100cqi;
     }
 
+    /* What opens in the row lies over the names of the rows below. */
+    .has-fields .inline-add:has(.dropdown-content, .typed-people) {
+        z-index: 3;
+    }
+
     .has-fields .list .list-row.cursor-pointer:hover {
         background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
     }

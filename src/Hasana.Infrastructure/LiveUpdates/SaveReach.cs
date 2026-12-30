@@ -67,6 +67,9 @@ internal sealed class SaveReach
     /// <summary>The deliverable kinds whose name or icon changed, which reach the tasks with a deliverable of theirs.</summary>
     public HashSet<long> RestyledKindIds { get; } = new();
 
+    /// <summary>The Tags whose name, colour or listings changed, which reach the projects listing a task that carries one and the Inboxes holding an item about such a task.</summary>
+    public HashSet<long> ReshownTagIds { get; } = new();
+
     /// <summary>The comments on Status updates that were deleted or brought back, which reach the Inboxes holding an item about them.</summary>
     public HashSet<long> HiddenOrShownCommentIds { get; } = new();
 

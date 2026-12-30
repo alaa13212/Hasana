@@ -255,6 +255,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
         await AddInboxesAsync(db, reach, cancellationToken);
+        await AddTagShowingsAsync(db, reach, cancellationToken);
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAndCalendarsAsync(db, reach, cancellationToken);
         await AddCalendarsNamingAsync(db, reach, cancellationToken);
@@ -293,6 +294,19 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .Select(item => item.RecipientId)
             .Distinct()
             .ToListAsync(cancellationToken);
+        reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
+    }
+
+    /// <summary>Adds the Tags of the projects that list a task carrying a changed Tag, whether or not they list the Tag, and the Inboxes that hold an item about such a task.</summary>
+    private static async Task AddTagShowingsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        if (reach.ReshownTagIds.Count == 0)
+            return;
+
+        IQueryable<long> taskIds = db.TaskTags.Where(tagged => reach.ReshownTagIds.Contains(tagged.TagId)).Select(tagged => tagged.TaskId);
+        List<long> projectIds = await db.TaskListings().Where(listing => taskIds.Contains(listing.TaskId)).Select(listing => listing.ProjectId).Distinct().ToListAsync(cancellationToken);
+        List<long> recipientIds = await db.InboxItems.Where(item => taskIds.Contains(item.TaskId!.Value)).Select(item => item.RecipientId).Distinct().ToListAsync(cancellationToken);
+        reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.ProjectTags, id)));
         reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
     }
 

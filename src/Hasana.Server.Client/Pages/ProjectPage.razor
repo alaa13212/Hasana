@@ -161,7 +161,7 @@ else
                     <div class="view-tools">
                         @FilterOf(detail)
                         <SortMenu Sort="Sort" IsDescending="IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                        <FieldsMenu Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="HideTagsAsync" OnField="TurnFieldAsync"/>
+                        <FieldsMenu Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="SetTagsHiddenAsync" OnField="TurnFieldAsync"/>
                     </div>
                 </div>
             }
@@ -256,6 +256,9 @@ else
     private bool _isDoneGrouped;
     private bool _hasTagsHidden;
     private IReadOnlyList<long> _fieldIds = [];
+
+    /// <summary>Whether the project was last read with its Custom fields, as the List and the Board read it.</summary>
+    private bool _hasReadFields;
     private int _opening;
 
     /// <summary>The id told to the last task added in the Calendar view, until the server gave it one of its own.</summary>
@@ -358,14 +361,14 @@ else
     {
         base.TakeUpAddress();
         if (!IsHeaderOnly)
-            TakeUpCompletion();
+            TakeUpShown();
 
         if (!IsTimeline)
             ForgetExpandedHere();
     }
 
     /// <summary>Shows the tasks by their completion, grouped, and with their Tags and fields, as the address says.</summary>
-    private void TakeUpCompletion()
+    private void TakeUpShown()
     {
         PickCompletionFilterOfAddress();
         _windowDays = LayoutAddress.ReadWindow(WindowText);
@@ -406,11 +409,16 @@ else
 
     private async Task<ProjectDetail> ReadDetailAsync(CancellationToken cancellationToken)
     {
-        ViewLayout layout = Layout;
-        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(layout), cancellationToken);
-        return layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog
-            ? await ProjectService.GetProjectAsync(QueryFor(ViewLayout.List), cancellationToken)
-            : detail;
+        ProjectQuery query = QueryFor(Layout);
+        ProjectDetail detail = await ProjectService.GetProjectAsync(query, cancellationToken);
+        if (query.Layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog)
+        {
+            query = QueryFor(ViewLayout.List);
+            detail = await ProjectService.GetProjectAsync(query, cancellationToken);
+        }
+
+        _hasReadFields = query is { IsHeaderOnly: false, Layout: ViewLayout.List or ViewLayout.Board };
+        return detail;
     }
 
     /// <summary>The shape of what the address names, before it is read.</summary>
@@ -429,6 +437,7 @@ else
         shown.Layout = layout;
         shown.CompletionFilter = PickedCompletionFilter;
         shown.WindowDays = _windowDays;
+        shown.FieldIds = [.. _fieldIds];
         ProjectQuery query = ProjectPageQuery.Of(ProjectId, shown);
         query.IsHeaderOnly = IsHeaderOnly;
         query.ExpandedTaskIds = _expandedHere.ToList();
@@ -453,6 +462,7 @@ else
         _isDoneGrouped = false;
         _hasTagsHidden = false;
         _fieldIds = [];
+        _hasReadFields = false;
         _isRenaming = false;
         ForgetExpandedHere();
     }
@@ -480,8 +490,11 @@ else
         IsSortDescending = IsSortDescending,
         IsDoneGrouped = _isDoneGrouped,
         HasTagsHidden = _hasTagsHidden,
-        FieldIds = [.. _fieldIds],
+        FieldIds = _fieldIds.Where(IsFieldKept).ToList(),
     };
+
+    /// <summary>Whether the page still holds the field with <paramref name="fieldId" />: until the fields are read, while the project lists it, and while the view the page goes by was read with it.</summary>
+    private bool IsFieldKept(long fieldId) => !_hasReadFields || Loaded is not { } detail || detail.Fields.Any(field => field.Id == fieldId) || Baseline.FieldIds.Contains(fieldId);
 
     protected override bool IsDefaultFollowed => !IsHeaderOnly;
 
@@ -512,7 +525,7 @@ else
     }
 
     /// <summary>As the base has it, naming what the page shows anyway too where the view it goes by holds something else.</summary>
-    protected override Dictionary<string, object?> CompletionQuery
+    protected override Dictionary<string, object?> ShownQuery
     {
         get
         {
@@ -537,7 +550,7 @@ else
 
     /// <summary><paramref name="address" /> of another layout showing the same tasks, sorted alike, with the open task still open.</summary>
     private string WithTasksShown(string address) =>
-        CompletionQuery.Aggregate(WithOpenTask(WithPageState(address).WithSort(UnnamedSort)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
+        ShownQuery.Aggregate(WithOpenTask(WithPageState(address).WithSort(UnnamedSort)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
 
     /// <summary>The sort order the page keeps for its other tabs while its address holds none; null for the project's own.</summary>
     private string? UnnamedSort => SortText is not null || (Sort == TaskSort.Position && !IsSortDescending) ? null : SortAddress.Write(Sort, IsSortDescending);
@@ -632,33 +645,33 @@ else
     private Task LoadFilteredAsync()
     {
         Selection.Clear();
-        return WriteCompletionAsync();
+        return WriteShownAsync();
     }
 
     private Task GroupDoneAsync(bool isGrouped)
     {
         _isDoneGrouped = isGrouped;
-        return WriteCompletionAsync();
+        return WriteShownAsync();
     }
 
-    private Task HideTagsAsync(bool isHidden)
+    private Task SetTagsHiddenAsync(bool isHidden)
     {
         _hasTagsHidden = isHidden;
-        return WriteCompletionAsync();
+        return WriteShownAsync();
     }
 
     /// <summary>Shows the Custom field with <paramref name="fieldId" /> as a column, or no more when it is one.</summary>
     private Task TurnFieldAsync(long fieldId)
     {
         _fieldIds = _fieldIds.Contains(fieldId) ? _fieldIds.Where(id => id != fieldId).ToList() : [.. _fieldIds.Append(fieldId).Order()];
-        return WriteCompletionAsync();
+        return WriteShownAsync();
     }
 
     /// <summary>What the page shows of the Tags and Custom fields of the tasks of <paramref name="detail" />.</summary>
     private ShownColumns ColumnsOf(ProjectDetail detail) => new(!_hasTagsHidden, detail.Fields.Where(field => _fieldIds.Contains(field.Id)).ToList());
 
     /// <summary>Names in the address which tasks the page shows by their completion, how grouped, and with which Tags and fields.</summary>
-    private Task WriteCompletionAsync() => MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
+    private Task WriteShownAsync() => MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(ShownQuery)));
 
     /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>
     private Task OpenFromPageAsync(long taskId)
