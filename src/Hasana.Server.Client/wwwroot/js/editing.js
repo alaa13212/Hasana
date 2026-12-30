@@ -38,14 +38,10 @@ export async function editorFor(textArea) {
     return editorOf(textArea);
 }
 
-/** Shows the text of textArea in its editor, which loads for the first text; does nothing without a started editor. */
-export function showText(textArea) {
-    started.get(textArea)?.show();
-}
-
 /**
  * Writes the Rich text of textArea in an editor that shows it formatted and keeps the Markdown in textArea. The editor's script loads once there
- * is a text or the person starts to write. listener hears why the person writes in the plain text box instead, or null once they no longer do.
+ * is a text or the person starts to write, and it shows each text the page puts in textArea later. listener hears why
+ * the person writes in the plain text box instead, or null once they no longer do.
  */
 export function startEditing(textArea, settings, listener) {
     const editing = new Editing(textArea, settings, listener);
@@ -74,6 +70,8 @@ class Editing {
     #isShowing = false;
     #isTyped = false;
     #isMarkdown = false;
+    /** Puts a text in the text box without showing it in the editor. */
+    #write;
     #isLeavingOut = false;
     /** The keys of files that were given a place in the editor. */
     #placed = new Set();
@@ -98,6 +96,7 @@ class Editing {
     start() {
         const { signal } = this.#leaving;
         const textArea = this.#textArea;
+        this.#followPage();
         textArea.addEventListener("focus", () => this.#load(), { signal });
         textArea.form?.addEventListener("submit", () => this.#leave(), { capture: true, signal });
         for (const move of ["input", "keyup", "click"]) {
@@ -105,8 +104,10 @@ class Editing {
                 if (this.isShown)
                     return;
 
-                if (move === "input")
+                if (move === "input") {
                     this.#box.classList.add("is-settled");
+                    this.#box.classList.remove("is-loading");
+                }
 
                 this.#boxes.read(move === "input");
             }, { signal });
@@ -131,21 +132,12 @@ class Editing {
         for (let fieldset = textArea.closest("fieldset"); fieldset; fieldset = fieldset.parentElement.closest("fieldset"))
             this.#fieldsets.observe(fieldset, { attributeFilter: ["disabled"] });
 
-        if (textArea.value)
-            this.show();
-        else if (document.activeElement === textArea)
+        if (textArea.value) {
+            this.#take();
+            this.#show();
+        } else if (document.activeElement === textArea) {
             this.#load();
-    }
-
-    /** Takes the text of the text box, as Markdown. */
-    show() {
-        clearTimeout(this.#pause);
-        this.#isChanged = false;
-        this.#isMarkdown = this.#textArea.value !== "";
-        if (this.#editor)
-            this.#present();
-        else if (this.#isMarkdown)
-            this.#load();
+        }
     }
 
     /** Waits for the editor unless the text box holds Markdown, which it takes without one. */
@@ -203,9 +195,9 @@ class Editing {
         return this.flush();
     }
 
-    /** The HTML that a page shows for the text. */
-    html() {
-        return this.#editor.html();
+    /** The HTML that a page shows for markdown; null when the editor would lose some of it. */
+    html(markdown) {
+        return this.#editor.html(markdown);
     }
 
     /** Asks again for each file that did not show. */
@@ -284,7 +276,7 @@ class Editing {
         if (this.#isChanged) {
             const start = performance.now();
             this.#isChanged = false;
-            this.#textArea.value = this.#editor.markdown();
+            this.#write(this.#editor.markdown());
             this.#textArea.dispatchEvent(new Event("input", { bubbles: true }));
             this.#isSlow = performance.now() - start > SLOW_MS;
         }
@@ -299,11 +291,53 @@ class Editing {
         this.#tableTools.remove();
         this.#editor?.destroy();
         this.#editor = null;
+        delete this.#textArea.value;
         started.delete(this.#textArea);
     }
 
     get #source() {
         return this.isShown ? this.#editor : this.#plain;
+    }
+
+    /** Takes each other text the page puts in the text box, and shows it before the person can do anything more. */
+    #followPage() {
+        const textArea = this.#textArea;
+        const { get, set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+        this.#write = text => set.call(textArea, text);
+        Object.defineProperty(textArea, "value", {
+            configurable: true,
+            get: () => get.call(textArea),
+            set: text => {
+                const before = textArea.value;
+                this.#write(text);
+                if (textArea.value === before)
+                    return;
+
+                this.#take();
+                queueMicrotask(() => this.#show());
+            },
+        });
+    }
+
+    /** Takes the text of the text box, as Markdown, in place of what was written in the editor. */
+    #take() {
+        clearTimeout(this.#pause);
+        this.#isChanged = false;
+        this.#isMarkdown = this.#textArea.value !== "";
+    }
+
+    /** Shows the text of the text box in the editor, or hides its Markdown until the editor is there. */
+    #show() {
+        if (this.#editor) {
+            this.#present();
+            return;
+        }
+
+        const isAwaited = this.#isMarkdown && !this.#leaving.signal.aborted;
+        if (isAwaited)
+            this.#load();
+
+        this.#box.classList.toggle("is-loading", isAwaited && this.#reason === null);
     }
 
     /**
@@ -356,7 +390,6 @@ class Editing {
         const textArea = this.#textArea;
         const { signal } = this.#leaving;
         const opening = takeOpening();
-        this.#box.classList.toggle("is-loading", this.#isMarkdown);
         try {
             const host = textArea.nextElementSibling;
             const editor = await within(LOAD_LIMIT_MS, import("./editor.js").then(({ createEditor }) => createEditor(host, {

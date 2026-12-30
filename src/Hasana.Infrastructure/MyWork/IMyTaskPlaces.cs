@@ -20,7 +20,7 @@ internal interface IMyTaskPlaces
     /// <summary>Puts the task of <paramref name="undone" /> back in the sections that change took it out of.</summary>
     Task GiveSectionsBackAsync(UndoableChangeBase undone, CancellationToken cancellationToken);
 
-    /// <summary>Puts the tasks with <paramref name="taskIds" />, each with an answer newly asked of the person, at the top of the groups that hold them, in that order, while their row is held.</summary>
+    /// <summary>Puts the tasks with <paramref name="taskIds" />, each with an answer newly asked of the person or a stalled ask newly left to them, at the top of the groups that hold them, in that order, while their row is held.</summary>
     Task PutAskedOnTopAsync(long personId, IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>Puts the places <paramref name="moved" /> names back as they stood, apart from those their person moved since.</summary>

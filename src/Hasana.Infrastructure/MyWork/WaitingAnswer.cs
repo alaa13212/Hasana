@@ -2,7 +2,7 @@ using Hasana.Application.MyWork;
 
 namespace Hasana.Infrastructure.MyWork;
 
-/// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, with everyone they are asked of.</summary>
+/// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, or somebody else to ask for a stalled one, with everyone who owes it.</summary>
 internal sealed class WaitingAnswer
 {
     public required long TaskId { get; init; }
@@ -25,8 +25,11 @@ internal sealed class WaitingAnswer
     /// <summary>The reviewers whose verdict is waited for.</summary>
     public IReadOnlyList<long> ReviewerIds { get; init; } = [];
 
-    /// <summary>The person whose decision or answers are waited for; null for none.</summary>
+    /// <summary>The person whose decision or answers are waited for, or the lead who has to ask somebody else; null for none.</summary>
     public long? AnswererId { get; init; }
+
+    /// <summary>The lead a stalled one is left to, also one who may not ask somebody else; null while it is not stalled.</summary>
+    public long? StallLeadId { get; init; }
 
     /// <summary>Whether the person with <paramref name="personId" /> owes it, with <paramref name="routers" /> being the people asked to act for each team.</summary>
     public bool IsOwedBy(long personId, IReadOnlyDictionary<long, long[]> routers) => OwersIn(routers).Contains(personId);

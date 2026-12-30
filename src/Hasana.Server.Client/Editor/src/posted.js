@@ -3,10 +3,10 @@ import { DOMSerializer } from "@milkdown/kit/prose/model";
 const KIND = /^hasana:([a-z]+)\//i;
 const FILE_ID = /^hasana:attachment\/(\d+)/i;
 
-/** The HTML that a page shows for the text of state before the server has answered with its own; files are read from filePath. */
-export function postedHtml({ doc, schema }, { filePath }) {
+/** The HTML that a page shows for the text doc before the server has answered with its own; files are read from filePath. */
+export function postedHtml(doc, { filePath }) {
     const shown = document.implementation.createHTMLDocument("").createElement("div");
-    shown.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: shown.ownerDocument }));
+    shown.append(DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document: shown.ownerDocument }));
     shown.querySelectorAll("[data-mention]").forEach(mention => {
         const { mention: address, name } = mention.dataset;
         const kind = KIND.exec(address)?.[1].toLowerCase() ?? "";

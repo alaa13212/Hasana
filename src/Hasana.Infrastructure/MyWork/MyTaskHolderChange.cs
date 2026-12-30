@@ -89,6 +89,12 @@ internal sealed class MyTaskHolderChange
                     Asked.Add(new AskedAnew(deliverable.Id, IsDecision: false) { TeamId = teamId });
 
                 break;
+            case IStallable when entry.Property(nameof(IStallable.StallToldIds)).IsModified:
+                AddStalled(entry.Entity);
+                break;
+            case ReviewRound round when HasModified(entry, nameof(ReviewRound.EndedAt)):
+                AddDeliverable(round.DeliverableId, round.Deliverable);
+                break;
             case DecisionRound round when entry.State != EntityState.Modified
                                           || HasModified(entry, nameof(DecisionRound.DeciderId), nameof(DecisionRound.TeamId), nameof(DecisionRound.Outcome), nameof(DecisionRound.EndedAt)):
                 AddDecisionRound(round, entry);
@@ -148,6 +154,14 @@ internal sealed class MyTaskHolderChange
             AddTask(deliverable is { Review: { } review } ? review.TaskId : null);
         else
             TaskOfDeliverable.TryAdd(id, null);
+    }
+
+    private void AddStalled(object stallable)
+    {
+        if (stallable is Deliverable deliverable)
+            TaskOfDeliverable.TryAdd(deliverable.Id, null);
+        else if (stallable is DecisionRequest request)
+            TaskIds.Add(request.TaskId);
     }
 
     private void AddReviewer(ReviewReviewer reviewer, EntityState state)

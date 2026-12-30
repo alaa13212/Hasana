@@ -19,6 +19,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements that were to have the focus if what had it went, in order.</summary>
     public List<string> FocusedIfLost { get; } = new();
 
+    /// <summary>Whether the person moves the focus elsewhere whenever the page has noted it.</summary>
+    public bool IsFocusMoved { get; set; }
+
     /// <summary>The ids of the text inputs whose caret the page put back after others took their place.</summary>
     public List<string> CaretsPutBack { get; } = new();
 
@@ -116,6 +119,10 @@ internal sealed class StubBrowserElements : IBrowserElements
         Focused.Add(elementId);
         return Task.CompletedTask;
     }
+
+    public Task NoteFocusAsync() => Task.CompletedTask;
+
+    public Task FocusUnlessMovedAsync(string elementId) => IsFocusMoved ? Task.CompletedTask : FocusAsync(elementId);
 
     public Task NoteCaretAsync(string elementId)
     {

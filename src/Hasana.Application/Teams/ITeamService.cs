@@ -75,6 +75,12 @@ public interface ITeamService
     /// </summary>
     Task SaveDeliverableKindAsync(DeliverableKindForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Makes a team follow the team above again in one of its own built-in deliverable kinds, or Hasana's own default where no team
+    ///     above saved the kind, under the same rule. Deliverables already of the kind stay as they are; a kind that follows already is left alone.
+    /// </summary>
+    Task FollowUpperDeliverableKindAsync(long teamId, long kindId, CancellationToken cancellationToken);
+
     /// <summary>Removes a Review type of a team, under the same rule; reviews asked with it stay as they are.</summary>
     Task RemoveReviewTypeAsync(long teamId, long reviewTypeId, CancellationToken cancellationToken);
 }

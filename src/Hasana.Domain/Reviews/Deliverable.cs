@@ -40,7 +40,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
     public bool IsAwaited { get; set; }
 
-    /// <summary>The ids of those told that it is stalled, for as long as it is.</summary>
+    /// <summary>The ids of those told that it is stalled, kept while its round is ended or its task closed; empty once it goes on.</summary>
     public long[] StallToldIds { get; set; } = [];
 
     /// <summary>The folded text of the row that search looks in.</summary>

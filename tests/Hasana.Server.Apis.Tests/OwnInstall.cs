@@ -63,6 +63,10 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
         _ => $"{read.Alias}.test = @{TEST}",
     };
 
+    /// <summary>The statements that make views in <paramref name="schema" /> of the tables of which every test finds only its own rows, showing those of the test whose rows are <paramref name="rows" />.</summary>
+    public static string ViewsIn(string schema, OwnRows rows) => string.Join(' ', SETTINGS.Select(table =>
+        $"CREATE OR REPLACE VIEW {schema}.{table} AS SELECT * FROM public.{table} WHERE {Condition(rows, (table, table)).Replace($"@{TEST}", $"'{rows.Key}'", StringComparison.Ordinal)};"));
+
     /// <summary>The parameter of <see cref="Condition" />.</summary>
     public static NpgsqlParameter Parameter(OwnRows rows) => new NpgsqlParameter<string>(TEST, rows.Key);
 

@@ -117,7 +117,7 @@ internal static class EntityReach
         On<ReviewReviewer>(AddReviewReviewer),
         OnChange<DeliverableKind>(AddDeliverableKind),
         OnChange<Deliverable>(AddFormerRouting),
-        On<DecisionRequest>(AddDecisionRequest),
+        OnChange<DecisionRequest>(AddDecisionRequest),
         OnChange<DecisionRound>(AddFormerRouting),
         OnChange<Team>(AddTeam),
         On<TeamMembership>(AddTeamMembership),
@@ -598,8 +598,10 @@ internal static class EntityReach
         AddListedTask(ask.TaskId, reach);
     }
 
-    private static void AddDecisionRequest(DecisionRequest request, SaveReach reach)
+    private static void AddDecisionRequest(PendingChange change, SaveReach reach)
     {
+        DecisionRequest request = (DecisionRequest)change.Entity;
+        reach.PersonIds.UnionWith(change.FormerStallToldIds);
         AddListedTask(request.TaskId, reach);
         reach.DescendantRoots.Add(request.TaskId);
     }
@@ -610,9 +612,10 @@ internal static class EntityReach
             reach.RestyledKindIds.Add(((DeliverableKind)change.Entity).Id);
     }
 
-    /// <summary>Adds the team and the person asked until the save, for a deliverable or decision round.</summary>
+    /// <summary>Adds the team, the person asked and those told of a stall until the save, for a deliverable or decision round.</summary>
     private static void AddFormerRouting(PendingChange change, SaveReach reach)
     {
+        reach.PersonIds.UnionWith(change.FormerStallToldIds);
         if (change.OriginalTeamId is { } teamId)
             reach.RoutingTeamIds.Add(teamId);
 

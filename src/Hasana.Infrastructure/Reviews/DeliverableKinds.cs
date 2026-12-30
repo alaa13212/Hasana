@@ -5,6 +5,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
@@ -16,7 +17,7 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
         TypeOffering offering = await types.ReadOfferingAsync(task, cancellationToken);
         long[] teamIds = offering.SourceOf.Keys.ToArray();
         bool isGitHubConnected = await db.GitHubConnections.AnyAsync(cancellationToken);
-        List<DeliverableKind> own = await db.DeliverableKinds.AsNoTracking()
+        List<DeliverableKind> own = await db.DeliverableKinds.Current().AsNoTracking()
             .Include(kind => kind.Team)
             .Where(kind => teamIds.Contains(kind.TeamId))
             .OrderBy(kind => kind.Team.Name).ThenBy(kind => kind.Name).ThenBy(kind => kind.Id)

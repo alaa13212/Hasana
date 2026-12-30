@@ -69,6 +69,9 @@ internal sealed class StatusChangeUndoPart(
         if (!task.IsClosed && !change.IsOpenThroughout)
             await ReopenAroundAsync(task, state, cancellationToken);
 
+        if (!task.IsClosed && state.IsStalled)
+            await jobs.EnqueueAsync(new RecheckReviews { TaskIds = [task.Id] }, cancellationToken);
+
         await places.PutBackAsync(change.MovedPlaces, cancellationToken);
         await places.GiveSectionsBackAsync(change, cancellationToken);
         db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));

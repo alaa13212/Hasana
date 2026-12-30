@@ -3960,6 +3960,24 @@
   <data name="DeliverableKindInheritedHint" xml:space="preserve">
     <value>هذا النوع من {0}. ما تحفظه هنا يحل محله لهذا الفريق والفرق التي تحته.</value>
   </data>
+  <data name="FollowUpperKind" xml:space="preserve">
+    <value>استخدم نوع الفريق الأعلى من جديد</value>
+  </data>
+  <data name="FollowUpperKindNamed" xml:space="preserve">
+    <value>استخدم نوع الفريق الأعلى من جديد: {0}</value>
+  </data>
+  <data name="FollowUpperKindConfirm" xml:space="preserve">
+    <value>ستزول نسخة هذا الفريق من {0}. وسيعود هذا الفريق والفرق التي تحته وتتبعه إلى نوع الفريق الأعلى. وتبقى المخرجات التي طُلبت مراجعتها كما هي.</value>
+  </data>
+  <data name="FollowDefaultKind" xml:space="preserve">
+    <value>استخدم نوع Hasana الافتراضي من جديد</value>
+  </data>
+  <data name="FollowDefaultKindNamed" xml:space="preserve">
+    <value>استخدم نوع Hasana الافتراضي من جديد: {0}</value>
+  </data>
+  <data name="FollowDefaultKindConfirm" xml:space="preserve">
+    <value>ستزول نسخة هذا الفريق من {0}. وسيعود هذا الفريق والفرق التي تحته وتتبعه إلى نوع Hasana الافتراضي. وتبقى المخرجات التي طُلبت مراجعتها كما هي.</value>
+  </data>
   <data name="DeliverableKindOff" xml:space="preserve">
     <value>متوقف</value>
   </data>
@@ -11889,6 +11907,21 @@
   <data name="OneTaskAtATime" xml:space="preserve">
     <value>يعمل هذا على مهمة واحدة في كل مرة: {0}. لم يتغير شيء.</value>
   </data>
+  <data name="SelectionClaimedOne" xml:space="preserve">
+    <value>مهمة واحدة مُسنَدة إليك الآن.</value>
+  </data>
+  <data name="SelectionClaimedTwo" xml:space="preserve">
+    <value>مهمتان مُسنَدتان إليك الآن.</value>
+  </data>
+  <data name="SelectionClaimedFew" xml:space="preserve">
+    <value>{0} مهام مُسنَدة إليك الآن.</value>
+  </data>
+  <data name="SelectionClaimedMany" xml:space="preserve">
+    <value>{0} مهمة مُسنَدة إليك الآن.</value>
+  </data>
+  <data name="SelectionClaimedOther" xml:space="preserve">
+    <value>{0} مهمة مُسنَدة إليك الآن.</value>
+  </data>
   <data name="FollowingSelected" xml:space="preserve">
     <value>أنت تتابع كل المهام المحددة الآن.</value>
   </data>
@@ -16028,6 +16061,24 @@
   </data>
   <data name="StandsInFor" xml:space="preserve">
     <value>ينوب عن {0}</value>
+  </data>
+  <data name="OwedKindStalledAskZero" xml:space="preserve">
+    <value>لا شيء متوقف</value>
+  </data>
+  <data name="OwedKindStalledAskOne" xml:space="preserve">
+    <value>طلب متوقف: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskTwo" xml:space="preserve">
+    <value>طلبان متوقفان: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskFew" xml:space="preserve">
+    <value>{0} طلبات متوقفة: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskMany" xml:space="preserve">
+    <value>{0} طلبًا متوقفًا: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskOther" xml:space="preserve">
+    <value>{0} طلب متوقف: اطلب من شخص آخر</value>
   </data>
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>لا يمكن المتابعة حتى تطلب من شخص آخر.</value>

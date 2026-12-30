@@ -7,8 +7,8 @@ namespace Hasana.Application.MyWork;
 public interface IMyWorkService
 {
     /// <summary>
-    ///     The caller's My Tasks: the tasks assigned to them and those whose review, decision or Wizard round answers they owe, grouped into Recently assigned
-    ///     and their own sections, with the ones assigned to them and completed in the last 7 days. <paramref name="query" /> narrows every group.
+    ///     The caller's My Tasks: the tasks assigned to them and those whose review, decision or Wizard round answers they owe or, stalled, must ask somebody else for,
+    ///     grouped into Recently assigned and their own sections, with the ones assigned to them and completed in the last 7 days. <paramref name="query" /> narrows every group.
     /// </summary>
     Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken);
 
@@ -48,7 +48,8 @@ public interface IMyWorkService
 
     /// <summary>
     ///     What the caller should see to today: their tasks late or due today, the reviews and decisions they owe on each task where one is due
-    ///     today or overdue, the Wizard rounds they are asked to answer, and the Intake items past target of the teams they lead or dispatch for.
+    ///     today or overdue, the Wizard rounds they are asked to answer, the stalled reviews and
+    ///     decisions they have to ask somebody else for, and the Intake items past target of the teams they lead or dispatch for.
     /// </summary>
     Task<TodayView> GetTodayAsync(CancellationToken cancellationToken);
 }

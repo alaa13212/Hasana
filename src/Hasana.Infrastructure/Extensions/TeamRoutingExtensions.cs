@@ -40,23 +40,31 @@ internal static class TeamRoutingExtensions
         db.ReadAlongChainsAsync(teamIds, NearestLeadsOf, cancellationToken);
 
     /// <summary>The ids of the teams the person with <paramref name="personId" /> is asked to act for.</summary>
-    public static async Task<long[]> ReadRoutedTeamsAsync(this HasanaDbContext db, long personId, CancellationToken cancellationToken)
+    public static Task<long[]> ReadRoutedTeamsAsync(this HasanaDbContext db, long personId, CancellationToken cancellationToken) =>
+        db.ReadTeamsOfAsync(new SeatedPerson(personId, ADDRESSED_ROLES), RoutersOf, cancellationToken);
+
+    /// <summary>The ids of the teams <see cref="ReadNearestLeadsAsync" /> names the person with <paramref name="personId" /> for.</summary>
+    public static Task<long[]> ReadLedTeamsAsync(this HasanaDbContext db, long personId, CancellationToken cancellationToken) =>
+        db.ReadTeamsOfAsync(new SeatedPerson(personId, [TeamRole.Lead]), NearestLeadsOf, cancellationToken);
+
+    /// <summary>The leads of the first team in <paramref name="chain" /> that has one among <paramref name="seats" />.</summary>
+    public static long[] NearestLeadsOf(long[] chain, List<TeamMembership> seats) =>
+        chain.Select(candidate => seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray())
+            .FirstOrDefault(leads => leads.Length > 0) ?? [];
+
+    /// <summary>The ids of the teams for which <paramref name="choose" />, as <see cref="ReadAlongChainsAsync" /> calls it, picks <paramref name="person" />, who is picked only through a seat in one of their roles.</summary>
+    private static async Task<long[]> ReadTeamsOfAsync(this HasanaDbContext db, SeatedPerson person, Func<long[], List<TeamMembership>, long[]> choose, CancellationToken cancellationToken)
     {
-        List<long> seated = await db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == personId && ADDRESSED_ROLES.Contains(membership.Role))
+        List<long> seated = await db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == person.Id && person.Roles.Contains(membership.Role))
             .Select(membership => membership.TeamId).ToListAsync(cancellationToken);
         if (seated.Count == 0)
             return [];
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] reachable = tree.TeamIds.Where(id => seated.Any(team => tree.IsSameOrBelow(id, team))).ToArray();
-        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(reachable, exceptPersonId: null, cancellationToken);
-        return routers.Where(team => team.Value.Contains(personId)).Select(team => team.Key).ToArray();
+        Dictionary<long, long[]> chosen = await db.ReadAlongChainsAsync(reachable, choose, cancellationToken);
+        return chosen.Where(team => team.Value.Contains(person.Id)).Select(team => team.Key).ToArray();
     }
-
-    /// <summary>The leads of the first team in <paramref name="chain" /> that has one among <paramref name="seats" />.</summary>
-    public static long[] NearestLeadsOf(long[] chain, List<TeamMembership> seats) =>
-        chain.Select(candidate => seats.Where(seat => seat.TeamId == candidate && seat.Role == TeamRole.Lead).Select(seat => seat.PersonId).ToArray())
-            .FirstOrDefault(leads => leads.Length > 0) ?? [];
 
     /// <summary>
     ///     For each of <paramref name="teamIds" />, the ids <paramref name="choose" /> picks from its chain, which is the team and those above it, nearest first,
@@ -91,4 +99,7 @@ internal static class TeamRoutingExtensions
 
         return own.Concat(NearestLeadsOf(chain, seats)).Distinct().ToArray();
     }
+
+    /// <summary>A person and the roles whose seats count.</summary>
+    private readonly record struct SeatedPerson(long Id, TeamRole[] Roles);
 }

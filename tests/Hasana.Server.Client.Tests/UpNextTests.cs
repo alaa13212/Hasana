@@ -161,6 +161,22 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(words, marks.Find(".owed-mark").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData("en", 1, "Stalled: ask somebody else")]
+    [InlineData("en", 2, "2 stalled: ask somebody else")]
+    [InlineData("ar", 1, "طلب متوقف: اطلب من شخص آخر")]
+    [InlineData("ar", 2, "طلبان متوقفان: اطلب من شخص آخر")]
+    [InlineData("ar", 5, "5 طلبات متوقفة: اطلب من شخص آخر")]
+    public void Somebody_else_to_ask_is_marked_on_the_task_and_listed_up_next(string code, int count, string words)
+    {
+        UseLanguage(code);
+        MyTaskRow stalled = Owing(11, new OwedOfKind(OwedKind.StalledAsk, count, null));
+        AnswerMine(stalled);
+
+        Assert.Equal(words, Render<OwedMarks>(parameters => parameters.Add(shown => shown.Row, stalled)).Find(".owed-mark").TextContent.Trim());
+        Assert.Contains(words, RenderSignedIn<Home>(DefaultServerAnswers.ADMIN).Find("#next-stalledask-11").TextContent);
+    }
+
     [Fact]
     public async Task Requests_to_triage_are_listed_and_followed_live()
     {

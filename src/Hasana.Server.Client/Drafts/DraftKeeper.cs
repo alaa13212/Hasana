@@ -133,17 +133,33 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
     }
 
     /// <summary>Runs <paramref name="post" /> with saving held, resuming when it fails; the caller finishes once the editor shows what stands.</summary>
-    public async Task PostAsync(Func<Task> post)
+    public Task PostAsync(Func<Task> post) => PostAsync(send => send(), async () =>
     {
-        await HoldAsync();
+        await post();
+        return true;
+    });
+
+    /// <summary>
+    ///     Runs <paramref name="show" /> at once with saving held, giving it what runs <paramref name="send" /> after the save on its way; saving resumes
+    ///     when either fails, and the caller finishes once the editor shows what stands.
+    /// </summary>
+    public async Task PostAsync<TResult>(Func<Func<Task<TResult>>, Task> show, Func<Task<TResult>> send)
+    {
+        Task saved = HoldAsync();
         try
         {
-            await post();
+            await show(SendAsync);
         }
         catch
         {
             Resume();
             throw;
+        }
+
+        async Task<TResult> SendAsync()
+        {
+            await saved;
+            return await send();
         }
     }
 
@@ -232,6 +248,9 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
         change();
         await SaveAsync();
     }
+
+    /// <summary>Saves what changed at once when the editor has closed; an open one saves it after a pause.</summary>
+    public Task SaveIfClosedAsync() => _isDisposed ? SaveAsync() : Task.CompletedTask;
 
     /// <summary>Stops listening to the page and saves what is left as the editor closes.</summary>
     public async ValueTask DisposeAsync()

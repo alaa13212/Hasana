@@ -74,7 +74,8 @@
         if (string.IsNullOrWhiteSpace(form.Body) && Comment.Attachments is not [_, ..])
             throw new RefusedException(Refusal.MissingComment);
 
-        CommentEdit edit = new(form.CommentId, new WrittenWords(form.Body, await _field!.ReadHtmlAsync(), Clock.GetUtcNow()));
+        string words = form.Body;
+        CommentEdit edit = new(form.CommentId, new WrittenWords(words, await _field!.ReadHtmlAsync(words), Clock.GetUtcNow()));
         await ShowSendingAsync(true);
         try
         {

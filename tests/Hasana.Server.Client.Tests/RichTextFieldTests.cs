@@ -198,20 +198,6 @@ public sealed class RichTextFieldTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_editor_shows_a_text_the_page_changed_but_not_again_what_the_person_wrote_in_it()
-    {
-        IRenderedComponent<TaskPane> pane = Show();
-        int before = _textArea.ShownCount;
-
-        pane.Find(COMMENT).Input("Written");
-        Assert.Equal(before, _textArea.ShownCount);
-        pane.Find("#comment-form").Submit();
-
-        pane.WaitForAssertion(() => Assert.Equal(before + 1, _textArea.ShownCount));
-        Assert.Equal(string.Empty, pane.Find(COMMENT).GetAttribute("value") ?? string.Empty);
-    }
-
-    [Fact]
     public void The_extensions_of_pictures_are_those_of_files_shown_as_pictures()
     {
         Assert.All(AttachmentMedia.PictureExtensions, extension => Assert.True(AttachmentMedia.Of($"file{extension}").IsPicture));

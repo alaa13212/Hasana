@@ -4,6 +4,7 @@ using Hasana.Application.Drafts;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Drafts;
@@ -204,6 +205,32 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         sending.SetResult(41);
 
         comments.WaitForAssertion(() => Assert.Equal("And more", comments.Find(body).GetAttribute("value")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Words_typed_after_sending_a_comment_on_a_Status_update_are_kept_though_the_person_left_before_the_answer(bool isRefused)
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default));
+        IRenderedComponent<StatusUpdateComments> comments = Render<StatusUpdateComments>(parameters => parameters.Add(shown => shown.StatusUpdateId, UPDATE).Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
+        string body = $"#status-update-comment-body-{UPDATE}";
+        await comments.Find(body).InputAsync("First");
+        Task sending = comments.Find($"#status-update-comment-form-{UPDATE}").SubmitAsync();
+        await comments.Find(body).InputAsync("Second");
+
+        await DisposeComponentsAsync();
+        Assert.Empty(Saves);
+        if (isRefused)
+            adding.SetException(new RefusedException(Refusal.UnknownStatusUpdate));
+        else
+            adding.SetResult(41);
+
+        await sending;
+
+        SaveDraftForm saved = Assert.Single(Saves);
+        Assert.Equal((DraftPlace.OfStatusUpdateComment(UPDATE), isRefused ? "First\n\nSecond" : "Second", 0L), (saved.Place, saved.Text, saved.BaseVersion));
     }
 
     [Theory]

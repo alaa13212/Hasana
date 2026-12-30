@@ -27,14 +27,16 @@ public sealed class DraftScreenTests : LocalisedContextBase
 
     private readonly StubChangeFeed _changes = new();
     private readonly StubBrowserDocument _page = new();
+    private readonly StubBrowserElements _elements = new();
+    private readonly StubBrowserTextArea _textArea = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
 
     private IReadOnlyList<SaveDraftForm> Saves => Server.Sent<IDraftService, SaveDraftForm>(service => service.SaveDraftAsync(default!, default));
 
     public DraftScreenTests()
     {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_changes);
         Services.AddSingleton<IBrowserDocument>(_page);
         Services.AddSingleton<TimeProvider>(_clock);
@@ -468,6 +470,72 @@ public sealed class DraftScreenTests : LocalisedContextBase
         past.WaitForAssertion(() => Assert.Single(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default))));
 
         static DraftView WithLinks(int count) => Comment("Look") with { Links = Enumerable.Range(1, count).Select(number => new DraftLinkView($"https://example.com/{number}", $"Link {number}")).ToList() };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Words_typed_after_sending_are_kept_as_a_new_draft_though_the_person_left_before_the_answer(bool isRefused)
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ICommentService, long>(service => service.AddCommentAsync(default!, default));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        await composer.Find(COMMENT).InputAsync("First");
+        Task sending = composer.Find("#comment-form").SubmitAsync();
+        await composer.Find(COMMENT).InputAsync("Second");
+
+        await DisposeComponentsAsync();
+        Assert.Empty(Saves);
+        if (isRefused)
+            adding.SetException(new RefusedException(Refusal.UnknownTask));
+        else
+            adding.SetResult(41);
+
+        await sending;
+
+        SaveDraftForm saved = Assert.Single(Saves);
+        Assert.Equal((DraftPlace.OfComment(DefaultServerAnswers.SETUP_TASK), isRefused ? "First\n\nSecond" : "Second", 0L), (saved.Place, saved.Text, saved.BaseVersion));
+    }
+
+    [Fact]
+    public async Task A_comment_whose_person_leaves_while_its_html_is_made_is_sent_and_shown_nowhere()
+    {
+        UseLanguage("en");
+        TaskCompletionSource reading = new();
+        _textArea.Reading = reading.Task;
+        int shown = 0;
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        composer.Render(parameters => parameters.Add(shows => shows.Add, (_, send) =>
+        {
+            shown++;
+            return send();
+        }));
+        await composer.Find(COMMENT).InputAsync("First");
+        Task sending = composer.Find("#comment-form").SubmitAsync();
+
+        await DisposeComponentsAsync();
+        reading.SetResult();
+        await sending;
+
+        Assert.Equal("First", Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).Body);
+        Assert.Equal(0, shown);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_quote_that_waited_for_the_draft_takes_the_focus_only_from_where_it_was_asked_for(bool isFocusMoved)
+    {
+        UseLanguage("en");
+        _elements.IsFocusMoved = isFocusMoved;
+        TaskCompletionSource<FoundDraft> restoring = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        await composer.InvokeAsync(() => composer.Instance.QuoteAsync(DefaultServerAnswers.COMMENTS[0]));
+
+        restoring.SetResult(new FoundDraft(Comment("Kept")));
+
+        composer.WaitForAssertion(() => Assert.StartsWith("Kept\n\n> Looks good", ValueOf(composer, COMMENT), StringComparison.Ordinal));
+        Assert.Equal(isFocusMoved ? [] : [CommentComposer.FIELD_ID], _elements.Focused);
     }
 
     private static (string, long) Saved(SaveDraftForm form) => (form.Text, form.BaseVersion);

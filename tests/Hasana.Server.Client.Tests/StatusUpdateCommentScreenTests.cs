@@ -114,6 +114,24 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_sent_comment_leaves_the_box_before_its_html_is_made_and_what_is_typed_from_then_on_stays_there()
+    {
+        TaskCompletionSource reading = new();
+        _textArea.Reading = reading.Task;
+        IRenderedComponent<StatusUpdateComments> comments = Show();
+        await comments.Find($"#status-update-comment-body-{UPDATE}").InputAsync("First");
+
+        Task sending = comments.Find($"#status-update-comment-form-{UPDATE}").SubmitAsync();
+        Assert.Equal(string.Empty, comments.Find($"#status-update-comment-body-{UPDATE}").GetAttribute("value"));
+        await comments.Find($"#status-update-comment-body-{UPDATE}").InputAsync("Second");
+        reading.SetResult();
+        await sending;
+
+        Assert.Equal("First", Assert.Single(Server.Sent<IStatusUpdateCommentService, NewStatusUpdateCommentForm>(service => service.AddCommentAsync(default!, default))).Body);
+        comments.WaitForAssertion(() => Assert.Equal("Second", comments.Find($"#status-update-comment-body-{UPDATE}").GetAttribute("value")));
+    }
+
+    [Fact]
     public void A_refused_comment_says_why()
     {
         UseLanguage("en");

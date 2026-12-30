@@ -231,7 +231,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     public async Task SaveReviewTypeAsync(ReviewTypeForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await SaveRowAsync(new RowSave<ReviewType>(form.TeamId, form.Id, form.Name, new RowRefusals(Refusal.UnknownReviewType, Refusal.DuplicateReviewTypeName), () => new ReviewType { TeamId = form.TeamId }, async type =>
+        await SaveRowAsync(new RowSave<ReviewType>(db.ReviewTypes, form.TeamId, form.Id, form.Name, new RowRefusals(Refusal.UnknownReviewType, Refusal.DuplicateReviewTypeName), () => new ReviewType { TeamId = form.TeamId }, async type =>
         {
             await RequirePreselectableAsync(form, cancellationToken);
 
@@ -250,7 +250,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         if (form.LinkHost.Trim().Length > 0 && host.Length == 0)
             throw new RefusedException(Refusal.InvalidLinkHost);
 
-        await SaveRowAsync(new RowSave<DeliverableKind>(form.TeamId, form.Id, form.Name, new RowRefusals(Refusal.UnknownDeliverableKind, Refusal.DuplicateDeliverableKindName), () => NewKind(form), async kind =>
+        await SaveRowAsync(new RowSave<DeliverableKind>(db.DeliverableKinds.Current(), form.TeamId, form.Id, form.Name, new RowRefusals(Refusal.UnknownDeliverableKind, Refusal.DuplicateDeliverableKindName), () => NewKind(form), async kind =>
         {
             string name = form.Name.Trim();
             if (name.Length == 0 && !kind.IsBuiltIn)
@@ -265,6 +265,18 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             kind.IsOffered = form.IsOffered;
             kind.IsSetByTeam = true;
         }), cancellationToken);
+    }
+
+    public async Task FollowUpperDeliverableKindAsync(long teamId, long kindId, CancellationToken cancellationToken)
+    {
+        await ChangeAsLeadAsync(teamId, async () =>
+        {
+            DeliverableKind kind = await db.DeliverableKinds.Include(candidate => candidate.Team)
+                                       .SingleOrDefaultAsync(candidate => candidate.Id == kindId && candidate.TeamId == teamId && candidate.IsBuiltIn, cancellationToken)
+                                   ?? throw new RefusedException(Refusal.UnknownDeliverableKind);
+            if (kind.IsSetByTeam && !kind.IsReplaced)
+                db.DeliverableKinds.Add(kind.Replace());
+        }, cancellationToken);
     }
 
     public async Task RemoveReviewTypeAsync(long teamId, long reviewTypeId, CancellationToken cancellationToken)
@@ -308,7 +320,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         type.DeliverableKindId = isWork ? form.DeliverableKindId : null;
     }
 
-    /// <summary>Refuses a preselected kind that the team and the teams above it do not have, or that carries a pull request.</summary>
+    /// <summary>Refuses a preselected kind that the team and the teams above it never had, or that carries a pull request. A replaced one stands for the kind that counts in its place.</summary>
     private async Task RequirePreselectableAsync(ReviewTypeForm form, CancellationToken cancellationToken)
     {
         if (form.DeliverableKindId is not { } kindId || form.Kind != ReviewKind.WorkReview)
@@ -346,7 +358,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(teamId);
-        List<DeliverableKind> kinds = await db.DeliverableKinds.AsNoTracking().Include(kind => kind.Team)
+        List<DeliverableKind> kinds = await db.DeliverableKinds.Current().AsNoTracking().Include(kind => kind.Team)
             .Where(kind => teamIds.Contains(kind.TeamId))
             .ToListAsync(cancellationToken);
         return kinds
@@ -362,7 +374,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     {
         await ChangeAsLeadAsync(save.TeamId, async () =>
         {
-            List<TRow> own = await db.Set<TRow>().Where(row => row.TeamId == save.TeamId).ToListAsync(cancellationToken);
+            List<TRow> own = await save.Rows.Where(row => row.TeamId == save.TeamId).ToListAsync(cancellationToken);
             TRow saved = save.Id is { } id
                 ? own.SingleOrDefault(candidate => candidate.Id == id) ?? throw new RefusedException(save.Refusals.Unknown)
                 : save.Create();
