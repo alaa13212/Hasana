@@ -22,6 +22,7 @@ using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
@@ -386,6 +387,69 @@ public sealed class OfflineShellTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Once_the_person_agrees_to_lose_the_texts_no_open_editor_asks_again()
+    {
+        Server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        Navigation.NavigateTo("/people/7");
+        IRenderedComponent<MainLayout> shell = RenderHoldingUnsaved();
+        await shell.InvokeAsync(() => Unsent.KeepAsync(TextOf(Refusal.UnknownTask)));
+        await shell.InvokeAsync(Services.GetRequiredService<ISignOut>().SignOutAsync);
+        Assert.True(shell.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+
+        await shell.Find("#sign-out-anyway").ClickAsync();
+
+        Assert.EndsWith("/sign-in", Navigation.Uri, StringComparison.Ordinal);
+        Assert.False(shell.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+        Assert.DoesNotContain("leave-unsaved-dialog", _elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public async Task Signing_out_with_something_unsaved_on_the_page_asks_before_the_session_ends()
+    {
+        Server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        Navigation.NavigateTo("/people/7");
+        IRenderedComponent<MainLayout> shell = RenderHoldingUnsaved();
+
+        await shell.InvokeAsync(Services.GetRequiredService<ISignOut>().SignOutAsync);
+
+        Assert.Contains("leave-unsaved-dialog", _elements.OpenedDialogs);
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        await shell.Find("#leave-unsaved").ClickAsync();
+        Assert.EndsWith("/sign-in", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_save_that_ends_on_this_device_as_the_person_signs_out_is_asked_about_and_kept()
+    {
+        Server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body =>
+        {
+            body.OpenComponent<LeaveUnsaved>(0);
+            body.AddComponentParameter(1, nameof(LeaveUnsaved.IsUnsaved), (Func<bool>)(() => false));
+            body.AddComponentParameter(2, nameof(LeaveUnsaved.Settle), (Func<Task>)(() => Unsent.KeepAsync(TextOf(null))));
+            body.CloseComponent();
+        }));
+
+        await shell.InvokeAsync(Services.GetRequiredService<ISignOut>().SignOutAsync);
+
+        shell.WaitForAssertion(() => Assert.Contains("sign-out-question", _elements.OpenedDialogs));
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        Assert.Equal("Ink", Unsent.Find(PLACE)?.Text);
+        Assert.NotEmpty(_storage.Values);
+    }
+
+    [Fact]
+    public async Task A_sign_out_that_fails_leaves_the_page_asking_before_it_goes()
+    {
+        Server.Refuse<ISignInService>(service => service.SignOutAsync(default), Refusal.NoConnection);
+        IRenderedComponent<MainLayout> shell = RenderHoldingUnsaved();
+
+        await Assert.ThrowsAsync<RefusedException>(() => shell.InvokeAsync(Services.GetRequiredService<ISignOut>().LeaveAsync));
+
+        Assert.True(shell.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation);
+    }
+
+    [Fact]
     public async Task Signing_out_before_adding_the_authenticator_code_asks_first_too()
     {
         Navigation.NavigateTo(AuthenticatorCodePage.ROUTE);
@@ -415,6 +479,14 @@ public sealed class OfflineShellTests : LocalisedContextBase
         Assert.Empty(await Services.GetRequiredService<IBrowserCopies>().ListAsync());
         Assert.EndsWith("/sign-in", Navigation.Uri, StringComparison.Ordinal);
     }
+
+    /// <summary>The shell with a page in it that holds something unsaved.</summary>
+    private IRenderedComponent<MainLayout> RenderHoldingUnsaved() => Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body =>
+    {
+        body.OpenComponent<LeaveUnsaved>(0);
+        body.AddComponentParameter(1, nameof(LeaveUnsaved.IsUnsaved), (Func<bool>)(() => true));
+        body.CloseComponent();
+    }));
 
     private static UnsentText TextOf(Refusal? reason) =>
         new() { Place = PLACE, Name = "Hero", Text = "Ink", Over = new WrittenOver { Version = 1 }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 }, Reason = reason };

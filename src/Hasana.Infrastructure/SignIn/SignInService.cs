@@ -1,6 +1,7 @@
 using Hasana.Application.Email;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Validation;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
@@ -42,6 +43,7 @@ internal sealed class SignInService(
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
         await db.RequirePasswordSignInOnAsync(cancellationToken);
+        RefusalRules.Enforce(signIn);
 
         string email = EmailAddress.Normalise(signIn.Email);
         await attempts.TakeAsync(email, cancellationToken);

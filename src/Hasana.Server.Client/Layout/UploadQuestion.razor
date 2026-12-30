@@ -1,0 +1,4 @@
+@using Hasana.Server.Client.Navigation
+@inject ISigningOut SigningOut
+
+<LeaveUnsaved Id="leave-uploads" IsUnsaved="() => SigningOut.IsUploading" IsLostOnClosing="() => false" IsLostOnlyWithPage="true"/>

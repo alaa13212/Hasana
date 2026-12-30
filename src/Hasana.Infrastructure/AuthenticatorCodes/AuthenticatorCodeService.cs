@@ -55,7 +55,7 @@ internal sealed class AuthenticatorCodeService(
             throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
 
         string text = form.Secret.Trim();
-        if (!AuthenticatorSecret.IsValid(text) || new AuthenticatorSecret(text).MatchingStep(form.Code.Trim(), clock.GetUtcNow()) is not { } step)
+        if (!AuthenticatorSecret.IsValid(text) || new AuthenticatorSecret(text).MatchingStep(form.Code, clock.GetUtcNow()) is not { } step)
             throw new RefusedException(Refusal.WrongAuthenticatorCode);
 
         if (form.IsPasswordAsked)

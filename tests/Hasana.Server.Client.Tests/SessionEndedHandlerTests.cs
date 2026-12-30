@@ -3,6 +3,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -13,6 +14,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class SessionEndedHandlerTests : BunitContext
 {
     private readonly StubBrowserCopies _browser = new();
+    private readonly SigningOut _signingOut = new();
     private int _clearCount;
     private bool _isLeftBeforeCleared;
 
@@ -66,8 +68,28 @@ public sealed class SessionEndedHandlerTests : BunitContext
         Assert.False(_isLeftBeforeCleared);
     }
 
+    [Fact]
+    public async Task A_session_that_ended_keeps_the_page_that_was_open_for_after_signing_in()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/projects/1?task=1");
+
+        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+
+        Assert.EndsWith("/sign-in?return-to=%2Fprojects%2F1%3Ftask%3D1", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_session_the_person_is_ending_leaves_where_they_go_to_the_sign_out()
+    {
+        _signingOut.Begin();
+
+        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+    }
+
     private HttpClient HttpAnsweringWith(HttpStatusCode status, bool isDeactivated = false) =>
-        new(new SessionEndedHandler(Services.GetRequiredService<NavigationManager>(), new DeviceCopies(_browser, TimeProvider.System), ClearAsync) { InnerHandler = new Answer(status, isDeactivated) })
+        new(new SessionEndedHandler(Services.GetRequiredService<NavigationManager>(), new DeviceCopies(_browser, TimeProvider.System), _signingOut, ClearAsync) { InnerHandler = new Answer(status, isDeactivated) })
         {
             BaseAddress = new Uri("http://localhost/"),
         };

@@ -1,6 +1,7 @@
 @attribute [Route(AuthenticatorCodePage.ROUTE)]
 @layout SettingsArea
 @using Hasana.Application.AuthenticatorCodes
+@using Hasana.Server.Client.Extensions
 @inject IAuthenticatorCodeService Codes
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -96,7 +97,7 @@
     {
         if (_status!.ShouldAddCode)
         {
-            Navigation.NavigateTo(Home.ROUTE, forceLoad: true);
+            Navigation.NavigateTo(Navigation.AskedPath(), forceLoad: true);
             return;
         }
 

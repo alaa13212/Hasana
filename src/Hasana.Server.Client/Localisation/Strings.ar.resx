@@ -108,8 +108,14 @@
   <data name="RefusalInvalidEmail" xml:space="preserve">
     <value>أدخل عنوان بريد إلكتروني واحدًا، مثل name@example.com.</value>
   </data>
+  <data name="RefusalMissingEmail" xml:space="preserve">
+    <value>أدخل بريدك الإلكتروني.</value>
+  </data>
   <data name="RefusalShortPassword" xml:space="preserve">
     <value>استخدم 14 حرفًا على الأقل.</value>
+  </data>
+  <data name="RefusalMissingPassword" xml:space="preserve">
+    <value>أدخل كلمة مرورك.</value>
   </data>
   <data name="RefusalWrongEmailOrPassword" xml:space="preserve">
     <value>لا يطابق البريد الإلكتروني وكلمة المرور أي حساب.</value>
@@ -972,6 +978,27 @@
   <data name="OrganisationSettingAuthenticatorCodeRequirement" xml:space="preserve">
     <value>طلب رموز المصادقة</value>
   </data>
+  <data name="AddOwnAuthenticatorCode" xml:space="preserve">
+    <value>أضف رمزك</value>
+  </data>
+  <data name="PeopleHeldBackZero" xml:space="preserve">
+    <value>لدى الجميع رمز مصادقة.</value>
+  </data>
+  <data name="PeopleHeldBackOne" xml:space="preserve">
+    <value>شخص واحد ليس لديه رمز مصادقة. تفعيل هذا الخيار يوقفه فورًا إلى أن يضيف رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackTwo" xml:space="preserve">
+    <value>شخصان ليس لديهما رمز مصادقة. تفعيل هذا الخيار يوقفهما فورًا إلى أن يضيف كل منهما رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackFew" xml:space="preserve">
+    <value>{0} أشخاص ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackMany" xml:space="preserve">
+    <value>{0} شخصًا ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
+  </data>
+  <data name="PeopleHeldBackOther" xml:space="preserve">
+    <value>{0} شخص ليس لديهم رمز مصادقة. تفعيل هذا الخيار يوقفهم فورًا إلى أن يضيف كل منهم رمزًا.</value>
+  </data>
   <data name="SettingOn" xml:space="preserve">
     <value>قيد التشغيل</value>
   </data>
@@ -1034,6 +1061,9 @@
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
     <value>لا يوجد رمز مصادقة لهذا الحساب.</value>
+  </data>
+  <data name="RefusalOwnAuthenticatorCodeMissing" xml:space="preserve">
+    <value>أضف رمز المصادقة الخاص بك قبل أن تشترط الرموز.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
@@ -12086,6 +12116,12 @@
   </data>
   <data name="PasswordSavedUseProvider" xml:space="preserve">
     <value>حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.</value>
+  </data>
+  <data name="PasswordSavedUseCode" xml:space="preserve">
+    <value>حُفظت كلمة المرور. سجّل الدخول بها وبرمز المصادقة.</value>
+  </data>
+  <data name="AskForNewResetLink" xml:space="preserve">
+    <value>اطلب رابطًا جديدًا</value>
   </data>
   <data name="AcceptInviteIntroProvider" xml:space="preserve">
     <value>اختر كلمة مرور لحسابك في Hasana، ثم سجّل الدخول بحساب منظمتك.</value>

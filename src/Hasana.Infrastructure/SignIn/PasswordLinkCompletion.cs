@@ -39,17 +39,33 @@ internal sealed class PasswordLinkCompletion(
         SessionSignIn? held = used.Held;
         bool isPasswordOpen = await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken);
         if (!isPasswordOpen && (held is null || held.Value.Method == SignInMethod.Password))
-            return SavedPassword.FOR_THE_PROVIDER;
+            return SavedPassword.ForProvider;
 
         if (isPasswordOpen && !person.HasAuthenticatorCode)
             await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
         else if (held is { } signIn)
             await session.ContinueAsync(signIn.Version);
+        else
+            return SavedPassword.ForSignInWithCode;
 
-        return SavedPassword.FOR_PASSWORD_SIGN_IN;
+        return SavedPassword.ForSessionHere;
     }
 
-    /// <summary>Saves <paramref name="hash" /> and the use of <paramref name="link" />, and ends what it ends, while the person and the admin it needs are held; null, with nothing saved, when that admin is no active workspace admin, the person's email is outdated and the link needs a current one, or another request used the link first.</summary>
+    /// <summary>Whether the admin <paramref name="link" /> needs is an active workspace admin, and its person's email is current when it needs that.</summary>
+    public async Task<bool> IsUsableAsync(IPasswordLink link, CancellationToken cancellationToken)
+    {
+        if (link.NeededAdminId is { } adminId && !await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(admin => admin.Id == adminId, cancellationToken))
+            return false;
+
+        long personId = link.Person.Id;
+        if (!link.IsCurrentEmailNeeded || !await db.People.Where(Person.HAS_OUTDATED_EMAIL).AnyAsync(candidate => candidate.Id == personId, cancellationToken))
+            return true;
+
+        logger.LogWarning("Password link refused for PersonId={PersonId}, the sign-in provider last gave another email than the one it was sent to", personId);
+        return false;
+    }
+
+    /// <summary>Saves <paramref name="hash" /> and the use of <paramref name="link" />, and ends what it ends, while the person and the admin it needs are held; null, with nothing saved, when <see cref="IsUsableAsync" /> is not so, or another request used the link first.</summary>
     private async Task<UsedLink?> TrySaveAsync(IPasswordLink link, string hash, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -60,8 +76,6 @@ internal sealed class PasswordLinkCompletion(
                 await db.HoldConnectingAsync(cancellationToken);
 
             await db.HoldPeopleForAsync(adminId, [person.Id], cancellationToken);
-            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(admin => admin.Id == adminId, cancellationToken))
-                return null;
         }
 
         SessionSignIn? held;
@@ -75,11 +89,8 @@ internal sealed class PasswordLinkCompletion(
         else
             held = await access.FindHereAsync(person.Id, cancellationToken);
 
-        if (link.IsCurrentEmailNeeded && await db.People.Where(Person.HAS_OUTDATED_EMAIL).AnyAsync(candidate => candidate.Id == person.Id, cancellationToken))
-        {
-            logger.LogWarning("Password link refused for PersonId={PersonId}, the sign-in provider last gave another email than the one it was sent to", person.Id);
+        if (!await IsUsableAsync(link, cancellationToken))
             return null;
-        }
 
         person.PasswordHash = hash;
         db.Remove(link);

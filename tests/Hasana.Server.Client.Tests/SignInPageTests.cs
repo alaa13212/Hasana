@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -53,6 +54,8 @@ public sealed class SignInPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.WrongEmailOrPassword);
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("#password").Change("not the right password");
 
         page.Find("form").Submit();
 
@@ -68,10 +71,54 @@ public sealed class SignInPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.TooManySignInAttempts);
         IRenderedComponent<SignInPage> page = Render<SignInPage>();
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("#password").Change("not the right password");
 
         page.Find("form").Submit();
 
         Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Enter your email.", "Enter your password.")]
+    [InlineData("ar", "أدخل بريدك الإلكتروني.", "أدخل كلمة مرورك.")]
+    public void An_empty_email_and_password_are_marked_at_their_fields_and_not_sent(string code, string email, string password)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("form").Submit();
+
+        Assert.Equal((email, password), (page.Find("#email-refusal").TextContent.Trim(), page.Find("#password-refusal").TextContent.Trim()));
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignInAsync(default!, default)));
+    }
+
+    [Fact]
+    public void The_page_opens_with_the_email_in_focus()
+    {
+        UseLanguage("en");
+
+        Render<SignInPage>();
+
+        Assert.Equal(["email"], ((StubBrowserElements)Services.GetRequiredService<IBrowserElements>()).Focused);
+    }
+
+    [Theory]
+    [InlineData("/projects/1?task=1", "/projects/1?task=1")]
+    [InlineData("https://elsewhere.example/", Home.ROUTE)]
+    [InlineData("//elsewhere.example/", Home.ROUTE)]
+    public void Signing_in_opens_the_page_asked_for_when_it_is_inside_Hasana(string asked, string opened)
+    {
+        UseLanguage("en");
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo($"{SignInPage.ROUTE}?return-to={Uri.EscapeDataString(asked)}");
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("#password").Change("correct horse battery staple");
+        page.Find("form").Submit();
+
+        Assert.Equal(opened, navigation.History.First().Uri);
     }
 
     [Fact]

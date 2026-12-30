@@ -27,6 +27,13 @@ public interface IPasswordResetService
     Task<CopiedPasswordResetLink> CopyLinkAsync(long personId, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     What the reset link with <paramref name="token" /> shows, leaving it unused; refuses with <see cref="Refusal.InvalidPasswordResetLink" /> when it no longer works, and with
+    ///     <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
+    /// </summary>
+    [AllowAnonymous]
+    Task<PasswordResetDetails> OpenAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Sets a new password, uses up the link and starts or keeps the person's session here, ending their agents, push in other browsers and, at their re-checks, other sessions.
     ///     Starts none for a person with an authenticator code, nor where only the sign-in provider signs them in now. Refuses with <see cref="Refusal.InvalidPasswordResetLink" />, or with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
     /// </summary>

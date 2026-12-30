@@ -41,6 +41,7 @@ internal sealed class ProviderSignIns(
             CodeVerifier = RandomTokens.Create(),
             CallbackAddress = callback,
             StartedAt = clock.GetUtcNow(),
+            ReturnPath = ReturnPath.Read(start.ReturnPath),
             Approval = approval,
         };
         pending.Keep(ticket);
@@ -89,10 +90,10 @@ internal sealed class ProviderSignIns(
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);
             await pictures.FollowAsync(signedIn);
-            return new FinishedProviderSignIn(null);
+            return FinishedProviderSignIn.WithSession(ticket);
         }
 
-        FinishedProviderSignIn finished = new(await approvals.IssueAsync(approval, signIn, cancellationToken));
+        FinishedProviderSignIn finished = FinishedProviderSignIn.ForAgent(await approvals.IssueAsync(approval, signIn, cancellationToken));
         await pictures.FollowAsync(signedIn);
         return finished;
     }

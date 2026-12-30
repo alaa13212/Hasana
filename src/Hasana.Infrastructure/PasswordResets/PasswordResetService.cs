@@ -55,17 +55,30 @@ internal sealed class PasswordResetService(HasanaDbContext db, IPasswordLinkComp
         return new CopiedPasswordResetLink(token.Value);
     }
 
+    public async Task<PasswordResetDetails> OpenAsync(string token, CancellationToken cancellationToken)
+    {
+        PasswordReset reset = await FindLiveAsync(token, cancellationToken);
+        if (reset.Person.IsDeactivated)
+            throw new RefusedException(Refusal.PersonDeactivated);
+
+        return await completion.IsUsableAsync(reset, cancellationToken) ? PasswordResetDetails.From(reset) : throw new RefusedException(Refusal.InvalidPasswordResetLink);
+    }
+
     public async Task<SavedPassword> ResetAsync(PasswordResetForm form, CancellationToken cancellationToken)
     {
-        string hash = SecretToken.HashOf(form.Token);
-        PasswordReset? reset = await db.PasswordResets.Include(candidate => candidate.Person)
-            .SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken);
-        if (reset is null || reset.IsExpiredAt(clock.GetUtcNow()))
-            throw new RefusedException(Refusal.InvalidPasswordResetLink);
-
+        PasswordReset reset = await FindLiveAsync(form.Token, cancellationToken);
         RefusalRules.Enforce(form);
         return await completion.TryCompleteAsync(reset, form.Password, cancellationToken)
                ?? throw new RefusedException(Refusal.InvalidPasswordResetLink);
+    }
+
+    /// <summary>The reset with <paramref name="token" />, with its person, while it is neither used nor expired.</summary>
+    private async Task<PasswordReset> FindLiveAsync(string token, CancellationToken cancellationToken)
+    {
+        string hash = SecretToken.HashOf(token);
+        PasswordReset? reset = await db.PasswordResets.Include(candidate => candidate.Person)
+            .SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken);
+        return reset is null || reset.IsExpiredAt(clock.GetUtcNow()) ? throw new RefusedException(Refusal.InvalidPasswordResetLink) : reset;
     }
 
     /// <summary>Whether a link copied for the person with <paramref name="personId" /> still works at <paramref name="now" />.</summary>

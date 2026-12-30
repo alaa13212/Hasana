@@ -61,6 +61,7 @@ public sealed class OutdatedEmailResetTests(PostgresContainer postgres) : IAsync
         await RequestAsync();
         await SignInAsync(SARA with { Email = TAKEN });
 
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, () => Server.Api<IPasswordResetService>(new CookieContainer()).OpenAsync(Outbox.LastTokenTo(KEPT), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPasswordResetLink, ResetAsync);
 
         await SignInWithPasswordAsync(InviteTests.INVITED_PASSWORD);

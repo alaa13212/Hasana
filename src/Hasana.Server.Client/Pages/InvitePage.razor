@@ -11,7 +11,7 @@
 <PageHeading Text="@Localizer["AcceptInviteTitle"]"/>
 
 <PasswordSignInGate Context="state">
-    @if (_saved is { ShouldUseProvider: true })
+    @if (_saved == SavedPassword.ForProvider)
     {
         <ProviderSignInNotice Id="password-saved" Text="@Localizer["PasswordSavedUseProvider"]"/>
     }
@@ -77,7 +77,7 @@
     /// <summary>Goes home, unless the page is left to send the person to the sign-in provider.</summary>
     private void GoOn()
     {
-        if (_saved is not { ShouldUseProvider: true })
+        if (_saved != SavedPassword.ForProvider)
             Navigation.NavigateTo(Home.ROUTE);
     }
 }

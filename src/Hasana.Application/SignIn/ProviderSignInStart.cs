@@ -9,6 +9,9 @@ public sealed record ProviderSignInStart
     /// <summary>The address the browser reaches Hasana at, such as https://hasana.alnoor.example/.</summary>
     public string HasanaAddress { get; set; } = string.Empty;
 
+    /// <summary>The path to go to once signed in, as <see cref="SignIn.ReturnPath" /> reads it; null for none.</summary>
+    public string? ReturnPath { get; set; }
+
     /// <summary>
     ///     The address the provider sends the browser back to from Hasana at <paramref name="hasanaAddress" />, which a
     ///     workspace admin registers with the provider; null when <paramref name="hasanaAddress" /> is not an http or

@@ -5,6 +5,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
@@ -16,9 +17,12 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.RootComponents.Add<ErrorBar>("#blazor-error-ui");
 
-builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>(), services.GetRequiredService<IDeviceCopies>(), () => services.GetRequiredService<IDeviceStore>().ClearAsync())
+builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>(), services.GetRequiredService<IDeviceCopies>(), services.GetRequiredService<ISigningOut>(), () => services.GetRequiredService<IDeviceStore>().ClearAsync())
 {
-    InnerHandler = new PageLanguageHandler { InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() } },
+    InnerHandler = new HeldBackHandler(services.GetRequiredService<NavigationManager>())
+    {
+        InnerHandler = new PageLanguageHandler { InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() } },
+    },
 })
 {
     BaseAddress = new Uri(builder.HostEnvironment.BaseAddress),

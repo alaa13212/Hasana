@@ -25,6 +25,9 @@ public sealed record ProviderSignInTicket
 
     public required DateTimeOffset StartedAt { get; init; }
 
+    /// <summary>The path to go to once signed in, or null for none.</summary>
+    public string? ReturnPath { get; init; }
+
     /// <summary>The agent approval the sign-in finishes, or null for a sign-in that starts a session.</summary>
     public AgentApproval? Approval { get; init; }
 }
