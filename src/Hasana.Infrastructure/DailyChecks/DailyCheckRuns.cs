@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.DailyChecks;
 
-internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, ISlackClient client, ISlackDirectory directory, ISlackFailures failures, TimeProvider clock, ILogger<DailyCheckRuns> logger) : IDailyCheckRuns
+internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, ISlackClient client, ISlackDirectory directory, ISlackFailures failures, INoticeProducer notices, TimeProvider clock, ILogger<DailyCheckRuns> logger) : IDailyCheckRuns
 {
     /// <summary>How long a check whose report is being made is kept from other processes, from its start or its last message.</summary>
     private static readonly TimeSpan LEASE = TimeSpan.FromMinutes(10);
@@ -151,16 +151,23 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
     }
 
     /// <summary>Makes <paramref name="change" /> to the check of <paramref name="run" /> while the process still has it.</summary>
-    private Task ChangeAsync(DailyCheckRun run, Action<DailyCheck> change, CancellationToken cancellationToken) => db.ChangeHoldingSlackAsync(async () =>
+    private Task ChangeAsync(DailyCheckRun run, Action<DailyCheck> change, CancellationToken cancellationToken) => ChangeAsync(run, check =>
+    {
+        change(check);
+        return Task.CompletedTask;
+    }, cancellationToken);
+
+    /// <summary>As <see cref="ChangeAsync(DailyCheckRun, Action{DailyCheck}, CancellationToken)" />, in one transaction with all that <paramref name="change" /> does.</summary>
+    private Task ChangeAsync(DailyCheckRun run, Func<DailyCheck, Task> change, CancellationToken cancellationToken) => db.ChangeHoldingSlackAsync(async () =>
     {
         if (await db.DailyChecks.SingleOrDefaultAsync(check => check.Id == run.Check.Id && check.TakenUntil == run.TakenUntil, cancellationToken) is not { } check)
             return;
 
-        change(check);
+        await change(check);
         await db.SaveChangesAsync(cancellationToken);
     });
 
-    /// <summary>Ends <paramref name="run" /> without its report: until later after trouble that passes, for the day after a refusal, and with every other message to Slack when it refuses the token itself.</summary>
+    /// <summary>Ends <paramref name="run" /> without its report: until later after trouble that passes, for the day after a refusal, of which it tells the workspace admins once until the check can run again, and with every other message to Slack when it refuses the token itself.</summary>
     private async Task GiveUpAsync(DailyCheckRun run, (string? Error, SendingTrouble? Trouble) reason, CancellationToken cancellationToken)
     {
         if (reason.Error is not { } error || reason.Trouble is not null)
@@ -169,14 +176,20 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
             return;
         }
 
-        await ChangeAsync(run, check => check.Settle(run.Day, didFail: true), cancellationToken);
         if (SlackErrors.FindTokenProblem(error) is { } problem)
         {
+            await ChangeAsync(run, check => check.Settle(run.Day, didFail: true), cancellationToken);
             logger.LogError("Slack messages stopped: Slack refuses the connection to Workspace={WorkspaceId} with Error={Error}.", run.Connection.WorkspaceId, error);
             await failures.StopAsync(run.Connection, problem, cancellationToken);
             return;
         }
 
+        await ChangeAsync(run, async check =>
+        {
+            check.Settle(run.Day, didFail: true);
+            if (check.Break(DailyCheckProblems.Of(error)))
+                await notices.ProduceDailyCheckBrokenAsync(check, cancellationToken);
+        }, cancellationToken);
         logger.LogWarning("Slack refused the report of DailyCheckId={DailyCheckId} in ChannelId={ChannelId} with Error={Error}.", run.Check.Id, run.Check.ChannelId, error);
     }
 

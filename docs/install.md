@@ -134,7 +134,11 @@ A Daily check posts a report in one Slack channel on every Working day, at a tim
 
 The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account appears under their name in Hasana; anyone else under their name in Slack, or their Slack ID when Slack does not tell the name, with dashes for figures.
 
-A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and the **Slack** page shows which report failed. Turning Slack messages off in **Organisation settings** stops the reports too.
+A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and nothing missed is posted later.
+
+When a check cannot run because of something done in Slack (the app was removed from the channel, a permission is missing, the channel was archived or deleted, or only some may post there), Hasana tells every workspace admin once, in the Activity of their Inbox. The **Slack** page says why and what to do. Hasana tries again on each Working day. To check at once after the repair, open the check with the pencil and save it, which looks without posting. Slack not answering is no such failure and tells nobody. When Slack refuses the bot token, only the notice about the connection comes.
+
+Turning Slack messages off in **Organisation settings** stops the reports too.
 
 ### What Slack keeps
 

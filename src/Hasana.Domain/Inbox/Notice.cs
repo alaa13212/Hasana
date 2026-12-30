@@ -1,5 +1,6 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -82,6 +83,9 @@ public sealed record Notice
 
     /// <summary>The name of the goal that was deleted; null for any other kind.</summary>
     public string? GoalName { get; init; }
+
+    /// <summary>The Daily check that cannot run; null for any other kind.</summary>
+    public DailyCheck? DailyCheck { get; init; }
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }

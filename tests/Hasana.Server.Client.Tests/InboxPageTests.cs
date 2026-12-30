@@ -741,6 +741,20 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "No longer needs fixing")]
+    [InlineData("ar", "لم تعد تحتاج إلى إصلاح")]
+    public void An_item_about_a_Daily_check_opens_its_settings_and_says_when_it_was_repaired(string code, string mended)
+    {
+        UseLanguage(code);
+        AnswerInbox(ItemAbout(4, NoticeKind.DailyCheckBroken) with { TaskId = null, DailyCheckId = 5, Standing = new InboxItemStanding(IsSettled: true) });
+
+        Assert.Equal(mended, Render<InboxPage>().Find("#inbox-item-4 .item-settled").TextContent);
+
+        Show(InboxLink.PathOf(InboxView.Activity, 4));
+        Assert.EndsWith("/admin/slack?check=5", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("en", "No longer waiting for you", "No longer late", "2 items no longer wait for anything.", "Archive them")]
     [InlineData("ar", "لم يعد بانتظارك", "لم يعد متأخرًا", "عنصران لم يعودا ينتظران شيئًا.", "أرشفتها")]
     public void What_is_dealt_with_is_dimmed_and_archived_together_and_the_rest_stays(string code, string settled, string noLongerLate, string offer, string archive)

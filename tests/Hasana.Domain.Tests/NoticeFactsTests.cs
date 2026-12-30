@@ -119,6 +119,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.TaskLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.ReviewFilesChanged, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.ReturnedToIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
+        { NoticeKind.DailyCheckBroken, InboxQueue.Activity, NoticeStake.None, InboxSubject.DailyCheck, InboxAnswerer.Nobody, InboxPlace.DailyCheck },
     };
 
     [Theory]

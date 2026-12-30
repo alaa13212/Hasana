@@ -1,4 +1,5 @@
 using Hasana.Domain.Attachments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
@@ -19,10 +20,13 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
 
     private static readonly NoticeKind[] RULE_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).Subject == InboxSubject.Rule).ToArray();
 
+    private static readonly NoticeKind[] CHECK_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).Subject == InboxSubject.DailyCheck).ToArray();
+
     private static readonly NoticeKind[] MENTION_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).IsMention).ToArray();
 
     private readonly HashSet<long> _taskIds = [];
     private readonly HashSet<long> _ruleIds = [];
+    private readonly HashSet<long> _checkIds = [];
 
     public void Note()
     {
@@ -45,21 +49,26 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
                 case Rule rule when entry.State == EntityState.Modified:
                     _ruleIds.Add(rule.Id);
                     break;
+                case DailyCheck check when entry.State == EntityState.Deleted || (check.Problem is null && db.Entry(check).Property(saved => saved.Problem).IsModified):
+                    _checkIds.Add(check.Id);
+                    break;
             }
         }
     }
 
     public async Task<bool> SettleNotedAsync(CancellationToken cancellationToken)
     {
-        if (_taskIds.Count == 0 && _ruleIds.Count == 0)
+        if (_taskIds.Count == 0 && _ruleIds.Count == 0 && _checkIds.Count == 0)
             return false;
 
         long[] taskIds = _taskIds.ToArray();
         long[] ruleIds = _ruleIds.ToArray();
+        long[] checkIds = _checkIds.ToArray();
         Forget();
         List<InboxItem> asking = await db.InboxItems.AsNoTracking().Include(item => item.Task).Include(item => item.Rule)
             .Where(item => item.SeenAt == null && item.InFrontId == null && !db.InboxItems.Any(behind => behind.InFrontId == item.Id && MENTION_KINDS.Contains(behind.Kind)))
-            .Where(item => (taskIds.Contains(item.TaskId!.Value) && TASK_KINDS.Contains(item.Kind)) || (ruleIds.Contains(item.RuleId!.Value) && RULE_KINDS.Contains(item.Kind)))
+            .Where(item => (taskIds.Contains(item.TaskId!.Value) && TASK_KINDS.Contains(item.Kind)) || (ruleIds.Contains(item.RuleId!.Value) && RULE_KINDS.Contains(item.Kind))
+                           || (checkIds.Contains(item.DailyCheckId!.Value) && CHECK_KINDS.Contains(item.Kind)))
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> read = await standings.ReadAsync(asking, cancellationToken);
         Dictionary<long, InboxItem> settled = asking.Where(item => read[item.Id].Standing.IsSettled && !IsClosedByAnother(item)).ToDictionary(item => item.Id);
@@ -79,6 +88,7 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
     {
         _taskIds.Clear();
         _ruleIds.Clear();
+        _checkIds.Clear();
     }
 
     /// <summary>Whether the item tells its recipient of a task still assigned to them that is closed, and the open change is not theirs.</summary>

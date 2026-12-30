@@ -127,6 +127,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.TaskLate, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.DueDate, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewFilesChanged, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReturnedToIntake, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team, Reason: ActivityKind.ReturnedToIntake) },
+        { NoticeKind.DailyCheckBroken, new NoticeFacts(InboxQueue.Activity, InboxPlace.DailyCheck, Subject: InboxSubject.DailyCheck) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

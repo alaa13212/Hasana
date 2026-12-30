@@ -15,7 +15,7 @@ public interface IDailyCheckService
     Task<DailyCheckSettings> TurnAsync(bool isOn, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Asks Slack which of <see cref="SlackPermissions.FOR_DAILY_CHECKS" /> the connected app lacks. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackNotWorking" />
+    ///     Asks Slack which of <see cref="SlackPermissions.FOR_REPORTS" /> the connected app lacks. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackNotWorking" />
     ///     or <see cref="Refusal.SlackUnreachable" />.
     /// </summary>
     Task<IReadOnlyList<string>> FindMissingPermissionsAsync(CancellationToken cancellationToken);
@@ -29,12 +29,14 @@ public interface IDailyCheckService
     /// <summary>
     ///     Makes a check, whose first report comes on the next Working day when its time has passed today. Refuses as <see cref="GetChannelsAsync" /> does, with <see cref="Refusal.UnknownSlackChannel" />
     ///     a channel Slack does not show the app, and with <see cref="Refusal.DailyCheckChannelTaken" /> one that has a check.
+    ///     Looks whether the check could post, as <see cref="ChangeAsync" /> does.
     /// </summary>
     Task<DailyCheckSettings> MakeAsync(NewDailyCheckForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Changes the settings of a check that differ from those the admin read. Refuses with <see cref="Refusal.UnknownDailyCheck" />, and with <see cref="Refusal.DailyCheckChangedMeanwhile" />
     ///     a change to a setting somebody else changed since. A time still ahead today brings today's report unless that is settled already; one that has passed counts from the next Working day.
+    ///     Then looks whether the check could post, without posting, even when no setting differs: the settings answered tell what keeps it from running, or that nothing does any more.
     /// </summary>
     Task<DailyCheckSettings> ChangeAsync(DailyCheckForm form, CancellationToken cancellationToken);
 

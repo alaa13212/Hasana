@@ -47,6 +47,9 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The methods of the Web API that are never answered.</summary>
     public ConcurrentDictionary<string, bool> SilentMethods { get; } = new();
 
+    /// <summary>What the calls of each method wait for before they are answered, by the method's name.</summary>
+    public ConcurrentDictionary<string, Task> HeldMethods { get; } = new();
+
     /// <summary>The methods asked for, oldest first.</summary>
     public ConcurrentQueue<string> Calls { get; } = new();
 
@@ -120,6 +123,8 @@ internal sealed class FakeSlack : HttpMessageHandler
         NameValueCollection form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(cancellationToken));
         if (SilentMethods.ContainsKey(method))
             await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
+        if (HeldMethods.TryGetValue(method, out Task? released))
+            await released.WaitAsync(cancellationToken);
         if (request.Headers.Authorization is not { Scheme: "Bearer", Parameter: TOKEN or NEW_TOKEN or OTHER_WORKSPACE_TOKEN })
             return Refuse("invalid_auth");
         if (Errors.TryGetValue(method, out string? error) && (RefusedChannel is null || RefusedChannel == form["channel"]))
@@ -143,8 +148,24 @@ internal sealed class FakeSlack : HttpMessageHandler
         };
     }
 
-    private static JsonNode DescribeChannel(string id, FakeSlackChannel channel) =>
-        new JsonObject { ["id"] = id, ["name"] = channel.Name, ["is_archived"] = channel.IsArchived, ["is_private"] = channel.IsPrivate, ["is_member"] = channel.HasApp };
+    private static JsonNode DescribeChannel(string id, FakeSlackChannel channel)
+    {
+        JsonObject described = new() { ["id"] = id, ["name"] = channel.Name, ["is_archived"] = channel.IsArchived, ["is_private"] = channel.IsPrivate, ["is_member"] = channel.HasApp };
+        if (channel.IsReadOnly is { } isReadOnly)
+            described["is_read_only"] = isReadOnly;
+
+        return described;
+    }
+
+    /// <summary>The code a message to <paramref name="channel" /> is refused with for how the channel stands; null when it takes it.</summary>
+    private string? RefusalOf(FakeSlackChannel channel) => channel switch
+    {
+        _ when !Permissions.Contains("chat:write") => "missing_scope",
+        { HasApp: false } => channel.IsPrivate ? "channel_not_found" : "not_in_channel",
+        { IsArchived: true } => "is_archived",
+        { IsReadOnly: true } => "restricted_action_read_only_channel",
+        _ => null,
+    };
 
     private static JsonNode DescribeAccount(string id, FakeSlackAccount account) => new JsonObject
     {
@@ -232,6 +253,8 @@ internal sealed class FakeSlack : HttpMessageHandler
             return Refuse("invalid_auth");
         if (Error is { } error && (RefusedAccount is null || RefusedAccount == account))
             return Refuse(error);
+        if (Channels.TryGetValue(account, out FakeSlackChannel? channel) && RefusalOf(channel) is { } refusal)
+            return Refuse(refusal);
 
         _taken.Enqueue(message);
         return Answer(new JsonObject { ["ok"] = true });

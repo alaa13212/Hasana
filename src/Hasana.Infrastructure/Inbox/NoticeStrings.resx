@@ -585,6 +585,9 @@
   <data name="SlackLinkRefused" xml:space="preserve">
     <value>Slack refuses messages to your account. Connect it again to get them</value>
   </data>
+  <data name="DailyCheckBroken" xml:space="preserve">
+    <value>The daily check in {7} cannot run</value>
+  </data>
   <data name="AssignedHidden" xml:space="preserve">
     <value>{0} assigned you a private task</value>
   </data>

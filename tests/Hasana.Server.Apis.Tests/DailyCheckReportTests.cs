@@ -394,7 +394,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Single(TextsToHuda());
         Assert.Equal([("daily", true), ("other", false)], (await Checks.GetAsync(Ct)).Checks.Select(check => (check.ChannelName, check.DidLastRunFail)));
         Assert.Null((await Connection.GetSettingsAsync(Ct)).Connection!.Problem);
-        Assert.Empty(await ActivityOfAsync(Workspace.Admin));
+        Assert.Equal([NoticeKind.DailyCheckBroken], await ActivityOfAsync(Workspace.Admin));
         Slack.Error = null;
         await PassAndRunAsync(DAY);
         Assert.Single(ReportsIn());

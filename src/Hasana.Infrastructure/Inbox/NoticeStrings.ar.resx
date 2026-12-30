@@ -585,6 +585,9 @@
   <data name="SlackLinkRefused" xml:space="preserve">
     <value>يرفض Slack إرسال الرسائل إلى حسابك. اربطه من جديد لتصلك</value>
   </data>
+  <data name="DailyCheckBroken" xml:space="preserve">
+    <value>لا يمكن إجراء المتابعة اليومية في {7}</value>
+  </data>
   <data name="AssignedHidden" xml:space="preserve">
     <value>أُسندت إليك مهمة خاصة بواسطة {0}</value>
   </data>

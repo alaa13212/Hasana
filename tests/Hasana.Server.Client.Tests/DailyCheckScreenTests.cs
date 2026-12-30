@@ -7,8 +7,11 @@ using Hasana.Application.Slack;
 using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -16,7 +19,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
 {
     private static readonly DailyCheckView DAILY = new(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH), false);
     private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC), true);
-    private static readonly DailyCheckSettings ON = new(true, true, [DAILY, FAILED]);
+    private static readonly DailyCheckSettings ON = new(true, true, [DAILY, FAILED], false);
     private static readonly SlackSettings CONNECTED = new(new ConnectedSlack("Al Noor Studio", null), new SlackManifest("{ \"first\": 1 }", "https://api.slack.com/apps?new_app=1"));
 
     public DailyCheckScreenTests()
@@ -39,7 +42,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     public async Task Turning_them_on_shows_the_new_manifest_and_what_is_left_to_do_in_Slack(string code, string heading, string toggle, string lacks, string replace)
     {
         UseLanguage(code);
-        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.TurnAsync(default, default), new DailyCheckSettings(true, true, []));
+        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.TurnAsync(default, default), new DailyCheckSettings(true, true, [], false));
         AnswerMissing(SlackPermissions.PRIVATE_CHANNELS);
         IRenderedComponent<SlackPage> page = Render<SlackPage>();
         Assert.Contains(heading, page.Find("#daily-checks h2").TextContent, StringComparison.Ordinal);
@@ -92,6 +95,53 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Assert.Equal([first, second], section.FindAll("#daily-check-list > li > .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll("bdi, .badge, .text-muted").Select(WordsOf))));
         Assert.Empty(section.FindAll("#daily-checks-slack-off, #daily-checks-kept"));
         AssertFitsAPhone(section);
+    }
+
+    [Theory]
+    [InlineData("en", DailyCheckProblem.AppNotInChannel, "the app is not in the channel. Write /invite @Hasana there.")]
+    [InlineData("en", DailyCheckProblem.PermissionMissing, "the Slack app lacks a permission.")]
+    [InlineData("en", DailyCheckProblem.ChannelArchived, "the channel is archived. Unarchive it in Slack")]
+    [InlineData("en", DailyCheckProblem.ChannelNotFound, "Slack does not show the app this channel.")]
+    [InlineData("en", DailyCheckProblem.PostingRestricted, "only some may post in the channel. Let the app post there")]
+    [InlineData("en", DailyCheckProblem.Refused, "Slack refuses what it asks for.")]
+    [InlineData("ar", DailyCheckProblem.AppNotInChannel, "التطبيق ليس في القناة.")]
+    [InlineData("ar", DailyCheckProblem.PermissionMissing, "تنقص تطبيق Slack صلاحية.")]
+    [InlineData("ar", DailyCheckProblem.ChannelArchived, "القناة مؤرشفة. ألغِ أرشفتها في Slack")]
+    [InlineData("ar", DailyCheckProblem.ChannelNotFound, "لا يُظهر Slack هذه القناة للتطبيق.")]
+    [InlineData("ar", DailyCheckProblem.PostingRestricted, "النشر في القناة مقصور على بعض الأعضاء. اسمح للتطبيق بالنشر")]
+    [InlineData("ar", DailyCheckProblem.Refused, "يرفض Slack ما تطلبه.")]
+    public async Task A_check_that_cannot_run_says_why_and_what_to_do_until_a_save_finds_it_repaired(string code, DailyCheckProblem problem, string told)
+    {
+        UseLanguage(code);
+        AnswerChecks(ON with { Checks = [DAILY, FAILED with { Problem = problem }] });
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        Assert.Contains(told, section.Find("#daily-check-5-problem").TextContent, StringComparison.Ordinal);
+        Assert.Empty(section.FindAll("#daily-check-4-problem, #daily-check-list .badge"));
+        AssertFitsAPhone(section);
+
+        DailyCheckSettings repaired = ON with { Checks = [DAILY, FAILED with { DidLastRunFail = false }] };
+        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), repaired);
+        AnswerChecks(repaired);
+        await section.Find("#edit-daily-check-5-open").ClickAsync();
+        await section.Find("#edit-daily-check-5-form").SubmitAsync();
+        await section.Find("#edit-daily-check-5").TriggerEventAsync("onclose", EventArgs.Empty);
+
+        Assert.Empty(section.FindAll("#daily-check-5-problem, #daily-check-list .badge"));
+    }
+
+    [Theory]
+    [InlineData("en", "Slack is not working: it refuses the organisation’s connection")]
+    [InlineData("ar", "لا يعمل Slack: فهو يرفض اتصال المنظمة")]
+    public void The_settings_say_that_Slack_is_not_working_in_place_of_the_permissions(string code, string told)
+    {
+        UseLanguage(code);
+        AnswerChecks(ON with { IsSlackRefused = true });
+
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+
+        Assert.StartsWith(told, section.Find("#daily-checks-slack-refused").TextContent, StringComparison.Ordinal);
+        Assert.Empty(section.FindAll("#daily-check-permissions, #daily-check-steps"));
+        Assert.Empty(Server.CallsTo<IDailyCheckService>(service => service.FindMissingPermissionsAsync(default)));
     }
 
     [Theory]
@@ -292,6 +342,17 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         string words = WordsOf(Render<SettingChangeList>(parameters => parameters.Add(list => list.Changes, changes)).Find("ol"));
 
         Assert.All([turned, on, made, check], told => Assert.Contains(told, words, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_address_of_a_check_brings_its_row_into_view()
+    {
+        AnswerChecks(ON);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(SlackRoutes.PathOfCheck(FAILED.Id));
+
+        Render<SlackPage>();
+
+        Assert.Equal(["daily-check-5"], ((StubBrowserElements)Services.GetRequiredService<IBrowserElements>()).Shown);
     }
 
     private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));

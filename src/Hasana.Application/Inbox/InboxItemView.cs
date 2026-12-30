@@ -31,7 +31,11 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The id of the Rule that needs fixing, for a notice about one; null for any other.</summary>
     public long? AboutRuleId { get; init; }
 
-    /// <summary>The name of the task, project, Form, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
+    /// <summary>The id of the Daily check that could not run, for a notice about one; null for any other.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? DailyCheckId { get; init; }
+
+    /// <summary>The name of the task, project, Form, portfolio or goal, or of the channel of the Daily check, the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
     public string? Subject { get; init; }
 
     /// <summary>The name of the project whose page shows the task the item is about; null for none the recipient reads and for an item about no task.</summary>
@@ -80,6 +84,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             ProjectTemplateId = item.ProjectTemplateId,
             TaskTemplateId = item.TaskTemplateId,
             AboutRuleId = NoticeFacts.Of(item.Kind).Opens == InboxPlace.Rule ? item.RuleId : null,
+            DailyCheckId = item.DailyCheckId,
             TaskProject = readout.PageProjectName,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,

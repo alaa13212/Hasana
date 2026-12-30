@@ -24,6 +24,7 @@ internal sealed class DailyCheckService(
     ICurrentPerson currentPerson,
     IChangeList changes,
     IDailyCheckDays days,
+    IDailyCheckLooks looks,
     TimeProvider clock) : IDailyCheckService
 {
     public async Task<DailyCheckSettings> GetAsync(CancellationToken cancellationToken)
@@ -57,7 +58,7 @@ internal sealed class DailyCheckService(
         if (reply is not { Answer.IsOk: true, Permissions: { } granted })
             throw await RefusalOfAsync(connection, reply.Answer?.Error, cancellationToken);
 
-        return SlackPermissions.FOR_DAILY_CHECKS.Except(granted).ToList();
+        return SlackPermissions.FOR_REPORTS.Except(granted).ToList();
     }
 
     public async Task<IReadOnlyList<SlackChannel>> GetChannelsAsync(CancellationToken cancellationToken)
@@ -83,6 +84,7 @@ internal sealed class DailyCheckService(
         if (reply.Answer.Channel is not { Name: { } name, IsArchived: false } channel)
             throw new RefusedException(Refusal.UnknownSlackChannel);
 
+        long madeId = 0;
         await db.ChangeHoldingSlackAsync(async () =>
         {
             SlackConnection connection = await GetOnConnectionAsync(cancellationToken);
@@ -96,7 +98,9 @@ internal sealed class DailyCheckService(
             db.DailyChecks.Add(made);
             changes.Add(admin, OrganisationSettingChange.OfDailyCheck(new RecordedDailyCheckChange(name, null, made.Values)));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+            madeId = made.Id;
         });
+        await looks.LookAsync(madeId, cancellationToken);
         return await ReadSettingsAsync(cancellationToken);
     }
 
@@ -119,6 +123,7 @@ internal sealed class DailyCheckService(
             changes.Add(admin, OrganisationSettingChange.OfDailyCheck(new RecordedDailyCheckChange(check.ChannelName, before, check.Values)));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
+        await looks.LookAsync(form.Id, cancellationToken);
         return await ReadSettingsAsync(cancellationToken);
     }
 
@@ -137,10 +142,10 @@ internal sealed class DailyCheckService(
 
     private async Task<DailyCheckSettings> ReadSettingsAsync(CancellationToken cancellationToken)
     {
-        bool isOn = await db.SlackConnections.AnyAsync(connection => connection.HasDailyChecks, cancellationToken);
+        SlackConnection? connection = await db.SlackConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         bool isSlackOn = await db.Organisations.AnyAsync(organisation => organisation.IsSlackOn, cancellationToken);
         List<DailyCheck> checks = await db.DailyChecks.AsNoTracking().OrderBy(check => check.ChannelName).ThenBy(check => check.Id).ToListAsync(cancellationToken);
-        return new DailyCheckSettings(isOn, isSlackOn, checks.Select(DailyCheckView.From).ToList());
+        return new DailyCheckSettings(connection is { HasDailyChecks: true }, isSlackOn, checks.Select(DailyCheckView.From).ToList(), connection is { Problem: not null });
     }
 
     /// <summary>The connection to Slack; refuses without one, and while Slack refuses it.</summary>

@@ -2,6 +2,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
@@ -58,6 +59,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the workspace admins that Slack refuses the organisation's connection.</summary>
     Task ProduceSlackRefusedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Tells the active workspace admins that <paramref name="check" /> cannot run.</summary>
+    Task ProduceDailyCheckBrokenAsync(DailyCheck check, CancellationToken cancellationToken);
 
     /// <summary>Tells the person with <paramref name="personId" /> that Slack refuses messages to their account.</summary>
     Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken);

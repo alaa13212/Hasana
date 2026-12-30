@@ -14163,6 +14163,30 @@
   <data name="DailyCheckFailed" xml:space="preserve">
     <value>فشل التقرير الأخير</value>
   </data>
+  <data name="DailyChecksSlackRefused" xml:space="preserve">
+    <value>لا يعمل Slack: فهو يرفض اتصال المنظمة، ولن يُنشر أي تقرير حتى يُصلَح.</value>
+  </data>
+  <data name="DailyCheckLookAgain" xml:space="preserve">
+    <value>يحاول Hasana من جديد في كل يوم عمل. وللتحقق الآن، افتح هذه الإعدادات بأيقونة القلم واحفظها.</value>
+  </data>
+  <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: التطبيق ليس في القناة. اكتب ‎/invite @Hasana‎ فيها.</value>
+  </data>
+  <data name="DailyCheckProblemPermissionMissing" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: تنقص تطبيق Slack صلاحية. تبيّن الخطوات في أعلى هذا القسم كيف تضيف ما ينقص.</value>
+  </data>
+  <data name="DailyCheckProblemChannelArchived" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: القناة مؤرشفة. ألغِ أرشفتها في Slack أو احذف هذه المتابعة.</value>
+  </data>
+  <data name="DailyCheckProblemChannelNotFound" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: لا يُظهر Slack هذه القناة للتطبيق. إن كانت خاصة، فاكتب ‎/invite @Hasana‎ فيها. وإن كانت قد حُذفت، فاحذف هذه المتابعة.</value>
+  </data>
+  <data name="DailyCheckProblemPostingRestricted" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: النشر في القناة مقصور على بعض الأعضاء. اسمح للتطبيق بالنشر من إعدادات القناة في Slack.</value>
+  </data>
+  <data name="DailyCheckProblemRefused" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: يرفض Slack ما تطلبه. اسأل أحد مسؤولي مساحة عملك في Slack هل التطبيق مقيَّد. ويذكر سجل Hasana سبب Slack.</value>
+  </data>
   <data name="DailyCheckTime" xml:space="preserve">
     <value>الوقت</value>
   </data>

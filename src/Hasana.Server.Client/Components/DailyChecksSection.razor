@@ -2,8 +2,10 @@
 @using Hasana.Application.DailyChecks
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IDailyCheckService Checks
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="daily-checks" Heading="@Localizer["DailyChecks"]" Hint="@Localizer["DailyChecksHint"]" Actions="@(_settings.Shown is { IsOn: true } ? NewDialog : null)">
@@ -24,7 +26,14 @@
             {
                 <p id="daily-checks-slack-off" class="alert alert-soft alert-warning" role="status">@Localizer["DailyChecksSlackOff"]</p>
             }
-            <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys"/>
+            @if (settings.IsSlackRefused)
+            {
+                <p id="daily-checks-slack-refused" class="alert alert-soft alert-error" role="status">@Localizer["DailyChecksSlackRefused"]</p>
+            }
+            else
+            {
+                <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys"/>
+            }
             <p id="daily-checks-invite" class="field-hint">@Localizer["DailyChecksInvite"]</p>
         }
         else if (settings.Checks.Count > 0)
@@ -33,17 +42,26 @@
         }
         @if (settings.IsOn || settings.Checks.Count > 0)
         {
-            <ItemList TItem="DailyCheckView" Id="daily-check-list" IsPlain="true" Items="settings.Checks" EmptyText="@Localizer["NoDailyChecks"]" ItemId="@(check => $"daily-check-{check.Id}")" ItemKey="check => check.Id">
+            <ItemList TItem="DailyCheckView" Id="daily-check-list" IsPlain="true" Items="settings.Checks" EmptyText="@Localizer["NoDailyChecks"]" ItemId="RowIdOf" ItemKey="check => check.Id">
                 <ItemTemplate Context="check">
                     <div class="list-col-grow flex min-w-0 flex-col">
                         <span class="flex flex-wrap items-center gap-2 font-medium">
                             <UserText Text="@check.ChannelName"/>
-                            @if (check.DidLastRunFail)
+                            @if (check is { DidLastRunFail: true, Problem: null })
                             {
                                 <span class="badge badge-soft badge-error badge-sm h-auto">@Localizer["DailyCheckFailed"]</span>
                             }
                         </span>
                         <span class="text-muted text-sm">@Localizer["DailyCheckSettings", check.Values.Time.ToTimeOfDay(), check.Values.Language.NativeName.Isolated()]</span>
+                        @if (check.Problem is { } problem)
+                        {
+                            <div id="@($"daily-check-{check.Id}-problem")" class="alert alert-soft alert-error mt-2" role="status">
+                                <div class="flex min-w-0 flex-col gap-1">
+                                    <span>@Localizer.Name(problem)</span>
+                                    <span>@Localizer["DailyCheckLookAgain"]</span>
+                                </div>
+                            </div>
+                        }
                     </div>
                     @{ DailyCheckForm form = _forms.For(check); }
                     <FormDialog Id="@($"edit-daily-check-{check.Id}")" Title="@Localizer["ChangeDailyCheckIn", check.ChannelName.Isolated()]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
@@ -65,17 +83,36 @@
     private readonly ShownWithChanges<DailyCheckSettings> _settings;
     private readonly PolicyRowForms<DailyCheckView, DailyCheckForm> _forms = new(check => check.Id, DailyCheckForm.From);
 
+    /// <summary>The check last scrolled to; null for none.</summary>
+    private long? _revealed;
+
     /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
     [Parameter, EditorRequired]
     public bool CanReplaceKeys { get; set; }
+
+    /// <summary>The id of the check to scroll to; null for none.</summary>
+    [Parameter]
+    public long? ShownCheckId { get; set; }
 
     private RenderFragment NewDialog => @<NewDailyCheckDialog OnMade="_settings.Take"/>;
 
     public DailyChecksSection() => _settings = new ShownWithChanges<DailyCheckSettings>(StateHasChanged);
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealed == ShownCheckId || _settings.Shown is not { } settings)
+            return;
+
+        _revealed = ShownCheckId;
+        if (settings.Checks.FirstOrDefault(check => check.Id == ShownCheckId) is { } shown)
+            await Elements.RevealAsync(RowIdOf(shown));
+    }
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Checks.GetAsync(cancellationToken));
+
+    private static string RowIdOf(DailyCheckView check) => $"daily-check-{check.Id}";
 
     private Task TurnAsync(bool isOn) => ActAsync(() => _settings.ExchangeAsync(settings => settings with { IsOn = isOn }, () => Checks.TurnAsync(isOn, CancellationToken.None)), shouldReload: false);
 

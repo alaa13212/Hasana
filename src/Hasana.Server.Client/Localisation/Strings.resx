@@ -14163,6 +14163,30 @@
   <data name="DailyCheckFailed" xml:space="preserve">
     <value>The last report failed</value>
   </data>
+  <data name="DailyChecksSlackRefused" xml:space="preserve">
+    <value>Slack is not working: it refuses the organisation’s connection, so no report goes out until that is repaired.</value>
+  </data>
+  <data name="DailyCheckLookAgain" xml:space="preserve">
+    <value>Hasana tries again on each Working day. To check now, open these settings with the pencil and save.</value>
+  </data>
+  <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
+    <value>This check cannot run: the app is not in the channel. Write /invite @Hasana there.</value>
+  </data>
+  <data name="DailyCheckProblemPermissionMissing" xml:space="preserve">
+    <value>This check cannot run: the Slack app lacks a permission. The steps at the top of this section show how to add what is missing.</value>
+  </data>
+  <data name="DailyCheckProblemChannelArchived" xml:space="preserve">
+    <value>This check cannot run: the channel is archived. Unarchive it in Slack, or delete this check.</value>
+  </data>
+  <data name="DailyCheckProblemChannelNotFound" xml:space="preserve">
+    <value>This check cannot run: Slack does not show the app this channel. If the channel is private, write /invite @Hasana there. If it was deleted, delete this check.</value>
+  </data>
+  <data name="DailyCheckProblemPostingRestricted" xml:space="preserve">
+    <value>This check cannot run: only some may post in the channel. Let the app post there in the channel’s settings in Slack.</value>
+  </data>
+  <data name="DailyCheckProblemRefused" xml:space="preserve">
+    <value>This check cannot run: Slack refuses what it asks for. Ask an admin of your Slack workspace whether the app is restricted. The log of Hasana names Slack’s reason.</value>
+  </data>
   <data name="DailyCheckTime" xml:space="preserve">
     <value>Time</value>
   </data>

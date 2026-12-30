@@ -12,7 +12,7 @@ public sealed class DailyCheck
 {
     public const int MAX_CHANNEL_ID_LENGTH = 50;
 
-    private const int MAX_CHANNEL_NAME_LENGTH = 200;
+    public const int MAX_CHANNEL_NAME_LENGTH = 200;
 
     public long Id { get; set; }
 
@@ -54,6 +54,12 @@ public sealed class DailyCheck
 
     /// <summary>Whether the last try to post a report failed, or may have lost a part of it.</summary>
     public bool DidLastRunFail { get; set; }
+
+    /// <summary>Why the check cannot run, as last found; null while nothing is known to keep it from running.</summary>
+    public DailyCheckProblem? Problem { get; private set; }
+
+    /// <summary>Whether the workspace admins were told that the check cannot run, since it last could.</summary>
+    public bool IsProblemTold { get; private set; }
 
     public DailyCheckValues Values => new(Time, Language);
 
@@ -99,11 +105,14 @@ public sealed class DailyCheck
         UnansweredMessages--;
     }
 
-    /// <summary>Notes that no more report is made for <paramref name="day" />, which failed when <paramref name="didFail" /> says so or a message of it was never answered for.</summary>
+    /// <summary>Notes that no more report is made for <paramref name="day" />, which failed when <paramref name="didFail" /> says so or a message of it was never answered for; a report that arrived whole ends <see cref="Problem" />.</summary>
     public void Settle(DateOnly day, bool didFail)
     {
         SettledOn = day;
         DidLastRunFail = didFail || UnansweredMessages > 0;
+        if (!DidLastRunFail && ReportedAccounts.Length > 0)
+            EndProblem();
+
         ReportedAccounts = [];
         UnansweredMessages = 0;
         TakenUntil = null;
@@ -117,5 +126,36 @@ public sealed class DailyCheck
         Failures++;
         DidLastRunFail = true;
         TakenUntil = null;
+    }
+
+    /// <summary>Notes that a run found <paramref name="problem" />; whether the workspace admins are to be told, which is so once until the check can run again.</summary>
+    public bool Break(DailyCheckProblem problem)
+    {
+        Problem = problem;
+        bool shouldTell = !IsProblemTold;
+        IsProblemTold = true;
+        return shouldTell;
+    }
+
+    /// <summary>Notes what a look at the channel found without posting there: <paramref name="problem" />, or null when the check could post.</summary>
+    public void NoteLook(DailyCheckProblem? problem)
+    {
+        if (problem is not null)
+        {
+            Problem = problem;
+            return;
+        }
+
+        if (Problem is null)
+            return;
+
+        DidLastRunFail = false;
+        EndProblem();
+    }
+
+    private void EndProblem()
+    {
+        Problem = null;
+        IsProblemTold = false;
     }
 }

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230184501_AddDailyChecks";
+    public override string LastMigrationId => "20261230191058_AddDailyCheckProblems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1084,6 +1084,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("failures");
 
+                b.Property<bool>("IsProblemTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_problem_told");
+
                 b.Property<string>("Language")
                     .IsRequired()
                     .HasMaxLength(10)
@@ -1097,6 +1101,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("PassedOverOn")
                     .HasColumnType("date")
                     .HasColumnName("passed_over_on");
+
+                b.Property<int?>("Problem")
+                    .HasColumnType("integer")
+                    .HasColumnName("problem");
 
                 b.PrimitiveCollection<string[]>("ReportedAccounts")
                     .IsRequired()
@@ -3510,6 +3518,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("DailyCheckChannel")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("daily_check_channel");
+
+                b.Property<long?>("DailyCheckId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("daily_check_id");
+
                 b.Property<string>("FileName")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3669,6 +3686,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
+
+                b.HasIndex("DailyCheckId")
+                    .HasDatabaseName("ix_inbox_items_daily_check_id");
 
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_inbox_items_form_id");

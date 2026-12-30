@@ -17,4 +17,7 @@ public static class SlackPermissions
 
     /// <summary>What Daily checks need besides <see cref="WRITE" />.</summary>
     public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE];
+
+    /// <summary>All that the report of a Daily check needs.</summary>
+    public static readonly IReadOnlyList<string> FOR_REPORTS = [WRITE, .. FOR_DAILY_CHECKS];
 }

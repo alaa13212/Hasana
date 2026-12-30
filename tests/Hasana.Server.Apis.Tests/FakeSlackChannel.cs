@@ -9,4 +9,7 @@ internal sealed record FakeSlackChannel(string Name, IReadOnlyList<string> Membe
 
     /// <summary>Whether the app was invited to it.</summary>
     public bool HasApp { get; init; } = true;
+
+    /// <summary>Whether the app may not post in it; null when Slack does not say.</summary>
+    public bool? IsReadOnly { get; init; } = false;
 }

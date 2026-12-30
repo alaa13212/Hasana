@@ -35,7 +35,7 @@
 
         @if (settings.Connection is not null)
         {
-            <DailyChecksSection @key="_keysSaved" CanReplaceKeys="settings.Manifest is not null" OnChanged="ReloadAsync"/>
+            <DailyChecksSection @key="_keysSaved" CanReplaceKeys="settings.Manifest is not null" ShownCheckId="ShownCheckId" OnChanged="ReloadAsync"/>
         }
 
         @if (settings.Manifest is not { } manifest)
@@ -83,6 +83,10 @@
 
     /// <summary>How many times keys were saved on this page.</summary>
     private int _keysSaved;
+
+    /// <summary>The id of the Daily check the address asks to show; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SlackRoutes.CHECK_QUERY)]
+    public long? ShownCheckId { get; set; }
 
     public SlackPage() => _settings = new ShownWithChanges<SlackSettings>(StateHasChanged);
 

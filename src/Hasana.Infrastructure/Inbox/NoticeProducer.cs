@@ -2,6 +2,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
@@ -159,6 +160,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public Task ProduceSlackRefusedAsync(CancellationToken cancellationToken) =>
         ProduceToAdminsAsync(new Notice { Kind = NoticeKind.SlackRefused, ActorId = null, At = clock.GetUtcNow() }, cancellationToken);
+
+    public Task ProduceDailyCheckBrokenAsync(DailyCheck check, CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = NoticeKind.DailyCheckBroken, ActorId = null, DailyCheck = check, At = clock.GetUtcNow() }, cancellationToken);
 
     public Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken) =>
         ProduceForAsync(new Notice { Kind = NoticeKind.SlackLinkRefused, ActorId = null, At = clock.GetUtcNow() }, personId, cancellationToken);
