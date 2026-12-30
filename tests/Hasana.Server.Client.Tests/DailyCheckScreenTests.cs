@@ -55,7 +55,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Assert.True(Assert.Single(Server.Sent<IDailyCheckService, bool>(service => service.TurnAsync(default, default))));
         Assert.Contains("second", page.Find("#slack-manifest-json").TextContent, StringComparison.Ordinal);
         Assert.Equal(lacks, WordsOf(page.Find("#daily-check-permissions")));
-        Assert.Equal(["channels:read", "groups:read", "users:read"], page.FindAll("#daily-check-steps code").Select(WordsOf));
+        Assert.Equal(["chat:write", "channels:read", "groups:read", "users:read"], page.FindAll("#daily-check-steps code").Select(WordsOf));
         Assert.Contains(replace, page.Find("#daily-check-steps").TextContent, StringComparison.Ordinal);
         Assert.Contains("/invite @Hasana", page.Find("#daily-checks-invite").TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
@@ -127,6 +127,38 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         await section.Find("#edit-daily-check-5").TriggerEventAsync("onclose", EventArgs.Empty);
 
         Assert.Empty(section.FindAll("#daily-check-5-problem, #daily-check-list .badge"));
+    }
+
+    [Theory]
+    [InlineData("en", "Hasana tries again on each Working day.", "To check now, open these settings with the pencil and save.", "The next report will show whether this is repaired.")]
+    [InlineData("ar", "يحاول Hasana من جديد في كل يوم عمل.", "للتحقق الآن، افتح هذه الإعدادات بأيقونة القلم واحفظها.", "سيبيّن التقرير التالي هل أُصلح ذلك.")]
+    public void A_check_that_cannot_run_promises_only_what_will_happen(string code, string tries, string save, string next)
+    {
+        UseLanguage(code);
+        Assert.Equal([tries, save], PromisesOf(DailyCheckProblem.ChannelArchived, ON));
+        Assert.Equal([tries, next], PromisesOf(DailyCheckProblem.PostingRestricted, ON));
+        Assert.Equal([tries, next], PromisesOf(DailyCheckProblem.Refused, ON));
+        Assert.Equal([save], PromisesOf(DailyCheckProblem.ChannelArchived, ON with { IsSlackOn = false }));
+        Assert.Empty(PromisesOf(DailyCheckProblem.Refused, ON with { IsSlackOn = false }));
+        Assert.Empty(PromisesOf(DailyCheckProblem.ChannelArchived, ON with { IsOn = false }));
+        Assert.Empty(PromisesOf(DailyCheckProblem.ChannelArchived, ON with { IsSlackRefused = true }));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("nothing missing")]
+    [InlineData("off")]
+    [InlineData("Slack refuses")]
+    public void The_steps_a_missing_permission_points_to_show_once_whatever_the_state(string state)
+    {
+        AnswerMissing(state == "missing" ? [SlackPermissions.WRITE] : []);
+        DailyCheckSettings settings = ON with { IsOn = state != "off", IsSlackRefused = state == "Slack refuses" };
+
+        AnswerChecks(settings with { Checks = [FAILED with { Problem = DailyCheckProblem.PermissionMissing }] });
+        Assert.Contains("chat:write", Assert.Single(RenderSection().FindAll("#daily-check-steps")).TextContent, StringComparison.Ordinal);
+
+        AnswerChecks(settings with { Checks = [FAILED with { Problem = DailyCheckProblem.ChannelArchived }] });
+        Assert.Equal(state == "missing" ? 1 : 0, RenderSection().FindAll("#daily-check-steps").Count);
     }
 
     [Theory]
@@ -353,6 +385,13 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Render<SlackPage>();
 
         Assert.Equal(["daily-check-5"], ((StubBrowserElements)Services.GetRequiredService<IBrowserElements>()).Shown);
+    }
+
+    /// <summary>What the page says will happen, or can be done, about a check with <paramref name="problem" />.</summary>
+    private IReadOnlyList<string> PromisesOf(DailyCheckProblem problem, DailyCheckSettings settings)
+    {
+        AnswerChecks(settings with { Checks = [FAILED with { Problem = problem }] });
+        return RenderSection().FindAll("#daily-check-5-problem span").Skip(1).Select(WordsOf).ToList();
     }
 
     private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));

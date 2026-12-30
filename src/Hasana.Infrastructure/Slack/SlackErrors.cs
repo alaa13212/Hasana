@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Slack;
 
 namespace Hasana.Infrastructure.Slack;
@@ -19,6 +20,7 @@ internal static class SlackErrors
     public static readonly FrozenSet<string> PASSING = new[]
     {
         "ratelimited", "rate_limited", "message_limit_exceeded", "internal_error", "fatal_error", "service_unavailable", "request_timeout", "accesslimited", "team_added_to_org", "org_login_required",
+        "fetch_members_failed", "external_channel_migrating", "invalid_cursor",
     }.ToFrozenSet();
 
     private static readonly FrozenDictionary<string, SlackProblem> PROBLEMS = new Dictionary<string, SlackProblem>
@@ -43,8 +45,18 @@ internal static class SlackErrors
     /// <summary>The codes that say the app lacks a permission.</summary>
     public static readonly FrozenSet<string> OF_PERMISSION = new[] { "missing_scope", "invalid_types" }.ToFrozenSet();
 
-    /// <summary>The codes that say the app cannot see or use one channel.</summary>
-    public static readonly FrozenSet<string> OF_CHANNEL = new[] { "channel_not_found", "not_in_channel", "is_archived", "method_not_supported_for_channel_type", "channel_is_limited_access" }.ToFrozenSet();
+    /// <summary>The codes that say the app cannot see or use one channel, and what each keeps a Daily check there from running for.</summary>
+    public static readonly FrozenDictionary<string, DailyCheckProblem> OF_CHANNEL = new Dictionary<string, DailyCheckProblem>
+    {
+        ["channel_not_found"] = DailyCheckProblem.ChannelNotFound,
+        ["not_in_channel"] = DailyCheckProblem.AppNotInChannel,
+        ["is_archived"] = DailyCheckProblem.ChannelArchived,
+        ["method_not_supported_for_channel_type"] = DailyCheckProblem.Refused,
+        ["channel_is_limited_access"] = DailyCheckProblem.PostingRestricted,
+        ["restricted_action"] = DailyCheckProblem.PostingRestricted,
+        ["restricted_action_read_only_channel"] = DailyCheckProblem.PostingRestricted,
+        ["restricted_action_thread_only_channel"] = DailyCheckProblem.PostingRestricted,
+    }.ToFrozenDictionary();
 
     /// <summary>What <paramref name="code" /> says is wrong with the token itself; null when it is about something else.</summary>
     public static SlackProblem? FindTokenProblem(string code) => FindProblem(code) is { } problem and (SlackProblem.TokenInvalid or SlackProblem.TokenRevoked) ? problem : null;

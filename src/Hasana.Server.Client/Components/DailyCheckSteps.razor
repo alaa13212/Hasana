@@ -1,0 +1,17 @@
+@using Hasana.Application.DailyChecks
+@inject IStringLocalizer<Strings> Localizer
+
+<ol id="daily-check-steps" class="list-decimal space-y-1 ps-6">
+    <li>@Localizer["DailyCheckStepPermissions"] <SlackPermissionNames Names="SlackPermissions.FOR_REPORTS"/></li>
+    <li>@Localizer["DailyCheckStepInstall"]</li>
+    @if (CanReplaceKeys)
+    {
+        <li>@Localizer["DailyCheckStepToken"]</li>
+    }
+</ol>
+
+@code {
+    /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
+    [Parameter, EditorRequired]
+    public bool CanReplaceKeys { get; set; }
+}

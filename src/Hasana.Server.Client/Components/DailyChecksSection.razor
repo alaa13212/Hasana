@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.DailyChecks
 @using Hasana.Application.Refusals
+@using Hasana.Domain.DailyChecks
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -32,13 +33,17 @@
             }
             else
             {
-                <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys"/>
+                <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys" AreStepsNeeded="LacksPermission(settings)"/>
             }
             <p id="daily-checks-invite" class="field-hint">@Localizer["DailyChecksInvite"]</p>
         }
         else if (settings.Checks.Count > 0)
         {
             <p id="daily-checks-kept" class="field-hint">@Localizer["DailyChecksKept"]</p>
+        }
+        @if (!CanLook(settings) && LacksPermission(settings))
+        {
+            <DailyCheckSteps CanReplaceKeys="CanReplaceKeys"/>
         }
         @if (settings.IsOn || settings.Checks.Count > 0)
         {
@@ -58,7 +63,18 @@
                             <div id="@($"daily-check-{check.Id}-problem")" class="alert alert-soft alert-error mt-2" role="status">
                                 <div class="flex min-w-0 flex-col gap-1">
                                     <span>@Localizer.Name(problem)</span>
-                                    <span>@Localizer["DailyCheckLookAgain"]</span>
+                                    @if (CanLook(settings) && settings.IsSlackOn)
+                                    {
+                                        <span>@Localizer["DailyCheckTriesAgain"]</span>
+                                        @if (!check.CanLookShowRepair)
+                                        {
+                                            <span>@Localizer["DailyCheckNextReportTells"]</span>
+                                        }
+                                    }
+                                    @if (CanLook(settings) && check.CanLookShowRepair)
+                                    {
+                                        <span>@Localizer["DailyCheckSaveToLook"]</span>
+                                    }
                                 </div>
                             </div>
                         }
@@ -111,6 +127,12 @@
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Checks.GetAsync(cancellationToken));
+
+    /// <summary>Whether saving a check asks Slack about its channel.</summary>
+    private static bool CanLook(DailyCheckSettings settings) => settings is { IsOn: true, IsSlackRefused: false };
+
+    /// <summary>Whether a check cannot run for want of a permission.</summary>
+    private static bool LacksPermission(DailyCheckSettings settings) => settings.Checks.Any(check => check.Problem == DailyCheckProblem.PermissionMissing);
 
     private static string RowIdOf(DailyCheckView check) => $"daily-check-{check.Id}";
 

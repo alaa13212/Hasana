@@ -15,9 +15,18 @@ public static class SlackPermissions
     /// <summary>To see people's names, and which accounts are bots.</summary>
     public const string PEOPLE = "users:read";
 
-    /// <summary>What Daily checks need besides <see cref="WRITE" />.</summary>
-    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE];
+    /// <summary>What a report needs of a public channel.</summary>
+    private static readonly IReadOnlyList<string> OF_PUBLIC_CHANNELS = [PUBLIC_CHANNELS];
 
-    /// <summary>All that the report of a Daily check needs.</summary>
+    /// <summary>What a report needs of a private channel.</summary>
+    private static readonly IReadOnlyList<string> OF_PRIVATE_CHANNELS = [PRIVATE_CHANNELS];
+
+    /// <summary>What Daily checks use besides <see cref="WRITE" />, needed by every report or not.</summary>
+    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [.. OF_PUBLIC_CHANNELS, .. OF_PRIVATE_CHANNELS, PEOPLE];
+
+    /// <summary>All that the app has in an organisation with Daily checks.</summary>
     public static readonly IReadOnlyList<string> FOR_REPORTS = [WRITE, .. FOR_DAILY_CHECKS];
+
+    /// <summary>The permissions without which no report goes out in a channel that is private or, with <paramref name="isPrivate" /> false, public.</summary>
+    public static IReadOnlyList<string> NeededIn(bool isPrivate) => [WRITE, PEOPLE, .. isPrivate ? OF_PRIVATE_CHANNELS : OF_PUBLIC_CHANNELS];
 }

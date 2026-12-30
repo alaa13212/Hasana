@@ -8,5 +8,8 @@ public sealed record DailyCheckView(long Id, string ChannelName, DailyCheckValue
     /// <summary>Why the check cannot run; null while nothing is known to keep it from running.</summary>
     public DailyCheckProblem? Problem { get; init; }
 
+    /// <summary>Whether a look at the channel without posting always shows that <see cref="Problem" /> is over; for the others the next report may be the first to show it.</summary>
+    public bool CanLookShowRepair => Problem is not (DailyCheckProblem.PostingRestricted or DailyCheckProblem.Refused);
+
     public static DailyCheckView From(DailyCheck check) => new(check.Id, check.ChannelName, check.Values, check.DidLastRunFail) { Problem = check.Problem };
 }

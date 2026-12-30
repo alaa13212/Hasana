@@ -95,8 +95,12 @@ public sealed class DailyCheck
         TakenUntil = until;
     }
 
-    /// <summary>Notes that the message on its way arrived.</summary>
-    public void NoteArrival() => UnansweredMessages--;
+    /// <summary>Notes that the message on its way arrived, which ends <see cref="Problem" />.</summary>
+    public void NoteArrival()
+    {
+        UnansweredMessages--;
+        EndProblem();
+    }
 
     /// <summary>Notes that the message about <paramref name="accountIds" /> did not arrive.</summary>
     public void NoteLoss(IEnumerable<string> accountIds)
@@ -105,14 +109,11 @@ public sealed class DailyCheck
         UnansweredMessages--;
     }
 
-    /// <summary>Notes that no more report is made for <paramref name="day" />, which failed when <paramref name="didFail" /> says so or a message of it was never answered for; a report that arrived whole ends <see cref="Problem" />.</summary>
+    /// <summary>Notes that no more report is made for <paramref name="day" />, which failed when <paramref name="didFail" /> says so or a message of it was never answered for.</summary>
     public void Settle(DateOnly day, bool didFail)
     {
         SettledOn = day;
         DidLastRunFail = didFail || UnansweredMessages > 0;
-        if (!DidLastRunFail && ReportedAccounts.Length > 0)
-            EndProblem();
-
         ReportedAccounts = [];
         UnansweredMessages = 0;
         TakenUntil = null;
@@ -128,21 +129,18 @@ public sealed class DailyCheck
         TakenUntil = null;
     }
 
-    /// <summary>Notes that a run found <paramref name="problem" />; whether the workspace admins are to be told, which is so once until the check can run again.</summary>
-    public bool Break(DailyCheckProblem problem)
-    {
-        Problem = problem;
-        bool shouldTell = !IsProblemTold;
-        IsProblemTold = true;
-        return shouldTell;
-    }
+    /// <summary>Notes that <paramref name="problem" /> keeps the check from running.</summary>
+    public void Break(DailyCheckProblem problem) => Problem = problem;
+
+    /// <summary>Notes that the workspace admins were told of <see cref="Problem" />.</summary>
+    public void NoteTold() => IsProblemTold = true;
 
     /// <summary>Notes what a look at the channel found without posting there: <paramref name="problem" />, or null when the check could post.</summary>
     public void NoteLook(DailyCheckProblem? problem)
     {
-        if (problem is not null)
+        if (problem is { } found)
         {
-            Problem = problem;
+            Break(found);
             return;
         }
 

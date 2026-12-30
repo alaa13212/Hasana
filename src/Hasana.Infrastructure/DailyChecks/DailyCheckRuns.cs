@@ -187,8 +187,12 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         await ChangeAsync(run, async check =>
         {
             check.Settle(run.Day, didFail: true);
-            if (check.Break(DailyCheckProblems.Of(error)))
-                await notices.ProduceDailyCheckBrokenAsync(check, cancellationToken);
+            check.Break(DailyCheckProblems.Of(error));
+            if (check.IsProblemTold)
+                return;
+
+            await notices.ProduceDailyCheckBrokenAsync(check, cancellationToken);
+            check.NoteTold();
         }, cancellationToken);
         logger.LogWarning("Slack refused the report of DailyCheckId={DailyCheckId} in ChannelId={ChannelId} with Error={Error}.", run.Check.Id, run.Check.ChannelId, error);
     }

@@ -10,6 +10,7 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>What workspace admins are told, and the settings say, while a Daily check cannot run.</summary>
 public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCheckTestsBase(postgres)
 {
+    private const string ADMINS_ACCOUNT = "U0ADMIN";
     private const string REMOVED = "the app was removed";
     private const string LACKING = "a permission was taken away";
     private const string ARCHIVED = "the channel was archived";
@@ -170,6 +171,9 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
     [InlineData("silent")]
     [InlineData("internal_error")]
     [InlineData("asks to wait")]
+    [InlineData("fetch_members_failed")]
+    [InlineData("external_channel_migrating")]
+    [InlineData("invalid_cursor")]
     public async Task Trouble_that_passes_tells_nobody_and_leaves_what_is_known_of_the_check(string trouble)
     {
         await MakeAsync();
@@ -177,15 +181,18 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
             (Slack.Status, Slack.RetryAfter) = (HttpStatusCode.TooManyRequests, MINUTE);
         else if (trouble == "internal_error")
             Slack.Error = trouble;
-        else
+        else if (trouble == "silent")
             Slack.SilentMethods["conversations.members"] = true;
+        else
+            Slack.Errors["conversations.members"] = trouble;
 
-        await WhileTimePassesAsync(HOUR, RunAsync);
+        await RunWhileTimePassesAsync(HOUR);
         Assert.Null((await CheckAsync()).Problem);
         Assert.Empty(await ActivityOfAsync(Workspace.Admin));
 
         (Slack.Status, Slack.Error) = (null, null);
         Slack.SilentMethods.Clear();
+        Slack.Errors.Clear();
         await PassAndRunAsync(TimeSpan.FromMinutes(5));
         Assert.Single(ReportsIn());
     }
@@ -208,22 +215,131 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
     }
 
     [Fact]
+    public async Task A_save_is_kept_and_leaves_the_failure_when_Slack_never_answers()
+    {
+        await MakeAsync();
+        Break(REMOVED);
+        await PassAndRunAsync(HOUR);
+        Repair();
+        Slack.SilentMethods["conversations.info"] = true;
+
+        Task<DailyCheckView> saving = SaveAsync(new TimeOnly(15, 0));
+        await AdvanceUntilAsync(saving);
+
+        DailyCheckView saved = await saving;
+        Assert.Equal((new TimeOnly(15, 0), DailyCheckProblem.AppNotInChannel), (saved.Values.Time, saved.Problem));
+        Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
+    }
+
+    [Fact]
     public async Task A_save_does_not_end_a_failure_whose_reason_Slack_does_not_tell_of()
     {
         await MakeAsync();
         (Slack.Error, Slack.RefusedAccount) = ("restricted_action", CHANNEL);
         await PassAndRunAsync(HOUR);
         Slack.Channels[CHANNEL] = Slack.Channels[CHANNEL] with { IsReadOnly = null };
-        Assert.Equal(DailyCheckProblem.PostingRestricted, (await SaveAsync()).Problem);
+        DailyCheckView restricted = await SaveAsync();
+        Assert.Equal((DailyCheckProblem.PostingRestricted, false), (restricted.Problem, restricted.CanLookShowRepair));
 
         Slack.Error = "access_denied";
         await PassAndRunAsync(DAY);
-        Assert.Equal(DailyCheckProblem.Refused, (await SaveAsync()).Problem);
+        DailyCheckView refused = await SaveAsync();
+        Assert.Equal((DailyCheckProblem.Refused, false), (refused.Problem, refused.CanLookShowRepair));
 
         Slack.Error = null;
         await PassAndRunAsync(DAY);
         Assert.Null((await CheckAsync()).Problem);
         Assert.Single(await BrokenAsync(Workspace.Admin));
+    }
+
+    [Theory]
+    [InlineData(false, SlackPermissions.PRIVATE_CHANNELS, null)]
+    [InlineData(false, SlackPermissions.PUBLIC_CHANNELS, DailyCheckProblem.PermissionMissing)]
+    [InlineData(true, SlackPermissions.PUBLIC_CHANNELS, null)]
+    [InlineData(true, SlackPermissions.PRIVATE_CHANNELS, DailyCheckProblem.PermissionMissing)]
+    [InlineData(false, SlackPermissions.WRITE, DailyCheckProblem.PermissionMissing)]
+    [InlineData(true, SlackPermissions.PEOPLE, DailyCheckProblem.PermissionMissing)]
+    public async Task Only_a_permission_the_report_of_that_channel_needs_keeps_the_check_from_running(bool isPrivate, string lacking, DailyCheckProblem? problem)
+    {
+        Slack.Channels[CHANNEL] = Slack.Channels[CHANNEL] with { IsPrivate = isPrivate };
+        await MakeAsync();
+        Slack.Permissions = SlackPermissions.FOR_REPORTS.Except([lacking]).ToList();
+
+        Assert.Equal(problem, (await SaveAsync()).Problem);
+        await PassAndRunAsync(HOUR);
+
+        Assert.Equal(problem, (await CheckAsync()).Problem);
+        Assert.Equal(problem is null ? 1 : 0, ReportsIn().Count);
+        Assert.Equal(problem is null ? 0 : 1, (await BrokenAsync(Workspace.Admin)).Count);
+    }
+
+    [Fact]
+    public async Task A_message_that_arrived_ends_the_failure_though_another_of_the_report_was_never_answered_for()
+    {
+        await MakeLongAsync();
+        FakeSlackChannel working = Slack.Channels[CHANNEL];
+        Slack.Channels[CHANNEL] = working with { HasApp = false };
+        await PassAndRunAsync(HOUR);
+        Slack.Channels[CHANNEL] = working;
+        Slack.HeldUntil = new TaskCompletionSource().Task;
+        int asked = Slack.Asked;
+        Workspace.Server.Clock.Advance(DAY);
+        _ = RunAsync();
+        await WaitForAsync(() => Slack.Asked > asked);
+        Slack.HeldUntil = null;
+
+        await EndLeaseAsync();
+        await RunAsync();
+
+        Assert.Single(ReportsIn());
+        DailyCheckView check = await CheckAsync();
+        Assert.Equal((null, true), (check.Problem, check.DidLastRunFail));
+        Assert.False(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
+        Slack.Channels[CHANNEL] = working with { HasApp = false };
+        await PassAndRunAsync(DAY);
+        Assert.Equal([true, false], (await BrokenAsync(Workspace.Admin)).Select(item => item.IsNew));
+    }
+
+    [Fact]
+    public async Task A_refusal_in_the_middle_of_a_report_tells_once()
+    {
+        await MakeLongAsync();
+        Workspace.Server.Clock.Advance(HOUR);
+        Task running = RunAsync();
+        await WaitForAsync(() => ReportsIn().Count == 1);
+        Slack.Channels[CHANNEL] = Slack.Channels[CHANNEL] with { HasApp = false };
+        await AdvanceUntilAsync(running);
+        await PassAndRunAsync(MINUTE);
+
+        Assert.Single(ReportsIn());
+        Assert.Equal(DailyCheckProblem.AppNotInChannel, (await CheckAsync()).Problem);
+        Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
+    }
+
+    [Fact]
+    public async Task Several_workers_tell_once()
+    {
+        await MakeAsync();
+        Break(REMOVED);
+        Workspace.Server.Clock.Advance(HOUR);
+
+        await Task.WhenAll(RunAsync(), RunAsync(), RunAsync());
+
+        Assert.Single(await BrokenAsync(Workspace.Admin));
+    }
+
+    [Theory]
+    [InlineData("auth.test", "token_revoked", "Slack messages stopped")]
+    [InlineData("conversations.info", "token_revoked", "Slack messages stopped")]
+    [InlineData("conversations.info", "access_denied", "cannot run in ChannelId=C0DAILY")]
+    public async Task The_log_names_Slacks_reason_for_what_a_save_finds(string method, string error, string told)
+    {
+        await MakeAsync();
+        Slack.Errors[method] = error;
+
+        await SaveAsync();
+
+        Assert.Contains($"Error={error}", Workspace.Server.Log.Single(told), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -262,20 +378,27 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_notice_follows_the_choices_of_the_admin_for_a_Notice_channel(bool isOn)
+    [InlineData(NoticeChannel.Push, true)]
+    [InlineData(NoticeChannel.Push, false)]
+    [InlineData(NoticeChannel.Slack, true)]
+    [InlineData(NoticeChannel.Slack, false)]
+    public async Task The_notice_follows_the_choices_of_the_admin_for_a_Notice_channel(NoticeChannel channel, bool isOn)
     {
         using FakePushDevice phone = new();
-        await PushOf(Workspace.Admin).TurnOnAsync(phone.Form, Ct);
-        await Workspace.Server.Api<INoticeChoiceService>(Workspace.Admin.Browser).SetAsync(new NoticeChoiceForm { Channel = NoticeChannel.Push, Topic = NoticeTopic.RestOfActivity, IsOn = isOn }, Ct);
+        if (channel == NoticeChannel.Push)
+            await PushOf(Workspace.Admin).TurnOnAsync(phone.Form, Ct);
+        else
+            await LinkAsync(Workspace.Admin, ADMINS_ACCOUNT);
+        await Workspace.Server.Api<INoticeChoiceService>(Workspace.Admin.Browser).SetAsync(new NoticeChoiceForm { Channel = channel, Topic = NoticeTopic.RestOfActivity, IsOn = isOn }, Ct);
         await MakeAsync();
         Break(REMOVED);
 
         await PassAndRunAsync(HOUR);
         await PassAsync(MINUTE);
 
-        Assert.Equal(isOn ? ["لا يمكن إجراء المتابعة اليومية في daily"] : [], Service.MessagesOf(phone).Select(message => Plain(Of(message, "title"))));
+        string told = string.Join('\n', channel == NoticeChannel.Push ? Service.MessagesOf(phone).Select(message => Of(message, "title")) : Slack.TextsTo(ADMINS_ACCOUNT));
+        Assert.Equal(isOn, Plain(told).Contains("لا يمكن إجراء المتابعة اليومية في daily", StringComparison.Ordinal));
+        Assert.Equal(isOn, told.Length > 0);
     }
 
     [Fact]
@@ -287,8 +410,7 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
         Workspace.Server.Clock.Advance(HOUR);
         int asked = Slack.Calls.Count;
         Task<DailyCheckView> saving = SaveAsync();
-        while (Slack.Calls.Count == asked)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
+        await WaitForAsync(() => Slack.Calls.Count > asked);
 
         Break(REMOVED);
         await RunAsync();
@@ -331,18 +453,4 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
     /// <summary>The notices of <paramref name="member" /> that a check cannot run, newest first.</summary>
     private async Task<IReadOnlyList<InboxItemView>> BrokenAsync(TestWorkspace.Member member) =>
         (await Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.Kind == NoticeKind.DailyCheckBroken).ToList();
-
-    /// <summary>Lets <paramref name="time" /> go by, then runs <paramref name="act" /> while more passes until it ends.</summary>
-    private async Task WhileTimePassesAsync(TimeSpan time, Func<Task> act)
-    {
-        Workspace.Server.Clock.Advance(time);
-        Task acting = act();
-        while (!acting.IsCompleted)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
-            Workspace.Server.Clock.Advance(TimeSpan.FromMilliseconds(250));
-        }
-
-        await acting;
-    }
 }

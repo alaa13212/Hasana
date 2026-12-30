@@ -16,6 +16,9 @@ internal sealed record FoundSlackChannel
     [JsonPropertyName("is_archived")]
     public bool IsArchived { get; init; }
 
+    [JsonPropertyName("is_private")]
+    public bool IsPrivate { get; init; }
+
     /// <summary>Whether the app was invited to it.</summary>
     [JsonPropertyName("is_member")]
     public bool HasApp { get; init; }

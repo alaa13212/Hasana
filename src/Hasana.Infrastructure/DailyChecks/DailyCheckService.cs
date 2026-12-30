@@ -177,7 +177,7 @@ internal sealed class DailyCheckService(
             return new RefusedException(Refusal.SlackUnreachable);
         if (SlackErrors.OF_PERMISSION.Contains(error))
             return new RefusedException(Refusal.SlackPermissionMissing);
-        if (SlackErrors.OF_CHANNEL.Contains(error))
+        if (SlackErrors.OF_CHANNEL.ContainsKey(error))
             return new RefusedException(Refusal.UnknownSlackChannel);
         if (SlackErrors.FindTokenProblem(error) is not { } problem)
             return new RefusedException(Refusal.SlackRequestRefused);

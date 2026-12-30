@@ -14166,8 +14166,14 @@
   <data name="DailyChecksSlackRefused" xml:space="preserve">
     <value>لا يعمل Slack: فهو يرفض اتصال المنظمة، ولن يُنشر أي تقرير حتى يُصلَح.</value>
   </data>
-  <data name="DailyCheckLookAgain" xml:space="preserve">
-    <value>يحاول Hasana من جديد في كل يوم عمل. وللتحقق الآن، افتح هذه الإعدادات بأيقونة القلم واحفظها.</value>
+  <data name="DailyCheckTriesAgain" xml:space="preserve">
+    <value>يحاول Hasana من جديد في كل يوم عمل.</value>
+  </data>
+  <data name="DailyCheckSaveToLook" xml:space="preserve">
+    <value>للتحقق الآن، افتح هذه الإعدادات بأيقونة القلم واحفظها.</value>
+  </data>
+  <data name="DailyCheckNextReportTells" xml:space="preserve">
+    <value>سيبيّن التقرير التالي هل أُصلح ذلك.</value>
   </data>
   <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
     <value>لا يمكن إجراء هذه المتابعة: التطبيق ليس في القناة. اكتب ‎/invite @Hasana‎ فيها.</value>

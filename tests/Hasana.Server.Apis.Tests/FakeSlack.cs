@@ -130,11 +130,11 @@ internal sealed class FakeSlack : HttpMessageHandler
         if (Errors.TryGetValue(method, out string? error) && (RefusedChannel is null || RefusedChannel == form["channel"]))
             return Refuse(error);
 
-        string needed = method.StartsWith("users.", StringComparison.Ordinal) ? "users:read" : "channels:read";
+        FakeSlackChannel? channel = form["channel"] is { } id ? Channels.GetValueOrDefault(id) : null;
+        string needed = method.StartsWith("users.", StringComparison.Ordinal) ? "users:read" : channel is { IsPrivate: true } ? "groups:read" : "channels:read";
         if (!Permissions.Contains(needed))
             return Refuse("missing_scope");
 
-        FakeSlackChannel? channel = form["channel"] is { } id ? Channels.GetValueOrDefault(id) : null;
         return method switch
         {
             "conversations.list" => Page(("channels", Channels.OrderBy(entry => entry.Key).Where(entry => !entry.Value.IsArchived && (entry.Value.HasApp || !entry.Value.IsPrivate)).Select(entry => DescribeChannel(entry.Key, entry.Value))), form),
@@ -231,13 +231,14 @@ internal sealed class FakeSlack : HttpMessageHandler
 
     private async Task<HttpResponseMessage> TakeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        Task? held = HeldUntil;
         Interlocked.Increment(ref _asked);
         JsonObject message = (await request.Content!.ReadFromJsonAsync<JsonObject>(cancellationToken))!;
         string account = message["channel"]!.GetValue<string>();
         if (IsSilent && AnsweredAccount != account)
             await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
 
-        if (HeldUntil is { } released)
+        if (held is { } released)
             await released.WaitAsync(cancellationToken);
 
         if (Status is { } status)

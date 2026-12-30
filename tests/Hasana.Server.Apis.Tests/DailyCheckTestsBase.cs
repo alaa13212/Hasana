@@ -5,6 +5,8 @@ using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Infrastructure.DailyChecks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -55,6 +57,49 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
     {
         Workspace.Server.Clock.Advance(time);
         await RunAsync();
+    }
+
+    /// <summary>Makes a check for a channel whose members need two messages, and gives those members.</summary>
+    private protected async Task<string[]> MakeLongAsync()
+    {
+        string[] members = Enumerable.Range(1, 150).Select(number => $"U{number:000}").ToArray();
+        foreach (string member in members)
+            Slack.Accounts[member] = new FakeSlackAccount(member);
+        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", members);
+        await MakeAsync();
+        return members;
+    }
+
+    /// <summary>Lets <paramref name="time" /> go by, then makes the reports due then while more passes until it ends.</summary>
+    private protected async Task RunWhileTimePassesAsync(TimeSpan time)
+    {
+        Workspace.Server.Clock.Advance(time);
+        await AdvanceUntilAsync(RunAsync());
+    }
+
+    /// <summary>Lets time go by until <paramref name="running" /> has ended.</summary>
+    private protected async Task AdvanceUntilAsync(Task running)
+    {
+        while (!running.IsCompleted)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
+            Workspace.Server.Clock.Advance(TimeSpan.FromMilliseconds(250));
+        }
+
+        await running;
+    }
+
+    private protected static async Task WaitForAsync(Func<bool> isSo)
+    {
+        while (!isSo())
+            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
+    }
+
+    /// <summary>Lets the process that keeps the check from others count as gone.</summary>
+    private protected async Task EndLeaseAsync()
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        await db.DailyChecks.ExecuteUpdateAsync(set => set.SetProperty(check => check.TakenUntil, Workspace.Server.Clock.GetUtcNow()), Ct);
     }
 
     private protected IReadOnlyList<JsonObject> ReportsIn(string channel = CHANNEL) => Slack.Messages.Where(message => message["channel"]!.GetValue<string>() == channel).ToList();

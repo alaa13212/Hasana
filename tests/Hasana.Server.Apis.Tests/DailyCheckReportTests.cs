@@ -556,17 +556,6 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         return RowsOf(Assert.Single(ReportsIn())).Single(row => row.StartsWith("Huda", StringComparison.Ordinal));
     }
 
-    /// <summary>Makes a check for a channel whose members need two messages, and gives those members.</summary>
-    private async Task<string[]> MakeLongAsync()
-    {
-        string[] members = Enumerable.Range(1, 150).Select(number => $"U{number:000}").ToArray();
-        foreach (string member in members)
-            Slack.Accounts[member] = new FakeSlackAccount(member);
-        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", members);
-        await MakeAsync();
-        return members;
-    }
-
     /// <summary>Has the first of the two messages of a report arrive and Slack fail with the second, and gives the members.</summary>
     private async Task<string[]> PostFirstPartAsync()
     {
@@ -585,36 +574,5 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     {
         await using HasanaDbContext db = Workspace.OpenDatabase();
         return (await db.DailyChecks.SingleAsync(Ct)).ReportedAccounts;
-    }
-
-    /// <summary>Lets the process that keeps the check from others count as gone.</summary>
-    private async Task EndLeaseAsync()
-    {
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        await db.DailyChecks.ExecuteUpdateAsync(set => set.SetProperty(check => check.TakenUntil, Workspace.Server.Clock.GetUtcNow()), Ct);
-    }
-
-    private async Task RunWhileTimePassesAsync(TimeSpan time)
-    {
-        Workspace.Server.Clock.Advance(time);
-        await AdvanceUntilAsync(RunAsync());
-    }
-
-    /// <summary>Lets time go by until <paramref name="running" /> has ended.</summary>
-    private async Task AdvanceUntilAsync(Task running)
-    {
-        while (!running.IsCompleted)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
-            Workspace.Server.Clock.Advance(TimeSpan.FromMilliseconds(250));
-        }
-
-        await running;
-    }
-
-    private static async Task WaitForAsync(Func<bool> isSo)
-    {
-        while (!isSo())
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
     }
 }

@@ -14166,8 +14166,14 @@
   <data name="DailyChecksSlackRefused" xml:space="preserve">
     <value>Slack is not working: it refuses the organisation’s connection, so no report goes out until that is repaired.</value>
   </data>
-  <data name="DailyCheckLookAgain" xml:space="preserve">
-    <value>Hasana tries again on each Working day. To check now, open these settings with the pencil and save.</value>
+  <data name="DailyCheckTriesAgain" xml:space="preserve">
+    <value>Hasana tries again on each Working day.</value>
+  </data>
+  <data name="DailyCheckSaveToLook" xml:space="preserve">
+    <value>To check now, open these settings with the pencil and save.</value>
+  </data>
+  <data name="DailyCheckNextReportTells" xml:space="preserve">
+    <value>The next report will show whether this is repaired.</value>
   </data>
   <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
     <value>This check cannot run: the app is not in the channel. Write /invite @Hasana there.</value>

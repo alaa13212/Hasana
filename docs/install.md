@@ -126,7 +126,7 @@ Hasana sends a person about one message a second, and waits as long as Slack ask
 
 A Daily check posts a report in one Slack channel on every Working day, at a time and in a language you choose. It lists the members of the channel with how many open tasks each has, how many of those are overdue, and whether at least one is due today or later. Daily checks are off until a workspace admin turns them on, on the **Slack** page:
 
-1. Turn on **Post daily checks**. The page then lists the permissions the app needs besides writing messages: `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, and `users:read` for people's names and to tell bots from people.
+1. Turn on **Post daily checks**. The page then lists the permissions the app needs: `chat:write` to write messages, which the app has from the start, `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, and `users:read` for people's names and to tell bots from people.
 2. In Slack, open the app's page and add those under **OAuth & Permissions**, **Bot Token Scopes**. An app made from the manifest while Daily checks are on has them already.
 3. Install the app to the workspace again from the same page. If Slack gives you a new bot token, paste it on the **Slack** page in Hasana.
 4. In each channel, write `/invite @Hasana`. The app posts only where it is a member.
@@ -136,7 +136,7 @@ The figures count every open task assigned to a person, **private tasks included
 
 A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and nothing missed is posted later.
 
-When a check cannot run because of something done in Slack (the app was removed from the channel, a permission is missing, the channel was archived or deleted, or only some may post there), Hasana tells every workspace admin once, in the Activity of their Inbox. The **Slack** page says why and what to do. Hasana tries again on each Working day. To check at once after the repair, open the check with the pencil and save it, which looks without posting. Slack not answering is no such failure and tells nobody. When Slack refuses the bot token, only the notice about the connection comes.
+When a check cannot run because of something done in Slack (the app was removed from the channel, a permission is missing, the channel was archived or deleted, or only some may post there), Hasana tells every workspace admin once, in the Activity of their Inbox. The **Slack** page says why and what to do. Hasana tries again on each Working day. To check at once after the repair, open the check with the pencil and save it, which looks without posting. When only some may post in the channel, or Slack refuses for another reason, a save may not be able to tell, and the next report shows whether the repair worked. Slack not answering is no such failure and tells nobody. When Slack refuses the bot token, only the notice about the connection comes.
 
 Turning Slack messages off in **Organisation settings** stops the reports too.
 
