@@ -24,9 +24,12 @@ public interface IDailyRoutineGuide
     /// <summary>Notes that the person pressed the link to <paramref name="step" />, whose page the browser opens next.</summary>
     void Choose(DailyRoutineStep step);
 
+    /// <summary>Notes that the person stays on the page after all, so the step whose link they pressed last does not open.</summary>
+    void Stay();
+
     /// <summary>Takes over how the routine stands now.</summary>
     void Take(DailyRoutineView routine);
 
-    /// <summary>Forgets the step the page was opened for.</summary>
+    /// <summary>Forgets the step the page was opened for, and the one whose link was pressed.</summary>
     void End();
 }

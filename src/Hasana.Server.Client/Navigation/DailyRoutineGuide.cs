@@ -43,18 +43,20 @@ internal sealed class DailyRoutineGuide : IDailyRoutineGuide, IDisposable
 
     public void Choose(DailyRoutineStep step) => _chosen = step;
 
+    public void Stay() => _chosen = null;
+
     public void Take(DailyRoutineView routine)
     {
         _routine = routine;
         if (routine.Phase == DailyRoutinePhase.None)
-            Step = null;
+            Forget();
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public void End()
     {
-        Step = null;
+        Forget();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -65,6 +67,12 @@ internal sealed class DailyRoutineGuide : IDailyRoutineGuide, IDisposable
         _chosen = null;
         Step = step is { } opened && _navigation.IsOn(opened.PageOf()) ? opened : null;
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Forget()
+    {
+        Step = null;
+        _chosen = null;
     }
 
     private void EndDay(object? sender, EventArgs args) => End();

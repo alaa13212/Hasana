@@ -6,6 +6,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Domain.DailyRoutines;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -269,6 +270,59 @@ public sealed class DailyRoutineBarTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Turning_the_routine_off_ends_the_bar()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenFromRoutineAsync(DailyRoutineStep.Inbox);
+        await ChangeAsync(shell, INBOX_DONE);
+
+        await ChangeAsync(shell, DailyRoutineView.NONE);
+
+        Assert.Empty(shell.FindAll($"{BAR}, .daily-routine-room"));
+    }
+
+    [Fact]
+    public async Task Staying_for_unsaved_words_keeps_the_bar_of_the_page()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenFromRoutineAsync(DailyRoutineStep.Inbox);
+        await ChangeAsync(shell, INBOX_DONE);
+
+        await PressAndStayAsync(shell, NEXT);
+        await GoToAsync(shell, InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.Equal("Step done: Look at the Inbox", shell.Find(STATUS).TextContent);
+        Assert.Single(shell.FindAll(BAR));
+    }
+
+    [Fact]
+    public async Task A_page_opened_by_the_menu_after_staying_for_unsaved_words_has_no_bar()
+    {
+        Answer(INBOX_DONE);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await shell.Find("#daily-routine").ClickAsync(new MouseEventArgs());
+
+        await PressAndStayAsync(shell, "#daily-routine-step-Inbox");
+        await GoToAsync(shell, InboxPage.ROUTE);
+
+        Assert.Empty(shell.FindAll($"{BAR}, .daily-routine-room"));
+    }
+
+    [Fact]
+    public async Task Leaving_unsaved_words_for_a_step_opens_its_page_with_the_bar()
+    {
+        Answer(INBOX_DONE);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        IRenderedComponent<LeaveUnsaved> words = Render<LeaveUnsaved>(parameters => parameters.Add(leaving => leaving.IsUnsaved, () => true));
+        await shell.Find("#daily-routine").ClickAsync(new MouseEventArgs());
+        await shell.Find("#daily-routine-step-Inbox").ClickAsync(new MouseEventArgs());
+        await GoToAsync(shell, InboxPage.ROUTE);
+        Assert.Empty(shell.FindAll(BAR));
+
+        await words.Find("#leave-unsaved").ClickAsync(new MouseEventArgs());
+
+        Assert.Single(shell.FindAll(BAR));
+    }
+
+    [Fact]
     public async Task The_end_of_the_day_ends_the_bar()
     {
         IRenderedComponent<MainLayout> shell = await OpenFromRoutineAsync(DailyRoutineStep.Inbox);
@@ -294,6 +348,18 @@ public sealed class DailyRoutineBarTests : LocalisedContextBase
     }
 
     private Task GoToAsync(IRenderedComponent<MainLayout> shell, string address) => shell.InvokeAsync(() => Navigation.NavigateTo(address));
+
+    /// <summary>Presses <paramref name="link" /> with unsaved words on the page, keeps editing and saves them.</summary>
+    private async Task PressAndStayAsync(IRenderedComponent<MainLayout> shell, string link)
+    {
+        bool isUnsaved = true;
+        IRenderedComponent<LeaveUnsaved> words = Render<LeaveUnsaved>(parameters => parameters.Add(leaving => leaving.IsUnsaved, () => isUnsaved));
+        string address = shell.Find(link).GetAttribute("href")!;
+        await shell.Find(link).ClickAsync(new MouseEventArgs());
+        await GoToAsync(shell, address);
+        await words.Find("#leave-unsaved-stay").ClickAsync(new MouseEventArgs());
+        isUnsaved = false;
+    }
 
     private async Task<IRenderedComponent<MainLayout>> OpenFromRoutineAsync(DailyRoutineStep step)
     {

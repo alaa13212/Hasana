@@ -11947,7 +11947,7 @@
 
     /* Messages stand above the bar, which takes two lines on a narrow screen. */
     body:has(.selection-bar) :is(#undo-message, .shortcut-message) {
-        inset-block-end: 7rem;
+        inset-block-end: calc(var(--foot) + 7rem);
 
         @media (width < 40rem) {
             inset-block-end: calc(var(--foot) + 9.5rem);

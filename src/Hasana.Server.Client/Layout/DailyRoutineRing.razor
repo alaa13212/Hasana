@@ -203,9 +203,12 @@
     /// <summary>Says for a while that every step of <paramref name="day" /> is done, unless the bar on the page says it.</summary>
     private void SayDone(DateOnly? day)
     {
-        _isSayingDone = !Guide.IsRoutineDone;
         _saidDay = day;
         _saying?.Dispose();
+        _isSayingDone = !Guide.IsRoutineDone;
+        if (!_isSayingDone)
+            return;
+
         _saying = Clock.CreateTimer(_ => InvokeAsync(StopSaying), null, SAYING, Timeout.InfiniteTimeSpan);
     }
 
