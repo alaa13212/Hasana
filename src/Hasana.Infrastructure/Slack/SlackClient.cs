@@ -137,7 +137,7 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
         return new SlackReply<TAnswer>(null, trouble);
     }
 
-    // ReSharper disable NotAccessedPositionalProperty.Local, UnusedMember.Local -- Slack reads these, not this code.
+    // ReSharper disable NotAccessedPositionalProperty.Local, UnusedAutoPropertyAccessor.Local, UnusedMember.Local -- Slack reads these, not this code.
     private sealed record Message([property: JsonPropertyName("channel")] string Channel, [property: JsonPropertyName("text")] string Text)
     {
         [JsonPropertyName("unfurl_links")] public bool HasLinkPreviews => false;
@@ -161,7 +161,7 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
     {
         [JsonPropertyName("type")] public string Type => "mrkdwn";
     }
-    // ReSharper restore NotAccessedPositionalProperty.Local, UnusedMember.Local
+    // ReSharper restore NotAccessedPositionalProperty.Local, UnusedAutoPropertyAccessor.Local, UnusedMember.Local
 
     /// <summary>A request to the method of the Web API named <paramref name="Method" />, with a token when it takes one.</summary>
     private sealed record SlackRequest(string Method, HttpContent Content, string? Token = null);
