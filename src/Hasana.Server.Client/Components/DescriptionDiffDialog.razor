@@ -10,6 +10,10 @@
 @code {
     private DescriptionDiffModal? _modal;
 
+    /// <summary>What the element ids start with, before <see cref="RevisionId" />, on a page that shows changes of more than one kind of item.</summary>
+    [Parameter]
+    public string IdStart { get; set; } = "description-changes";
+
     /// <summary>The id of the description change to show; null shows nothing.</summary>
     [Parameter, EditorRequired]
     public long? RevisionId { get; set; }
@@ -26,7 +30,7 @@
     [Parameter, EditorRequired]
     public Func<long, CancellationToken, Task<DescriptionDiff>> Read { get; set; } = null!;
 
-    private string OpenId => $"description-changes-{RevisionId}";
+    private string OpenId => $"{IdStart}-{RevisionId}";
 
     private string DialogId => $"{OpenId}-dialog";
 

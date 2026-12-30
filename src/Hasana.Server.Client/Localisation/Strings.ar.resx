@@ -2835,6 +2835,12 @@
   <data name="AgentReturnsHere" xml:space="preserve">
     <value>هذا العنوان برنامج على هذا الحاسوب. لا تسمح له إلا إذا كنت قد بدأت ربطه للتو بنفسك.</value>
   </data>
+  <data name="AgentAnswered" xml:space="preserve">
+    <value>يعود ردّك إلى البرنامج الذي طلبه. إن لم يُفتح من تلقاء نفسه فافتحه من هنا.</value>
+  </data>
+  <data name="AgentOpenProgram" xml:space="preserve">
+    <value>فتح البرنامج</value>
+  </data>
   <data name="AgentChooseAccess" xml:space="preserve">
     <value>ماذا يُسمح له؟</value>
   </data>
@@ -2895,6 +2901,18 @@
   <data name="Revoke" xml:space="preserve">
     <value>إلغاء الوصول</value>
   </data>
+  <data name="RevokeAgentNamed" xml:space="preserve">
+    <value>إلغاء وصول {0}</value>
+  </data>
+  <data name="RevokeAgentOf" xml:space="preserve">
+    <value>إلغاء وصول {0} لدى {1}</value>
+  </data>
+  <data name="RevokeAgentIntro" xml:space="preserve">
+    <value>لن يستطيع {0} بعد الآن قراءة شيء أو تغييره باسمك. ولاستخدامه مجددًا عليك ربطه من جديد.</value>
+  </data>
+  <data name="RevokeAgentOfIntro" xml:space="preserve">
+    <value>لن يستطيع {0} بعد الآن قراءة شيء أو تغييره باسم {1}. ولاستخدامه مجددًا يجب ربطه من جديد.</value>
+  </data>
   <data name="AgentConnections" xml:space="preserve">
     <value>ارتباطات الوكلاء</value>
   </data>
@@ -2902,7 +2920,7 @@
     <value>حظر العميل</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه أو على موقع ارتبط منه.</value>
+    <value>حظر {0} يُنهي كل ارتباط به لدى الجميع ويمنع أي ارتباط جديد. ويسري ذلك على أي عميل بالاسم نفسه، أو على موقع أو بنوع عنوان ارتبط منه.</value>
   </data>
   <data name="FormerClients" xml:space="preserve">
     <value>غير مرتبطين الآن</value>
@@ -2923,13 +2941,16 @@
     <value>نشاط الوكلاء</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات والتعليقات والمراجعات والردود على طلبات القرار التي قام بها أي وكيل من وكلاء هذا الشخص. يظهر أحدث 100 منها، على المهام التي يمكنك فتحها.</value>
+    <value>تسجّل Hasana أن وكيلًا قام بالعمل، لا أيّ وكيل هو. هذه التغييرات على المهام والمشاريع وتحديثات الحالة والتعليقات والمراجعات والردود على طلبات القرار التي قام بها أي وكيل من وكلاء هذا الشخص، حيث يمكنك فتح المهمة أو المشروع. بعض الأمور لا تُسجَّل هنا، مثل تغييرات المحافظ والأقسام والتعليقات على تحديثات الحالة والإعجابات وترتيب الوارد.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة يمكنك فتحها ولم يعلّق عليها ولم يراجعها منذ ذلك الحين.</value>
+    <value>لا شيء لعرضه. لم يغيّر أي وكيل مهمة أو مشروعًا يمكنك فتحه ولم يعلّق على مهمة ولم يراجعها منذ ذلك الحين.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>علّق</value>
+  </data>
+  <data name="AgentActivityShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
   </data>
   <data name="RefusalUnknownAgentClient" xml:space="preserve">
     <value>لا تعرف Hasana هذا العميل. ابدأ ربطه من جديد من العميل نفسه.</value>
@@ -2948,6 +2969,9 @@
   </data>
   <data name="RefusalAgentSignInMismatch" xml:space="preserve">
     <value>سجّلت الدخول بحساب شخص آخر، فلم يُربط شيء.</value>
+  </data>
+  <data name="RefusalAgentPersonChanged" xml:space="preserve">
+    <value>سُجّل الدخول الآن بحساب شخص آخر، فلم يُربط شيء. تحقّق ممن سيعمل الوكيل باسمه ثم اسمح له مجددًا.</value>
   </data>
   <data name="RefusalAgentIsReadOnly" xml:space="preserve">
     <value>هذا الارتباط للقراءة فقط.</value>

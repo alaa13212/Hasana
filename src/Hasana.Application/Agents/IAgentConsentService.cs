@@ -16,7 +16,8 @@ public interface IAgentConsentService
 
     /// <summary>
     ///     Connects the client with the access chosen: the address to send the browser to next, which is the client's, or
-    ///     the sign-in provider's for a person signed in through it.
+    ///     the sign-in provider's for a person signed in through it. Refuses with <see cref="Refusal.AgentPersonChanged" /> when
+    ///     the caller is not the person <see cref="DescribeAsync" /> named.
     /// </summary>
     Task<string> ApproveAsync(ApproveAgentForm form, CancellationToken cancellationToken);
 

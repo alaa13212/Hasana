@@ -2835,6 +2835,12 @@
   <data name="AgentReturnsHere" xml:space="preserve">
     <value>That address is a program on this computer. Allow it only if you have just started connecting it yourself.</value>
   </data>
+  <data name="AgentAnswered" xml:space="preserve">
+    <value>Your answer goes back to the program that asked. If it does not open by itself, open it here.</value>
+  </data>
+  <data name="AgentOpenProgram" xml:space="preserve">
+    <value>Open the program</value>
+  </data>
   <data name="AgentChooseAccess" xml:space="preserve">
     <value>What may it do?</value>
   </data>
@@ -2895,6 +2901,18 @@
   <data name="Revoke" xml:space="preserve">
     <value>Revoke</value>
   </data>
+  <data name="RevokeAgentNamed" xml:space="preserve">
+    <value>Revoke {0}</value>
+  </data>
+  <data name="RevokeAgentOf" xml:space="preserve">
+    <value>Revoke {0} of {1}</value>
+  </data>
+  <data name="RevokeAgentIntro" xml:space="preserve">
+    <value>{0} can no longer read or change anything as you. To use it again, you have to connect it again.</value>
+  </data>
+  <data name="RevokeAgentOfIntro" xml:space="preserve">
+    <value>{0} can no longer read or change anything as {1}. To use it again, they have to connect it again.</value>
+  </data>
   <data name="AgentConnections" xml:space="preserve">
     <value>Agent connections</value>
   </data>
@@ -2902,7 +2920,7 @@
     <value>Block client</value>
   </data>
   <data name="BlockClientIntro" xml:space="preserve">
-    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website it connected from.</value>
+    <value>Blocking {0} ends every connection to it, for everyone, and stops new ones. The same goes for any client with that name, or at a website or with an address scheme it connected from.</value>
   </data>
   <data name="FormerClients" xml:space="preserve">
     <value>Not connected now</value>
@@ -2923,13 +2941,16 @@
     <value>Agent activity</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>Hasana records that an agent acted, not which one. These are the changes, comments, verdicts and answers to decision requests made by any of this person’s agents. The newest 100 show, on tasks you can open.</value>
+    <value>Hasana records that an agent acted, not which one. These are the changes to tasks and projects, status updates, comments, verdicts and answers to decision requests made by any of this person’s agents, where you can open the task or project. Some things are not recorded here, such as changes to portfolios and sections, comments on status updates, likes and tidying the Inbox.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>Nothing to show. No agent has changed, commented on or reviewed a task you can open since then.</value>
+    <value>Nothing to show. No agent has changed, commented on or reviewed a task, or changed a project, that you can open since then.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>commented</value>
+  </data>
+  <data name="AgentActivityShowMore" xml:space="preserve">
+    <value>Show more</value>
   </data>
   <data name="RefusalUnknownAgentClient" xml:space="preserve">
     <value>Hasana does not know this client. Start connecting it again from the client itself.</value>
@@ -2948,6 +2969,9 @@
   </data>
   <data name="RefusalAgentSignInMismatch" xml:space="preserve">
     <value>You signed in as someone else, so nothing was connected.</value>
+  </data>
+  <data name="RefusalAgentPersonChanged" xml:space="preserve">
+    <value>You are now signed in as someone else, so nothing was connected. Check whom the agent would act for, then allow it again.</value>
   </data>
   <data name="RefusalAgentIsReadOnly" xml:space="preserve">
     <value>This connection may only read.</value>

@@ -1,3 +1,4 @@
+using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -41,6 +42,30 @@ public sealed class AgentProjectToolTests(PostgresContainer postgres) : AgentToo
         IReadOnlyList<ProjectActivityView> history = await Overviews.GetActivityAsync(made.Id, Ct);
         Assert.Equal((ActorKind.Agent, Cast.Mona.Id), (Assert.Single(history, entry => entry.Kind == ProjectActivityKind.Made).Actor.Kind, history[^1].Actor.Id));
         Assert.All(history, entry => Assert.Equal(ActorKind.Agent, entry.Actor.Kind));
+    }
+
+    [Fact]
+    public async Task What_an_agent_does_to_projects_shows_in_its_persons_agent_activity_to_those_who_may_open_the_project()
+    {
+        long open = (await CreateAsync(new { teamId = Cast.ArtId, name = "Autumn" })).Id;
+        long hidden = (await CreateAsync(new { teamId = Cast.ArtId, name = "Secret", visibility = "Private" })).Id;
+        await Agent.CallOkAsync("update_project", new { update = new { projectId = open, description = "All of it" } });
+        await Agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = open, value = "Complete", title = "Week one" } });
+
+        IReadOnlyList<AgentActionView> own = (await ActivityAsync(Cast.Mona)).Items;
+
+        AgentActionView[] ofOpen = own.Where(action => action.Place.ProjectId == open).ToArray();
+        Assert.All(ofOpen, action => Assert.Equal((AgentActionKind.ProjectChange, "Autumn", (long?)null, "Mona Al-Saud[bot]"), (action.Kind, action.Place.ProjectName, action.Place.TaskId, action.Actor.Name)));
+        Assert.Superset(
+            new HashSet<ProjectActivityKind> { ProjectActivityKind.Made, ProjectActivityKind.DescriptionChanged, ProjectActivityKind.StatusUpdatePosted, ProjectActivityKind.Completed },
+            ofOpen.Select(action => action.ProjectChange!.Kind).ToHashSet());
+        Assert.NotNull(ofOpen.Single(action => action.ProjectChange!.Kind == ProjectActivityKind.DescriptionChanged).ProjectChange!.RevisionId);
+        Assert.Contains(own, action => action.Place.ProjectId == hidden);
+        Assert.Equal(own.Select(AgentActionCursor.Of), (await ActivityAsync(Cast.Workspace.Admin)).Items.Select(AgentActionCursor.Of));
+
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.ArtId, Cast.Mona.Id, Ct);
+
+        Assert.Equal(own.Where(action => action.Place.ProjectId != hidden).Select(AgentActionCursor.Of), (await ActivityAsync(Cast.Mona)).Items.Select(AgentActionCursor.Of));
     }
 
     [Fact]
@@ -162,4 +187,7 @@ public sealed class AgentProjectToolTests(PostgresContainer postgres) : AgentToo
     private Task<AgentProject> ReadAsync(long projectId) => Agent.ReadAsync<AgentProject>("get_project", new { projectId });
 
     private async Task<IReadOnlyList<AgentNamed>> ChangeAsync(object change) => (await Agent.ReadAsync<AgentPage<AgentNamed>>("change_sections", new { change })).Items;
+
+    private Task<ActivityPage<AgentActionView>> ActivityAsync(TestWorkspace.Member reader) =>
+        Cast.Workspace.Server.Api<ITaskActivityService>(reader.Browser).GetByAgentsAsync(new AgentActivityQuery { PersonId = Cast.Mona.Id }, Ct);
 }

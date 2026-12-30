@@ -16,10 +16,10 @@ public interface ITaskActivityService
     Task<ActivityPage<ActivityView>> GetActivityAsync(TaskActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The latest changes, comments, verdicts and answers to Decision requests a person's agents made on tasks the caller may read, newest first, with the entries <see cref="GetActivityAsync" /> leaves out left out here too. Only workspace
+    ///     A page of the changes, comments, verdicts and answers to Decision requests a person's agents made on tasks the caller may read and of the changes they made to projects the caller may read, newest first, with the entries <see cref="GetActivityAsync" /> leaves out left out here too. Only workspace
     ///     admins ask for another person's (<see cref="Refusal.NotWorkspaceAdmin" />).
     /// </summary>
-    Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);
+    Task<ActivityPage<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     What a description change of a task added and removed, with every Mention and inline attachment shown as its current name or, when

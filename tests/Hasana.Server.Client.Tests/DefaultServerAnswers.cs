@@ -121,7 +121,7 @@ internal static class DefaultServerAnswers
 
     public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example", false);
     public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", new QrCode(2, "M0 0h1v1h-1zM1 1h1v1h-1z"));
-    public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
+    public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", 1, "هدى الحربي");
 
     public static readonly AgentConnectionView CONNECTION = new(
         4, 9, "Desk helper", "https://desk.example/callback", CONNECTED, CONNECTED.AddHours(1),
@@ -739,7 +739,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<ITaskVisitService, TaskVisitView>(service => service.VisitAsync(default!, default), new TaskVisitView(null));
         server.AnswerActivity(ACTIVITY);
-        server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
+        server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), new ActivityPage<AgentActionView>([], HasMore: false));
 
         server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);

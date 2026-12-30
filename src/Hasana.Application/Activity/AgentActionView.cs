@@ -1,15 +1,25 @@
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Activity;
 
-/// <summary>Something an agent of a person did to a task: a change, a comment, a verdict or an answer to a Decision request.</summary>
-/// <param name="ProjectId">The project whose page shows the task to the caller, or null when no readable project page does.</param>
-/// <param name="Change">The entry of the task's activity history, or null when the agent did anything else.</param>
-public sealed record AgentActionView(long TaskId, string TaskName, long? ProjectId, ActorSummary Actor, DateTimeOffset At, ActivityView? Change = null)
+/// <summary>Something an agent of a person did: a change of a task or a project, a comment, a verdict or an answer to a Decision request.</summary>
+/// <param name="EntryId">The id of what records the action, among those of its <paramref name="Kind" />.</param>
+public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentActionPlace Place, ActorSummary Actor, DateTimeOffset At)
 {
+    /// <summary>The entry of the task's Activity history; null when the agent did anything else.</summary>
+    public ActivityView? Change { get; init; }
+
+    /// <summary>The entry of the project's activity history; null when the agent did anything else.</summary>
+    public ProjectActivityView? ProjectChange { get; init; }
+
+    /// <summary>The start of the comment in plain words, empty for one that only shows files; null when the agent did anything else.</summary>
+    public string? CommentStart { get; init; }
+
     /// <summary>The verdict the agent gave; null when it did anything else.</summary>
     public Verdict? Verdict { get; init; }
 
@@ -19,17 +29,22 @@ public sealed record AgentActionView(long TaskId, string TaskName, long? Project
     /// <summary>What the agent answered a Decision request with; null when it did anything else.</summary>
     public DecisionOutcome? Decision { get; init; }
 
-    /// <summary>The comment an agent wrote on <paramref name="task" />, which needs its author loaded.</summary>
-    public static AgentActionView From(AgentActionTask task, Comment comment) => new(task.Id, task.Name, task.ProjectId, ActorSummary.Of(comment.Author, comment.AuthorKind), comment.CreatedAt);
+    /// <summary>The comment an agent wrote at <paramref name="place" />, which needs its author loaded, with its start in plain words.</summary>
+    public static AgentActionView From(AgentActionPlace place, (Comment Comment, string Start) written) =>
+        new(AgentActionKind.Comment, written.Comment.Id, place, ActorSummary.Of(written.Comment.Author, written.Comment.AuthorKind), written.Comment.CreatedAt) { CommentStart = written.Start };
 
-    /// <summary>The verdict an agent gave on <paramref name="task" />, which needs its reviewer and deliverable loaded.</summary>
-    public static AgentActionView From(AgentActionTask task, ReviewVerdict verdict) =>
-        new(task.Id, task.Name, task.ProjectId, ActorSummary.Of(verdict.Reviewer, ActorKind.Agent), verdict.At) { Verdict = verdict.Kind, VerdictNames = verdict.Round.Deliverable.Verdicts };
+    /// <summary>The verdict an agent gave at <paramref name="place" />, which needs its reviewer and deliverable loaded.</summary>
+    public static AgentActionView From(AgentActionPlace place, ReviewVerdict verdict) =>
+        new(AgentActionKind.Verdict, verdict.Id, place, ActorSummary.Of(verdict.Reviewer, ActorKind.Agent), verdict.At) { Verdict = verdict.Kind, VerdictNames = verdict.Round.Deliverable.Verdicts };
 
-    /// <summary>The answer an agent gave in <paramref name="round" /> of a Decision request on <paramref name="task" />, which needs its decider loaded.</summary>
-    public static AgentActionView From(AgentActionTask task, DecisionRound round) =>
-        new(task.Id, task.Name, task.ProjectId, ActorSummary.Of(round.Decider!, ActorKind.Agent), round.DecidedAt!.Value) { Decision = round.Outcome };
+    /// <summary>The answer an agent gave in <paramref name="round" /> of a Decision request at <paramref name="place" />, which needs its decider loaded.</summary>
+    public static AgentActionView From(AgentActionPlace place, DecisionRound round) =>
+        new(AgentActionKind.DecisionAnswer, round.Id, place, ActorSummary.Of(round.Decider!, ActorKind.Agent), round.DecidedAt!.Value) { Decision = round.Outcome };
 
-    /// <summary>The change <paramref name="change" /> an agent made to <paramref name="task" />.</summary>
-    public static AgentActionView From(AgentActionTask task, ActivityView change) => new(task.Id, task.Name, task.ProjectId, change.Actor, change.At, change);
+    /// <summary>The change <paramref name="change" /> an agent made to the task at <paramref name="place" />.</summary>
+    public static AgentActionView From(AgentActionPlace place, ActivityView change) => new(AgentActionKind.TaskChange, change.Id, place, change.Actor, change.At) { Change = change };
+
+    /// <summary>The change <paramref name="change" /> an agent made to <paramref name="project" />.</summary>
+    public static AgentActionView From(Project project, ProjectActivityView change) =>
+        new(AgentActionKind.ProjectChange, change.Id, new AgentActionPlace(null, null, project.Id, project.Name), change.Actor, change.At) { ProjectChange = change };
 }

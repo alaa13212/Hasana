@@ -45,12 +45,18 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
 
     [Theory]
     [InlineData("http://desk.example/callback")]
-    [InlineData("desk://callback")]
+    [InlineData("desk:callback")]
+    [InlineData("data:/text/html,hello")]
+    [InlineData("file:///callback")]
+    [InlineData("JavaScript://desk/%0aalert(1)")]
+    [InlineData("urn:ietf:wg:oauth:2.0:oob")]
+    [InlineData("desk://someone@callback")]
+    [InlineData("desk://callback#part")]
     [InlineData("https://desk.example/callback#part")]
     [InlineData("https://someone@desk.example/callback")]
     [InlineData("javascript:alert(1)")]
     [InlineData("/callback")]
-    public async Task A_client_cannot_register_an_address_that_is_neither_https_nor_this_computer(string address)
+    public async Task A_client_cannot_register_an_address_that_is_neither_https_nor_a_program_on_this_computer(string address)
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
 
@@ -85,6 +91,37 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
         Assert.Equal((HttpStatusCode.Created, "desk.example"), (nameless.Status, nameless.Text("client_name")));
     }
 
+    [Theory]
+    [InlineData("cursor://anysphere.cursor-mcp/oauth/callback", "cursor://")]
+    [InlineData("com.example.desk:/callback", "com.example.desk://")]
+    public async Task A_client_that_returns_to_its_own_address_scheme_connects_and_is_named_by_it(string address, string name)
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        Answer registered = await workspace.Server.Agents.PostRegistrationAsync(new { redirect_uris = new[] { address, "https://www.cursor.com/agents/mcp/oauth/callback", "http://localhost:8787/callback" } });
+        Assert.Equal((HttpStatusCode.Created, name), (registered.Status, registered.Text("client_name")));
+        Attempt attempt = NewAttempt(registered.Text("client_id"), address);
+
+        ConsentView view = await workspace.Server.Agents.Consent(workspace.Admin.Browser).DescribeAsync(attempt.Query, Ct);
+        await workspace.Server.Agents.ConnectClientAsync(workspace.Admin.Browser, attempt);
+
+        Assert.Equal((address, true), (view.ReturnAddress, view.IsReturnToThisComputer));
+        AgentConnectionView connection = Assert.Single((await workspace.Server.Api<IAgentConnectionService>(workspace.Admin.Browser).GetOwnAsync(Ct)).Connections);
+        Assert.Equal((name, address), (connection.ClientName, connection.ReturnAddress));
+    }
+
+    [Theory]
+    [InlineData("desk://app/callback/more")]
+    [InlineData("desk://app:5000/callback")]
+    [InlineData("DESK://app/callback")]
+    [InlineData("other://app/callback")]
+    public async Task An_address_with_a_clients_own_scheme_is_matched_character_for_character(string address)
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync("Desk helper", "desk://app/callback"), address);
+
+        await AssertRefusedAsync(Refusal.UnregisteredReturnAddress, () => workspace.Server.Agents.Consent(workspace.Admin.Browser).DescribeAsync(attempt.Query, Ct));
+    }
+
     [Fact]
     public async Task Registrations_nobody_connected_are_forgotten_beyond_five_hundred_and_connected_ones_are_kept()
     {
@@ -112,7 +149,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
 
         ConsentView view = await workspace.Server.Agents.Consent(workspace.Admin.Browser).DescribeAsync(attempt.Query, Ct);
 
-        Assert.Equal(new ConsentView("Desk helper", null, RETURN_ADDRESS, true, "Al-Noor Studio", "Huda Al-Harbi"), view);
+        Assert.Equal(new ConsentView("Desk helper", null, RETURN_ADDRESS, true, "Al-Noor Studio", workspace.Admin.Id, "Huda Al-Harbi"), view);
     }
 
     [Fact]
@@ -124,6 +161,24 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
 
         await Assert.ThrowsAsync<RemoteServiceException>(() => stranger.DescribeAsync(attempt.Query, Ct));
         await Assert.ThrowsAsync<RemoteServiceException>(() => stranger.ApproveAsync(new ApproveAgentForm { Request = attempt.Query }, Ct));
+    }
+
+    [Fact]
+    public async Task Allowing_connects_nobody_but_the_person_the_page_named()
+    {
+        await using TestWorkspace workspace = await StartAsync(postgres);
+        Member sara = await workspace.AddPersonAsync("Sara Qahtani");
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+        IAgentConsentService sarasNow = workspace.Server.Agents.Consent(sara.Browser);
+        ApproveAgentForm form = new() { Request = attempt.Query, PersonId = workspace.Admin.Id };
+
+        await AssertRefusedAsync(Refusal.AgentPersonChanged, () => sarasNow.ApproveAsync(form, Ct));
+
+        await using HasanaDbContext db = workspace.OpenDatabase();
+        Assert.False(await db.AgentAuthorizationCodes.AnyAsync(code => code.AgentClient.ClientId == attempt.Query.ClientId, Ct));
+        ConsentView again = await sarasNow.DescribeAsync(attempt.Query, Ct);
+        Assert.Equal((sara.Id, "Sara Qahtani"), (again.PersonId, again.PersonName));
+        Assert.NotEmpty(ParameterOf(await sarasNow.ApproveAsync(form with { PersonId = again.PersonId }, Ct), "code"));
     }
 
     [Fact]
@@ -210,7 +265,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
         Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
         IAgentConsentService consent = workspace.Server.Agents.Consent(workspace.Admin.Browser);
 
-        string allowed = await consent.ApproveAsync(new ApproveAgentForm { Request = attempt.Query }, Ct);
+        string allowed = await consent.ApproveAsync(new ApproveAgentForm { Request = attempt.Query, PersonId = workspace.Admin.Id }, Ct);
         string cancelled = await consent.DenyAsync(attempt.Query, Ct);
 
         Assert.StartsWith(RETURN_ADDRESS + "?", allowed, StringComparison.Ordinal);

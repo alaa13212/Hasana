@@ -100,11 +100,11 @@ public sealed class SubtaskHistoryTests(PostgresContainer postgres) : IAsyncLife
             await agent.CallOkAsync("create_subtasks", new { subtasks = new { parentId = _parent, names = new[] { "Fold the flyers" } } });
 
         ITaskActivityService activity = _workspace.Server.Api<ITaskActivityService>(_omar.Browser);
-        Assert.Contains(await activity.GetByAgentsAsync(new AgentActivityQuery(), Ct), action => action.Change?.To == "Fold the flyers");
+        Assert.Contains((await activity.GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items, action => action.Change?.To == "Fold the flyers");
 
         await _omar.AssignTeamAsync(_parent, _art);
 
-        Assert.Empty(await activity.GetByAgentsAsync(new AgentActivityQuery(), Ct));
+        Assert.Empty((await activity.GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items);
     }
 
     private Task<long> AddSubtaskAsync(string name) => _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _parent, Name = name }, Ct);

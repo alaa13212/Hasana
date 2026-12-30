@@ -261,7 +261,7 @@ public sealed class CliTests(PostgresContainer postgres)
                 State = ParameterOf(address, "state"),
                 Resource = ParameterOf(address, "resource"),
             };
-            string back = await server.Agents.Consent(browser).ApproveAsync(new ApproveAgentForm { Request = query, Access = Access, HasanaAddress = HasanaServer.BROWSER_ADDRESS }, Ct);
+            string back = await server.Agents.Consent(browser).ApproveAsync(await server.Agents.FormAsync(browser, new Attempt(query, string.Empty, Access)), Ct);
             using HttpClient http = new();
             (await http.GetAsync(back, Ct)).EnsureSuccessStatusCode();
         }

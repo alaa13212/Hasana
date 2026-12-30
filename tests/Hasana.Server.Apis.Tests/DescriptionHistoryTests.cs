@@ -430,7 +430,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
         await using McpClient agent = await ConnectAgentAsync(_mona);
         await DescribeByAgentAsync(agent, "By agent");
 
-        AgentActionView action = Assert.Single(await Activity(_mona).GetByAgentsAsync(new AgentActivityQuery(), Ct), item => item.Change?.Kind == ActivityKind.DescriptionChanged);
+        AgentActionView action = Assert.Single((await Activity(_mona).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items, item => item.Change?.Kind == ActivityKind.DescriptionChanged);
 
         Assert.Equal([(DiffKind.Added, "By agent")], PartsOf(await DiffOfAsync(_mona, action.Change!)));
     }

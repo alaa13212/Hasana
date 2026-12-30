@@ -558,6 +558,9 @@ public enum Refusal
     /// <summary>The sign-in provider answered with another account than the person approving an agent.</summary>
     AgentSignInMismatch,
 
+    /// <summary>Someone else is signed in than the person whom the page that allows an agent named.</summary>
+    AgentPersonChanged,
+
     /// <summary>The agent is connected as Read only, and the call changes something.</summary>
     AgentIsReadOnly,
 
