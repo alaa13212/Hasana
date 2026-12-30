@@ -78,7 +78,7 @@ internal interface INoticeProducer
     /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, and those its words mention; nobody is told of their own.</summary>
+    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, with those told of the ones it takes the place of, those its words mention, and the Requester of work it rejected; nobody is told of their own.</summary>
     Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
@@ -287,7 +287,14 @@ internal readonly record struct ReviewAsk(ReviewRound Round, IReadOnlyList<long>
 internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewRound> Rounds);
 
 /// <summary>A verdict just given, and those its words mention.</summary>
-internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned);
+internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned)
+{
+    /// <summary>The ids of those told of the verdicts it takes the place of who may still read the task; none for a first one.</summary>
+    public IReadOnlyList<long> ToldBeforeIds { get; init; } = [];
+
+    /// <summary>The id of the Requester, who is told that the verdict rejected the work; null when it did not.</summary>
+    public long? RejectedForId { get; init; }
+}
 
 /// <summary>Those a text of <paramref name="Round" /> mentions, and the ids of the people told of the same change already.</summary>
 internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold)

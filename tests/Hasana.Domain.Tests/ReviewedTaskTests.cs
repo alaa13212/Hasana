@@ -372,13 +372,35 @@ public sealed class ReviewedTaskTests
         Assert.Equal(expected, new ReviewedTask(NewTask(WorkStatus.ReviewRejected), new TaskReviewState(rejected, [], true)).CheckManualStatus(to));
     }
 
+    [Theory]
+    [InlineData(ApprovalRule.AnyOne, false)]
+    [InlineData(ApprovalRule.All, true)]
+    public void After_approval_no_longer_completes_tasks_a_changed_verdict_brings_a_withdrawn_Decision_request_back_only_when_it_opens_the_task(ApprovalRule rule, bool isOpened)
+    {
+        WorkReview review = NewWorkReview(rule, SARA, OMAR);
+        Deliverable deliverable = review.Deliverables[0];
+        review.Answer(deliverable, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+        review.Answer(deliverable, new ReviewVerdict { ReviewerId = OMAR, Kind = Verdict.Approve, At = NOW });
+        DecisionRequest decision = NewDecisionRequest(OMAR, isRequired: false);
+        decision.Withdraw(NOW);
+        TaskItem task = NewTask(WorkStatus.InReview);
+        task.SetStatus(WorkStatus.Approved, NOW);
+        ReviewVerdict comment = new() { ReviewerId = SARA, Kind = Verdict.Comment, Comment = "Wait", At = NOW.AddHours(1) };
+
+        new ReviewedTask(task, new TaskReviewState(review, [decision], false)).ChangeVerdict(new VerdictChange(deliverable, comment, CALENDAR));
+
+        Assert.Equal((isOpened, isOpened), (decision.IsOpen, !task.IsClosed));
+    }
+
     private static TaskItem NewTask(WorkStatus status) => new() { Id = 1, Status = status };
 
-    private static WorkReview NewWorkReview(params long[] reviewerIds)
+    private static WorkReview NewWorkReview(params long[] reviewerIds) => NewWorkReview(ApprovalRule.All, reviewerIds);
+
+    private static WorkReview NewWorkReview(ApprovalRule rule, params long[] reviewerIds)
     {
         WorkReview review = new() { TaskId = 1 };
         Deliverable deliverable = new();
-        deliverable.Apply(new DeliverableTerms(string.Empty, false, reviewerIds, [], ApprovalRule.All, null));
+        deliverable.Apply(new DeliverableTerms(string.Empty, false, reviewerIds, [], rule, null));
         review.Add(deliverable, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
         return review;
     }

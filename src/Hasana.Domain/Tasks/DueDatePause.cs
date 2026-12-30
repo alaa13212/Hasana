@@ -25,6 +25,15 @@ public sealed class DueDatePause : ITaskScoped
     /// <summary>The working days past the Due date when the pause began, 0 when in time; null when the task had no Due date.</summary>
     public int? LateDays { get; set; }
 
+    /// <summary>The task's Due date as the pause ended, before it moved out; null for none and while it is paused.</summary>
+    public DateOnly? DueDateBefore { get; set; }
+
+    /// <summary>The task's Original due date as the pause ended, before it moved out; null for none and while it is paused.</summary>
+    public DateOnly? OriginalDueDateBefore { get; set; }
+
+    /// <summary>The Due date the end of the pause left the task with; null for none and while it is paused.</summary>
+    public DateOnly? DueDateAfter { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 
     /// <summary>The pause of <paramref name="task" /> beginning now.</summary>
@@ -40,5 +49,30 @@ public sealed class DueDatePause : ITaskScoped
         DateTimeOffset now = calendar.Now;
         ResumedAt = now;
         return Math.Max(leastDays, calendar.WorkingDaysBetween(calendar.DayOf(DueDateChangedAt ?? PausedAt), calendar.DayOf(now)));
+    }
+
+    /// <summary>Whether the Due date of <paramref name="task" /> was changed since the pause ended.</summary>
+    public bool IsDueDateChangedSince(TaskItem task) => task.DueDate != DueDateAfter;
+
+    /// <summary>Notes how the end of the pause left <paramref name="task" />, whose Due date and Original due date were as <paramref name="before" /> says until then.</summary>
+    public void NoteEnd(TaskItem task, (DateOnly? Due, DateOnly? Original) before)
+    {
+        (DueDateBefore, OriginalDueDateBefore) = before;
+        DueDateAfter = task.DueDate;
+    }
+
+    /// <summary>
+    ///     Pauses <paramref name="task" /> again at <paramref name="now" /> as if the pause had not ended, its dates back where they were; a Due date changed
+    ///     since stays, and only the days from now on move it.
+    /// </summary>
+    public void Reopen(TaskItem task, DateTimeOffset now)
+    {
+        ResumedAt = null;
+        if (IsDueDateChangedSince(task))
+            DueDateChangedAt = now;
+        else
+            task.PutDueDateBack(DueDateBefore, OriginalDueDateBefore);
+
+        (DueDateBefore, OriginalDueDateBefore, DueDateAfter) = (null, null, null);
     }
 }

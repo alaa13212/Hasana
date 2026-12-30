@@ -594,6 +594,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return new DueDateChange(from, DueDate, didPassRequested, didPassRequested && RequesterId is not null);
     }
 
+    /// <summary>Puts the Due date and the Original due date back to what they were before <see cref="ExtendDueDate" /> moved them.</summary>
+    public void PutDueDateBack(DateOnly? due, DateOnly? original)
+    {
+        DueDate = due;
+        OriginalDueDate = original;
+    }
+
     /// <summary>
     ///     Moves the Start date and Due date later by <paramref name="workingDays" />, keeping the task's length, as a push: the Original due date
     ///     stays and <see cref="ShiftPushCount" /> rises; the Requester is told, and the leads when it passes the Requested date. A Milestone's plain

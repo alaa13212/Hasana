@@ -14,9 +14,13 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div hidden="@_isSending">
-    <KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" About="@About" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
+    <KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" About="@About" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING" OnOpened="OpenedAsync">
         <RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
             <ChildContent>
+                @if (Standing is not null && _chosen is null)
+                {
+                    <p class="text-muted text-sm">@Localizer["ChangeVerdictHint"]</p>
+                }
                 @if (IsWriting)
                 {
                     <RichTextField @ref="_editor" Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer[PlaceholderKey]"
@@ -39,9 +43,9 @@
                         </button>
                     }
                 }
-                @if (_isWriting)
+                @if (_isWriting || Standing is not null)
                 {
-                    <button id="@($"verdict-{DeliverableId}-cancel")" type="button" class="btn btn-ghost" @onclick="StopWriting">@Localizer["Cancel"]</button>
+                    <button id="@($"verdict-{DeliverableId}-cancel")" type="button" class="btn btn-ghost" @onclick="CancelAsync">@Localizer["Cancel"]</button>
                 }
             </Buttons>
         </RefusalForm>
@@ -72,7 +76,11 @@
     [Parameter]
     public VerdictNames? Names { get; set; }
 
-    private IReadOnlyList<Verdict> Offered => Names is { IsRejectHidden: true } ? VERDICTS.Where(verdict => verdict != Verdict.Reject).ToList() : VERDICTS;
+    /// <summary>The verdict the person gave on the round, which another then takes the place of; null while they have given none.</summary>
+    [Parameter]
+    public Verdict? Standing { get; set; }
+
+    private IReadOnlyList<Verdict> Offered => VERDICTS.Where(verdict => verdict != Standing && !(verdict == Verdict.Reject && Names is { IsRejectHidden: true })).ToList();
 
     /// <summary>The id of the task reviewed.</summary>
     [Parameter, EditorRequired]
@@ -106,6 +114,10 @@
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
+    /// <summary>Runs when the person leaves the verdict they gave as it is.</summary>
+    [Parameter]
+    public EventCallback OnKept { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -137,6 +149,9 @@
         await Elements.FocusAsync(FieldIdOf(DeliverableId));
     }
 
+    /// <summary>Moves focus into the form that took the place of the button that opened it.</summary>
+    private Task OpenedAsync() => Standing is null ? Task.CompletedTask : Elements.FocusIfLostAsync(ButtonIdOf(Offered[0]));
+
     /// <summary>How a verdict's button looks: approving leads, the other verdicts stand beside it, and a comment that decides nothing sits apart.</summary>
     private static string ButtonClassOf(Verdict verdict) => verdict switch
     {
@@ -158,6 +173,15 @@
         _isFocusing = true;
     }
 
+    /// <summary>Goes back to every verdict, or from there to the one the person gave.</summary>
+    private async Task CancelAsync()
+    {
+        bool isLeaving = Standing is not null && !_isWriting;
+        StopWriting();
+        if (isLeaving)
+            await OnKept.InvokeAsync();
+    }
+
     /// <summary>Goes back to every verdict; the box closes when it holds no words.</summary>
     private void StopWriting()
     {
@@ -172,6 +196,7 @@
         verdict.DeliverableId = DeliverableId;
         verdict.Round = Round;
         verdict.Revision = Revision;
+        verdict.IsChange = Standing is not null;
         _sent = verdict.Comment;
         long deliverableId = DeliverableId;
         VerdictView given = VerdictView.Given(verdict, new VerdictGiving(PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty), Clock.GetUtcNow()));

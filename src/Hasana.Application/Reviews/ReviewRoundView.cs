@@ -11,7 +11,7 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
     public string Note { get; init; } = string.Empty;
 
     /// <summary>The verdicts that sent the work back with words, in the order given.</summary>
-    public IReadOnlyList<VerdictView> Objections => Verdicts.Where(verdict => verdict is { Verdict: Verdict.RequestChanges or Verdict.Reject, CommentHtml.Length: > 0 }).ToList();
+    public IReadOnlyList<VerdictView> Objections => Verdicts.Where(verdict => verdict is { IsObjection: true, CommentHtml.Length: > 0 }).ToList();
 
     /// <summary>The view of <paramref name="round" /> as <paramref name="reading" /> reads it, which needs its author, verdicts with their reviewers and attachments with whoever added them loaded.</summary>
     public static ReviewRoundView From(ReviewRound round, RoundReading reading) =>
@@ -36,6 +36,9 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
     /// <summary>The round due on <paramref name="date" />.</summary>
     public ReviewRoundView DueOn(DateOnly? date) => this with { DueDate = date };
 
-    /// <summary>The round with <paramref name="verdict" /> given after those it has.</summary>
-    public ReviewRoundView Answered(VerdictView verdict) => this with { Verdicts = [.. Verdicts, verdict] };
+    /// <summary>The round with <paramref name="verdict" /> given after those it has, in place of the reviewer's last when it is a change.</summary>
+    public ReviewRoundView Answered(VerdictView verdict) => this with
+    {
+        Verdicts = [.. Verdicts.Select(given => given.Before(verdict)), verdict],
+    };
 }

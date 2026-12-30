@@ -7,11 +7,14 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject ITaskService TaskService
+@inject IBrowserElements Elements
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -69,8 +72,8 @@
                         {
                             ReviewerView? asked = deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
                             IReadOnlyList<VerdictView> given = deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
-                            VerdictView? decided = given.LastOrDefault(verdict => verdict.Verdict != Verdict.Comment && !verdict.IsStale);
-                            VerdictView? answer = decided ?? (asked is { IsApprovedBeforeChange: true } ? given.LastOrDefault(verdict => verdict.Verdict == Verdict.Approve) : null);
+                            VerdictView? decided = given.LastOrDefault(verdict => verdict is { IsAnswer: true, IsStale: false });
+                            VerdictView? answer = decided ?? (asked is { IsApprovedBeforeChange: true } ? given.LastOrDefault(verdict => verdict is { IsAnswer: true, Verdict: Verdict.Approve }) : null);
                             bool isWaitedOn = deliverable.WaitingOn.Any(waited => waited.Id == person.Id);
                             bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
 
@@ -117,7 +120,7 @@
                                         <BotMark Id="@($"reviewer-bot-{deliverable.Id}-{person.Id}")" Text="@Localizer["ByAgent"]"/>
                                     }
                                 </div>
-                                @foreach (VerdictView verdict in given.Where(verdict => verdict.CommentHtml.Length > 0))
+                                @foreach (VerdictView verdict in given.Where(verdict => verdict is { IsReplaced: false, CommentHtml.Length: > 0 }))
                                 {
                                     <div class="verdict-words">
                                         @if (verdict.IsByAgent && verdict != answer)
@@ -157,13 +160,14 @@
                     {
                         <StalledLine Id="@($"deliverable-stalled-{deliverable.Id}")" CanChange="review.CanChange" Author="deliverable.Rounds[^1].Author" IsAuthorDeactivated="deliverable.IsAuthorDeactivated"/>
                     }
-                    @if (read.CanAnswer)
+                    @if (read.CanAnswer || IsChangingVerdict(read))
                     {
-                        <div hidden="@(!deliverable.CanAnswer)">
-                            <GiveVerdict TaskId="Detail.Id" About="@AboutOf(read)" ProjectId="ProjectId" DeliverableId="read.Id" Round="read.Rounds[^1].Number" Revision="read.Rounds[^1].Revision" Names="read.Verdicts" Changes="Changes" OnAccepted="OnChanged"/>
+                        <div hidden="@(!deliverable.CanAnswer && !deliverable.CanChangeVerdict)">
+                            <GiveVerdict TaskId="Detail.Id" About="@AboutOf(read)" ProjectId="ProjectId" DeliverableId="read.Id" Round="read.Rounds[^1].Number" Revision="read.Rounds[^1].Revision" Names="read.Verdicts" Changes="Changes"
+                                         Standing="read.CanAnswer ? null : StandingOf(read)" OnAccepted="() => AnsweredAsync(read.Id)" OnKept="() => KeepVerdict(read.Id)"/>
                         </div>
                     }
-                    else if (deliverable.HasDraft || _answered.Contains(deliverable.Id))
+                    else if (!read.CanChangeVerdict && (deliverable.HasDraft || _answered.Contains(deliverable.Id)))
                     {
                         <LeftDraft Id="@($"verdict-left-{deliverable.Id}")" Place="DraftPlace.OfVerdict(deliverable.Id)" About="@AboutOf(deliverable)"/>
                     }
@@ -235,8 +239,14 @@
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private readonly LiveGuard<string> _guard = new();
 
-    /// <summary>The ids of the deliverables the person could answer since the task opened, whose words may be kept only as their form goes.</summary>
+    /// <summary>The ids of the deliverables the person could answer or change their verdict on since the task opened, whose words may be kept only as their form goes.</summary>
     private readonly HashSet<long> _answered = [];
+
+    /// <summary>The ids of the deliverables the person is choosing another verdict on.</summary>
+    private readonly HashSet<long> _changing = [];
+
+    /// <summary>The id of the deliverable whose verdict the person just left as it is; null for none.</summary>
+    private long? _kept;
 
     /// <summary>The ids of the deliverables whose round the person could attach to since the task opened.</summary>
     private readonly HashSet<long> _attachable = [];
@@ -279,9 +289,19 @@
     /// <summary>The section outlet that the dialog for a link of the deliverable with <paramref name="deliverableId" /> stands in, among those of <paramref name="place" />.</summary>
     public static string AttachPlaceOf(string place, long deliverableId) => $"{place}-attach-{deliverableId}";
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_kept is not { } kept)
+            return;
+
+        _kept = null;
+        await Elements.FocusIfLostAsync(ChangeVerdictIdOf(kept));
+    }
+
     protected override Task OnParametersSetAsync()
     {
-        _answered.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAnswer).Select(deliverable => deliverable.Id));
+        _answered.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAnswer || deliverable.CanChangeVerdict).Select(deliverable => deliverable.Id));
         _attachable.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAttach).Select(deliverable => deliverable.Id));
         return base.OnParametersSetAsync();
     }
@@ -307,6 +327,32 @@
         }
     }
 
+    /// <summary>Whether the person asked to give another verdict on <paramref name="deliverable" /> and still may.</summary>
+    private bool IsChangingVerdict(DeliverableView deliverable) => deliverable.CanChangeVerdict && _changing.Contains(deliverable.Id);
+
+    /// <summary>The verdict of the person that counts on the deliverable; null for none.</summary>
+    private Verdict? StandingOf(DeliverableView deliverable) => deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == Me?.Id)?.Standing;
+
+    private static string ChangeVerdictIdOf(long deliverableId) => $"change-verdict-{deliverableId}";
+
+    /// <summary>What the button that changes the verdict on <paramref name="deliverable" /> is called beside those of others; null for the only one.</summary>
+    private string? ChangeVerdictNameOf(DeliverableView deliverable) =>
+        Detail.Review is { Deliverables.Count: > 1 } ? Localizer["ChangeVerdictOn", AboutOf(deliverable).Isolated()].Value : null;
+
+    /// <summary>Leaves the verdict of the person as it is.</summary>
+    private void KeepVerdict(long deliverableId)
+    {
+        _changing.Remove(deliverableId);
+        _kept = deliverableId;
+    }
+
+    /// <summary>Shows the review with the verdict the server took.</summary>
+    private async Task AnsweredAsync(long deliverableId)
+    {
+        await OnChanged.InvokeAsync();
+        _changing.Remove(deliverableId);
+    }
+
     /// <summary>The deliverable's name, or what it is when it has none.</summary>
     private string AboutOf(DeliverableView deliverable) => deliverable.Name.Length > 0 ? deliverable.Name : Localizer.Name(ReviewKind.WorkReview);
 
@@ -317,7 +363,7 @@
     private bool IsSettling(DeliverableView deliverable)
     {
         DeliverableView read = ReadOf(deliverable);
-        return deliverable.CanAnswer != read.CanAnswer || deliverable.CanDecline != read.CanDecline || deliverable.CanHand != read.CanHand || deliverable.CanRoute != read.CanRoute || deliverable.CanResubmit != read.CanResubmit;
+        return deliverable.CanAnswer != read.CanAnswer || deliverable.CanChangeVerdict != read.CanChangeVerdict || deliverable.CanDecline != read.CanDecline || deliverable.CanHand != read.CanHand || deliverable.CanRoute != read.CanRoute || deliverable.CanResubmit != read.CanResubmit;
     }
 
     private bool IsAnySettling(WorkReviewView review) => review.CanCancel != LastRead.Review?.CanCancel || review.Deliverables.Any(IsSettling);
@@ -434,9 +480,13 @@
         }
     };
 
-    /// <summary>How a reviewer passes a deliverable's review on: to a teammate, or back to whoever asked.</summary>
+    /// <summary>What else a reviewer does with a deliverable's review: passing it on to a teammate or back to whoever asked, or changing the verdict they gave.</summary>
     private RenderFragment AsidesOf(DeliverableView deliverable) => __builder =>
     {
+        @if (deliverable.CanChangeVerdict && !_changing.Contains(deliverable.Id))
+        {
+            <ActionButton Id="@ChangeVerdictIdOf(deliverable.Id)" Class="btn-ghost btn-sm" Text="@Localizer["ChangeVerdict"]" AriaLabel="@ChangeVerdictNameOf(deliverable)" OnClick="() => _changing.Add(deliverable.Id)"/>
+        }
         @if (deliverable.CanHand && _handCandidates.GetValueOrDefault(deliverable.Id) is { Count: > 0 })
         {
             <AskedPicker Id="@($"hand-review-{deliverable.Id}")" Label="@Localizer["HandReview"]" ButtonClass="btn btn-ghost btn-sm" Parties="PartiesOf(_handCandidates, deliverable.Id)" OnPick="picked => Hand(deliverable.Id, picked)">

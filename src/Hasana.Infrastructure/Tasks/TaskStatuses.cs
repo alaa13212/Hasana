@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -37,11 +38,18 @@ internal sealed class TaskStatuses(
         TaskItem task = change.Task;
         WorkStatus before = task.Status;
         StatusChange? record = StartRecord(change);
-        List<ReviewRound> open = (change.Reviews.Work?.Deliverables ?? []).Where(deliverable => !deliverable.IsOver).Select(deliverable => deliverable.CurrentRound).ToList();
+        List<Deliverable> open = (change.Reviews.Work?.Deliverables ?? []).Where(deliverable => !deliverable.IsOver).ToList();
         if (change.DeclineReason is { } reason)
             activity.Record(task, new ActivityChange(ActivityKind.Declined, To: reason));
 
         ReviewTransition transition = new ReviewedTask(task, change.Reviews).SetStatusByHand(change.Status, clock.GetUtcNow());
+        List<Deliverable> ended = open.Where(deliverable => deliverable.IsOver).ToList();
+        long[] finalVerdictIds = [];
+        if (actor.Kind.HasPerson())
+            finalVerdictIds = change.Reviews.Work?.Finalise(VerdictFinality.StatusSet) ?? [];
+        else
+            ended.ForEach(deliverable => change.Reviews.Work!.SetEndByRule(deliverable, deliverable.CurrentRound.EndedAt));
+
         TaskItem? copy = await followUp.ApplyAsync(new TracedTransition(task, transition, record), cancellationToken);
         if (change.DeclineReason is not null && record is not { IsNoticeHeld: true })
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
@@ -62,7 +70,8 @@ internal sealed class TaskStatuses(
             return StatusChangeResult.From(readout);
 
         record.NoteAfter(task);
-        record.EndedRoundIds = open.Where(round => round.EndedAt is not null).Select(round => round.Id).ToArray();
+        record.EndedRoundIds = ended.Select(deliverable => deliverable.CurrentRound.Id).ToArray();
+        record.FinalVerdictIds = finalVerdictIds;
         record.WithdrawnRequestIds = transition.WithdrawnRequests.Select(request => request.Id).ToArray();
         await changes.SaveSoFarAsync(cancellationToken);
         record.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId == task.Id).Select(entry => entry.Id).ToArray();

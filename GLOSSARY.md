@@ -544,7 +544,7 @@ One submission of a Deliverable, or one asking of a Decision request, within a R
 An Approve given on a round before the current one, or before an Attachment of the current round was put on or taken off, so for work that changed since. The project says whether it still counts. Objections never go stale.
 
 **Verdict**:
-A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one per reviewer per round (again once an Approve is stale), or a Comment, any number. Any Reject rejects the Deliverable; otherwise any Request changes sends it back. A Pull request takes none in Hasana.
+A reviewer's answer on a Deliverable's current round: Approve, Request changes or Reject, one standing per reviewer per round, which they may change until somebody acts on it, or a Comment, any number. Any Reject rejects the Deliverable; otherwise any Request changes sends it back. A Pull request takes none in Hasana.
 
 **Approval rule**:
 How many Approves a Deliverable needs, chosen per request: all reviewers (the default), any one, or a number of them.

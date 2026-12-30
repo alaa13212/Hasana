@@ -72,6 +72,22 @@ public sealed class LostReviewRightTests(PostgresContainer postgres) : Reorganis
     }
 
     [Fact]
+    public async Task A_reviewer_made_a_Guest_does_not_change_the_verdict_they_gave()
+    {
+        await Cast.RequestApprovalAsync(Asked(Cast.Sara));
+        await VerdictAsync(Cast.Sara, Verdict.Approve);
+        Assert.True((await DeliverableAsync(Cast.Sara)).CanChangeVerdict);
+        await MakeGuestAsync(Cast.Sara);
+        VerdictForm change = await FormAsync(Verdict.Reject);
+        change.IsChange = true;
+
+        Assert.False((await DeliverableAsync(Cast.Sara)).CanChangeVerdict);
+        await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotReview, () => Cast.Sara.Reviews.GiveVerdictAsync(change, Ct));
+
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+    }
+
+    [Fact]
     public async Task A_Guest_who_leads_the_team_from_above_still_gives_a_verdict()
     {
         long studio = await Cast.Workspace.CreateTeamAsync("Studio");

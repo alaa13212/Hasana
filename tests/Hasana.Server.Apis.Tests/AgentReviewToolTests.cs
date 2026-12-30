@@ -70,6 +70,21 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         Assert.Contains(await ActivityAsync(), action => action.Verdict == verdict && action.Actor.Name == SAMI_BY_AGENT && action.Place.TaskId == _task);
     }
 
+    [Fact]
+    public async Task An_agent_changes_the_verdict_of_its_person_and_reads_which_one_counts()
+    {
+        await AskReviewAsync(_cast.Sami);
+        AgentDeliverable asked = await ReadDeliverableAsync();
+        await _agent.CallOkAsync(GIVE_VERDICT, VerdictOn(asked, new Said(Verdict.Approve, "")));
+        Assert.True((await ReadDeliverableAsync()).CanChangeVerdict);
+
+        await _agent.CallOkAsync(GIVE_VERDICT, new { verdict = new { taskId = _task, deliverableId = asked.Id, round = asked.Round, revision = asked.Revision, verdict = Verdict.Reject, comment = "Start over", isChange = true } });
+
+        AgentDeliverable read = await ReadDeliverableAsync();
+        Assert.Equal((ReviewOutcome.Rejected, true), (read.Outcome, read.CanChangeVerdict));
+        Assert.Equal([(Verdict.Approve, true), (Verdict.Reject, false)], read.Verdicts.Select(verdict => (verdict.Verdict, verdict.IsReplaced)));
+    }
+
     [Theory]
     [InlineData(DecisionOutcome.OptionPicked, "", NoticeKind.DecisionMade)]
     [InlineData(DecisionOutcome.Answered, "Paint it **flat**", NoticeKind.DecisionMade)]

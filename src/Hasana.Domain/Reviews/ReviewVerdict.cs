@@ -37,6 +37,21 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
     /// <summary>Whether it is an Approve the task had already returned on, which no other round counts.</summary>
     public bool IsBeforeReturn { get; set; }
 
+    /// <summary>Whether its reviewer gave another in its place.</summary>
+    public bool IsReplaced { get; set; }
+
+    /// <summary>Whether it took the place of one its reviewer gave before on the same round.</summary>
+    public bool IsChange { get; set; }
+
+    /// <summary>What was done about it, while it stood on the current round, that leaves it final; null for nothing.</summary>
+    public VerdictFinality? Finality { get; set; }
+
+    /// <summary>Whether it is an Approve or objection that was not replaced.</summary>
+    public bool IsAnswer => !IsReplaced && Kind != Verdict.Comment;
+
+    /// <summary>Whether it asks for changes or rejects and was not replaced.</summary>
+    public bool IsObjection => !IsReplaced && Kind is (Verdict.RequestChanges or Verdict.Reject);
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

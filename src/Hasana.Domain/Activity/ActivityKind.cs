@@ -236,4 +236,7 @@ public enum ActivityKind
 
     /// <summary>A Form was filled in on the task, with the Form's name as the to value and its id as the target id.</summary>
     FormFilledIn,
+
+    /// <summary>The Due date moved back to where it was before a pause ended, or nearer to it, by a change of the verdict that ended it, from and to ISO dates.</summary>
+    DueDatePutBack,
 }

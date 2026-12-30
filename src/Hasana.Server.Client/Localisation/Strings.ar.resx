@@ -2349,6 +2349,39 @@
   <data name="RefusalVerdictAlreadyGiven" xml:space="preserve">
     <value>قدّمت قرارك في هذه الجولة من قبل.</value>
   </data>
+  <data name="RefusalNoVerdictToChange" xml:space="preserve">
+    <value>ليس لك قرار في هذه الجولة لتغيّره.</value>
+  </data>
+  <data name="RefusalSameVerdict" xml:space="preserve">
+    <value>هذا هو القرار الذي قدّمته. اختر غيره.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNewRound" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد بدأت جولة أخرى.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterStatusSet" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد غُيّرت حالة المهمة بعده.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterNextCopy" xml:space="preserve">
+    <value>فات أوان تغيير قرارك، فقد أُنشئت النسخة التالية من هذه المهمة المتكررة.</value>
+  </data>
+  <data name="RefusalVerdictChangeAfterReturn" xml:space="preserve">
+    <value>فات أوان تغيير موافقتك، فقد أعادت المهمة إلى من حوّلها. يمكنه أن يطلب مراجعة أخرى.</value>
+  </data>
+  <data name="ChangeVerdict" xml:space="preserve">
+    <value>تغيير القرار</value>
+  </data>
+  <data name="ChangeVerdictOn" xml:space="preserve">
+    <value>تغيير القرار بشأن {0}</value>
+  </data>
+  <data name="ChangeVerdictHint" xml:space="preserve">
+    <value>خيار «تعليق فقط» يسحب قرارك، فتعود المراجعة إلى انتظارك.</value>
+  </data>
+  <data name="VerdictChanged" xml:space="preserve">
+    <value>تغيير القرار</value>
+  </data>
+  <data name="VerdictTakenBack" xml:space="preserve">
+    <value>سحب القرار</value>
+  </data>
   <data name="RefusalUnknownVerdict" xml:space="preserve">
     <value>اختر قرارًا.</value>
   </data>
@@ -3749,6 +3782,9 @@
   </data>
   <data name="ActivityDueDateExtended" xml:space="preserve">
     <value>نقل تاريخ الاستحقاق من {0} إلى {1} بقدر مدة توقفه المؤقت</value>
+  </data>
+  <data name="ActivityDueDatePutBack" xml:space="preserve">
+    <value>إعادة تاريخ الاستحقاق من {0} إلى {1} بتغيير القرار</value>
   </data>
   <data name="SubmittedOnTime" xml:space="preserve">
     <value>سُلّمت في موعدها</value>

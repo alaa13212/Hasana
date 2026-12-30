@@ -36,6 +36,13 @@ public static class AskedRoundExtensions
             settled.AnswerSettled(at);
     }
 
+    /// <summary>Waits again on <paramref name="askee" />, who took back the answer to their last ask, as if they had not answered.</summary>
+    public static void ReopenAnsweredAsk(this IAskedRound round, Askee askee)
+    {
+        if (round.Asks.Where(ask => ask.Askee == askee).MaxBy(ask => ask.AskedAt) is { Ending: AskEnding.Answered } answered)
+            answered.Await(round.AnswerDate);
+    }
+
     /// <summary>
     ///     Ends the open asks of those no longer waited for, and asks those waited for who have none open, opening again an ask that was
     ///     cancelled in the same round.

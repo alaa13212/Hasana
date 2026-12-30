@@ -178,6 +178,50 @@ public sealed class WorkReview : ITaskScoped
         NoteChange();
     }
 
+    /// <summary>Takes back the Approve or objection the person gave on the deliverable's current round, which then waits on them again.</summary>
+    public void TakeBack(Deliverable deliverable, long personId)
+    {
+        deliverable.AnswerOf(personId)!.IsReplaced = true;
+        NoteChange();
+    }
+
+    /// <summary>Notes that <paramref name="finality" /> leaves the verdicts standing on the current rounds final, and answers the ids of those it did.</summary>
+    public long[] Finalise(VerdictFinality finality)
+    {
+        List<ReviewVerdict> standing = Deliverables.SelectMany(deliverable => deliverable.CurrentRound.Verdicts)
+            .Where(verdict => verdict is { IsAnswer: true, Finality: null })
+            .ToList();
+        foreach (ReviewVerdict verdict in standing)
+            verdict.Finality = finality;
+
+        return standing.Select(verdict => verdict.Id).ToArray();
+    }
+
+    /// <summary>Lets the verdicts with <paramref name="verdictIds" /> be changed again.</summary>
+    public void UndoFinality(IReadOnlyCollection<long> verdictIds)
+    {
+        foreach (ReviewVerdict verdict in Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Where(verdict => verdictIds.Contains(verdict.Id)))
+            verdict.Finality = null;
+    }
+
+    /// <summary>Opens the current rounds again that a status set by a Rule ended, and answers when each had ended.</summary>
+    public IReadOnlyDictionary<Deliverable, DateTimeOffset> OpenEndedByRule()
+    {
+        Dictionary<Deliverable, DateTimeOffset> ended = Deliverables.Where(deliverable => deliverable.IsOver && deliverable.CurrentRound.IsEndedByRule)
+            .ToDictionary(deliverable => deliverable, deliverable => deliverable.CurrentRound.EndedAt!.Value);
+        foreach (Deliverable deliverable in ended.Keys)
+            SetEndByRule(deliverable, null);
+
+        return ended;
+    }
+
+    /// <summary>Notes that a Rule's status ended the current round of <paramref name="deliverable" /> at <paramref name="end" />, or no longer does when null.</summary>
+    public void SetEndByRule(Deliverable deliverable, DateTimeOffset? end)
+    {
+        deliverable.CurrentRound.IsEndedByRule = end is not null;
+        SetEnd([deliverable], end);
+    }
+
     /// <summary>Notes that the attachments of the deliverable's current round changed, which makes the Approves given on it stale.</summary>
     public void ChangeAttachments(Deliverable deliverable)
     {

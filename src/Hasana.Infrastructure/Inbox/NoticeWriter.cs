@@ -23,6 +23,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string INTAKE_RULES_KEY = "RulesOfIntake";
     private const string INTAKE_SUFFIX = "OfIntake";
     private const string MINE_SUFFIX = "OfMine";
+    private const string CHANGE_SUFFIX = "Instead";
     private const string GROUP_PREFIX = "Group";
     private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
@@ -43,6 +44,9 @@ internal sealed class NoticeWriter : INoticeWriter
         key += wording.GoalResult;
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
+
+        if (wording.IsVerdictChange)
+            key += CHANGE_SUFFIX;
 
         if (wording.IsOfMyRule)
             key += MINE_SUFFIX;

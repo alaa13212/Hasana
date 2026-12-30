@@ -47,5 +47,14 @@ internal sealed class ArtReviewersCast : IAsyncDisposable
         };
     }
 
+    /// <summary>The cast with the id of a task, "Sketch the hero", that Lina added to the project and assigned to Mona.</summary>
+    public static async Task<(ArtReviewersCast Cast, long TaskId)> StartWithTaskAsync(PostgresContainer postgres)
+    {
+        ArtReviewersCast cast = await StartAsync(postgres);
+        long task = await cast.Lina.QuickAddAsync(cast.ProjectId, "Sketch the hero");
+        await cast.Lina.AssignAsync(task, cast.Mona.Id);
+        return (cast, task);
+    }
+
     public ValueTask DisposeAsync() => Workspace.DisposeAsync();
 }

@@ -7,6 +7,7 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
@@ -114,6 +115,10 @@
                                 </span>
                                 @if (step.Verdict is { } verdict)
                                 {
+                                    @if (verdict.IsChange)
+                                    {
+                                        <span>@Localizer[verdict.Verdict == Verdict.Comment ? "VerdictTakenBack" : "VerdictChanged"]</span>
+                                    }
                                     <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>
                                 }
                                 else

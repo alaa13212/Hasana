@@ -110,6 +110,7 @@
         ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
         ActivityKind.DueDateExtended => Localizer.WithUserText("ActivityDueDateExtended", Day(Entry.From), Day(Entry.To)),
+        ActivityKind.DueDatePutBack => Localizer.WithUserText("ActivityDueDatePutBack", Day(Entry.From), Day(Entry.To)),
         ActivityKind.WizardRoundAdded => Localizer.WithUserText("ActivityWizardRoundAdded", Entry.To!),
         ActivityKind.WizardRoundAsked => Localizer.WithUserText("ActivityWizardRoundAsked", LinkedText.Of(Entry.Target!), Entry.To!),
         ActivityKind.WizardRoundAskWithdrawn => Localizer.WithUserText("ActivityWizardRoundAskWithdrawn", LinkedText.Of(Entry.Target!), Entry.From!),

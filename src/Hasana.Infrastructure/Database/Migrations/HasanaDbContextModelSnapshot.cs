@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230080834_DeliverableKindSetByTeam";
+    public override string LastMigrationId => "20261230081103_ChangeVerdicts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6516,6 +6516,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsEndedByRule")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_ended_by_rule");
+
                 b.Property<bool>("IsMirrored")
                     .HasColumnType("boolean")
                     .HasColumnName("is_mirrored");
@@ -6703,6 +6707,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(5000)")
                     .HasColumnName("comment");
 
+                b.Property<int?>("Finality")
+                    .HasColumnType("integer")
+                    .HasColumnName("finality");
+
                 b.Property<bool>("IsBeforeReturn")
                     .HasColumnType("boolean")
                     .HasColumnName("is_before_return");
@@ -6710,6 +6718,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_by_agent");
+
+                b.Property<bool>("IsChange")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_change");
+
+                b.Property<bool>("IsReplaced")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_replaced");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -8746,6 +8762,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateOnly?>("DueDateAfter")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_after");
+
+                b.Property<DateOnly?>("DueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("due_date_before");
+
                 b.Property<DateTimeOffset?>("DueDateChangedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("due_date_changed_at");
@@ -8753,6 +8777,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("LateDays")
                     .HasColumnType("integer")
                     .HasColumnName("late_days");
+
+                b.Property<DateOnly?>("OriginalDueDateBefore")
+                    .HasColumnType("date")
+                    .HasColumnName("original_due_date_before");
 
                 b.Property<DateTimeOffset>("PausedAt")
                     .HasColumnType("timestamp with time zone")
@@ -9144,6 +9172,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.PrimitiveCollection<long[]>("FinalVerdictIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("final_verdict_ids");
 
                 b.Property<DateOnly?>("HeldMilestoneLateFor")
                     .HasColumnType("date")
