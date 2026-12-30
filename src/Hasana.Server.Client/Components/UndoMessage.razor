@@ -39,6 +39,7 @@
     private Countdown _countdown = null!;
     private bool _isPointerOver;
     private bool _isFocusInside;
+    private bool _isFocusOnClose;
     private bool _isReasonSaved;
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
@@ -46,8 +47,6 @@
     private WorkingCalendar? Calendar { get; set; }
 
     private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
-
-    private static bool IsReasonAskedBy(UndoOffer? offer) => offer is { UndoToken: not null, IsReasonAsked: true };
 
     private bool IsReasonBeingGiven =>
         !_isReasonSaved && (!string.IsNullOrEmpty(_reason.ReasonPreset) || !string.IsNullOrWhiteSpace(_reason.ReasonText));
@@ -145,6 +144,7 @@
         _offer = null;
         _isPointerOver = false;
         _isFocusInside = false;
+        _isFocusOnClose = false;
     }
 
     /// <summary>Has the change of <paramref name="offer" /> be offered no more.</summary>
@@ -153,6 +153,9 @@
         if (offer.Change is { } change)
             change.IsOffered = false;
     }
+
+    /// <summary>Whether <paramref name="offer" /> asks for the reason of its Date change.</summary>
+    private static bool IsReasonAskedBy(UndoOffer? offer) => offer is { UndoToken: not null, IsReasonAsked: true };
 
     /// <summary>The words of <paramref name="offer" />, its details and its buttons.</summary>
     private RenderFragment Message(UndoOffer offer) =>
@@ -209,7 +212,9 @@
                             <p class="text-muted text-xs"><UserText Text="@taskName"/></p>
                         }
                     </div>
-                    <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
+                    <div @onfocusin="() => HoldWhile(ref _isFocusOnClose)" @onfocusout="() => LetGo(ref _isFocusOnClose)">
+                        <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
+                    </div>
                 </div>
                 @if (offer.Dates is { } shifted && shifted.Shifted.Count + shifted.Kept.Count > 0)
                 {
@@ -273,7 +278,7 @@
     private RenderFragment NextCopyLink(NextCopy copy)
     {
         string words = Localizer["NextCopyDue", Localizer.ShortDate(copy.DueDate, Calendar)];
-        return copy.Path is { } path ? @<a id="undo-next-copy" class="link" href="@path">@words</a> : @<span id="undo-next-copy">@words</span>;
+        return copy.Path is { } path ? @<a id="undo-next-copy" class="link" href="@path" @onclick="CloseAsync">@words</a> : @<span id="undo-next-copy">@words</span>;
     }
 
     private string DateSentence(DateChangeResult change)
@@ -371,7 +376,7 @@
 
         string words = Localizer["SelectionNotUndone".PluralKey(leftCount), leftCount];
         if (_offer is null)
-            await ShowAsync(UndoOffer.OfArrangement(words, null));
+            await ShowAsync(UndoOffer.OfWords(words));
         else
             Toasts.Say(words);
 
@@ -426,7 +431,7 @@
     /// <summary>Starts the time the message stays anew, unless it is in use or a reason is being given.</summary>
     private void RestartCountdown()
     {
-        if (_isPointerOver || _isFocusInside || IsReasonBeingGiven)
+        if (_isPointerOver || _isFocusInside || _isFocusOnClose || IsReasonBeingGiven)
             _countdown.Stop();
         else
             _countdown.Restart();

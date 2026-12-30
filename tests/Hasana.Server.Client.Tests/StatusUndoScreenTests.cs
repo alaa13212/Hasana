@@ -16,6 +16,7 @@ using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -263,6 +264,10 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent, StringComparison.Ordinal);
         Assert.Empty(message.FindAll("#undo-button"));
         AssertFitsAPhone(message);
+
+        message.Find("#undo-next-copy").FocusIn(new FocusEventArgs());
+        message.Find("#undo-next-copy").Click();
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
     }
 
     [Fact]

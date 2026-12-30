@@ -26,25 +26,28 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         HashSet<long> free = (await waiting.Where(TaskWaits.IS_WAITING_ON_A_PERSON.Not()).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         if (record is { IsNoticeHeld: true })
             record.HeldReleasedTaskIds = dependents.Select(dependent => dependent.Id).ToArray();
+        else
+            await notices.ProduceBlockingTaskCompletedAsync(dependents, cancellationToken);
 
         foreach (TaskItem dependent in dependents)
         {
-            if (record is not { IsNoticeHeld: true })
-                await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
-
             if (free.Contains(dependent.Id) && await places.BringBackAsync(dependent, cancellationToken) is { } moved)
                 record?.MovedPlaces.Add(moved);
         }
     }
 
-    public async Task TellReleasedAsync(StatusChange change, CancellationToken cancellationToken)
+    public async Task TellReleasedAsync(IReadOnlyList<StatusChange> released, CancellationToken cancellationToken)
     {
-        long[] released = change.HeldReleasedTaskIds;
-        if (released.Length == 0)
+        HashSet<(long BlockingId, long BlockedId)> held = released.SelectMany(change => change.HeldReleasedTaskIds, (change, blockedId) => (change.TaskId, blockedId)).ToHashSet();
+        if (held.Count == 0)
             return;
 
-        foreach (TaskItem dependent in await OpenDependentsOf(change.TaskId).AsNoTracking().Where(task => released.Contains(task.Id)).OrderBy(task => task.Id).ToListAsync(cancellationToken))
-            await notices.ProduceBlockingTaskCompletedAsync(dependent, cancellationToken);
+        long[] blockingIds = held.Select(link => link.BlockingId).Distinct().ToArray();
+        long[] blockedIds = held.Select(link => link.BlockedId).Distinct().ToArray();
+        List<Dependency> links = await db.Dependencies.AsNoTracking().Include(link => link.BlockedTask).Where(Dependency.IS_FINISH_TO_START)
+            .Where(link => blockingIds.Contains(link.BlockingTaskId) && blockedIds.Contains(link.BlockedTaskId) && link.BlockedTask.ClosedAt == null)
+            .OrderBy(link => link.BlockedTaskId).ToListAsync(cancellationToken);
+        await notices.ProduceBlockingTaskCompletedAsync(links.Where(link => held.Contains((link.BlockingTaskId, link.BlockedTaskId))).Select(link => link.BlockedTask).DistinctBy(task => task.Id).ToList(), cancellationToken);
     }
 
     public async Task HoldAgainAsync(TaskItem reopened, StatusChange? record, CancellationToken cancellationToken)

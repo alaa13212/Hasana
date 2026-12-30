@@ -170,18 +170,19 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", WorkStatus.Done, WorkStatus.ToDo, "2 tasks marked complete", "1 subtask is still open")]
-    [InlineData("ar", WorkStatus.Done, WorkStatus.ToDo, "حُدّدت مهمتان كمكتملتين", "ما زالت مهمة فرعية واحدة مفتوحة")]
-    [InlineData("en", WorkStatus.ToDo, WorkStatus.Done, "2 tasks reopened", null)]
-    [InlineData("ar", WorkStatus.ToDo, WorkStatus.Done, "أُعيد فتح مهمتين", null)]
-    [InlineData("en", WorkStatus.ToDo, WorkStatus.InProgress, "2 tasks marked not started", null)]
-    [InlineData("ar", WorkStatus.InProgress, WorkStatus.ToDo, "حُدّدت مهمتان كقيد التنفيذ", null)]
-    [InlineData("en", WorkStatus.Rejected, WorkStatus.ToDo, "2 requests declined", null)]
-    [InlineData("ar", WorkStatus.Rejected, WorkStatus.ToDo, "رُفض طلبان", null)]
-    public async Task A_status_goes_on_all_with_one_Undo(string code, WorkStatus status, WorkStatus before, string words, string? open)
+    [InlineData("en", WorkStatus.Done, false, "2 tasks marked complete", "1 subtask is still open")]
+    [InlineData("ar", WorkStatus.Done, false, "حُدّدت مهمتان كمكتملتين", "ما زالت مهمة فرعية واحدة مفتوحة")]
+    [InlineData("en", WorkStatus.ToDo, true, "2 tasks reopened", null)]
+    [InlineData("ar", WorkStatus.ToDo, true, "أُعيد فتح مهمتين", null)]
+    [InlineData("en", WorkStatus.ToDo, false, "2 tasks marked not started", null)]
+    [InlineData("ar", WorkStatus.ToDo, false, "حُدّدت مهمتان كغير مبدوءتين", null)]
+    [InlineData("ar", WorkStatus.InProgress, false, "حُدّدت مهمتان كقيد التنفيذ", null)]
+    [InlineData("en", WorkStatus.Rejected, false, "2 requests declined", null)]
+    [InlineData("ar", WorkStatus.Rejected, false, "رُفض طلبان", null)]
+    public async Task A_status_goes_on_all_with_one_Undo(string code, WorkStatus status, bool isEachClosedBefore, string words, string? open)
     {
         UseLanguage(code);
-        AnswerStatus(new SelectionStatusResult(2) { UndoTokens = TOKENS, StatusBefore = before, OpenSubtaskCount = open is null ? 0 : 1 });
+        AnswerStatus(new SelectionStatusResult(2) { UndoTokens = TOKENS, IsEachClosedBefore = isEachClosedBefore, OpenSubtaskCount = open is null ? 0 : 1 });
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
 
         await GiveAsync(await SelectAsync(), status);

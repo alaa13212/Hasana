@@ -246,6 +246,27 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
         message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
     }
 
+    [Theory]
+    [InlineData("#undo-close", true)]
+    [InlineData("#undo-button", false)]
+    public void A_message_without_Undo_that_takes_over_stays_only_while_the_focus_is_on_Close(string focused, bool isHeld)
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, null));
+        message.Find(focused).FocusIn(new FocusEventArgs());
+
+        Services.GetRequiredService<IUndoOffers>().Offer(UndoOffer.OfWords("Left as it is"));
+        message.WaitForAssertion(() => Assert.Contains("Left as it is", message.Markup, StringComparison.Ordinal));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        message.WaitForAssertion(() => Assert.Equal(isHeld ? 1 : 0, message.FindAll("#undo-message").Count));
+        if (!isHeld)
+            return;
+
+        message.Find("#undo-close").FocusOut(new FocusEventArgs());
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+    }
+
     [Fact]
     public void Closing_by_hand_reports_it_at_once()
     {

@@ -17,6 +17,7 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
     private readonly QueryCount _queries = new();
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
+    private long _print;
     private long _project;
 
     private ISelectionService Selections => _workspace.Server.Api<ISelectionService>(_mona.Browser);
@@ -24,9 +25,9 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
     public async ValueTask InitializeAsync()
     {
         _workspace = await _queries.StartWorkspaceAsync(postgres);
-        long art = await _workspace.CreateTeamAsync("Print");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        _project = await _mona.CreateProjectAsync("Spring release", art);
+        _print = await _workspace.CreateTeamAsync("Print");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_print, TeamRole.Member));
+        _project = await _mona.CreateProjectAsync("Spring release", _print);
     }
 
     public ValueTask DisposeAsync() => _workspace.DisposeAsync();
@@ -67,6 +68,54 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
         (int one, int many) = await CountAsync(taskIds => Selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. taskIds], Status = WorkStatus.InProgress }, Ct));
 
         Assert.Equal(one + 2 * 3, many);
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("reopen")]
+    [InlineData("decline")]
+    public async Task Closing_the_offer_of_many_tasks_sends_as_many_statements_as_that_of_two(string change)
+    {
+        long rigging = await _workspace.CreateTeamAsync("Rigging");
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (rigging, TeamRole.Lead));
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_print, TeamRole.Member));
+        TestWorkspace.Member maker = change == "decline" ? lina : _mona;
+        ISelectionService selections = _workspace.Server.Api<ISelectionService>(maker.Browser);
+        await CountAsync(2);
+
+        int two = await CountAsync(2);
+        int several = await CountAsync(6);
+
+        Assert.True(two > 0);
+        Assert.Equal(two, several);
+
+        async Task<int> CountAsync(int count)
+        {
+            long[] taskIds = await AddTasksAsync(count);
+            foreach (long taskId in taskIds)
+                await ReadyAsync(taskId);
+
+            SelectionStatusResult changed = change switch
+            {
+                "decline" => await selections.DeclineAsync(new SelectionDeclineForm { TaskIds = [.. taskIds], Reason = "Not this season", IsNoticeHeld = true }, Ct),
+                _ => await selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. taskIds], Status = change == "complete" ? WorkStatus.Done : WorkStatus.ToDo, IsNoticeHeld = true }, Ct),
+            };
+            Assert.Equal(count, changed.UndoTokens.Count);
+            return (await _queries.StatementsOfAsync(() => maker.Undo.CloseEachAsync(changed.UndoTokens, Ct))).Count;
+        }
+
+        async Task ReadyAsync(long taskId)
+        {
+            if (change == "decline")
+                await _mona.AssignTeamAsync(taskId, rigging);
+            else if (change == "reopen")
+                await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = WorkStatus.Done }, Ct);
+            else
+            {
+                long waiting = await sara.QuickAddOwnAsync(_project, "Ink");
+                await _workspace.Server.Api<IDependencyService>(_mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = waiting, OtherTaskId = taskId, Direction = DependencyDirection.BlockedBy }, Ct);
+            }
+        }
     }
 
     [Fact]

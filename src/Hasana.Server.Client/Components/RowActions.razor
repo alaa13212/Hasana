@@ -105,16 +105,34 @@
     private async Task RunAsync(AskedAction asked)
     {
         (TaskAction action, TaskStanding standing) = asked;
-        if (DoneKeyOf(action, standing) is { } done)
-            Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
+        AskedAction told = asked.ConfirmAsync is { } confirmAsync ? asked with { ConfirmAsync = () => SayOnceConfirmedAsync(asked, confirmAsync) } : asked;
+        if (told.ConfirmAsync is null)
+            SayDone(asked);
 
         if (MadeBy(action, standing) is { } change)
-            await Before.MakeRowAsync(change, () => QuickActions.RunAsync(asked));
+            await Before.MakeRowAsync(change, () => QuickActions.RunAsync(told));
         else
-            await QuickActions.RunAsync(asked);
+            await QuickActions.RunAsync(told);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Runs <paramref name="confirmAsync" /> and, when it allows <paramref name="asked" />, says that this is done; whether it does.</summary>
+    private async Task<bool> SayOnceConfirmedAsync(AskedAction asked, Func<Task<bool>> confirmAsync)
+    {
+        if (!await confirmAsync())
+            return false;
+
+        SayDone(asked);
+        return true;
+    }
+
+    /// <summary>Says what <paramref name="asked" /> did, unless another message does.</summary>
+    private void SayDone(AskedAction asked)
+    {
+        if (DoneKeyOf(asked.Action, asked.Standing) is { } done)
+            Shortcuts.Say(Localizer[done, asked.Standing.Task.Name.Isolated()]);
     }
 
     /// <summary>What <paramref name="action" /> makes of the row of a task that stands as <paramref name="standing" /> says, which every list of the task shows at once; null for what the row does not show, or not before the server answers.</summary>

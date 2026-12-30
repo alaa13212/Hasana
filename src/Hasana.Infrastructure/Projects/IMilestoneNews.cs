@@ -12,8 +12,8 @@ internal interface IMilestoneNews
     Task NoteAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells of the Milestone <paramref name="change" /> left past its date and holds the news of, within an open change holding it; nothing when it no longer
-    ///     is late by that date, somebody was told, or another change still holds the same news.
+    ///     Tells once of each Milestone that <paramref name="held" /> left past its date and hold the news of, within an open change holding it; nothing of one that no longer
+    ///     is late by that date, that somebody was told of, or of which a change beside them still holds the same news.
     /// </summary>
-    Task TellHeldAsync(LateNewsChangeBase change, CancellationToken cancellationToken);
+    Task TellHeldAsync(IReadOnlyList<LateNewsChangeBase> held, CancellationToken cancellationToken);
 }

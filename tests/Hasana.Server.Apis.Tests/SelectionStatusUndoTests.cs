@@ -44,7 +44,7 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
 
         SelectionStatusResult completed = await SetAsync(WorkStatus.Done, _sketch, _ink);
 
-        Assert.Equal((2, 0, null), (completed.ChangedCount, completed.KeptCount, completed.StatusBefore));
+        Assert.Equal((2, 0, false), (completed.ChangedCount, completed.KeptCount, completed.IsEachClosedBefore));
         Assert.Equal([WorkStatus.Done, WorkStatus.Done], await StatusesAsync(_sketch, _ink));
         Assert.Equal(0, await Mona.Undo.UndoEachAsync(completed.UndoTokens, Ct));
         await _cast.Workspace.ExpireDateChangesAsync();
@@ -62,9 +62,20 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
 
         SelectionStatusResult reopened = await SetAsync(WorkStatus.ToDo, _sketch, _ink);
 
-        Assert.Equal((2, WorkStatus.Done), (reopened.ChangedCount, reopened.StatusBefore));
+        Assert.Equal((2, true), (reopened.ChangedCount, reopened.IsEachClosedBefore));
         Assert.Equal(0, await Mona.Undo.UndoEachAsync(reopened.UndoTokens, Ct));
         Assert.Equal([WorkStatus.Done, WorkStatus.Done], await StatusesAsync(_sketch, _ink));
+    }
+
+    [Fact]
+    public async Task Tasks_of_which_one_was_open_do_not_count_as_all_reopened()
+    {
+        await SetAsync(WorkStatus.Done, _sketch);
+        await SetAsync(WorkStatus.InProgress, _ink);
+
+        SelectionStatusResult mixed = await SetAsync(WorkStatus.ToDo, _sketch, _ink);
+
+        Assert.Equal((2, false), (mixed.ChangedCount, mixed.IsEachClosedBefore));
     }
 
     [Fact]
@@ -118,7 +129,7 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
     public async Task A_decline_tells_the_Requester_of_each_task_once_when_the_offer_ends(bool isClosed)
     {
         SelectionStatusResult declined = await DeclineAsync();
-        Assert.Equal((2, WorkStatus.ToDo), (declined.ChangedCount, declined.StatusBefore));
+        Assert.Equal((2, false), (declined.ChangedCount, declined.IsEachClosedBefore));
         Assert.Equal(0, await _cast.Workspace.ToldAsync(Mona, NoticeKind.Declined));
 
         if (isClosed)

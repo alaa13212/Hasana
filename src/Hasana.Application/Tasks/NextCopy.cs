@@ -6,7 +6,7 @@ namespace Hasana.Application.Tasks;
 /// <param name="DueDate">The Due date of the copy.</param>
 public sealed record NextCopy(DateOnly DueDate)
 {
-    /// <summary>The path of the page that shows the copy, which starts with a slash; null when the reader may not read the copy.</summary>
+    /// <summary>The path of the page that shows the copy, which starts with a slash; null when the reader may not read the copy, and for the copies a change of a Selection made.</summary>
     public string? Path { get; init; }
 
     /// <summary>What <paramref name="copy" />, which <paramref name="path" /> leads to, tells of itself.</summary>

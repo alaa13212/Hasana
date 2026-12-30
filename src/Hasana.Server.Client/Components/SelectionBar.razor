@@ -479,7 +479,7 @@
             WorkStatus.Done => "SelectionCompleted",
             WorkStatus.InProgress => "SelectionStarted",
             WorkStatus.Rejected => "SelectionDeclined",
-            _ => changed.StatusBefore == WorkStatus.InProgress ? "SelectionNotStarted" : "SelectionReopened",
+            _ => changed.IsEachClosedBefore ? "SelectionReopened" : "SelectionNotStarted",
         };
         UndoOffers.Offer(UndoOffer.OfStatus(Localizer[key.PluralKey(changed.ChangedCount), changed.ChangedCount], changed) with { Status = status });
     }
