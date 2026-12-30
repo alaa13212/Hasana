@@ -92,7 +92,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("الشخصيات", page.Find("#owned-by bdi[dir=auto]").TextContent);
         Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
         Assert.Equal("In progress", page.Find("#task-21 .badge").TextContent);
-        Assert.Equal("2 subtasks", page.Find("#task-21 .text-sm").TextContent);
+        Assert.Equal("2 subtasks", page.Find("#task-21 .subtask-count-words").TextContent);
+        Assert.Equal("2", page.Find("#task-21 .subtask-count-short[aria-hidden=true]").TextContent);
         Assert.Equal("Review shots", page.Find("#tasks-31 #task-name-22").TextContent.Trim());
     }
 

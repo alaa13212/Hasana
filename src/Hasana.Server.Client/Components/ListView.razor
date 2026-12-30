@@ -277,7 +277,7 @@
                                 </button>
                                 @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount".PluralKey(row.Task.SubtaskCount), row.Task.SubtaskCount]</span>
+                                    <SubtaskCount Count="row.Task.SubtaskCount"/>
                                 }
                                 <TaskFlags Task="row.Task"/>
                                 @if (row.ShownColumns.HasTags)

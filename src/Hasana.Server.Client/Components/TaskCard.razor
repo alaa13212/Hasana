@@ -1,8 +1,5 @@
-@using System.Globalization
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
-@using Hasana.Server.Client.Extensions
-@inject IStringLocalizer<Strings> Localizer
 
 <div class="card-name">
     <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
@@ -30,11 +27,7 @@
         }
         @if (Task.SubtaskCount > 0)
         {
-            <span class="card-subtasks" title="@SubtaskWords">
-                <Icon Name="IconName.Subtask" Class="size-3.5"/>
-                <span aria-hidden="true">@Task.SubtaskCount.ToString(CultureInfo.CurrentCulture)</span>
-                <span class="sr-only">@SubtaskWords</span>
-            </span>
+            <SubtaskCount Count="Task.SubtaskCount"/>
         }
         <TaskFlags Task="Task"/>
         @if (HasLikes)
@@ -107,6 +100,4 @@
 
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);
-
-    private string SubtaskWords => Localizer["SubtaskCount".PluralKey(Task.SubtaskCount), Task.SubtaskCount];
 }

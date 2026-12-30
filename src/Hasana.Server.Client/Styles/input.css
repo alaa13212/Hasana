@@ -27,7 +27,7 @@
     --color-neutral-content: oklch(97% 0.004 250);
     --color-info: oklch(58% 0.14 250);
     --color-info-content: oklch(98% 0.01 250);
-    --color-success: oklch(58% 0.12 155);
+    --color-success: oklch(51.5% 0.12 155);
     --color-success-content: oklch(98% 0.01 155);
     --color-warning: oklch(74% 0.15 70);
     --color-warning-content: oklch(28% 0.06 60);
@@ -1925,7 +1925,7 @@
         padding-block: 0.35rem 0.25rem;
         font-size: 0.8125rem;
         font-weight: 600;
-        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
     }
 
     .app-nav :where(li > a) {
@@ -2333,6 +2333,19 @@
 
     .search-chip-name {
         display: none;
+    }
+
+    /* The words before the name stay whole. */
+    #search-chip-scope {
+        display: flex;
+        gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    #search-chip-scope > bdi {
+        overflow: hidden;
+        min-inline-size: 0;
+        text-overflow: ellipsis;
     }
 
     /* The number's name is what tells this chip from another, so where they came from gives way first. */
@@ -2903,7 +2916,7 @@
     }
 
     .number-tile.is-none > .number-value {
-        color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         font-weight: 500;
     }
 
@@ -3376,7 +3389,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, #view-menu .btn-words, .item-name > a, .item-words, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, #view-menu .btn-words, .item-name > a, .item-words, .search-chip-name, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -3676,7 +3689,7 @@
 
     /* Nothing to measure reads as a quiet word and not as a figure. */
     .report-value.is-none {
-        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
         font-size: 1rem;
         font-weight: 400;
         line-height: 1.95rem;
@@ -10421,6 +10434,20 @@
         min-block-size: 2.5rem;
     }
 
+    /* A range too long for its cell goes onto a second line between its dates. */
+    .written-dates {
+        white-space: nowrap;
+    }
+
+    :is(.task-due, .project-dates-shown) > .written-dates {
+        white-space: normal;
+        text-align: start;
+    }
+
+    .written-dates > span {
+        white-space: nowrap;
+    }
+
     .task-cell {
         display: flex;
         align-items: center;
@@ -10644,6 +10671,53 @@
 
     .task-name-line > * {
         flex: none;
+    }
+
+    .task-cell-name:has(> .task-name-line) {
+        container: task-name / inline-size;
+    }
+
+    .subtask-count {
+        position: relative;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        white-space: nowrap;
+    }
+
+    .subtask-count-words {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .subtask-count-short {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* A name column with room says the subtasks in words; a narrow one keeps the number, then drops the likes. */
+    @container task-name (width >= 22rem) {
+        .subtask-count-words {
+            position: static;
+            inline-size: auto;
+            block-size: auto;
+            overflow: visible;
+            clip-path: none;
+        }
+
+        .subtask-count-short {
+            display: none;
+        }
+    }
+
+    @container task-name (width < 16rem) {
+        .task-name-line > .like {
+            display: none;
+        }
     }
 
     .task-name-line > .task-name {
@@ -12040,7 +12114,23 @@
     }
 
     .find-box { inline-size: 17rem; }
-    .project-table { --item-columns: minmax(0, 1fr) 9rem 11rem 9rem 9.5rem 11.5rem 2.75rem; }
+    /* The name keeps its room beside its badges, and the facts give way. */
+    .project-table { --item-columns: minmax(min(24.5rem, 37%), 1fr) minmax(5.5rem, 9rem) minmax(6.5rem, 11rem) minmax(6rem, 9rem) minmax(6.5rem, 9.5rem) minmax(8rem, 11.5rem) 2.75rem; }
+
+    /* A long kind, as in Arabic, gives way to the name. */
+    .project-table .project-kind {
+        display: inline-block;
+        flex: 0 1000 auto;
+        min-inline-size: 4rem;
+        overflow: hidden;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .project-table .progress-figure { min-inline-size: 0; }
+    .project-table .progress-figure > .progress { flex: 0 1 5rem; min-inline-size: 1.5rem; }
+
     .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .deadline-table { --item-columns: minmax(0, 1fr) 11rem 11rem 7rem; }
     .widget-project-table { --item-columns: minmax(0, 1fr) 14.5rem 9rem 11rem 9rem 2.75rem; --item-indent: 0rem; }
@@ -12079,7 +12169,7 @@
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
         .project-table .list-row {
-            --item-columns: minmax(0, 1fr) 7rem 8rem 9rem 11.5rem 2.75rem;
+            --item-columns: minmax(37%, 1fr) minmax(4rem, 7rem) minmax(5rem, 8rem) minmax(5.5rem, 9rem) minmax(6.5rem, 11.5rem) 2.75rem;
         }
 
         .found-task-table > .item-table-head,
@@ -12741,14 +12831,6 @@
         block-size: auto;
         font-size: 0.8125rem;
         font-weight: 400;
-    }
-
-    .card-subtasks {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.2rem;
-        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
-        font-variant-numeric: tabular-nums;
     }
 
     /* A team's name that does not fit whole wraps out of sight, which leaves its mark. */
@@ -13533,7 +13615,7 @@
     }
 
     .workload-load.is-over .workload-count {
-        color: var(--color-error);
+        color: color-mix(in oklab, var(--color-error) 80%, var(--color-base-content));
         font-weight: 600;
     }
 
@@ -13811,7 +13893,7 @@
         grid-row: 1;
         padding-inline: 0.6rem;
         font-size: 0.75rem;
-        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
     }
 
     /* A project's Timeline: time runs left to right in every language, and the chart scrolls both ways under its header. */
@@ -16492,9 +16574,10 @@
         background: var(--color-base-100);
     }
 
-    /* An empty box shows its hint from the side the page starts on, before there is text to follow. */
-    [dir=rtl] :is(.task-pane, .name-add) :is(input, textarea)[dir=auto]:placeholder-shown {
+    /* An empty box shows its hint and cursor from the side the page starts on, before there is text to follow. */
+    [dir=rtl] :is(input, textarea)[dir=auto]:placeholder-shown {
         direction: rtl;
+        unicode-bidi: isolate;
     }
 
     /* The edge of the pane, dragged to make it wider or narrower. */
@@ -18201,6 +18284,12 @@
         line-height: 1.25;
         border-inline-end: 1px solid var(--color-base-300);
         overflow-wrap: anywhere;
+    }
+
+    /* A name of the other direction still starts where the other names do. */
+    .task-fields .label > bdi {
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
     }
 
     .task-home .task-fields > .field-row,

@@ -207,6 +207,21 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll(".task-fields .label").Select(label => label.TextContent.Trim()));
     }
 
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("en", false)]
+    [InlineData("ar", true)]
+    [InlineData("ar", false)]
+    public void Each_field_s_name_follows_the_direction_of_its_own_words(string code, bool canEdit)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = canEdit });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(["Notes", "Story points", "Size"], pane.FindAll(".task-fields .label > bdi[dir=auto]").Select(name => name.TextContent));
+    }
+
     [Fact]
     public void Changing_a_field_sends_the_value_of_its_kind_and_emptying_it_clears_it()
     {

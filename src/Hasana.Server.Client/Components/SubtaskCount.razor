@@ -1,0 +1,16 @@
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="subtask-count" title="@Words">
+    <span class="subtask-count-words text-sm">@Words</span>
+    <span class="subtask-count-short" aria-hidden="true"><Icon Name="IconName.Subtask" Class="size-3.5"/>@Count.ToString(CultureInfo.CurrentCulture)</span>
+</span>
+
+@code {
+    /// <summary>How many subtasks the task has.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    private string Words => Localizer["SubtaskCount".PluralKey(Count), Count];
+}
