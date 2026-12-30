@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -111,6 +112,27 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         await onOpen.DrainAsync();
         await _mona.RenameAsync(open, "Sketch the crowd");
         await onOpen.AssertNoneAsync();
+    }
+
+    [Fact]
+    public async Task A_change_that_names_a_project_and_the_project_list_names_the_list_last()
+    {
+        LiveItem project = new(LiveItemKind.Project, _project);
+        await using HubConnection connection = _workspace.Server.Connect(_mona.Browser);
+        bool isProjectHeard = false;
+        ChangeSignal onListAfterProject = new();
+        connection.On<LiveItem>(LiveUpdateMessages.CHANGED, item =>
+        {
+            isProjectHeard |= item == project;
+            return isProjectHeard && item == LiveItem.ProjectList ? onListAfterProject.SignalAsync() : Task.CompletedTask;
+        });
+        await connection.StartAsync(Ct);
+        await connection.InvokeAsync(LiveUpdateMessages.WATCH, LiveItem.ProjectList, Ct);
+        await connection.InvokeAsync(LiveUpdateMessages.WATCH, project, Ct);
+
+        await _workspace.Server.Services.GetRequiredService<IChangePublisher>().PublishAsync([LiveItem.ProjectList, project], Ct);
+
+        await onListAfterProject.WaitAsync();
     }
 
     [Fact]

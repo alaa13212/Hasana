@@ -334,7 +334,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         foreach (LiveItem item in watched)
             _ = page.InvokeAsync(() => feed.RaiseAsync(item));
 
-        clock.Advance(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromSeconds(6));
         page.WaitForAssertion(() => Assert.Contains("6 open", page.Find("#members").TextContent));
         Assert.Single(Server.CallsTo<IPersonPageService>(service => service.GetTeamWorkAsync(0, default)));
     }

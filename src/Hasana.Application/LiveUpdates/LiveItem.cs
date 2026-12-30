@@ -44,6 +44,9 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>Whether it is a project, its Custom fields or its tags, which whoever may read the project may watch.</summary>
     public bool IsOfProject() => Kind is LiveItemKind.Project or LiveItemKind.ProjectFields or LiveItemKind.ProjectTags;
 
+    /// <summary>Whether it is one of the workspace's lists of projects, portfolios or goals.</summary>
+    public bool IsWorkspaceList() => Kind is LiveItemKind.ProjectList or LiveItemKind.PortfolioList or LiveItemKind.GoalList;
+
     /// <summary>The name of the group of connections watching this item.</summary>
     public string ToGroupName() => $"{Kind}:{Id}";
 

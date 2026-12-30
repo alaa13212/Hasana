@@ -35,6 +35,11 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     /// <summary>From <see cref="NOW" /> to 10 December in Riyadh.</summary>
     private static readonly TimeSpan TO_MIDNIGHT = TimeSpan.FromMinutes(22 * 60 + 30);
 
+    /// <summary>The shortest and the longest time from midnight until an open page reads again.</summary>
+    private static readonly TimeSpan SOONEST_READ = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan LATEST_READ = TimeSpan.FromSeconds(60);
+
     private static readonly DateOnly TODAY = new(2026, 12, 9);
     private static readonly CalendarSettings RIYADH = new([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh");
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
@@ -249,7 +254,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Midnight_reads_the_lists_whose_lateness_the_server_tells_again()
+    public void A_while_after_midnight_the_lists_whose_lateness_the_server_tells_are_read_again()
     {
         UseLanguage("en");
         IRenderedComponent<PortfoliosPage> list = Render<PortfoliosPage>();
@@ -258,11 +263,37 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
         Server.ClearCalls();
 
-        _clock.Advance(TO_MIDNIGHT);
+        _clock.Advance(TO_MIDNIGHT + SOONEST_READ - TimeSpan.FromSeconds(1));
+        Assert.Empty(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default)));
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+        Assert.Empty(Server.CallsTo<IWidgetNumbersService>(service => service.GetMineAsync(default)));
+
+        _clock.Advance(LATEST_READ);
 
         list.WaitForAssertion(() => Assert.Single(Server.CallsTo<IPortfolioService>(service => service.GetPortfoliosAsync(default))));
         pane.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default))));
         home.WaitForAssertion(() => Assert.Single(Server.CallsTo<IWidgetNumbersService>(service => service.GetMineAsync(default))));
+    }
+
+    [Fact]
+    public void Open_pages_read_again_at_a_moment_of_their_own_after_each_midnight()
+    {
+        const int midnights = 8;
+        UseLanguage("en");
+        WaitsClock clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        Render<DueWhen>(parameters => parameters.Add(shown => shown.Day, TODAY));
+        int before = Waits().Count;
+
+        for (int midnight = 0; midnight < midnights; midnight++)
+            clock.Advance(TimeSpan.FromDays(1));
+
+        TimeSpan[] waits = Waits().Skip(before).ToArray();
+        Assert.Equal(midnights, waits.Length);
+        Assert.True(waits.Distinct().Count() > 1);
+        return;
+
+        IReadOnlyList<TimeSpan> Waits() => clock.WaitsWithin(SOONEST_READ, LATEST_READ);
     }
 
     [Fact]

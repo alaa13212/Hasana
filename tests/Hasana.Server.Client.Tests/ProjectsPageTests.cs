@@ -20,7 +20,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ProjectsPageTests : LocalisedContextBase
 {
     private static readonly DateTimeOffset NOW = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
-    private static readonly TimeSpan A_FEW_SECONDS = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan A_FEW_SECONDS = TimeSpan.FromSeconds(6);
 
     private readonly StubChangeFeed _feed = new();
 
@@ -90,6 +90,32 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         clock.Advance(A_FEW_SECONDS);
         Assert.Equal(1, Reads());
+    }
+
+    [Fact]
+    public void Task_changes_are_gathered_for_a_time_of_its_own_each_time()
+    {
+        const int rounds = 8;
+        UseLanguage("en");
+        WaitsClock clock = new(NOW);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+        LiveItem listed = new(LiveItemKind.Project, DefaultServerAnswers.PROJECTS[0].Id);
+        Server.ClearCalls();
+        int before = Waits().Count;
+
+        for (int round = 1; round <= rounds; round++)
+        {
+            _ = page.InvokeAsync(() => _feed.RaiseAsync(listed));
+            page.WaitForAssertion(() => Assert.Equal(before + round, Waits().Count));
+            clock.Advance(A_FEW_SECONDS);
+            page.WaitForAssertion(() => Assert.Equal(round, Reads()));
+        }
+
+        Assert.True(Waits().Skip(before).Distinct().Count() > 1);
+        return;
+
+        IReadOnlyList<TimeSpan> Waits() => clock.WaitsWithin(TimeSpan.FromSeconds(3), A_FEW_SECONDS);
     }
 
     [Fact]

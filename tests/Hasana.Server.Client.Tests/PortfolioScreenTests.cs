@@ -71,7 +71,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
             [roadmap with { Rollup = new PortfolioRollup(2, 1, 0, null) { ProjectCount = 3 } }]);
 
         _ = page.InvokeAsync(() => _feed.RaiseAsync(listed));
-        clock.Advance(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromSeconds(6));
 
         page.WaitForAssertion(() => Assert.NotEqual(before, page.Find("#portfolios .status-mix-words").TextContent));
     }

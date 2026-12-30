@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.LiveUpdates;
@@ -17,7 +18,7 @@ internal sealed class LiveWatches(IChangeFeed feed) : IAsyncDisposable
     {
         StartedWatch started = feed.Start(read, onChanged.InvokeAsync);
         if (_isDisposed)
-            _ = StopAsync(started.Watch);
+            _ = started.Watch.StopAsync();
         else
             _watches.Add(started.Watch);
 
@@ -29,11 +30,9 @@ internal sealed class LiveWatches(IChangeFeed feed) : IAsyncDisposable
     {
         _isDisposed = true;
         foreach (Task<IAsyncDisposable> watch in _watches)
-            _ = StopAsync(watch);
+            _ = watch.StopAsync();
 
         _watches.Clear();
         return ValueTask.CompletedTask;
     }
-
-    private static async Task StopAsync(Task<IAsyncDisposable> watch) => await (await watch).DisposeAsync();
 }

@@ -10,6 +10,12 @@ namespace Hasana.Server.Client.Calendar;
 
 internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDisposable
 {
+    /// <summary>The shortest time from midnight until <see cref="DayChanged" /> runs.</summary>
+    private static readonly TimeSpan MIDNIGHT_WAIT = TimeSpan.FromSeconds(10);
+
+    /// <summary>How much later than <see cref="MIDNIGHT_WAIT" /> it runs at the latest, each browser at a moment of its own.</summary>
+    private static readonly TimeSpan MIDNIGHT_SPREAD = TimeSpan.FromSeconds(50);
+
     public event EventHandler? DayChanged;
 
     private readonly IWorkingCalendarService _calendars;
@@ -25,6 +31,9 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDispos
 
     /// <summary>Runs as the organisation's next day begins; null until the settings are read.</summary>
     private ITimer? _midnight;
+
+    /// <summary>Runs <see cref="DayChanged" /> a while after midnight; null while none is due.</summary>
+    private ITimer? _tellingDay;
 
     /// <summary>The watch for the page showing again; null until the settings are read.</summary>
     private Task<IAsyncDisposable>? _shownWatch;
@@ -68,12 +77,12 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDispos
         if (_midnight is not null)
             await _midnight.DisposeAsync();
 
-        if (_shownWatch is not null)
-            _ = StopAsync(_shownWatch);
-    }
+        if (_tellingDay is not null)
+            await _tellingDay.DisposeAsync();
 
-    /// <summary>Ends a watch as soon as it has begun, which may be never.</summary>
-    private static async Task StopAsync(Task<IAsyncDisposable> watch) => await (await watch).DisposeAsync();
+        if (_shownWatch is not null)
+            _ = _shownWatch.StopAsync();
+    }
 
     /// <summary>Reads the settings for <paramref name="page" /> and hands the calendar to every component, unless a later read has started; a read that fails leaves them the one they have.</summary>
     private async Task<WorkingCalendar?> FetchAsync(string page)
@@ -105,12 +114,12 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDispos
             return;
 
         _settings = settings;
-        HandOut(settings);
-        _shownWatch ??= _document.WatchShownAsync(FollowDayAsync);
+        HandOut(settings, TimeSpan.Zero);
+        _shownWatch ??= _document.WatchShownAsync(FollowDayOnceShownAsync);
     }
 
-    /// <summary>Hands every component a new calendar of <paramref name="settings" />, tells when its day is another one than before, and awaits the next.</summary>
-    private void HandOut(CalendarSettings settings)
+    /// <summary>Hands every component a new calendar of <paramref name="settings" />, tells after <paramref name="wait" /> when its day is another one than before, and awaits the next.</summary>
+    private void HandOut(CalendarSettings settings, TimeSpan wait)
     {
         WorkingCalendar calendar = new(settings, _clock);
         DateOnly today = calendar.Today;
@@ -120,7 +129,18 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDispos
         _ = Cascade.NotifyChangedAsync(calendar);
         AwaitMidnight(calendar);
         if (isNewDay)
+            TellDayChanged(wait);
+    }
+
+    /// <summary>Runs <see cref="DayChanged" /> after <paramref name="wait" />, in place of an earlier one still due.</summary>
+    private void TellDayChanged(TimeSpan wait)
+    {
+        _tellingDay?.Dispose();
+        _tellingDay = null;
+        if (wait == TimeSpan.Zero)
             DayChanged?.Invoke(this, EventArgs.Empty);
+        else
+            _tellingDay = _clock.CreateTimer(_ => DayChanged?.Invoke(this, EventArgs.Empty), null, wait, Timeout.InfiniteTimeSpan);
     }
 
     private void AwaitMidnight(WorkingCalendar calendar)
@@ -130,23 +150,27 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IAsyncDispos
             wait = TimeSpan.Zero;
 
         if (_midnight is null)
-            _midnight = _clock.CreateTimer(_ => FollowDayAsync(), null, wait, Timeout.InfiniteTimeSpan);
+            _midnight = _clock.CreateTimer(_ => FollowDay(MIDNIGHT_WAIT + MIDNIGHT_SPREAD * Random.Shared.NextDouble()), null, wait, Timeout.InfiniteTimeSpan);
         else
             _midnight.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>Hands out the calendar anew when the organisation's day has changed since it last was, and awaits its midnight otherwise.</summary>
-    private Task FollowDayAsync()
+    private Task FollowDayOnceShownAsync()
+    {
+        FollowDay(TimeSpan.Zero);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Hands out the calendar anew when the organisation's day has changed since it last was, telling so after <paramref name="wait" />, and awaits its midnight otherwise.</summary>
+    private void FollowDay(TimeSpan wait)
     {
         if (_isDisposed || _settings is not { } settings || _current is not { } calendar)
-            return Task.CompletedTask;
+            return;
 
         if (calendar.Today == _day)
             AwaitMidnight(calendar);
         else
-            HandOut(settings);
-
-        return Task.CompletedTask;
+            HandOut(settings, wait);
     }
 
     /// <summary>Starts the read as the first component takes the calendar, and gives it what is known by then.</summary>

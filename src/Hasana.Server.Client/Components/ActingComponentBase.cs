@@ -15,8 +15,11 @@ namespace Hasana.Server.Client.Components;
 /// <summary>A screen or part of one that loads its data, watches live updates, runs changes and shows refusals.</summary>
 public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
-    /// <summary>How long the changes of <see cref="WatchingGathered" /> are gathered before they are read.</summary>
+    /// <summary>The shortest time that the changes of <see cref="WatchingGathered" /> are gathered before they are read.</summary>
     private static readonly TimeSpan GATHERING = TimeSpan.FromSeconds(3);
+
+    /// <summary>How much longer than <see cref="GATHERING" /> they are gathered at the most, for a time drawn anew each time.</summary>
+    private static readonly TimeSpan GATHERING_SPREAD = TimeSpan.FromSeconds(3);
 
     private readonly Dictionary<LiveItem, Task<IAsyncDisposable>> _watches = new();
     private readonly List<IAsyncDisposable> _ownedUntilDisposed = new();
@@ -111,7 +114,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             await owned.DisposeAsync();
 
         foreach (Task<IAsyncDisposable> watch in _watches.Values)
-            _ = StopAsync(watch);
+            _ = watch.StopAsync();
 
         _watches.Clear();
         GC.SuppressFinalize(this);
@@ -342,7 +345,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>Reads again what is shown, once there is a connection again or the organisation's day has changed.</summary>
-    protected virtual Task ReloadOnReturnAsync() => ReloadAsync();
+    protected virtual Task ReadShownAgainAsync() => ReloadAsync();
 
     /// <summary>Forgets what the last change was refused for.</summary>
     protected void ForgetRefusal()
@@ -529,7 +532,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         StopAwaitingConnection();
         CopyReading? late = _late;
         _late = null;
-        _ = InvokeAsync(late is null ? ReloadOnReturnAsync : () => ReloadWithAsync(late));
+        _ = InvokeAsync(late is null ? ReadShownAgainAsync : () => ReloadWithAsync(late));
     }
 
     /// <summary>Reads again with the answers that <paramref name="late" /> has by now, asking anew for the others.</summary>
@@ -541,7 +544,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         late.ForgetLate();
         _answered = late;
-        await ReloadOnReturnAsync();
+        await ReadShownAgainAsync();
     }
 
     /// <summary>
@@ -563,7 +566,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
 
         _answered = reading;
-        await ReloadOnReturnAsync();
+        await ReadShownAgainAsync();
     }
 
     private void StopAwaitingConnection()
@@ -577,7 +580,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         await Task.Yield();
         if (!_isDisposed)
-            await ReloadOnReturnAsync();
+            await ReadShownAgainAsync();
     }
 
     private void CancelInFlightLoad()
@@ -606,7 +609,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         HashSet<LiveItem> wanted = [.. atOnce, .. WatchingGathered];
         foreach (LiveItem item in _watches.Keys.Where(item => !wanted.Contains(item)).ToList())
         {
-            _ = StopAsync(_watches[item]);
+            _ = _watches[item].StopAsync();
             _watches.Remove(item);
         }
 
@@ -621,14 +624,11 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         await Task.WhenAll(ready);
     }
 
-    /// <summary>Ends a watch as soon as it has begun, which may be never.</summary>
-    private static async Task StopAsync(Task<IAsyncDisposable> watch) => await (await watch).DisposeAsync();
-
     private Task OnLiveUpdateAsync() => InvokeAsync(ReloadAsync);
 
     private Task OnGatheredUpdateAsync() => InvokeAsync(GatherAsync);
 
-    /// <summary>Reads again <see cref="GATHERING" /> after the first of the changes heard of meanwhile, unless a read has begun since the last of them.</summary>
+    /// <summary>Reads again between <see cref="GATHERING" /> and <see cref="GATHERING_SPREAD" /> more after the first of the changes heard of meanwhile, unless a read has begun since the last of them.</summary>
     private async Task GatherAsync()
     {
         _gatheredAfter = _loadVersion;
@@ -636,7 +636,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             return;
 
         _isGathering = true;
-        await Task.Delay(GATHERING, Clock);
+        await Task.Delay(GATHERING + GATHERING_SPREAD * Random.Shared.NextDouble(), Clock);
         _isGathering = false;
         if (_gatheredAfter == _loadVersion)
             await ReloadAsync();
@@ -645,6 +645,6 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private void ReadForNewDay(object? sender, EventArgs args)
     {
         if (IsReadOnNewDay)
-            _ = InvokeAsync(ReloadOnReturnAsync);
+            _ = InvokeAsync(ReadShownAgainAsync);
     }
 }

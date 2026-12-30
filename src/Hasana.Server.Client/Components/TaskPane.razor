@@ -568,7 +568,7 @@
     /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
 
-    protected override async Task ReloadOnReturnAsync()
+    protected override async Task ReadShownAgainAsync()
     {
         await RefreshAsync();
         StateHasChanged();
