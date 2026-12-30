@@ -12555,6 +12555,9 @@
   <data name="RuleSetStartDateHint" xml:space="preserve">
     <value>Only for tasks of the team that owns this project, or of no team. A task without a due date is skipped.</value>
   </data>
+  <data name="RuleIntakeStartDateHint" xml:space="preserve">
+    <value>A task without a due date is skipped.</value>
+  </data>
   <data name="RuleRequestedDateHint" xml:space="preserve">
     <value>Only for tasks without a Requester, who otherwise changes this date alone.</value>
   </data>

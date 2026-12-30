@@ -25,11 +25,11 @@ public static class RuleFilter
     public static bool IsGone(FilterCondition condition, RuleHolder holder) => condition.IsUnavailable || holder.IsProject && condition is { Field: FilterField.CustomField, FieldId: null };
 
     /// <summary>Whether no condition of <paramref name="conditions" /> misses what it compares with, and no group is empty.</summary>
-    public static bool IsComplete(FilterGroup conditions) => !conditions.IsEmpty && conditions.Conditions.All(IsComplete) && conditions.Groups.All(IsComplete);
+    public static bool IsComplete(FilterGroup conditions) => UnfinishedIn(conditions).IsNone;
 
-    /// <summary>The conditions in <paramref name="conditions" /> that miss what they compare with, and the empty groups in it.</summary>
-    public static IEnumerable<object> UnfinishedIn(FilterGroup conditions) =>
-        conditions.Conditions.Where(condition => !IsComplete(condition)).Concat(conditions.Groups.SelectMany(inner => inner.IsEmpty ? [inner] : UnfinishedIn(inner)));
+    /// <summary>The conditions of <paramref name="conditions" /> that miss what they compare with and the groups that are empty, itself among them, at any depth.</summary>
+    public static UnfinishedConditions UnfinishedIn(FilterGroup conditions) =>
+        new(conditions.AllConditions().Where(condition => !IsComplete(condition)).ToList(), conditions.AllGroups().Where(group => group.IsEmpty).ToList());
 
     /// <summary>Whether a condition of <paramref name="conditions" /> compares with whoever reads, whom a Rule does not have.</summary>
     public static bool AsksForReader(FilterGroup conditions) => conditions.AllConditions().Any(condition =>

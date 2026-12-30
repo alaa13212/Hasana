@@ -14,7 +14,7 @@ public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, 
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
 
     /// <summary>The conditions and groups a refusal found unfinished, marked until they are finished; empty for none.</summary>
-    public IReadOnlyList<object> Refused { get; init; } = [];
+    public UnfinishedConditions Refused { get; init; } = UnfinishedConditions.NONE;
 
     /// <summary>The fields a condition can be on, the built-in ones first.</summary>
     public IReadOnlyList<FilterFieldOption> Fields =>
@@ -27,8 +27,8 @@ public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, 
             ];
 
     /// <summary>Whether <paramref name="condition" /> was refused for missing what it compares with and still does.</summary>
-    public bool IsMarked(FilterCondition condition) => Refused.Contains(condition) && !RuleFilter.IsComplete(condition);
+    public bool IsMarked(FilterCondition condition) => Refused.Conditions.Contains(condition) && !RuleFilter.IsComplete(condition);
 
     /// <summary>Whether <paramref name="group" /> was refused for being empty and still is.</summary>
-    public bool IsMarked(FilterGroup group) => Refused.Contains(group) && group.IsEmpty;
+    public bool IsMarked(FilterGroup group) => Refused.EmptyGroups.Contains(group) && group.IsEmpty;
 }

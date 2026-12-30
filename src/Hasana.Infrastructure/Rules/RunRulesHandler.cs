@@ -23,7 +23,7 @@ namespace Hasana.Infrastructure.Rules;
 
 /// <summary>
 ///     Runs the Rules started for a task, each with the rights of a plain member of its project's team, of a Dispatcher of its Intake's team or of the person whose My Tasks it is of. A Rule runs when the task passes its conditions as the Rules before
-///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done and why the others were not, or that it was stopped. Each step reads the Rule again
+///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done, some with a note, and why the others were not, or that it was stopped. Each step reads the Rule again
 ///     while its project, team or person is held, and one that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
 /// </summary>
 internal sealed class RunRulesHandler(

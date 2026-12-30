@@ -12555,6 +12555,9 @@
   <data name="RuleSetStartDateHint" xml:space="preserve">
     <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. وتُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
   </data>
+  <data name="RuleIntakeStartDateHint" xml:space="preserve">
+    <value>تُتخطّى المهمة التي ليس لها تاريخ استحقاق.</value>
+  </data>
   <data name="RuleRequestedDateHint" xml:space="preserve">
     <value>للمهام التي ليس لها طالب فقط، وإلا فهو وحده من يغيّر هذا التاريخ.</value>
   </data>

@@ -222,6 +222,21 @@ public sealed class IntakeRuleScreenTests : RuleScreenContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "A task without a due date is skipped.")]
+    [InlineData("ar", "تُتخطّى المهمة التي ليس لها تاريخ استحقاق.")]
+    public void Setting_the_Start_date_in_an_Intake_tells_only_that_it_needs_a_Due_date(string code, string skipped)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("RuleActionKindSetDate");
+        Assert.Empty(page.FindAll("#rule-action-0-hint"));
+
+        page.Find("#rule-action-date").Change("1");
+
+        Assert.Equal(skipped, page.Find("#rule-action-0-hint").TextContent);
+        AssertFitsAPhone(page);
+    }
+
     private static FilterCondition HiddenField()
     {
         FilterCondition condition = new() { Field = FilterField.CustomField, CustomName = "Codename", CustomKind = CustomFieldKind.Text, Values = ["Nadir"] };

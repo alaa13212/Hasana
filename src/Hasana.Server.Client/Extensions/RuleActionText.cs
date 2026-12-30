@@ -42,6 +42,7 @@ public static class RuleActionText
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
         { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } when date == RuleDate.Requested || !choices.IsOfIntake => new RulePhrase(DateHintKeyOf(action.Value.Kind, date)),
+        { Kind: RuleActionKind.SetDate, Date: RuleDate.Start } => new RulePhrase("RuleIntakeStartDateHint"),
         { Kind: RuleActionKind.RemoveFromProject } => new RulePhrase("RuleRemoveHint"),
         { Kind: RuleActionKind.CreateTask, IsComplete: true } => new RulePhrase("RuleCreateHint"),
         _ => null,
