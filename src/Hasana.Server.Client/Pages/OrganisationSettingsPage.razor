@@ -5,6 +5,7 @@
 @using Hasana.Application.Settings
 @using Hasana.Application.Teams
 @using Hasana.Application.Validation
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Organisations
 @using Hasana.Server.Client.Extensions
@@ -106,6 +107,10 @@
     /// <summary>Who has no authenticator code, as last read; null until then.</summary>
     private MissingAuthenticatorCodes? _missingCodes;
 
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     /// <summary>Whether the admin must add their own authenticator code before they can require codes.</summary>
     private bool IsOwnCodeMissing => _settings is { IsAuthenticatorCodeRequired: false } && _missingCodes is { IsOwnMissing: true };
 
@@ -123,9 +128,15 @@
         _missingCodes = await missingCodes;
         _formsBecomingPublic = _settings.CanOpenFormsToAnyone ? 0 : await forms;
         if (_form is null)
+        {
             _form = _settings.ToForm();
-        else
-            _form.Take(_settings);
+            return;
+        }
+
+        if (Calendar is not null)
+            _form.DropPassedSkipDates(Calendar.Today);
+
+        _form.Take(_settings);
     }
 
     /// <summary>Saves the settings the admin changed; they are then what the admin last read.</summary>

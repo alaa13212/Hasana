@@ -4012,6 +4012,11 @@ partial class DailyRoutineDeadlines
                     .HasColumnType("bigint[]")
                     .HasColumnName("daily_routine_team_ids");
 
+                b.PrimitiveCollection<long[]>("DailyRoutineUnremindedIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("daily_routine_unreminded_ids");
+
                 b.Property<string>("DarkColour")
                     .HasMaxLength(7)
                     .HasColumnType("character varying(7)")

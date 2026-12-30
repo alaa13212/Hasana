@@ -1,6 +1,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Domain.DailyRoutines
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -29,11 +30,16 @@
     [Parameter, EditorRequired]
     public OrganisationSettingsForm Form { get; set; } = null!;
 
+    /// <summary>Whether the routine is on for chosen teams of which none takes work.</summary>
+    [Parameter, EditorRequired]
+    public bool IsWithoutTeam { get; set; }
+
     /// <summary>Why nobody would have a day with the routine; null when people would.</summary>
     private string? Obstacle => Form switch
     {
         { IsDailyRoutineOn: false } => Localizer["DailyRoutinePreviewOff"],
         { DailyRoutineSteps.Count: 0 } => Localizer.Name(Refusal.DailyRoutineWithoutStep),
+        _ when IsWithoutTeam => Localizer.Name(Refusal.DailyRoutineWithoutTeam),
         { IsDailyRoutineTooEarly: true } => Localizer.Name(Refusal.DailyRoutineTimesTooEarly),
         _ => null,
     };

@@ -54,7 +54,7 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
 
     public async Task NoteDoneSaidAsync(long personId, CancellationToken cancellationToken)
     {
-        DateOnly today = CalendarOf(await ReadOrganisationAsync(cancellationToken)).Today;
+        DateOnly today = (await ReadOrganisationAsync(cancellationToken)).CalendarBy(clock).Today;
         await db.DailyRoutineDays.Where(day => day.PersonId == personId && day.Day == today && day.Outcome == DailyRoutineOutcome.Finished)
             .ExecuteUpdateAsync(setters => setters.SetProperty(day => day.IsDoneSaid, true), cancellationToken);
     }
@@ -62,7 +62,7 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
     public Task RemindAsync(long personId, Action queue, CancellationToken cancellationToken) => ChangeHoldingAsync(personId, async () =>
     {
         Organisation organisation = await ReadOrganisationAsync(cancellationToken);
-        if (!organisation.IsDailyRoutineReminderDue(CalendarOf(organisation)))
+        if (!organisation.CanRemindOfDailyRoutine(personId, organisation.CalendarBy(clock)))
             return;
 
         Reading reading = await ReadStepsAsync(personId, organisation, cancellationToken);
@@ -76,23 +76,20 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
     public async Task<DailyRoutineLeft?> FindLeftAsync(long personId, DateTimeOffset queuedAt, CancellationToken cancellationToken)
     {
         Organisation organisation = await ReadOrganisationAsync(cancellationToken);
-        WorkingCalendar calendar = CalendarOf(organisation);
-        TimeSpan untilDeadline = organisation.DailyRoutineDeadline - calendar.TimeOfDay;
-        if (organisation.DailyRoutineReminder == DailyRoutineReminder.None || calendar.DayOf(queuedAt) != calendar.Today || calendar.TimeOfDay >= organisation.DailyRoutineDeadline)
+        WorkingCalendar calendar = organisation.CalendarBy(clock);
+        if (organisation.DailyRoutineReminder == DailyRoutineReminder.None || calendar.DayOf(queuedAt) != calendar.Today)
             return null;
 
         Language? language = await db.People.Where(person => person.Id == personId && person.DeactivatedAt == null).Select(person => person.Language).SingleOrDefaultAsync(cancellationToken);
         Reading reading = await ReadStepsAsync(personId, organisation, cancellationToken);
-        if (language is null || reading.Outcome != DailyRoutineOutcome.Open)
+        if (language is null || reading is not { Outcome: DailyRoutineOutcome.Open, Deadline: { } deadline } || deadline.Left <= TimeSpan.Zero)
             return null;
 
         IReadOnlyList<DailyRoutineStep> left = reading.Steps.Where(step => !step.IsDone).Select(step => step.Step).ToList();
-        return new DailyRoutineLeft(left, await CountNewAsync(personId, cancellationToken), organisation.DailyRoutineDeadline, calendar.Now + untilDeadline, language);
+        return new DailyRoutineLeft(left, await CountNewAsync(personId, cancellationToken), deadline.Time, calendar.Now + deadline.Left, language);
     }
 
     private Task<Organisation> ReadOrganisationAsync(CancellationToken cancellationToken) => db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
-
-    private WorkingCalendar CalendarOf(Organisation organisation) => new(new CalendarSettings(organisation.WorkWeek, organisation.TimeZone), clock);
 
     /// <summary>Runs <paramref name="change" /> while neither the organisation settings nor what is kept for the person with <paramref name="personId" /> change.</summary>
     private Task ChangeHoldingAsync(long personId, Func<Task> change, CancellationToken cancellationToken) =>
@@ -155,7 +152,7 @@ internal sealed class DailyRoutineKeeper(HasanaDbContext db, IVisibility visibil
     /// <summary>Whether the person with <paramref name="personId" /> has the routine of <paramref name="organisation" /> now, and how their day is kept.</summary>
     private async Task<Reading> ReadDayAsync(long personId, Organisation organisation, CancellationToken cancellationToken)
     {
-        WorkingCalendar calendar = CalendarOf(organisation);
+        WorkingCalendar calendar = organisation.CalendarBy(clock);
         DateOnly today = calendar.Today;
         if (!organisation.HasDailyRoutineOn(today, calendar) || !await HasRoutineAsync(personId, organisation, cancellationToken))
             return new Reading();

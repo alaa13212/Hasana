@@ -1,6 +1,8 @@
 using Hasana.Domain.Calendar;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -16,21 +18,29 @@ internal sealed class DailyRoutineReminders(HasanaDbContext db, IDailyRoutineKee
 
     public async Task QueueDueAsync(CancellationToken cancellationToken)
     {
-        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar || !(await db.Organisations.AsNoTracking().SingleAsync(cancellationToken)).IsDailyRoutineReminderDue(calendar))
+        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
             return;
 
-        bool isEveryoneDone = true;
+        Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
+        bool isSettled = organisation.DailyRoutineRemindedOn == calendar.Today;
+        if (!organisation.IsDailyRoutineReminderTime(calendar) || (isSettled && organisation.DailyRoutineUnremindedIds.Length == 0))
+            return;
+
+        IQueryable<Person> asked = isSettled ? WithoutReminderOn(calendar.Today).Where(person => organisation.DailyRoutineUnremindedIds.Contains(person.Id)) : WithoutReminderOn(calendar.Today);
+        List<long> failedIds = [];
         long[] personIds = [];
         do
         {
             long after = personIds.LastOrDefault();
-            personIds = await db.People.Where(person => person.DeactivatedAt == null && person.Id > after).OrderBy(person => person.Id).Select(person => person.Id).Take(BATCH_SIZE).ToArrayAsync(cancellationToken);
+            personIds = await asked.Where(person => person.Id > after).OrderBy(person => person.Id).Select(person => person.Id).Take(BATCH_SIZE).ToArrayAsync(cancellationToken);
             foreach (IGrouping<long, NoticeReceiver> receivers in (await FindReceiversAsync(personIds, cancellationToken)).GroupBy(receiver => receiver.PersonId))
-                isEveryoneDone &= await TryRemindAsync(receivers.Key, receivers.ToList(), cancellationToken);
+            {
+                if (!await TryRemindAsync(receivers.Key, receivers.ToList(), cancellationToken))
+                    failedIds.Add(receivers.Key);
+            }
         } while (personIds.Length == BATCH_SIZE);
 
-        if (isEveryoneDone)
-            await SettleAsync(calendar, cancellationToken);
+        await SettleAsync(failedIds, cancellationToken);
     }
 
     public async Task<NoticeMessage?> FindMessageAsync(NoticeDelivery delivery, CancellationToken cancellationToken) =>
@@ -74,15 +84,19 @@ internal sealed class DailyRoutineReminders(HasanaDbContext db, IDailyRoutineKee
         return new NoticeDelivery { RecipientId = receiver.PersonId, Channel = receiver.Channel, ReceiverId = receiver.Id, QueuedAt = now, DueAt = now };
     }
 
-    /// <summary>Notes that today's reminders went out, unless their time was moved meanwhile.</summary>
-    private Task SettleAsync(WorkingCalendar calendar, CancellationToken cancellationToken) => db.ChangeHoldingOrganisationAsync(async () =>
+    /// <summary>The active people who were not reminded on <paramref name="today" /> and whose Daily routine is not over that day.</summary>
+    private IQueryable<Person> WithoutReminderOn(DateOnly today) => db.People.Where(person => person.DeactivatedAt == null
+                                                                                              && !db.DailyRoutineDays.Any(day => day.PersonId == person.Id && day.Day == today && (day.IsReminded || day.Outcome != DailyRoutineOutcome.Open)));
+
+    /// <summary>Notes that today's reminders went out to all but the people with <paramref name="failedIds" />, unless their time was moved meanwhile.</summary>
+    private Task SettleAsync(IReadOnlyCollection<long> failedIds, CancellationToken cancellationToken) => db.ChangeHoldingOrganisationAsync(async () =>
     {
         Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
-        DateOnly today = calendar.Today;
-        if (!organisation.IsDailyRoutineReminderDue(new WorkingCalendar(new CalendarSettings(organisation.WorkWeek, organisation.TimeZone), clock)))
+        WorkingCalendar calendar = organisation.CalendarBy(clock);
+        if (!organisation.IsDailyRoutineReminderTime(calendar))
             return;
 
-        organisation.DailyRoutineRemindedOn = today;
+        organisation.SettleDailyRoutineReminders(failedIds, calendar);
         await db.SaveChangesAsync(cancellationToken);
     });
 

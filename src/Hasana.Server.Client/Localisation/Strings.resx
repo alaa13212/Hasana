@@ -13981,7 +13981,7 @@
     <value>Notice channels</value>
   </data>
   <data name="NoticeChannelsIntro" xml:space="preserve">
-    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and what is sent.</value>
+    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and which of it is sent. A reminder of the Daily routine comes whatever you choose to be sent.</value>
   </data>
   <data name="NoticeChannelPush" xml:space="preserve">
     <value>Push</value>
@@ -13996,7 +13996,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone and never in a channel.</value>
+    <value>People who link their Slack account get messages from Hasana there, to them alone and never in a channel: what they choose of what arrives in their Inbox, and the reminder of the Daily routine.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>Connected to the Slack workspace {0}.</value>

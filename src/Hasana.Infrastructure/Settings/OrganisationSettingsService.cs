@@ -30,7 +30,7 @@ internal sealed class OrganisationSettingsService(
     public async Task<OrganisationSettings> GetAsync(CancellationToken cancellationToken)
     {
         Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
-        organisation.DropPassedSkipDates(CalendarOf(organisation).Today);
+        organisation.DropPassedSkipDates(organisation.CalendarBy(clock).Today);
         return OrganisationSettings.From(organisation, ceiling.Megabytes);
     }
 
@@ -44,9 +44,9 @@ internal sealed class OrganisationSettingsService(
         await db.ChangeHoldingOrganisationAsync(async () =>
         {
             Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
-            WorkingCalendar calendar = CalendarOf(organisation);
+            WorkingCalendar calendar = organisation.CalendarBy(clock);
             organisation.DropPassedSkipDates(calendar.Today);
-            OrganisationSettingsEdit edit = form.ToEdit().From(calendar.Today);
+            OrganisationSettingsEdit edit = form.ToEdit().WithoutPassedSkipDates(calendar.Today);
             if (edit.After.DailyRoutineSkipDates.Any(date => date < calendar.Today))
                 throw new RefusedException(Refusal.SkipDatePassed);
 
@@ -67,7 +67,7 @@ internal sealed class OrganisationSettingsService(
             if (organisation.IsDailyRoutineOn && !organisation.DailyRoutineTimes.IsPossible && changes.Any(change => ROUTINE_TIME_SETTINGS.Contains(change.Setting)))
                 throw new RefusedException(Refusal.DailyRoutineTimesTooEarly);
 
-            PassOverReminder(organisation, reminderBefore);
+            organisation.PassOverDailyRoutineReminder(reminderBefore, organisation.CalendarBy(clock));
 
             changes.RecordAuthor(admin, clock.GetUtcNow());
             db.OrganisationSettingChanges.AddRange(changes);
@@ -110,16 +110,6 @@ internal sealed class OrganisationSettingsService(
             .ThenByDescending(change => change.Id)
             .Select(SettingChange.FROM_CHANGE)
             .ToListAsync(cancellationToken);
-    }
-
-    private WorkingCalendar CalendarOf(Organisation organisation) => new(new CalendarSettings(organisation.WorkWeek, organisation.TimeZone), clock);
-
-    /// <summary>Leaves today without a reminder of the Daily routine when <paramref name="organisation" /> now has it at another time than <paramref name="before" />, null for none, and that has passed.</summary>
-    private void PassOverReminder(Organisation organisation, DailyRoutineReminderTime? before)
-    {
-        WorkingCalendar calendar = CalendarOf(organisation);
-        if (organisation.FindReminderToday(calendar) is { } reminder && reminder != before && reminder.Time <= calendar.TimeOfDay)
-            organisation.DailyRoutineRemindedOn = reminder.Day;
     }
 
     /// <summary>Refuses a Daily routine that <paramref name="organisation" /> has on without a step, or for chosen teams of which none takes work.</summary>

@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Teams;
@@ -22,7 +23,9 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
 
     private static readonly OrganisationSettings SETTINGS = new() { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 };
 
-    private readonly WorkingCalendar _calendar = new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+
+    private WorkingCalendar Calendar => new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), _clock);
 
     [Theory]
     [InlineData("en", "Daily routine", "Who has the Daily routine", "Everyone but Guests", "Chosen teams", "Steps of the Daily routine", "Look at the Inbox", "Answer what waits")]
@@ -244,6 +247,47 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
         Assert.Equal(words, page.FindAll("#change-list ol dd").Select(value => Flat(value.TextContent).Trim().Replace("\u2068", "").Replace("\u2069", "")));
     }
 
+    [Fact]
+    public async Task An_added_Skip_date_stays_when_the_day_turns_and_a_save_is_refused_for_another_setting()
+    {
+        OrganisationSettings settings = SETTINGS with { IsDailyRoutineOn = true, DailyRoutineSkipDates = [TODAY, TODAY.AddDays(2)] };
+        IRenderedComponent<OrganisationSettingsPage> page = Open(settings);
+        await PickSkipDateAsync(page, TODAY.AddDays(5));
+        page.Find("#member-capacity").Change("8");
+        _clock.Advance(TimeSpan.FromDays(1));
+        Server.Refuse<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default), Refusal.OrganisationSettingChangedMeanwhile);
+        Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), settings with { MemberCapacity = 7, DailyRoutineSkipDates = [TODAY.AddDays(2)] });
+
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("7", page.Find("#member-capacity").GetAttribute("value")));
+        Server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
+        page.Find("form").Submit();
+        OrganisationSettingsForm sent = Sent()[^1];
+        Assert.Equal([TODAY.AddDays(2)], sent.Before.DailyRoutineSkipDates);
+        Assert.Equal([TODAY.AddDays(2), TODAY.AddDays(5)], sent.DailyRoutineSkipDates);
+    }
+
+    [Theory]
+    [InlineData("en", "Choose at least one team that has the Daily routine.")]
+    [InlineData("ar", "اختر فريقًا واحدًا على الأقل يكون لديه الروتين اليومي.")]
+    public async Task The_preview_shows_no_day_for_chosen_teams_while_none_that_takes_work_is_picked(string code, string words)
+    {
+        UseLanguage(code);
+        TeamList teams = DefaultServerAnswers.TEAM_LIST;
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), teams with { Teams = teams.Teams.Select(team => team.Retired(team.Id == DefaultServerAnswers.ART)).ToList() });
+        IRenderedComponent<OrganisationSettingsPage> page = Open(SETTINGS with { IsDailyRoutineOn = true, DailyRoutineAudience = DailyRoutineAudience.ChosenTeams, DailyRoutineTeamIds = [DefaultServerAnswers.ART] });
+        Assert.Equal(words, page.Find("#daily-routine-preview p").TextContent);
+
+        page.Pick("daily-routine-teams", 1);
+        Assert.NotEmpty(MomentsOf(page));
+        foreach (long team in new[] { DefaultServerAnswers.ART, DefaultServerAnswers.CHARACTERS })
+            await page.Find($"#daily-routine-teams-remove-{team}").ClickAsync(new MouseEventArgs());
+
+        Assert.Empty(MomentsOf(page));
+        Assert.Equal(words, page.Find("#daily-routine-preview p").TextContent);
+    }
+
     private static async Task PickSkipDateAsync(IRenderedComponent<OrganisationSettingsPage> page, DateOnly date)
     {
         await page.Find("#daily-routine-skip-dates").ClickAsync(new MouseEventArgs());
@@ -259,6 +303,6 @@ public sealed class DailyRoutineSettingsScreenTests : LocalisedContextBase
     private IRenderedComponent<OrganisationSettingsPage> Open(OrganisationSettings settings)
     {
         Server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), settings);
-        return Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN).AddCascadingValue(_calendar));
+        return Render<OrganisationSettingsPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN).AddCascadingValue(Calendar));
     }
 }

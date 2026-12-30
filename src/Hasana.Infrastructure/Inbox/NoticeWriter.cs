@@ -38,7 +38,6 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string ROUTINE_KEY = "DailyRoutineLeft";
     private const string NEW_KEY = "NewInInbox";
     private const string SEPARATOR_KEY = "ListSeparator";
-    private const string TIME_FORMAT = "HH:mm";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
 
@@ -100,8 +99,8 @@ internal sealed class NoticeWriter : INoticeWriter
     {
         CultureInfo culture = left.Language.CreateCulture();
         string steps = string.Join(TemplateOf(SEPARATOR_KEY, culture), left.Steps.Select(step => TemplateOf(nameof(DailyRoutineStep) + step, culture)));
-        string news = left.NewCount == 0 ? string.Empty : string.Format(culture, TemplateOf(NEW_KEY + left.NewCount.PluralForm(), culture), left.NewCount);
-        return new MessageText(string.Format(culture, TemplateOf(ROUTINE_KEY, culture), left.Deadline.ToString(TIME_FORMAT, culture), steps), news);
+        string? news = left.NewCount == 0 ? null : string.Format(culture, TemplateOf(NEW_KEY + left.NewCount.PluralForm(), culture), left.NewCount);
+        return new MessageText(string.Format(culture, TemplateOf(ROUTINE_KEY, culture), left.Deadline.ToTimeOfDay(), steps), string.Empty) { News = news };
     }
 
     public string WriteOpen(Language language) => TemplateOf(OPEN_KEY, language.CreateCulture());

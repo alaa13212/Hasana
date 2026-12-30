@@ -13981,7 +13981,7 @@
     <value>قنوات الإشعارات</value>
   </data>
   <data name="NoticeChannelsIntro" xml:space="preserve">
-    <value>يمكن أن يصلك ما يأتي إلى الوارد خارج Hasana أيضًا. اختر أين يصلك وماذا يُرسَل.</value>
+    <value>يمكن أن يصلك ما يأتي إلى الوارد خارج Hasana أيضًا. اختر أين يصلك وما يُرسَل منه. أما التذكير بالروتين اليومي فيصلك أيًّا كان ما اخترت إرساله.</value>
   </data>
   <data name="NoticeChannelPush" xml:space="preserve">
     <value>الفورية</value>
@@ -13996,7 +13996,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>من يربط حسابه في Slack يصله ما يأتي إلى الوارد رسائلَ من Hasana، إليه وحده وليس في أي قناة.</value>
+    <value>من يربط حسابه في Slack تصله فيه رسائل من Hasana، إليه وحده وليس في أي قناة: ما يختاره مما يأتي إلى الوارد، والتذكير بالروتين اليومي.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>متصل بمساحة عمل {0} في Slack.</value>

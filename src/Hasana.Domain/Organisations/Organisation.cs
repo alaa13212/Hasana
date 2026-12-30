@@ -105,6 +105,9 @@ public sealed class Organisation
     /// <summary>The last day whose reminders of the Daily routine all went out, or on which none was to go out any more; null before the first.</summary>
     public DateOnly? DailyRoutineRemindedOn { get; set; }
 
+    /// <summary>The ids of the people for whom the reminder of <see cref="DailyRoutineRemindedOn" /> failed and is tried again until the deadline.</summary>
+    public long[] DailyRoutineUnremindedIds { get; set; } = [];
+
     /// <summary>Whether a Report shows figures about named people to those above them.</summary>
     public bool HasNamedFigures { get; set; } = true;
 
@@ -182,6 +185,9 @@ public sealed class Organisation
         return changes;
     }
 
+    /// <summary>The organisation's working calendar, whose now is that of <paramref name="clock" />.</summary>
+    public WorkingCalendar CalendarBy(TimeProvider clock) => new(new CalendarSettings(WorkWeek, TimeZone), clock);
+
     /// <summary>Whether there is a Daily routine on <paramref name="day" />, a day of <paramref name="calendar" />.</summary>
     public bool HasDailyRoutineOn(DateOnly day, WorkingCalendar calendar) => IsDailyRoutineOn && calendar.IsWorkingDay(day) && !DailyRoutineSkipDates.Contains(day);
 
@@ -189,9 +195,30 @@ public sealed class Organisation
     public DailyRoutineReminderTime? FindReminderToday(WorkingCalendar calendar) =>
         DailyRoutineTimes.RemindsAt is { } time && HasDailyRoutineOn(calendar.Today, calendar) ? new DailyRoutineReminderTime(calendar.TimeZoneId, calendar.Today, time) : null;
 
-    /// <summary>Whether today's reminders of the Daily routine are to go out now in <paramref name="calendar" />.</summary>
-    public bool IsDailyRoutineReminderDue(WorkingCalendar calendar) =>
-        FindReminderToday(calendar) is { } reminder && DailyRoutineRemindedOn != reminder.Day && calendar.TimeOfDay >= reminder.Time && calendar.TimeOfDay < DailyRoutineDeadline;
+    /// <summary>Whether it is between the reminder of the Daily routine and its deadline in <paramref name="calendar" />.</summary>
+    public bool IsDailyRoutineReminderTime(WorkingCalendar calendar) =>
+        FindReminderToday(calendar) is { } reminder && calendar.TimeOfDay >= reminder.Time && calendar.TimeOfDay < DailyRoutineDeadline;
+
+    /// <summary>Whether today's reminder of the Daily routine may still go out now in <paramref name="calendar" /> to the person with <paramref name="personId" />.</summary>
+    public bool CanRemindOfDailyRoutine(long personId, WorkingCalendar calendar) =>
+        IsDailyRoutineReminderTime(calendar) && (DailyRoutineRemindedOn != calendar.Today || DailyRoutineUnremindedIds.Contains(personId));
+
+    /// <summary>Settles today's reminders of the Daily routine in <paramref name="calendar" /> for everyone but those with <paramref name="failedIds" />; those settled before stay so.</summary>
+    public void SettleDailyRoutineReminders(IReadOnlyCollection<long> failedIds, WorkingCalendar calendar)
+    {
+        DailyRoutineUnremindedIds = DailyRoutineRemindedOn == calendar.Today ? DailyRoutineUnremindedIds.Intersect(failedIds).ToArray() : failedIds.ToArray();
+        DailyRoutineRemindedOn = calendar.Today;
+    }
+
+    /// <summary>Leaves today without a reminder of the Daily routine when it now is at another time in <paramref name="calendar" /> than <paramref name="before" />, null for none, and that has passed.</summary>
+    public void PassOverDailyRoutineReminder(DailyRoutineReminderTime? before, WorkingCalendar calendar)
+    {
+        if (FindReminderToday(calendar) is not { } reminder || reminder == before || reminder.Time > calendar.TimeOfDay)
+            return;
+
+        DailyRoutineRemindedOn = reminder.Day;
+        DailyRoutineUnremindedIds = [];
+    }
 
     /// <summary>Forgets the Skip dates of the Daily routine before <paramref name="today" />.</summary>
     public void DropPassedSkipDates(DateOnly today) => DailyRoutineSkipDates = DailyRoutineSkipDates.Where(date => date >= today).ToArray();

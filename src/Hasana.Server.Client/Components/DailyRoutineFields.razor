@@ -31,7 +31,7 @@
     <DateListField Id="daily-routine-skip-dates" Label="@Localizer.Name(OrganisationSetting.DailyRoutineSkipDates)" Hint="@Localizer["DailyRoutineSkipDatesHint"]" Passed="Refusal.SkipDatePassed"
                    @bind-Value="Form.DailyRoutineSkipDates"/>
 }
-<DailyRoutinePreview Form="Form"/>
+<DailyRoutinePreview Form="Form" IsWithoutTeam="Form.ShouldNameDailyRoutineTeam && !HasTeamInUse"/>
 
 @code {
     private static readonly IReadOnlyList<DailyRoutineStep> STEPS = Enum.GetValues<DailyRoutineStep>();
@@ -56,7 +56,10 @@
     private IReadOnlyList<long> RetiredIds => Teams.Where(team => team.IsRetired).Select(team => team.Id).ToList();
 
     /// <summary>Whether teams are chosen of which none takes work any more.</summary>
-    private bool IsEveryTeamGone => Form.DailyRoutineTeamIds.Count > 0 && !Teams.Any(team => !team.IsRetired && Form.DailyRoutineTeamIds.Contains(team.Id));
+    private bool IsEveryTeamGone => Form.DailyRoutineTeamIds.Count > 0 && !HasTeamInUse;
+
+    /// <summary>Whether a team is chosen that takes work.</summary>
+    private bool HasTeamInUse => Teams.Any(team => !team.IsRetired && Form.DailyRoutineTeamIds.Contains(team.Id));
 
     private FieldIdentifier TeamsField => FieldIdentifier.Create(() => Form.DailyRoutineTeamIds);
 

@@ -155,6 +155,14 @@ public sealed class OrganisationSettingsForm
         Fill(edit.After);
     }
 
+    /// <summary>Drops the Skip dates before <paramref name="today" />, except those the admin adds.</summary>
+    public void DropPassedSkipDates(DateOnly today)
+    {
+        OrganisationSettingsEdit edit = ToEdit().WithoutPassedSkipDates(today);
+        Before = edit.Before;
+        DailyRoutineSkipDates = edit.After.DailyRoutineSkipDates;
+    }
+
     private void Fill(OrganisationSettingValues settings)
     {
         TimeZone = settings.TimeZone;

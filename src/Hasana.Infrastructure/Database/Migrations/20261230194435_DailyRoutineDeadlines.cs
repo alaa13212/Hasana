@@ -38,6 +38,13 @@ internal partial class DailyRoutineDeadlines : Migration
             nullable: false,
             defaultValue: new DateOnly[0]);
 
+        migrationBuilder.AddColumn<long[]>(
+            name: "daily_routine_unreminded_ids",
+            table: "organisations",
+            type: "bigint[]",
+            nullable: false,
+            defaultValue: new long[0]);
+
         migrationBuilder.AlterColumn<long>(
             name: "inbox_item_id",
             table: "notice_deliveries",
@@ -99,6 +106,10 @@ internal partial class DailyRoutineDeadlines : Migration
 
         migrationBuilder.DropColumn(
             name: "daily_routine_skip_dates",
+            table: "organisations");
+
+        migrationBuilder.DropColumn(
+            name: "daily_routine_unreminded_ids",
             table: "organisations");
 
         migrationBuilder.DropColumn(

@@ -9,7 +9,7 @@ public sealed record OrganisationSettingsEdit(OrganisationSettingValues Before, 
     public IReadOnlyList<OrganisationSettingPart> Changed => OrganisationSettingPart.ALL.Where(part => !part.IsSame(Before, After)).ToList();
 
     /// <summary>This edit without the Skip dates before <paramref name="today" />, except those the admin adds.</summary>
-    public OrganisationSettingsEdit From(DateOnly today) => new(
+    public OrganisationSettingsEdit WithoutPassedSkipDates(DateOnly today) => new(
         Before with { DailyRoutineSkipDates = Before.DailyRoutineSkipDates.Where(date => date >= today).ToArray() },
         After with { DailyRoutineSkipDates = After.DailyRoutineSkipDates.Where(date => date >= today || !Before.DailyRoutineSkipDates.Contains(date)).ToArray() });
 

@@ -1,11 +1,16 @@
+using System.Globalization;
 using System.Net;
 using Hasana.Application.DailyRoutines;
 using Hasana.Application.Localisation;
 using Hasana.Application.People;
+using Hasana.Application.Push;
+using Hasana.Application.Slack;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.DailyRoutines;
 using Hasana.Infrastructure.Database;
@@ -360,6 +365,105 @@ public sealed class DailyRoutineReminderTests(PostgresContainer postgres) : Slac
         await AssertNothingWaitsAsync();
     }
 
+    [Fact]
+    public async Task Someone_whose_check_fails_is_tried_again_and_nobody_else_is_reminded_of_work_that_came_later()
+    {
+        using FakePushDevice monasPhone = new();
+        await PushOf(Mona).TurnOnAsync(monasPhone.Form, Ct);
+        await StartAsync();
+        await PlanAsync(Mona);
+        await ExecuteAsync("CREATE FUNCTION refuse_day() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$");
+        await ExecuteAsync($"CREATE TRIGGER refuse_day BEFORE INSERT ON daily_routine_days FOR EACH ROW WHEN (NEW.person_id = {Huda.Id}) EXECUTE FUNCTION refuse_day()");
+        await CheckAfterAsync(HALF_HOUR);
+
+        await AddLateTaskAsync(Mona);
+        await CheckAfterAsync(MINUTE);
+        Assert.Empty(Titles);
+        await ExecuteAsync("DROP FUNCTION refuse_day CASCADE");
+        await CheckAfterAsync(MINUTE);
+        await CheckAfterAsync(MINUTE);
+
+        Assert.Equal([PLAN], Titles);
+        Assert.Single(TextsToHuda());
+        Assert.Empty(Service.MessagesOf(monasPhone));
+    }
+
+    [Fact]
+    public async Task Each_of_a_persons_devices_gets_one()
+    {
+        using FakePushDevice laptop = new();
+        await Workspace.Server.Api<IPushDeviceService>(Workspace.Server.CreateSessionBrowser(Huda.Id)).TurnOnAsync(laptop.Form, Ct);
+        await StartAsync();
+
+        await CheckAfterAsync(HALF_HOUR);
+        await CheckAfterAsync(MINUTE);
+
+        Assert.Equal([PLAN], Titles);
+        Assert.Equal([PLAN], Service.MessagesOf(laptop).Select(message => Of(message, "title")));
+    }
+
+    [Fact]
+    public async Task What_a_person_chose_to_be_sent_does_not_stop_it()
+    {
+        await StartAsync();
+        foreach (NoticeTopic topic in Enum.GetValues<NoticeTopic>())
+        {
+            await ChooseAsync(topic, false);
+            await ChooseInSlackAsync(topic, false);
+        }
+
+        await CheckAfterAsync(HALF_HOUR);
+
+        Assert.Equal([PLAN], Titles);
+        Assert.Single(TextsToHuda());
+    }
+
+    [Fact]
+    public async Task A_Slack_link_that_Slack_refuses_does_not_stop_the_one_to_the_device()
+    {
+        await StartAsync();
+        (Slack.Error, Slack.RefusedAccount) = ("user_disabled", HUDAS_ACCOUNT);
+        await CheckAfterAsync(HALF_HOUR);
+        Assert.Equal(SlackLinkState.Refused, (await LinkOf(Huda).GetAsync(Ct)).State);
+        Slack.Error = null;
+
+        await CheckAfterAsync(DAY);
+
+        Assert.Equal(2, Titles.Count(title => title.StartsWith("Left in your Daily routine", StringComparison.Ordinal)));
+        Assert.Empty(TextsToHuda());
+    }
+
+    [Fact]
+    public async Task A_Skip_date_stays_a_Working_day_for_everything_else()
+    {
+        await StartAsync();
+        await ChangeSettingsAsync(form => form.DailyRoutineSkipDates = [TODAY.AddDays(1)]);
+        long task = await Huda.QuickAddOwnAsync(ProjectId, "Poster");
+        await SetDueAsync(task, TODAY);
+        await Huda.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = task, Kind = RepeatKind.WorkingDays }, Ct);
+
+        await Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.Equal(TODAY.AddDays(1), await db.Tasks.Where(next => next.Name == "Poster" && next.ClosedAt == null).Select(next => next.DueDate).SingleAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("2027-03-28T11:30:00Z")]
+    [InlineData("2027-10-31T12:30:00Z")]
+    public async Task On_the_day_the_clocks_change_it_goes_at_its_time_by_the_new_clock(string at)
+    {
+        await StartAsync();
+        await ChangeSettingsAsync(form => form.TimeZone = "Europe/London");
+        TimeSpan until = DateTimeOffset.Parse(at, CultureInfo.InvariantCulture) - Workspace.Server.Clock.GetUtcNow();
+
+        await CheckAfterAsync(until - SECOND);
+        Assert.Empty(TextsToHuda());
+        await CheckAfterAsync(SECOND);
+
+        Assert.StartsWith(PLAN, Assert.Single(TextsToHuda()), StringComparison.Ordinal);
+    }
+
     /// <summary>Turns the routine on for everyone, with <paramref name="steps" /> when any are given, for Huda with a phone and Slack.</summary>
     private async Task StartAsync(params DailyRoutineStep[] steps)
     {
@@ -425,14 +529,21 @@ public sealed class DailyRoutineReminderTests(PostgresContainer postgres) : Slac
 
     private async Task<DailyRoutinePhase> PhaseAsync() => (await RoutineOfHuda().GetAsync(Ct)).Phase;
 
-    /// <summary>Gives Huda a task for today, which plans her work.</summary>
-    private async Task PlanAsync() => await SetDueAsync(await Huda.QuickAddOwnAsync(ProjectId, "Poster"), TODAY);
+    /// <summary>Gives <paramref name="member" />, or Huda, a task for today, which plans their work.</summary>
+    private async Task PlanAsync(TestWorkspace.Member? member = null) => await SetDueAsync(await (member ?? Huda).QuickAddOwnAsync(ProjectId, "Poster"), TODAY);
 
-    private async Task<long> AddLateTaskAsync()
+    /// <summary>Gives <paramref name="member" />, or Huda, a task that is late.</summary>
+    private async Task<long> AddLateTaskAsync(TestWorkspace.Member? member = null)
     {
-        long task = await Huda.QuickAddOwnAsync(ProjectId, "Banner");
+        long task = await (member ?? Huda).QuickAddOwnAsync(ProjectId, "Banner");
         await SetDueAsync(task, TODAY.AddDays(-1));
         return task;
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        await db.Database.ExecuteSqlRawAsync(sql, Ct);
     }
 
     private async Task SetDueAsync(long taskId, DateOnly due)
