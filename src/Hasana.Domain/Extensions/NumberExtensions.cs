@@ -11,8 +11,8 @@ public static partial class NumberExtensions
     private const char ARABIC_INDIC_ZERO = '\u0660';
     private const char EASTERN_ARABIC_INDIC_ZERO = '\u06F0';
     private const char ARABIC_DECIMAL_SEPARATOR = '\u066B';
-    private const char ARABIC_GROUP_SEPARATOR = '\u066C';
-    private const char GROUP_SEPARATOR = ',';
+    private const string ARABIC_GROUP_SEPARATOR = "\u066C";
+    private const string GROUP_SEPARATOR = ",";
     private const string GROUPED_FORMAT = "#,##0.############################";
 
     /// <summary><paramref name="value" /> as <paramref name="culture" /> writes it, with a separator between thousands and as many decimals as it has.</summary>
@@ -27,8 +27,8 @@ public static partial class NumberExtensions
     /// <summary>The number a person typed as <paramref name="text" />, in Western or Arabic digits, with or without separators between groups of three; null when it is no <typeparamref name="TNumber" />.</summary>
     public static TNumber? ReadTyped<TNumber>(this string text) where TNumber : struct, INumber<TNumber>
     {
-        string western = text.ToWesternNumber().Replace(ARABIC_GROUP_SEPARATOR, GROUP_SEPARATOR);
-        string ungrouped = InGroupsOfThree().IsMatch(western) ? western.Replace(GROUP_SEPARATOR.ToString(), string.Empty, StringComparison.Ordinal) : western;
+        string western = text.ToWesternNumber().Replace(ARABIC_GROUP_SEPARATOR, GROUP_SEPARATOR, StringComparison.Ordinal);
+        string ungrouped = InGroupsOfThree().IsMatch(western) ? western.Replace(GROUP_SEPARATOR, string.Empty, StringComparison.Ordinal) : western;
         return TNumber.TryParse(ungrouped, NumberStyles.Float, CultureInfo.InvariantCulture, out TNumber number) ? number : null;
     }
 
@@ -43,6 +43,6 @@ public static partial class NumberExtensions
         _ => character,
     };
 
-    [GeneratedRegex(@"^\s*[+-]?[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?\s*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*[+-]?[1-9][0-9]{0,2}(?:" + GROUP_SEPARATOR + @"[0-9]{3})+(?:\.[0-9]*)?\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex InGroupsOfThree();
 }

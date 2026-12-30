@@ -5731,7 +5731,7 @@
     <value>المُسندة إليك</value>
   </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
-    <value>بانتظار طلبات الفريق</value>
+    <value>بانتظار الفرز في طلبات الفريق</value>
   </data>
   <data name="OverviewCountLinkZero" xml:space="preserve">
     <value>{0}: لا مهام</value>
@@ -7318,7 +7318,7 @@
     <value>المعلم التالي</value>
   </data>
   <data name="PortfolioColumnWaitingInIntake" xml:space="preserve">
-    <value>بانتظار طلبات الفريق</value>
+    <value>في طلبات الفريق</value>
   </data>
   <data name="PortfolioCardKind" xml:space="preserve">
     <value>محفظة</value>
@@ -16045,7 +16045,7 @@
     <value>افعل ذلك إذا لم يعد بإمكان صاحب الحساب فتح تطبيق المصادقة، وبعد أن تتأكد من أنه هو من يطلب. عندها يكتفي تسجيل الدخول بكلمة المرور، ويُطلب منه إعداد رمز جديد إن كانت الرموز مطلوبة. تنتهي جلساته خلال 30 دقيقة، ويتوقف وكلاؤه وإشعاراته الفورية فورًا.</value>
   </data>
   <data name="MakeWorkspaceAdmin" xml:space="preserve">
-    <value>تعيين مسؤولًا لمساحة العمل</value>
+    <value>تعيين مسؤول لمساحة العمل</value>
   </data>
   <data name="MakeWorkspaceAdminTitle" xml:space="preserve">
     <value>هل تريد تعيين {0} مسؤولًا لمساحة العمل؟</value>
