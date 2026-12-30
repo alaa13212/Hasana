@@ -13,6 +13,7 @@ public sealed class ReadRoutesTests
     /// <summary>The calls named otherwise than Get or Has that only read. Add one here only when it changes nothing.</summary>
     private static readonly string[] OTHER_READS =
     [
+        "DailyCheckService/FindMissingPermissions",
         "DependencyService/FindLinkable",
         "IntakeService/FindOriginals",
         "InviteService/List",
@@ -30,6 +31,7 @@ public sealed class ReadRoutesTests
         "SearchService/Name",
         "SearchService/Search",
         "SearchService/Suggest",
+        "SlackTieService/FindUnrecognised",
         "TeamRemovalService/Check",
         "TeamService/CountTasksLeftBy",
     ];

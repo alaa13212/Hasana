@@ -174,7 +174,10 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
         Assert.Contains("Zara|–|–|–|✅", RowsOf(await ReportAsync(Language.ENGLISH, ALL)));
 
         await using HasanaDbContext db = Workspace.OpenDatabase();
-        string stored = await db.Database.SqlQueryRaw<string>("SELECT schema_to_xml('public', true, false, '')::text AS \"Value\"").SingleAsync(Ct);
+        string stored = await db.Database.SqlQueryRaw<string>("""
+                                                              SELECT string_agg(query_to_xml(format('SELECT kept::text AS kept FROM %I kept', tablename), true, false, '')::text, '') AS "Value"
+                                                              FROM pg_tables WHERE schemaname = 'public'
+                                                              """).SingleAsync(Ct);
         Assert.Contains(channelName, stored, StringComparison.Ordinal);
         Assert.All([words, poster], secret => Assert.DoesNotContain(secret, stored, StringComparison.Ordinal));
         Assert.All([words, poster], secret => Assert.False(Workspace.Server.Log.Has(secret)));

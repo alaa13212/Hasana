@@ -145,6 +145,7 @@ internal static class EntityReach
         typeof(AsanaGoal),
         typeof(AsanaGoalConnection),
         typeof(BrandLogo),
+        typeof(ChannelMember),
         typeof(CountedSending),
         typeof(DailyCheck),
         typeof(DataProtectionKey),
