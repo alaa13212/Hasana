@@ -15318,7 +15318,7 @@
     }
 
     .calendar:not(.is-week) .calendar-task-text {
-        --least-name: 4.5rem;
+        --least-name: 4rem;
         flex: 1 1 var(--least-name);
         max-inline-size: max-content;
     }

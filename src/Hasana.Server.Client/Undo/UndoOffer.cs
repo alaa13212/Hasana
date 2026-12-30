@@ -12,7 +12,7 @@ public sealed record UndoOffer
     /// <summary>The name of the task changed; null for any other change.</summary>
     public string? TaskName { get; init; }
 
-    /// <summary>What the change of an arrangement or of a Selection, or a merge, did, or what a message of words alone says; null for another change of a task.</summary>
+    /// <summary>What the change of an arrangement or of a Selection, or a merge, did, or what a message of words alone says; null for another change of a task and for a change of a project's dates.</summary>
     public string? Words { get; init; }
 
     /// <summary>Puts back what the change of an arrangement took away, or a project's earlier dates; null when it took nothing, and for a change of a task.</summary>
