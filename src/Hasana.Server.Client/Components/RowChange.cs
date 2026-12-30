@@ -51,6 +51,7 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
         [
             .. made.Before.IsVerdictOffered() && !made.After.IsVerdictOffered() ? [OwedKind.Review] : Array.Empty<OwedKind>(),
             .. made.Before.IsAnswerOffered() && !made.After.IsAnswerOffered() ? [OwedKind.Decision] : Array.Empty<OwedKind>(),
+            .. made.Before.IsLeftToLeads() && !made.After.IsLeftToLeads() ? [OwedKind.StalledAsk] : Array.Empty<OwedKind>(),
         ],
     };
 

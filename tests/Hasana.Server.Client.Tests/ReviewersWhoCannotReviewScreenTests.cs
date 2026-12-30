@@ -139,6 +139,21 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         Assert.Equal([OwedKind.Decision], RowChange.From(new MadeChange<TaskDetail>(owed, settled, Task.CompletedTask)).Settled);
     }
 
+    [Fact]
+    public void A_lead_who_asks_somebody_else_or_cancels_settles_the_stalled_ask_on_their_own_row()
+    {
+        DeliverableView left = Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallLeads = [OMAR] };
+        TaskDetail stalled = DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = ReviewOf(left) with { CanChange = true } };
+        TaskDetail deciding = stalled with { Review = null, DecisionRequests = [Open with { IsStalled = true, IsAuthorDeactivated = true, StallLeads = [OMAR] }] };
+
+        Assert.Equal([OwedKind.StalledAsk], SettledBy(stalled, stalled with { Review = ReviewOf(left with { IsStalled = false }) }));
+        Assert.Equal([OwedKind.StalledAsk], SettledBy(stalled, stalled with { Review = stalled.Review!.Cancelled(OMAR) }));
+        Assert.Equal([OwedKind.StalledAsk], SettledBy(deciding, deciding with { DecisionRequests = [Open] }));
+        Assert.Empty(SettledBy(stalled with { DecisionRequests = deciding.DecisionRequests }, deciding));
+
+        static IReadOnlyList<OwedKind> SettledBy(TaskDetail before, TaskDetail after) => RowChange.From(new MadeChange<TaskDetail>(before, after, Task.CompletedTask)).Settled;
+    }
+
     [Theory]
     [InlineData("en", "Not asked again, can no longer review: \u2068Sara Nasser\u2069", "Required, but can no longer review: \u2068Mona Al-Saud\u2069", "Earlier approvals still count")]
     [InlineData("ar", "لن يُطلب منهم مجددًا، إذ لم يعد بإمكانهم المراجعة: \u2068Sara Nasser\u2069", "مراجعون إلزاميون لم يعد بإمكانهم المراجعة: \u2068Mona Al-Saud\u2069", "تبقى الموافقات السابقة محسوبة")]

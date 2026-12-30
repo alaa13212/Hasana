@@ -11,4 +11,7 @@ public enum OwedKind
 
     /// <summary>The answers to a Wizard round, which have no date.</summary>
     WizardRound,
+
+    /// <summary>Asking somebody else for a stalled review or decision in place of its deactivated Author, which has no date.</summary>
+    StalledAsk,
 }

@@ -563,6 +563,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             SELECT {KIND_ROUTING_TEAM} AS "Kind", r.team_id AS "Id" FROM decision_requests q JOIN decision_rounds r ON q.id = r.request_id WHERE q.task_id = ANY({taskIds}) AND r.team_id IS NOT NULL
             UNION ALL
             SELECT {KIND_ANSWERER} AS "Kind", a.person_id AS "Id" FROM wizard_asks a WHERE a.task_id = ANY({taskIds})
+            UNION ALL
+            SELECT {KIND_ANSWERER} AS "Kind", unnest(d.stall_told_ids) AS "Id" FROM deliverables d JOIN work_reviews w ON d.review_id = w.id WHERE w.task_id = ANY({taskIds})
+            UNION ALL
+            SELECT {KIND_ANSWERER} AS "Kind", unnest(q.stall_told_ids) AS "Id" FROM decision_requests q WHERE q.task_id = ANY({taskIds})
             """).ToListAsync(cancellationToken);
         List<long> assignees = [];
         List<long> assigneeTeams = [];
@@ -593,7 +597,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         List<AnswerSeat> rounds = await db.DecisionRequests.AsNoTracking().IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId))
             .SelectMany(request => request.Rounds.Select(round => new AnswerSeat(round.DeciderId, round.TeamId))).ToListAsync(cancellationToken);
         List<long> askedIds = await db.WizardAsks.AsNoTracking().IgnoreQueryFilters().Where(ask => taskIds.Contains(ask.TaskId)).Select(ask => ask.PersonId).Distinct().ToListAsync(cancellationToken);
-        return new TaskPeople(assigneeIds, [.. reviewerIds, .. askedIds, .. rounds.Select(round => round.DeciderId).OfType<long>()], [.. reviewTeamIds, .. rounds.Select(round => round.TeamId).OfType<long>()], []);
+        List<long[]> toldIds = await deliverables.Where(deliverable => deliverable.StallToldIds.Length > 0).Select(deliverable => deliverable.StallToldIds)
+            .Concat(db.DecisionRequests.IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId) && request.StallToldIds.Length > 0).Select(request => request.StallToldIds)).ToListAsync(cancellationToken);
+        return new TaskPeople(assigneeIds, [.. reviewerIds, .. askedIds, .. toldIds.SelectMany(told => told), .. rounds.Select(round => round.DeciderId).OfType<long>()], [.. reviewTeamIds, .. rounds.Select(round => round.TeamId).OfType<long>()], []);
     }
 
     /// <summary>Adds <paramref name="people" /> to those whose My Tasks and Workloads are reached.</summary>

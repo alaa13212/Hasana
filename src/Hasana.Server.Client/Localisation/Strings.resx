@@ -16062,6 +16062,24 @@
   <data name="StandsInFor" xml:space="preserve">
     <value>Stands in for {0}</value>
   </data>
+  <data name="OwedKindStalledAskZero" xml:space="preserve">
+    <value>Nothing stalled</value>
+  </data>
+  <data name="OwedKindStalledAskOne" xml:space="preserve">
+    <value>Stalled: ask somebody else</value>
+  </data>
+  <data name="OwedKindStalledAskTwo" xml:space="preserve">
+    <value>{0} stalled: ask somebody else</value>
+  </data>
+  <data name="OwedKindStalledAskFew" xml:space="preserve">
+    <value>{0} stalled: ask somebody else</value>
+  </data>
+  <data name="OwedKindStalledAskMany" xml:space="preserve">
+    <value>{0} stalled: ask somebody else</value>
+  </data>
+  <data name="OwedKindStalledAskOther" xml:space="preserve">
+    <value>{0} stalled: ask somebody else</value>
+  </data>
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>This cannot go on until you ask somebody else.</value>
   </data>

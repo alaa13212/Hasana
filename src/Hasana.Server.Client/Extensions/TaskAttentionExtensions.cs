@@ -75,6 +75,11 @@ public static class TaskAttentionExtensions
     /// <summary>Whether the person may decide, route or ask again on an open Decision request of the task.</summary>
     public static bool IsAnswerOffered(this TaskDetail task) => (task.DecisionRequests ?? []).Any(IsAnswerOffered);
 
+    /// <summary>Whether leads have to ask somebody else for something stalled of the task, in place of its deactivated Author.</summary>
+    public static bool IsLeftToLeads(this TaskDetail task) =>
+        (task.Review?.Deliverables ?? []).Any(deliverable => deliverable is { IsStalled: true, StallLeads.Count: > 0 })
+        || (task.DecisionRequests ?? []).Any(decision => decision is { IsStalled: true, StallLeads.Count: > 0 });
+
     /// <summary>Whether the deliverable, which the review needs, stands still until its Author asks someone.</summary>
     private static bool IsLackingReviewer(this DeliverableView deliverable) => deliverable is { IsUnasked: true, IsOptional: false };
 

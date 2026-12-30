@@ -263,6 +263,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         Reviews.Work?.UndoFinality(change.FinalVerdictIds);
         UndoWithdraw(withdrawn);
         Task.UndoStatusChange(change);
+        Reviews.ForgetEndedStalls();
         Reviews.NoteAwaitedOn(Task, now);
         return true;
     }

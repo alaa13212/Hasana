@@ -66,7 +66,7 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
                 AnswererId = ask.PersonId,
             })
             .ToListAsync(cancellationToken);
-        return [.. reviews, .. decisions, .. wizardRounds];
+        return [.. reviews, .. decisions, .. wizardRounds, .. await ReadStalledAsync(taskIds, teamIds, cancellationToken)];
     }
 
     public async Task<WaitingAnswers> ReadOwedAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
@@ -74,6 +74,25 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
         IReadOnlyList<WaitingAnswer> answers = await ReadWaitingAsync(taskIds, [], cancellationToken);
         long[] teamIds = answers.Select(answer => answer.TeamId).OfType<long>().Distinct().ToArray();
         return new WaitingAnswers(answers, teamIds.Length == 0 ? new Dictionary<long, long[]>() : await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken));
+    }
+
+    /// <summary>What the leads have to ask somebody else for on the open tasks among <paramref name="taskIds" /> and those of the teams with <paramref name="teamIds" />.</summary>
+    private async Task<IReadOnlyList<WaitingAnswer>> ReadStalledAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken)
+    {
+        List<StalledAsk> stalled = await db.StalledAsks().Where(ask => taskIds.Contains(ask.TaskId) || teamIds.Contains(ask.TeamId)).ToListAsync(cancellationToken);
+        Dictionary<long, long[]> leads = await db.ReadNearestLeadsAsync(stalled.Select(ask => ask.TeamId).Distinct().ToArray(), cancellationToken);
+        return stalled.Where(ask => leads[ask.TeamId].Contains(ask.ToldId)).Select(ask => new WaitingAnswer
+        {
+            TaskId = ask.TaskId,
+            Kind = OwedKind.StalledAsk,
+            ItemId = ask.ItemId,
+            DueDate = null,
+            AuthorId = ask.AuthorId,
+            TeamId = null,
+            AskedAt = ask.AskedAt,
+            AnswererId = ask.CanAsk ? ask.ToldId : null,
+            StallLeadId = ask.ToldId,
+        }).ToList();
     }
 
     /// <summary>What <see cref="QueryAsync(long, CancellationToken)" /> finds, of the answers to Wizard rounds those that <paramref name="isAskKept" /> passes.</summary>
@@ -89,6 +108,12 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
             .Select(round => new OwedAnswer { TaskId = round.Request.TaskId, Kind = OwedKind.Decision, DueDate = round.AnswerBy, AskedAt = round.AskedAt });
         IQueryable<OwedAnswer> wizardRounds = db.WaitingWizardAsks().Where(ask => ask.PersonId == personId).Where(isAskKept)
             .Select(ask => new OwedAnswer { TaskId = ask.TaskId, Kind = OwedKind.WizardRound, DueDate = null, AskedAt = ask.AskedAt });
-        return reviews.Concat(decisions).Concat(wizardRounds);
+        IQueryable<OwedAnswer> answers = reviews.Concat(decisions).Concat(wizardRounds);
+        long[] led = await db.ReadLedTeamsAsync(personId, cancellationToken);
+        if (led.Length == 0)
+            return answers;
+
+        return answers.Concat(db.StalledAsks().Where(ask => ask.ToldId == personId && ask.CanAsk && led.Contains(ask.TeamId))
+            .Select(ask => new OwedAnswer { TaskId = ask.TaskId, Kind = OwedKind.StalledAsk, DueDate = null, AskedAt = ask.AskedAt }));
     }
 }

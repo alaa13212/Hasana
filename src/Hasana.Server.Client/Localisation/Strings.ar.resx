@@ -16062,6 +16062,24 @@
   <data name="StandsInFor" xml:space="preserve">
     <value>ينوب عن {0}</value>
   </data>
+  <data name="OwedKindStalledAskZero" xml:space="preserve">
+    <value>لا شيء متوقف</value>
+  </data>
+  <data name="OwedKindStalledAskOne" xml:space="preserve">
+    <value>طلب متوقف: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskTwo" xml:space="preserve">
+    <value>طلبان متوقفان: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskFew" xml:space="preserve">
+    <value>{0} طلبات متوقفة: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskMany" xml:space="preserve">
+    <value>{0} طلبًا متوقفًا: اطلب من شخص آخر</value>
+  </data>
+  <data name="OwedKindStalledAskOther" xml:space="preserve">
+    <value>{0} طلب متوقف: اطلب من شخص آخر</value>
+  </data>
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>لا يمكن المتابعة حتى تطلب من شخص آخر.</value>
   </data>

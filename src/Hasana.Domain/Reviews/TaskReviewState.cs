@@ -105,6 +105,13 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// </summary>
     public IReadOnlyList<Stall> TakeStalls(TaskItem task, IReadOnlyList<long> leadIds) => Stallables.ToList().SelectMany(stallable => stallable.TakeStalls(task.IsClosed, leadIds)).ToList();
 
+    /// <summary>Forgets who was told of what is no longer stalled.</summary>
+    public void ForgetEndedStalls()
+    {
+        foreach (IStallable stallable in Stallables)
+            stallable.ForgetEndedStall();
+    }
+
     /// <summary>Notes on every deliverable who is waited for.</summary>
     public void NoteAwaited()
     {
