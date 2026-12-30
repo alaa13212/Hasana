@@ -204,7 +204,7 @@ internal static class DefaultServerAnswers
     public static readonly IReadOnlyList<WeeklyCapacityLine> CAPACITY_DEFAULTS =
     [
         new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, null),
-        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), null, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfNumber("Story points"), null, null),
     ];
 
     public static readonly TeamList TEAM_LIST = new(true,

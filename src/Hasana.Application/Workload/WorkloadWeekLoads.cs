@@ -4,7 +4,7 @@ using Hasana.Domain.Capacity;
 namespace Hasana.Application.Workload;
 
 /// <summary>
-///     Sums the load of a member's weeks in a measure: in task count, a task counts once in every week it spans; in a number field, its value is
+///     Sums the load of a member's weeks in a measure: in task count, a task counts once in every week it spans; in a custom field, its value is
 ///     spread evenly over the working days it spans, or falls in the week of its Due date when it spans none.
 /// </summary>
 public sealed class WorkloadWeekLoads(WorkingCalendar calendar, WeeklyCapacityMeasure measure)

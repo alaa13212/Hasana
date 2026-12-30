@@ -114,6 +114,8 @@ public sealed class FormQuestionForm
         {
             CustomFieldKind.Text => FormQuestionKind.ShortText,
             CustomFieldKind.Number => FormQuestionKind.Number,
+            CustomFieldKind.Date => FormQuestionKind.Date,
+            CustomFieldKind.Duration => FormQuestionKind.Duration,
             CustomFieldKind.Dropdown => FormQuestionKind.SingleChoice,
             _ => throw new ArgumentOutOfRangeException(nameof(field), field.Kind, null),
         });

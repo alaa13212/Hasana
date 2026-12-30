@@ -1,0 +1,19 @@
+@inherits InputBase<int?>
+@using System.Diagnostics.CodeAnalysis
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<input @attributes="AdditionalAttributes" type="text" autocomplete="off" maxlength="@Duration.MAX_TEXT_LENGTH" class="@CssClass" @bind="CurrentValueAsString"/>
+
+@code {
+    protected override string? FormatValueAsString(int? value) => value is { } seconds ? Localizer.DurationText(seconds) : null;
+
+    protected override bool TryParseValueFromString(string? value, out int? result, [NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        result = Duration.Read(value);
+        bool isRead = result is not null || string.IsNullOrWhiteSpace(value);
+        validationErrorMessage = isRead ? null : Localizer["DurationNeeded"].Value;
+        return isRead;
+    }
+}

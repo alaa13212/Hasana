@@ -60,6 +60,7 @@ internal static class FormFillingExtensions
         FormQuestionKind.ShortText => answer.Line.ReplaceLineEndings(" ").Trim(),
         FormQuestionKind.Number => answer.Number!.Value.ToGroupedString(CultureInfo.InvariantCulture),
         FormQuestionKind.Date => answer.Date!.Value.ToIsoDate(),
+        FormQuestionKind.Duration => Duration.Write(answer.Seconds!.Value),
         FormQuestionKind.SingleChoice => answer.PickedOptions.Single().Name,
         FormQuestionKind.YesNo => FormStrings.Get(answer.PickedOptions.Single().IsYes == true ? YES_KEY : NO_KEY, LanguageOf(answer.Question.Label)),
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer.Question.Kind, null),

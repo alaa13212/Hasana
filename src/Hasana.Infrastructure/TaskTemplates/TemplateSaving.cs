@@ -93,7 +93,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         IReadOnlyList<TemplateTaskField> held = task.FieldValues();
         foreach ((long fieldId, FieldAnswer answer) in answers.Where(entry => !entry.Value.IsEmpty))
         {
-            if (held.SingleOrDefault(field => field.CustomFieldId == fieldId) is { } value && new FieldAnswer(value.Text, value.Number, value.OptionId) == answer)
+            if (held.SingleOrDefault(field => field.CustomFieldId == fieldId) is { } value && FieldAnswer.From(value) == answer)
                 continue;
 
             if (!offer.IsFieldListed(fieldId, projectIds))

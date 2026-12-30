@@ -36,5 +36,11 @@ public readonly record struct FilterFieldLook(FilterFieldGroup Group, IconName I
         _ => new(FilterFieldGroup.Details, IconName.Exchange),
     };
 
-    private static IconName IconOf(CustomFieldKind? kind) => kind == CustomFieldKind.Dropdown ? IconName.BulletList : IconName.LetterCase;
+    private static IconName IconOf(CustomFieldKind? kind) => kind switch
+    {
+        CustomFieldKind.Dropdown => IconName.BulletList,
+        CustomFieldKind.Date => IconName.Calendar,
+        CustomFieldKind.Duration => IconName.Clock,
+        _ => IconName.LetterCase,
+    };
 }

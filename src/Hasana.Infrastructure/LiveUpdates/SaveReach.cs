@@ -55,7 +55,7 @@ internal sealed class SaveReach
     /// <summary>The goals that changed or that an Access request asks for, which reach the pages of every goal above them and of those directly under them, and the projects and portfolios showing them.</summary>
     public HashSet<long> ConnectedGoalIds { get; } = new();
 
-    /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
+    /// <summary>Whether the save changed a Number or Duration field, which reaches every Workload.</summary>
     public bool IsEveryWorkloadReached { get; set; }
 
     /// <summary>The items reached on their own, whose Workloads, portfolios and people the save leaves as they were.</summary>

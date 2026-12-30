@@ -363,6 +363,22 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public async Task All_get_a_duration_typed_as_hours_and_minutes(string code)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0) { Links = [LinkOf(12), LinkOf(13)], Fields = [new SelectionField("Launch", new CustomFieldSummary(9, "Effort", CustomFieldKind.Duration, []))] });
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await OpenAsync(page, "more");
+        await page.Find("#selection-field-9").ClickAsync();
+        await page.Find("#selection-field-value").ChangeAsync("1h 30m");
+        await page.Find("#selection-form-field-form").SubmitAsync();
+
+        SelectionFieldForm answer = Assert.Single(Server.Sent<ISelectionService, SelectionFieldForm>(service => service.SetFieldValueAsync(default!, default)));
+        Assert.Equal((9, 5400), (answer.FieldId, answer.Seconds));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public async Task Requests_are_triaged_together_and_what_no_task_allows_is_not_offered(string code)
     {
         UseLanguage(code);

@@ -12,9 +12,13 @@ internal sealed record FieldMap(long Id, CustomFieldKind Kind, IReadOnlyDictiona
     public FieldAnswer AnswerOf(JsonObject value, WorkingCalendar calendar) => Kind switch
     {
         CustomFieldKind.Number => new FieldAnswer(null, value["number_value"].AsNumber(), null),
+        CustomFieldKind.Date => default(FieldAnswer) with { Date = DayOf(value["date_value"], calendar) },
+        CustomFieldKind.Duration => default(FieldAnswer) with { Seconds = value["number_value"].AsNumber() is { } minutes ? Duration.OfMinutes(minutes) : null },
         CustomFieldKind.Dropdown => new FieldAnswer(null, null, OptionOf(value["enum_value"] as JsonObject)),
         _ => new FieldAnswer((value["text_value"].AsText() ?? value.FieldTextIn(calendar) ?? string.Empty).Trim().CutTo(CustomField.MAX_TEXT_LENGTH).NullIfBlank(), null, null),
     };
+
+    private static DateOnly? DayOf(JsonNode? date, WorkingCalendar calendar) => date?["date_time"].AsMoment() is { } moment ? calendar.DayOf(moment) : date?["date"].AsDay();
 
     private long? OptionOf(JsonObject? chosen)
     {

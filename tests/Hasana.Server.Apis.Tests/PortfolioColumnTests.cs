@@ -145,6 +145,16 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal([new PortfolioFieldAnswer(budget, null, 13, null)], Assert.Single((await ReadAsync(_omar)).Projects).Values);
     }
 
+    [Theory]
+    [InlineData(CustomFieldKind.Date)]
+    [InlineData(CustomFieldKind.Duration)]
+    public async Task A_date_or_a_duration_field_is_refused(CustomFieldKind kind)
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownFieldKind, () => FieldAsync("Ship by", kind));
+
+        Assert.Empty((await ReadAsync(_mona)).Fields);
+    }
+
     [Fact]
     public async Task A_value_is_refused_for_the_wrong_kind_an_item_not_listed_or_not_readable_and_anyone_who_may_not_change_the_portfolio()
     {

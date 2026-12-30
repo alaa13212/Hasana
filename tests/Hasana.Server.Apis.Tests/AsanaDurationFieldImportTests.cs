@@ -16,7 +16,7 @@ public sealed class AsanaDurationFieldImportTests(PostgresContainer postgres) : 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_duration_arrives_as_a_number_of_minutes_whose_name_says_so(bool isListedByWorkspace)
+    public async Task A_projects_duration_arrives_as_one_and_a_portfolios_as_a_number_of_minutes_whose_name_says_so(bool isListedByWorkspace)
     {
         const string effort = """{"gid":"71","name":"Effort","type":"number","format":"duration"}""";
         const string budget = """{"gid":"72","name":"Budget","type":"number","format":"currency"}""";
@@ -36,21 +36,21 @@ public sealed class AsanaDurationFieldImportTests(PostgresContainer postgres) : 
         await Crawl.LoadEverythingAsync();
 
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        (string, CustomFieldKind, decimal?)[] expected = [("Effort (minutes)", CustomFieldKind.Number, 1440m), ("Budget", CustomFieldKind.Number, 12.5m)];
-        var ofTask = await db.TaskFieldValues.OrderBy(value => value.CustomField.Position).Select(value => new { value.CustomField.Name, value.CustomField.Kind, value.Number }).ToListAsync(Ct);
-        Assert.Equal(expected, ofTask.Select(value => (value.Name, value.Kind, value.Number)));
+        var ofTask = await db.TaskFieldValues.OrderBy(value => value.CustomField.Position).Select(value => new { value.CustomField.Name, value.CustomField.Kind, value.Number, value.Seconds }).ToListAsync(Ct);
+        Assert.Equal([("Effort", CustomFieldKind.Duration, null, 86400), ("Budget", CustomFieldKind.Number, 12.5m, null)], ofTask.Select(value => (value.Name, value.Kind, value.Number, value.Seconds)));
         var ofProject = await db.PortfolioFieldValues.OrderBy(value => value.PortfolioField.Position).Select(value => new { value.PortfolioField.Name, value.PortfolioField.Kind, value.Number }).ToListAsync(Ct);
-        Assert.Equal(expected, ofProject.Select(value => (value.Name, value.Kind, value.Number)));
+        Assert.Equal([("Effort (minutes)", CustomFieldKind.Number, 1440m), ("Budget", CustomFieldKind.Number, 12.5m)], ofProject.Select(value => (value.Name, value.Kind, value.Number)));
         Assert.Equal("Effort: 24h 00m\\\nBudget: $12.50", (await db.Goals.SingleAsync(goal => goal.AsanaGid == "6001", Ct)).Description);
     }
 
     [Fact]
-    public async Task Durations_with_long_or_equal_names_keep_the_unit_and_stay_apart()
+    public async Task A_portfolios_durations_with_long_or_equal_names_keep_the_unit_and_stay_apart()
     {
         string longName = new('a', 200);
         string[] names = [longName, longName, "Effort", "effort", "Effort (minutes)", "Effort (2)"];
         string settings = string.Join(',', names.Select((name, index) => $$$"""{"gid":"{{{index}}}","custom_field":{"gid":"7{{{index}}}","name":"{{{name}}}","type":"number","format":"duration"}}"""));
-        Crawl.Describe("1001", $$$"""{"custom_field_settings":[{{{settings}}},{"gid":"9","custom_field":{"gid":"79","name":"Effort (minutes)","type":"number","format":"none"}}]}""");
+        Crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
+        Crawl.DescribePortfolio("4001", $$$"""{"custom_field_settings":[{{{settings}}},{"gid":"9","custom_field":{"gid":"79","name":"Effort (minutes)","type":"number","format":"none"}}]}""");
         await Crawl.CrawlAsync();
 
         await Crawl.LoadEverythingAsync();
@@ -60,6 +60,6 @@ public sealed class AsanaDurationFieldImportTests(PostgresContainer postgres) : 
             [
                 new string('a', 190) + " (minutes)", new string('a', 184) + " (2) (minutes)", "Effort (minutes)", "effort (2) (minutes)", "Effort (3) (minutes)", "Effort (2) (2) (minutes)", "Effort (minutes) (2)",
             ],
-            await db.CustomFields.OrderBy(field => field.Position).Select(field => field.Name).ToListAsync(Ct));
+            await db.PortfolioFields.OrderBy(field => field.Position).Select(field => field.Name).ToListAsync(Ct));
     }
 }

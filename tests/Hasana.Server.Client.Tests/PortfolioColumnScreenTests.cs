@@ -356,6 +356,7 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
 
         page.Find("#portfolio-actions-button").Click();
         Assert.Equal(create, page.Find("#new-field-open").TextContent.Trim());
+        Assert.Equal(3, page.FindAll("#new-field-kind option").Count);
         page.Find("#new-field-name").Change("Risk");
         page.Find("#new-field-kind").Change(((int)CustomFieldKind.Dropdown).ToString(CultureInfo.InvariantCulture));
         page.Find("#new-field-options-add").Click();

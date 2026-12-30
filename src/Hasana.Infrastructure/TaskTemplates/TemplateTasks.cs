@@ -151,10 +151,15 @@ internal sealed class TemplateTasks(
         {
             foreach (TemplateTaskField value in plan.Fields)
             {
-                if (offer.IsFieldListed(value.CustomFieldId, projectIds))
-                    db.TaskFieldValues.Add(new TaskFieldValue { Task = task, CustomFieldId = value.CustomFieldId, Text = value.Text, Number = value.Number, OptionId = value.OptionId });
-                else
+                if (!offer.IsFieldListed(value.CustomFieldId, projectIds))
+                {
                     leftOut.Add(value, skippedIds);
+                    continue;
+                }
+
+                TaskFieldValue given = TaskFieldValue.From(value.CustomFieldId, value);
+                given.Task = task;
+                db.TaskFieldValues.Add(given);
             }
 
             foreach (TemplateTaskTag tag in plan.Tags)

@@ -1,5 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Filtering
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -9,6 +11,14 @@
     {
         case FilterFieldKind.Text:
             <CommitInput Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" Value="@First" ValueChanged="SetOneAsync" MaxLength="FilterRules.MAX_VALUE_LENGTH" Class="w-48"/>
+            break;
+        case FilterFieldKind.Number when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Duration:
+            <CommitField Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" Placeholder="@Localizer["FilterTypeDuration"]" MaxLength="Duration.MAX_TEXT_LENGTH" Class="w-36"
+                         Saved="@(Condition.Number() is { } seconds ? Localizer.DurationText(seconds) : string.Empty)" SaveOf="SaveDurationOf">
+                <Refused>
+                    <p class="text-sm text-error" role="alert">@Localizer["DurationNeeded"]</p>
+                </Refused>
+            </CommitField>
             break;
         case FilterFieldKind.Number:
             <CommitInput Id="@($"{Id}-value")" Label="@Localizer["FilterValue"]" Value="@First" ValueChanged="SetOneAsync" Type="number" Step="any" Class="w-28"/>
@@ -78,6 +88,13 @@
     }
 
     private Task SetOneAsync(string value) => SetAsync(value.Length == 0 ? [] : [value]);
+
+    /// <summary>The change to the duration typed, or to none when the input is empty; null for one that cannot be read.</summary>
+    private Func<Task>? SaveDurationOf(string text)
+    {
+        int? seconds = Duration.Read(text);
+        return seconds is not null || string.IsNullOrWhiteSpace(text) ? () => SetOneAsync(seconds?.ToInvariantString() ?? string.Empty) : null;
+    }
 
     private Task SetDayAsync(RelativeDay kind)
     {

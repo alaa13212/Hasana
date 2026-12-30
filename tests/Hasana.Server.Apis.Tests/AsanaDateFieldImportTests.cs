@@ -1,3 +1,5 @@
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,9 +25,9 @@ public sealed class AsanaDateFieldImportTests(PostgresContainer postgres) : Asan
         """;
 
     [Theory]
-    [InlineData("America/Los_Angeles", "2026-01-01 19:30")]
-    [InlineData("Pacific/Kiritimati", "2026-01-02 17:30")]
-    public async Task A_date_arrives_as_its_day_and_one_with_a_time_as_both_in_the_organisations_time_zone(string timeZone, string moment)
+    [InlineData("America/Los_Angeles", "2026-01-01 19:30", "2026-01-01")]
+    [InlineData("Pacific/Kiritimati", "2026-01-02 17:30", "2026-01-02")]
+    public async Task A_projects_date_arrives_as_its_day_and_a_portfolios_as_text_with_its_time_in_the_organisations_time_zone(string timeZone, string moment, string day)
     {
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.TimeZone, timeZone), Ct);
@@ -44,7 +46,9 @@ public sealed class AsanaDateFieldImportTests(PostgresContainer postgres) : Asan
         await Crawl.LoadEverythingAsync();
 
         string?[] expected = ["2026-01-01", moment, "Lina Haddad"];
-        Assert.Equal(expected, await db.TaskFieldValues.Where(value => value.Task.AsanaGid == "2001").OrderBy(value => value.CustomField.Position).Select(value => value.Text).ToListAsync(Ct));
+        var ofTask = await db.TaskFieldValues.Where(value => value.Task.AsanaGid == "2001").OrderBy(value => value.CustomField.Position).Select(value => new { value.CustomField.Kind, value.Date, value.Text }).ToListAsync(Ct);
+        Assert.Equal([(CustomFieldKind.Date, new DateOnly(2026, 1, 1), null), (CustomFieldKind.Date, day.ParseIsoDate(), null), (CustomFieldKind.Text, null, "Lina Haddad")],
+            ofTask.Select(value => (value.Kind, value.Date, value.Text)));
         Assert.Equal(expected, await db.PortfolioFieldValues.Where(value => value.PortfolioItem.ProjectId != null).OrderBy(value => value.PortfolioField.Position).Select(value => value.Text).ToListAsync(Ct));
         Assert.Equal(expected, await db.PortfolioFieldValues.Where(value => value.PortfolioItem.NestedPortfolioId != null).OrderBy(value => value.PortfolioField.Position).Select(value => value.Text).ToListAsync(Ct));
         Assert.Equal($"Day: 2026-01-01\\\nMoment: {moment}\\\nSponsors: Lina Haddad", (await db.Goals.SingleAsync(goal => goal.AsanaGid == "6001", Ct)).Description);

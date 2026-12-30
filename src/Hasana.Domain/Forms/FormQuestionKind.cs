@@ -24,6 +24,9 @@ public enum FormQuestionKind
     /// <summary>A date.</summary>
     Date,
 
+    /// <summary>A length of time in hours and minutes.</summary>
+    Duration,
+
     /// <summary>Files and links.</summary>
     Files,
 

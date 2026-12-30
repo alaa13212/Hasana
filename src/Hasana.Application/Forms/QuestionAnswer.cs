@@ -56,6 +56,10 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     [LeftOut(Refusal.RequestedDateInPast, When = nameof(IsRequestedInPast))]
     public DateOnly? Date { get; set; }
 
+    /// <summary>The answer to a duration question, in whole minutes.</summary>
+    [Chosen(Refusal.MissingAnswer, When = nameof(IsDurationNeeded))]
+    public int? Seconds { get; set; }
+
     /// <summary>The files and links that answer a question for files.</summary>
     [LeftOut(Refusal.FilesStillUploading, When = nameof(IsUploading))]
     [NotEmpty(Refusal.MissingAnswer, When = nameof(IsFileNeeded))]
@@ -75,6 +79,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         FormQuestionKind.Number => nameof(Number),
         _ when Question.Kind.HasOptions() => nameof(Picked),
         FormQuestionKind.Date => nameof(Date),
+        FormQuestionKind.Duration => nameof(Seconds),
         FormQuestionKind.Files => nameof(Files),
         _ => throw new ArgumentOutOfRangeException(nameof(Question), Question.Kind, null),
     };
@@ -91,6 +96,8 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     public bool IsPickNeeded => Question.IsRequired && Question.Kind.HasOptions();
 
     public bool IsDateNeeded => !IsSettled && IsNeeded(FormQuestionKind.Date);
+
+    public bool IsDurationNeeded => IsNeeded(FormQuestionKind.Duration);
 
     public bool IsFileNeeded => IsNeeded(FormQuestionKind.Files);
 
@@ -126,6 +133,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         FormQuestionKind.Number => Number is not null,
         _ when Question.Kind.HasOptions() => Picked.Count > 0,
         FormQuestionKind.Date => Date is not null,
+        FormQuestionKind.Duration => Seconds is not null,
         FormQuestionKind.Files => Files.Count > 0,
         FormQuestionKind.Heading => false,
         _ => throw new ArgumentOutOfRangeException(nameof(Question), Question.Kind, null),
@@ -134,7 +142,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     /// <summary>How many files someone without an account uploaded for the question, none while it does not show.</summary>
     private int OutsideFiles => IsShown ? Files.Count(file => file.Seal is not null) : 0;
 
-    /// <summary>Takes the answer sent; false, taking nothing, when it holds a part the question's kind does not, or picks an option the question does not have or more than it takes.</summary>
+    /// <summary>Takes the answer sent; false, taking nothing, when it holds a part the question's kind does not or a duration not in whole minutes, or picks an option the question does not have or more than it takes.</summary>
     public bool Take(SubmittedAnswer answer)
     {
         FormQuestionKind kind = Question.Kind;
@@ -142,6 +150,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         bool isOfKind = (answer.Text is null || kind.TextRoom() > 0)
                         && (answer.Number is null || kind == FormQuestionKind.Number)
                         && (answer.Date is null || kind == FormQuestionKind.Date)
+                        && (answer.Seconds is not { } seconds || (kind == FormQuestionKind.Duration && Duration.IsValid(seconds)))
                         && (answer.OptionIds is null || kind.HasOptions())
                         && (answer.Files is null || kind == FormQuestionKind.Files);
         if (!isOfKind || !picked.All(IsOffered) || (picked.Count > 1 && kind != FormQuestionKind.MultipleChoice))
@@ -154,6 +163,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
 
         Number = answer.Number;
         Date = answer.Date;
+        Seconds = answer.Seconds;
         Picked = picked;
         Files = answer.Files ?? [];
         return true;
@@ -168,7 +178,8 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         if (IsSettled)
             return;
 
-        (Line, Text, Number, Date, Files, Picked) = (earlier.Line, earlier.Text, earlier.Number, earlier.IsTaskDate ? TaskDate : earlier.Date, earlier.Files, earlier.Picked.Where(IsOffered).ToList());
+        (Line, Text, Number, Seconds) = (earlier.Line, earlier.Text, earlier.Number, earlier.Seconds);
+        (Date, Files, Picked) = (earlier.IsTaskDate ? TaskDate : earlier.Date, earlier.Files, earlier.Picked.Where(IsOffered).ToList());
     }
 
     /// <summary>The answer, to be sent.</summary>
@@ -183,6 +194,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         },
         Number = Number,
         Date = Date,
+        Seconds = Seconds,
         OptionIds = Question.Kind.HasOptions() ? Picked.ToList() : null,
         Files = Question.Kind == FormQuestionKind.Files ? Files.ToList() : null,
     };

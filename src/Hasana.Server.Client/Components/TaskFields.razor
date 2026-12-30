@@ -1,8 +1,8 @@
 @inherits TaskPartBase
-@using System.Globalization
 @using Hasana.Application.Extensions
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject ICustomFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -25,6 +25,14 @@
                                     ValueChanged="@(optionId => Set(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"/>
                 </div>
             }
+            else if (field.Kind == CustomFieldKind.Date)
+            {
+                <div @key="field.FieldId" class="field-row">
+                    <span class="label">@LabelOf(field)</span>
+                    <DatePicker Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" IsLabelHidden="true" IsClearable="true" TriggerClass="input-sm" Placeholder="@Localizer["EmptyField"]" Value="field.Date"
+                                ValueChanged="@(date => Set(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, Date = date }))"/>
+                </div>
+            }
             else
             {
                 SetFieldValueForm answer = FormOf(field);
@@ -34,6 +42,10 @@
                         @if (field.Kind == CustomFieldKind.Number)
                         {
                             <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" IsWhole="false" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
+                        }
+                        else if (field.Kind == CustomFieldKind.Duration)
+                        {
+                            <DurationField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Seconds"/>
                         }
                         else
                         {
@@ -48,7 +60,7 @@
 
 @code {
     private readonly Dictionary<long, SetFieldValueForm> _values = new();
-    private readonly LiveGuards<(string, decimal?)> _guards = new();
+    private readonly LiveGuards<(string, decimal?, int?)> _guards = new();
 
     /// <summary>The project whose fields are shown, under its row in the task's projects.</summary>
     [Parameter, EditorRequired]
@@ -64,11 +76,12 @@
         {
             SetFieldValueForm form = FormOf(field);
             form.TaskId = Detail.Id;
-            if (!_guards[field.FieldId].ShouldFill((field.Text ?? string.Empty, field.Number), (form.Text, form.Number)))
+            if (!_guards[field.FieldId].ShouldFill((field.Text ?? string.Empty, field.Number, field.Seconds), (form.Text, form.Number, form.Seconds)))
                 continue;
 
             form.Text = field.Text ?? string.Empty;
             form.Number = field.Number;
+            form.Seconds = field.Seconds;
         }
     }
 
@@ -87,13 +100,13 @@
     private string OptionText(TaskFieldView field, long? optionId) => field.Options.NameOf(optionId) ?? Localizer["FieldNone"];
 
     private string ValueText(TaskFieldView field) =>
-        field.ReadAs(CultureInfo.CurrentCulture) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
+        Localizer.ValueText(field, field.Options) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
 
     /// <summary>Saves the value typed, leaving alone what is typed next.</summary>
     private Task SendAsync(SetFieldValueForm typed)
     {
-        SetFieldValueForm sent = new() { TaskId = typed.TaskId, FieldId = typed.FieldId, Text = typed.Text, Number = typed.Number };
-        _guards[sent.FieldId].Filled((sent.Text, sent.Number));
+        SetFieldValueForm sent = new() { TaskId = typed.TaskId, FieldId = typed.FieldId, Text = typed.Text, Number = typed.Number, Seconds = typed.Seconds };
+        _guards[sent.FieldId].Filled((sent.Text, sent.Number, sent.Seconds));
         Set(sent);
         return Task.CompletedTask;
     }

@@ -1,16 +1,29 @@
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A value given for a field, only the part of the field's kind set; all three null when the value is cleared.</summary>
+/// <summary>A value given for a field, only the part of the field's kind set; every part null when the value is cleared.</summary>
 public readonly record struct FieldAnswer(string? Text, decimal? Number, long? OptionId) : IFieldAnswer
 {
-    /// <summary>Whether the answer holds no value.</summary>
-    public bool IsEmpty => this is { Text: null, Number: null, OptionId: null };
+    public DateOnly? Date { get; init; }
 
-    /// <summary>Whether exactly one part is given, and a text is neither blank nor too long.</summary>
-    public bool HasOnePart => this switch
+    public int? Seconds { get; init; }
+
+    /// <summary>Whether the answer holds no value.</summary>
+    public bool IsEmpty => this == default;
+
+    /// <summary>Whether exactly one part is given, a text neither blank nor too long and a duration that can be kept.</summary>
+    public bool HasOnePart => Enum.GetValues<CustomFieldKind>().Any(Fits);
+
+    /// <summary>The value <paramref name="answer" /> holds.</summary>
+    public static FieldAnswer From(IFieldAnswer answer) => new(answer.Text, answer.Number, answer.OptionId) { Date = answer.Date, Seconds = answer.Seconds };
+
+    /// <summary>Whether the part of <paramref name="kind" /> alone is given, and can be kept.</summary>
+    public bool Fits(CustomFieldKind kind) => kind switch
     {
-        { Text: { } text, Number: null, OptionId: null } => !string.IsNullOrWhiteSpace(text) && text.Length <= CustomField.MAX_TEXT_LENGTH,
-        { Text: null, Number: not null, OptionId: null } or { Text: null, Number: null, OptionId: not null } => true,
+        CustomFieldKind.Text => !string.IsNullOrWhiteSpace(Text) && Text.Length <= CustomField.MAX_TEXT_LENGTH && this == new FieldAnswer(Text, null, null),
+        CustomFieldKind.Number => Number is not null && this == new FieldAnswer(null, Number, null),
+        CustomFieldKind.Dropdown => OptionId is not null && this == new FieldAnswer(null, null, OptionId),
+        CustomFieldKind.Date => Date is not null && this == default(FieldAnswer) with { Date = Date },
+        CustomFieldKind.Duration => Seconds is { } seconds && Duration.IsValid(seconds) && this == default(FieldAnswer) with { Seconds = Seconds },
         _ => false,
     };
 }

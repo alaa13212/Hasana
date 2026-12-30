@@ -25,6 +25,9 @@
     case FormQuestionKind.Number:
         <NumberField TValue="decimal?" Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsWhole="false" @bind-Value="Answer.Number"/>
         break;
+    case FormQuestionKind.Duration:
+        <DurationField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" Placeholder="@Localizer["DurationExample"]" @bind-Value="Answer.Seconds"/>
+        break;
     case FormQuestionKind.Date when Answer.IsSettled:
         <div id="@Id" class="question-group">
             <p class="field-name"><UserText Text="@Answer.Question.Label"/>@Help</p>

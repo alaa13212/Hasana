@@ -18,6 +18,9 @@ internal sealed class PortfolioFieldService(HasanaDbContext db, IVisibility visi
     public async Task<long> CreateFieldAsync(NewPortfolioFieldForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        if (!CustomFieldKindExtensions.PORTFOLIO_KINDS.Contains(form.Kind))
+            throw new RefusedException(Refusal.UnknownFieldKind);
+
         PortfolioField? field = null;
         await access.ChangeAsync(form.PortfolioId, async portfolio =>
         {

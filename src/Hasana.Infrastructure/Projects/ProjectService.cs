@@ -481,9 +481,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         });
     }
 
-    /// <summary>The Dropdown field with <paramref name="fieldId" /> of the project with <paramref name="projectId" />, with its options; null when the project lists no such field.</summary>
+    /// <summary>The field to group by with <paramref name="fieldId" /> of the project with <paramref name="projectId" />, with its options; null when the project lists no such field.</summary>
     private async Task<GroupField?> ReadGroupFieldAsync(long projectId, long fieldId, CancellationToken cancellationToken) =>
-        await db.DropdownsListedBy(projectId).AsNoTracking().Include(field => field.Options).SingleOrDefaultAsync(field => field.Id == fieldId, cancellationToken) is { } found ? GroupField.From(found) : null;
+        await db.GroupFieldsListedBy(projectId).AsNoTracking().Include(field => field.Options).SingleOrDefaultAsync(field => field.Id == fieldId, cancellationToken) is { } found ? GroupField.From(found) : null;
 
     private IQueryable<SectionFold> FoldedByCallerIn(long projectId)
     {

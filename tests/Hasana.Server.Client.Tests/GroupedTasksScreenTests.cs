@@ -29,10 +29,12 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
     private const long POLISH = 31;
     private const long PLATFORM = 5;
     private const long POINTS = 6;
+    private const long SHIP_BY = 7;
+    private const long EFFORT = 8;
 
     private static readonly PersonSummary HUDA = new(1, "Huda Zaid", "huda@alnoor.example");
     private static readonly TaskGrouping BY_ASSIGNEE = new(TaskGroupBy.Assignee);
-    private static readonly GroupField PLATFORMS = new(PLATFORM, "Platform", [new CustomFieldOptionSummary(52, "Windows"), new CustomFieldOptionSummary(51, "Android")]);
+    private static readonly GroupField PLATFORMS = new(PLATFORM, "Platform", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(52, "Windows"), new CustomFieldOptionSummary(51, "Android")]);
 
     private readonly StubBrowserDragging _dragging = new();
     private readonly WorkingCalendar _calendar = new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(DefaultServerAnswers.POSTED));
@@ -106,6 +108,53 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
             Assert.Equal([20L, 18, 19, 17, 16, 15, 13, 14, 12, 11], Shown(view));
             AssertFitsAPhone(view);
         }
+    }
+
+    [Theory]
+    [InlineData("en", "November 2026", "Today", "Later", "No value")]
+    [InlineData("ar", "نوفمبر 2026", "اليوم", "لاحقًا", "بلا قيمة")]
+    public void The_days_of_a_Date_field_group_as_due_dates_do(string code, params string[] titles)
+    {
+        UseLanguage(code);
+        ProjectDetail detail = Holding([Row(11), OnDay(12, new DateOnly(2027, 3, 1)), OnDay(13, new DateOnly(2026, 12, 8)), OnDay(14, new DateOnly(2026, 11, 30))], [])
+            with
+        { GroupField = new GroupField(SHIP_BY, "Ship by", CustomFieldKind.Date, []) };
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements(detail, TaskGrouping.ByField(SHIP_BY)))
+        {
+            Assert.Equal(titles.Select(title => $"{title} 1"), Titles(view));
+            Assert.Equal([14L, 13, 12, 11], Shown(view));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Up to 1 hour", "Up to 4 hours", "Up to 8 hours", "Up to 40 hours", "Longer than 40 hours", "No value")]
+    [InlineData("ar", "حتى ساعة واحدة", "حتى 4 ساعات", "حتى 8 ساعات", "حتى 40 ساعة", "أطول من 40 ساعة", "بلا قيمة")]
+    public void The_lengths_of_a_Duration_field_group_by_fixed_ranges_each_with_its_last_hour(string code, params string[] titles)
+    {
+        UseLanguage(code);
+        ProjectDetail detail = Holding(
+        [
+            Row(11), Lasting(12, 144060), Lasting(13, 144000), Lasting(14, 28860), Lasting(15, 28800), Lasting(16, 14400), Lasting(17, 3660), Lasting(18, 3600), Lasting(19, 0),
+        ], []) with
+        { GroupField = new GroupField(EFFORT, "Effort", CustomFieldKind.Duration, []) };
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements(detail, TaskGrouping.ByField(EFFORT)))
+        {
+            Assert.Equal(titles.Zip([2, 2, 1, 2, 1, 1], (title, count) => $"{title} {count}"), Titles(view));
+            Assert.Equal([18L, 19, 16, 17, 15, 13, 14, 12, 11], Shown(view));
+            AssertFitsAPhone(view);
+        }
+    }
+
+    [Fact]
+    public void A_range_no_task_falls_in_is_not_shown()
+    {
+        UseLanguage("en");
+        ProjectDetail detail = Holding([Lasting(11, 144060), Lasting(12, 60)], []) with { GroupField = new GroupField(EFFORT, "Effort", CustomFieldKind.Duration, []) };
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements(detail, TaskGrouping.ByField(EFFORT)))
+            Assert.Equal(["Up to 1 hour 1", "Longer than 40 hours 1"], Titles(view));
     }
 
     [Theory]
@@ -306,6 +355,10 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
     private static TaskRow Closed(long id, DateTimeOffset at) => InStatus(id, WorkStatus.Done) with { ClosedAt = at };
 
     private static TaskRow OnPlatform(long id, long optionId) => Row(id) with { Facets = new TaskRowFacets([], [new TaskRowValue(PLATFORM, "chosen", null, optionId)]) };
+
+    private static TaskRow OnDay(long id, DateOnly day) => Row(id) with { Facets = new TaskRowFacets([], [new TaskRowValue(SHIP_BY, null, null) { Date = day }]) };
+
+    private static TaskRow Lasting(long id, int seconds) => Row(id) with { Facets = new TaskRowFacets([], [new TaskRowValue(EFFORT, null, null) { Seconds = seconds }]) };
 
     /// <summary>The project with <paramref name="loose" /> in no section and <paramref name="polish" /> in Polish, which lists a Dropdown and a Number field.</summary>
     private static ProjectDetail Holding(IReadOnlyList<TaskRow> loose, IReadOnlyList<TaskRow> polish) => DefaultServerAnswers.LAUNCH_DETAIL with

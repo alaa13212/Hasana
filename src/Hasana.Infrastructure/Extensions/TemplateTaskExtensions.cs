@@ -65,7 +65,7 @@ internal static class TemplateTaskExtensions
         if (field.ProjectId == ProjectTemplate.NEW_PROJECT_ID)
         {
             if (task.OwnFields.Find(held => held.FieldId == field.Id) is { } own)
-                (own.Text, own.Number, own.OptionId) = answer;
+                own.Set(answer);
             else
                 task.OwnFields.Add(TemplateTaskOwnField.Of(field.Id, answer));
 
@@ -73,7 +73,7 @@ internal static class TemplateTaskExtensions
         }
 
         if (task.Fields.Find(held => held.CustomFieldId == field.Id) is { } value)
-            (value.Text, value.Number, value.OptionId) = answer;
+            value.Set(answer);
         else
             task.Fields.Add(TemplateTaskField.Of(field.Id, answer));
     }

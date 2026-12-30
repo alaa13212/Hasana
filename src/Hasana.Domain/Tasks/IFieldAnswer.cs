@@ -9,4 +9,10 @@ public interface IFieldAnswer
 
     /// <summary>The id of the chosen option of a Dropdown field.</summary>
     long? OptionId { get; }
+
+    /// <summary>The day of a Date field.</summary>
+    DateOnly? Date => null;
+
+    /// <summary>The length of a Duration field.</summary>
+    int? Seconds => null;
 }

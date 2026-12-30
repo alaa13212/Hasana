@@ -56,14 +56,17 @@ internal static class FieldExtensions
     /// <summary>The value <paramref name="form" /> gives for the field, whose options are loaded; refuses with <see cref="Refusal.InvalidFieldValue" /> when it answers for another kind.</summary>
     public static FieldAnswer Accept<TOption>(this IValueField<TOption> field, FieldAnswerFormBase form) where TOption : IFieldOption
     {
-        string? text = string.IsNullOrWhiteSpace(form.Text) ? null : form.Text.Trim();
-        bool isForeign = field.Kind switch
-        {
-            CustomFieldKind.Text => form.Number is not null || form.OptionId is not null,
-            CustomFieldKind.Number => text is not null || form.OptionId is not null,
-            _ => text is not null || form.Number is not null || form.OptionId is { } id && field.Options.All(option => option.Id != id),
-        };
-        return isForeign ? throw new RefusedException(Refusal.InvalidFieldValue) : new FieldAnswer(text, form.Number, form.OptionId);
+        FieldAnswer answer = form.ToAnswer();
+        field.RequireFit(answer);
+        return answer;
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.InvalidFieldValue" /> when <paramref name="answer" /> holds a value the field, whose options are loaded, cannot have.</summary>
+    public static void RequireFit<TOption>(this IValueField<TOption> field, FieldAnswer answer) where TOption : IFieldOption
+    {
+        bool isForeign = !answer.IsEmpty && !answer.Fits(field.Kind);
+        if (isForeign || answer.OptionId is { } optionId && field.Options.All(option => option.Id != optionId))
+            throw new RefusedException(Refusal.InvalidFieldValue);
     }
 
     /// <summary><paramref name="fields" /> with their options loaded, in the order they are offered.</summary>

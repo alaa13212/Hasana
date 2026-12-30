@@ -3,7 +3,6 @@
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
-@using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -84,8 +83,8 @@
     [Parameter, EditorRequired]
     public Func<TemplateViewForm, Task> Send { get; set; } = null!;
 
-    /// <summary>What the view can group by: what every project has, and the template's Dropdown fields.</summary>
-    private IReadOnlyList<TaskGrouping> Groupings => [.. FIXED_GROUPINGS, .. Fields.Where(offered => offered.Kind == CustomFieldKind.Dropdown).Select(offered => TaskGrouping.ByField(offered.Id!.Value))];
+    /// <summary>What the view can group by: what every project has, and the template's fields that tasks can be grouped by.</summary>
+    private IReadOnlyList<TaskGrouping> Groupings => [.. FIXED_GROUPINGS, .. Fields.Where(offered => CustomFieldKindExtensions.GROUPED_KINDS.Contains(offered.Kind)).Select(offered => TaskGrouping.ByField(offered.Id!.Value))];
 
     protected override void OnInitialized() => Start();
 

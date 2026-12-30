@@ -23,8 +23,8 @@ public sealed record AgentTaskUpdate(
     IReadOnlyList<string>? AddTags = null,
     [property: Description("The names of tags to take off.")]
     IReadOnlyList<string>? RemoveTags = null,
-    [property: Description("Custom field values to set: a fieldId, and text, number or option by its kind; none of the three clears it.")]
-    IReadOnlyList<AgentFieldChange>? Fields = null,
+    [property: Description("Custom field values to set: a fieldId, and by its kind text, number, option, date (yyyy-MM-dd) or duration in hours and minutes, such as 1h 30m; none of them clears it.")]
+    IReadOnlyList<AgentTaskFieldChange>? Fields = null,
     [property: Description("Tasks to relate it to.")]
     IReadOnlyList<long>? AddRelatedTaskIds = null,
     [property: Description("The linkIds of related tasks to unrelate.")]

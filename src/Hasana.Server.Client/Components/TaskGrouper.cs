@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
@@ -26,7 +27,7 @@ internal sealed class TaskGrouper(TaskGrouping grouping, IStringLocalizer<String
     public bool IsOn => grouping.By switch
     {
         TaskGroupBy.None => false,
-        TaskGroupBy.Field => Field is not null && Field.Id == grouping.FieldId,
+        TaskGroupBy.Field => Field is not null && Field.Id == grouping.FieldId && (Field.Kind != CustomFieldKind.Date || Calendar is not null),
         TaskGroupBy.DueDate or TaskGroupBy.CompletedOn => Calendar is not null,
         _ => true,
     };
@@ -48,8 +49,17 @@ internal sealed class TaskGrouper(TaskGrouping grouping, IStringLocalizer<String
         TaskGroupBy.Status => new Place(task.Status.ToString(), localizer.Name(task.Status), (int)task.Status),
         TaskGroupBy.DueDate => PlaceOf(task.DueDate, "NoDueDate"),
         TaskGroupBy.CompletedOn => PlaceOf(CompletedOn(task), "NotCompleted"),
-        _ => PlaceOf(task.Facets.ValueOf(Field!.Id)?.OptionId),
+        _ => PlaceOf(task.Facets.ValueOf(Field!.Id)),
     };
+
+    private Place PlaceOf(TaskRowValue? value) => Field!.Kind switch
+    {
+        CustomFieldKind.Date => PlaceOf(value?.Date, "NoFieldValue"),
+        CustomFieldKind.Duration => value?.Seconds is { } seconds ? PlaceOf(LengthOf(seconds)) : None("NoFieldValue"),
+        _ => PlaceOf(value?.OptionId),
+    };
+
+    private Place PlaceOf(TaskGroupLength length) => new(length.ToString(), localizer.Name(length), (int)length);
 
     private Place PlaceOf(long? optionId)
     {
@@ -72,6 +82,15 @@ internal sealed class TaskGrouper(TaskGrouping grouping, IStringLocalizer<String
         TaskGroupSpan span = SpanOf(day, today);
         return new Place(span.ToString(), localizer.Name(span), today.DayNumber + (int)span);
     }
+
+    private static TaskGroupLength LengthOf(int seconds) => seconds switch
+    {
+        <= 1 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToOneHour,
+        <= 4 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToFourHours,
+        <= 8 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToEightHours,
+        <= 40 * Duration.SECONDS_IN_HOUR => TaskGroupLength.UpToFortyHours,
+        _ => TaskGroupLength.Longer,
+    };
 
     private TaskGroupSpan SpanOf(DateOnly day, DateOnly today)
     {

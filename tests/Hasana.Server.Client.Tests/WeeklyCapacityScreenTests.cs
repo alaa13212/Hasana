@@ -2,9 +2,12 @@ using Bunit;
 using Hasana.Application.Capacity;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Settings;
 using Hasana.Application.Teams;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Tests;
@@ -14,7 +17,7 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     private static readonly IReadOnlyList<WeeklyCapacityLine> SARA_LINES =
     [
         new WeeklyCapacityLine(WeeklyCapacityMeasure.TASK_COUNT, 6m, 3m),
-        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfField("Story points"), 20m, null),
+        new WeeklyCapacityLine(WeeklyCapacityMeasure.OfNumber("Story points"), 20m, null),
     ];
 
     [Theory]
@@ -32,6 +35,27 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         Assert.Equal("Story points", page.Find("#weekly-capacity-defaults-1 bdi").TextContent);
         Assert.Equal("", page.Find("#weekly-capacity-defaults-1-value").GetAttribute("value"));
         Assert.Empty(page.FindAll("#weekly-capacity-defaults-1 .text-sm"));
+    }
+
+    [Theory]
+    [InlineData("en", "Effort (hours)", "Effort (hours): 37h 30m")]
+    [InlineData("ar", "Effort (بالساعات)", "Effort (بالساعات): 37 س 30 د")]
+    public void The_capacity_of_a_Duration_field_is_set_in_hours_and_its_changes_read_as_hours_and_minutes(string code, string name, string changed)
+    {
+        UseLanguage(code);
+        Server.Answer<IWeeklyCapacityService, IReadOnlyList<WeeklyCapacityLine>>(service => service.GetDefaultsAsync(default), [new WeeklyCapacityLine(WeeklyCapacityMeasure.OfDuration("Effort"), 40, null)]);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
+        Assert.Equal(name, Plain(page.Find("#weekly-capacity-defaults-0 p").TextContent));
+
+        page.Find("#weekly-capacity-defaults-0-value").Change("37.5");
+
+        page.WaitForAssertion(() => Assert.Equal((WeeklyCapacityMeasureKind.DurationField, "Effort", 37.5m),
+            Assert.Single(Server.Sent<IWeeklyCapacityService, DefaultWeeklyCapacityForm>(service => service.SetDefaultAsync(default!, default)).Select(form => (form.Kind, form.FieldName, form.Value!.Value)))));
+        IRenderedComponent<SettingChangeList> changes = Render<SettingChangeList>(parameters => parameters.Add(list => list.Changes,
+            [new SettingChange { Setting = OrganisationSetting.WeeklyCapacity, From = ["Effort", "40", "DurationField"], To = ["Effort", "37.5", "DurationField"], ChangedBy = "Huda" }]));
+        Assert.Contains(changed, Plain(changes.Find("ol").TextContent), StringComparison.Ordinal);
+
+        static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim();
     }
 
     [Fact]

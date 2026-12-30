@@ -1,11 +1,12 @@
-@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Tasks
 
 @foreach (FieldColumn field in Fields)
 {
-    string? value = Task.Facets.ValueOf(field.Id)?.ReadAs(CultureInfo.CurrentCulture);
-    <span @key="field.Id" class="@($"task-cell task-cell-field {(field.Kind == CustomFieldKind.Number ? "is-number" : null)}".TrimEnd())">
+    string? value = Task.Facets.ValueOf(field.Id) is { } held ? Localizer.ValueText(held, []) : null;
+    <span @key="field.Id" class="@($"task-cell task-cell-field {(field.Kind.IsAmount() ? "is-number" : null)}".TrimEnd())">
         @if (value is not null)
         {
             <span class="column-name"><UserText Text="@field.Name"/></span>

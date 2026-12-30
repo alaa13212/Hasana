@@ -24,11 +24,11 @@ The record of organisation setting, sign-in, team policy and Intake Rule changes
 The number of open tasks a member carries before triage shows them as full; an organisation setting. Unrelated to Weekly capacity.
 
 **Weekly capacity**:
-The most a member should carry in one week on a Workload, in tasks or in the sum of one number field name; an organisation default per measure that may be set otherwise for one member.
+The most a member should carry in one week on a Workload, in tasks or in the sum of one Number or Duration field name; an organisation default per measure that may be set otherwise for one member.
 _Avoid_: Workload capacity, capacity on its own
 
 **Workload**:
-A view of a team's or a portfolio's members by week, showing each member's dated, assigned, open tasks against their Weekly capacity. It counts all of a member's dated tasks, those outside the view as other work, by task count or by a number field name matched across projects.
+A view of a team's or a portfolio's members by week, showing each member's dated, assigned, open tasks against their Weekly capacity. It counts all of a member's dated tasks, those outside the view as other work, by task count or by a Number or Duration field name matched across projects.
 
 **Activity grid**:
 A square for each day of a year, darker the more work was finished that day, for the organisation, a team, a portfolio or a project; never for a person. It counts the work its subject holds now, private work included as a number only. Pages head it Finished work.
@@ -317,7 +317,7 @@ A project, and optionally a section of it, that a task is listed in. A task has 
 _Avoid_: Multi-homing, location
 
 **Custom field**:
-A named field of kind Text, Number or Dropdown that belongs to one project and whose value is set per task. A task shows the listed fields of the Homes its reader may read.
+A named field of kind Text, Number, Dropdown, Date (a day) or Duration (hours and minutes) that belongs to one project and whose value is set per task. A task shows the listed fields of the Homes its reader may read.
 _Avoid_: Property, attribute
 
 **Tag**:

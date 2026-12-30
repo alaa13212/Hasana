@@ -15,6 +15,9 @@ public readonly record struct ActivityChange(ActivityKind Kind, string? From = n
     /// <summary>The value of a Custom field that the change replaced; null for none and for any other kind.</summary>
     public string? Replaced { get; init; }
 
+    /// <summary>The kind of the Custom field that was given a value; null for any other kind of entry.</summary>
+    public CustomFieldKind? ValueKind { get; init; }
+
     /// <summary>The entry for a Start date that moved by <paramref name="move" />.</summary>
     public static ActivityChange StartDateMoved(DateMove move) => new(ActivityKind.StartDateChanged, move.From.ToIsoDate(), move.To.ToIsoDate());
 

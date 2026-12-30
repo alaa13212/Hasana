@@ -44,7 +44,7 @@ public sealed class SavedViewSettings
     [DefinedValue(Refusal.InvalidSavedViewSettings)]
     public TaskGroupBy GroupBy { get; set; }
 
-    /// <summary>The id of the project's Dropdown field for <see cref="TaskGroupBy.Field" />; one the project no longer lists comes back as no grouping.</summary>
+    /// <summary>The id of the project's Dropdown, Date or Duration field for <see cref="TaskGroupBy.Field" />; one the project no longer lists comes back as no grouping.</summary>
     public long? GroupFieldId { get; set; }
 
     /// <summary><see cref="GroupBy" /> with its field.</summary>

@@ -231,7 +231,7 @@ public enum Refusal
     /// <summary>Another custom field of the project, or another Portfolio field of the portfolio, already has this name, ignoring case.</summary>
     DuplicateFieldName,
 
-    /// <summary>The field kind is not Text, Number or Dropdown.</summary>
+    /// <summary>The field kind is unknown, or a Portfolio field's is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
     /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
@@ -942,7 +942,7 @@ public enum Refusal
     /// <summary>A Weekly capacity is not a number from 0, or a task count is not a whole number, or the task count default was cleared.</summary>
     InvalidWeeklyCapacity,
 
-    /// <summary>The measure is not task count or the name of a Number custom field in the workspace.</summary>
+    /// <summary>The measure is not task count or the name of a Number or Duration custom field in the workspace.</summary>
     UnknownWeeklyCapacityMeasure,
 
     /// <summary>Only a workspace admin or a lead of a team the member is in may override a member's Weekly capacity.</summary>
