@@ -10,6 +10,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
@@ -555,8 +556,112 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         DeliverableForm asked = Assert.Single(sent.Deliverables);
         Assert.Equal((TASK, DELIVERABLE, ApprovalRule.All), (sent.TaskId, asked.Id, asked.Rule));
         Assert.Equal([DefaultServerAnswers.OMAR.Id], asked.ReviewerIds);
-        pane.Find("#cancel-review").Click();
+        pane.Find("#cancel-review-confirm").Click();
         Assert.Equal([TASK], Server.Sent<IReviewService, long>(service => service.CancelRequestAsync(0, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Cancel the approval request?", "Omar Salem, Sara Nasser will no longer be asked to review this. You cannot undo this: to get approval, you have to ask again.", "Keep request", "Someone cancelled the approval request.")]
+    [InlineData("ar", "إلغاء طلب الموافقة؟", "لن يُطلب من Omar Salem، Sara Nasser مراجعة هذا بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.", "إبقاء الطلب", "ألغى Someone طلب الموافقة.")]
+    public void Cancelling_asks_first_and_names_who_is_no_longer_asked(string code, string title, string words, string keep, string cancelled)
+    {
+        UseLanguage(code);
+        Reviewed(Review(Deliverable(ReviewOutcome.Pending) with { IsPending = true }) with { CanCancel = true });
+        IRenderedComponent<TaskPane> pane = Show(new SignedInPerson(3, "Someone", false, true));
+
+        pane.Find("#cancel-review").Click();
+
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.CancelRequestAsync(0, default)));
+        Assert.Contains("is-set-apart", pane.Find("#cancel-review").ClassList);
+        string dialog = PlainText(pane.Find("#cancel-review-dialog"));
+        Assert.All([title, words, keep], part => Assert.Contains(part, dialog, StringComparison.Ordinal));
+        AssertFitsAPhone(pane);
+
+        Server.Hold<IReviewService>(service => service.CancelRequestAsync(0, default));
+        pane.Find("#cancel-review-confirm").Click();
+        Assert.Equal([TASK], Server.Sent<IReviewService, long>(service => service.CancelRequestAsync(0, default)));
+        Assert.Equal(cancelled, PlainText(pane.Find("#review-cancelled-by")));
+    }
+
+    [Fact]
+    public void Only_those_the_round_still_waits_on_are_marked_as_waiting()
+    {
+        UseLanguage("en");
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, WaitingOn = [DefaultServerAnswers.OMAR] });
+        Assert.Single(Show().FindAll(".reviewer-answer .status-badge"));
+
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { WaitingOn = [] });
+        Assert.Empty(Show().FindAll(".reviewer-answer .status-badge"));
+    }
+
+    [Theory]
+    [InlineData("en", "The verdict comes from GitHub.")]
+    [InlineData("ar", "يأتي الحكم من GitHub.")]
+    public void A_pull_request_GitHub_decides_says_where_the_verdict_comes_from(string code, string words)
+    {
+        UseLanguage(code);
+        PullRequestView pull = new("https://github.example/a/b/pull/3", "a/b", 3, "Rig", PullRequestState.Open, false, false, false, IsDeciding: true, ["octo"]);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, Reviewers = [], WaitingOn = [], ApprovalsNeeded = 0, PullRequest = pull });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(words, pane.Find($"#deliverable-github-{DELIVERABLE}").TextContent.Trim());
+        Assert.Empty(pane.FindAll($"#deliverable-unasked-{DELIVERABLE}"));
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", ApprovalRule.AnyOne, "Still needs Sara Nasser · waiting on Omar Salem")]
+    [InlineData("ar", ApprovalRule.AnyOne, "ما زالت تلزم موافقة Sara Nasser · بانتظار Omar Salem")]
+    [InlineData("en", ApprovalRule.All, "0 of 2 approved · Still needs Sara Nasser · waiting on Omar Salem")]
+    public void The_header_names_the_Required_reviewer_who_has_not_answered(string code, ApprovalRule rule, string header)
+    {
+        UseLanguage(code);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with
+        {
+            IsPending = true,
+            Rule = rule,
+            Reviewers = [new ReviewerView(DefaultServerAnswers.OMAR), new ReviewerView(DefaultServerAnswers.SARA, IsRequired: true)],
+        });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal(header, HeaderOf(pane));
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Required reviewers must always approve.")]
+    [InlineData("ar", "موافقة المراجعين الإلزاميين لازمة دائمًا.")]
+    public void The_rule_says_that_Required_reviewers_must_always_approve(string code, string hint)
+    {
+        UseLanguage(code);
+        ReviewRequestOptions options = new([DefaultServerAnswers.SARA, DefaultServerAnswers.OMAR], [DefaultServerAnswers.SARA], [], [], []);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), options);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#request-approval-open").Click();
+        pane.Pick("review-reviewers-0-add", 0);
+
+        Assert.Equal(hint, pane.Find("#review-rule-hint-0").TextContent.Trim());
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Sara Nasser declined to review: Out of office", "Ask someone else")]
+    [InlineData("ar", "اعتذر Sara Nasser عن المراجعة: Out of office", "اطلب من شخص آخر")]
+    public void Once_the_last_reviewer_declined_it_says_who_and_why_and_offers_to_ask_someone_else(string code, string words, string ask)
+    {
+        UseLanguage(code);
+        DeliverableView declined = Deliverable(ReviewOutcome.Pending) with { IsPending = true, Reviewers = [], WaitingOn = [], ApprovalsNeeded = 0, Declines = [ReviewDeclineView.By(DefaultServerAnswers.SARA, "Out of office")] };
+        Reviewed(Review(declined) with { CanChange = true });
+
+        IRenderedComponent<TaskPane> pane = Show(new SignedInPerson(8, "Mona Al-Saud", false, true));
+
+        Assert.Equal(words, PlainText(pane.Find($"#review-decline-{DELIVERABLE}-{DefaultServerAnswers.SARA.Id}")));
+        Assert.Equal(ask, pane.Find("#change-review-open.btn-primary").TextContent.Trim());
+        Assert.Single(pane.FindAll("#task-move.is-yours"));
+        AssertFitsAPhone(pane);
     }
 
     [Fact]
@@ -646,7 +751,10 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         pane.Pick("review-reviewers-0-add", 0);
     }
 
-    private static string HeaderOf(IRenderedComponent<TaskPane> pane) => WhiteSpace().Replace(pane.Find("#task-review-status").TextContent, " ").Trim();
+    private static string HeaderOf(IRenderedComponent<TaskPane> pane) => PlainText(pane.Find("#task-review-status"));
+
+    /// <summary>The words of <paramref name="element" /> on one line, without the marks that set names apart.</summary>
+    private static string PlainText(IElement element) => WhiteSpace().Replace(element.TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty), " ").Trim();
 
     private static ReviewRoundView Round(int number, params VerdictView[] verdicts) =>
         new(number, new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example"), SUBMITTED, verdicts);
@@ -665,5 +773,10 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = review });
 
-    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
+    private IRenderedComponent<TaskPane> Show(SignedInPerson? reader = null) => Render<TaskPane>(parameters =>
+    {
+        parameters.Add(pane => pane.TaskId, TASK);
+        if (reader is not null)
+            parameters.AddCascadingValue(reader);
+    });
 }

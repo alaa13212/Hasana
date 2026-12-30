@@ -1,6 +1,5 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -16,7 +15,7 @@ else if (IsBlocked)
         <span>@Localizer.Name(DependencyDirection.BlockedBy) <UserTextList Texts="Blockers"/></span>
     </p>
 }
-else if (!Detail.IsWaitingOnReview() && !Detail.Status.IsClosed() && Mover is { } mover)
+else if (Detail.MoverOf() is { } mover)
 {
     <p id="@ID" class="task-move"><span>@Localizer.WithUserText("MoveOf", mover)</span></p>
 }
@@ -31,10 +30,7 @@ else if (!Detail.IsWaitingOnReview() && !Detail.Status.IsClosed() && Mover is { 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    /// <summary>Who has the task: its assignee, else its team; null for nobody.</summary>
-    private string? Mover => Detail.Assignee?.Name ?? Detail.AssigneeTeam?.Name;
-
-    private bool IsBlocked => Detail.Status == WorkStatus.ToDo && Detail.Dependencies.OpenBlockingCount > 0;
+    private bool IsBlocked => !Detail.IsWaitingOnRequester && Detail.Status == WorkStatus.ToDo && Detail.Dependencies.OpenBlockingCount > 0;
 
     /// <summary>The names of the open tasks this one waits on by finish to start.</summary>
     private IEnumerable<string> Blockers => Detail.Dependencies.BlockingTasks

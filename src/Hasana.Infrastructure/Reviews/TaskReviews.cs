@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Activity;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -101,6 +102,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             : PersonSummary.ByName(await db.People.AsNoTracking().Where(person => requirement.RequiredIds.Contains(person.Id)).ToListAsync(cancellationToken));
         List<Person> askable = canChange ? review.Deliverables.Where(deliverable => deliverable is { IsPending: false, IsMirrored: false }).SelectMany(deliverable => deliverable.Reviewers).Select(reviewer => reviewer.Person).DistinctBy(person => person.Id).ToList() : [];
         IReadOnlyList<long> unable = await reviewers.ReadUnableAsync(task, askable, cancellationToken);
+        ILookup<long, ReviewDeclineView> declines = await ReadDeclinesAsync(review, cancellationToken);
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
@@ -110,11 +112,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
                 HasDraft = drafted.Contains(deliverable.Id),
                 Required = required,
                 UnableRequired = required.Where(person => unableRequired.Contains(person.Id)).ToList(),
+                Declines = declines[deliverable.CurrentRound.Id].ToList(),
                 LeftOutIds = deliverable.IsPending ? [] : unable,
             });
         }).ToList();
         bool shouldCount = task.Project.ShouldCountStaleApprovals && review.ReturnedAt is null;
-        return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables, shouldCount));
+        return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables, shouldCount) { CancelledBy = await FindCancellerAsync(review, cancellationToken) });
     }
 
     private static async Task<IReadOnlyDictionary<long, TaskReviewState>> StatesOfAsync(IReadOnlyCollection<TaskItem> tasks, ReviewSource source, CancellationToken cancellationToken)
@@ -141,6 +144,39 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
 
         long me = session.RequirePersonId();
         return await db.Drafts.Where(draft => draft.AuthorId == me && draft.Deliverable!.ReviewId == reviewId).Select(draft => draft.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
+    }
+
+    /// <summary>Who declined to review the rounds of <paramref name="review" /> that wait, each with the reason they gave last and in the order they gave it, by the id of the round.</summary>
+    private async Task<ILookup<long, ReviewDeclineView>> ReadDeclinesAsync(WorkReview review, CancellationToken cancellationToken)
+    {
+        long[] waitingIds = review.Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.CurrentRound.Id).ToArray();
+        var declines = waitingIds.Length == 0
+            ? []
+            : await db.RoundAsks.AsNoTracking()
+                .Where(ask => ask.Ending == AskEnding.Declined && ask.Person != null && waitingIds.Contains(ask.ReviewRoundId!.Value))
+                .OrderBy(ask => ask.EndedAt).ThenBy(ask => ask.Id)
+                .Select(ask => new
+                {
+                    RoundId = ask.ReviewRoundId!.Value,
+                    Person = ask.Person!,
+                    Reason = db.TaskActivities
+                        .Where(entry => entry.TaskId == ask.TaskId && entry.Kind == ActivityKind.ReviewDeclined && entry.ActorId == ask.PersonId && entry.At >= ask.EndedAt)
+                        .OrderBy(entry => entry.At).ThenBy(entry => entry.Id).Select(entry => entry.To).FirstOrDefault(),
+                })
+                .ToListAsync(cancellationToken);
+        return declines.AsEnumerable().Reverse().DistinctBy(decline => (decline.RoundId, decline.Person.Id)).Reverse().ToLookup(decline => decline.RoundId, decline => ReviewDeclineView.From(decline.Person, decline.Reason ?? string.Empty));
+    }
+
+    /// <summary>Who cancelled the request for the current rounds of <paramref name="review" />; null when nobody did or a round waits.</summary>
+    private async Task<PersonSummary?> FindCancellerAsync(WorkReview review, CancellationToken cancellationToken)
+    {
+        if (review.IsPending || !review.Deliverables.Any(deliverable => deliverable.IsOver))
+            return null;
+
+        DateTimeOffset asked = review.Deliverables.Max(deliverable => deliverable.CurrentRound.SubmittedAt);
+        return await db.TaskActivities.Where(entry => entry.TaskId == review.TaskId && entry.Kind == ActivityKind.ReviewCancelled && entry.At >= asked)
+            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
+            .Select(entry => entry.Actor).Select(PersonSummary.FROM_PERSON_OR_NONE).FirstOrDefaultAsync(cancellationToken);
     }
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

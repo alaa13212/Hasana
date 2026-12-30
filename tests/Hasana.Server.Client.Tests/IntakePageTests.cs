@@ -347,6 +347,21 @@ public sealed class IntakePageTests : LocalisedContextBase
         message.WaitForAssertion(() => Assert.Equal(token, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default)))));
     }
 
+    [Theory]
+    [InlineData("en", "Waiting on Mona Al-Saud")]
+    [InlineData("ar", "بانتظار Mona Al-Saud")]
+    public void A_request_whose_Requester_was_asked_says_that_it_waits_on_them_and_can_still_be_triaged(string code, string words)
+    {
+        UseLanguage(code);
+        IntakeGroup group = DefaultServerAnswers.INTAKE_GROUPS[0];
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [group with { Tasks = [group.Tasks[0] with { IsWaitingOnRequester = true }] }]);
+
+        IRenderedComponent<IntakePage> page = Show();
+
+        Assert.Equal(words, page.Find("#intake-waiting-21").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim());
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_task_named_in_the_address_opens_beside_the_Intake()
     {

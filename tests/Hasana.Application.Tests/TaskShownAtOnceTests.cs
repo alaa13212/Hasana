@@ -52,7 +52,10 @@ public sealed class TaskShownAtOnceTests
 
         DeliverableView handed = deliverable.HandedTo(YUSUF, OMAR.Id);
         Assert.Equal([LINA.Id, YUSUF.Id], handed.WaitingOn.Select(person => person.Id));
-        Assert.Equal([LINA.Id], deliverable.Declined(OMAR.Id).Reviewers.Select(reviewer => reviewer.Person.Id));
+        DeliverableView declined = deliverable.Declined(ReviewDeclineView.By(OMAR, "On leave"));
+        Assert.Equal([LINA.Id], declined.Reviewers.Select(reviewer => reviewer.Person.Id));
+        Assert.Equal("On leave", Assert.Single(declined.Declines).Reason);
+        Assert.Empty(declined.Changed(new DeliverableForm { ReviewerIds = [OMAR.Id, LINA.Id] }, new DeliverableAsking(5, YUSUF, NOW) { Reviewers = [OMAR, LINA] }).Declines);
 
         DeliverableView again = (deliverable with { CanResubmit = true, Outcome = ReviewOutcome.ChangesRequested, WaitingOn = [] }).Resubmitted(ReviewRoundView.Started(YUSUF, NOW));
         Assert.Equal((ReviewOutcome.Pending, 2, false), (again.Outcome, again.WaitingOn.Count, again.CanResubmit));

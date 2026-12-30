@@ -116,7 +116,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         Server.Answer<IDecisionRequestService>(service => service.WithdrawAsync(default!, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        foreach (string change in new[] { "#remove-tag-1", $"#withdraw-decision-{DECISION}", "#claim-task" })
+        foreach (string change in new[] { "#remove-tag-1", $"#withdraw-decision-{DECISION}-confirm", "#claim-task" })
         {
             Server.ClearCalls();
             await pane.Find(change).ClickAsync();

@@ -269,8 +269,8 @@ internal interface INoticeProducer
     /// <summary>Tells whoever uploaded <paramref name="file" />, and nobody else, that malware was found in it.</summary>
     Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken);
 
-    /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
-    Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
+    /// <summary>Tells the Author of <paramref name="round" /> that a reviewer declined to review it.</summary>
+    Task ProduceReviewDeclinedAsync(TaskItem task, ReviewRound round, CancellationToken cancellationToken);
 
     /// <summary>Tells the Author of each of <paramref name="stalls" /> on <paramref name="task" />, or the assignee when the Author is deactivated, once for the task, that it cannot go on without a person who was deactivated.</summary>
     Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);

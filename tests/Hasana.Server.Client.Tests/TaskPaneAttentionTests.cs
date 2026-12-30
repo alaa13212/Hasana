@@ -5,6 +5,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -63,6 +64,22 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
         Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [new DecisionRequestView(7, 1, true, true, true, false, [round])] });
         await AssertStepsBackAsync(pane, "#task-other-decisions");
         Assert.Empty(pane.FindAll("#task-decisions"));
+    }
+
+    [Theory]
+    [InlineData("en", "This task is completed through its review.")]
+    [InlineData("ar", "تُنجَز هذه المهمة من خلال مراجعتها.")]
+    public void A_task_that_cannot_be_completed_says_why_where_completing_it_would_be(string code, string reason)
+    {
+        UseLanguage(code);
+        DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [], [DefaultServerAnswers.OMAR], [new ReviewRoundView(1, DefaultServerAnswers.OMAR, ASKED, [])], IsPending: true);
+        Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]), CompletionRefusal = Refusal.ReviewOrDecisionOpen });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#pane-complete"));
+        Assert.Equal(reason, pane.Find(".task-pane-actions #pane-complete-reason").TextContent.Trim());
+        AssertFitsAPhone(pane);
     }
 
     [Fact]
@@ -213,5 +230,7 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
     private void Answer(TaskDetail task) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), task);
 
     private IRenderedComponent<TaskPane> Show() =>
-        WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK)));
+        WaitUntilEditable(Render<TaskPane>(parameters => parameters
+            .Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK)
+            .AddCascadingValue(new SignedInPerson(DefaultServerAnswers.SARA.Id, DefaultServerAnswers.SARA.Name, false, HasLetterShortcuts: true))));
 }

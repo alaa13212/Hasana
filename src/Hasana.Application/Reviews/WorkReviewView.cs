@@ -25,6 +25,9 @@ public sealed record WorkReviewView(
     /// <summary>Whether the Approves given so far count once the work is submitted again.</summary>
     public bool ShouldCountEarlierApprovals { get; init; }
 
+    /// <summary>Who cancelled the request for the rounds as they stand; null for nobody.</summary>
+    public PersonSummary? CancelledBy { get; init; }
+
     /// <summary>The ids of the Review types whose deliverables wait.</summary>
     [JsonIgnore]
     public IReadOnlyList<long> WaitingTypeIds => Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.TypeId).OfType<long>().ToList();
@@ -34,6 +37,7 @@ public sealed record WorkReviewView(
         new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel)
         {
             ShouldCountEarlierApprovals = readout.ShouldCountEarlierApprovals,
+            CancelledBy = readout.CancelledBy,
         };
 
     /// <summary>The review with <paramref name="deliverables" />, and what they come to together.</summary>
@@ -51,13 +55,13 @@ public sealed record WorkReviewView(
     public WorkReviewView Changing(long deliverableId, Func<DeliverableView, DeliverableView> change) =>
         With(Deliverables.Select(deliverable => deliverable.Id == deliverableId ? change(deliverable) : deliverable).ToList());
 
-    /// <summary>The review once its request was cancelled.</summary>
-    public WorkReviewView Cancelled() => this with { IsWithdrawn = true, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
+    /// <summary>The review once <paramref name="person" /> cancelled its request.</summary>
+    public WorkReviewView Cancelled(PersonSummary person) => this with { IsWithdrawn = true, CancelledBy = person, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
 
     /// <summary>The review with those of <paramref name="asked" /> it does not wait for yet, each in place of the one of the same Review type.</summary>
     public WorkReviewView Asking(IReadOnlyList<DeliverableView> asked)
     {
         List<DeliverableView> added = asked.Where(part => !Deliverables.Any(own => own.IsPending && own.TypeId == part.TypeId)).ToList();
-        return (this with { IsWithdrawn = false }).With([.. Deliverables.Where(own => added.All(part => part.TypeId != own.TypeId)), .. added]);
+        return (this with { IsWithdrawn = false, CancelledBy = null }).With([.. Deliverables.Where(own => added.All(part => part.TypeId != own.TypeId)), .. added]);
     }
 }

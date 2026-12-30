@@ -43,7 +43,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The Tags the reader sees on the task the item is about, by name; none for an item about no task.</summary>
     public IReadOnlyList<TagSummary> Tags { get; init; } = [];
 
-    /// <summary>The note the Review round the item is about was asked with; null for none.</summary>
+    /// <summary>The note the Review round the item is about was asked with, or the reason someone gave for declining to review it; null for none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
 

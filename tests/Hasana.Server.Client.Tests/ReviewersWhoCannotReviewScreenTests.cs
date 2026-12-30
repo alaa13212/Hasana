@@ -130,8 +130,8 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
     {
         TaskDetail task = DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = Stalled };
 
-        Assert.False(task.IsReviewAwaited());
-        Assert.True((task with { Review = Stalled with { CanChange = true } }).IsReviewAwaited());
+        Assert.False(task.IsReviewAwaited(SARA.Id));
+        Assert.True((task with { Review = Stalled with { CanChange = true } }).IsReviewAwaited(MONA.Id));
     }
 
     [Theory]

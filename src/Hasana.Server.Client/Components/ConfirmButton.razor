@@ -4,7 +4,7 @@
     <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
 <DialogPlace Section="@DialogSection">
-    <ConfirmDialog Id="@DialogId" Title="@Title" Message="Message" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Text" Alternative="Alternative" OnConfirm="OnConfirm">
+    <ConfirmDialog Id="@DialogId" Title="@Title" Message="Message" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Text" DismissText="@DismissText" Alternative="Alternative" OnConfirm="OnConfirm">
         <Details>
             @if (_openings > 0 && Details is not null)
             {

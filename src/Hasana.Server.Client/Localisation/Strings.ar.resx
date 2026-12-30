@@ -15924,4 +15924,58 @@
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} مشروع لم يُوافَق عليها بعد أو أُعيدت.</value>
   </data>
+  <data name="CancelReviewTitle" xml:space="preserve">
+    <value>إلغاء طلب الموافقة؟</value>
+  </data>
+  <data name="CancelReviewAsking" xml:space="preserve">
+    <value>لن يُطلب من {0} مراجعة هذا بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.</value>
+  </data>
+  <data name="CancelReviewAskingNobody" xml:space="preserve">
+    <value>لا يمكنك التراجع عن ذلك: للحصول على الموافقة عليك أن تطلبها من جديد.</value>
+  </data>
+  <data name="KeepRequest" xml:space="preserve">
+    <value>إبقاء الطلب</value>
+  </data>
+  <data name="ReviewCancelledBy" xml:space="preserve">
+    <value>ألغى {0} طلب الموافقة.</value>
+  </data>
+  <data name="WithdrawDecisionTitle" xml:space="preserve">
+    <value>سحب السؤال؟</value>
+  </data>
+  <data name="WithdrawDecisionAsking" xml:space="preserve">
+    <value>لن يُطلب من {0} اتخاذ هذا القرار بعد الآن. لا يمكنك التراجع عن ذلك: للحصول على قرار عليك أن تسأل من جديد.</value>
+  </data>
+  <data name="WithdrawDecisionAskingNobody" xml:space="preserve">
+    <value>لا يمكنك التراجع عن ذلك: للحصول على قرار عليك أن تسأل من جديد.</value>
+  </data>
+  <data name="KeepQuestion" xml:space="preserve">
+    <value>إبقاء السؤال</value>
+  </data>
+  <data name="ReviewStillNeeds" xml:space="preserve">
+    <value>ما زالت تلزم موافقة</value>
+  </data>
+  <data name="RequiredAlwaysApprove" xml:space="preserve">
+    <value>موافقة المراجعين الإلزاميين لازمة دائمًا.</value>
+  </data>
+  <data name="VerdictFromGitHub" xml:space="preserve">
+    <value>يأتي الحكم من GitHub.</value>
+  </data>
+  <data name="ReviewDeclinedBy" xml:space="preserve">
+    <value>اعتذر {0} عن المراجعة: {1}</value>
+  </data>
+  <data name="AskSomeoneElse" xml:space="preserve">
+    <value>اطلب من شخص آخر</value>
+  </data>
+  <data name="RoundTakesNoLink" xml:space="preserve">
+    <value>لم تعد هذه الجولة تقبل روابط. يمكنك إرفاقه بالمهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="RoundTakesNoFile" xml:space="preserve">
+    <value>لم تعد هذه الجولة تقبل ملفات. يمكنك إرفاق ما اخترته بالمهمة بدلًا من ذلك.</value>
+  </data>
+  <data name="AttachToTask" xml:space="preserve">
+    <value>إرفاق بالمهمة</value>
+  </data>
+  <data name="WaitingOnRequester" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
 </root>

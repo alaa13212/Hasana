@@ -151,6 +151,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         set => (QuestionAskedById, QuestionAskedByTeamId) = value;
     }
 
+    /// <summary>Whether it waits in an Intake for its Requester to answer a question; needs the Requester loaded.</summary>
+    public bool IsWaitingOnRequester => IsInIntake && !QuestionAsker.IsNobody && Requester is { IsDeactivated: false };
+
     /// <summary>Whether a deliverable of its Work review sits with its reviewers, or a Decision request of it waits on its decider.</summary>
     public bool IsWithReviewers { get; set; }
 

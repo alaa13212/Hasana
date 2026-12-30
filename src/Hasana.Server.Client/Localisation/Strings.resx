@@ -15924,4 +15924,58 @@
   <data name="AsanaImportBulkUnsignedOther" xml:space="preserve">
     <value>{0} projects are not signed off or were sent back.</value>
   </data>
+  <data name="CancelReviewTitle" xml:space="preserve">
+    <value>Cancel the approval request?</value>
+  </data>
+  <data name="CancelReviewAsking" xml:space="preserve">
+    <value>{0} will no longer be asked to review this. You cannot undo this: to get approval, you have to ask again.</value>
+  </data>
+  <data name="CancelReviewAskingNobody" xml:space="preserve">
+    <value>You cannot undo this: to get approval, you have to ask again.</value>
+  </data>
+  <data name="KeepRequest" xml:space="preserve">
+    <value>Keep request</value>
+  </data>
+  <data name="ReviewCancelledBy" xml:space="preserve">
+    <value>{0} cancelled the approval request.</value>
+  </data>
+  <data name="WithdrawDecisionTitle" xml:space="preserve">
+    <value>Withdraw the question?</value>
+  </data>
+  <data name="WithdrawDecisionAsking" xml:space="preserve">
+    <value>{0} will no longer be asked to decide this. You cannot undo this: to get a decision, you have to ask again.</value>
+  </data>
+  <data name="WithdrawDecisionAskingNobody" xml:space="preserve">
+    <value>You cannot undo this: to get a decision, you have to ask again.</value>
+  </data>
+  <data name="KeepQuestion" xml:space="preserve">
+    <value>Keep question</value>
+  </data>
+  <data name="ReviewStillNeeds" xml:space="preserve">
+    <value>Still needs</value>
+  </data>
+  <data name="RequiredAlwaysApprove" xml:space="preserve">
+    <value>Required reviewers must always approve.</value>
+  </data>
+  <data name="VerdictFromGitHub" xml:space="preserve">
+    <value>The verdict comes from GitHub.</value>
+  </data>
+  <data name="ReviewDeclinedBy" xml:space="preserve">
+    <value>{0} declined to review: {1}</value>
+  </data>
+  <data name="AskSomeoneElse" xml:space="preserve">
+    <value>Ask someone else</value>
+  </data>
+  <data name="RoundTakesNoLink" xml:space="preserve">
+    <value>This round no longer takes links. You can attach it to the task instead.</value>
+  </data>
+  <data name="RoundTakesNoFile" xml:space="preserve">
+    <value>This round no longer takes files. You can attach what you picked to the task instead.</value>
+  </data>
+  <data name="AttachToTask" xml:space="preserve">
+    <value>Attach to the task</value>
+  </data>
+  <data name="WaitingOnRequester" xml:space="preserve">
+    <value>Waiting on {0}</value>
+  </data>
 </root>

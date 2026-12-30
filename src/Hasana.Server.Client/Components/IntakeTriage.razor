@@ -73,6 +73,10 @@
                         {
                             <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
                         }
+                        @if (row is { IsWaitingOnRequester: true, Requester: { } questioned })
+                        {
+                            <span id="@($"intake-waiting-{row.Id}")" class="badge badge-soft badge-warning"><span>@Localizer.WithUserText("WaitingOnRequester", questioned.Name)</span></span>
+                        }
                         @if (row.SuggestedAssignee is { } suggested)
                         {
                             <span class="intake-suggested text-muted truncate">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>
