@@ -19,6 +19,8 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
 
     private static readonly NoticeKind[] RULE_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).Subject == InboxSubject.Rule).ToArray();
 
+    private static readonly NoticeKind[] MENTION_KINDS = Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).IsMention).ToArray();
+
     private readonly HashSet<long> _taskIds = [];
     private readonly HashSet<long> _ruleIds = [];
 
@@ -56,7 +58,7 @@ internal sealed class InboxSettling(HasanaDbContext db, IInboxStandingReader sta
         long[] ruleIds = _ruleIds.ToArray();
         Forget();
         List<InboxItem> asking = await db.InboxItems.AsNoTracking().Include(item => item.Task).Include(item => item.Rule)
-            .Where(item => item.SeenAt == null && item.InFrontId == null)
+            .Where(item => item.SeenAt == null && item.InFrontId == null && !db.InboxItems.Any(behind => behind.InFrontId == item.Id && MENTION_KINDS.Contains(behind.Kind)))
             .Where(item => (taskIds.Contains(item.TaskId!.Value) && TASK_KINDS.Contains(item.Kind)) || (ruleIds.Contains(item.RuleId!.Value) && RULE_KINDS.Contains(item.Kind)))
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> read = await standings.ReadAsync(asking, cancellationToken);

@@ -209,7 +209,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        IntakeGroup group = new(1, "Art", [new IntakeRow(21, RIG, WorkStatus.ToDo, mona, null)], [], [new MemberLoad(mona, 1, 0, 0, 0)], 6);
+        IntakeGroup group = new(1, "Art", [new IntakeRow(21, RIG, WorkStatus.ToDo, mona, null)], [], [new MemberLoad(mona, 1, 0, 0, 0)], 6) { IsTriagedByReader = true };
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
