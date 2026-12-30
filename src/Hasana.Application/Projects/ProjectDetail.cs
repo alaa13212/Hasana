@@ -29,6 +29,9 @@ public sealed record ProjectDetail(
     /// <summary>Whether the project is archived.</summary>
     public bool IsArchived { get; init; }
 
+    /// <summary>What the project's Status updates say of it.</summary>
+    public ProjectStatusReadout Status { get; init; }
+
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
 
@@ -45,6 +48,7 @@ public sealed record ProjectDetail(
         {
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
+            Status = facts.Status,
             Dates = ProjectDates.From(project, facts.Today),
             OwnWindowDays = facts.OwnWindowDays,
             CanAddOwn = facts.CanAddOwn,
@@ -62,7 +66,7 @@ public sealed record ProjectDetail(
         ProjectEditBase.ToDates dates => this with { Dates = Dates.With(dates, IsCompleted) },
         ProjectEditBase.ToName renamed => this with { Name = renamed.Name },
         ProjectEditBase.ToTeam handed => this with { TeamId = handed.TeamId, TeamName = handed.TeamName },
-        ProjectEditBase.ToStatus said => this with { IsCompleted = said.Status == StatusUpdateValue.Complete },
+        ProjectEditBase.ToStatus said => this with { Status = ProjectStatusReadout.Saying(said.Status), IsCompleted = false },
         _ => this,
     };
 
@@ -73,7 +77,7 @@ public sealed record ProjectDetail(
     public ProjectDetail Archived(bool isArchived) => this with { IsArchived = isArchived };
 
     /// <summary>The view of a completed project that is open again.</summary>
-    public ProjectDetail Reopened() => this with { IsCompleted = false };
+    public ProjectDetail Reopened() => this with { IsCompleted = false, Status = Status.Reopened() };
 
     /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
     public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };

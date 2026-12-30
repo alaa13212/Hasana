@@ -20,8 +20,8 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     /// <summary>Whether the project is an open Delivery project whose Target finish has passed.</summary>
     public bool IsLate { get; init; }
 
-    /// <summary>How the latest Status update says the project is going; null before the first.</summary>
-    public StatusUpdateValue? Status { get; init; }
+    /// <summary>What the project's Status updates say of it.</summary>
+    public ProjectStatusReadout Status { get; init; }
 
     /// <summary>The day the project starts; null for none.</summary>
     public DateOnly? StartDate { get; init; }
@@ -55,7 +55,7 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
 
     /// <summary>The summary of <paramref name="project" />, whose team and owner are loaded, with what the list of every project adds.</summary>
     public static ProjectSummary From(Project project, ProjectDirectoryEntry entry) =>
-        From(project, new ProjectListing(entry.IsPinned, entry.Today, entry.Tally.Status)) with
+        From(project, new ProjectListing(entry.IsPinned, entry.Today, entry.Status)) with
         {
             Owner = project.Owner is { } owner ? PersonSummary.From(owner) : null,
             Tally = entry.Tally,
@@ -70,7 +70,7 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     public ProjectSummary With(ProjectEditBase edit) => edit switch
     {
         ProjectEditBase.ToOwner named => this with { Owner = named.Owner },
-        ProjectEditBase.ToStatus said => this with { Status = said.Status, IsCompleted = said.Status == StatusUpdateValue.Complete, IsLate = said.Status != StatusUpdateValue.Complete && IsLate },
+        ProjectEditBase.ToStatus said => this with { Status = ProjectStatusReadout.Saying(said.Status), IsCompleted = false },
         ProjectEditBase.ToDates dates => this with
         {
             StartDate = dates.StartFrom(StartDate),
@@ -81,11 +81,11 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     };
 }
 
-/// <summary>What a list of projects adds to one project: whether the caller pinned it, the workspace's today, and how its latest Status update says it is going, if it has one.</summary>
-public readonly record struct ProjectListing(bool IsPinned, DateOnly Today, StatusUpdateValue? Status);
+/// <summary>What a list of projects adds to one project: whether the caller pinned it, the workspace's today, and what its Status updates say.</summary>
+public readonly record struct ProjectListing(bool IsPinned, DateOnly Today, ProjectStatusReadout Status);
 
-/// <summary>What the list of every project adds to one: whether the caller pinned it, whether they have to do with it, its tasks counted and the workspace's today.</summary>
-public readonly record struct ProjectDirectoryEntry(bool IsPinned, bool IsYours, ProjectTally Tally, DateOnly Today)
+/// <summary>What the list of every project adds to one: whether the caller pinned it, whether they have to do with it, its tasks counted, the workspace's today and what its Status updates say.</summary>
+public readonly record struct ProjectDirectoryEntry(bool IsPinned, bool IsYours, ProjectTally Tally, DateOnly Today, ProjectStatusReadout Status)
 {
     /// <summary>Whether the caller works on the project.</summary>
     public bool CanEdit { get; init; }

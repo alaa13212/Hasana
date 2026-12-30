@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
@@ -22,6 +23,8 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     private TestWorkspace.Member _omar = null!;
     private long _art;
     private long _project;
+
+    private IPortfolioService Portfolios => _workspace.Server.Api<IPortfolioService>(_sami.Browser);
 
     public async ValueTask InitializeAsync()
     {
@@ -202,7 +205,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     public async Task The_project_list_and_search_tell_the_latest_status_and_the_dates()
     {
         _project = await _mona.CreateProjectAsync("Harbour lights festival", _art);
-        Assert.Null((await SummaryAsync(_project)).Status);
+        Assert.Null((await SummaryAsync(_project)).Status.Value);
 
         await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Fine"));
         await PostAsync(_mona, new Post(StatusUpdateValue.AtRisk, "Less fine"));
@@ -210,9 +213,31 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
         await _mona.Projects.SetDatesAsync(new ProjectDatesForm { ProjectId = _project, Start = new DateUpdate(start), TargetFinish = new DateUpdate(start.AddDays(30)) }, Ct);
 
         ProjectSummary listed = await SummaryAsync(_project);
-        Assert.Equal((StatusUpdateValue.AtRisk, start, start.AddDays(30)), (listed.Status, listed.StartDate, listed.TargetFinish));
+        Assert.Equal((StatusUpdateValue.AtRisk, start, start.AddDays(30)), (listed.Status.Value, listed.StartDate, listed.TargetFinish));
         ProjectSummary found = (await _workspace.Server.Api<ISearchService>(_mona.Browser).SearchAsync(new SearchForm { Text = listed.Name, Kind = SearchKind.Project }, Ct)).Projects.Items.Single(project => project.Id == _project);
         Assert.Equal((listed.Status, listed.StartDate, listed.TargetFinish), (found.Status, found.StartDate, found.TargetFinish));
+    }
+
+    [Fact]
+    public async Task A_project_reopened_after_its_Complete_update_has_no_status_anywhere_until_the_next_one()
+    {
+        long portfolio = await Portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Launches", TeamId = _art }, Ct);
+        long programme = await Portfolios.CreatePortfolioAsync(new NewPortfolioForm { Name = "Programme", TeamId = _art }, Ct);
+        await Portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = portfolio, AddedProjectIds = [_project] }, Ct);
+        await Portfolios.ChangeItemsAsync(new PortfolioItemsForm { PortfolioId = programme, AddedPortfolioIds = [portfolio] }, Ct);
+        Assert.Equal((null, false), await StatusEverywhereAsync(programme, portfolio));
+
+        await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Week one"));
+        long completing = await PostAsync(_mona, new Post(StatusUpdateValue.Complete, "Shipped"));
+        Assert.Equal((StatusUpdateValue.Complete, false), await StatusEverywhereAsync(programme, portfolio));
+
+        await SetCompletedAsync(_mona, false);
+
+        Assert.Equal((null, true), await StatusEverywhereAsync(programme, portfolio));
+        Assert.Equal((completing, StatusUpdateValue.Complete), (await Updates(_mona).GetStatusUpdatesAsync(_project, Ct)).Latest is { Summary: var latest } ? (latest.Id, latest.Value) : default);
+
+        await PostAsync(_mona, new Post(StatusUpdateValue.AtRisk, "Back at it"));
+        Assert.Equal((StatusUpdateValue.AtRisk, false), await StatusEverywhereAsync(programme, portfolio));
     }
 
     [Fact]
@@ -226,6 +251,28 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
 
         IReadOnlyList<ProjectActivityView> activity = await ActivityAsync();
         Assert.Equal((5, 5), (activity.Count(entry => entry.Kind == ProjectActivityKind.Completed), activity.Count(entry => entry.Kind == ProjectActivityKind.Reopened)));
+    }
+
+    /// <summary>The project's status and whether it has none since its reopening, once every list, page, filter and count that shows one is seen to agree.</summary>
+    private async Task<(StatusUpdateValue? Status, bool HasNoneSinceReopening)> StatusEverywhereAsync(long programmeId, long portfolioId)
+    {
+        ISearchService search = _workspace.Server.Api<ISearchService>(_mona.Browser);
+        ProjectSummary listed = await SummaryAsync(_project);
+        ProjectSummary active = (await _mona.Projects.GetActiveProjectsAsync(Ct)).Single(project => project.Id == _project);
+        ProjectSummary found = (await search.SearchAsync(new SearchForm { Text = "find:projects Spring release" }, Ct)).Projects.Items.Single(project => project.Id == _project);
+        ProjectHeadline overview = (await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Headline!;
+        ProjectHeadline row = Assert.Single((await Portfolios.GetPortfolioAsync(portfolioId, Ct)).Projects).Headline;
+        ProjectStatusReadout header = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, IsHeaderOnly = true }, Ct)).Status;
+        ProjectStatusReadout page = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Status;
+        Assert.All([active.Status, found.Status, overview.Status, row.Status, header, page], other => Assert.Equal(listed.Status, other));
+
+        string typed = listed.Status.Value switch { StatusUpdateValue.Complete => "complete", StatusUpdateValue.AtRisk => "at-risk", _ => "none" };
+        foreach (string asked in new[] { "complete", "at-risk", "none" })
+            Assert.Equal(asked == typed, (await search.SearchAsync(new SearchForm { Text = $"find:projects status:{asked} Spring release" }, Ct)).Projects.Items.Any(project => project.Id == _project));
+
+        PortfolioRollup rollup = Assert.Single((await Portfolios.GetPortfolioAsync(programmeId, Ct)).Portfolios).Rollup;
+        Assert.Equal((listed.Status.Value is null ? 1 : 0, listed.Status.Value == StatusUpdateValue.Complete ? 1 : 0), (rollup.UnsaidCount, rollup.EndedCount));
+        return (listed.Status.Value, listed.Status.HasNoneSinceReopening);
     }
 
     private Task<long> PostAsync(TestWorkspace.Member by, Post post) =>

@@ -65,6 +65,10 @@ else
                     {
                         <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
                     }
+                    else if (detail.Kind == ProjectKind.Delivery)
+                    {
+                        <ProjectStanding Id="project-standing" Status="detail.Status"/>
+                    }
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
                         <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnEdit="EditAsync"/>
@@ -574,7 +578,8 @@ else
     private Task ReopenAsync()
     {
         _isMenuOpen = false;
-        return ActAsync(() => _changes.MakeAsync(detail => detail.Reopened(), () => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None)));
+        Lazy<Task> sending = new(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+        return ActAsync(() => Task.WhenAll(_changes.MakeAsync(detail => detail.Reopened(), () => sending.Value), _overview.MakeAsync(overview => overview.Reopened(), () => sending.Value)));
     }
 
     /// <summary>Expands or folds a task's subtasks on this screen alone, until the reader leaves the Timeline.</summary>

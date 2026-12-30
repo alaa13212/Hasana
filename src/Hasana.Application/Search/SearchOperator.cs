@@ -54,7 +54,7 @@ public enum SearchOperator
     /// <summary>The day or period of the project's Target finish.</summary>
     Finish,
 
-    /// <summary>The value of the project's latest Status update, or none.</summary>
+    /// <summary>The project's status, from its latest Status update, or none.</summary>
     Status,
 
     /// <summary>The project's Project owner.</summary>

@@ -6559,7 +6559,7 @@
     <value>Project owner</value>
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
-    <value>None yet</value>
+    <value>None</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>No projects match this filter.</value>
@@ -6796,7 +6796,7 @@
     <value>Ended</value>
   </data>
   <data name="PortfolioStandingUnsaid" xml:space="preserve">
-    <value>No status yet</value>
+    <value>No status</value>
   </data>
   <data name="PortfolioStandingLate" xml:space="preserve">
     <value>Late</value>
@@ -7340,6 +7340,24 @@
   </data>
   <data name="NoStatusYet" xml:space="preserve">
     <value>No status yet</value>
+  </data>
+  <data name="NoStatusSinceReopening" xml:space="preserve">
+    <value>No status since reopening</value>
+  </data>
+  <data name="CompletingLeavesOpenOne" xml:space="preserve">
+    <value>{0} open task stays open.</value>
+  </data>
+  <data name="CompletingLeavesOpenTwo" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenFew" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenMany" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenOther" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
   </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>Outcome</value>

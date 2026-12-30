@@ -3,9 +3,12 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<StatusPicker TValue="StatusUpdateValue?" Id="@Id" Label="@Localizer["SetProjectStatus"]" ButtonLabel="@Localizer["ProjectStatusOf", ProjectName.Isolated(), StatusText.Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status" ValueChanged="SayAsync" CanEdit="CanEdit">@Shown</StatusPicker>
+<StatusPicker TValue="StatusUpdateValue?" Id="@Id" Label="@Localizer["SetProjectStatus"]" ButtonLabel="@Localizer["ProjectStatusOf", ProjectName.Isolated(), StandingText.Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status.Value" ValueChanged="SayAsync" CanEdit="CanEdit">
+    <ProjectStanding Status="Status" IsCompleted="IsCompleted"/>
+</StatusPicker>
 
 @code {
     private static readonly IReadOnlyList<StatusUpdateValue?> VALUES = Enum.GetValues<StatusUpdateValue>().Select(value => (StatusUpdateValue?)value).ToList();
@@ -17,33 +20,31 @@
     [Parameter, EditorRequired]
     public string ProjectName { get; set; } = string.Empty;
 
-    /// <summary>How the latest Status update says the project is going; null before the first.</summary>
+    /// <summary>What the project's Status updates say of it.</summary>
     [Parameter, EditorRequired]
-    public StatusUpdateValue? Status { get; set; }
+    public ProjectStatusReadout Status { get; set; }
 
     /// <summary>Whether the project is completed, which shows in place of its status.</summary>
     [Parameter]
     public bool IsCompleted { get; set; }
 
-    private string StatusText => IsCompleted ? Localizer["ProjectCompleted"] : TextOf(Status);
+    private string StatusText => IsCompleted ? Localizer["ProjectCompleted"] : TextOf(Status.Value);
 
-    private RenderFragment Shown =>
-        @<text>
-            @if (IsCompleted)
-            {
-                <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
-            }
-            else if (Status is { } status)
-            {
-                <StatusUpdateValueBadge Value="status"/>
-            }
-            else
-            {
-                <span class="text-muted">@Localizer["NoStatusYet"]</span>
-            }
-        </text>;
+    /// <summary>The status and, when a Status update is late, that it is.</summary>
+    private string StandingText => Status.IsLate ? $"{StatusText} · {Localizer["StatusLate"]}" : StatusText;
 
-    private string TextOf(StatusUpdateValue? value) => value is { } named ? Localizer.Name(named) : Localizer["NoStatusYet"];
+    private string TextOf(StatusUpdateValue? value) => value is { } named ? Localizer.Name(named) : Localizer.NoProjectStatus(Status.HasNoneSinceReopening);
 
-    private Task SayAsync(StatusUpdateValue? value) => value is { } said ? OnEdit.InvokeAsync(new ProjectEditBase.ToStatus(ProjectId, said)) : Task.CompletedTask;
+    /// <summary>Posts the status picked at once, except Complete, which opens the composer with it chosen.</summary>
+    private Task SayAsync(StatusUpdateValue? value)
+    {
+        if (value is not { } said)
+            return Task.CompletedTask;
+
+        if (said != StatusUpdateValue.Complete)
+            return OnEdit.InvokeAsync(new ProjectEditBase.ToStatus(ProjectId, said));
+
+        Navigation.NavigateTo(ProjectLink.NewStatusUpdatePathOf(ProjectId, StatusUpdateValue.Complete));
+        return Task.CompletedTask;
+    }
 }

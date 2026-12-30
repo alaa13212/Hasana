@@ -3267,13 +3267,11 @@
         row-gap: 0;
     }
 
-    .project-status {
-        display: flex;
+    .project-update > .project-standing {
         flex: none;
-        flex-wrap: wrap;
         max-inline-size: 100%;
-        align-items: center;
-        gap: 0 0.5rem;
+        row-gap: 0;
+        padding-block: 0;
     }
 
     .project-posted,
@@ -11758,14 +11756,14 @@
     }
 
     .find-box { inline-size: 17rem; }
-    .project-table { --item-columns: minmax(0, 1fr) 9rem 11rem 9.5rem 8rem 12.5rem 2.75rem; }
+    .project-table { --item-columns: minmax(0, 1fr) 9rem 11rem 9rem 9.5rem 11.5rem 2.75rem; }
     .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .deadline-table { --item-columns: minmax(0, 1fr) 11rem 11rem 7rem; }
     .widget-project-table { --item-columns: minmax(0, 1fr) 14.5rem 9rem 11rem 9rem 2.75rem; --item-indent: 0rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
     .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
     .found-task-table.is-reported { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem 9rem; }
-    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }
+    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 9.5rem 13.5rem; }
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
@@ -11797,7 +11795,7 @@
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
         .project-table .list-row {
-            --item-columns: minmax(0, 1fr) 7rem 8rem 7.5rem 11.5rem 2.75rem;
+            --item-columns: minmax(0, 1fr) 7rem 8rem 9rem 11.5rem 2.75rem;
         }
 
         .found-task-table > .item-table-head,
@@ -11811,7 +11809,7 @@
         }
 
         .found-project-table .list-row {
-            --item-columns: minmax(0, 1fr) 9rem 8rem 11.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 9rem 11.5rem;
         }
 
         :is(.project-table, .found-task-table) .is-wide {
@@ -11822,7 +11820,7 @@
     /* On a very wide window the facts share the spare width, so they stay near the name. */
     @media (width >= 120rem) {
         .project-table {
-            --item-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(11rem, 1fr) minmax(9.5rem, 1fr) minmax(8rem, 1fr) minmax(12.5rem, 1fr) 2.75rem;
+            --item-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(11rem, 1fr) minmax(9.5rem, 1fr) minmax(9.5rem, 1fr) minmax(12.5rem, 1fr) 2.75rem;
         }
 
         .portfolio-list {
@@ -14453,6 +14451,24 @@
         pointer-events: none;
     }
 
+    .project-standing {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.125rem 0.5rem;
+        min-inline-size: 0;
+        padding-block: 0.125rem;
+    }
+
+    .project-standing > .badge {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .timeline-grid .project-standing {
+        flex-wrap: nowrap;
+    }
+
     .timeline-grid .timeline-row > [role=cell]:has(> .cell-edit) {
         display: flex;
         align-self: stretch;
@@ -15289,6 +15305,10 @@
             --timeline-grid: 34rem;
         }
 
+        .is-portfolio .timeline-scroll {
+            --timeline-grid: 43rem;
+        }
+
         .timeline-grid {
             position: sticky;
             inset-inline-start: 0;
@@ -15311,6 +15331,10 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr) 9rem 13rem;
         align-items: center;
+    }
+
+    .is-portfolio :is(.timeline-grid-head, .timeline-grid .timeline-row) {
+        grid-template-columns: minmax(0, 1fr) 18rem 13rem;
     }
 
     .timeline-grid-head {

@@ -127,8 +127,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         UseLanguage("en");
         AnswerProjects(
         [
-            DefaultServerAnswers.PROJECTS[0] with { Tally = new ProjectTally(9, 4, null) },
-            DefaultServerAnswers.PROJECTS[1] with { Tally = new ProjectTally(10, 4, null), Owner = DefaultServerAnswers.OMAR },
+            DefaultServerAnswers.PROJECTS[0] with { Tally = new ProjectTally(9, 4) },
+            DefaultServerAnswers.PROJECTS[1] with { Tally = new ProjectTally(10, 4), Owner = DefaultServerAnswers.OMAR },
         ]);
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();

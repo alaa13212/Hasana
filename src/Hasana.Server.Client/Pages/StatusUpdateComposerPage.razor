@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Drafts
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStatusUpdateService StatusUpdates
 @inject IProjectService ProjectService
 @inject NavigationManager Navigation
@@ -22,7 +23,14 @@ else if (_project is not { } project)
 else
 {
     <StatusUpdateComposer TValue="StatusUpdateValue" Form="Form" Values="VALUES" IsEditing="IsEditing" Place="@(IsEditing ? null : DraftPlace.OfStatusUpdate(ProjectId))" Crumbs="Crumbs(project)" BackHref="@ProjectLink.OverviewPathOf(ProjectId)" Refusal="Refusal" NotAllowed="NotAllowed"
-                          MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync"/>
+                          MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync">
+        <AfterValue>
+            @if (!IsEditing && Form.Value == StatusUpdateValue.Complete && OpenCount > 0)
+            {
+                <p id="status-update-open-tasks" class="field-hint" role="status">@Localizer["CompletingLeavesOpen".PluralKey(OpenCount), OpenCount]</p>
+            }
+        </AfterValue>
+    </StatusUpdateComposer>
 }
 
 @code {
@@ -45,6 +53,9 @@ else
     /// <summary>The value a new update starts with chosen; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VALUE_QUERY)]
     public string? StartValue { get; set; }
+
+    /// <summary>How many of the project's top-level tasks are open; 0 until they are counted.</summary>
+    private int OpenCount => _progress is { } counted ? counted.TaskCount - counted.CompletedTaskCount : 0;
 
     protected override IEnumerable<LiveItem> Watching => _project is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 

@@ -1,6 +1,6 @@
 namespace Hasana.Application.Portfolios;
 
-/// <summary>A way the projects of a portfolio are counted: by what their latest Status update says, or as late.</summary>
+/// <summary>A way the projects of a portfolio are counted: by their status, or as late.</summary>
 public enum PortfolioStanding
 {
     OnTrack,
@@ -11,7 +11,7 @@ public enum PortfolioStanding
     /// <summary>Complete or Dropped.</summary>
     Ended,
 
-    /// <summary>A Delivery project before its first Status update.</summary>
+    /// <summary>A Delivery project without a status.</summary>
     Unsaid,
 
     /// <summary>An open Delivery project past its Target finish, whatever it said.</summary>
