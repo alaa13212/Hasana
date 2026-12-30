@@ -441,6 +441,22 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task A_task_the_lead_kept_in_a_section_starts_afresh_when_it_comes_back_after_its_stalled_review_was_cancelled()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await StallWithoutAuthorAsync();
+        long later = await MyWorkOf(Cast.Lina).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
+        await MyWorkOf(Cast.Lina).MoveAsync(new MoveMyTaskForm { TaskId = Cast.TaskId, SectionId = later }, Ct);
+
+        await Cast.Lina.Reviews.CancelRequestAsync(Cast.TaskId, Ct);
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Lina.Id);
+
+        MyTasks mine = await MineAsync(Cast.Lina);
+        Assert.Contains(Cast.TaskId, mine.YourMove.Select(row => row.Task.Id));
+        Assert.Empty(mine.Groups.Single(group => group.SectionId == later).YourMove);
+    }
+
+    [Fact]
     public async Task A_stalled_review_is_the_move_of_whoever_leads_the_team_now()
     {
         await StallWithoutAuthorAsync();
