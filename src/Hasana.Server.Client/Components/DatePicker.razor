@@ -49,7 +49,7 @@
                     }
                 </div>
             }
-            <DateSaying Id="@SayingId" Dates="_pointed is { } pointed && !(pointed > draft.LatestDay) ? draft.With(pointed) : draft.Dates" HeldDate="Value" Fault="@FaultText" Notes="Notes" Calendar="Calendar"/>
+            <DateSaying Id="@SayingId" Dates="_pointed is { } pointed && !(pointed > draft.LatestDay) ? draft.With(pointed) : draft.Dates" HeldDate="Value" Fault="@FaultText" IsStartLeftOut="draft.IsStartLeftOut" Notes="Notes" Calendar="Calendar"/>
             <DateMonth @ref="_month" Calendar="Calendar" @bind-Focused="_focused" Dates="draft.Dates" LatestDay="draft.LatestDay" Marks="Marks" OnPick="PickAsync" OnEnter="EnterAsync" OnPoint="Point"/>
             @if (HasDone || Marks.Count > 0)
             {
@@ -177,6 +177,13 @@
 
     private DateRange Held => new(HasStart ? Start : null, Value);
 
+    private StartDateRoom StartRoom => (HasStart, Notes) switch
+    {
+        (true, _) => StartDateRoom.Open,
+        (_, { IsUnassigned: true }) => StartDateRoom.NeedsAssignee,
+        _ => StartDateRoom.None,
+    };
+
     /// <summary>The name of the button that clears the date, with the Repeat that stops too.</summary>
     private string ClearText => Notes?.Stakes.HasRepeat == true ? $"{Localizer["ClearDate"]}. {Localizer["ClearDateStopsRepeat"]}" : Localizer["ClearDate"];
 
@@ -254,7 +261,7 @@
             return;
         }
 
-        _draft = new DatesDraft(Held, HasStart);
+        _draft = new DatesDraft(Held, StartRoom);
         _focused = Value ?? Today;
         _boxToFocus = EndId;
         _shouldShowMenu = true;

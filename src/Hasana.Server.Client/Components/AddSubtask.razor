@@ -6,12 +6,12 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"subtask-form-{SectionKeys.Of(SectionId)}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOffer" OnTyped="CloseOffer" IsInline="true">
+<RefusalForm Id="@($"subtask-form-{SectionKeys.Of(SectionId)}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOfferAsync" OnTyped="CloseOfferAsync" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <TaskNameField @ref="_name" Id="@BoxId" Label="@Label" Placeholder="@Localizer["AddSubtaskPlaceholder"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]"
-                   ReadReach="() => TaskService.GetNewSubtaskReachAsync(TaskId, CancellationToken.None)" ReachOf="TaskId" @bind-Value="_form.Name"/>
+                   ReadReach="() => TaskService.GetNewSubtaskReachAsync(TaskId, CancellationToken.None)" ReachOf="TaskId" IsOfferingLines="IsOfferingLines" @bind-Value="_form.Name"/>
 </RefusalForm>
-<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@BoxId" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
+<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@BoxId" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync" OnShown="NoteOffer"/>
 
 @code {
     /// <summary>The element id of the box for the name of a new subtask in no section.</summary>

@@ -45,11 +45,11 @@ public sealed class TypedDates(WorkingCalendar calendar)
         return null;
     }
 
-    /// <summary>The day the last words of <paramref name="text" /> name, such as "tomorrow", "Friday" or "5 Jan", after other words; null for none, and for one written in digits alone.</summary>
+    /// <summary>The day the last words of <paramref name="text" /> name, such as "tomorrow", "next Friday" or "5 Jan", after other words; null for none, and for one written in digits alone.</summary>
     public TypedDay? ReadLast(string text)
     {
         string[] words = text.Split(SPACE, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        for (int count = Math.Min(WHOLE_DATE_PARTS, words.Length - 1); count > 0; count--)
+        for (int count = Math.Min(WHOLE_DATE_PARTS, words.Length); count > 0; count--)
         {
             string[] last = words[^count..];
             if (!last.Any(word => word.Any(char.IsLetter)) || ReadFolded(DateWords.Fold(string.Join(SPACE, last))) is not { } day)
@@ -92,6 +92,9 @@ public sealed class TypedDates(WorkingCalendar calendar)
         if (DateWords.WeekdayOf(folded) is { } weekday)
             return Next(weekday);
 
+        if (DateWords.NextWeekdayOf(folded) is { } later)
+            return InNextWeek(later);
+
         if (folded.StartsWith(PLUS))
             return NumberOf(folded[1..].Trim()) is { } days and <= MAX_DAYS_AHEAD ? calendar.Today.AddDays(days) : null;
 
@@ -108,6 +111,9 @@ public sealed class TypedDates(WorkingCalendar calendar)
 
     /// <summary>The first <paramref name="weekday" /> after today.</summary>
     private DateOnly Next(DayOfWeek weekday) => weekday.FirstDayOfWeekOf(calendar.Today).AddDays(WorkingCalendar.DAYS_IN_WEEK);
+
+    /// <summary>The <paramref name="weekday" /> of the organisation's week after the current one.</summary>
+    private DateOnly InNextWeek(DayOfWeek weekday) => weekday.FirstDayOfWeekOf(WorkingCalendar.EndOfWeek(calendar.StartOfWeek(calendar.Today)).AddDays(WorkingCalendar.DAYS_IN_WEEK));
 
     private static WrittenDay? WrittenDayOf(string folded)
     {

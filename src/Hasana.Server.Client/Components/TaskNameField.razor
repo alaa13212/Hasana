@@ -22,7 +22,10 @@
         }
     </div>
 </FormSection>
-<TypedTaskChips Id="@($"{Id}-parts")" Typed="_typed" AreOthersOffered="_offered is null" OnKeep="KeepAsync" OnPick="PickAsync"/>
+@if (!IsOfferingLines)
+{
+    <TypedTaskChips Id="@($"{Id}-parts")" Typed="_typed" AreOthersOffered="_offered is null" OnKeep="KeepAsync" OnPick="PickAsync"/>
+}
 @if (ReadReach is null && NoReachText is not null && _text.Contains(TypedPerson.MARK))
 {
     <p class="field-hint">@NoReachText</p>
@@ -84,6 +87,10 @@
     /// <summary>Whether the task has a day in any case, which leaves a person who dates only their own tasks nobody else to name.</summary>
     [Parameter]
     public bool IsDated { get; set; }
+
+    /// <summary>Whether lines pasted into the box are offered as a task each, which hides what is read of its words.</summary>
+    [Parameter]
+    public bool IsOfferingLines { get; set; }
 
     [Parameter]
     public string? Value { get; set; }

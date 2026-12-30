@@ -13458,6 +13458,9 @@
   <data name="DateRangeExamples" xml:space="preserve">
     <value>الجمعة أو 20 - 28 ديسمبر</value>
   </data>
+  <data name="StartDateNeedsAssignee" xml:space="preserve">
+    <value>يحتاج تاريخ البدء إلى من تُسنَد إليه المهمة. سيُحدَّد تاريخ الاستحقاق وحده.</value>
+  </data>
   <data name="DateNotUnderstood" xml:space="preserve">
     <value>لم يُفهم هذا التاريخ. جرّب 28 ديسمبر أو الجمعة أو +3.</value>
   </data>

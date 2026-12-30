@@ -2,6 +2,7 @@ using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Calendar;
+using Hasana.Server.Client.Components;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -47,6 +48,31 @@ public sealed class TypedDatesTests
     [InlineData("٢٠ أغسطس ٢٠٢٧", "2027-08-20")]
     public void A_day_is_understood_in_either_language_and_counts_from_today_in_the_organisation_s_time_zone(string text, string day) =>
         Assert.Equal((null, day), Read(text));
+
+    [Theory]
+    [InlineData("this friday", "2027-01-01")]
+    [InlineData("This Tue", "2027-01-05")]
+    [InlineData("next friday", "2027-01-08")]
+    [InlineData("Next Sun", "2027-01-03")]
+    [InlineData("next tuesday", "2027-01-05")]
+    [InlineData("الجمعة القادمة", "2027-01-08")]
+    [InlineData("يوم الجمعة القادم", "2027-01-08")]
+    [InlineData("الجمعة المقبلة", "2027-01-08")]
+    [InlineData("يوم الأحد المقبل", "2027-01-03")]
+    [InlineData("الجمعة التالية", "2027-01-08")]
+    [InlineData("الأربعاء التالي", "2027-01-06")]
+    public void This_weekday_is_the_first_after_today_and_the_next_one_is_in_the_week_after_the_current_one(string text, string day) =>
+        Assert.Equal((null, day), Read(text, new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero)));
+
+    [Fact]
+    public void The_week_after_the_current_one_starts_on_the_organisation_s_own_first_day()
+    {
+        DateTimeOffset sunday = new(2026, 12, 27, 9, 0, 0, TimeSpan.Zero);
+        DayOfWeek[] fromMonday = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
+        Assert.Equal(new DateRange(null, new DateOnly(2027, 1, 8)), Reader(sunday).Read("next friday"));
+        Assert.Equal(new DateRange(null, new DateOnly(2027, 1, 1)), Reader(sunday, fromMonday).Read("next friday"));
+    }
 
     [Theory]
     [InlineData("3/1", "2027-01-03")]
@@ -116,5 +142,6 @@ public sealed class TypedDatesTests
 
     private static (string?, string?)? Read(string text, DateTimeOffset? now = null) => Reader(now).Read(text) is { } range ? (range.Start.ToIsoDate(), range.End.ToIsoDate()) : null;
 
-    private static TypedDates Reader(DateTimeOffset? now = null) => new(new WorkingCalendar(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(now ?? LATE_ON_TUESDAY)));
+    private static TypedDates Reader(DateTimeOffset? now = null, IReadOnlyList<DayOfWeek>? workWeek = null) =>
+        new(new WorkingCalendar(new CalendarSettings(workWeek ?? SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(now ?? LATE_ON_TUESDAY)));
 }

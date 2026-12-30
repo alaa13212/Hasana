@@ -53,6 +53,10 @@
     [Parameter]
     public EventCallback OnAdded { get; set; }
 
+    /// <summary>Runs with whether the offer shows, whenever that changes.</summary>
+    [Parameter]
+    public EventCallback<bool> OnShown { get; set; }
+
     private string Id => $"{BoxId}-lines";
 
     private string AddId => $"{Id}-add";
@@ -69,13 +73,14 @@
     }
 
     /// <summary>Takes the offer away, leaving the text box as it is; nothing while the tasks are being added.</summary>
-    public void Close()
+    public Task CloseAsync()
     {
         if (_form is null || _isSending)
-            return;
+            return Task.CompletedTask;
 
         _form = null;
         StateHasChanged();
+        return OnShown.InvokeAsync(false);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -103,6 +108,7 @@
         _refusal = _form is null ? null : RefusalRules.Check(_form).Select(broken => (Refusal?)broken.Refusal).FirstOrDefault();
         _isFocusDue = _form is not null;
         StateHasChanged();
+        return OnShown.InvokeAsync(_form is not null);
     });
 
     /// <summary>Holds the focus on the offer, whose buttons are off, while the tasks are being added.</summary>
@@ -113,13 +119,13 @@
             await Elements.FocusAsync(Id);
     }
 
-    private Task KeepAsync()
+    private async Task KeepAsync()
     {
         if (_isSending)
-            return Task.CompletedTask;
+            return;
 
-        Close();
-        return Elements.FocusAsync(BoxId);
+        await CloseAsync();
+        await Elements.FocusAsync(BoxId);
     }
 
     private Task KeepOnEscapeAsync(KeyboardEventArgs pressed) => pressed.Key == KeyNames.ESCAPE ? KeepAsync() : Task.CompletedTask;

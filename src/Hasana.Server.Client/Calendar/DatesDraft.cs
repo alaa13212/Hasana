@@ -5,7 +5,7 @@ namespace Hasana.Server.Client.Calendar;
 /// <summary>The dates an open picker holds until it closes: the Due date or single date, and the Start date where there is one.</summary>
 internal sealed class DatesDraft
 {
-    private readonly bool _canHaveStart;
+    private readonly StartDateRoom _startRoom;
     private DateRange _held;
     private TypedBox _startBox;
     private TypedBox _endBox;
@@ -25,16 +25,19 @@ internal sealed class DatesDraft
     /// <summary>What is wrong with a text typed; null while both are understood.</summary>
     public DateFault? Fault => _startBox.Fault ?? _endBox.Fault;
 
+    /// <summary>Whether the text typed says a Start date that is left out while the task has no assignee.</summary>
+    public bool IsStartLeftOut => _endBox.IsStartLeftOut;
+
     /// <summary>Whether the dates differ from those held.</summary>
     public bool IsChanged => Dates != _held;
 
     /// <summary>The last day that can be picked for the date being picked; null for any.</summary>
     public DateOnly? LatestDay => IsPickingStart ? Dates.End : null;
 
-    /// <summary>A draft of <paramref name="held" />, which can be given a Start date where <paramref name="canHaveStart" />.</summary>
-    public DatesDraft(DateRange held, bool canHaveStart)
+    /// <summary>A draft of <paramref name="held" />, which can be given a Start date as <paramref name="startRoom" /> says.</summary>
+    public DatesDraft(DateRange held, StartDateRoom startRoom)
     {
-        _canHaveStart = canHaveStart;
+        _startRoom = startRoom;
         Dates = _held = held;
         HasStartBox = held.Start is not null;
     }
@@ -120,7 +123,7 @@ internal sealed class DatesDraft
         TurnTo(!IsPickingStart && HasStartBox && Dates.Start is null);
     }
 
-    /// <summary>Takes <paramref name="text" /> as all that is typed in the box being picked, a range too where there can be a Start date; one not understood leaves the dates as they were before it.</summary>
+    /// <summary>Takes <paramref name="text" /> as all that is typed in the box being picked, a range too where there can be a Start date, or could with an assignee; one not understood leaves the dates as they were before it.</summary>
     public void Type(string text, TypedDates reader)
     {
         _beforeText ??= new BeforeText(Dates, HasStartBox, reader);
@@ -133,7 +136,7 @@ internal sealed class DatesDraft
         BeforeText before = _beforeText!.Value;
         Dates = before.Dates;
         HasStartBox = before.HasStartBox;
-        BoxOf(IsPickingStart) = new TypedBox { Text = text, Fault = IsPickingStart ? TypeStart(text, before.Reader) : TypeEnd(text, before.Reader) };
+        BoxOf(IsPickingStart) = IsPickingStart ? new TypedBox(text, TypeStart(text, before.Reader)) : TypeEnd(text, before.Reader);
     }
 
     private DateFault? TypeStart(string text, TypedDates reader)
@@ -149,27 +152,27 @@ internal sealed class DatesDraft
         return null;
     }
 
-    private DateFault? TypeEnd(string text, TypedDates reader)
+    private TypedBox TypeEnd(string text, TypedDates reader)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             Dates = Dates with { End = null };
-            return null;
+            return new TypedBox(text);
         }
 
-        if (reader.Read(text) is not { End: { } end } typed || (typed.Start is not null && !_canHaveStart))
-            return DateFault.NotUnderstood;
+        if (reader.Read(text) is not { End: { } end } typed || (typed.Start is not null && _startRoom == StartDateRoom.None))
+            return new TypedBox(text, DateFault.NotUnderstood);
 
-        if (typed.Start is null)
+        if (typed.Start is null || _startRoom == StartDateRoom.NeedsAssignee)
         {
             Dates = With(end);
-            return null;
+            return new TypedBox(text) { IsStartLeftOut = typed.Start is not null };
         }
 
         _startBox = new TypedBox();
         Dates = typed;
         HasStartBox = true;
-        return null;
+        return new TypedBox(text);
     }
 
     /// <summary>Settles the text typed last, whose box shows its date again if it was understood.</summary>
@@ -189,5 +192,9 @@ internal sealed class DatesDraft
     private readonly record struct BeforeText(DateRange Dates, bool HasStartBox, TypedDates Reader);
 
     /// <summary>The text typed in a box and what is wrong with it.</summary>
-    private readonly record struct TypedBox(string? Text, DateFault? Fault);
+    private readonly record struct TypedBox(string? Text, DateFault? Fault = null)
+    {
+        /// <summary>Whether the text says a Start date that is left out.</summary>
+        public bool IsStartLeftOut { get; init; }
+    }
 }
