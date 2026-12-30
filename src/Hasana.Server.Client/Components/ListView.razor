@@ -219,7 +219,8 @@
         }
         @if (Detail.CanEdit && !section.IsBeingAdded)
         {
-            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"
+                      Hidden="HiddenIn(section.Id)" OnOpenHidden="OpenHiddenAsync" AddLines="AddLinesAsync"/>
         }
     };
 

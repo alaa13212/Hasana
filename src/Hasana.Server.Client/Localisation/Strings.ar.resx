@@ -15174,4 +15174,28 @@
   <data name="RefusalNoWizardAnswers" xml:space="preserve">
     <value>على الوكيل أن يرسل إجابة واحدة على الأقل، أو أن ينهي الإجابات باستخدام shouldFinish.</value>
   </data>
+  <data name="SectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. أي مهام كانت فيه أصبحت بلا قسم.</value>
+  </data>
+  <data name="AddedHiddenByFilter" xml:space="preserve">
+    <value>أُضيفت، ويخفيها عامل التصفية:</value>
+  </data>
+  <data name="TasksHiddenByFilterZero" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterOne" xml:space="preserve">
+    <value>يخفي عامل التصفية مهمة واحدة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterTwo" xml:space="preserve">
+    <value>يخفي عامل التصفية مهمتين مضافتين.</value>
+  </data>
+  <data name="TasksHiddenByFilterFew" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهام مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterMany" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterOther" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
 </root>

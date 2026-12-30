@@ -156,8 +156,8 @@ internal sealed class RunRulesHandler(
         if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await IsThereAsync(rule, taskId, cancellationToken) || !await IsSubjectShownAsync(turn, cancellationToken))
             return null;
 
-        RuleHealth health = (await faults.FindAsync(rule, cancellationToken)).Health;
-        if (health != rule.Health)
+        RuleHealth health = RuleFault.HealthOf((await faults.ReadAsync([rule], reader: null, cancellationToken))[rule]);
+        if (health != rule.Health && (await faults.FindAsync(rule, cancellationToken)).Health != rule.Health)
             await checks.QueueAsync([rule.Id], cancellationToken);
 
         if (health == RuleHealth.Stops)

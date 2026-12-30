@@ -87,6 +87,27 @@ public sealed class FormSectionTests(PostgresContainer postgres) : FormTestsBase
     }
 
     [Fact]
+    public async Task A_section_put_back_takes_the_tasks_of_its_form_and_option_again_unless_they_name_another_since()
+    {
+        (long web, long inbox) = (await AddSectionAsync("Web"), await AddSectionAsync("Inbox"));
+        long id = await Forms.OpenAsync(content =>
+        {
+            content.SectionId = web;
+            content.Questions.Add(ChannelQuestion(web, null));
+        });
+        long changed = await Forms.OpenAsync(content => content.SectionId = web);
+
+        await RemoveSectionAsync(web);
+        await Forms.ChangeAsync(changed, content => content.SectionId = inbox);
+        await Cast.Mona.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = web }, Ct);
+
+        FormBuilderView form = await Forms.Of(Cast.Dina).GetFormAsync(id, Ct);
+        Assert.Equal(web, form.SectionId);
+        Assert.Equal([web, null], form.Questions[CHANNEL].Options.Select(option => option.SectionId));
+        Assert.Equal(inbox, (await Forms.Of(Cast.Dina).GetFormAsync(changed, Ct)).SectionId);
+    }
+
+    [Fact]
     public async Task A_section_of_another_project_or_one_deleted_before_the_save_is_refused()
     {
         long elsewhere = await Cast.Mona.CreateProjectAsync("Rebrand", Cast.ArtId);

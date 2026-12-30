@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229230315_LinkSavedSearchesByKey";
+    public override string LastMigrationId => "20261230002108_RestorableSections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5483,6 +5483,60 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("recorded_decision_tasks");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Projects.RemovedSection", b =>
+            {
+                b.Property<long>("Id")
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                b.PrimitiveCollection<long[]>("EarlierIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("earlier_ids");
+
+                b.PrimitiveCollection<long[]>("FoldedByIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("folded_by_ids");
+
+                b.PrimitiveCollection<long[]>("FormIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("form_ids");
+
+                b.PrimitiveCollection<long[]>("FormOptionIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("form_option_ids");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<DateTimeOffset>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.PrimitiveCollection<long[]>("TaskIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("task_ids");
+
+                b.HasKey("Id")
+                    .HasName("pk_removed_sections");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_removed_sections_project_id");
+
+                b.ToTable("removed_sections");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
             {
                 var id = b.Property<long>("Id")
@@ -9231,12 +9285,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("position");
 
+                b.Property<long?>("RemovedSectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("removed_section_id");
+
                 b.Property<long?>("SectionId")
                     .HasColumnType("bigint")
                     .HasColumnName("section_id");
 
                 b.HasKey("TaskId", "ProjectId")
                     .HasName("pk_task_homes");
+
+                b.HasIndex("RemovedSectionId")
+                    .HasDatabaseName("ix_task_homes_removed_section_id");
 
                 b.HasIndex("SectionId")
                     .HasDatabaseName("ix_task_homes_section_id");
@@ -12229,6 +12290,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Projects.RemovedSection", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_removed_sections_projects_project_id");
+
+                b.Navigation("Project");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Projects.Section", b =>
             {
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
@@ -13751,6 +13824,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_task_homes_projects_project_id");
 
+                b.HasOne("Hasana.Domain.Projects.RemovedSection", "RemovedSection")
+                    .WithMany()
+                    .HasForeignKey("RemovedSectionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_task_homes_removed_sections_removed_section_id");
+
                 b.HasOne("Hasana.Domain.Projects.Section", "Section")
                     .WithMany()
                     .HasForeignKey("SectionId")
@@ -13764,6 +13843,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_task_homes_tasks_task_id");
 
                 b.Navigation("Project");
+
+                b.Navigation("RemovedSection");
 
                 b.Navigation("Section");
 

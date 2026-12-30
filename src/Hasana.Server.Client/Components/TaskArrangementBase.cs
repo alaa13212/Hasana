@@ -5,6 +5,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -13,6 +14,7 @@ using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 
@@ -31,6 +33,12 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>The id told to the last task or section added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
+
+    /// <summary>Those of the tasks added last that the filter then hid.</summary>
+    private IReadOnlyList<JustAddedTask> _hidden = [];
+
+    /// <summary>The tasks added last, until the project is read with them; null for none.</summary>
+    private UnreadTasks? _unread;
 
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
@@ -112,6 +120,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Inject]
     private ISelectionService Selections { get; set; } = null!;
 
+    [Inject]
+    private IShortcuts Shortcuts { get; set; } = null!;
+
+    [Inject]
+    private IUndoOffers UndoOffers { get; set; } = null!;
+
+    /// <summary>Whether the tasks stand in the order of their sections, where a person can move them.</summary>
+    private bool IsInSectionOrder => Detail.Sort == TaskSort.Position;
+
     protected override IReadOnlyList<SectionView> Sections => Detail.Sections;
 
     protected override IReadOnlyList<SectionView> ShownSections =>
@@ -141,12 +158,38 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
+    protected override void OnParametersSet() => SettleUnread();
+
     /// <summary>Shows <paramref name="task" /> at the end of its section at once and adds it; whether it was accepted.</summary>
     protected async Task<bool> AddTaskAsync(AddedTask task)
     {
         TaskRow added = task.RowAs(--_lastAddingId);
-        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
+        await NoteAddedAsync(async () =>
+        {
+            long? addedId = null;
+            await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), async () => addedId = await TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
+            return addedId is { } id ? [new JustAddedTask(id, added.Name, task.Form.SectionId)] : [];
+        });
+        SettleUnread();
+        StateHasChanged();
         return Refusal is null;
+    }
+
+    /// <summary>Adds the tasks of pasted lines.</summary>
+    protected Task AddLinesAsync(QuickAddManyForm form) => NoteAddedAsync(async () =>
+    {
+        IReadOnlyList<long> addedIds = await TaskService.QuickAddManyAsync(form, CancellationToken.None);
+        return addedIds.Zip(form.Names, (id, name) => new JustAddedTask(id, name, form.SectionId)).ToList();
+    });
+
+    /// <summary>Those of the tasks added last to the section with <paramref name="sectionId" /> that the filter hides.</summary>
+    protected IReadOnlyList<JustAddedTask> HiddenIn(long? sectionId) => _hidden.Where(task => task.SectionId == sectionId && IsHiddenIn(Detail, task.Id)).ToList();
+
+    /// <summary>Opens the task with <paramref name="taskId" /> from the message that it is hidden, which then goes.</summary>
+    protected Task OpenHiddenAsync(long taskId)
+    {
+        _hidden = [];
+        return OnOpen.InvokeAsync(taskId);
     }
 
     /// <summary>Shows a section named <paramref name="name" /> after the last one at once and adds it.</summary>
@@ -156,11 +199,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         return Changes.MakeAsync(detail => detail.WithSectionAdded(added), () => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None));
     }
 
-    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" />, once the person confirms it when Rules use it.</summary>
+    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" /> with an offer to put it back, once the person confirms it when Rules use it.</summary>
     protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
         SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name,
             ifUnused => ActAsync(() => Changes.TryMakeAsync(detail => detail.WithSectionRemoved(sectionId),
-                () => ifUnused(() => ProjectService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None))))));
+                () => ifUnused(() => RemoveSectionAsync(sectionId, name))))));
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
@@ -191,7 +234,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
     protected ShortcutTarget Movable(ShortcutTarget row) =>
         !CanArrange ? row
-        : Detail.Sort == TaskSort.Position ? row with { CanMove = true }
+        : IsInSectionOrder ? row with { CanMove = true }
         : row with { WhyFixed = Localizer["SortToReorder"].Value };
 
     /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into; where tasks stay in their sections, those of each move within it.</summary>
@@ -217,13 +260,65 @@ public abstract class TaskArrangementBase : SectionArrangementBase
             await ShowSectionAsync(into);
         }
 
-        await MoveTogetherAsync(place, staying.NeighbourOf(place, movingIds));
+        await MoveTogetherAsync(new TasksDrop(movingIds, place), staying.NeighbourOf(place, movingIds));
     }
 
     protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
 
-    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it.</summary>
-    protected override Task DropDraggedAsync(ItemDrop drop) => MoveTogetherAsync(drop, DropSections.NeighbourOf(drop, Selection.MovingWith(drop.ItemId)));
+    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it; under another order than that of the sections, only those that come from other sections, and says why when none does.</summary>
+    protected override Task DropDraggedAsync(ItemDrop drop)
+    {
+        IReadOnlyList<long> movingIds = Selection.MovingWith(drop.ItemId);
+        Neighbour neighbour = DropSections.NeighbourOf(drop, movingIds);
+        if (!IsInSectionOrder)
+            movingIds = movingIds.Where(id => !IsInSection(id, drop.SectionId)).ToList();
+
+        return movingIds.Count == 0 ? SayWhyFixedAsync() : MoveTogetherAsync(new TasksDrop(movingIds, drop with { ItemId = movingIds[0] }), neighbour);
+    }
+
+    /// <summary>Moves a task to the place <paramref name="drop" /> names; within its section only in the order of the sections, and says why otherwise.</summary>
+    protected override Task DropItemAsync(ItemDrop drop) =>
+        !IsInSectionOrder && IsInSection(drop.ItemId, drop.SectionId) ? SayWhyFixedAsync() : base.DropItemAsync(drop);
+
+    /// <summary>Runs <paramref name="add" /> and notes the tasks it added until the project is read with them.</summary>
+    private async Task NoteAddedAsync(Func<Task<IReadOnlyList<JustAddedTask>>> add)
+    {
+        (ProjectDetail? before, string? filterText) = (Changes.Read, FilterText);
+        (_hidden, _unread) = ([], null);
+        _unread = new UnreadTasks(await add(), before, filterText);
+    }
+
+    /// <summary>Keeps those of the tasks added last that the filter hides, if the project was read since and the filter is as it was.</summary>
+    private void SettleUnread()
+    {
+        if (_unread is not { } unread || Changes.Read is not { } read || ReferenceEquals(read, unread.Before))
+            return;
+
+        _unread = null;
+        if (unread.FilterText == FilterText)
+            _hidden = unread.Tasks.Where(task => IsHiddenIn(read, task.Id)).ToList();
+    }
+
+    /// <summary>Whether a filter is on in <paramref name="detail" /> and the task with <paramref name="taskId" /> is not among its tasks.</summary>
+    private bool IsHiddenIn(ProjectDetail detail, long taskId) =>
+        (IsFiltered || detail.Filter != TaskFilter.All) && detail.Sections.All(section => section.Tasks.All(task => task.Id != taskId));
+
+    private bool IsInSection(long taskId, long? sectionId) => Detail.Sections.Any(section => section.Id == sectionId && section.Tasks.Any(task => task.Id == taskId));
+
+    /// <summary>Says that tasks move only in the order of their sections.</summary>
+    private Task SayWhyFixedAsync()
+    {
+        Shortcuts.Say(Localizer["SortToReorder"]);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Removes a section and offers to put it back.</summary>
+    private async Task RemoveSectionAsync(long sectionId, string name)
+    {
+        RemoveSectionForm form = new() { OwnerId = OwnerId, SectionId = sectionId };
+        await ProjectService.RemoveSectionAsync(form, CancellationToken.None);
+        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["SectionRemoved", name.Isolated()], () => ProjectService.RestoreSectionAsync(form, CancellationToken.None)) with { OnUndo = undoing => ReadAfterAsync(undoing, OnChanged.InvokeAsync) });
+    }
 
     /// <summary>Moves the tasks with <paramref name="movingIds" /> one place up or down, those of a section together and within it.</summary>
     private Task MoveWithinSectionsAsync(IReadOnlyList<long> movingIds, bool isUp)
@@ -246,14 +341,13 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     private Task MakeMoveAsync(SelectionMoveForm form) => Changes.MakeAsync(detail => detail.WithTasksMoved(form.TaskIds, form), () => Selections.MoveAsync(form, CancellationToken.None));
 
-    /// <summary>Moves a task, and with it the whole Selection when the task is one of it, beside <paramref name="neighbour" />.</summary>
-    private Task MoveTogetherAsync(ItemDrop drop, Neighbour neighbour)
+    /// <summary>Moves <paramref name="tasks" /> together beside <paramref name="neighbour" />.</summary>
+    private Task MoveTogetherAsync(TasksDrop tasks, Neighbour neighbour)
     {
-        IReadOnlyList<long> taskIds = Selection.MovingWith(drop.ItemId);
-        if (taskIds.Count == 1)
-            return MoveItemAsync(drop, neighbour);
+        if (tasks.Ids.Count == 1)
+            return MoveItemAsync(tasks.Drop, neighbour);
 
-        SelectionMoveForm form = MoveOf(new TasksDrop(taskIds, drop), neighbour);
+        SelectionMoveForm form = MoveOf(tasks, neighbour);
         return Highlight.ChangeSelectionAsync(() => MakeMoveAsync(form));
     }
 
@@ -275,4 +369,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>Tasks that go together where one of them is dropped.</summary>
     private readonly record struct TasksDrop(IReadOnlyList<long> Ids, ItemDrop Drop);
+
+    /// <summary>Tasks just added, with the project as it was last read before and the filter it was read with.</summary>
+    private sealed record UnreadTasks(IReadOnlyList<JustAddedTask> Tasks, ProjectDetail? Before, string? FilterText);
 }

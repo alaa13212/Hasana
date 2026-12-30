@@ -153,10 +153,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>Reads the component's data again once <paramref name="undoing" /> has undone a change of it.</summary>
-    protected async Task ReadAfterAsync(Task undoing)
+    protected Task ReadAfterAsync(Task undoing) => ReadAfterAsync(undoing, ReloadAsync);
+
+    /// <summary>Runs <paramref name="read" /> once <paramref name="undoing" /> has undone a change of what it reads.</summary>
+    protected async Task ReadAfterAsync(Task undoing, Func<Task> read)
     {
         await undoing;
-        await InvokeAsync(ReloadAsync);
+        await InvokeAsync(read);
     }
 
     /// <summary>

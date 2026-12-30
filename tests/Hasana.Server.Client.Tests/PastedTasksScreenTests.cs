@@ -2,9 +2,12 @@ using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,6 +57,74 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
         Assert.Equal(string.Empty, page.Find("#quick-add-31").GetAttribute("value") ?? string.Empty);
         Assert.Equal("quick-add-31", _elements.Focused[^1]);
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.QuickAddAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", null, "3 added tasks are hidden by the filter.")]
+    [InlineData("ar", null, "يخفي عامل التصفية 3 مهام مضافة.")]
+    [InlineData("en", ProjectLink.BOARD_VIEW, "3 added tasks are hidden by the filter.")]
+    [InlineData("ar", ProjectLink.BOARD_VIEW, "يخفي عامل التصفية 3 مهام مضافة.")]
+    public async Task Lines_added_that_the_filter_hides_are_counted(string code, string? view, string words)
+    {
+        UseLanguage(code);
+        AnswerFiltered();
+        IRenderedComponent<ProjectPage> page = ShowProject(view);
+
+        await AddLinesAsync(page);
+
+        page.WaitForAssertion(() => Assert.Equal(words, page.Find("#quick-add-hidden-31[role=status]").TextContent.Trim()));
+        Assert.Empty(page.FindAll("#quick-add-open-31"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task The_only_line_added_that_the_filter_hides_is_a_link_that_opens_its_task()
+    {
+        UseLanguage("en");
+        AnswerFiltered(new TaskRow(301, "Shade", WorkStatus.ToDo, 0), new TaskRow(303, "Letter", WorkStatus.ToDo, 0));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        await AddLinesAsync(page);
+
+        page.WaitForAssertion(() => Assert.Equal("Colour", page.Find("#quick-add-open-31").TextContent.Trim()));
+        page.Find("#quick-add-open-31").Click();
+        page.WaitForAssertion(() => Assert.Contains(302L, Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default))));
+        Assert.Empty(page.FindAll("#quick-add-hidden-31"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Lines_the_filter_hides_are_counted_whether_the_project_is_read_with_them_before_or_after_their_adding_is_answered(bool isReadBefore)
+    {
+        UseLanguage("en");
+        ProjectDetail filtered = DefaultServerAnswers.LAUNCH_DETAIL with { Filter = TaskFilter.CompletedOnly };
+        TaskCompletionSource<IReadOnlyList<long>> answer = Server.Hold<ITaskService, IReadOnlyList<long>>(service => service.QuickAddManyAsync(default!, default));
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Showing(filtered));
+        ShownWithChanges<ProjectDetail> changes = list.Instance.Changes;
+        await PasteAsync(list, ("quick-add-31", LINES));
+        Task sending = list.Find($"{OFFER}-form").SubmitAsync();
+        ProjectDetail read = filtered with { };
+
+        if (isReadBefore)
+            changes.Take(read);
+
+        answer.SetResult([301L, 302L, 303L]);
+        await sending;
+        changes.Take(read);
+        list.Render(parameters => parameters.Add(view => view.Detail, read));
+
+        Assert.Equal("3 added tasks are hidden by the filter.", list.Find("#quick-add-hidden-31").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Lines_added_that_no_filter_hides_say_nothing()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        await AddLinesAsync(page);
+
+        Assert.Empty(page.FindAll("#quick-add-hidden-31"));
     }
 
     [Theory]
@@ -182,6 +253,21 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
             Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
 
         return Render<ProjectPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
+
+    /// <summary>Has the server answer the project, each time anew, with only <paramref name="shown" /> passing its filter.</summary>
+    private void AnswerFiltered(params TaskRow[] shown)
+    {
+        ProjectDetail launch = DefaultServerAnswers.LAUNCH_DETAIL;
+        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            () => launch with { Filter = TaskFilter.CompletedOnly, Sections = [launch.Sections[0], launch.Sections[1] with { Tasks = shown }] });
+    }
+
+    /// <summary>Pastes lines into the adding row of the section Polish and adds a task for each.</summary>
+    private async Task AddLinesAsync(IRenderedComponent<ProjectPage> page)
+    {
+        await PasteAsync(page, ("quick-add-31", LINES));
+        await page.Find($"{OFFER}-form").SubmitAsync();
     }
 
     /// <summary>Pastes lines into an empty box, which then shows them joined.</summary>
