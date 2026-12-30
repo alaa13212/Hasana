@@ -1,0 +1,113 @@
+@typeparam TAction
+@typeparam TBranch where TBranch : class, IRuleBranch<TAction, TBranch>
+@using Hasana.Application.Rules
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Part.Steps.Actions.Count > 0)
+{
+    if (OnDropped.HasDelegate)
+    {
+        <DragByHandle Id="@ListId" Lists="@ListId" OnDropped="drop => OnDropped.InvokeAsync(new RuleActionDrop<TBranch>(Part.Branch, (int)drop.ItemId - Part.ActionsBefore, drop.Position - 1))">@Actions</DragByHandle>
+    }
+    else
+    {
+        @Actions
+    }
+}
+@Ending?.Invoke(Part)
+@if (Part.Branches.Count > 0)
+{
+    <ol class="rule-branches">
+        @foreach (RuleOutline<TAction, TBranch> branch in Part.Branches)
+        {
+            <li @key="branch.Key" class="rule-branch">
+                @BranchStep(new RuleBranchStep<TAction, TBranch>(branch, FoldButton(branch)))
+                @if (Folded.Contains(branch.Key))
+                {
+                    <p id="@($"rule-branch-holds-{branch.Position}")" class="rule-branch-holds">
+                        @Localizer.ContentsOf(branch.Steps)
+                        @if (IsBrokenInside(branch))
+                        {
+                            <span class="badge badge-soft badge-error badge-sm">@Localizer["RuleNeedsFixing"]</span>
+                        }
+                    </p>
+                }
+                else
+                {
+                    <div id="@InsideIdOf(branch)" class="rule-branch-inside" role="group" aria-label="@Localizer.BranchName(branch)">
+                        <RuleStepList TAction="TAction" TBranch="TBranch" Part="branch" Folded="Folded" ActionStep="ActionStep" BranchStep="BranchStep" Ending="Ending" BranchesEnding="BranchesEnding" ActionKey="ActionKey" IsBrokenInside="IsBrokenInside" OnDropped="OnDropped"/>
+                    </div>
+                }
+            </li>
+        }
+    </ol>
+    @BranchesEnding?.Invoke(Part)
+}
+
+@code {
+    /// <summary>The Rule, or the Branch, whose steps are listed.</summary>
+    [Parameter, EditorRequired]
+    public RuleOutline<TAction, TBranch> Part { get; set; } = null!;
+
+    /// <summary>The <see cref="RuleOutline{TAction,TBranch}.Key" /> of each Branch that only counts what it holds.</summary>
+    [Parameter, EditorRequired]
+    public HashSet<Guid> Folded { get; set; } = null!;
+
+    /// <summary>Shows one action.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<RuleActionStep<TAction, TBranch>> ActionStep { get; set; } = null!;
+
+    /// <summary>Shows the heading of one Branch.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<RuleBranchStep<TAction, TBranch>> BranchStep { get; set; } = null!;
+
+    /// <summary>What stands between the actions and the Branches; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<RuleOutline<TAction, TBranch>>? Ending { get; set; }
+
+    /// <summary>What stands below a set of Branches; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<RuleOutline<TAction, TBranch>>? BranchesEnding { get; set; }
+
+    /// <summary>What tells an action from the others of its list while it is moved; null for its place there.</summary>
+    [Parameter]
+    public Func<TAction, object>? ActionKey { get; set; }
+
+    /// <summary>Whether something in a Branch, its own conditions left out, needs fixing.</summary>
+    [Parameter, EditorRequired]
+    public Func<RuleOutline<TAction, TBranch>, bool> IsBrokenInside { get; set; } = null!;
+
+    /// <summary>Runs with where an action was dropped in its own list; without it none is dragged.</summary>
+    [Parameter]
+    public EventCallback<RuleActionDrop<TBranch>> OnDropped { get; set; }
+
+    private string ListId => $"rule-actions-{Part.Position}";
+
+    private RenderFragment Actions =>
+        @<ol class="rule-chain" data-drop-list>
+            @foreach ((int index, TAction action) in Part.Steps.Actions.Index())
+            {
+                <li @key="ActionKey?.Invoke(action) ?? index" class="rule-link" data-drag-id="@(Part.ActionsBefore + index)">
+                    @ActionStep(new RuleActionStep<TAction, TBranch>(Part, action, index))
+                </li>
+            }
+        </ol>;
+
+    private static string InsideIdOf(RuleOutline<TAction, TBranch> branch) => $"rule-branch-inside-{branch.Position}";
+
+    private RenderFragment FoldButton(RuleOutline<TAction, TBranch> branch)
+    {
+        bool isFolded = Folded.Contains(branch.Key);
+        return @<ExpandButton Id="@($"rule-branch-fold-{branch.Position}")" Class="rule-branch-fold" IsExpanded="!isFolded" Controls="@(isFolded ? null : InsideIdOf(branch))"
+                              AriaLabel="@Localizer["RuleBranchContents", Localizer.BranchName(branch).Isolated()]" OnClick="() => Fold(branch.Key)"/>;
+    }
+
+    private void Fold(Guid key)
+    {
+        if (!Folded.Remove(key))
+            Folded.Add(key);
+    }
+}

@@ -1,4 +1,5 @@
 using Hasana.Application.Changes;
+using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Domain;
 using Hasana.Domain.Rules;
@@ -6,11 +7,14 @@ using System.Text.Json.Serialization;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>A Rule with what starts it, the tasks it runs on and what it does, in order.</summary>
-public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigger, IReadOnlyList<RuleEffect> Actions) : INamed
+/// <summary>A Rule with what starts it, the tasks it runs on, what it does, in order, and the Branches that ends in.</summary>
+public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigger, IReadOnlyList<RuleEffect> Actions) : INamed, IRuleSteps<RuleEffect, RuleBranchView>, IConditioned
 {
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
     public FilterGroup? Conditions { get; init; }
+
+    /// <summary>The Branches the actions end in, in the order they are tried; empty for none.</summary>
+    public IReadOnlyList<RuleBranchView> Branches { get; init; } = [];
 
     /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, or those that land in its Intake.</summary>
     public bool CanRunOnSubtasks { get; init; }
@@ -34,6 +38,12 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     [JsonIgnore]
     public RuleHealth Health => RuleFault.HealthOf(Faults);
 
+    /// <summary>The filters of the Rule and of its Branches, read from the top.</summary>
+    public IReadOnlyList<FilterGroup> AllConditions() => ConditionedParts().Select(part => part.Conditions).OfType<FilterGroup>().ToList();
+
+    /// <summary>The Rule itself and each of its Branches.</summary>
+    public IEnumerable<IConditioned> ConditionedParts() => this.BranchesInside().Prepend<IConditioned>(this);
+
     /// <summary>The view once the Rule is switched on, or off.</summary>
     public RuleView Switched(bool isOn) => this with { IsOn = isOn };
 
@@ -41,7 +51,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     public RuleView CopyAs(long id, string name) => this with { Id = id, Name = name, IsOn = false, LastSave = null, Recent = null };
 
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
-    public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
+    public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilters.Of(rule), null));
 
     /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last, or with the part of a project template that does what it does.</summary>
     public static RuleView From(Rule rule, RuleReadout readout) =>
@@ -50,9 +60,10 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             : Read(rule, readout);
 
     private static RuleView Read(Rule rule, RuleReadout readout) =>
-        new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, rule.Actions.OrderBy(action => action.Position).Select(action => Shown(action.Effect, readout)).ToList())
+        new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, readout.ActionsOf(rule, null))
         {
-            Conditions = readout.Conditions,
+            Conditions = readout.Filters.OnlyIf,
+            Branches = RuleBranchView.ListOf(rule, readout),
             CanRunOnSubtasks = rule.CanRunOnSubtasks,
             CanBeSetOffByRules = rule.CanBeSetOffByRules,
             Version = rule.Version,
@@ -60,7 +71,4 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             Recent = readout.Recent,
             Faults = readout.Faults ?? [],
         };
-
-    private static RuleEffect Shown(RuleEffect effect, RuleReadout readout) =>
-        effect.Comment is { } comment && readout.NamedComments is { } named ? effect with { Comment = named[comment] } : effect;
 }

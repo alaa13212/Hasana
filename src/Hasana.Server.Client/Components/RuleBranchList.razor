@@ -1,0 +1,54 @@
+@using Hasana.Application.Rules
+@using Hasana.Application.Search
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ul class="rule-branch-words">
+    @foreach (RuleOutline<RuleEffect, RuleBranchView> branch in Part.Branches)
+    {
+        <li @key="branch.Position">
+            <div class="rule-branch-if">
+                <span class="rule-joiner">@Localizer.Name(branch.Kind)</span>
+                @if (branch.Branch!.Conditions is { } conditions)
+                {
+                    <RuleConditionList Group="conditions" Names="Names" Choices="Choices"/>
+                }
+            </div>
+            <div class="rule-branch-does">
+                @if (branch.Level < LEVELS_WRITTEN)
+                {
+                    @foreach (RuleEffect action in branch.Steps.Actions)
+                    {
+                        <p>@Localizer.Sentence(action, Choices)</p>
+                    }
+                }
+                @if (branch.Level < LEVELS_WRITTEN && branch.Branches.Count > 0)
+                {
+                    <RuleBranchList Part="branch" Choices="Choices" Names="Names"/>
+                }
+                else if (branch.Level >= LEVELS_WRITTEN || branch.Steps.Actions.Count == 0)
+                {
+                    <p class="text-muted">@Localizer.ContentsOf(branch.Steps)</p>
+                }
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>How deep Branches are written out; what one at this depth holds is only counted.</summary>
+    private const int LEVELS_WRITTEN = 2;
+
+    /// <summary>The Rule, or the Branch of it, whose Branches are written.</summary>
+    [Parameter, EditorRequired]
+    public RuleOutline<RuleEffect, RuleBranchView> Part { get; set; } = null!;
+
+    /// <summary>What names the things the steps use.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Choices { get; set; } = RuleChoices.NONE;
+
+    /// <summary>What the conditions name, as far as the reader may see it.</summary>
+    [Parameter, EditorRequired]
+    public SearchNames Names { get; set; } = null!;
+}

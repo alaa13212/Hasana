@@ -5,6 +5,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reports;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -56,7 +57,11 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
     public async Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken)
     {
+        RefusalRules.Enforce(form);
         FilterRules.Enforce(form.Where);
+        if (form.MoreFilters.Exists(filter => filter is null || !FilterRules.IsValid(filter)))
+            throw new RefusedException(Refusal.InvalidFilter);
+
         ReportCondition.Enforce(form.Report);
         return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }

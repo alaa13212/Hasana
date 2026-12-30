@@ -70,7 +70,7 @@ internal sealed record FoundThings
             RuleThing.Role when RoleIds is { } roleIds => RemovedUnless(roleIds.Contains(id)),
             RuleThing.Role => (RoleFillings.GetValueOrDefault((use.Holder.ProjectId ?? 0, id)), use.Part.Step) switch
             {
-                (RoleFilling.Team, RuleStepKind.Conditions) => RuleFaultReason.FilledByTeam,
+                (RoleFilling.Team, RuleStepKind.Conditions or RuleStepKind.Branch) => RuleFaultReason.FilledByTeam,
                 (RoleFilling.Team, _) => RuleFaultReason.TeamCannotFollow,
                 (RoleFilling.Person, _) => RuleFaultReason.FilledByPerson,
                 _ => RuleFaultReason.NotFilled,

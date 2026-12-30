@@ -117,12 +117,7 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
     {
         long doing = await Rules.AddSectionAsync("Doing");
         long rule = await Rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(doing), RuleCast.Say($"Ask [x](hasana:person/{Cast.Dina.Id})"), RuleCast.Say("Yours", RuleRoles.Assignee));
-        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
-        long hidden = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Hidden sketch");
-        await Rules.RunAsync();
-        long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
-        await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = hidden, ProjectId = secret }, Ct);
-        await Cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = hidden, ProjectId = Cast.ProjectId }, Ct);
+        await AddPosterAndHiddenSketchAsync();
         await using McpClient omar = await OpenAsync(Cast.Omar);
 
         AgentPage<AgentRuleRun> runs = await RunsAsync(omar, new { ruleId = rule });
@@ -136,6 +131,43 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
         AgentRuleRun untold = runs.Items.Single(run => run.TaskName != "Poster");
         Assert.Equal((null, "Private task", null, 0), (untold.TaskId, untold.TaskName, untold.SetOffBy, untold.Names.Count));
         Assert.Equal([new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, false, null, null), new RuleRunActionView(3, false, null, null)], untold.Actions);
+    }
+
+    [Fact]
+    public async Task Both_tools_give_the_Branches_and_the_route_with_what_they_name()
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        RuleForm form = new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "Sort", Trigger = RuleCast.Added };
+        FilterCondition others = new() { Field = FilterField.Assignee, Operator = FilterOperator.IsNot, Values = [$"{Cast.Mona.Id}"] };
+        form.Branches = [BranchCast.When(others, RuleCast.MoveTo(doing)).With(BranchCast.Named("Red")), BranchCast.Otherwise(RuleCast.AssignTo(Cast.Dina))];
+        long rule = await Rules.MakeAsync(Cast.Mona, form);
+        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        await Rules.RunAsync();
+        await using McpClient omar = await OpenAsync(Cast.Omar);
+
+        AgentRule read = Assert.Single((await ListAsync(omar, new { projectId = Cast.ProjectId })).Rules);
+        AgentRuleRun run = Assert.Single((await RunsAsync(omar, new { ruleId = rule })).Items);
+
+        Assert.Equal([(1, false, RuleActionKind.MoveToSection), (3, true, RuleActionKind.Assign)], read.Branches.Select(branch => (branch.Position, branch.IsOtherwise, Assert.Single(branch.Actions).Kind)));
+        Assert.Equal(2, Assert.Single(read.Branches[0].Branches).Position);
+        Assert.Equal(["Dina Saleh", "Doing", "Mona Al-Saud"], read.Names.Select(name => name.Name).Order(StringComparer.Ordinal));
+        Assert.Equal((RuleBranchKind.If, true), (Assert.Single(run.Route!.Taken).Kind, run.Route.DidMatchNone));
+        Assert.Equal(["Doing", "Mona Al-Saud"], run.Names.Select(name => name.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_action_of_a_run_has_the_place_it_has_in_the_Rule_unless_that_would_tell_the_route_of_a_private_task()
+    {
+        RuleForm form = new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "Sort", Trigger = RuleCast.Added, Actions = [RuleCast.Say("Start")] };
+        form.Branches = [BranchCast.Named("Red", RuleCast.Say("Red"), RuleCast.Say("Warm")), BranchCast.Otherwise(RuleCast.Say("Other"))];
+        long rule = await Rules.MakeAsync(Cast.Mona, form);
+        await AddPosterAndHiddenSketchAsync();
+        await using McpClient omar = await OpenAsync(Cast.Omar);
+
+        AgentPage<AgentRuleRun> runs = await RunsAsync(omar, new { ruleId = rule });
+
+        Assert.Equal([(1, "Start"), (4, "Other")], runs.Items.Single(run => run.TaskName == "Poster").Actions.Select(action => (action.Position, action.Effect!.Value.Comment)));
+        Assert.Equal([1, 2], runs.Items.Single(run => run.TaskName != "Poster").Actions.Select(action => action.Position));
     }
 
     [Fact]
@@ -195,6 +227,17 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
         await Cast.Workspace.Server.Agents.OpenMcpAsync((await Cast.Workspace.Server.Agents.ConnectAsync(person.Browser, access)).AccessToken);
 
     private protected override Task<ArtTeamCast> StartAsync(PostgresContainer container) => ArtTeamCast.StartWithWorkersAsync(container);
+
+    /// <summary>Has Mona add the tasks Poster and Hidden sketch, and take the latter to a Private project once the Rules ran on both.</summary>
+    private async Task AddPosterAndHiddenSketchAsync()
+    {
+        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        long hidden = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Hidden sketch");
+        await Rules.RunAsync();
+        long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
+        await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = hidden, ProjectId = secret }, Ct);
+        await Cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = hidden, ProjectId = Cast.ProjectId }, Ct);
+    }
 
     /// <summary>Keeps <paramref name="count" /> runs of a Rule on a task, a second apart, the last of them now.</summary>
     private async Task AddRunsAsync((long RuleId, long TaskId) ran, int count)

@@ -149,15 +149,19 @@ A Team policy under which someone outside the team, or an Agent, assigns it a ta
 _Avoid_: Intake form required
 
 **Rule**:
-Something a project, a team's Intake or a person's My Tasks does by itself: one trigger, optional conditions written as a filter, and one or more actions in order. A trigger is something that happens to a task, or a day counted from one of its dates. No Rule asks for or answers a Review.
+Something a project, a team's Intake or a person's My Tasks does by itself: one trigger, optional conditions written as a filter, and actions in order, which may end in Branches, of which the first that matches runs. A trigger is something that happens to a task, or a day counted from one of its dates. No Rule asks for or answers a Review.
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
+**Branch**:
+One of the alternatives a Rule's actions may end in: an If or an Otherwise if with conditions of its own, or the Otherwise for the tasks none of them match. It has actions, and may end in Branches too.
+_Avoid_: Path, fork, sub-rule
+
 **Rule run**:
-One time a Rule ran on a task: when, what set it off, and which actions were done, perhaps with a note, or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
+One time a Rule ran on a task: when, what set it off, which Branches the task took, and which actions were done, perhaps with a note, or skipped and why. A change that missed the Rule's conditions is no run. The task's Activity history keeps the changes themselves.
 _Avoid_: Execution, log
 
 **Needs fixing**:
-The mark on a Rule that names something it can no longer use, such as a removed Section, a Retired team, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
+The mark on a Rule that names something it can no longer use, such as a removed Section, a Retired team, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition, one of any Branch included, stops the Rule until it is fixed.
 _Avoid_: Broken rule, failed rule
 
 ## Tasks

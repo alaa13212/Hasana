@@ -12222,6 +12222,9 @@
   <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
     <value>Someone saved this rule since you opened it. Reload the page.</value>
   </data>
+  <data name="RefusalRuleHiddenConditionLost" xml:space="preserve">
+    <value>This rule asks for a private field that you can’t see, and the conditions around it were changed or their branch was removed. Take that condition out, or reload the page to start again from the saved rule.</value>
+  </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>The date this rule waited for was moved.</value>
   </data>
@@ -16535,5 +16538,98 @@
   </data>
   <data name="PrivateIntakeTasksOther" xml:space="preserve">
     <value>{0} private tasks you can't see</value>
+  </data>
+  <data name="RuleBranchKindIf" xml:space="preserve">
+    <value>If</value>
+  </data>
+  <data name="RuleBranchKindOtherwiseIf" xml:space="preserve">
+    <value>Otherwise if</value>
+  </data>
+  <data name="RuleBranchKindOtherwise" xml:space="preserve">
+    <value>Otherwise</value>
+  </data>
+  <data name="RuleBranchNumbered" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="RuleStepWithin" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleBranchContents" xml:space="preserve">
+    <value>What is in {0}</value>
+  </data>
+  <data name="RuleNoneMatches" xml:space="preserve">
+    <value>None of the above matches</value>
+  </data>
+  <data name="RuleBranchToChoose" xml:space="preserve">
+    <value>Choose the conditions</value>
+  </data>
+  <data name="RuleBranchesHint" xml:space="preserve">
+    <value>Branches are tried from the top. The first that matches runs, and no other.</value>
+  </data>
+  <data name="AddRuleBranches" xml:space="preserve">
+    <value>Add branches</value>
+  </data>
+  <data name="AddRuleOtherwiseIf" xml:space="preserve">
+    <value>Add Otherwise if</value>
+  </data>
+  <data name="AddRuleOtherwise" xml:space="preserve">
+    <value>Add Otherwise</value>
+  </data>
+  <data name="RemoveRuleBranch" xml:space="preserve">
+    <value>Remove branch</value>
+  </data>
+  <data name="RuleBranchRemoved" xml:space="preserve">
+    <value>Branch removed, with everything in it</value>
+  </data>
+  <data name="RuleBranchesRemoved" xml:space="preserve">
+    <value>Branches removed, with everything in them</value>
+  </data>
+  <data name="RuleRunRoute" xml:space="preserve">
+    <value>Branches taken</value>
+  </data>
+  <data name="RuleRunMatchedNone" xml:space="preserve">
+    <value>No branch matched</value>
+  </data>
+  <data name="RefusalTooManyRuleBranches" xml:space="preserve">
+    <value>A set can have at most 10 branches, Otherwise included.</value>
+  </data>
+  <data name="RefusalRuleBranchesTooDeep" xml:space="preserve">
+    <value>Branches go no deeper than three levels.</value>
+  </data>
+  <data name="RuleBranchActionsZero" xml:space="preserve">
+    <value>No actions: does nothing</value>
+  </data>
+  <data name="RuleBranchActionsOne" xml:space="preserve">
+    <value>1 action</value>
+  </data>
+  <data name="RuleBranchActionsTwo" xml:space="preserve">
+    <value>{0} actions</value>
+  </data>
+  <data name="RuleBranchActionsFew" xml:space="preserve">
+    <value>{0} actions</value>
+  </data>
+  <data name="RuleBranchActionsMany" xml:space="preserve">
+    <value>{0} actions</value>
+  </data>
+  <data name="RuleBranchActionsOther" xml:space="preserve">
+    <value>{0} actions</value>
+  </data>
+  <data name="RuleBranchBranchesZero" xml:space="preserve">
+    <value>no branches inside</value>
+  </data>
+  <data name="RuleBranchBranchesOne" xml:space="preserve">
+    <value>1 branch inside</value>
+  </data>
+  <data name="RuleBranchBranchesTwo" xml:space="preserve">
+    <value>{0} branches inside</value>
+  </data>
+  <data name="RuleBranchBranchesFew" xml:space="preserve">
+    <value>{0} branches inside</value>
+  </data>
+  <data name="RuleBranchBranchesMany" xml:space="preserve">
+    <value>{0} branches inside</value>
+  </data>
+  <data name="RuleBranchBranchesOther" xml:space="preserve">
+    <value>{0} branches inside</value>
   </data>
 </root>

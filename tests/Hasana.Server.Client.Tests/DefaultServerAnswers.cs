@@ -616,7 +616,7 @@ internal static class DefaultServerAnswers
     {
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
         server.Answer<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), new RulesAndFormsInUse([], 0, 0));
-        server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, [], RuleChoices.NONE));
+        server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, [], RuleChoices.NONE, new SearchNames([])));
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));

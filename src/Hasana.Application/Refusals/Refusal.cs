@@ -1387,6 +1387,12 @@ public enum Refusal
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
 
+    /// <summary>A set of Branches of the Rule has more than one may.</summary>
+    TooManyRuleBranches,
+
+    /// <summary>The Rule has Branches within one another deeper than they may go.</summary>
+    RuleBranchesTooDeep,
+
     /// <summary>The task's dates are no longer the ones the caller moved it from.</summary>
     DatesChanged,
 
@@ -1476,6 +1482,9 @@ public enum Refusal
 
     /// <summary>Someone saved the Rule after the caller opened it.</summary>
     RuleSavedMeanwhile,
+
+    /// <summary>A condition of the Rule that the caller may not see stands among others than it was saved with, or its Branch is gone.</summary>
+    RuleHiddenConditionLost,
 
     /// <summary>The date that started the Rule was moved, cleared or paused while the Rule ran, or its task was closed or left the project.</summary>
     RuleDateMoved,

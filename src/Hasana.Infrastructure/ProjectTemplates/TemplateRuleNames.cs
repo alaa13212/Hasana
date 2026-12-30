@@ -36,10 +36,10 @@ internal sealed class TemplateRuleNames(HasanaDbContext db, IPageLanguage pageLa
     private static HashSet<long> ProjectsIn(RuleForm rule, CancellationToken cancellationToken) =>
     [
         .. rule.ProjectIds(),
-        .. rule.Actions.SelectMany(action => action.Comment.Mentions(cancellationToken)).Where(mention => mention.Kind == MentionKind.Project).Select(mention => mention.Id),
+        .. rule.AllActions.SelectMany(action => action.Comment.Mentions(cancellationToken)).Where(mention => mention.Kind == MentionKind.Project).Select(mention => mention.Id),
     ];
 
-    private static IEnumerable<long> SectionsOf(RuleForm rule, long projectId) => rule.Actions.Where(action => action.ProjectId == projectId).Select(action => action.SectionId).OfType<long>();
+    private static IEnumerable<long> SectionsOf(RuleForm rule, long projectId) => rule.AllActions.Where(action => action.ProjectId == projectId).Select(action => action.SectionId).OfType<long>();
 
     /// <summary>The words that hold the name of <paramref name="project" />: with one of <paramref name="sections" />, within a sentence and alone.</summary>
     private static IEnumerable<HiddenName> WordsFor(string project, IEnumerable<string> sections) =>
@@ -63,7 +63,7 @@ internal sealed class TemplateRuleNames(HasanaDbContext db, IPageLanguage pageLa
     /// <summary>The names of the sections the actions of <paramref name="rules" /> name, removed ones among them, by their ids.</summary>
     private async Task<ILookup<long, string>> ReadSectionsAsync(IReadOnlyCollection<RuleForm> rules, CancellationToken cancellationToken)
     {
-        long[] ids = rules.SelectMany(rule => rule.Actions).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
+        long[] ids = rules.SelectMany(rule => rule.AllActions).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
         var sections = await db.Sections.Where(section => ids.Contains(section.Id)).Select(section => new { section.Id, section.Name }).ToListAsync(cancellationToken);
         var gone = await db.RuleGoneNames.Where(name => name.Thing == RuleThing.Section && ids.Contains(name.ThingId)).Select(name => new { Id = name.ThingId, name.Name }).ToListAsync(cancellationToken);
         return sections.Concat(gone).ToLookup(section => section.Id, section => section.Name);

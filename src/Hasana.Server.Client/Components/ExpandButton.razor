@@ -1,6 +1,6 @@
 @using System.Globalization
 
-<button id="@Id" type="button" class="expand-button @Class" style="@Style" aria-expanded="@(IsExpanded ? "true" : "false")" aria-label="@Words" title="@(Count is null ? null : Words)" @onclick="OnClick">
+<button id="@Id" type="button" class="expand-button @Class" style="@Style" aria-expanded="@(IsExpanded ? "true" : "false")" aria-controls="@Controls" aria-label="@Words" title="@(Count is null ? null : Words)" @onclick="OnClick">
     <Icon Name="IconName.ChevronRight" Class="size-4"/>
     @if (Count is { } count)
     {
@@ -16,6 +16,10 @@
     /// <summary>Whether what the button folds is open, which turns its chevron down.</summary>
     [Parameter]
     public bool IsExpanded { get; set; }
+
+    /// <summary>The element id of what the button folds; null to leave it out, as while it is not on the page.</summary>
+    [Parameter]
+    public string? Controls { get; set; }
 
     /// <summary>How many things the button folds, shown beside its chevron; null to leave it out.</summary>
     [Parameter]

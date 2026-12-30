@@ -209,6 +209,35 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         Assert.Contains(_codename, await ReadByAgentAsync(Cast.Lina), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_field_a_branch_asks_for_is_told_with_the_route_only_to_who_may_read_the_project()
+    {
+        (long secret, long field) = await MakeSecretAsync("Launch", Cast.Omar);
+        FilterCondition asks = new() { Field = FilterField.CustomField, CustomName = _codename, CustomKind = CustomFieldKind.Text, Operator = FilterOperator.IsEmpty };
+        RuleForm form = Rules.InIntake(("Asks", RuleCast.Lands()));
+        form.Branches = [BranchCast.When(asks, RuleCast.Say("Unnamed")), BranchCast.Otherwise(RuleCast.Say("Named"))];
+        long rule = await Rules.MakeAsync(Cast.Lina, form);
+        long task = await Rules.LandAsync("Sketch");
+        await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = Cast.ProjectId }, Ct);
+        await Rules.RunAsync();
+
+        foreach ((TestWorkspace.Member reader, string? told) in new[] { (Cast.Omar, _codename), (Cast.Dina, null) })
+        {
+            Assert.Equal(told, Assert.Single(Assert.Single((await Rules.Of(reader).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules).Branches[0].Conditions!.Conditions).CustomName);
+            foreach (RuleRunView run in (await Rules.Of(reader).GetRunsAsync(new RuleRunsQuery { RuleId = rule }, Ct)).Runs)
+                Assert.All(run.Route!.Taken.SelectMany(step => step.Conditions?.Conditions ?? []), condition => Assert.Equal(told, condition.CustomName));
+        }
+
+        RuleForm renamed = RuleForm.From(Assert.Single((await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules), RuleHolder.OfIntake(Cast.ArtId));
+        renamed.Name = "Asks still";
+        renamed.Branches[0].Actions.Add(RuleCast.Say("Twice"));
+        await Rules.MakeAsync(Cast.Dina, renamed);
+        Assert.Equal(_codename, Assert.Single(Assert.Single((await Rules.Of(Cast.Omar).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules).Branches[0].Conditions!.Conditions).CustomName);
+        await RenameAsync(field, "Alias");
+        Assert.DoesNotContain(_codename, await ReadByAgentAsync(Cast.Dina), StringComparison.OrdinalIgnoreCase);
+        Assert.NotEqual(0, secret);
+    }
+
     /// <summary>What an agent of <paramref name="person" /> is told of the Rules of the Intake.</summary>
     private async Task<string> ReadByAgentAsync(TestWorkspace.Member person)
     {

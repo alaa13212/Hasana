@@ -43,6 +43,9 @@ public sealed class RuleRun
     /// <summary>Whether the Rule did nothing, set off by other Rules more than <see cref="MAX_SET_OFF_BY_RULES" /> times.</summary>
     public bool IsStopped { get; set; }
 
+    /// <summary>The Branches the task took; null for a Rule without Branches and for a stopped run.</summary>
+    public RuleRoute? Route { get; set; }
+
     public Rule Rule { get; set; } = null!;
 
     public TaskItem Task { get; set; } = null!;
@@ -51,7 +54,7 @@ public sealed class RuleRun
 
     public Rule? SetOffByRule { get; set; }
 
-    /// <summary>What became of each action, by <see cref="RuleEffectBase.Position" />; empty for a stopped run.</summary>
+    /// <summary>What became of each action on the route, by <see cref="RuleEffectBase.Position" />; empty for a stopped run.</summary>
     public List<RuleRunAction> Actions { get; set; } = new();
 
     /// <summary>The start of the time whose runs are kept at <paramref name="now" />.</summary>

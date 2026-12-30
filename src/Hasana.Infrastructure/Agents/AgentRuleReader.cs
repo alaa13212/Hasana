@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Agents;
+using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
@@ -18,7 +19,7 @@ internal sealed class AgentRuleReader(HasanaDbContext db, IRichText richText, IR
             throw new RefusedException(Refusal.AgentRulesNeedProjectOrTeam);
 
         ProjectRules read = await ReadAsync(teamId is { } intakeOf ? RuleHolder.OfIntake(intakeOf) : RuleHolder.OfProject(projectId!.Value), cancellationToken);
-        return AgentRules.From(new AgentRulesReadout(read, await NameCommentsAsync(read.Rules.SelectMany(rule => rule.Actions), cancellationToken)));
+        return AgentRules.From(new AgentRulesReadout(read, await NameCommentsAsync(read.Rules.SelectMany(rule => rule.ActionsInside()), cancellationToken)));
     }
 
     public async Task<AgentPage<AgentRuleRun>> ListRunsAsync(long ruleId, string? cursor, CancellationToken cancellationToken)
@@ -32,7 +33,7 @@ internal sealed class AgentRuleReader(HasanaDbContext db, IRichText richText, IR
         List<RuleRunView> page = list.Runs.Skip(offset).ToList();
         ProjectRules held = await ReadAsync(rule.Holder, cancellationToken);
         RuleChoices choices = (held.Rules.FirstOrDefault(item => item.Id == ruleId) is { } read ? held.Choices.For(read) : held.Choices).With(list.Names);
-        AgentRuleRunReadout readout = new(choices, await NameCommentsAsync(page.SelectMany(run => run.Actions).Select(action => action.Effect).OfType<RuleEffect>(), cancellationToken));
+        AgentRuleRunReadout readout = new(choices, list.ConditionNames, await NameCommentsAsync(page.SelectMany(run => run.Actions).Select(action => action.Effect).OfType<RuleEffect>(), cancellationToken));
         int next = offset + page.Count;
         return new AgentPage<AgentRuleRun>(page.Select(run => AgentRuleRun.From(run, readout)).ToList(),
             page.Count > 0 && next < Math.Min(list.Total, RuleRunsQuery.MAX_RUNS) ? next.ToString(CultureInfo.InvariantCulture) : null, list.Total);

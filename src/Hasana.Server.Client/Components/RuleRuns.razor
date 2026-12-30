@@ -37,6 +37,25 @@
                             <span class="run-words">@Localizer["RuleRunStopped"]</span>
                         </div>
                     }
+                    @if (run.Route is { } route)
+                    {
+                        <ol class="run-route" aria-label="@Localizer["RuleRunRoute"]">
+                            @foreach ((int step, RuleRouteStepView taken) in route.Taken.Index())
+                            {
+                                <li @key="step">
+                                    <span class="rule-joiner">@Localizer.Name(taken.Kind)</span>
+                                    @if (taken.Conditions is { } conditions)
+                                    {
+                                        <RuleConditionList Group="conditions" Names="runs.ConditionNames.With(Choices)" Choices="Choices"/>
+                                    }
+                                </li>
+                            }
+                            @if (route.DidMatchNone)
+                            {
+                                <li>@Localizer["RuleRunMatchedNone"]</li>
+                            }
+                        </ol>
+                    }
                     @foreach (RuleRunActionView action in run.Actions)
                     {
                         <div @key="action.Position" class="run-action">

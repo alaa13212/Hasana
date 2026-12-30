@@ -70,6 +70,26 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
     }
 
     [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Each_list_of_a_rule_holds_its_one_action_or_branches(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = RenderSignedIn<RulePage>(ME, parameters => parameters.Add(rule => rule.RuleId, REVIEWS.Id));
+        Assert.Empty(page.FindAll("#add-rule-action"));
+
+        page.Find("#add-rule-branches").Click();
+
+        Assert.Empty(page.FindAll("#add-rule-action, #add-rule-branches, #add-rule-action-1"));
+        Assert.Single(page.FindAll("#rule-branch-inside-1 #rule-action-0"));
+        Assert.Single(page.FindAll("#add-rule-branches-1"));
+        page.Find("#add-rule-action-2").Click();
+        Assert.Empty(page.FindAll("#add-rule-action-2"));
+        page.Find("#rule-action-menu-0-button").Click();
+        page.Find("#rule-action-remove-0").Click();
+        Assert.Single(page.FindAll("#add-rule-action-1"));
+    }
+
+    [Theory]
     [InlineData("en", "No rules yet.", "Reviews go to one section", "Move the task to “Later”")]
     [InlineData("ar", "لا قواعد بعد.", "المراجعات تذهب إلى قسم واحد", "انقل المهمة إلى القسم «Later»")]
     public void A_person_without_rules_is_offered_examples_of_their_own(string code, string none, string example, string moves)

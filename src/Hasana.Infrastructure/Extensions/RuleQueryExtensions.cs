@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -69,6 +70,14 @@ internal static class RuleQueryExtensions
                                                           && (fields.Any(field => field.Kind == naming.Kind && field.Name.ToLower() == naming.Name || naming.FieldIds.Contains(field.Id))
                                                               || purged.Any(name => naming.FieldIds.Contains(name.ThingId))))
             .Select(naming => new { naming.RuleId, naming.Name, naming.Kind }).ToListAsync(cancellationToken)).ToLookup(naming => naming.RuleId, naming => new NamedField(naming.Name, naming.Kind));
+    }
+
+    /// <summary>Those of <paramref name="names" />, lower-cased, that Custom fields of projects in <paramref name="scope" /> have, with their kinds.</summary>
+    public static async Task<IReadOnlySet<NamedField>> ReadFieldNamesAsync(this HasanaDbContext db, ReadScope scope, IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+    {
+        IQueryable<Project> readable = db.Projects.IgnoreQueryFilters().Where(scope.Projects);
+        return (await db.CustomFields.Where(field => names.Contains(field.Name.ToLower()) && readable.Any(project => project.Id == field.ProjectId))
+            .Select(field => new { field.Name, field.Kind }).Distinct().ToListAsync(cancellationToken)).Select(field => new NamedField(field.Name, field.Kind)).ToHashSet();
     }
 
     /// <summary>

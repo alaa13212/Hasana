@@ -12222,6 +12222,9 @@
   <data name="RefusalRuleSavedMeanwhile" xml:space="preserve">
     <value>حفظ أحدهم هذه القاعدة منذ فتحتها. أعد تحميل الصفحة.</value>
   </data>
+  <data name="RefusalRuleHiddenConditionLost" xml:space="preserve">
+    <value>تسأل هذه القاعدة عن حقل خاص لا يمكنك رؤيته، وقد تغيّرت الشروط التي معه أو أُزيل فرعها. احذف ذلك الشرط، أو أعد تحميل الصفحة لتبدأ من القاعدة المحفوظة.</value>
+  </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>تغيّر التاريخ الذي انتظرته هذه القاعدة.</value>
   </data>
@@ -16535,5 +16538,98 @@
   </data>
   <data name="PrivateIntakeTasksOther" xml:space="preserve">
     <value>{0} مهمة خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="RuleBranchKindIf" xml:space="preserve">
+    <value>إذا</value>
+  </data>
+  <data name="RuleBranchKindOtherwiseIf" xml:space="preserve">
+    <value>وإلا إذا</value>
+  </data>
+  <data name="RuleBranchKindOtherwise" xml:space="preserve">
+    <value>وإلا</value>
+  </data>
+  <data name="RuleBranchNumbered" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="RuleStepWithin" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleBranchContents" xml:space="preserve">
+    <value>محتوى {0}</value>
+  </data>
+  <data name="RuleNoneMatches" xml:space="preserve">
+    <value>لم يطابق شيء مما سبق</value>
+  </data>
+  <data name="RuleBranchToChoose" xml:space="preserve">
+    <value>اختر الشروط</value>
+  </data>
+  <data name="RuleBranchesHint" xml:space="preserve">
+    <value>تُجرَّب الفروع من الأعلى. يعمل أول فرع يطابق ولا يعمل غيره.</value>
+  </data>
+  <data name="AddRuleBranches" xml:space="preserve">
+    <value>إضافة فروع</value>
+  </data>
+  <data name="AddRuleOtherwiseIf" xml:space="preserve">
+    <value>إضافة «وإلا إذا»</value>
+  </data>
+  <data name="AddRuleOtherwise" xml:space="preserve">
+    <value>إضافة «وإلا»</value>
+  </data>
+  <data name="RemoveRuleBranch" xml:space="preserve">
+    <value>إزالة الفرع</value>
+  </data>
+  <data name="RuleBranchRemoved" xml:space="preserve">
+    <value>أُزيل الفرع وكل ما فيه</value>
+  </data>
+  <data name="RuleBranchesRemoved" xml:space="preserve">
+    <value>أُزيلت الفروع وكل ما فيها</value>
+  </data>
+  <data name="RuleRunRoute" xml:space="preserve">
+    <value>الفروع التي سلكتها المهمة</value>
+  </data>
+  <data name="RuleRunMatchedNone" xml:space="preserve">
+    <value>لم يطابق أي فرع</value>
+  </data>
+  <data name="RefusalTooManyRuleBranches" xml:space="preserve">
+    <value>لا تزيد المجموعة على 10 فروع، ومنها «وإلا».</value>
+  </data>
+  <data name="RefusalRuleBranchesTooDeep" xml:space="preserve">
+    <value>لا تتجاوز الفروع ثلاثة مستويات.</value>
+  </data>
+  <data name="RuleBranchActionsZero" xml:space="preserve">
+    <value>بلا إجراءات: لا يحدث شيء</value>
+  </data>
+  <data name="RuleBranchActionsOne" xml:space="preserve">
+    <value>إجراء واحد</value>
+  </data>
+  <data name="RuleBranchActionsTwo" xml:space="preserve">
+    <value>إجراءان</value>
+  </data>
+  <data name="RuleBranchActionsFew" xml:space="preserve">
+    <value>{0} إجراءات</value>
+  </data>
+  <data name="RuleBranchActionsMany" xml:space="preserve">
+    <value>{0} إجراءً</value>
+  </data>
+  <data name="RuleBranchActionsOther" xml:space="preserve">
+    <value>{0} إجراء</value>
+  </data>
+  <data name="RuleBranchBranchesZero" xml:space="preserve">
+    <value>بلا فروع بداخله</value>
+  </data>
+  <data name="RuleBranchBranchesOne" xml:space="preserve">
+    <value>فرع واحد بداخله</value>
+  </data>
+  <data name="RuleBranchBranchesTwo" xml:space="preserve">
+    <value>فرعان بداخله</value>
+  </data>
+  <data name="RuleBranchBranchesFew" xml:space="preserve">
+    <value>{0} فروع بداخله</value>
+  </data>
+  <data name="RuleBranchBranchesMany" xml:space="preserve">
+    <value>{0} فرعًا بداخله</value>
+  </data>
+  <data name="RuleBranchBranchesOther" xml:space="preserve">
+    <value>{0} فرع بداخله</value>
   </data>
 </root>

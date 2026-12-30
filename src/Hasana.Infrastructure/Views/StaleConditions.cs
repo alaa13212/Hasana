@@ -26,7 +26,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     public Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, TemplateBounds bounds, CancellationToken cancellationToken)
     {
         (ReadScope scope, long templateId) = bounds;
-        return MarkAsync(new FilterGroup { Groups = filters.ToList() }, new Holders(
+        return MarkAsync(FilterGroup.Together(filters), new Holders(
             type => type switch
             {
                 FilterValueType.Section => db.ProjectTemplateSections.Where(section => section.ProjectTemplateId == templateId).Select(section => section.Id),

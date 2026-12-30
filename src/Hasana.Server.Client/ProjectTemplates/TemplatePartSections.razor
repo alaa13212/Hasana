@@ -64,6 +64,10 @@
                     {
                         <span class="text-muted text-sm"><span class="rule-joiner">@Localizer["RuleThen"]</span> @Localizer.Sentence(action, parts.Rules.Choices.For(rule))</span>
                     }
+                    @if (rule.Branches.Count > 0)
+                    {
+                        <div class="text-muted text-sm"><RuleBranchList Part="RuleOutline<RuleEffect, RuleBranchView>.Of(rule)" Choices="parts.Rules.Choices.For(rule)" Names="parts.Rules.ConditionNames"/></div>
+                    }
                 </Details>
                 <Tool Context="rule">
                     @if (Template.CanChange)

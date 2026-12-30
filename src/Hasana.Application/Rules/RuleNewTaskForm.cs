@@ -30,6 +30,9 @@ public sealed class RuleNewTaskForm
     /// <summary>The task as chosen.</summary>
     public RuleNewTask ToTask() => new(Name.Trim(), PersonId, TeamId, Due) { RoleId = RoleId };
 
+    /// <summary>A task with the same answers that can be changed on its own.</summary>
+    public RuleNewTaskForm Copy() => (RuleNewTaskForm)MemberwiseClone();
+
     /// <summary>The answers of <paramref name="task" />, to be changed.</summary>
     public static RuleNewTaskForm From(RuleNewTask task) => new() { Name = task.Name, PersonId = task.PersonId, TeamId = task.TeamId, RoleId = task.RoleId, Due = task.Due };
 }

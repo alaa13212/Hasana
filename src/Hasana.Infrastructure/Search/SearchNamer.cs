@@ -24,7 +24,7 @@ internal sealed class SearchNamer(HasanaDbContext db) : ISearchNamer
 
     private static List<long> IdsOf(SearchNameForm form, FilterValueType type)
     {
-        List<long> ids = form.Where?.NamedIds(type) ?? [];
+        List<long> ids = form.MoreFilters.Prepend(form.Where).OfType<FilterGroup>().SelectMany(filter => filter.NamedIds(type)).Distinct().ToList();
         if (form.Scope is { } place && place.ValueType == type && !ids.Contains(place.Id))
             ids.Add(place.Id);
 
