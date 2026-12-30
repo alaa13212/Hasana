@@ -338,4 +338,10 @@ public enum NoticeKind
 
     /// <summary>The Due date of a task the recipient was assigned by then has passed.</summary>
     TaskLate,
+
+    /// <summary>Somebody changed the attachments of a review round, and the round waits for the recipient's verdict anew.</summary>
+    ReviewFilesChanged,
+
+    /// <summary>The assignee of a task sent it back to the Intake of a team the recipient triages for, with a note.</summary>
+    ReturnedToIntake,
 }

@@ -80,6 +80,9 @@ public sealed class InboxItem
     /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
     public long? GivenToId { get; set; }
 
+    /// <summary>How the task's Due date moved; no move for any other kind.</summary>
+    public DateMove DueDateMove { get; set; }
+
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
 
@@ -244,6 +247,9 @@ public sealed class InboxItem
         }
     }
 
+    /// <summary>What a person wrote in the comment or with the verdict the item tells of, which must be loaded; null when it tells of neither.</summary>
+    public string? Said => Comment?.Body ?? StatusUpdateComment?.Body ?? Verdict?.Comment;
+
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
 
@@ -313,6 +319,7 @@ public sealed class InboxItem
         VerdictId = other.VerdictId;
         TeamId = other.TeamId;
         GivenToId = other.GivenToId;
+        DueDateMove = other.DueDateMove;
         FileName = other.FileName;
         ProjectId = other.ProjectId;
         FormId = other.FormId;
@@ -435,6 +442,7 @@ public sealed class InboxItem
         VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null;
         TeamId = notice.TeamId;
         GivenToId = notice.GivenToId;
+        DueDateMove = notice.DueDateMove;
         FileName = notice.FileName;
         RefusedItems = notice.RefusedItems;
         MappingRows = notice.MappingRows;

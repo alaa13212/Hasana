@@ -141,7 +141,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         DueDateChange change = task.IsClosed || days == 0 ? default : task.ExtendDueDate(days, calendar);
         pause.NoteEnd(task, before);
         if (change.DidPassRequested && !(due > task.RequestedDate))
-            await notices.ProduceDueDateExtendedAsync(task, cancellationToken);
+            await notices.ProduceDueDateExtendedAsync(task, change.Due, cancellationToken);
     }
 
     /// <summary>A pause of a task to end, the Due date the task had before the change that ends it, and whether what was asked was called off.</summary>

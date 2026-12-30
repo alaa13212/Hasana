@@ -4,6 +4,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Inbox;
 
@@ -48,6 +49,9 @@ public sealed record Notice
 
     /// <summary>The id of the person the task was given to; null for a task sent to a team, and for any other kind.</summary>
     public long? GivenToId { get; init; }
+
+    /// <summary>How the task's Due date moved; no move for any other kind.</summary>
+    public DateMove DueDateMove { get; init; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     public string? FileName { get; init; }

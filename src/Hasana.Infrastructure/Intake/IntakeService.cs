@@ -72,6 +72,7 @@ internal sealed class IntakeService(
             waitingTasks = waitingTasks.Where(passes);
 
         List<TaskItem> waiting = await WAITING_ORDER.Order(waitingTasks, new TaskSortOrder(query.Sort, query.IsSortDescending)).Include(task => task.Requester).Include(task => task.SuggestedAssignee).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, string> returnNotes = await db.ReadReturnNotesAsync(waiting.Select(task => task.Id).ToArray(), cancellationToken);
         ILookup<long, TaskItem> byTeam = waiting.ToLookup(task => task.AssigneeTeamId!.Value);
         List<TaskItem> leftBehind = await db.TasksToReassign.AsNoTracking().Where(scope.Tasks)
             .Where(task => teamIds.Contains(task.AssigneeTeamId!.Value))
@@ -81,7 +82,7 @@ internal sealed class IntakeService(
         ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value, ReassignmentRow.From);
         TeamLoads loads = await ReadTeamLoadsAsync(shown, calendar, cancellationToken);
         return shown.Select(team => IntakeGroup.From(team, new IntakeGroupReadout(
-            byTeam[team.Id].Select(task => IntakeRow.From(task, task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays))).ToList(),
+            byTeam[team.Id].Select(task => IntakeRow.From(task, new IntakeRowReadout(task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays), returnNotes.GetValueOrDefault(task.Id)))).ToList(),
             toReassign[team.Id].ToList(),
             loads.ByTeam.GetValueOrDefault(team.Id, []),
             loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0)

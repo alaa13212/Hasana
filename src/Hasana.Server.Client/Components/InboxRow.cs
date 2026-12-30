@@ -29,7 +29,12 @@ public sealed record InboxRow
     public bool IsSettled => Items.All(item => item.Standing.IsSettled);
 
     /// <summary>The key of the words for how the row's item is dealt with.</summary>
-    public string SettledKey => NoticeFacts.Of(Item.Kind).Answerer == InboxAnswerer.Others ? "NoLongerLate" : "NoLongerWaiting";
+    public string SettledKey => NoticeFacts.Of(Item.Kind) switch
+    {
+        { Subject: InboxSubject.Rule } => "NoLongerBroken",
+        { Answerer: InboxAnswerer.Others } => "NoLongerLate",
+        _ => "NoLongerWaiting",
+    };
 
     /// <summary>The words of the row.</summary>
     public string Text => IsGroup ? Item.Group!.Text : Item.Text;

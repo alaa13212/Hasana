@@ -293,6 +293,66 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         await AssertHeardAsync(signal, () => ApproveAsync(_sara, "Layout"));
     }
 
+    [Fact]
+    public async Task Requests_stop_being_new_for_everyone_told_once_routed_answered_cancelled_or_withdrawn()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member rami = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        await AskTeamAsync(_mona);
+        Assert.Equal((true, true), (await IsNewAsync(rami, NoticeKind.TeamDecisionRequested), await IsNewAsync(rami, NoticeKind.TeamReviewRequested)));
+
+        await RouteAsync(lina, _sara);
+        Assert.Equal((false, false), (await IsNewAsync(rami, NoticeKind.TeamDecisionRequested), await IsNewAsync(rami, NoticeKind.TeamReviewRequested)));
+        Assert.Equal((true, true), (await IsNewAsync(_sara, NoticeKind.DecisionRequested), await IsNewAsync(_sara, NoticeKind.ReviewRequested)));
+
+        await DecideAsync("Flat or painted?", DecisionOutcome.Answered);
+        Assert.Equal((false, true), (await IsNewAsync(_sara, NoticeKind.DecisionRequested), await IsNewAsync(_sara, NoticeKind.ReviewRequested)));
+
+        await _sara.Reviews.HandAsync(new HandReviewForm { TaskId = _task, DeliverableId = (await DeliverableOfAsync("Layout")).Id, TargetId = _huda.Id }, Ct);
+        Assert.Equal((false, true), (await IsNewAsync(_sara, NoticeKind.ReviewRequested), await IsNewAsync(_huda, NoticeKind.ReviewRequested)));
+
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        Assert.False(await IsNewAsync(_huda, NoticeKind.ReviewRequested));
+    }
+
+    [Fact]
+    public async Task A_withdrawn_decision_stops_being_new()
+    {
+        await AskAsync("Which font?", LATER);
+
+        await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = (await RequestOfAsync("Which font?")).Id }, Ct);
+
+        Assert.False(await IsNewAsync(_sara, NoticeKind.DecisionRequested));
+    }
+
+    [Fact]
+    public async Task An_arrival_triaged_by_another_and_a_task_passed_on_or_completed_stop_being_new_but_word_of_a_task_taken_away_stays_new()
+    {
+        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        TestWorkspace.Member rami = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
+        await _mona.AssignTeamAsync(_task, _art);
+        Assert.True(await IsNewAsync(rami, NoticeKind.LandedInIntake));
+
+        await lina.AcceptAsync(_task, _sara.Id);
+        Assert.Equal((false, true), (await IsNewAsync(rami, NoticeKind.LandedInIntake), await IsNewAsync(_sara, NoticeKind.Assigned)));
+
+        await lina.AssignAsync(_task, _huda.Id);
+        Assert.Equal((false, true, true), (await IsNewAsync(_sara, NoticeKind.Assigned), await IsNewAsync(_sara, NoticeKind.TaskGivenAway), await IsNewAsync(_huda, NoticeKind.Assigned)));
+
+        await lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        Assert.False(await IsNewAsync(_huda, NoticeKind.Assigned));
+    }
+
+    [Fact]
+    public async Task An_open_Inbox_hears_live_that_an_item_is_dealt_with()
+    {
+        await RequestAsync(new DeliverableForm { Name = "Layout", ReviewerIds = [_sara.Id], DueDate = LATER });
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _sara.Id), signal.SignalAsync);
+
+        await AssertHeardAsync(signal, () => _mona.Reviews.CancelRequestAsync(_task, Ct));
+    }
+
     private static async Task AssertHeardAsync(ChangeSignal signal, Func<Task> change)
     {
         await signal.DrainAsync();
@@ -353,6 +413,9 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
 
     private async Task<DeliverableView> DeliverableOfAsync(string name) =>
         (await _mona.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables.Single(deliverable => deliverable.Name == name);
+
+    /// <summary>Whether the only listed item of <paramref name="kind" /> is still new for <paramref name="member" />.</summary>
+    private async Task<bool> IsNewAsync(TestWorkspace.Member member, NoticeKind kind) => Assert.Single(await ItemsAsync(member), item => item.Kind == kind).IsNew;
 
     /// <summary>What the only listed item of <paramref name="kind" /> asks of <paramref name="member" /> and where it stands.</summary>
     private async Task<(string? Asked, InboxItemStanding Standing)> StandingAsync(TestWorkspace.Member member, NoticeKind kind) =>

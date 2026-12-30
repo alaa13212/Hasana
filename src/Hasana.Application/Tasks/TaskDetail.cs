@@ -80,6 +80,9 @@ public sealed record TaskDetail(
     /// <summary>Whether it waits in an Intake for its Requester to answer a question.</summary>
     public bool IsWaitingOnRequester { get; init; }
 
+    /// <summary>The note its assignee returned it to the Intake it waits in with; null when nobody returned it since it was last assigned.</summary>
+    public string? ReturnNote { get; init; }
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
@@ -161,6 +164,7 @@ public sealed record TaskDetail(
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
             IsWaitingOnRequester = task.IsWaitingOnRequester,
+            ReturnNote = readout.ReturnNote,
             CanDuplicate = readout.CanDuplicate,
             HasReviewTypeLeft = readout.HasReviewTypeLeft,
             Appreciations = readout.Appreciations,

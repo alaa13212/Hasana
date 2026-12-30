@@ -385,7 +385,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
     /// <summary>
     ///     Records the change to the attachments of the deliverable's current round: the Approves given on it become stale, the task takes
-    ///     the status the review then comes to, and whoever is waited on anew is asked.
+    ///     the status the review then comes to, and whoever is waited on anew is told that the files changed.
     /// </summary>
     private async Task ChangeReviewRoundAsync(RoundChange change, CancellationToken cancellationToken)
     {
@@ -395,7 +395,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         ReviewTransition transition = reviewed.ChangeRoundAttachments(deliverable, changed);
         await followUp.ApplyAsync(reviewed.Task, transition, cancellationToken);
         if (deliverable.IsPending)
-            await notices.ProduceReviewRequestedAsync(reviewed.Task, [new ReviewAsk(deliverable.CurrentRound, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList())], cancellationToken);
+            await notices.ProduceReviewFilesChangedAsync(reviewed.Task, new ReviewAsk(deliverable.CurrentRound, deliverable.WaitingOn.Where(id => !waited.Contains(id)).ToList()), cancellationToken);
     }
 
     /// <summary>A change to the attachments of a deliverable's current round, and the history entry that records it.</summary>

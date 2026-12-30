@@ -135,6 +135,7 @@ internal sealed class TaskService(
             Pause = pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             RelatedTasks = await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
+            ReturnNote = task.IsInIntake ? (await db.ReadReturnNotesAsync([taskId], cancellationToken)).GetValueOrDefault(taskId) : null,
             CanFollow = isReadThroughProject || !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             CanDuplicate = (await rights.GetAsync(callerId, task.Project.TeamId, cancellationToken)).Has(TeamRight.WorkOnProjects),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],

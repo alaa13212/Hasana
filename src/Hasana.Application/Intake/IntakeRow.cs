@@ -16,17 +16,21 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
     /// <summary>Whether assigning it must name a Due date, since it has neither that nor a Requested date.</summary>
     public bool IsDueDateNeeded { get; init; }
 
-    /// <summary>The row of <paramref name="task" />, which needs its requester and suggested assignee loaded.</summary>
-    public static IntakeRow From(TaskItem task, bool isPastTriageTarget) =>
+    /// <summary>The note its assignee returned it with; null when nobody returned it since it was last assigned.</summary>
+    public string? ReturnNote { get; init; }
+
+    /// <summary>The row of <paramref name="task" />, which needs its requester and suggested assignee loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static IntakeRow From(TaskItem task, IntakeRowReadout readout) =>
         new(task.Id, task.Name, task.Status,
             task.Requester is null ? null : PersonSummary.From(task.Requester),
             task.SuggestedAssignee is null ? null : PersonSummary.From(task.SuggestedAssignee),
             task.RequestedDate,
-            isPastTriageTarget, task.PendingTypeName, task.IntakeEnteredAt)
+            readout.IsPastTriageTarget, task.PendingTypeName, task.IntakeEnteredAt)
         {
             IsOutside = task.IsOutside,
             IsWaitingOnRequester = task.IsWaitingOnRequester,
             IsDueDateNeeded = new AcceptDates(task.RequestedDate, task.DueDate, IsRepeatCopy: false).IsDueDateNeeded,
+            ReturnNote = readout.ReturnNote,
         };
 
     /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
@@ -37,6 +41,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
         RequestedDate = before.RequestedDate == after.RequestedDate ? RequestedDate : after.RequestedDate,
         IsWaitingOnRequester = before.IsWaitingOnRequester == after.IsWaitingOnRequester ? IsWaitingOnRequester : after.IsWaitingOnRequester,
         IsDueDateNeeded = new AcceptDates(after.RequestedDate, after.DueDate, after.IsRepeatCopyInIntake).IsDueDateNeeded,
+        ReturnNote = before.ReturnNote == after.ReturnNote ? ReturnNote : after.ReturnNote,
     };
 
     /// <summary>The row with the name and status of <paramref name="row" />, the same task as another list shows it.</summary>

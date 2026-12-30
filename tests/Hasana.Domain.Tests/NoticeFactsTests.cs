@@ -102,8 +102,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.WizardRoundFinished, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.FormFullToday, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectForms },
         { NoticeKind.TurnstileRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.OrganisationSettings },
-        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
-        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.Rule, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.Rule, InboxAnswerer.Nobody, InboxPlace.Rule },
         { NoticeKind.SlackRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.SlackSettings },
         { NoticeKind.SlackLinkRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.NoticeChannels },
         { NoticeKind.DescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
@@ -116,6 +116,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.RequestAssigned, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.Request, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.TaskDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.TaskLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReviewFilesChanged, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.ReturnedToIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
     };
 
     [Theory]

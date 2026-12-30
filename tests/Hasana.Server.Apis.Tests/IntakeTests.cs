@@ -376,7 +376,31 @@ public sealed class IntakeTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(_task, Assert.Single(Assert.Single(await IntakeAsync(_cast.Mona, _cast.EngineeringId)).Tasks).Id);
         ActivityView entry = (await _cast.Workspace.Server.Api<ITaskActivityService>(_cast.Mona.Browser).GetActivityAsync(_task, Ct))[0];
         Assert.Equal((ActivityKind.ReturnedToIntake, "I am away next week", "Omar Salem"), (entry.Kind, entry.To, entry.Actor.Name));
-        Assert.Equal(2, (await Inbox(_cast.Lina).GetItemsAsync(InboxQueue.TeamIntake, Ct)).Count);
+        InboxItemView told = (await Inbox(_cast.Lina).GetItemsAsync(InboxQueue.TeamIntake, Ct))[0];
+        Assert.Equal((NoticeKind.ReturnedToIntake, "\u2068Omar Salem\u2069 returned \u2068Sketch the hero\u2069 to \u2068Engineering\u2069's Intake", "I am away next week", true), (told.Kind, told.Text, told.Note, told.IsNew));
+    }
+
+    [Fact]
+    public async Task A_returned_task_shows_its_note_in_the_Intake_it_waits_in_until_it_is_assigned_again()
+    {
+        long platform = await _cast.Workspace.CreateTeamAsync("Platform", _cast.EngineeringId);
+        await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);
+        Assert.Equal((null, null), await NotesAsync(_cast.EngineeringId));
+        await _cast.Lina.AcceptAsync(_task, _cast.Omar.Id);
+
+        await _cast.Omar.ReturnAsync(_task, "Needs a brief");
+        Assert.Equal(("Needs a brief", "Needs a brief"), await NotesAsync(_cast.EngineeringId));
+
+        await _cast.Workspace.Server.Api<IIntakeService>(_cast.Lina.Browser).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = platform }, Ct);
+        Assert.Equal(("Needs a brief", "Needs a brief"), await NotesAsync(platform));
+
+        await _cast.Lina.AcceptAsync(_task, _cast.Lina.Id);
+        Assert.Null((await _cast.Lina.Tasks.GetTaskAsync(_task, Ct)).ReturnNote);
+        await _cast.Lina.AssignTeamAsync(_task, platform);
+        Assert.Equal((null, null), await NotesAsync(platform));
+
+        async Task<(string? Row, string? Pane)> NotesAsync(long teamId) =>
+            (Assert.Single((await IntakeAsync(_cast.Lina, teamId)).SelectMany(group => group.Tasks)).ReturnNote, (await _cast.Lina.Tasks.GetTaskAsync(_task, Ct)).ReturnNote);
     }
 
     [Fact]

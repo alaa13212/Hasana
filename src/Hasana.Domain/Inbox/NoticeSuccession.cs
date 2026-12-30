@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>Which earlier Inbox items a notice takes the place of: those in which Hasana reminded the same person of the same thing, or that told them of an earlier comment on the same task.</summary>
+/// <summary>Which earlier Inbox items a notice takes the place of: those in which Hasana reminded the same person of the same thing, that asked them to review the same round before its files changed, or that told them of an earlier comment on the same task.</summary>
 public static class NoticeSuccession
 {
     private static readonly NoticeKind[] STATUS_UPDATE = [NoticeKind.StatusUpdateDue, NoticeKind.StatusLate, NoticeKind.OwedStatusLate];
@@ -19,6 +19,7 @@ public static class NoticeSuccession
         { NoticeKind.OwedStatusLate, STATUS_UPDATE },
         { NoticeKind.ReviewDueSoon, REVIEW },
         { NoticeKind.ReviewLate, REVIEW },
+        { NoticeKind.ReviewFilesChanged, [NoticeKind.ReviewRequested, NoticeKind.ReviewFilesChanged] },
         { NoticeKind.TeamReviewDueSoon, TEAM_REVIEW },
         { NoticeKind.TeamReviewLate, TEAM_REVIEW },
         { NoticeKind.ReviewLateForAuthor, [NoticeKind.ReviewLateForAuthor] },

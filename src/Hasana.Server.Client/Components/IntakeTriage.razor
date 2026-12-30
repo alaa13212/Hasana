@@ -77,6 +77,11 @@
                         {
                             <span id="@($"intake-waiting-{row.Id}")" class="badge badge-soft badge-warning"><span>@Localizer.WithUserText("WaitingOnRequester", questioned.Name)</span></span>
                         }
+                        @if (row.ReturnNote is { } returnNote)
+                        {
+                            <span id="@($"intake-returned-{row.Id}")" class="badge badge-soft badge-warning">@Localizer["ReturnedToIntake"]</span>
+                            <span class="intake-return-note text-muted truncate" title="@returnNote"><UserText Text="@returnNote"/></span>
+                        }
                         @if (row.SuggestedAssignee is { } suggested)
                         {
                             <span class="intake-suggested text-muted truncate">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</span>

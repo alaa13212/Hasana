@@ -19,8 +19,6 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     /// <summary>The most notices about one task that a message stands for.</summary>
     private const int MAX_ABOUT_TASK = 50;
 
-    private static readonly ActivityKind[] DECLINES = [ActivityKind.Declined, ActivityKind.ReviewDeclined];
-
     /// <summary>The changes that move a task's Due date.</summary>
     private static readonly ActivityKind[] DUE_DATE_MOVES =
         [ActivityKind.DueDateChanged, ActivityKind.MilestoneDateChanged, ActivityKind.DueDateExtended, ActivityKind.DueDatePutBack, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink];
@@ -100,9 +98,9 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         });
     }
 
-    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining, after the name of the deliverable declined if any, behind each of <paramref name="told" />, in its order.</summary>
+    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining or returning, after the name of the deliverable declined if any, behind each of <paramref name="told" />, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadWordsAsync(IReadOnlyList<InboxItem> told, CancellationToken cancellationToken) =>
-        told.All(item => item.Kind is NoticeKind.Declined or NoticeKind.ReviewDeclined) ? (await ReadReasonsAsync(told, DECLINES, cancellationToken)).Zip(told, NamingDeliverable).ToList() : told.Select(WordsOf).ToList();
+        told.All(item => item.Kind.HasReason()) ? (await ReadReasonsAsync(told, GivenReasonExtensions.REASONED, cancellationToken)).Zip(told, NamingDeliverable).ToList() : told.Select(WordsOf).ToList();
 
     /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each of <paramref name="told" /> had when it was told, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadReasonsAsync(IReadOnlyList<InboxItem> told, ActivityKind[] kinds, CancellationToken cancellationToken)
@@ -119,7 +117,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     /// <summary>The words <paramref name="item" /> itself leads to, empty for none.</summary>
     private static WrittenWords WordsOf(InboxItem item)
     {
-        if ((item.Comment?.Body ?? item.StatusUpdateComment?.Body ?? item.Verdict?.Comment ?? MentioningWordsOf(item)) is { } body)
+        if ((item.Said ?? MentioningWordsOf(item)) is { } body)
             return new WrittenWords(body, IsRich: true);
 
         string? question = NoticeFacts.Of(item.Kind).Subject switch

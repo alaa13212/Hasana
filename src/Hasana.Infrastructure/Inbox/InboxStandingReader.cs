@@ -1,9 +1,9 @@
 using Hasana.Application.Inbox;
-using Hasana.Domain.Activity;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.WizardRounds;
@@ -35,9 +35,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             await ReadLateMilestonesAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Milestone).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
             await ReadLateProjectsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.TargetFinish).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken),
             await ReadDueTasksAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.DueDate).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken));
-        long[] declineIds = items.Where(item => item.Kind == NoticeKind.ReviewDeclined).Select(item => item.Id).ToArray();
-        IReadOnlyDictionary<long, string?> reasons = await db.ReadReasonsAsync(declineIds, [ActivityKind.ReviewDeclined], cancellationToken);
-        return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context) is { } standing && reasons.TryGetValue(entry.Item.Id, out string? reason) ? standing with { Note = reason } : standing);
+        return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
     }
 
     private static long[] ItemIdsAbout(List<ItemFacts> facts, InboxSubject subject) =>
@@ -53,6 +51,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.Milestone => new AskedStanding(null, entry.Item.TaskId is { } taskId && context.LateMilestones.Contains(taskId) ? default : InboxItemStanding.SETTLED),
         InboxSubject.TargetFinish => new AskedStanding(null, entry.Item.ProjectId is { } projectId && context.LateProjects.Contains(projectId) ? default : InboxItemStanding.SETTLED),
         InboxSubject.DueDate => new AskedStanding(null, entry.Item.Task is { } task && task.AssigneeId == context.PersonId && context.DueTasks.Contains(task.Id) ? InboxItemStanding.DueOn(task.DueDate, moreCount: 0) : InboxItemStanding.SETTLED),
+        InboxSubject.Rule => new AskedStanding(null, entry.Item.Rule is { RemovedAt: null, Health: not RuleHealth.Works } ? default : InboxItemStanding.SETTLED),
         InboxSubject.Request => new AskedStanding(null, entry.Item.Task is { IsClosed: false } request ? DueUnlessPaused(request, context) : default),
         _ => default,
     };

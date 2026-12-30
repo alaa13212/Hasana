@@ -119,21 +119,41 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
         await RemoveSectionForGoodAsync(doing);
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
+        Assert.Equal([(true, false)], await SkippingNewsAsync());
 
         RuleForm form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Name = "Renamed";
         await Rules.MakeAsync(Cast.Mona, form);
         Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
+        Assert.Equal([(true, false)], await SkippingNewsAsync());
 
         form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Actions = [RuleCast.MoveTo(later)];
         await Rules.MakeAsync(Cast.Mona, form);
+        Assert.Equal([(false, true)], await SkippingNewsAsync());
         await AddAsync("Sketch");
         Assert.Equal([null], await Rules.SkippedAsync(rule));
         Assert.Empty((await ReadAsync(rule)).Faults);
 
         await RemoveSectionForGoodAsync(later);
         Assert.Equal((2, 0), await ToldAsync(Cast.Sami));
+
+        async Task<IEnumerable<(bool IsNew, bool IsSettled)>> SkippingNewsAsync() => (await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct))
+            .Where(item => item.Kind == NoticeKind.RuleSkipsAction).Select(item => (item.IsNew, item.Standing.IsSettled));
+    }
+
+    [Fact]
+    public async Task What_told_of_a_broken_rule_is_dealt_with_once_the_rule_is_removed()
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        long rule = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
+        await RemoveSectionForGoodAsync(doing);
+        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
+
+        await Rules.Of(Cast.Mona).DeleteRuleAsync(rule, Ct);
+
+        InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.RuleStopped);
+        Assert.Equal((false, true), (told.IsNew, told.Standing.IsSettled));
     }
 
     [Fact]

@@ -156,6 +156,10 @@
                                     {
                                         <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
                                     }
+                                    @if (row.Item.DueDateMove is { } move)
+                                    {
+                                        <p class="item-asked item-dates text-muted">@Localizer.DueDateMoved(move, _calendar)</p>
+                                    }
                                     @if (!row.Item.Standing.IsSettled && !string.IsNullOrEmpty(row.Item.Note))
                                     {
                                         <p class="item-asked item-note text-muted" dir="auto" title="@row.Item.Note">@row.Item.Note</p>

@@ -38,4 +38,7 @@ public enum InboxSubject
 
     /// <summary>A task the reader asked for, now with an assignee.</summary>
     Request,
+
+    /// <summary>Whether a Rule works.</summary>
+    Rule,
 }

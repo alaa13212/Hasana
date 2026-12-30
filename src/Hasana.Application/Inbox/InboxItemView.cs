@@ -5,6 +5,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Inbox;
 
@@ -43,9 +44,13 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The Tags the reader sees on the task the item is about, by name; none for an item about no task.</summary>
     public IReadOnlyList<TagSummary> Tags { get; init; } = [];
 
-    /// <summary>The note the Review round the item is about was asked with, or the reason someone gave for declining to review it; null for none.</summary>
+    /// <summary>The start of the comment, answer or reason the item tells of, or the note the Review round it is about was asked with; null for none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    /// <summary>How the task's Due date moved, for an item that tells of it; null for any other.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateMove? DueDateMove { get; init; }
 
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
@@ -79,6 +84,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,
             Note = readout.Note,
+            DueDateMove = item.DueDateMove.IsMoved ? item.DueDateMove : null,
             Tags = readout.Tags,
             IsAccessAnswerable = readout.IsAccessAnswerable,
         };

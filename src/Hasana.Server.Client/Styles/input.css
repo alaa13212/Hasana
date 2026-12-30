@@ -16018,9 +16018,10 @@
     .intake-table .item-name {
         flex-wrap: wrap;
         row-gap: 0;
+        padding-block: 0.3rem;
     }
 
-    .item-name > .intake-suggested {
+    .item-name > :is(.intake-suggested, .intake-return-note) {
         flex: 0 1000 auto;
         min-inline-size: 0;
         font-size: 0.8125rem;
