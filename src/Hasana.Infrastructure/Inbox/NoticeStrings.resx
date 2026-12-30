@@ -982,7 +982,7 @@
     <value>{0} completed a private task you asked for</value>
   </data>
   <data name="TaskGivenAwayHidden" xml:space="preserve">
-    <value>{0} gave a private task of yours to {2}</value>
+    <value>{0} gave a private task of yours to somebody else</value>
   </data>
   <data name="TaskGivenAwayToSelfHidden" xml:space="preserve">
     <value>{0} took over a private task of yours</value>
@@ -991,7 +991,7 @@
     <value>{0} sent a private task of yours to {1}</value>
   </data>
   <data name="RequestAssignedHidden" xml:space="preserve">
-    <value>{0} gave a private task of {1} to {2}</value>
+    <value>{0} assigned a private task of {1}</value>
   </data>
   <data name="RequestAssignedToSelfHidden" xml:space="preserve">
     <value>{0} took on a private task of {1}</value>

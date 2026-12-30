@@ -336,6 +336,6 @@ public enum NoticeKind
     /// <summary>The Due date of a task assigned to the recipient is today.</summary>
     TaskDue,
 
-    /// <summary>The Due date of a task assigned to the recipient, whom <see cref="TaskDue" /> told of it, has passed.</summary>
+    /// <summary>The Due date of a task the recipient was assigned by then has passed.</summary>
     TaskLate,
 }

@@ -23,11 +23,25 @@ internal partial class InboxNotices : Migration
             type: "bigint",
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_late_told",
+            table: "tasks",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AddColumn<long>(
             name: "given_to_id",
             table: "inbox_items",
             type: "bigint",
             nullable: true);
+
+        migrationBuilder.AddColumn<long[]>(
+            name: "other_comment_ids",
+            table: "inbox_items",
+            type: "bigint[]",
+            nullable: false,
+            defaultValue: new long[0]);
 
         migrationBuilder.CreateIndex(
             name: "ix_inbox_items_given_to_id",
@@ -63,7 +77,15 @@ internal partial class InboxNotices : Migration
             table: "tasks");
 
         migrationBuilder.DropColumn(
+            name: "is_late_told",
+            table: "tasks");
+
+        migrationBuilder.DropColumn(
             name: "given_to_id",
+            table: "inbox_items");
+
+        migrationBuilder.DropColumn(
+            name: "other_comment_ids",
             table: "inbox_items");
     }
 }

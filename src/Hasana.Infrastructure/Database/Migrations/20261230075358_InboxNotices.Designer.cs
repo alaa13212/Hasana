@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230065411_InboxNotices")]
+[Migration("20261230075358_InboxNotices")]
 partial class InboxNotices
 {
     /// <inheritdoc />
@@ -3483,6 +3483,11 @@ partial class InboxNotices
                 b.Property<int?>("MappingRows")
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
+
+                b.PrimitiveCollection<long[]>("OtherCommentIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("other_comment_ids");
 
                 b.Property<long?>("PortfolioId")
                     .HasColumnType("bigint")
@@ -9525,6 +9530,10 @@ partial class InboxNotices
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
+
+                b.Property<bool>("IsLateTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_late_told");
 
                 b.Property<bool>("IsMilestone")
                     .HasColumnType("boolean")

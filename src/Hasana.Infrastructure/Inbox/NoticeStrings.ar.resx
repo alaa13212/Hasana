@@ -982,7 +982,7 @@
     <value>أكمل {0} مهمة خاصة طلبتها</value>
   </data>
   <data name="TaskGivenAwayHidden" xml:space="preserve">
-    <value>نقل {0} مهمة خاصة من مهامك إلى {2}</value>
+    <value>نقل {0} مهمة خاصة من مهامك إلى شخص آخر</value>
   </data>
   <data name="TaskGivenAwayToSelfHidden" xml:space="preserve">
     <value>تولّى {0} مهمة خاصة من مهامك</value>
@@ -991,7 +991,7 @@
     <value>أرسل {0} مهمة خاصة من مهامك إلى فريق {1}</value>
   </data>
   <data name="RequestAssignedHidden" xml:space="preserve">
-    <value>أسند {0} مهمة خاصة لفريق {1} إلى {2}</value>
+    <value>أسند {0} مهمة خاصة لفريق {1}</value>
   </data>
   <data name="RequestAssignedToSelfHidden" xml:space="preserve">
     <value>تولّى {0} مهمة خاصة لفريق {1}</value>

@@ -56,7 +56,7 @@ internal sealed class NoticeWriter : INoticeWriter
             key += TO_TEAM_SUFFIX;
 
         if (wording is { IsPrivate: true, AccessKind: null })
-            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated(), wording.GivenTo.Isolated());
+            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
 
         if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null, IsOfMyRule: false })
             key += INTAKE_SUFFIX;

@@ -96,6 +96,46 @@ public sealed class DueTaskReminderTests(PostgresContainer postgres) : InboxNews
     }
 
     [Fact]
+    public async Task A_task_told_as_due_turns_late_when_its_Due_date_moves_back()
+    {
+        await GiveAsync(due: 10);
+        GoTo(10);
+        await RemindAsync();
+
+        await Cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Asked, Day(9)), Ct);
+        await RemindAsync();
+
+        Assert.Equal(NoticeKind.TaskLate, Assert.Single(await RemindersAsync()).Kind);
+    }
+
+    [Fact]
+    public async Task An_assignee_no_check_reached_on_the_due_day_is_told_once_that_the_task_is_late()
+    {
+        await GiveAsync(due: 10);
+
+        GoTo(13);
+        await RemindAsync();
+        InboxItemView late = Assert.Single(await RemindersAsync());
+        Assert.Equal(NoticeKind.TaskLate, late.Kind);
+        await InboxOf(Cast.Mona).MarkSeenAsync(late.Id, Ct);
+
+        await RemindAsync();
+        Assert.False(Assert.Single(await RemindersAsync()).IsNew);
+    }
+
+    [Fact]
+    public async Task Whoever_gets_a_late_task_no_check_reached_before_is_not_told_so()
+    {
+        await GiveAsync(due: 10);
+        GoTo(11);
+        await Cast.Lina.AssignAsync(Asked, Cast.Sara.Id);
+
+        await RemindAsync();
+
+        Assert.DoesNotContain(NoticeKind.TaskLate, await KindsAsync(Cast.Sara));
+    }
+
+    [Fact]
     public async Task A_Milestone_brings_no_reminder()
     {
         await GiveAsync(due: 8);

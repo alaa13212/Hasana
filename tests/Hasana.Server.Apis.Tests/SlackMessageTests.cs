@@ -27,8 +27,8 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
     [GeneratedRegex(@"\{[1478]\}")]
     private static partial Regex ItemName { get; }
 
-    /// <summary>A slot beyond the three a sentence without the name has: the Actor, the team and who a task was given to.</summary>
-    [GeneratedRegex(@"\{[3-9]\}")]
+    /// <summary>A slot beyond the two a sentence without the name has.</summary>
+    [GeneratedRegex(@"\{[2-9]\}")]
     private static partial Regex AnyName { get; }
 
     [Theory]

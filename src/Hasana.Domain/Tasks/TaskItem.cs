@@ -52,11 +52,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     private static readonly Func<TaskItem, bool> IS_MILESTONE_LATE_UNTOLD = MILESTONE_LATE_UNTOLD.Compile();
 
-    /// <summary>Whether the assignee of an open task that is no Milestone is still to be told that it is due on the given day, or that it is late after they were told it was due.</summary>
+    /// <summary>Whether nobody checked yet, for its assignee, that an open task that is no Milestone is due on the given day or late.</summary>
     private static readonly Expression<Func<TaskItem, DateOnly, bool>> DUE_NEWS = (task, today) =>
         task.AssigneeId != null && task.ClosedAt == null && !task.IsMilestone
         && ((task.DueDate == today && (task.DueToldFor != task.DueDate || task.DueToldToId != task.AssigneeId))
-            || (task.DueDate < today && task.DueToldFor == task.DueDate && task.DueToldToId == task.AssigneeId));
+            || (task.DueDate < today && (!task.IsLateTold || task.DueToldToId != task.AssigneeId || task.DueToldFor < task.DueDate)));
 
     private static readonly Func<TaskItem, DateOnly, bool> HAS_DUE_NEWS = DUE_NEWS.Compile();
 
@@ -131,11 +131,14 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
 
-    /// <summary>The Due date an assignee was told was today, while they were not told yet that it passed; null for none.</summary>
+    /// <summary>The Due date last checked for an assignee, on its day or once it passed; null for none.</summary>
     public DateOnly? DueToldFor { get; private set; }
 
-    /// <summary>The id of the assignee told of <see cref="DueToldFor" />; null for none.</summary>
+    /// <summary>The id of the assignee <see cref="DueToldFor" /> was checked for; null for none.</summary>
     public long? DueToldToId { get; private set; }
+
+    /// <summary>Whether <see cref="DueToldFor" /> had passed when it was checked, and its assignee needs no more news of being late.</summary>
+    public bool IsLateTold { get; private set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -274,18 +277,27 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
     public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => LATE_MILESTONE.With(today).And(MILESTONE_LATE_UNTOLD);
 
-    /// <summary>The tasks whose assignee is still to be told on <paramref name="today" /> that they are due or late, those whose Due date is paused among them.</summary>
+    /// <summary>The tasks still to be checked on <paramref name="today" /> for being due or late, those whose Due date is paused among them.</summary>
     public static Expression<Func<TaskItem, bool>> DueNewsOn(DateOnly today) => DUE_NEWS.With(today);
 
-    /// <summary>The kind of the notice that tells the assignee on <paramref name="today" /> that the task is due or late, noted as told; null when they need not be told.</summary>
-    public NoticeKind? TakeDueNews(DateOnly today)
+    /// <summary>
+    ///     The kind of the notice that tells the assignee, today on <paramref name="calendar" />, that the task is due or late, noted as told; null when they need not be told, as
+    ///     somebody who got the task when it was already late.
+    /// </summary>
+    public NoticeKind? TakeDueNews(WorkingCalendar calendar)
     {
+        DateOnly today = calendar.Today;
         if (!HAS_DUE_NEWS(this, today))
             return null;
 
         bool isDue = DueDate == today;
-        (DueToldFor, DueToldToId) = isDue ? (DueDate, AssigneeId) : (null, null);
-        return isDue ? NoticeKind.TaskDue : NoticeKind.TaskLate;
+        bool isToldDue = DueToldToId == AssigneeId && !IsLateTold;
+        bool didHaveItInTime = AssignedAt is { } at && calendar.DayOf(at) <= DueDate;
+        (DueToldFor, DueToldToId, IsLateTold) = (DueDate, AssigneeId, !isDue);
+        if (isDue)
+            return NoticeKind.TaskDue;
+
+        return isToldDue || didHaveItInTime ? NoticeKind.TaskLate : null;
     }
 
     /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>

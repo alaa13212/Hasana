@@ -100,6 +100,12 @@ internal interface INoticeProducer
     Task ProduceCommentAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Has each item that joins <paramref name="comment" />, just deleted or restored within an open change holding its task, tell of the newest comment it joins that
+    ///     stands; one left with none stays as it is.
+    /// </summary>
+    Task RetellCommentAsync(Comment comment, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Tells the people among <paramref name="mentioned" />, new to <paramref name="comment" />, and the leads and Dispatchers of the teams there, apart from its author
     ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.
     /// </summary>

@@ -12,6 +12,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
@@ -20,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, ISharedReads reads, TimeProvider clock) : ICommentService, ICommentPages
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, INoticeProducer notices, IProjectAccess projects, IVisibility visibility, ICurrentSession session, ISharedReads reads, TimeProvider clock) : ICommentService, ICommentPages
 {
     public Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync<IReadOnlyList<CommentView>>(async () =>
     {
@@ -70,14 +71,14 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     }
 
     public async Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>
-        await ChangeOwnAsync(commentId, comment =>
+        await SetStandingAsync(commentId, comment =>
         {
             if (!comment.IsDeleted)
                 comment.Delete(session.RequirePersonId(), clock.GetUtcNow());
         }, cancellationToken);
 
     public async Task RestoreCommentAsync(long commentId, CancellationToken cancellationToken) =>
-        await ChangeOwnAsync(commentId, comment =>
+        await SetStandingAsync(commentId, comment =>
         {
             if (comment.IsDeleted)
                 comment.Restore();
@@ -134,11 +135,16 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         return rules.Where(rule => rule.IntakeTeamId is { } teamId ? dispatched.Contains(teamId) : rule.OwnerId is { } ownerId && worked.Contains(ownerId)).Select(rule => rule.RuleId).ToArray();
     }
 
-    /// <summary>Changes a comment of the caller, refused as <see cref="FindOwnAsync" /> refuses.</summary>
-    private async Task ChangeOwnAsync(long commentId, Action<Comment> change, CancellationToken cancellationToken)
+    /// <summary>Deletes or restores a comment of the caller, as <paramref name="change" /> does, with the Inbox items that tell of it; refused as <see cref="FindOwnAsync" /> refuses.</summary>
+    private async Task SetStandingAsync(long commentId, Action<Comment> change, CancellationToken cancellationToken)
     {
         long taskId = (await FindOwnAsync(commentId, cancellationToken)).TaskId;
-        await changes.ChangeTasksAsync([taskId], async () => change(await FindOwnAsync(commentId, cancellationToken)), cancellationToken);
+        await changes.ChangeTasksAsync([taskId], async () =>
+        {
+            Comment comment = await FindOwnAsync(commentId, cancellationToken);
+            change(comment);
+            await notices.RetellCommentAsync(comment, cancellationToken);
+        }, cancellationToken);
     }
 
     /// <summary>The standing comment the caller wrote, with its mentions, refused as <see cref="FindOwnAsync" /> refuses and with <see cref="Refusal.UnknownComment" /> when it is deleted.</summary>

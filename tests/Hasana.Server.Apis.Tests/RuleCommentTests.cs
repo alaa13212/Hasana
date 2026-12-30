@@ -63,6 +63,22 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
     }
 
     [Fact]
+    public async Task A_comment_tells_only_those_it_mentions_and_not_the_assignee_the_Requester_or_the_Followers()
+    {
+        await Rules.MakeAsync(("Tell Omar", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.Say($"See {Mention(Cast.Omar)}"));
+        long task = await Rules.LandAsync("Sketch");
+        await Cast.Sami.AcceptAsync(task, Cast.Dina.Id);
+        await Cast.Workspace.Server.Api<IFollowerService>(Cast.Lina.Browser).FollowTaskAsync(task, Ct);
+
+        await SetOffAsync(task);
+
+        Assert.Single(await Of(Cast.Mona).GetCommentsAsync(task, Ct));
+        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Rules.InboxAsync(Cast.Omar, task)).Item.Kind);
+        foreach (TestWorkspace.Member concerned in new[] { Cast.Dina, Cast.Mona, Cast.Lina })
+            Assert.DoesNotContain(await Rules.InboxAsync(concerned, task), row => row.Item.Kind is NoticeKind.TaskCommented or NoticeKind.MentionedYou);
+    }
+
+    [Fact]
     public async Task A_task_reassigned_as_the_comment_is_added_mentions_only_the_new_assignee()
     {
         await Rules.MakeAsync(("Tell", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.Say("Yours", RuleRoles.Assignee));

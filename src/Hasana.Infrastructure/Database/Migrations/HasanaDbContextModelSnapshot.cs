@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230065411_InboxNotices";
+    public override string LastMigrationId => "20261230075358_InboxNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3485,6 +3485,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("MappingRows")
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
+
+                b.PrimitiveCollection<long[]>("OtherCommentIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("other_comment_ids");
 
                 b.Property<long?>("PortfolioId")
                     .HasColumnType("bigint")
@@ -9527,6 +9532,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("IntakeEnteredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("intake_entered_at");
+
+                b.Property<bool>("IsLateTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_late_told");
 
                 b.Property<bool>("IsMilestone")
                     .HasColumnType("boolean")

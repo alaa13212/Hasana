@@ -239,7 +239,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             deliveries.Add(new Delivery(notice with { TeamId = to.AssigneeId is null ? to.TeamId : null }, [formerId]));
 
         if (intakeTeamId is not null && to.AssigneeId is not null && task.RequesterId is { } requesterId && requesterId != to.AssigneeId
-            && !await db.InboxItems.AnyAsync(item => item.TaskId == task.Id && item.RecipientId == requesterId && item.Kind == NoticeKind.RequestAssigned, cancellationToken))
+            && !await db.TaskActivities.OfTaskBefore(task.Id, given.FirstEntryId).HaveGivenOutOfIntakeAsync(cancellationToken))
             deliveries.Add(new Delivery(notice with { Kind = NoticeKind.RequestAssigned, TeamId = intakeTeamId }, [requesterId]));
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -500,6 +500,31 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             .ToListAsync(cancellationToken);
         deliveries.Add(new Delivery(notice with { Kind = NoticeKind.TaskCommented }, concerned.Except(deliveries.SelectMany(delivery => delivery.PersonIds)).ToArray()));
         await DeliverAsync(deliveries, cancellationToken);
+    }
+
+    public async Task RetellCommentAsync(Comment comment, CancellationToken cancellationToken)
+    {
+        List<InboxItem> items = await db.InboxItems
+            .Where(item => item.TaskId == comment.TaskId && item.Kind == NoticeKind.TaskCommented && (item.CommentId == comment.Id || item.OtherCommentIds.Contains(comment.Id)))
+            .OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        long[] joinedIds = items.SelectMany(item => item.ToldCommentIds()).Distinct().ToArray();
+        List<Comment> standing = await db.Comments.Where(joined => joinedIds.Contains(joined.Id) && joined.Id != comment.Id && joined.DeletedAt == null).ToListAsync(cancellationToken);
+        if (!comment.IsDeleted)
+            standing.Add(comment);
+
+        List<long> turnedBackIds = [];
+        foreach (InboxItem item in items)
+        {
+            if (standing.Where(joined => item.ToldCommentIds().Contains(joined.Id)).OrderBy(joined => joined.CreatedAt).ThenBy(joined => joined.Id).LastOrDefault() is not { } newest)
+                continue;
+
+            if (item.CommentId == comment.Id && newest != comment)
+                turnedBackIds.Add(item.Id);
+
+            item.TellOf(newest);
+        }
+
+        await db.NoticeDeliveries.Where(delivery => turnedBackIds.Contains(delivery.InboxItemId) && delivery.QueuedAt >= comment.CreatedAt).ExecuteDeleteAsync(cancellationToken);
     }
 
     public Task ProduceMentionsAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken) =>

@@ -198,6 +198,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
         return count;
     }
 
+    /// <summary>Ends the offer to undo a change <paramref name="member" /> made, as <paramref name="offer" /> says.</summary>
+    public Task EndOfferAsync(Member member, (Guid Token, HeldEnd End) offer) => offer.End switch
+    {
+        HeldEnd.Closed => member.Undo.CloseAsync(offer.Token, Ct),
+        HeldEnd.Undone => member.Undo.UndoAsync(offer.Token, Ct),
+        _ => ExpireDateChangesAsync(),
+    };
+
     /// <summary>Moves the clock past the Undo tokens' lifetime and runs the queued ends of every undoable change.</summary>
     public async Task ExpireDateChangesAsync()
     {

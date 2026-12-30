@@ -361,16 +361,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     /// <summary>Ends the offer to undo the change Mona made under <paramref name="token" />.</summary>
-    private Task EndAsync(Guid token, HeldEnd end)
-    {
-        ITaskUndoService undo = _workspace.Server.Api<ITaskUndoService>(_mona.Browser);
-        return end switch
-        {
-            HeldEnd.Closed => undo.CloseAsync(token, Ct),
-            HeldEnd.Undone => undo.UndoAsync(token, Ct),
-            _ => _workspace.ExpireDateChangesAsync(),
-        };
-    }
+    private Task EndAsync(Guid token, HeldEnd end) => _workspace.EndOfferAsync(_mona, (token, end));
 
     private async Task ArchiveAllAsync(TestWorkspace.Member member)
     {
@@ -393,13 +384,5 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
         }
 
         return rows;
-    }
-
-    /// <summary>How the offer to undo a change ends.</summary>
-    public enum HeldEnd
-    {
-        Closed,
-        Expired,
-        Undone,
     }
 }

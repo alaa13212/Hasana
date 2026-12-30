@@ -22,6 +22,9 @@ public static class ActivityKindExtensions
         .. GIVING_KINDS, .. ARRIVAL_KINDS, ActivityKind.AssignedToTeam, ActivityKind.Forwarded, ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApprovalToIntake,
     ];
 
+    /// <summary>The kinds of entry after which a task with a team and nobody waits in that team's Intake.</summary>
+    public static readonly IReadOnlyList<ActivityKind> INTAKE_KINDS = PLACING_KINDS.Except(GIVING_KINDS).ToArray();
+
     /// <summary>The kinds of entry that say where a task stands and that no step of a review or decision says already, a change of its status aside.</summary>
     public static readonly IReadOnlyList<ActivityKind> MAIN_KINDS =
     [

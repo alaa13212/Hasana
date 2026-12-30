@@ -60,7 +60,7 @@ public abstract class InboxNewsTestsBase(PostgresContainer postgres) : IAsyncLif
     private protected async Task<IReadOnlyList<string>> WordsAsync(TestWorkspace.Member member, NoticeKind kind) =>
         (await ItemsAsync(member)).Where(item => item.Kind == kind).Select(item => item.Text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal)).ToList();
 
-    private protected Task CommentAsync(TestWorkspace.Member author, string body) =>
+    private protected Task<long> CommentAsync(TestWorkspace.Member author, string body) =>
         Cast.Workspace.Server.Api<ICommentService>(author.Browser).AddCommentAsync(new NewCommentForm { TaskId = Asked, Body = body }, Ct);
 
     private protected Task<StatusChangeResult> StatusAsync(TestWorkspace.Member member, WorkStatus status) =>
@@ -68,12 +68,4 @@ public abstract class InboxNewsTestsBase(PostgresContainer postgres) : IAsyncLif
 
     private protected async Task VerdictAsync(TestWorkspace.Member reviewer, (Verdict Verdict, string Comment) given) =>
         await reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Asked, DeliverableId = await reviewer.FirstDeliverableIdAsync(Asked), Round = 1, Verdict = given.Verdict, Comment = given.Comment }, Ct);
-
-    /// <summary>Ends the offer to undo the change <paramref name="member" /> made.</summary>
-    private protected Task EndAsync(TestWorkspace.Member member, (Guid Token, OneRowPerTaskTests.HeldEnd End) offer) => offer.End switch
-    {
-        OneRowPerTaskTests.HeldEnd.Closed => member.Undo.CloseAsync(offer.Token, Ct),
-        OneRowPerTaskTests.HeldEnd.Undone => member.Undo.UndoAsync(offer.Token, Ct),
-        _ => Cast.Workspace.ExpireDateChangesAsync(),
-    };
 }

@@ -1,9 +1,11 @@
+using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -45,6 +47,28 @@ public sealed class TaskNewsTests(PostgresContainer postgres) : InboxNewsTestsBa
     }
 
     [Fact]
+    public async Task Deleting_the_latest_comment_brings_back_the_newest_one_left_unread_and_restoring_it_the_latest()
+    {
+        await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
+        await CommentAsync(Cast.Sara, "Read long ago.");
+        await InboxOf(Cast.Huda).MarkSeenAsync(Assert.Single(await ItemsAsync(Cast.Huda), item => item.Kind == NoticeKind.TaskCommented).Id, Ct);
+        long check = await CommentAsync(Cast.Mona, "Please check.");
+        long oops = await CommentAsync(Cast.Lina, "Oops.");
+        ICommentService lina = Cast.Workspace.Server.Api<ICommentService>(Cast.Lina.Browser);
+
+        await lina.DeleteCommentAsync(oops, Ct);
+        Assert.Equal(["Mona Al-Saud commented on Sketch the hero"], await WordsAsync(Cast.Huda, NoticeKind.TaskCommented));
+        Assert.True(Assert.Single(await ItemsAsync(Cast.Huda), item => item.Kind == NoticeKind.TaskCommented).IsNew);
+
+        await lina.RestoreCommentAsync(oops, Ct);
+        Assert.Equal(["Lina Haddad commented on Sketch the hero"], await WordsAsync(Cast.Huda, NoticeKind.TaskCommented));
+
+        await lina.DeleteCommentAsync(oops, Ct);
+        await Cast.Workspace.Server.Api<ICommentService>(Cast.Mona.Browser).DeleteCommentAsync(check, Ct);
+        Assert.Empty(await WordsAsync(Cast.Huda, NoticeKind.TaskCommented));
+    }
+
+    [Fact]
     public async Task Completing_a_task_tells_its_Requester_under_Waiting_on_others_unless_they_did_it()
     {
         await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
@@ -61,16 +85,16 @@ public sealed class TaskNewsTests(PostgresContainer postgres) : InboxNewsTestsBa
     }
 
     [Theory]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Closed, 1)]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Expired, 1)]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Undone, 0)]
-    public async Task A_completion_that_can_be_undone_is_told_when_its_offer_ends(OneRowPerTaskTests.HeldEnd end, int told)
+    [InlineData(HeldEnd.Closed, 1)]
+    [InlineData(HeldEnd.Expired, 1)]
+    [InlineData(HeldEnd.Undone, 0)]
+    public async Task A_completion_that_can_be_undone_is_told_when_its_offer_ends(HeldEnd end, int told)
     {
         await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
 
         StatusChangeResult completed = await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = Asked, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
         Assert.Empty(await WordsAsync(Cast.Huda, NoticeKind.TaskCompleted));
-        await EndAsync(Cast.Mona, (completed.UndoToken!.Value, end));
+        await Cast.Workspace.EndOfferAsync(Cast.Mona, (completed.UndoToken!.Value, end));
 
         Assert.Equal(told, (await WordsAsync(Cast.Huda, NoticeKind.TaskCompleted)).Count);
     }
@@ -114,16 +138,16 @@ public sealed class TaskNewsTests(PostgresContainer postgres) : InboxNewsTestsBa
     }
 
     [Theory]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Closed, 1)]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Expired, 1)]
-    [InlineData(OneRowPerTaskTests.HeldEnd.Undone, 0)]
-    public async Task A_reassignment_that_can_be_undone_is_told_when_its_offer_ends(OneRowPerTaskTests.HeldEnd end, int told)
+    [InlineData(HeldEnd.Closed, 1)]
+    [InlineData(HeldEnd.Expired, 1)]
+    [InlineData(HeldEnd.Undone, 0)]
+    public async Task A_reassignment_that_can_be_undone_is_told_when_its_offer_ends(HeldEnd end, int told)
     {
         await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
 
         AssignmentChangeResult given = await Cast.Lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = Asked, PersonId = Cast.Sara.Id, IsNoticeHeld = true }, Ct);
         Assert.Empty(await WordsAsync(Cast.Mona, NoticeKind.TaskGivenAway));
-        await EndAsync(Cast.Lina, (given.UndoToken!.Value, end));
+        await Cast.Workspace.EndOfferAsync(Cast.Lina, (given.UndoToken!.Value, end));
 
         Assert.Equal(told, (await WordsAsync(Cast.Mona, NoticeKind.TaskGivenAway)).Count);
     }
@@ -153,6 +177,31 @@ public sealed class TaskNewsTests(PostgresContainer postgres) : InboxNewsTestsBa
         await Cast.Lina.AssignTeamAsync(Asked, Cast.ArtId);
         await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
         Assert.Single(await WordsAsync(Cast.Huda, NoticeKind.RequestAssigned));
+    }
+
+    [Fact]
+    public async Task A_request_its_Requester_had_first_is_not_told_as_assigned_when_it_goes_to_somebody_else_later()
+    {
+        await Cast.Lina.AcceptAsync(Asked, Cast.Huda.Id);
+        await Cast.Huda.ReturnAsync(Asked, "Too busy");
+
+        await Cast.Lina.AcceptAsync(Asked, Cast.Mona.Id);
+
+        Assert.Empty(await WordsAsync(Cast.Huda, NoticeKind.RequestAssigned));
+    }
+
+    [Fact]
+    public async Task A_request_its_Requester_first_gave_away_is_not_told_as_assigned_after_a_return()
+    {
+        long asked = await Cast.Lina.QuickAddAsync(Cast.ProjectId, "Ink the hero");
+        await Cast.Lina.AssignTeamAsync(asked, Cast.ArtId);
+        TestWorkspace.Member dina = await Cast.Workspace.AddPersonToAsync("Dina Saleh", (Cast.ArtId, TeamRole.Dispatcher));
+        await Cast.Lina.AcceptAsync(asked, Cast.Mona.Id);
+        await Cast.Mona.ReturnAsync(asked, "Too busy");
+
+        await dina.AcceptAsync(asked, Cast.Sara.Id);
+
+        Assert.DoesNotContain(NoticeKind.RequestAssigned, (await ItemsAsync(Cast.Lina, asked)).Select(item => item.Kind));
     }
 
     [Fact]
