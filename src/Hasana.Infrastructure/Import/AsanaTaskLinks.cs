@@ -15,7 +15,7 @@ internal static partial class AsanaTaskLinks
     public static string ToMentions(string text, IReadOnlyDictionary<string, long> taskIds) => LINKS.ToMentions(text, taskIds);
 
     /// <summary>A link to an Asana task.</summary>
-    [GeneratedRegex(@"https?://app\.asana\.com/(?:0/\d+/(?<gid>\d+)(?:/[0-9a-z]+)*|1/\d+/(?:[a-z]+/\d+/)*task/(?<gid>\d+)(?:/[a-z]+/\d+)*)" + AsanaLinks.QUERY + "(?![0-9A-Za-z])",
+    [GeneratedRegex(AsanaLinks.LINK_START + @"https?://app\.asana\.com/(?:0/\d+/(?<gid>\d+)(?:/[0-9a-z]+)*|1/\d+/(?:[a-z]+/\d+/)*task/(?<gid>\d+)(?:/[a-z]+/\d+)*)" + AsanaLinks.QUERY + "(?![0-9A-Za-z])" + AsanaLinks.LINK_END,
         RegexOptions.CultureInvariant)]
     private static partial Regex Links();
 }

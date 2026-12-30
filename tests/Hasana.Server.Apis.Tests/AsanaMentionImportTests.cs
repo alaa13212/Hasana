@@ -6,6 +6,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
@@ -56,7 +57,7 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
 
         string l = $"[](hasana:person/{Lead.Id})";
         string n = $"[](hasana:person/{await PersonIdAsync("Nour Aziz")})";
-        Assert.Equal($"{l}{n} and {l}'s\n- Thanks\\!{n}2 \\*now\\*({l})and{n}", await DescriptionAsync());
+        Assert.Equal($"{l}{n} and {l}'s\n\n- Thanks\\!{n}2 \\*now\\*({l})and{n}", await DescriptionAsync());
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
     {
         await LoadNotesAsync($"{shown} is {LINA_ADDRESS}", $"<body><a href=\"{LINA_ADDRESS}\">her page</a> is {Mention(LINA_ADDRESS, ("600", "Lina Haddad"))}</body>");
 
-        Assert.Equal($"{shown} is [](hasana:person/{Lead.Id})", await DescriptionAsync());
+        Assert.Equal($"[her page]({LINA_ADDRESS}) is [](hasana:person/{Lead.Id})", await DescriptionAsync());
     }
 
     [Fact]
@@ -140,6 +141,40 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
             (await db.GoalStatusUpdates.OrderBy(update => update.PostedAt).ToListAsync(Ct)).Select(update => (update.CurrentProgress, update.NextSteps)));
         Assert.Empty(await db.TaskFollowers.ToListAsync(Ct));
         Assert.Empty(await db.InboxItems.Where(item => item.RecipientId == Lead.Id && item.Kind != NoticeKind.MappingAwaitsSignOff).ToListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(ProjectKind.Delivery, "2027-01-31")]
+    [InlineData(ProjectKind.Backlog, null)]
+    public async Task A_projects_description_arrives_with_its_formatting_people_and_projects(ProjectKind kind, string? due)
+    {
+        Fill(("None", null));
+        string html = $"<body><h1>Aim</h1>{ASKS_LINA.Html} and {Mention(NOUR_ADDRESS, ("601", "Nour Aziz"))}. {LINKS_OLD_SITE.Html}</body>";
+        Crawl.Describe("1001", $$"""{"notes":"Plain","html_notes":{{Json(html)}},"due_on":{{Json(due)}}}""");
+        Crawl.Describe("1002", """{"notes":"Only *plain*"}""");
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Dictionary<string, Project> projects = await db.Projects.ToDictionaryAsync(project => project.AsanaGid!, Ct);
+        string expected = $"# Aim\n\nAsk [](hasana:person/{Lead.Id}), please and [](hasana:person/{await PersonIdAsync("Nour Aziz")}). See [](hasana:project/{projects["1002"].Id}).";
+        Assert.Equal((kind, expected), (projects["1001"].Kind, projects["1001"].Description));
+        Assert.Equal(@"Only \*plain\*", projects["1002"].Description);
+        Assert.DoesNotContain(await Crawl.LossesAsync(), loss => loss.Kind == ImportReportKind.ProjectDescriptionShortened);
+    }
+
+    [Fact]
+    public async Task A_projects_description_too_long_for_Hasana_is_cut_and_listed()
+    {
+        string filler = new('x', TaskItem.MAX_DESCRIPTION_LENGTH - 10);
+        Fill(("None", null));
+        Crawl.Describe("1001", $$"""{"html_notes":{{Json(TooLong(filler).Html)}}}""");
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(filler, await db.Projects.Where(project => project.AsanaGid == "1001").Select(project => project.Description).SingleAsync(Ct));
+        Assert.Equal("Spring release", Assert.Single(await Crawl.LossesAsync(), loss => loss.Kind == ImportReportKind.ProjectDescriptionShortened).SourceName);
     }
 
     [Fact]

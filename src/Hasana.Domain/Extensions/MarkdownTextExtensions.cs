@@ -36,16 +36,22 @@ public static partial class MarkdownTextExtensions
     /// <summary><paramref name="text" /> as a block of code, which shows it as it was typed.</summary>
     public static string ToCodeBlock(this string text)
     {
+        string fence = new(CODE_FENCE, Math.Max(MIN_FENCE_LENGTH, text.LongestRunOf(CODE_FENCE) + 1));
+        return $"{fence}\n{text}\n{fence}";
+    }
+
+    /// <summary>How many times <paramref name="character" /> stands right after itself in <paramref name="text" /> where it does so the most, itself counted; zero without it.</summary>
+    public static int LongestRunOf(this string text, char character)
+    {
         int longest = 0;
         int run = 0;
-        foreach (char character in text)
+        foreach (char read in text)
         {
-            run = character == CODE_FENCE ? run + 1 : 0;
+            run = read == character ? run + 1 : 0;
             longest = Math.Max(longest, run);
         }
 
-        string fence = new(CODE_FENCE, Math.Max(MIN_FENCE_LENGTH, longest + 1));
-        return $"{fence}\n{text}\n{fence}";
+        return longest;
     }
 
     /// <summary>An escaped character, or an opening bracket.</summary>

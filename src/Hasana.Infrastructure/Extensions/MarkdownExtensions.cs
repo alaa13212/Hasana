@@ -182,6 +182,16 @@ internal static class MarkdownExtensions
         return document.PlainText(isMentionKept: true);
     }
 
+    /// <summary>Whether <paramref name="inline" /> is part of the words of a link.</summary>
+    public static bool IsInLink(this Inline inline)
+    {
+        ContainerInline? holder = inline.Parent;
+        while (holder is not null and not LinkInline)
+            holder = holder.Parent;
+
+        return holder is not null;
+    }
+
     /// <summary>What the link shows of an item in <paramref name="items" />; a private item when it shows none.</summary>
     public static LinkedItem ItemOf(this LinkInline link, MentionKind kind, IReadOnlyDictionary<MentionLink, LinkedItem> items) => new Mentioned(items).Show(kind, link);
 

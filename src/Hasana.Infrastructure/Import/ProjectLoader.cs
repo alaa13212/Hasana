@@ -4,6 +4,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IImportTaskTemplates taskTemplates, IImportStatusUpdates statusUpdates, IWorkingCalendarService calendars, ITeamRights teamRights, TimeProvider clock) : IProjectLoader
+internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, IImportTasks tasks, IImportTaskTemplates taskTemplates, IImportStatusUpdates statusUpdates, IWorkingCalendarService calendars, ITeamRights teamRights, IMarkdownText markdown, TimeProvider clock) : IProjectLoader
 {
     /// <summary>How many listed tasks, with their subtasks, are added at once.</summary>
     private const int TASKS_PER_BATCH = 100;
@@ -30,6 +31,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
             Now = clock.GetUtcNow(),
             Calendar = calendar,
         };
+        facts = facts with { Mentioned = await people.EnsureListedAsync(facts.Notes.Mentioned.ToList(), cancellationToken) };
         ProjectStructure structure = await AddStructureAsync(facts, cancellationToken);
         await statusUpdates.AddAsync(facts, structure, cancellationToken);
         BuildScope scope = new()
@@ -60,7 +62,7 @@ internal sealed class ProjectLoader(HasanaDbContext db, IImportedWork imported, 
         await db.ChangeHoldingImportAsync(async () =>
         {
             ProjectMapping mapping = await db.ProjectMappings.AsNoTracking().SingleAsync(row => row.ProjectId == facts.Asana.Id, cancellationToken);
-            structure = new ProjectStructure(facts, mapping);
+            structure = new ProjectStructure(facts, mapping, markdown);
             structure.Project.Members.AddRange(members.Values.Distinct().Select(personId => new ProjectMember { PersonId = personId }));
             await NameOwnerAsync(structure, AsanaPerson.OfUser(facts.Record["owner"]), cancellationToken);
             await imported.AddAsync(new ImportAddition(facts.LoadId, structure.Rows()) { Report = structure.Report.Entries }, cancellationToken);

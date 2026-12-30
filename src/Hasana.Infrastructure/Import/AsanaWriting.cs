@@ -9,7 +9,7 @@ internal readonly record struct AsanaWriting(string? Plain, string? Html)
     /// <summary>The Asana users it mentions.</summary>
     public IEnumerable<AsanaPerson> Mentioned => AsanaHtmlPiece.ListOf(Html).Select(piece => piece.Mentioned).OfType<AsanaPerson>();
 
-    /// <summary>The notes of a task or goal.</summary>
+    /// <summary>The notes of a project, task or goal.</summary>
     public static AsanaWriting NotesOf(JsonObject record) => new(record["notes"].AsText(), record["html_notes"].AsText());
 
     /// <summary>The text of a story or status update.</summary>

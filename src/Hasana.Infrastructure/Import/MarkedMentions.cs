@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 
@@ -63,11 +62,7 @@ internal sealed class MarkedMentions
         if (_mentioned.Count == 0)
             return markdown;
 
-        return Regex.Replace(markdown, $@"{_mark}(?<{NUMBER_GROUP}>\d+){_mark}", mark =>
-        {
-            AsanaPerson person = _mentioned[int.Parse(mark.Groups[NUMBER_GROUP].Value, CultureInfo.InvariantCulture)];
-            return people.TryGetValue(person.Gid, out long id) ? new MentionLink(MentionKind.Person, id).ToMarkdown() : $"@{person.Name.AsPlainName()}".ToMarkdownLine();
-        }, RegexOptions.CultureInvariant).KeepExclamationMarks();
+        return Regex.Replace(markdown, $@"{_mark}(?<{NUMBER_GROUP}>\d+){_mark}", mark => _mentioned[int.Parse(mark.Groups[NUMBER_GROUP].Value, CultureInfo.InvariantCulture)].ToMarkdown(people), RegexOptions.CultureInvariant).KeepExclamationMarks();
     }
 
     /// <summary>Where <paramref name="address" /> starts in <paramref name="text" />, each time.</summary>
