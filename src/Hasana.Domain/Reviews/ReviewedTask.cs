@@ -135,7 +135,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         if (!isPendingBefore && deliverable.IsPending)
             deliverable.CurrentRound.StartDueOver(calendar);
 
-        if (closedAt is not null && !Reviews.Status.IsClosed())
+        if (closedAt is not null && Reviews.Status != before && !Reviews.Status.IsClosed())
             UndoWithdraw(Reviews.DecisionRequests.Where(decision => decision.CurrentRound.EndedAt == closedAt));
 
         return FollowReviewsFrom(before, new TransitionLog(Task, verdict.At)) with { WaitedSince = isWaitedOn && !didWait ? replaced.At : null };
