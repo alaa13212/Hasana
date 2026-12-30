@@ -1,16 +1,27 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.AccessRequests;
+using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.People;
 
-internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPerson, IAccessRequestSettling accessRequests, TimeProvider clock) : IPersonService
+internal sealed class PersonService(
+    HasanaDbContext db,
+    ICurrentPerson currentPerson,
+    IAccessRequestSettling accessRequests,
+    IPersonAccess access,
+    IAuthenticatorCodeChecks codeChecks,
+    IChangeList changes,
+    TimeProvider clock) : IPersonService
 {
     public async Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken)
     {
@@ -31,7 +42,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         if (admin.Id == personId)
             throw new RefusedException(Refusal.CannotDeactivateYourself);
 
-        await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(admin.Id, personId, cancellationToken));
+        await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(admin, personId, cancellationToken));
     }
 
     public async Task ReactivateAsync(long personId, CancellationToken cancellationToken)
@@ -46,22 +57,101 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
 
             person.DeactivatedAt = null;
             person.SessionVersion++;
+            changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.PersonStanding,
+                new RecordedPersonChange(person.Name, RecordedPersonState.Deactivated, RecordedPersonState.Active)));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
+    }
+
+    public async Task MakeWorkspaceAdminAsync(long personId, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await db.ChangeTogetherAsync(async () =>
+        {
+            await RequireRoleKeptHereAsync(cancellationToken);
+            await db.HoldPeopleForAsync(admin.Id, [personId], cancellationToken);
+            Person person = await FindAsync(personId, cancellationToken);
+            if (person.IsDeactivated)
+                throw new RefusedException(Refusal.PersonDeactivated);
+            if (!person.HasJoined)
+                throw new RefusedException(Refusal.PersonNotJoined);
+            if (person.IsWorkspaceAdmin)
+                return;
+
+            person.IsWorkspaceAdmin = true;
+            changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.WorkspaceAdmin,
+                new RecordedPersonChange(person.Name, RecordedPersonState.NotWorkspaceAdmin, RecordedPersonState.WorkspaceAdmin)));
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
+    }
+
+    public async Task RemoveWorkspaceAdminAsync(long personId, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await db.ChangeTogetherAsync(async () =>
+        {
+            await RequireRoleKeptHereAsync(cancellationToken);
+            await db.HoldWorkspaceAdminsAndAsync(personId, cancellationToken);
+            Person person = await FindAsync(personId, cancellationToken);
+            if (!person.IsWorkspaceAdmin)
+                return;
+            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(other => other.Id != personId, cancellationToken))
+                throw new RefusedException(Refusal.LastWorkspaceAdmin);
+
+            person.IsWorkspaceAdmin = false;
+            changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.WorkspaceAdmin,
+                new RecordedPersonChange(person.Name, RecordedPersonState.WorkspaceAdmin, RecordedPersonState.NotWorkspaceAdmin)));
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
+    }
+
+    public async Task RemoveAuthenticatorCodeAsync(long personId, CancellationToken cancellationToken)
+    {
+        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        if (admin.Id == personId)
+            throw new RefusedException(Refusal.CannotRemoveOwnAuthenticatorCode);
+
+        await db.ChangeWhileNobodyConnectsAsync(async () =>
+        {
+            await db.HoldPeopleForAsync(admin.Id, [personId], cancellationToken);
+            Person person = await FindAsync(personId, cancellationToken);
+            if (!person.HasAuthenticatorCode)
+                throw new RefusedException(Refusal.AuthenticatorCodeNotSet);
+
+            await access.EndElsewhereAsync(personId, cancellationToken);
+            await codeChecks.RemoveAsync(personId, cancellationToken);
+            changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.AuthenticatorCode,
+                new RecordedPersonChange(person.Name, RecordedPersonState.AuthenticatorCodeSet, RecordedPersonState.AuthenticatorCodeRemoved)));
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
+    }
+
+    /// <summary>Keeps the Team source as it is until the open transaction ends, and refuses with <see cref="Refusal.WorkspaceAdminsFollowProvider" /> while it is the provider's groups.</summary>
+    private async Task RequireRoleKeptHereAsync(CancellationToken cancellationToken)
+    {
+        await db.HoldTeamSourceAsync(cancellationToken);
+        if (await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups)
+            throw new RefusedException(Refusal.WorkspaceAdminsFollowProvider);
     }
 
     /// <summary>The person with <paramref name="personId" />; refuses with <see cref="Refusal.UnknownPerson" /> when there is none.</summary>
     private async Task<Person> FindAsync(long personId, CancellationToken cancellationToken) =>
         await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownPerson);
 
-    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" />, ends their agents' connections, closes their open Access requests and removes their invite and their unused links to reset a password or sign in as an admin.</summary>
-    private async Task DeactivateAsync(long adminId, long personId, CancellationToken cancellationToken)
+    /// <summary>Deactivates the person with <paramref name="personId" /> for <paramref name="admin" />, ends their agents' connections, closes their open Access requests and removes their invite and their unused links to reset a password or sign in as an admin.</summary>
+    private async Task DeactivateAsync(Person admin, long personId, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
         await db.HoldProjectsOwnedByAsync([personId], cancellationToken);
-        await db.HoldPeopleForAsync(adminId, [personId], cancellationToken);
+        await db.HoldPeopleForAsync(admin.Id, [personId], cancellationToken);
         Person person = await FindAsync(personId, cancellationToken);
-        person.DeactivatedAt ??= now;
+        if (!person.IsDeactivated)
+        {
+            person.DeactivatedAt = now;
+            changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.PersonStanding,
+                new RecordedPersonChange(person.Name, RecordedPersonState.Active, RecordedPersonState.Deactivated)));
+        }
+
         List<AgentConnection> standing = await db.AgentConnections.Where(connection => connection.PersonId == personId && connection.EndedAt == null).ToListAsync(cancellationToken);
         foreach (AgentConnection connection in standing)
             connection.End(now);

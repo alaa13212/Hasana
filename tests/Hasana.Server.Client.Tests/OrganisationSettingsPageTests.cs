@@ -426,6 +426,46 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Workspace admin", "Omar: Not a workspace admin", "Omar: Workspace admin", "Password reset link", "Omar: No link copied", "Omar: Link copied")]
+    [InlineData("ar", "مسؤول مساحة العمل", "Omar: ليس مسؤولًا لمساحة العمل", "Omar: مسؤول مساحة العمل", "رابط إعادة تعيين كلمة المرور", "Omar: لم يُنسخ رابط", "Omar: نُسخ رابط")]
+    public void What_admins_do_to_someones_access_is_written_in_words(string code, params string[] words)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.WorkspaceAdmin, From = ["Omar", "NotWorkspaceAdmin"], To = ["Omar", "WorkspaceAdmin"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.PasswordResetLink, From = ["Omar", "NoResetLink"], To = ["Omar", "ResetLinkCopied"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal([words[0], words[3]], page.FindAll("#change-list ol li > p.font-medium").Select(item => item.TextContent));
+        Assert.Equal([words[1], words[2], words[4], words[5]], page.FindAll("#change-list ol dd").Select(value => value.TextContent.Trim()));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Issuer address: https://login.alnoor.example", "Client ID: hasana", "Allowed email domains: alnoor.example", "Entered again", "Off")]
+    [InlineData("ar", "عنوان المُصدِر: https://login.alnoor.example", "معرّف العميل: hasana", "نطاقات البريد المسموح بها: alnoor.example", "أُدخل من جديد", "متوقف")]
+    public void The_sign_in_provider_and_password_sign_in_are_written_in_words(string code, params string[] words)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.SignInProvider, From = [], To = ["https://login.alnoor.example", "hasana", "alnoor.example"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.SignInProviderSecret, From = ["Set"], To = ["Replaced"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.PasswordSignIn, From = ["True"], To = ["False"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        IReadOnlyList<AngleSharp.Dom.IElement> values = page.FindAll("#change-list ol dd");
+        Assert.Equal(words[..3], values[1].QuerySelectorAll("span > span").Select(part => part.TextContent.Trim()));
+        Assert.Equal([words[3], words[4]], [values[3].TextContent.Trim(), values[5].TextContent.Trim()]);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_page_fits_a_phone(string code)
     {

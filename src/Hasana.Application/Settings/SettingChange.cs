@@ -19,7 +19,7 @@ public sealed record SettingChange
     /// <summary>The setting changed.</summary>
     public OrganisationSetting Setting { get; init; }
 
-    /// <summary>The setting's value before: one number for a number setting, each preset in order, a name, a colour or a logo's id; empty for no colour or logo.</summary>
+    /// <summary>The setting's value before: one number for a number setting, each preset in order, a name, a colour, a logo's id, a person's name and how their access stood, or the sign-in provider's issuer, client id and email domains; empty for no colour, logo or provider.</summary>
     public IReadOnlyList<string> From { get; init; } = [];
 
     /// <summary>The setting's value after, written as <see cref="From" /> is.</summary>

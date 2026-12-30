@@ -12,7 +12,7 @@ namespace Hasana.Application.AuthenticatorCodes;
 [RemoteService]
 public interface IAuthenticatorCodeService
 {
-    /// <summary>Whether the session's person has a password account and an authenticator code, whether they must add one, and whether adding it takes their password.</summary>
+    /// <summary>Whether the session's person has a password account and an authenticator code, whether they must add one, and whether adding it takes their password and removing it takes the code.</summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task<AuthenticatorCodeStatus> GetStatusAsync(CancellationToken cancellationToken);
 
@@ -33,7 +33,7 @@ public interface IAuthenticatorCodeService
     Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes the session's person's authenticator code once the code their app shows matches, and ends what <see cref="AddAsync" /> ends; refuses with
+    ///     Removes the session's person's authenticator code once the code their app shows matches, and ends what <see cref="AddAsync" /> ends. A workspace admin signed in with an admin sign-in link gives no code, and the change list says so. Refuses with
     ///     <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.TooManyAuthenticatorCodeAttempts" />, <see cref="Refusal.AuthenticatorCodeNotSet" /> or <see cref="Refusal.SessionEndedBySecurityChange" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]

@@ -26,12 +26,16 @@
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
-        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms => Switch(value),
+        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.PasswordSignIn => Switch(value),
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
         OrganisationSetting.TurnstileKeys or OrganisationSetting.SlackConnection => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),
         OrganisationSetting.TeamStanding => Localizer.WithUserText("TeamStandingOf", value[0], Localizer.Name(Enum.Parse<TeamStanding>(value[1]))),
+        OrganisationSetting.SignInProvider => Provider(value),
+        OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
+        OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
+            Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),
         OrganisationSetting.OrganisationName => Typed(value[0]),
         OrganisationSetting.Logo or OrganisationSetting.DarkLogo => Logo(setting, value),
         OrganisationSetting.BrandColour or OrganisationSetting.DarkBrandColour => Colour(value),
@@ -49,6 +53,15 @@
         : @<span class="inline-flex items-center gap-2">
               <svg class="size-4 rounded" viewBox="0 0 1 1" aria-hidden="true"><rect width="1" height="1" fill="@value[0]"/></svg>
               <span dir="ltr">@value[0]</span>
+          </span>;
+
+    /// <summary>The sign-in provider as the change list recorded it: nothing, or its issuer, client id and email domains.</summary>
+    private RenderFragment Provider(IReadOnlyList<string> parts) => parts.Count == 0
+        ? Words(Localizer["NoValue"])
+        : @<span class="flex min-w-0 flex-col wrap-anywhere">
+              <span>@Localizer.WithUserText("NamedValue", Localizer["ProviderIssuer"].Value, parts[0])</span>
+              <span>@Localizer.WithUserText("NamedValue", Localizer["ProviderClientId"].Value, parts[1])</span>
+              <span>@Localizer.WithUserText("NamedValue", Localizer["AllowedDomains"].Value, new ListedText(parts.Skip(2).ToList()))</span>
           </span>;
 
     private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;

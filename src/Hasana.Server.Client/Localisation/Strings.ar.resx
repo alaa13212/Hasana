@@ -916,7 +916,7 @@
     <value>لديك رمز مصادقة بالفعل. أزله قبل إضافة رمز آخر.</value>
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
-    <value>ليس لديك رمز مصادقة.</value>
+    <value>لا يوجد رمز مصادقة لهذا الحساب.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>أخطأت في إدخال الرمز مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
@@ -931,7 +931,7 @@
     <value>أُدخلت كلمات مرور خاطئة كثيرة لهذا البريد الإلكتروني. انتظر دقيقة واحدة ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
-    <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
+    <value>لا يوجد هنا حساب بكلمة مرور، فلا كلمة مرور ولا رمز مصادقة.</value>
   </data>
   <data name="OrganisationSettingTeamSource" xml:space="preserve">
     <value>مصدر الفرق</value>
@@ -11572,7 +11572,7 @@
     <value>لا يحدد الوكيل عند استخدام قالب إلا ما يتركه القالب مفتوحًا.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
-    <value>أُعيد تعيين كلمة مرورك، أو أُضيف رمز المصادقة أو أُزيل، بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
+    <value>أُعيد تعيين كلمة مرورك أو تغيّرت، أو أُضيف رمز المصادقة أو أُزيل، بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>فرق مساحة العمل هذه وأدوارها تأتي من حساب منظمتك، لذا سجّل الدخول به بدلًا من كلمة المرور.</value>
@@ -15272,5 +15272,149 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="CopyResetLink" xml:space="preserve">
+    <value>نسخ رابط إعادة تعيين كلمة المرور</value>
+  </data>
+  <data name="PasswordResetLink" xml:space="preserve">
+    <value>رابط إعادة تعيين كلمة المرور</value>
+  </data>
+  <data name="ResetLinkOfTitle" xml:space="preserve">
+    <value>رابط إعادة تعيين كلمة المرور لـ {0}</value>
+  </data>
+  <data name="ResetLinkCopied" xml:space="preserve">
+    <value>نُسخ الرابط.</value>
+  </data>
+  <data name="ResetLinkNotCopied" xml:space="preserve">
+    <value>انسخ الرابط أدناه.</value>
+  </data>
+  <data name="ResetLinkOfNote" xml:space="preserve">
+    <value>أرسله بنفسك إلى صاحب الحساب. يعمل مرة واحدة خلال {0} دقيقة، ويحل محل أي رابط سابق أُعطي له. ولا يمكن لأحد رؤيته بعد إغلاق هذه النافذة.</value>
+  </data>
+  <data name="RemoveCodeOfTitle" xml:space="preserve">
+    <value>هل تريد إزالة رمز المصادقة لـ {0}؟</value>
+  </data>
+  <data name="RemoveCodeOfNote" xml:space="preserve">
+    <value>افعل ذلك إذا لم يعد بإمكان صاحب الحساب فتح تطبيق المصادقة، وبعد أن تتأكد من أنه هو من يطلب. عندها يكتفي تسجيل الدخول بكلمة المرور، ويُطلب منه إعداد رمز جديد إن كانت الرموز مطلوبة. تنتهي جلساته خلال 30 دقيقة، ويتوقف وكلاؤه وإشعاراته الفورية فورًا.</value>
+  </data>
+  <data name="MakeWorkspaceAdmin" xml:space="preserve">
+    <value>تعيين مسؤولًا لمساحة العمل</value>
+  </data>
+  <data name="MakeWorkspaceAdminTitle" xml:space="preserve">
+    <value>هل تريد تعيين {0} مسؤولًا لمساحة العمل؟</value>
+  </data>
+  <data name="MakeWorkspaceAdminNote" xml:space="preserve">
+    <value>سيتمكن هذا الشخص من تغيير كل إعدادات المنظمة وإدارة الأشخاص وفتح كل المشاريع، حتى الخاصة منها.</value>
+  </data>
+  <data name="RemoveWorkspaceAdmin" xml:space="preserve">
+    <value>إزالة دور مسؤول مساحة العمل</value>
+  </data>
+  <data name="RemoveWorkspaceAdminTitle" xml:space="preserve">
+    <value>هل تريد إزالة دور مسؤول مساحة العمل من {0}؟</value>
+  </data>
+  <data name="RemoveWorkspaceAdminNote" xml:space="preserve">
+    <value>يحتفظ هذا الشخص بحسابه وفرقه وعمله، لكنه لن يدير الأشخاص والإعدادات ولن يفتح المشاريع الخاصة التي لا يشارك فيها. وتتوقف عن العمل الدعوات وروابط إعادة تعيين كلمة المرور التي أرسلها.</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminTitle" xml:space="preserve">
+    <value>هل تريد التخلي عن دور مسؤول مساحة العمل؟</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminNote" xml:space="preserve">
+    <value>تحتفظ بحسابك وفرقك وعملك، لكنك لن تفتح هذه الصفحة ولن تدير الإعدادات ولن تفتح المشاريع الخاصة التي لا تشارك فيها. وتتوقف عن العمل الدعوات وروابط إعادة تعيين كلمة المرور التي أرسلتها. ولا يعيد إليك الدور إلا مسؤول آخر لمساحة العمل.</value>
+  </data>
+  <data name="AdminsFromGroups" xml:space="preserve">
+    <value>مجموعات مزوّد تسجيل الدخول تحدد مسؤولي مساحة العمل، لذا لا يمكن تغيير ذلك هنا.</value>
+  </data>
+  <data name="ForgotPasswordAskAdmin" xml:space="preserve">
+    <value>هل نسيت كلمة المرور؟ اطلب من مسؤول مساحة العمل رابطًا لاختيار كلمة مرور جديدة.</value>
+  </data>
+  <data name="ChangePassword" xml:space="preserve">
+    <value>تغيير كلمة المرور</value>
+  </data>
+  <data name="SettingsAboutChangePassword" xml:space="preserve">
+    <value>اختر كلمة مرور جديدة لتسجيل الدخول.</value>
+  </data>
+  <data name="ChangePasswordNone" xml:space="preserve">
+    <value>ليست لديك كلمة مرور في Hasana. تسجّل الدخول بحساب منظمتك.</value>
+  </data>
+  <data name="ChangePasswordSignInOff" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور متوقف، لذا لا تُستخدم كلمة مرورك. تسجّل الدخول بحساب منظمتك.</value>
+  </data>
+  <data name="CurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية</value>
+  </data>
+  <data name="NewPassword" xml:space="preserve">
+    <value>كلمة المرور الجديدة</value>
+  </data>
+  <data name="PasswordChanged" xml:space="preserve">
+    <value>تغيّرت كلمة مرورك. استخدم الجديدة من الآن فصاعدًا.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeByLink" xml:space="preserve">
+    <value>سجّلت الدخول برابط المسؤول، لذا يمكنك إزالته دون إدخال رمز. وسيظهر في سجل التغييرات أنك أزلته.</value>
+  </data>
+  <data name="NamedValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ClientSecretSet" xml:space="preserve">
+    <value>أُدخل</value>
+  </data>
+  <data name="ClientSecretReplaced" xml:space="preserve">
+    <value>أُدخل من جديد</value>
+  </data>
+  <data name="OrganisationSettingSignInProvider" xml:space="preserve">
+    <value>مزوّد تسجيل الدخول</value>
+  </data>
+  <data name="OrganisationSettingSignInProviderSecret" xml:space="preserve">
+    <value>سرّ العميل لمزوّد تسجيل الدخول</value>
+  </data>
+  <data name="OrganisationSettingPasswordSignIn" xml:space="preserve">
+    <value>تسجيل الدخول بكلمة المرور</value>
+  </data>
+  <data name="OrganisationSettingPersonStanding" xml:space="preserve">
+    <value>الشخص</value>
+  </data>
+  <data name="OrganisationSettingWorkspaceAdmin" xml:space="preserve">
+    <value>مسؤول مساحة العمل</value>
+  </data>
+  <data name="OrganisationSettingPasswordResetLink" xml:space="preserve">
+    <value>رابط إعادة تعيين كلمة المرور</value>
+  </data>
+  <data name="OrganisationSettingAuthenticatorCode" xml:space="preserve">
+    <value>رمز المصادقة</value>
+  </data>
+  <data name="RecordedPersonStateActive" xml:space="preserve">
+    <value>نشط</value>
+  </data>
+  <data name="RecordedPersonStateDeactivated" xml:space="preserve">
+    <value>معطَّل</value>
+  </data>
+  <data name="RecordedPersonStateWorkspaceAdmin" xml:space="preserve">
+    <value>مسؤول مساحة العمل</value>
+  </data>
+  <data name="RecordedPersonStateNotWorkspaceAdmin" xml:space="preserve">
+    <value>ليس مسؤولًا لمساحة العمل</value>
+  </data>
+  <data name="RecordedPersonStateNoResetLink" xml:space="preserve">
+    <value>لم يُنسخ رابط</value>
+  </data>
+  <data name="RecordedPersonStateResetLinkCopied" xml:space="preserve">
+    <value>نُسخ رابط</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeSet" xml:space="preserve">
+    <value>مُعَدّ</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
+    <value>أُزيل</value>
+  </data>
+  <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
+    <value>هذا هو المسؤول النشط الوحيد لمساحة العمل. عيّن شخصًا آخر أولًا.</value>
+  </data>
+  <data name="RefusalWorkspaceAdminsFollowProvider" xml:space="preserve">
+    <value>مسؤولو مساحة العمل يتبعون مجموعات المزوّد، لذا لا يمكن تغييرهم هنا.</value>
+  </data>
+  <data name="RefusalPersonNotJoined" xml:space="preserve">
+    <value>لم ينضم هذا الشخص بعد. انتظر حتى يقبل دعوته أو يسجّل الدخول.</value>
+  </data>
+  <data name="RefusalCannotRemoveOwnAuthenticatorCode" xml:space="preserve">
+    <value>أزل رمز المصادقة الخاص بك من الإعدادات، رمز المصادقة.</value>
   </data>
 </root>

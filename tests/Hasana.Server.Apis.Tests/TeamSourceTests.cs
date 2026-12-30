@@ -268,6 +268,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
                 (OrganisationSetting.GroupMapping, [], ["directory-admins", "WorkspaceAdmin"]),
                 (OrganisationSetting.GroupMapping, ["art-staff", "Member", "Art"], ["art-staff", "Guest", "Art"]),
                 (OrganisationSetting.GroupMapping, [], ["art-staff", "Member", "Art"]),
+                (OrganisationSetting.SignInProvider, [], [FakeSignInProvider.ISSUER, FakeSignInProvider.CLIENT_ID, "alnoor.example", "alnoor.sa"]),
             ],
             changes.Select(change => (change.Setting, change.From.ToArray(), change.To.ToArray())));
         Assert.All(changes, change => Assert.Equal("Huda Al-Harbi", change.ChangedBy));

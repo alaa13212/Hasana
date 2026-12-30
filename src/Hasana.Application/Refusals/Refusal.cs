@@ -267,7 +267,7 @@ public enum Refusal
     /// <summary>The password account has no authenticator code.</summary>
     AuthenticatorCodeNotSet,
 
-    /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
+    /// <summary>The person has no password account, so no password to reset or change and no authenticator code.</summary>
     NoPasswordAccount,
 
     /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict, decide, or ask for or be given access.</summary>
@@ -282,7 +282,7 @@ public enum Refusal
     /// <summary>The password is not the current one of the session's person.</summary>
     WrongPassword,
 
-    /// <summary>Too many passwords were wrong in a row while adding an authenticator code; every password is refused there for a while, whether or not it is right.</summary>
+    /// <summary>Too many passwords were wrong in a row while adding an authenticator code or changing the password; every password is refused there for a while, whether or not it is right.</summary>
     TooManyPasswordAttempts,
 
     /// <summary>Too many passwords were wrong in a row at sign-in for one email; every password for it is refused until a minute after the last wrong one that was checked, whether or not it is right.</summary>
@@ -1456,7 +1456,7 @@ public enum Refusal
     /// <summary>An agent uses a template and also asks for something the template sets.</summary>
     AgentPartNotWithTemplate,
 
-    /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
+    /// <summary>The person's password was reset or changed, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
     SessionEndedBySecurityChange,
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
@@ -1734,4 +1734,16 @@ public enum Refusal
 
     /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
     InvitedPersonDeactivated,
+
+    /// <summary>The person is the only active workspace admin, so the role stays with them.</summary>
+    LastWorkspaceAdmin,
+
+    /// <summary>The provider's groups are the Team source and decide who is a workspace admin, so Hasana does not change it.</summary>
+    WorkspaceAdminsFollowProvider,
+
+    /// <summary>The person has not joined yet, so they cannot be made a workspace admin.</summary>
+    PersonNotJoined,
+
+    /// <summary>A workspace admin removes their own authenticator code where they set it up, not in the list of people.</summary>
+    CannotRemoveOwnAuthenticatorCode,
 }

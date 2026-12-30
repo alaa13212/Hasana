@@ -916,7 +916,7 @@
     <value>You already have an authenticator code. Remove it before adding another.</value>
   </data>
   <data name="RefusalAuthenticatorCodeNotSet" xml:space="preserve">
-    <value>You have no authenticator code.</value>
+    <value>This account has no authenticator code.</value>
   </data>
   <data name="RefusalTooManyAuthenticatorCodeAttempts" xml:space="preserve">
     <value>Too many wrong codes. Wait 15 minutes, then try again.</value>
@@ -931,7 +931,7 @@
     <value>Too many wrong passwords for this email. Wait one minute, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
-    <value>Only a password account can have an authenticator code.</value>
+    <value>There is no password account here, so no password and no authenticator code.</value>
   </data>
   <data name="OrganisationSettingTeamSource" xml:space="preserve">
     <value>Team source</value>
@@ -11572,7 +11572,7 @@
     <value>An agent that uses a template can set only what the template leaves open.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
-    <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
+    <value>Your password was reset or changed, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>
@@ -15272,5 +15272,149 @@
   </data>
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="CopyResetLink" xml:space="preserve">
+    <value>Copy password reset link</value>
+  </data>
+  <data name="PasswordResetLink" xml:space="preserve">
+    <value>Password reset link</value>
+  </data>
+  <data name="ResetLinkOfTitle" xml:space="preserve">
+    <value>Password reset link for {0}</value>
+  </data>
+  <data name="ResetLinkCopied" xml:space="preserve">
+    <value>The link is copied.</value>
+  </data>
+  <data name="ResetLinkNotCopied" xml:space="preserve">
+    <value>Copy the link below.</value>
+  </data>
+  <data name="ResetLinkOfNote" xml:space="preserve">
+    <value>Send it to them yourself. It works once, within {0} minutes, and replaces any earlier link they were given. Nobody can see it again after you close this.</value>
+  </data>
+  <data name="RemoveCodeOfTitle" xml:space="preserve">
+    <value>Remove the authenticator code of {0}?</value>
+  </data>
+  <data name="RemoveCodeOfNote" xml:space="preserve">
+    <value>Do this when they can no longer open their authenticator app, and only once you are sure it is them asking. Sign-in then asks for their password alone, and for a new code to be set up where codes are required. Their sessions end within 30 minutes, and their agents and push messages stop at once.</value>
+  </data>
+  <data name="MakeWorkspaceAdmin" xml:space="preserve">
+    <value>Make workspace admin</value>
+  </data>
+  <data name="MakeWorkspaceAdminTitle" xml:space="preserve">
+    <value>Make {0} a workspace admin?</value>
+  </data>
+  <data name="MakeWorkspaceAdminNote" xml:space="preserve">
+    <value>They can then change every organisation setting, manage people and open every project, private ones too.</value>
+  </data>
+  <data name="RemoveWorkspaceAdmin" xml:space="preserve">
+    <value>Remove workspace admin</value>
+  </data>
+  <data name="RemoveWorkspaceAdminTitle" xml:space="preserve">
+    <value>Remove {0} as workspace admin?</value>
+  </data>
+  <data name="RemoveWorkspaceAdminNote" xml:space="preserve">
+    <value>They keep their account, teams and work, but no longer manage people and settings or open private projects they have no part in. Invites and password reset links they sent stop working.</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminTitle" xml:space="preserve">
+    <value>Stop being a workspace admin?</value>
+  </data>
+  <data name="RemoveOwnWorkspaceAdminNote" xml:space="preserve">
+    <value>You keep your account, teams and work, but can no longer open this page, manage settings or open private projects you have no part in. Invites and password reset links you sent stop working. Only another workspace admin can make you one again.</value>
+  </data>
+  <data name="AdminsFromGroups" xml:space="preserve">
+    <value>The sign-in provider's groups decide who is a workspace admin, so that cannot be changed here.</value>
+  </data>
+  <data name="ForgotPasswordAskAdmin" xml:space="preserve">
+    <value>Forgot your password? Ask a workspace admin for a link to choose a new one.</value>
+  </data>
+  <data name="ChangePassword" xml:space="preserve">
+    <value>Change password</value>
+  </data>
+  <data name="SettingsAboutChangePassword" xml:space="preserve">
+    <value>Choose a new password to sign in with.</value>
+  </data>
+  <data name="ChangePasswordNone" xml:space="preserve">
+    <value>You have no Hasana password. You sign in with your organisation account.</value>
+  </data>
+  <data name="ChangePasswordSignInOff" xml:space="preserve">
+    <value>Password sign-in is off, so your password is not used. You sign in with your organisation account.</value>
+  </data>
+  <data name="CurrentPassword" xml:space="preserve">
+    <value>Current password</value>
+  </data>
+  <data name="NewPassword" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="PasswordChanged" xml:space="preserve">
+    <value>Your password is changed. Use the new one from now on.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeByLink" xml:space="preserve">
+    <value>You signed in with an admin link, so you can remove it without giving a code. The change list shows that you removed it.</value>
+  </data>
+  <data name="NamedValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ClientSecretSet" xml:space="preserve">
+    <value>Entered</value>
+  </data>
+  <data name="ClientSecretReplaced" xml:space="preserve">
+    <value>Entered again</value>
+  </data>
+  <data name="OrganisationSettingSignInProvider" xml:space="preserve">
+    <value>Sign-in provider</value>
+  </data>
+  <data name="OrganisationSettingSignInProviderSecret" xml:space="preserve">
+    <value>Sign-in provider's client secret</value>
+  </data>
+  <data name="OrganisationSettingPasswordSignIn" xml:space="preserve">
+    <value>Password sign-in</value>
+  </data>
+  <data name="OrganisationSettingPersonStanding" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="OrganisationSettingWorkspaceAdmin" xml:space="preserve">
+    <value>Workspace admin</value>
+  </data>
+  <data name="OrganisationSettingPasswordResetLink" xml:space="preserve">
+    <value>Password reset link</value>
+  </data>
+  <data name="OrganisationSettingAuthenticatorCode" xml:space="preserve">
+    <value>Authenticator code</value>
+  </data>
+  <data name="RecordedPersonStateActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="RecordedPersonStateDeactivated" xml:space="preserve">
+    <value>Deactivated</value>
+  </data>
+  <data name="RecordedPersonStateWorkspaceAdmin" xml:space="preserve">
+    <value>Workspace admin</value>
+  </data>
+  <data name="RecordedPersonStateNotWorkspaceAdmin" xml:space="preserve">
+    <value>Not a workspace admin</value>
+  </data>
+  <data name="RecordedPersonStateNoResetLink" xml:space="preserve">
+    <value>No link copied</value>
+  </data>
+  <data name="RecordedPersonStateResetLinkCopied" xml:space="preserve">
+    <value>Link copied</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeSet" xml:space="preserve">
+    <value>Set up</value>
+  </data>
+  <data name="RecordedPersonStateAuthenticatorCodeRemoved" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="RefusalLastWorkspaceAdmin" xml:space="preserve">
+    <value>This is the only active workspace admin. Make someone else one first.</value>
+  </data>
+  <data name="RefusalWorkspaceAdminsFollowProvider" xml:space="preserve">
+    <value>Workspace admins follow the provider's groups, so they cannot be changed here.</value>
+  </data>
+  <data name="RefusalPersonNotJoined" xml:space="preserve">
+    <value>This person has not joined yet. Wait until they accept their invite or sign in.</value>
+  </data>
+  <data name="RefusalCannotRemoveOwnAuthenticatorCode" xml:space="preserve">
+    <value>Remove your own authenticator code under Settings, Authenticator code.</value>
   </data>
 </root>

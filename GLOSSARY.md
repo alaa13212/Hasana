@@ -18,7 +18,7 @@ A workspace-wide rule with a default that only workspace admins change; one valu
 _Avoid_: Preference, config
 
 **Change list**:
-The record of organisation setting, team policy and Intake Rule changes, and of teams deleted, retired or brought back: who changed what, from what, to what and when.
+The record of organisation setting, sign-in, team policy and Intake Rule changes, of teams deleted, retired or brought back, and of what workspace admins do to a person's access: who changed what, from what, to what and when.
 
 **Member capacity**:
 The number of open tasks a member carries before triage shows them as full; an organisation setting. Unrelated to Weekly capacity.

@@ -116,6 +116,7 @@ internal sealed class SendPasswordResetHandler(
 
         reset.TokenHash = token.Hash;
         reset.EmailedAt = now;
+        reset.CopiedById = null;
         reset.IsHandedOver = false;
         reset.ExpiresAt = now + PasswordResetLink.LIFETIME;
         await db.SaveChangesAsync(cancellationToken);

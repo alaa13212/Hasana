@@ -2,18 +2,24 @@
 @layout SettingsArea
 @inherits AdminPageBase
 @using Hasana.Application.Capacity
+@using Hasana.Application.PasswordResets
 @using Hasana.Application.People
 @using Hasana.Application.Rules
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Pictures
 @inject IPersonService PersonService
+@inject IPasswordResetService PasswordResetService
+@inject ISignInService SignInService
 @inject IWeeklyCapacityService CapacityService
 @inject IPersonPictureService PictureService
 @inject IPersonPictureAddresses Pictures
 @inject IBrowserElements Elements
+@inject IBrowserClipboard Clipboard
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PictureWatch OnChanged="StateHasChanged"/>
@@ -26,6 +32,10 @@
     </Actions>
     <ChildContent>
         <AdminOnly Refused="Refusal">
+            @if (AreAdminsFromGroups)
+            {
+                <p id="admins-from-groups" class="settings-intro">@Localizer["AdminsFromGroups"] <a class="link" href="@TeamSourcePage.ROUTE">@Localizer["TeamSource"]</a></p>
+            }
             <FindBox Id="find-person" Label="@Localizer["FindListedPerson"]" Count="_people.Shown?.Count ?? 0" @bind-Text="_search"/>
             <ListWindow TItem="ListedPerson" ListId="people" Items="Found" Context="shown">
                 <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@(IsSearching ? Localizer["NoPersonFound", _search.Trim().Isolated()] : Localizer["NoPeople"])" ItemId="@(person => $"person-{person.Id}")"
@@ -61,12 +71,28 @@
                             }
                         </span>
                         <span class="item-cell is-tool row-tools">
-                            @if (person.IsDeactivated || CanDeactivate(person) || HasPicture(person))
+                            @if (HasActions(person))
                             {
                                 <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
                                     @if (HasPicture(person))
                                     {
-                                        <ActionButton Id="@($"remove-picture-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Trash" Text="@Localizer["RemovePicture"]" OnClick="() => AskToRemovePictureAsync(person)"/>
+                                        <ActionButton Id="@($"remove-picture-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Trash" Text="@Localizer["RemovePicture"]" OnClick="() => AskAsync(person, PICTURE_DIALOG_ID)"/>
+                                    }
+                                    @if (CanCopyResetLink(person))
+                                    {
+                                        <ActionButton Id="@($"copy-reset-link-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["CopyResetLink"]" OnClick="() => CopyResetLinkAsync(person)"/>
+                                    }
+                                    @if (CanRemoveCode(person))
+                                    {
+                                        <ActionButton Id="@($"remove-code-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Key" Text="@Localizer["RemoveAuthenticatorCode"]" OnClick="() => AskAsync(person, CODE_DIALOG_ID)"/>
+                                    }
+                                    @if (CanMakeAdmin(person))
+                                    {
+                                        <ActionButton Id="@($"make-admin-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Settings" Text="@Localizer["MakeWorkspaceAdmin"]" OnClick="() => AskAsync(person, MAKE_ADMIN_DIALOG_ID)"/>
+                                    }
+                                    @if (CanRemoveAdmin(person))
+                                    {
+                                        <ActionButton Id="@($"remove-admin-{person.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Settings" Text="@Localizer["RemoveWorkspaceAdmin"]" OnClick="() => AskAsync(person, REMOVE_ADMIN_DIALOG_ID)"/>
                                     }
                                     @if (CanDeactivate(person))
                                     {
@@ -83,9 +109,25 @@
                     </ItemTemplate>
                 </ItemTable>
             </ListWindow>
-            <ConfirmDialog Id="@PICTURE_DIALOG_ID" Title="@Localizer["RemovePictureOfTitle", (_pictured?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{PICTURE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemovePicture"]" OnConfirm="RemovePictureAsync">
+            <ConfirmDialog Id="@PICTURE_DIALOG_ID" Title="@Localizer["RemovePictureOfTitle", AskedName.Isolated()]" ConfirmId="@($"{PICTURE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemovePicture"]" OnConfirm="RemovePictureAsync">
                 <Message>@Localizer["RemovePictureOfNote"]</Message>
             </ConfirmDialog>
+            <ConfirmDialog Id="@CODE_DIALOG_ID" Title="@Localizer["RemoveCodeOfTitle", AskedName.Isolated()]" ConfirmId="@($"{CODE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemoveAuthenticatorCode"]" OnConfirm="RemoveCodeAsync">
+                <Message>@Localizer["RemoveCodeOfNote"]</Message>
+            </ConfirmDialog>
+            <ConfirmDialog Id="@MAKE_ADMIN_DIALOG_ID" Title="@Localizer["MakeWorkspaceAdminTitle", AskedName.Isolated()]" ConfirmId="@($"{MAKE_ADMIN_DIALOG_ID}-confirm")" ConfirmText="@Localizer["MakeWorkspaceAdmin"]" ConfirmClass="btn-primary" OnConfirm="MakeAdminAsync">
+                <Message>@Localizer["MakeWorkspaceAdminNote"]</Message>
+            </ConfirmDialog>
+            <ConfirmDialog Id="@REMOVE_ADMIN_DIALOG_ID" Title="@(IsAskedAboutSelf ? Localizer["RemoveOwnWorkspaceAdminTitle"] : Localizer["RemoveWorkspaceAdminTitle", AskedName.Isolated()])" ConfirmId="@($"{REMOVE_ADMIN_DIALOG_ID}-confirm")" ConfirmText="@Localizer["RemoveWorkspaceAdmin"]" OnConfirm="RemoveAdminAsync">
+                <Message>@Localizer[IsAskedAboutSelf ? "RemoveOwnWorkspaceAdminNote" : "RemoveWorkspaceAdminNote"]</Message>
+            </ConfirmDialog>
+            <Modal Id="@RESET_LINK_DIALOG_ID" Title="@Localizer["ResetLinkOfTitle", AskedName.Isolated()]" OnClosed="ForgetResetLink">
+                @if (_resetLink is { } link)
+                {
+                    <p id="reset-link-note" class="mb-4" role="status">@Localizer[_isResetLinkCopied ? "ResetLinkCopied" : "ResetLinkNotCopied"] @Localizer["ResetLinkOfNote", PasswordResetLink.LIFETIME.TotalMinutes]</p>
+                    <CopyLink Id="reset-link" Label="@Localizer["PasswordResetLink"]" Link="@link"/>
+                }
+            </Modal>
             <ConfirmDialog Id="@DEACTIVATE_DIALOG_ID" Title="@Localizer["DeactivateTitle", (_leaver?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{DEACTIVATE_DIALOG_ID}-confirm")" ConfirmText="@Localizer["Deactivate"]" OnConfirm="DeactivateAsync">
                 <Message>@Localizer["DeactivateNote"]</Message>
                 <Details>
@@ -106,16 +148,28 @@
 </SettingsLayout>
 
 @code {
-    /// <summary>Where workspace admins see, deactivate and reactivate people.</summary>
+    /// <summary>Where workspace admins see people, deactivate and reactivate them, let them back in and name other admins.</summary>
     public const string ROUTE = PersonLink.ROOT;
 
     private const string PICTURE_DIALOG_ID = "remove-person-picture";
+    private const string CODE_DIALOG_ID = "remove-person-code";
+    private const string MAKE_ADMIN_DIALOG_ID = "make-workspace-admin";
+    private const string REMOVE_ADMIN_DIALOG_ID = "remove-workspace-admin";
+    private const string RESET_LINK_DIALOG_ID = "person-reset-link";
     private const string DEACTIVATE_DIALOG_ID = "deactivate-person";
 
     private readonly ShownWithChanges<IReadOnlyList<ListedPerson>> _people;
 
-    /// <summary>The person whose picture the admin is asked about; null before the first.</summary>
-    private ListedPerson? _pictured;
+    /// <summary>The person the open dialog is about, unless it asks whether to deactivate; null before the first.</summary>
+    private ListedPerson? _asked;
+
+    /// <summary>The whole link just made to reset a password, kept while its dialog is open.</summary>
+    private string? _resetLink;
+
+    private bool _isResetLinkCopied;
+
+    /// <summary>How people sign in; null until read.</summary>
+    private SignInState? _signIn;
 
     private string _search = string.Empty;
     private long? _menuPersonId;
@@ -127,6 +181,13 @@
     private int _deactivateAsks;
 
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
+
+    private string AskedName => _asked?.Name ?? string.Empty;
+
+    private bool IsAskedAboutSelf => _asked?.Id == Person.Id;
+
+    /// <summary>Whether the sign-in provider's groups decide who is a workspace admin.</summary>
+    private bool AreAdminsFromGroups => _signIn?.IsPasswordForAdminsOnly == true;
 
     private bool IsSearching => _search.Trim().Length > 0;
 
@@ -140,7 +201,9 @@
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
         Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = CapacityService.GetForWorkspaceAsync(cancellationToken);
-        await Task.WhenAll(capacities, _people.ReadAsync(() => PersonService.ListAsync(cancellationToken)));
+        Task<SignInState> signIn = SignInService.GetStateAsync(cancellationToken);
+        await Task.WhenAll(capacities, signIn, _people.ReadAsync(() => PersonService.ListAsync(cancellationToken)));
+        _signIn = await signIn;
         _capacities = (await capacities).ToDictionary(own => own.PersonId);
     }
 
@@ -151,17 +214,63 @@
     /// <summary>Whether the admin may deactivate a person, which they never do to themselves.</summary>
     private bool CanDeactivate(ListedPerson person) => !person.IsDeactivated && person.Id != Person.Id;
 
-    private Task AskToRemovePictureAsync(ListedPerson person)
+    /// <summary>Whether a password would let the person in, so that a link to reset it helps them.</summary>
+    private bool CanCopyResetLink(ListedPerson person) =>
+        _signIn is { IsPasswordSignInOn: true } && person is { IsDeactivated: false, HasPasswordAccount: true } && (person.IsWorkspaceAdmin || !AreAdminsFromGroups);
+
+    private bool CanRemoveCode(ListedPerson person) => person.HasAuthenticatorCode && person.Id != Person.Id;
+
+    private bool CanMakeAdmin(ListedPerson person) => _signIn is not null && !AreAdminsFromGroups && person is { IsWorkspaceAdmin: false, IsDeactivated: false, IsYetToJoin: false };
+
+    /// <summary>Whether the person is a workspace admin and another active one is left without them.</summary>
+    private bool CanRemoveAdmin(ListedPerson person) =>
+        _signIn is not null && !AreAdminsFromGroups && person.IsWorkspaceAdmin && _people.Shown?.Any(other => other.Id != person.Id && other is { IsWorkspaceAdmin: true, IsDeactivated: false }) == true;
+
+    private bool HasActions(ListedPerson person) =>
+        person.IsDeactivated || CanDeactivate(person) || HasPicture(person) || CanCopyResetLink(person) || CanRemoveCode(person) || CanMakeAdmin(person) || CanRemoveAdmin(person);
+
+    /// <summary>Opens the dialog with <paramref name="dialogId" /> about <paramref name="person" />.</summary>
+    private Task AskAsync(ListedPerson person, string dialogId)
     {
         _menuPersonId = null;
-        _pictured = person;
-        return Elements.ShowDialogAsync(PICTURE_DIALOG_ID);
+        _asked = person;
+        return Elements.ShowDialogAsync(dialogId);
     }
 
     private async Task RemovePictureAsync()
     {
-        await ActAsync(() => PictureService.RemoveAsync(_pictured!.Id, CancellationToken.None), shouldReload: false);
+        await ActAsync(() => PictureService.RemoveAsync(_asked!.Id, CancellationToken.None), shouldReload: false);
         await Pictures.ReloadAsync();
+    }
+
+    private async Task CopyResetLinkAsync(ListedPerson person)
+    {
+        _menuPersonId = null;
+        await ActAsync(async () =>
+        {
+            CopiedPasswordResetLink made = await PasswordResetService.CopyLinkAsync(person.Id, CancellationToken.None);
+            _resetLink = Navigation.ToAbsoluteUri(PasswordResetLink.PathOf(made.Token)).AbsoluteUri;
+        }, shouldReload: false);
+        if (_resetLink is not { } link)
+            return;
+
+        _isResetLinkCopied = await Clipboard.CopyAsync(link);
+        await AskAsync(person, RESET_LINK_DIALOG_ID);
+    }
+
+    private void ForgetResetLink() => _resetLink = null;
+
+    private Task RemoveCodeAsync() => ChangeAsync(_asked!, person => person.WithoutAuthenticatorCode(), PersonService.RemoveAuthenticatorCodeAsync);
+
+    private Task MakeAdminAsync() => ChangeAsync(_asked!, person => person.MadeAdmin(), PersonService.MakeWorkspaceAdminAsync);
+
+    /// <summary>Takes the role away, and leaves the settings only admins open when it was the admin's own.</summary>
+    private async Task RemoveAdminAsync()
+    {
+        if (!IsAskedAboutSelf)
+            await ChangeAsync(_asked!, person => person.NoLongerAdmin(), PersonService.RemoveWorkspaceAdminAsync);
+        else if (await IsAcceptedAsync(() => PersonService.RemoveWorkspaceAdminAsync(Person.Id, CancellationToken.None), shouldReload: false))
+            Navigation.NavigateTo(Home.ROUTE, forceLoad: true);
     }
 
     private bool IsFound(ListedPerson person) =>

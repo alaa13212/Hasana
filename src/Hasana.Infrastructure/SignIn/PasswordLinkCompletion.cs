@@ -54,6 +54,16 @@ internal sealed class PasswordLinkCompletion(
     {
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Person person = link.Person;
+        if (link.NeededAdminId is { } adminId)
+        {
+            if (link.ShouldEndOtherAccess)
+                await db.HoldConnectingAsync(cancellationToken);
+
+            await db.HoldPeopleForAsync(adminId, [person.Id], cancellationToken);
+            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(admin => admin.Id == adminId, cancellationToken))
+                return null;
+        }
+
         SessionSignIn? held;
         if (link.ShouldEndOtherAccess)
         {
@@ -64,13 +74,6 @@ internal sealed class PasswordLinkCompletion(
         }
         else
             held = await access.FindHereAsync(person.Id, cancellationToken);
-
-        if (link.NeededAdminId is { } adminId)
-        {
-            await db.HoldPeopleForAsync(adminId, [person.Id], cancellationToken);
-            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(admin => admin.Id == adminId, cancellationToken))
-                return null;
-        }
 
         if (link.IsCurrentEmailNeeded && await db.People.Where(Person.HAS_OUTDATED_EMAIL).AnyAsync(candidate => candidate.Id == person.Id, cancellationToken))
         {

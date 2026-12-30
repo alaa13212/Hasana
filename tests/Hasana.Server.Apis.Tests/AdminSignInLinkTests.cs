@@ -113,7 +113,24 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         int exitCode = await server.RunAdminLinkAsync(output, email);
 
         Assert.Equal(ExitCodes.FAILURE, exitCode);
-        Assert.DoesNotContain(OpenedAdminSignInLink.PATH, output.ToString());
+        Assert.Equal($"No active workspace admin has the email {email}.{Environment.NewLine}", output.ToString());
+    }
+
+    [Fact]
+    public async Task Without_an_email_the_admin_link_command_passes_over_a_deactivated_admin_and_says_when_nobody_is_left()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
+        TestWorkspace.Member noor = await workspace.AddAdminAsync("Noor Saleh");
+        await DeactivateDirectlyAsync(workspace, workspace.Admin.Id);
+        StringWriter output = new();
+
+        Assert.Equal(ExitCodes.SUCCESS, await workspace.Server.RunAdminLinkAsync(output));
+
+        Assert.Contains(noor.Email, output.ToString());
+        await DeactivateDirectlyAsync(workspace, noor.Id);
+        StringWriter nobody = new();
+        Assert.Equal(ExitCodes.FAILURE, await workspace.Server.RunAdminLinkAsync(nobody));
+        Assert.Equal($"Hasana has no active workspace admin.{Environment.NewLine}", nobody.ToString());
     }
 
     /// <summary>Signs the first workspace admin in to <paramref name="browser" /> with an admin sign-in link, in place of the session it had.</summary>
@@ -123,7 +140,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         await server.RunAsync(async () =>
         {
             await using AsyncServiceScope scope = server.Services.CreateAsyncScope();
-            path = (await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(null, Ct)).Path;
+            path = (await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(null, Ct))!.Path;
         });
         await server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = path[(OpenedAdminSignInLink.PATH.Length + 1)..] }, Ct);
     }
@@ -136,5 +153,11 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         string path = output.ToString().Split('\n', StringSplitOptions.TrimEntries).Single(line => line.StartsWith('/'));
         Assert.StartsWith($"/{OpenedAdminSignInLink.PATH}", path);
         return (exitCode, path[(OpenedAdminSignInLink.PATH.Length + 1)..]);
+    }
+
+    private static async Task DeactivateDirectlyAsync(TestWorkspace workspace, long personId)
+    {
+        await using HasanaDbContext db = workspace.OpenDatabase();
+        await db.People.Where(person => person.Id == personId).ExecuteUpdateAsync(update => update.SetProperty(person => person.DeactivatedAt, workspace.Server.Clock.GetUtcNow()), Ct);
     }
 }

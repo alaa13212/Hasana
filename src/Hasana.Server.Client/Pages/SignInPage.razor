@@ -66,7 +66,7 @@
         return Branding.LoadAsync();
     }
 
-    /// <summary>The email and password form, with the way to a reset link when one can be sent.</summary>
+    /// <summary>The email and password form, with the way to a reset link, which a workspace admin gives when none can be sent.</summary>
     private RenderFragment PasswordForm(SignInState state) =>
         @<text>
             <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome" OnRefused="AskForCodeIfNeeded">
@@ -84,6 +84,10 @@
             @if (state.CanResetPassword)
             {
                 <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+            }
+            else
+            {
+                <p id="forgot-ask-admin" class="field-hint">@Localizer["ForgotPasswordAskAdmin"]</p>
             }
         </text>;
 

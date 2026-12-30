@@ -13,7 +13,7 @@ public sealed class SettingsAreaTests : LocalisedContextBase
 {
     private static readonly SignedInPerson OMAR = new(2, "Omar Haddad", false, HasLetterShortcuts: true);
 
-    private static readonly string[] YOURS = ["settings-preferences", "settings-notice-channels", "settings-authenticator-code", "settings-connected-agents"];
+    private static readonly string[] YOURS = ["settings-preferences", "settings-notice-channels", "settings-change-password", "settings-authenticator-code", "settings-connected-agents"];
 
     private static readonly string[] FOR_ADMINS =
     [

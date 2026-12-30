@@ -15,6 +15,7 @@ public sealed record SettingsGroup(string NameKey, IReadOnlyList<MenuPlace> Plac
     [
         new("Preferences", PreferencesPage.ROUTE, IconName.Language) { Id = "settings-preferences" },
         new("NoticeChannels", NoticeChannelsPage.ROUTE, IconName.Bell) { Id = "settings-notice-channels" },
+        new("ChangePassword", ChangePasswordPage.ROUTE, IconName.Lock) { Id = "settings-change-password" },
         new("AuthenticatorCode", AuthenticatorCodePage.ROUTE, IconName.Key) { Id = "settings-authenticator-code" },
         new("ConnectedAgents", ConnectedAgentsPage.ROUTE, IconName.PlugConnected) { Id = "settings-connected-agents" },
     ]);
