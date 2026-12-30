@@ -215,8 +215,11 @@
     [Parameter]
     public bool IsStepReplaced { get; set; }
 
+    /// <summary>Whether opening a task now takes the place of the open one.</summary>
+    private bool IsPaneReplaced => IsStepReplaced && OpenTaskId is not null;
+
     /// <summary>What marks a link that takes the place of the open task in the browser's history; null for one that adds a step.</summary>
-    private string? ReplacesStep => IsStepReplaced && OpenTaskId is not null ? "true" : null;
+    private string? ReplacesStep => PaneSteps.MarkOf(IsPaneReplaced);
 
     /// <summary>Whether each Intake's team is named above it, with the menu that selects its tasks; otherwise the page shows that menu.</summary>
     [Parameter]
@@ -320,7 +323,7 @@
 
     private static bool CanTriage(IntakeGroup group) => group.Members is { Count: > 0 };
 
-    private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.NavigateTo(LinkOf(taskId)))) { IsTask = true, IsOpen = taskId == OpenTaskId };
+    private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.StepTo(LinkOf(taskId), IsPaneReplaced))) { IsTask = true, IsOpen = taskId == OpenTaskId };
 
     private string RowClass(long taskId) => taskId == OpenTaskId ? "row-linked task-row-open" : "row-linked";
 

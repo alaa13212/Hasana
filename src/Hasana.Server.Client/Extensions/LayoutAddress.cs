@@ -20,7 +20,7 @@ public static class LayoutAddress
         _ => ViewLayout.List,
     };
 
-    /// <summary>The <see cref="ProjectLink.VIEW_QUERY" /> value for <paramref name="layout" />; null for the List, which has none.</summary>
+    /// <summary>The <see cref="ProjectLink.VIEW_QUERY" /> value for <paramref name="layout" />; null for the List, which an address shows without one.</summary>
     public static string? Write(ViewLayout layout) => layout switch
     {
         ViewLayout.Board => ProjectLink.BOARD_VIEW,

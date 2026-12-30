@@ -47,6 +47,8 @@ public abstract class CalendarPageBase : NamedViewPageBase
     /// <summary>Whether the Calendar view's list of a day is open.</summary>
     protected bool IsDayListed { get; set; }
 
+    protected override bool IsSomethingOpen => IsDayListed;
+
     /// <summary>Whether the page shows its Calendar view.</summary>
     protected abstract bool IsCalendar { get; }
 
@@ -129,13 +131,13 @@ public abstract class CalendarPageBase : NamedViewPageBase
     protected virtual Task PickCompletionFilterAsync(TaskFilter filter)
     {
         PickedCompletionFilter = filter == OwnCompletionFilter ? null : filter;
-        return MoveToAsync(Navigation.GetUriWithQueryParameters(CompletionQuery));
+        return MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
     }
 
     /// <summary>Shows another month or week, or another day of the one shown, and names it in the address.</summary>
-    protected void MoveCalendar(CalendarPlace place) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    protected void MoveCalendar(CalendarPlace place) => Navigation.Replace(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
     {
         [ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(place.Span),
         [ProjectLink.DAY_QUERY] = place.Day.ToIsoDate(),
-    }), replace: true);
+    }));
 }

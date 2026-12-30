@@ -1,6 +1,8 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits CalendarPageBase
 @implements IOpenProject
+@using System.Collections.Specialized
+@using System.Web
 @using Hasana.Application.Pins
 @using Hasana.Domain.Pins
 @using Hasana.Application.Filtering
@@ -231,6 +233,10 @@ else
 
     private const int PROJECT_TAB_COUNT = 7;
 
+    /// <summary>The names in the address that each say what the page shows in place of its default.</summary>
+    private static readonly string[] NAMING =
+        [ProjectLink.VIEW_QUERY, ProjectLink.SHOW_QUERY, ProjectLink.WINDOW_QUERY, ProjectLink.SINCE_QUERY, ProjectLink.GROUP_QUERY, FilterAddress.QUERY, SortAddress.QUERY];
+
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
 
@@ -287,7 +293,7 @@ else
     public IReadOnlyList<ProjectTab> Tabs =>
     [
         new("view-overview", "ViewOverview", IconName.Overview, WithOpenTask(ProjectLink.OverviewPathOf(ProjectId))) { IsSelected = IsOverview },
-        new("view-list", "ViewList", IconName.LayoutList, WithTasksShown(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
+        new("view-list", "ViewList", IconName.LayoutList, Spelled(WithTasksShown(ProjectLink.PathOf(ProjectId)))) { IsSelected = IsList },
         new("view-board", "ViewBoard", IconName.LayoutBoard, WithTasksShown(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
         new("view-calendar", "ViewCalendar", IconName.Calendar, WithTasksShown(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan))) { IsSelected = IsCalendar },
         .. Loaded?.Kind == ProjectKind.Delivery
@@ -381,8 +387,7 @@ else
         if (IsHeaderOnly)
             return;
 
-        if (_windowDays is null && _since is null && Loaded?.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
-            _ownWindowDays = Loaded.WindowDays;
+        _ownWindowDays = Loaded?.OwnWindowDays ?? _ownWindowDays;
     }
 
     private async Task<ProjectDetail> ReadDetailAsync(CancellationToken cancellationToken)
@@ -408,6 +413,7 @@ else
     {
         SavedViewSettings shown = Current;
         shown.Layout = layout;
+        shown.CompletionFilter = PickedCompletionFilter;
         shown.WindowDays = _windowDays;
         ProjectQuery query = ProjectPageQuery.Of(ProjectId, shown);
         query.IsHeaderOnly = IsHeaderOnly;
@@ -421,7 +427,7 @@ else
     /// <summary>The layout named by the address that is read from the server otherwise than the List and the Board are; null for one of those.</summary>
     private ViewLayout? NamedDateLayout => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
 
-    /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
+    /// <summary>Leaves behind what the page kept of the project shown before this one: its filters, its window and the subtasks expanded here.</summary>
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
@@ -450,7 +456,7 @@ else
     {
         Layout = Layout,
         CalendarSpan = IsCalendar ? CalendarSpan : null,
-        CompletionFilter = PickedCompletionFilter == OwnCompletionFilter ? null : PickedCompletionFilter,
+        CompletionFilter = PickedCompletionFilter == OwnCompletionFilter && PickedCompletionFilter != Baseline.CompletionFilter ? null : PickedCompletionFilter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
@@ -458,6 +464,8 @@ else
         IsSortDescending = IsSortDescending,
         IsDoneGrouped = _isDoneGrouped,
     };
+
+    protected override bool IsDefaultFollowed => !IsHeaderOnly;
 
     protected override object AskedBesides => (PickedCompletionFilter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
 
@@ -488,7 +496,8 @@ else
         get
         {
             SavedViewSettings shown = Current;
-            SavedViewSettings held = ActiveView?.Settings ?? Default?.View?.Settings ?? new SavedViewSettings();
+            SavedViewSettings held = Baseline;
+            shown.CompletionFilter = PickedCompletionFilter;
             if (held.CompletionFilter is not null)
                 shown.CompletionFilter ??= OwnCompletionFilter;
 
@@ -505,7 +514,17 @@ else
 
     /// <summary><paramref name="address" /> of another layout showing the same tasks, sorted alike, with the open task still open.</summary>
     private string WithTasksShown(string address) =>
-        CompletionQuery.Aggregate(WithOpenTask(WithPageState(address)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
+        CompletionQuery.Aggregate(WithOpenTask(WithPageState(address).WithSort(UnnamedSort)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
+
+    /// <summary>The sort order the page keeps for its other tabs while its address holds none; null for the project's own.</summary>
+    private string? UnnamedSort => SortText is not null || (Sort == TaskSort.Position && !IsSortDescending) ? null : SortAddress.Write(Sort, IsSortDescending);
+
+    /// <summary>As the base has it: the List by name, where the page goes by a view that holds something else than a project shows by itself.</summary>
+    protected override string Spelled(string address)
+    {
+        NameValueCollection query = HttpUtility.ParseQueryString(Navigation.ToAbsoluteUri(address).Query);
+        return Baseline.IsSameAs(new SavedViewSettings()) || NAMING.Any(name => query[name] is not null) ? address : address.WithQuery(ProjectLink.VIEW_QUERY, ProjectLink.LIST_VIEW);
+    }
 
     /// <summary><paramref name="address" /> of another tab with the open task still open.</summary>
     private string WithOpenTask(string address) => address.WithQuery(ProjectLink.TASK_QUERY, OpenTask?.ToInvariantString());
@@ -599,7 +618,7 @@ else
     }
 
     /// <summary>Names in the address which tasks the page shows by their completion, and how grouped.</summary>
-    private Task WriteCompletionAsync() => MoveToAsync(Navigation.GetUriWithQueryParameters(CompletionQuery));
+    private Task WriteCompletionAsync() => MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
 
     /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>
     private Task OpenFromPageAsync(long taskId)
@@ -614,16 +633,16 @@ else
         }
     }
 
-    /// <summary>Opens a task beside the page and names it in the address: as a step in the browser's history from a closed pane, else in place of the one open before. The task that is open starts anew.</summary>
+    /// <summary>Opens a task beside the page and names it in the address. The task that is open starts anew.</summary>
     private void Open(long taskId)
     {
         if (taskId == OpenTask)
             _opening++;
         else
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, taskId), replace: OpenTask is not null);
+            Navigation.StepTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, taskId), OpenTask is not null);
     }
 
-    private void Close() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (long?)null), replace: true);
+    private void Close() => Navigation.Replace(Navigation.GetUriWithQueryParameter(ProjectLink.TASK_QUERY, (long?)null));
 
     private RenderFragment Guard => @<StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>;
 

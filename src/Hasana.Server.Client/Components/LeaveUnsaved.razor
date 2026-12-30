@@ -1,5 +1,7 @@
 @implements IDisposable
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -118,9 +120,17 @@
         await AskAsync(() =>
         {
             _agreedTarget = target;
-            Navigation.NavigateTo(target);
-            return Task.CompletedTask;
+            return GoOnToAsync(target, leaving.HistoryEntryState);
         });
+    }
+
+    /// <summary>Goes to <paramref name="target" /> as the move held back would have: through the history, in place of the page shown or as a new step, by the <paramref name="state" /> it came with.</summary>
+    private async Task GoOnToAsync(string target, string? state)
+    {
+        if (PaneSteps.PlaceIn(state) is { } place && await Document.GoToPlaceAsync(place))
+            return;
+
+        Navigation.NavigateTo(target, new NavigationOptions { ReplaceHistoryEntry = PaneSteps.IsReplacing(state), HistoryEntryState = state });
     }
 
     /// <summary>Asks again before the next page the person leaves for.</summary>

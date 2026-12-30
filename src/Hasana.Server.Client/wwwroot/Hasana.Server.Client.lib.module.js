@@ -1,3 +1,6 @@
+/** The state of an entry that took the place of the one before it, as PaneSteps.cs writes it. */
+const REPLACED = "replaced";
+
 /** Lets a component follow a menu the browser opens over the page and closes itself, as Blazor does not tell which of the two happened. */
 export function afterStarted(blazor) {
     blazor.registerCustomEventType("menutoggle", {
@@ -14,5 +17,5 @@ export function followReplacing(blazor, click) {
         return;
 
     click.preventDefault();
-    setTimeout(() => blazor.navigateTo(link.href, { replaceHistoryEntry: true }));
+    setTimeout(() => blazor.navigateTo(link.href, { replaceHistoryEntry: true, historyEntryState: REPLACED }));
 }

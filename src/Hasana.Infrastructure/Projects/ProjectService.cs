@@ -404,6 +404,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
         return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
         {
+            OwnWindowDays = listed.OwnWindowDays,
             CanAddOwn = canWork && query.Layout == ViewLayout.Calendar && await hands.MayAssignSelfAsync(project.TeamId, cancellationToken),
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,

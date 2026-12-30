@@ -3,8 +3,10 @@ using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -15,12 +17,18 @@ public sealed class OpenTaskAddressTests : ProjectPageContextBase
     private const long SETUP = DefaultServerAnswers.SETUP_TASK;
     private const long REVIEW = DefaultServerAnswers.REVIEW_TASK;
 
+    private readonly StubBrowserDocument _document = new();
+
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
     /// <summary>Whether the last step took the place of the one before in the browser's history.</summary>
     private bool IsReplaced => Navigation.History.First().Options.ReplaceHistoryEntry;
 
-    public OpenTaskAddressTests() => UseLanguage("en");
+    public OpenTaskAddressTests()
+    {
+        UseLanguage("en");
+        Services.AddSingleton<IBrowserDocument>(_document);
+    }
 
     [Fact]
     public void Opening_a_task_of_a_project_adds_a_step_another_task_replaces_it_and_closing_takes_it_out_keeping_the_rest()
@@ -73,9 +81,7 @@ public sealed class OpenTaskAddressTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = Show();
         string before = Navigation.Uri;
         page.Find($"#task-{SETUP}").Click();
-        page.Find("#request-approval-open").Click();
-        page.Find("#review-kind-DecisionRequest").Change(true);
-        page.Find("#decision-context").Input("Two quotes came in.");
+        WriteUnsaved(page);
 
         Navigation.NavigateTo(before);
 
@@ -127,5 +133,61 @@ public sealed class OpenTaskAddressTests : ProjectPageContextBase
         page.Find("#close-task").Click();
         Assert.EndsWith(search, Navigation.Uri);
         Assert.True(IsReplaced);
+    }
+
+    [Fact]
+    public void Going_back_once_the_person_agrees_to_lose_text_goes_back_through_the_history()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+        string before = Navigation.Uri;
+        page.Find($"#task-{SETUP}").Click();
+        WriteUnsaved(page);
+        int visits = Navigation.History.Count;
+        Navigation.NavigateTo(before, new NavigationOptions { HistoryEntryState = "step:3" });
+        Assert.Empty(_document.Places);
+
+        page.Find("#request-approval-leave").Click();
+
+        Assert.Equal([3], _document.Places);
+        Assert.DoesNotContain(Navigation.History.Take(Navigation.History.Count - visits), visit => visit.State == NavigationState.Succeeded);
+        Navigation.NavigateTo(before, new NavigationOptions { HistoryEntryState = "step:3" });
+        Assert.Equal(before, Navigation.Uri);
+    }
+
+    [Fact]
+    public void Another_item_of_the_Inbox_still_takes_the_place_of_the_open_one_once_the_person_agrees_to_lose_text()
+    {
+        Navigation.NavigateTo(InboxLink.PathOf(InboxView.All, 1));
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        WriteUnsaved(page);
+        string other = InboxLink.PathOf(InboxView.All, 2);
+        Navigation.NavigateTo(other, new NavigationOptions { ReplaceHistoryEntry = true, HistoryEntryState = "replaced" });
+
+        page.Find("#request-approval-leave").Click();
+
+        Assert.EndsWith(other, Navigation.Uri);
+        Assert.True(IsReplaced);
+    }
+
+    [Fact]
+    public void A_link_that_adds_a_step_still_adds_one_once_the_person_agrees_to_lose_text()
+    {
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find($"#task-{SETUP}").Click();
+        WriteUnsaved(page);
+        Navigation.NavigateTo(MyTasksPage.ROUTE);
+
+        page.Find("#request-approval-leave").Click();
+
+        Assert.EndsWith(MyTasksPage.ROUTE, Navigation.Uri);
+        Assert.False(IsReplaced);
+    }
+
+    /// <summary>Writes a request in the open task's pane and leaves it unsent.</summary>
+    private static void WriteUnsaved(IRenderedComponent<IComponent> page)
+    {
+        page.Find("#request-approval-open").Click();
+        page.Find("#review-kind-DecisionRequest").Change(true);
+        page.Find("#decision-context").Input("Two quotes came in.");
     }
 }

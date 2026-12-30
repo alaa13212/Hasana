@@ -12,7 +12,10 @@ public static class ProjectLink
     /// <summary>The query name that picks a project's view.</summary>
     public const string VIEW_QUERY = "view";
 
-    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Board view; the List view has none.</summary>
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that names the List view, which an address without one shows too unless the page's default holds another.</summary>
+    public const string LIST_VIEW = "list";
+
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Board view.</summary>
     public const string BOARD_VIEW = "board";
 
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Overview tab.</summary>

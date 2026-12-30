@@ -20,7 +20,7 @@ async function click(isReplacing, how = {}) {
 
 test("a plain click on a link that replaces a step takes the place of the page in the history", async () => {
     assert.equal(await click(true), false);
-    assert.deepEqual(visits, [[HREF, { replaceHistoryEntry: true }]]);
+    assert.deepEqual(visits, [[HREF, { replaceHistoryEntry: true, historyEntryState: "replaced" }]]);
 });
 
 test("a click that opens a new tab, and any other link, stay the browser's", async () => {

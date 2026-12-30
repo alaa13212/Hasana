@@ -117,7 +117,7 @@
                                 {
                                     <CompletionCheck Task="row" IdPrefix="search-" CanEdit="task.CanChange" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row, CompletionCheck.StatusOf(isDone)))"/>
                                 }
-                                <a class="row-link task-name" href="@TaskAddress(task.Id)" data-replaces-step="@(_openTaskId is null ? null : "true")" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
+                                <a class="row-link task-name" href="@TaskAddress(task.Id)" data-replaces-step="@PaneSteps.MarkOf(_openTaskId is not null)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
                             </span>
                             <span class="item-cell">
                                 @if (task.ProjectName is { } project)
@@ -540,15 +540,15 @@
     private Task SetStatusAsync(StatusRequest request) =>
         ActAsync(() => _pane!.FollowAsync(request, _found.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
-    private void Close() => Navigation.NavigateTo(AddressOf(Query), replace: true);
+    private void Close() => Navigation.Replace(AddressOf(Query));
 
-    /// <summary>Opens a task beside the results, as a step in the browser's history from a closed pane, else in place of the one open before.</summary>
-    private void ShowTask(long taskId) => Navigation.NavigateTo(TaskAddress(taskId), replace: _openTaskId is not null);
+    /// <summary>Opens a task beside the results.</summary>
+    private void ShowTask(long taskId) => Navigation.StepTo(TaskAddress(taskId), _openTaskId is not null);
 
     private void WriteFilter(string? filter) =>
         WriteWhere(FilterAddress.Read(filter));
 
     /// <summary>Searches by <paramref name="where" />, without the scope and the number of a Report when it is a filter of projects.</summary>
     private void WriteWhere(FilterGroup? where) =>
-        Navigation.NavigateTo(AddressOf(Query.WithFilter(where).OfKind(null).Fitted()), replace: true);
+        Navigation.Replace(AddressOf(Query.WithFilter(where).OfKind(null).Fitted()));
 }

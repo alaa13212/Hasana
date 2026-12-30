@@ -54,6 +54,16 @@ export function goBackTo(path) {
     return true;
 }
 
+/** Goes to a place in this tab's history, counted as Blazor counts its entries, and says whether that is another one than the place shown. */
+export function goToPlace(place) {
+    const steps = place - (history.state?._index ?? 0);
+    if (steps === 0)
+        return false;
+
+    history.go(steps);
+    return true;
+}
+
 /** How long after a press the place of the text still says where its editor opens. */
 const OPENING_MS = 3000;
 

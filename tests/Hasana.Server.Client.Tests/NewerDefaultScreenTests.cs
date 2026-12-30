@@ -1,10 +1,14 @@
 using Bunit;
 using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
 using Hasana.Application.Views;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 using Hasana.RemoteService;
+using Hasana.Server.Client.CalendarViews;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
@@ -17,6 +21,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
 {
     private static readonly SavedViewSettings BY_DUE_DATE = new() { Sort = TaskSort.DueDate };
     private static readonly SavedViewSettings BOARD = new() { Layout = ViewLayout.Board };
+    private static readonly SavedViewSettings CALENDAR = new() { Layout = ViewLayout.Calendar, CalendarSpan = CalendarSpan.Month };
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -80,6 +85,65 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
         AssertStaysOnceKnown(page, "sort=DueDate");
     }
 
+    [Fact]
+    public async Task A_page_beside_which_the_person_opened_a_task_stays_as_it_is()
+    {
+        TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForElement($"#task-{DefaultServerAnswers.SETUP_TASK}").Click();
+
+        newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
+
+        AssertStaysOnceKnown(page, $"sort=DueDate&task={DefaultServerAnswers.SETUP_TASK}");
+    }
+
+    [Fact]
+    public async Task A_Calendar_the_person_moved_stays_on_its_day()
+    {
+        TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty, CALENDAR);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForAssertion(() => Assert.Contains("day=", Navigation.Uri));
+        await page.InvokeAsync(() => page.FindComponent<CalendarView>().Instance.OnMove.InvokeAsync(new CalendarPlace(CalendarSpan.Month, new DateOnly(2027, 3, 1))));
+
+        newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
+
+        AssertStaysOnceKnown(page, "view=calendar&day=2027-03-01");
+    }
+
+    [Fact]
+    public async Task A_Calendar_nobody_moved_shows_the_newer_default()
+    {
+        TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty, CALENDAR);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForAssertion(() => Assert.Contains("day=", Navigation.Uri));
+
+        newer.SetResult(DefaultOf(BOARD));
+
+        page.WaitForAssertion(() => Assert.EndsWith("?view=board", Navigation.Uri));
+    }
+
+    [Fact]
+    public async Task An_item_opened_in_the_Inbox_stays_open()
+    {
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), DefaultOf(new SavedViewSettings()));
+        Navigation.NavigateTo(InboxLink.ROUTE);
+        Render<InboxPage>().WaitForElement("#inbox-item-1");
+        await DisposeComponentsAsync();
+        Navigation.NavigateTo(InboxLink.ROUTE);
+        TaskCompletionSource<PageDefault> newer = Server.Hold<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        page.WaitForElement("#inbox-item-1");
+        page.WaitForAssertion(() => Assert.Contains("view=all", Navigation.Uri));
+        string item = InboxLink.PathOf(InboxView.All, 1);
+        await page.InvokeAsync(() => Navigation.NavigateTo(item));
+        page.WaitForElement("#task-pane");
+
+        newer.SetResult(DefaultOf(new SavedViewSettings { Queue = InboxQueue.Activity }));
+
+        page.WaitForElement("#page-default");
+        Assert.EndsWith(item, Navigation.Uri);
+    }
+
     /// <summary>Checks that the page still shows what <paramref name="query" /> says once it knows the newer default, which it then differs from and which the person may not save.</summary>
     private void AssertStaysOnceKnown(IRenderedComponent<ProjectPage> page, string query)
     {
@@ -90,11 +154,11 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     }
 
     /// <summary>Opens the project on its first default, leaves it for the address with <paramref name="query" /> and holds the answer of its default from then on.</summary>
-    private async Task<TaskCompletionSource<PageDefault>> OpenAgainAsync(string query)
+    private async Task<TaskCompletionSource<PageDefault>> OpenAgainAsync(string query, SavedViewSettings? kept = null)
     {
-        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), DefaultOf(BY_DUE_DATE));
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), DefaultOf(kept ?? BY_DUE_DATE));
         Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
-        Show().WaitForElement("#sort-menu");
+        Show().WaitForElement("#view-menu-toggle");
         await DisposeComponentsAsync();
         Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + query);
         Server.ClearCalls();

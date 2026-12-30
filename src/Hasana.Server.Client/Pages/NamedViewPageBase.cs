@@ -3,6 +3,7 @@ using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
+using PageViews = Hasana.Server.Client.Components.PageViews;
 
 namespace Hasana.Server.Client.Pages;
 
@@ -43,6 +44,9 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     /// <summary>Whether the address named a named view that is gone.</summary>
     protected bool IsViewGone { get; private set; }
 
+    /// <summary>What the page is compared with: the named view it shows, else its default, else a page nobody changed.</summary>
+    protected SavedViewSettings Baseline => new PageViews(Default, ActiveView).Baseline;
+
     protected override bool IsAddressNaming => Where is not null || SortText is not null;
 
     protected sealed override bool IsViewNamed => NamedView is not null || ActiveView is not null;
@@ -69,7 +73,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     {
         if (SortAddress.Read(SortText) is var (sort, isDescending))
             ApplySort(sort, isDescending);
-        else if (IsAddressBehind || (_appliedViewId is not null && NamedView != _appliedViewId))
+        else if (IsAddressBehind || IsPlaceNew || (_appliedViewId is not null && NamedView != _appliedViewId))
             ApplyOwnSort();
 
         if (_parsedText == Where)
@@ -141,7 +145,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
         _appliedViewId = null;
         IsViewGone = false;
         if (await TryReadDefaultAsync())
-            await ResetAsync(Default?.View?.Settings ?? new SavedViewSettings());
+            await ResetAsync(Baseline);
     }
 
     /// <summary>Puts the page back as the named view it shows holds it.</summary>
@@ -188,7 +192,10 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     protected string WithPageState(string address) => address.WithFilter(Where).WithSort(SortText).WithNamedView(NamedView);
 
     /// <summary>Writes <paramref name="filter" /> into the page's address, in place of the one there.</summary>
-    protected void WriteFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter), replace: true);
+    protected void WriteFilter(string? filter) => Navigation.Replace(Spelled(Navigation.GetUriWithQueryParameter(FilterAddress.QUERY, filter)));
+
+    /// <summary><paramref name="address" />, written for what the page shows, naming that where an address without a word of it opens something else.</summary>
+    protected virtual string Spelled(string address) => address;
 
     /// <summary>Reads the named view with <paramref name="viewId" /> and shows it, or the default once it is gone, unless the address names something else.</summary>
     /// <returns>Whether the address still names the view.</returns>

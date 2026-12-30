@@ -1,8 +1,11 @@
 using Bunit;
+using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,6 +29,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
             Filter = query.Filter ?? TaskFilter.All,
             WindowDays = query.WindowDays ?? OWN_WINDOW,
             Since = query.Since,
+            OwnWindowDays = OWN_WINDOW,
         });
     }
 
@@ -114,4 +118,92 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal((ViewLayout.Board, TaskFilter.CompletedOnly, 30), (sent.Layout, sent.Filter, sent.WindowDays));
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?task=22")]
+    public void A_link_that_names_nothing_followed_on_the_open_project_shows_the_default_again(string link)
+    {
+        AnswerDefault(new SavedViewSettings { CompletionFilter = TaskFilter.CompletedOnly, WindowDays = 30, IsDoneGrouped = true, Sort = TaskSort.DueDate });
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?view=board&show=All");
+        IRenderedComponent<IComponent> page = Show();
+
+        Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + link);
+
+        ProjectQuery sent = ProjectLoads()[^1];
+        Assert.Equal((ViewLayout.List, TaskFilter.CompletedOnly, 30, TaskSort.DueDate), (sent.Layout, sent.Filter, sent.WindowDays, sent.Sort));
+        Assert.Contains("group=done", Query);
+        OpenViewMenu(page);
+        Assert.Empty(page.FindAll("#reset-default"));
+    }
+
+    [Fact]
+    public void Opening_a_task_and_clearing_the_last_filter_keep_the_view_over_a_default_that_holds_another()
+    {
+        AnswerDefault(new SavedViewSettings { Layout = ViewLayout.Board, Where = ReadyFilters.Of(ReadyFilter.Late) });
+        IRenderedComponent<ProjectPage> page = Show();
+        Navigation.NavigateTo(page.Find("#view-list").GetAttribute("href")!);
+        Assert.Contains("filter=", Query);
+
+        page.InvokeAsync(() => page.FindComponent<FilterBar>().Instance.TextChanged.InvokeAsync(null));
+        Assert.Equal("?view=list", Query);
+        page.Find($"#task-{DefaultServerAnswers.SETUP_TASK}").Click();
+
+        ProjectQuery sent = ProjectLoads()[^1];
+        Assert.Equal((ViewLayout.List, null), (sent.Layout, sent.Where));
+        Assert.Equal("true", page.Find("#view-list").GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public void A_Backlog_keeps_a_picked_filter_through_the_Calendar_whose_own_it_is()
+    {
+        AnswerBacklog();
+        IRenderedComponent<IComponent> page = Show();
+        page.Find("#show-tasks-button").Click();
+        page.Find("#task-filter-Incomplete").Change(true);
+
+        Navigation.NavigateTo(page.Find("#view-calendar").GetAttribute("href")!);
+        Navigation.NavigateTo(page.Find("#view-list").GetAttribute("href")!);
+
+        Assert.Equal((ViewLayout.List, TaskFilter.Incomplete), (ProjectLoads()[^1].Layout, ProjectLoads()[^1].Filter));
+        Assert.Contains("show=Incomplete", Query);
+    }
+
+    [Fact]
+    public void The_Calendar_of_a_Backlog_is_no_change_of_a_default_with_the_filter_the_Calendar_has_anyway()
+    {
+        AnswerBacklog();
+        AnswerDefault(new SavedViewSettings { CompletionFilter = TaskFilter.Incomplete });
+        IRenderedComponent<IComponent> page = Show();
+
+        Navigation.NavigateTo(page.Find("#view-calendar").GetAttribute("href")!);
+
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+    }
+
+    [Fact]
+    public void The_projects_own_window_picked_after_a_link_with_another_is_no_change()
+    {
+        AnswerDefault(new SavedViewSettings { CompletionFilter = TaskFilter.CompletedOnly });
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=CompletedOnly&days=30");
+        IRenderedComponent<IComponent> page = Show();
+        Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
+        page.Find("#show-tasks-button").Click();
+
+        page.Find($"#completion-window-days-{OWN_WINDOW}").Change(true);
+
+        Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+    }
+
+    private void AnswerDefault(SavedViewSettings settings) =>
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(new SavedViewSummary(1, "Default", true, settings), true));
+
+    private void AnswerBacklog() =>
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query => DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Kind = ProjectKind.Backlog,
+            Filter = query.Filter ?? Project.DefaultFilterOf(ProjectKind.Backlog, query.Layout),
+            WindowDays = query.WindowDays ?? OWN_WINDOW,
+            OwnWindowDays = OWN_WINDOW,
+        });
 }

@@ -137,7 +137,7 @@
                                 }
                                 else
                                 {
-                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" data-replaces-step="@(OpenTaskId is null ? null : "true")" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
+                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" data-replaces-step="@PaneSteps.MarkOf(OpenTaskId is not null)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
                                         @if (row.IsWithin && row.Item.Subject is { } name)
                                         {
                                             <span class="inbox-which"><UserText Text="@name"/></span>
@@ -766,8 +766,8 @@
     /// <summary>Opens the task with <paramref name="taskId" /> beside the list, keeping what else the address holds.</summary>
     private void ShowTask(long taskId) => StepTo(Navigation.GetUriWithQueryParameter(TASK_QUERY, taskId));
 
-    /// <summary>Goes to <paramref name="address" />, as a step in the browser's history from a closed pane, else in place of the task open before.</summary>
-    private void StepTo(string address) => Navigation.NavigateTo(address, replace: OpenTaskId is not null);
+    /// <summary>Goes to <paramref name="address" />, which opens something else beside the list or nothing.</summary>
+    private void StepTo(string address) => Navigation.StepTo(address, OpenTaskId is not null);
 
     private void Close()
     {
@@ -775,7 +775,7 @@
             _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : RowToReturnTo(id)?.LinkId;
 
         _openedTaskId = null;
-        Navigation.NavigateTo(InboxLink.PathOf(Shown), replace: true);
+        Navigation.Replace(InboxLink.PathOf(Shown));
     }
 
     /// <summary>The row of the item with <paramref name="id" />, or the first row when that one is too far down to be drawn; null when the item is not listed.</summary>
