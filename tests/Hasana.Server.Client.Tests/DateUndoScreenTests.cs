@@ -62,6 +62,18 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("#undo-button")]
+    [InlineData("#undo-close")]
+    public void Pressing_a_button_of_the_message_leaves_the_focus_in_the_box_being_typed_in(string button)
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, null));
+
+        Assert.True(message.Find(button).ParentElement!.HasAttribute("blazor:onmousedown:preventdefault"));
+    }
+
+    [Theory]
     [InlineData("en", "Assigned to Omar Salem", "Undo")]
     [InlineData("ar", "مسندة إلى Omar Salem", "تراجع")]
     public void An_assignment_offers_undo_in_each_language(string code, string sentence, string undo)
@@ -191,6 +203,16 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
         _clock.Advance(TimeSpan.FromSeconds(10));
         message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
         Assert.Equal([TOKEN], Closed());
+    }
+
+    [Fact]
+    public void Pressing_undo_leaves_the_reason_box_so_that_what_was_typed_there_is_kept()
+    {
+        IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
+
+        message.Find("#date-undo-reason").FocusIn(new FocusEventArgs());
+
+        Assert.False(message.Find("#undo-button").ParentElement!.HasAttribute("blazor:onmousedown:preventdefault"));
     }
 
     [Fact]

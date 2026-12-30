@@ -5526,6 +5526,9 @@
   <data name="GreetingEvening" xml:space="preserve">
     <value>مساء الخير، {0}</value>
   </data>
+  <data name="HomeDate" xml:space="preserve">
+    <value>{0:dddd، d MMMM}</value>
+  </data>
   <data name="MarkComplete" xml:space="preserve">
     <value>تحديد كمكتملة</value>
   </data>
@@ -10640,6 +10643,12 @@
   </data>
   <data name="MySectionRemoved" xml:space="preserve">
     <value>أُزيل القسم {0}. مهامه الآن في المسندة حديثًا.</value>
+  </data>
+  <data name="MyLastSectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. عادت مهامه إلى مجموعات تاريخ الاستحقاق.</value>
+  </data>
+  <data name="DueDateGroupsReplaced" xml:space="preserve">
+    <value>أُضيف القسم {0}. حلّت أقسامك محل مجموعات تاريخ الاستحقاق. لرؤية الأقرب استحقاقًا أولًا، رتّب حسب تاريخ الاستحقاق.</value>
   </data>
   <data name="FilterHidesTasks" xml:space="preserve">
     <value>لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.</value>

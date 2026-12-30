@@ -730,9 +730,87 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.True(_dragging.IsDragging);
     }
 
+    [Theory]
+    [InlineData("en", "", "Section \u2068Later\u2069 added. Your sections replace the due date groups. To see what is due first, sort by due date.")]
+    [InlineData("ar", "?view=board", "أُضيف القسم \u2068Later\u2069. حلّت أقسامك محل مجموعات تاريخ الاستحقاق. لرؤية الأقرب استحقاقًا أولًا، رتّب حسب تاريخ الاستحقاق.")]
+    public async Task Adding_the_first_section_tells_that_it_replaces_the_due_date_groups_which_undo_brings_back(string code, string layout, string words)
+    {
+        UseLanguage(code);
+        MyTaskGroup recent = RECENT with { YourMove = [Due(11, null), Due(13, DUE)] };
+        AnswerMine(recent);
+        Server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 5);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        AnswerMine(recent, LATER with { YourMove = [] });
+        await AddSectionAsync(page);
+
+        message.WaitForAssertion(() => Assert.Contains(words, message.Markup));
+        Assert.Equal([11L, 13], Shown(page));
+        AnswerMine(recent);
+        await message.Find("#undo-button").ClickAsync(new MouseEventArgs());
+        Assert.Equal([5L], Server.Sent<IMyWorkService, long>(service => service.RemoveSectionAsync(default, default)));
+        page.WaitForAssertion(() => Assert.Equal([13L, 11], Shown(page)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Adding_a_section_says_nothing_when_no_due_date_groups_go(bool hasSection)
+    {
+        UseLanguage("en");
+        AnswerMine(hasSection ? [RECENT with { YourMove = [Due(13, DUE)] }, OTHER] : [RECENT]);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        await AddSectionAsync(page);
+
+        Assert.Single(Server.CallsTo<IMyWorkService>(service => service.AddSectionAsync(default!, default)));
+        Assert.Empty(message.FindAll("#undo-message"));
+    }
+
+    [Theory]
+    [InlineData("en", "Section \u2068Later\u2069 removed. Its tasks are back in the due date groups.")]
+    [InlineData("ar", "أُزيل القسم \u2068Later\u2069. عادت مهامه إلى مجموعات تاريخ الاستحقاق.")]
+    public async Task Removing_the_last_section_tells_that_its_tasks_are_back_in_the_due_date_groups(string code, string words)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT, LATER with { YourMove = [Due(14, DUE)] });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<MyTasksPage> page = Show();
+        OpenMenu(page, "my-section-actions-5");
+        AnswerMine(RECENT with { YourMove = [.. RECENT.YourMove, Due(14, DUE)] });
+
+        await page.Find("#my-section-remove-5").ClickAsync(new MouseEventArgs());
+
+        Assert.Contains(words, message.Markup);
+        Assert.Single(page.FindAll("#my-due-ThisWeek"));
+    }
+
+    [Fact]
+    public async Task Removing_one_of_several_sections_still_tells_that_its_tasks_are_in_Recently_assigned()
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT, LATER with { YourMove = [Due(14, DUE)] }, OTHER);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<MyTasksPage> page = Show();
+        OpenMenu(page, "my-section-actions-5");
+
+        await page.Find("#my-section-remove-5").ClickAsync(new MouseEventArgs());
+
+        Assert.Contains("Its tasks are in Recently assigned.", message.Markup);
+    }
+
     private static MyTaskRow Due(long id, DateOnly? due) => new(new TaskRow(id, $"Task {id}", WorkStatus.ToDo, 0) { DueDate = due }, null, true);
 
     private static string Filtered() => MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late)));
+
+    private static async Task AddSectionAsync(IRenderedComponent<MyTasksPage> page)
+    {
+        await page.Find("#add-my-section-name").ChangeAsync(new ChangeEventArgs { Value = "Later" });
+        await page.Find("#add-my-section-form").SubmitAsync();
+    }
 
     private static void OpenMenu(IRenderedComponent<MyTasksPage> page, string id) => page.Find($"#{id}-button").Click();
 
