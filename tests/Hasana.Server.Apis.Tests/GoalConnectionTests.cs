@@ -293,7 +293,7 @@ public sealed class GoalConnectionTests(PostgresContainer postgres) : IAsyncLife
 
         CallToolResult refused = await agent.CallToolAsync("test_connect_project_to_goal", new Dictionary<string, object?> { ["goalId"] = goal, ["projectId"] = project }, cancellationToken: Ct);
 
-        Assert.Equal("Refused: GoalChangeNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        Assert.Equal("Refused: GoalChangeNotForAgents.", McpClientCalls.CodesOf(refused));
         Assert.Empty((await workspace.Server.Api<IGoalConnectionService>(lead.Browser).GetConnectionsAsync(goal, Ct)).Work);
     }
 

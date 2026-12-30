@@ -22,6 +22,7 @@ internal static class CliProgram
             Output = Console.Out,
             Errors = Console.Error,
             Input = input,
+            Width = ReadWidth(),
             Directory = Environment.GetEnvironmentVariable(CliHost.DIRECTORY_VARIABLE) is { Length: > 0 } chosen ? chosen : OwnDirectory,
             NewHandler = () => new SocketsHttpHandler(),
             OpenBrowser = address => Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose(),
@@ -30,6 +31,19 @@ internal static class CliProgram
         int exitCode = await new CliApp(host).RunAsync(args, STOPPING.Token);
         Console.CancelKeyPress -= OnCancel;
         return exitCode;
+    }
+
+    /// <summary>The width of the terminal, or <see cref="CliHost.DEFAULT_WIDTH" /> when it does not say or the output goes elsewhere.</summary>
+    private static int ReadWidth()
+    {
+        try
+        {
+            return !Console.IsOutputRedirected && Console.WindowWidth is > 0 and int width ? width : CliHost.DEFAULT_WIDTH;
+        }
+        catch (Exception exception) when (exception is IOException or PlatformNotSupportedException)
+        {
+            return CliHost.DEFAULT_WIDTH;
+        }
     }
 
     private static void OnCancel(object? sender, ConsoleCancelEventArgs pressed)

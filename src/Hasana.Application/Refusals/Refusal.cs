@@ -1725,4 +1725,7 @@ public enum Refusal
 
     /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
     InboxItemWaitsForAnswer,
+
+    /// <summary>An agent neither answers a question of a Wizard round nor finishes it.</summary>
+    NoWizardAnswers,
 }

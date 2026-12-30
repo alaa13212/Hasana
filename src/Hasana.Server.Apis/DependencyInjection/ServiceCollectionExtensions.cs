@@ -105,7 +105,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IHasanaAddress, HttpHasanaAddress>();
         services.AddScoped<IAgentToolSets, AgentToolSets>();
-        services.AddMcpServer()
+        services.AddMcpServer(McpIntroduction.Configure)
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools(McpTools.All)
             .WithRequestFilters(filters => filters.AddListToolsFilter(AgentToolGuard.Narrow).AddCallToolFilter(AgentToolGuard.Guard));

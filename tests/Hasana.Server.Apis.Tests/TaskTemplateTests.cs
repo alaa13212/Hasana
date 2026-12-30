@@ -164,7 +164,7 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
                  })
         {
             CallToolResult refused = await agent.CallToolAsync(tool, arguments, cancellationToken: Ct);
-            Assert.Equal("Refused: TaskTemplateChangeNotForAgents.", Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text);
+            Assert.Equal("Refused: TaskTemplateChangeNotForAgents.", McpClientCalls.CodesOf(refused));
         }
 
         Assert.Equal(["Poster"], (await templates.GetTemplatesAsync(project, Ct)).Templates.Select(template => template.Name));

@@ -7,7 +7,8 @@ namespace Hasana.Server.Apis.Agents;
 
 internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload, IAttachmentLinkService links) : IAgentReadTools
 {
-    public Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
+    public Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken, string? commentsCursor, string? subtasksCursor) =>
+        reader.GetTaskAsync(new AgentTaskRequest(taskId, commentsCursor, subtasksCursor), cancellationToken);
 
     public Task<AgentProject> GetProjectAsync(long projectId, CancellationToken cancellationToken, long? statusUpdateId) => reader.GetProjectAsync(projectId, statusUpdateId, cancellationToken);
 

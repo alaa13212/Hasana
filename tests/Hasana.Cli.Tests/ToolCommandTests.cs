@@ -25,10 +25,13 @@ public sealed class ToolCommandTests : IDisposable
         string[] options = [.. help.Split('\n').Where(line => line.StartsWith("  --", StringComparison.Ordinal)).Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])];
         Assert.StartsWith($"Usage: hasana {name.Replace('_', '-')}", help);
         Assert.Equal(options.Distinct(), options);
+        Assert.DoesNotContain("\n      \n", $"{help}\n");
         Assert.Equal(AgentTool.All.Single(tool => tool.Name == name).Arguments.Any(), options.Length > 0);
     }
 
     [Theory]
+    [InlineData("create_subtasks", "1 A B C", """{"subtasks":{"parentId":1,"names":["A","B","C"]}}""")]
+    [InlineData("claim_intake", "1 2027-01-15", """{"taskIds":[1],"dueDate":"2027-01-15"}""")]
     [InlineData("get_task", "12", """{"taskId":12}""")]
     [InlineData("get_task", "--task-id=12", """{"taskId":12}""")]
     [InlineData("whoami", "", "{}")]
@@ -56,6 +59,12 @@ public sealed class ToolCommandTests : IDisposable
 
     [Theory]
     [InlineData("get_task", "", "Give --task-id.")]
+    [InlineData("post_status_update", "", "Give --project-id.")]
+    [InlineData("post_status_update", "1 OnTrack", "Give --title.")]
+    [InlineData("get_workload", "", "Give --scope.")]
+    [InlineData("list_decisions", "", "Give --project-id.")]
+    [InlineData("record_decision", "1 Flat", "Give --decided-on.")]
+    [InlineData("update_portfolio", "", "Give --portfolio-id.")]
     [InlineData("get_task", "twelve", "'twelve' is not a whole number.")]
     [InlineData("get_task", "1 2", "'2' belongs to no option.")]
     [InlineData("get_task", "--task-id 1 --task-id 2", "Give --task-id once.")]
@@ -84,6 +93,40 @@ public sealed class ToolCommandTests : IDisposable
         Assert.Equal("notes.md", (string?)attached["name"]);
         Assert.Equal(File.ReadAllBytes(file), Convert.FromBase64String((string)attached["contentBase64"]!));
         Assert.Equal("شكراً", (string?)task["description"]);
+    }
+
+    [Theory]
+    [InlineData("help", "create-task")]
+    [InlineData("set-completed", "--help")]
+    [InlineData("help", "login")]
+    public async Task Help_wraps_to_the_terminals_width(params string[] args)
+    {
+        string narrow = await PrintAsync(60, args);
+        string wide = await PrintAsync(int.MaxValue, args);
+
+        Assert.All(narrow.Split('\n').Where(line => line.Trim().Contains(' ')), line => Assert.InRange(line.Length, 1, 60));
+        Assert.Contains(wide.Split('\n'), line => line.Length > 100);
+        Assert.Equal(WordsOf(wide), WordsOf(narrow));
+    }
+
+    private static string[] WordsOf(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    private async Task<string> PrintAsync(int width, string[] args)
+    {
+        await using StringWriter output = new() { NewLine = "\n" };
+        CliHost host = new()
+        {
+            Output = output,
+            Errors = TextWriter.Null,
+            Input = TextReader.Null,
+            Width = width,
+            Directory = _directory.FullName,
+            NewHandler = () => throw new InvalidOperationException(),
+            OpenBrowser = _ => { },
+            Clock = TimeProvider.System,
+        };
+        Assert.Equal(0, await new CliApp(host).RunAsync(args, TestContext.Current.CancellationToken));
+        return output.ToString();
     }
 
     private static ToolCommand Command(string name) => new(AgentTool.All.Single(tool => tool.Name == name));

@@ -9,7 +9,7 @@ public interface IAgentDecisionTools
 {
     [AgentTool("list_decisions", "List a project's decisions", Access = AgentAccess.ReadOnly)]
     [Description("A project's Decisions, newest first by date decided: the decided Decision requests on the tasks it lists that you may read (asked), and the decisions recorded on it (recorded), " +
-                 "with the superseded ones (each naming the Recorded decision that supersedes it in supersededBy, unless that is on a project you may not read) and the withdrawn Recorded decisions apart, paged by supersededPages and withdrawnPages. What the decider of an asked one wrote is in result.words as Markdown, with the option picked in result.picked. Text narrows to the words of the question, answer, what or why; deciderId to one decider; source to the words of a task's name. " +
+                 "with the superseded ones (each naming the Recorded decision that supersedes it in supersededBy, unless that is on a project you may not read) and the withdrawn Recorded decisions apart, paged by supersededPages and withdrawnPages. What the decider of an asked one wrote is in result.words as Markdown, with the option picked in result.picked. Text narrows to the words of the question, answer, what or why; deciderIds to those any of these people decided; origin to the Request ones, asked on a task, or the Recorded ones; source to the words of a task's name. " +
                  "50 a page; pages asks for that many from the newest, and hasMore says there are more.")]
     Task<ProjectDecisions> ListDecisionsAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken);
 

@@ -149,7 +149,12 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         TaskDetail task = await TaskAsync(waiting);
         Assert.Equal((WorkStatus.ToDo, Cast.ArtId, null), (task.Status, task.AssigneeTeam!.Id, task.Assignee));
 
-        object Call(long[] taskIds) => new { taskIds, reason = "No", teamId = Cast.StudioId, dueDate = "2026-12-18" };
+        object Call(long[] taskIds) => tool switch
+        {
+            "decline_intake" => new { taskIds, reason = "No" },
+            "forward_intake" => new { taskIds, teamId = Cast.StudioId },
+            _ => new { taskIds, dueDate = "2026-12-18" },
+        };
     }
 
     [Fact]
@@ -308,7 +313,7 @@ public sealed class AgentIntakeToolTests(PostgresContainer postgres) : PublicFor
         await Cast.Workspace.Server.Agents.OpenMcpAsync((await Cast.Workspace.Server.Agents.ConnectAsync(person.Browser, access)).AccessToken);
 
     private static async Task<string> RefusedAsync(McpClient agent, (string Tool, object Arguments) call) =>
-        McpClientCalls.TextOf(await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct));
+        McpClientCalls.CodesOf(await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct));
 
     private Task UpdateRefusedAsync(Refusal expected, object update) => _agent.AssertRefusedAsync(expected, ("update_task", McpClientCalls.Args(new { update })));
 

@@ -19,7 +19,11 @@ public interface IAgentFormTools
     [Description("An open form with its introduction as Markdown and its questions in order, by its formId, or by the key its link /forms/{key} ends in. Give taskId to fill it in on a task that exists: it then leaves out what the task answers already, " +
                  "and hasMoreReaders says whether sending it lets more people read the task. A question with shownForOptionIds is asked only when one of those options of an earlier question is picked. " +
                  "A Heading asks nothing. The key and version are what send_form takes.")]
-    Task<AgentFormDetail> GetFormAsync(CancellationToken cancellationToken, long? formId = null, Guid? key = null, long? taskId = null);
+    Task<AgentFormDetail> GetFormAsync(
+        CancellationToken cancellationToken,
+        [Description("The form's id. Give this or key.")] long? formId = null,
+        [Description("The key the form's link ends in. Give this or formId.")] Guid? key = null,
+        [Description("A task to fill the form in on; none to make a new one.")] long? taskId = null);
 
     [AgentTool("send_form", "Send a form")]
     [Description("Sends an open form as your person, by the key and version get_form gave, and answers the id of the task it made or was filled in on and the form's text for afterwards. Without taskId it makes one task, which waits where the form sends it, with your person as Requester. " +

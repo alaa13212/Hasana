@@ -165,7 +165,7 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         CallToolResult mine = await agent.CallToolAsync("list_my_tasks", McpClientCalls.Args(new { mine = new { query = "find:projects kind:delivery" } }), cancellationToken: Ct);
 
         Assert.Empty(listed.Items);
-        Assert.Equal("Refused: InvalidFilter.", string.Concat(mine.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        Assert.Equal("Refused: InvalidFilter.", McpClientCalls.CodesOf(mine));
     }
 
     [Fact]

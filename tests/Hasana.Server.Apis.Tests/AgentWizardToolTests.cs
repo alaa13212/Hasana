@@ -92,12 +92,20 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
             ] }
             """;
 
-        Assert.Equal("Refused: WrongWizardRound. Nothing was added. Each mistake:\nMissingTitle\nWrongVersion\nquestion 1: RepeatedOption\nquestion 3: RepeatedId\nquestion 4: WrongRanking", await TryAddAsync(wrong));
-        Assert.EndsWith("\nNotJson", await TryAddAsync(WizardFiles.ROUND + ","), StringComparison.Ordinal);
-        Assert.EndsWith("\nNotRound", await TryAddAsync("""{ "name": "package" }"""), StringComparison.Ordinal);
-        Assert.EndsWith("\nBackup", await TryAddAsync("""{ "meta": { "kind": "backup" }, "rounds": [] }"""), StringComparison.Ordinal);
-        Assert.EndsWith("\nNoQuestions", await TryAddAsync("""{ "config": { "title": "T" }, "questions": [] }"""), StringComparison.Ordinal);
-        Assert.EndsWith("\nTooLarge", await TryAddAsync(WizardFiles.ROUND + new string(' ', WizardRound.MAX_BYTES)), StringComparison.Ordinal);
+        Assert.Equal(
+            """
+            Refused: WrongWizardRound. Nothing was added. Each mistake:
+            MissingTitle. These questions have no title, so they show as code.
+            WrongVersion. The wizard version this file asks for cannot be read, so it shows as code.
+            question 1: RepeatedOption. two options have the same label, so the file shows as code.
+            question 3: RepeatedId. an id is used twice, so the file shows as code.
+            question 4: WrongRanking. a ranking needs 2 to 10 options, so the file shows as code.
+            """.ReplaceLineEndings("\n"), await TryAddAsync(wrong));
+        Assert.EndsWith("\nNotJson. This file is not readable JSON, so it cannot show as questions.", await TryAddAsync(WizardFiles.ROUND + ","), StringComparison.Ordinal);
+        Assert.EndsWith("\nNotRound. This file holds no questions to answer.", await TryAddAsync("""{ "name": "package" }"""), StringComparison.Ordinal);
+        Assert.EndsWith("\nBackup. This is a backup of several rounds, so it shows as code.", await TryAddAsync("""{ "meta": { "kind": "backup" }, "rounds": [] }"""), StringComparison.Ordinal);
+        Assert.EndsWith("\nNoQuestions. This file has no questions, so it shows as code.", await TryAddAsync("""{ "config": { "title": "T" }, "questions": [] }"""), StringComparison.Ordinal);
+        Assert.EndsWith("\nTooLarge. This file is too large to show as questions.", await TryAddAsync(WizardFiles.ROUND + new string(' ', WizardRound.MAX_BYTES)), StringComparison.Ordinal);
 
         Assert.Empty((await _mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!);
     }
@@ -330,6 +338,16 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_call_that_neither_answers_nor_finishes_is_refused()
+    {
+        long round = await AddAsync(_mona);
+
+        await _agent.AssertRefusedAsync(Refusal.NoWizardAnswers, ("answer_wizard_round", Answers(round)));
+        await _agent.AssertRefusedAsync(Refusal.NoWizardAnswers, ("answer_wizard_round", McpClientCalls.Args(new { answers = new { attachmentId = 999999 } })));
+        await _agent.CallOkAsync("answer_wizard_round", new { answers = new { attachmentId = round, shouldFinish = true } });
+    }
+
+    [Fact]
     public async Task A_closed_round_takes_no_answers_from_an_agent_and_a_closed_task_no_round()
     {
         long round = await AddAsync(_mona);
@@ -368,7 +386,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     {
         CallToolResult refused = await _agent.CallToolAsync("add_wizard_round", McpClientCalls.Args(NewRound(content, _mona.Id)), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        return string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(refused);
     }
 
     private static Dictionary<string, object?> Answers(long round, params object[] answers) => McpClientCalls.Args(new { answers = new { attachmentId = round, answers } });
@@ -379,7 +397,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     {
         CallToolResult refused = await _agent.CallToolAsync("answer_wizard_round", Answers(round, answers), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        return string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(refused);
     }
 
     /// <summary>What <paramref name="read" /> gives of each of Mona's answers, by question.</summary>

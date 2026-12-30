@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Hasana.Application.Agents;
+using Hasana.Application.Agents.Tools;
 using ModelContextProtocol;
 
 namespace Hasana.Cli.Commands;
@@ -79,7 +80,7 @@ internal sealed class OptionValue
 
         return depth == 0
             ? "{...}"
-            : $"{{{string.Join(", ", info.Properties.Where(property => property.Set is not null || property.AssociatedParameter is not null).Select(property => $"\"{property.Name}\": {JsonShapeOf(property.PropertyType, depth - 1)}"))}}}";
+            : $"{{{string.Join(", ", info.Properties.Where(AgentToolArguments.IsTaken).Select(property => $"\"{property.Name}\": {JsonShapeOf(property.PropertyType, depth - 1)}"))}}}";
     }
 
     private static bool IsNumber(Type type) => type == typeof(long) || type == typeof(int) || type == typeof(decimal) || type == typeof(double);

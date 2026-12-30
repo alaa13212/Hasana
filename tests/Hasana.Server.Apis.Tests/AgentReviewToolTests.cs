@@ -126,7 +126,7 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         await other.AssertRefusedAsync(refusal, (GIVE_VERDICT, McpClientCalls.Args(VerdictOn(await ReadDeliverableAsync(), new Said(Verdict.Approve)))));
         await other.AssertRefusedAsync(refusal, (ANSWER_DECISION, McpClientCalls.Args(AnswerTo(await ReadDecisionAsync(), new Decided(DecisionOutcome.Answered, "Flat")))));
 
-        Assert.Equal(AgentTool.All.Where(tool => tool.Access != AgentAccess.ReadChangeAndReview).Select(tool => tool.Name).Order(), (await other.ListToolsAsync(cancellationToken: Ct)).Select(tool => tool.Name).Order());
+        Assert.Equal(AgentTool.All.Where(tool => tool.Access <= access).Select(tool => tool.Name).Order(), (await other.ListToolsAsync(cancellationToken: Ct)).Select(tool => tool.Name).Order());
         Assert.Equal(scope, (await other.ReadAsync<WhoamiResult>("whoami", new { })).Access);
         TaskDetail detail = await DetailAsync();
         Assert.Empty(detail.Review!.Deliverables[0].Rounds[^1].Verdicts);

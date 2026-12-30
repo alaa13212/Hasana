@@ -9,6 +9,7 @@ namespace Hasana.Application.Agents;
 public sealed record NewAgentComment(
     [property: Description("The task to comment on. Exactly one of taskId and statusUpdateId is required.")]
     long? TaskId = null,
+    [property: Description("The comment as Markdown. May be left out when something is attached.")]
     string? Body = null,
     [property: Description("Files to attach, on a task only.")]
     IReadOnlyList<AgentFile>? Files = null,

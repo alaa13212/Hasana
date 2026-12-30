@@ -313,7 +313,7 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : AgentToolTe
     {
         CallToolResult refused = await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        return string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(refused);
     }
 
     private Task RefusedAsAsync(Refusal expected, object update) => Agent.AssertRefusedAsync(expected, ("update_task", McpClientCalls.Args(new { update })));

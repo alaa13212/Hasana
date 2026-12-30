@@ -56,6 +56,9 @@ internal sealed class AgentWizardRounds(HasanaDbContext db, ITaskAccess tasks, I
     public async Task AnswerAsync(AgentWizardAnswers answers, CancellationToken cancellationToken)
     {
         AgentList.RequireWithinLimits(new AgentList(nameof(answers.Answers), answers.Answers?.Count));
+        if (answers is { Answers: null or [], ShouldFinish: false })
+            throw new RefusedException(Refusal.NoWizardAnswers);
+
         if (answers.Answers is [_, ..] given)
             await answering.AnswerAllAsync(answers.AttachmentId, given.Select(answer => answer.ToForm(answers.AttachmentId)).ToList(), cancellationToken);
 

@@ -282,7 +282,7 @@ public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifeti
         foreach (string tool in new[] { "test_measure_goal", "test_set_goal_value" })
         {
             CallToolResult refused = await agent.CallToolAsync(tool, new Dictionary<string, object?> { ["goalId"] = goal }, cancellationToken: Ct);
-            Assert.Equal("Refused: GoalChangeNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+            Assert.Equal("Refused: GoalChangeNotForAgents.", McpClientCalls.CodesOf(refused));
         }
     }
 
