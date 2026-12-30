@@ -27,6 +27,9 @@ public sealed record AttachmentView(
     /// <summary>Whether a click on it opens the Attachment viewer: a ready file of a kind the viewer shows.</summary>
     public bool IsViewable => Scan == ScanState.Ready && AttachmentMedia.IsViewable(Name, Url);
 
+    /// <summary>Whether it may be a Wizard round: a ready JSON file on the task itself.</summary>
+    public bool CanBeWizardRound => Scan == ScanState.Ready && CommentId is null && Url is null && AttachmentMedia.IsJson(Name);
+
     /// <summary>
     ///     The attachments as a screen lists them, the first added first, each removable when <paramref name="canRemove" /> says so; each
     ///     needs whoever added it loaded.

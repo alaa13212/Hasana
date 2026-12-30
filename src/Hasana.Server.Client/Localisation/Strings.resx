@@ -12585,6 +12585,9 @@
   <data name="RemoveAttachmentQuestion" xml:space="preserve">
     <value>Remove {0}? A workspace admin can restore it for {1} days.</value>
   </data>
+  <data name="RemoveRoundUnread" xml:space="preserve">
+    <value>If it holds questions, they leave the task for everyone.</value>
+  </data>
   <data name="RemoveRoundCloseInstead" xml:space="preserve">
     <value>To stop the answers but keep the questions, choose “{0}” on the task instead.</value>
   </data>

@@ -12585,6 +12585,9 @@
   <data name="RemoveAttachmentQuestion" xml:space="preserve">
     <value>هل تريد إزالة {0}؟ يستطيع مدير مساحة العمل استعادته خلال {1} يومًا.</value>
   </data>
+  <data name="RemoveRoundUnread" xml:space="preserve">
+    <value>إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.</value>
+  </data>
   <data name="RemoveRoundCloseInstead" xml:space="preserve">
     <value>لإيقاف الإجابات مع إبقاء الأسئلة، اختر «{0}» في المهمة بدلًا من ذلك.</value>
   </data>

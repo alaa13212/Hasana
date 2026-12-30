@@ -782,18 +782,37 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Assert.DoesNotContain(close, TextOf(closed, "#remove-task-files-1-question"), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void The_file_of_a_round_is_removed_while_its_questions_cannot_be_read()
+    [Theory]
+    [InlineData("en", false, "If it holds questions, they leave the task for everyone.")]
+    [InlineData("en", true, "If it holds questions, they leave the task for everyone.")]
+    [InlineData("ar", false, "إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.")]
+    [InlineData("ar", true, "إن كان فيه أسئلة، فستختفي من المهمة لدى الجميع.")]
+    public void The_file_of_a_round_says_it_may_hold_questions_and_is_removed_while_they_cannot_be_read(string code, bool isRefused, string words)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT);
-        Server.Hold<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default));
+        if (isRefused)
+            Server.Refuse<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), Refusal.UnknownTask);
+        else
+            Server.Hold<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default));
 
         pane.Find("#remove-task-files-1").Click();
-        Assert.Empty(pane.FindAll("#remove-task-files-1-round"));
+        Assert.Equal(words, TextOf(pane, "#remove-task-files-1-round"));
         pane.Find("#remove-task-files-1-confirm").Click();
 
         Assert.Single(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+    }
+
+    [Fact]
+    public void The_file_that_turns_out_to_hold_no_round_says_nothing_of_questions()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT);
+        Server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), []);
+
+        pane.Find("#remove-task-files-1").Click();
+
+        Assert.Empty(pane.FindAll("#remove-task-files-1-round"));
     }
 
     [Fact]

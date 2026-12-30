@@ -7,7 +7,11 @@
 @inject ILogger<RoundRemovalNote> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Round is { } round)
+@if (_rounds.Latest is null)
+{
+    <span id="@Id" role="status">@Localizer["RemoveRoundUnread"]</span>
+}
+else if (Round is { } round)
 {
     int begun = round.People.Count(person => person.HasBegun);
     <span id="@Id" role="status">
@@ -31,7 +35,7 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    /// <summary>The id of the file that may be a Wizard round; nothing shows for any other.</summary>
+    /// <summary>The id of the file that may be a Wizard round; nothing shows for any other once the rounds are read.</summary>
     [Parameter, EditorRequired]
     public long AttachmentId { get; set; }
 
@@ -40,7 +44,7 @@
     public void Dispose() => _rounds.Dispose();
 
     protected override void OnInitialized() =>
-        _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>((taskId, cancellationToken) => Rounds.GetRoundsAsync(taskId, cancellationToken).OrIfRefusedAsync([]), Clock, Logger, StateHasChanged)
+        _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>((taskId, cancellationToken) => Rounds.GetRoundsAsync(taskId, cancellationToken), Clock, Logger, StateHasChanged)
         {
             What = "Wizard rounds",
         };

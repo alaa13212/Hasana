@@ -26,7 +26,7 @@
                         {
                             @Localizer.WithUserText("RemoveAttachmentQuestion", attachment.Name, DeletionRetention.DAYS)
                         }
-                        @if (TaskId is { } taskId && attachment is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(attachment.Name))
+                        @if (TaskId is { } taskId && attachment.CanBeWizardRound)
                         {
                             @(" ")
                             <RoundRemovalNote Id="@($"{RemoveIdOf(attachment.Id)}-round")" TaskId="taskId" AttachmentId="attachment.Id"/>
