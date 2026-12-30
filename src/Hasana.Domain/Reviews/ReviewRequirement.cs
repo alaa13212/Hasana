@@ -1,0 +1,44 @@
+namespace Hasana.Domain.Reviews;
+
+/// <summary>Whose Approve a project requires on its Work reviews: its Required reviewers, and those among them and their stand-ins on the task who may review it.</summary>
+public sealed record ReviewRequirement(IReadOnlyList<long> RequiredIds, IReadOnlySet<long> AbleIds)
+{
+    /// <summary>
+    ///     The ids of those required on <paramref name="deliverable" />, null for a new one, whose Author has <paramref name="authorId" />: each Required reviewer, or
+    ///     whoever stands in for them, who may review.
+    /// </summary>
+    public IReadOnlyList<long> SeatsOn(Deliverable? deliverable, long authorId)
+    {
+        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, authorId);
+        return RequiredIds.Where(id => id != authorId).Select(id => standIns.GetValueOrDefault(id, id)).Where(AbleIds.Contains).Distinct().ToList();
+    }
+
+    /// <summary>The ids of the Required reviewers who may no longer review and have nobody standing in for them on <paramref name="deliverable" />, null for a new one.</summary>
+    public IReadOnlyList<long> UnableOn(Deliverable? deliverable, long authorId)
+    {
+        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, authorId);
+        return RequiredIds.Where(id => id != authorId && !AbleIds.Contains(id) && !standIns.ContainsKey(id)).ToList();
+    }
+
+    /// <summary>
+    ///     The ids of those required whom the round of <paramref name="deliverable" /> that waits goes without, or the next one that <paramref name="viewer" /> may ask for
+    ///     would; none for an optional one, a pull request, or one that waits on a closed task.
+    /// </summary>
+    public IReadOnlyList<long> MissingOn(Deliverable deliverable, ReviewViewer viewer)
+    {
+        if (deliverable is not { IsOptional: false, IsMirrored: false, PullRequest: null })
+            return [];
+
+        if (!deliverable.IsPending)
+            return viewer.CanChange ? UnableOn(deliverable, viewer.PersonId) : [];
+
+        return viewer.IsTaskClosed ? [] : UnableOn(deliverable, deliverable.CurrentRound.AuthorId).Where(id => !deliverable.IsReviewer(id)).ToList();
+    }
+
+    /// <summary>The id of who stands in for each Required reviewer of <paramref name="deliverable" /> somebody does, may review and is not its Author.</summary>
+    private IReadOnlyDictionary<long, long> StandInsOn(Deliverable? deliverable, long authorId) =>
+        (deliverable?.Reviewers ?? []).Where(reviewer => reviewer.PersonId != authorId && AbleIds.Contains(reviewer.PersonId))
+        .SelectMany(reviewer => reviewer.StandsInForIds.Select(requiredId => (RequiredId: requiredId, reviewer.PersonId)))
+        .DistinctBy(standIn => standIn.RequiredId)
+        .ToDictionary(standIn => standIn.RequiredId, standIn => standIn.PersonId);
+}

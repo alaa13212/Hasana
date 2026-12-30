@@ -8,8 +8,11 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether a decider's answer is waited for.</summary>
     public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
-    /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former.</summary>
-    public bool IsWithReviewers => (Work?.Deliverables.Any(deliverable => deliverable.IsAwaited) ?? false) || IsWaitingForDecision;
+    /// <summary>Whether a deliverable or a Decision request cannot go on without a deactivated person, which gives the Author the move.</summary>
+    public bool IsStalled => (Work?.Deliverables.Any(deliverable => deliverable.IsStalled) ?? false) || DecisionRequests.Any(decision => decision.IsStalled);
+
+    /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former, and nothing is stalled.</summary>
+    public bool IsWithReviewers => !IsStalled && ((Work?.Deliverables.Any(deliverable => deliverable.IsAwaited) ?? false) || IsWaitingForDecision);
 
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
@@ -21,7 +24,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public bool HasOpenDecision => DecisionRequests.Any(decision => decision.IsOpen);
 
     /// <summary>Whether the task waits on reviewers or a decider and nothing is back with the assignee, which pauses its Due date.</summary>
-    public bool IsAwaited => Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
+    public bool IsAwaited => !IsStalled && Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
 
     /// <summary>
     ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves (unless that approval returned the task along its Request chain) and
@@ -89,6 +92,12 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         foreach (DecisionRequest request in DecisionRequests)
             request.NoteAsks(moment);
     }
+
+    /// <summary>What a deactivated person stalls on <paramref name="task" />, whose reviews these are, and was not told before; it is noted as told.</summary>
+    public IReadOnlyList<Stall> TakeStalls(TaskItem task) =>
+        (Work?.Deliverables ?? []).Select(deliverable => deliverable.TakeStall(task.IsClosed))
+        .Concat(DecisionRequests.Select(request => request.TakeStall(task.IsClosed)))
+        .ToList().OfType<Stall>().ToList();
 
     /// <summary>Notes on every deliverable who is waited for.</summary>
     public void NoteAwaited()

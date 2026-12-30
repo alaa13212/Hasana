@@ -41,7 +41,7 @@ public sealed class ReviewerRoutingDomainTests
         Assert.Equal(VerdictDenial.RequiredReviewerCannotDecline, deliverable.CheckDecline(SARA));
         Assert.Null(deliverable.CheckHand(SARA, OMAR));
 
-        deliverable.Hand(SARA, OMAR);
+        deliverable.Hand(new ReviewHandOff(SARA, OMAR, default));
         Assert.False(deliverable.IsReviewer(SARA));
         Assert.True(deliverable.Reviewers.Single(reviewer => reviewer.PersonId == OMAR).IsRequired);
     }
@@ -52,7 +52,7 @@ public sealed class ReviewerRoutingDomainTests
         Deliverable deliverable = DeliverableWith(new DeliverableTerms("Code", false, [], [], ApprovalRule.All, null, TEAM));
         deliverable.Route(SARA);
 
-        deliverable.Hand(SARA, OMAR);
+        deliverable.Hand(new ReviewHandOff(SARA, OMAR, default));
 
         Assert.Equal(TEAM, deliverable.Reviewers.Single(reviewer => reviewer.PersonId == OMAR).TeamId);
     }

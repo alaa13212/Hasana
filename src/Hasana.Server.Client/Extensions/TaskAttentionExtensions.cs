@@ -24,16 +24,16 @@ public static class TaskAttentionExtensions
     /// <summary>Whether the task sits in an Intake the person may triage or claim from.</summary>
     public static bool IsTriageAwaited(this TaskDetail task) => task.Triage.CanTriage || task.Triage.CanClaim;
 
-    /// <summary>Whether the task's review waits for the person's verdict, routing or resubmission, or for their choice after a rejection.</summary>
+    /// <summary>Whether the task's review waits for the person's verdict, routing or resubmission, for them to ask somebody in place of a deactivated reviewer, or for their choice after a rejection.</summary>
     public static bool IsReviewAwaited(this TaskDetail task) =>
         task.Review is { } review
-        && (task is { Status: WorkStatus.ReviewRejected, CanEdit: true } || review.Deliverables.Any(deliverable => deliverable.CanAnswer || deliverable.CanRoute || deliverable.CanResubmit));
+        && (task is { Status: WorkStatus.ReviewRejected, CanEdit: true } || review.Deliverables.Any(deliverable => deliverable.CanAnswer || deliverable.CanRoute || deliverable.CanResubmit || (deliverable.IsStalled && review.CanChange)));
 
-    /// <summary>Whether a Decision request of the task waits for the person to decide, route or ask again.</summary>
+    /// <summary>Whether a Decision request of the task waits for the person to decide, route, ask again or ask somebody else.</summary>
     public static bool IsDecisionAwaited(this TaskDetail task) =>
         (task.DecisionRequests ?? []).Any(IsAwaited);
 
-    /// <summary>Whether the open <paramref name="decision" /> waits for the person to decide, route or ask again.</summary>
+    /// <summary>Whether the open <paramref name="decision" /> waits for the person to decide, route, ask again or ask somebody else.</summary>
     public static bool IsAwaited(this DecisionRequestView decision) =>
-        decision.IsOpen && (decision.CanAnswer || decision.CanRoute || decision.CanAskAgain);
+        decision.IsOpen && (decision.CanAnswer || decision.CanRoute || decision.CanAskAgain || decision is { IsStalled: true, CanChange: true });
 }

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230033703_TellOfReplacedDescriptions";
+    public override string LastMigrationId => "20261230035638_StandInsForReviewers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6073,6 +6073,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
 
+                b.Property<bool>("IsStallTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stall_told");
+
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
@@ -6259,6 +6263,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
 
+                b.Property<bool>("IsStallTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stall_told");
+
                 b.Property<long?>("KindId")
                     .HasColumnType("bigint")
                     .HasColumnName("kind_id");
@@ -6425,6 +6433,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("LateRemindedFor")
                     .HasColumnType("date")
                     .HasColumnName("late_reminded_for");
+
+                b.PrimitiveCollection<List<long>>("StandsInForIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("stands_in_for_ids");
 
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")

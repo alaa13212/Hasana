@@ -61,6 +61,10 @@
     [Parameter]
     public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
 
+    /// <summary>The ids of those among <see cref="Deciders" /> who may not read the task until they are asked.</summary>
+    [Parameter]
+    public IReadOnlyList<long> OutsiderIds { get; set; } = [];
+
     /// <summary>How many working days ahead a form that names no date is filled in with.</summary>
     [Parameter]
     public int AnswerDays { get; set; } = ReviewDue.DEFAULT_WORKING_DAYS;
@@ -84,10 +88,18 @@
 
     private FieldIdentifier OptionsField => FieldIdentifier.Create(() => Form.Options);
 
-    private IReadOnlyList<AskedParty> Parties => [.. Deciders.Select(AskedParty.From), .. Teams.Select(AskedParty.From)];
+    private IReadOnlyList<AskedParty> Parties => [.. AskedParty.From(Deciders, OutsiderIds), .. Teams.Select(AskedParty.From)];
+
+    private AskedParty? Asked => Parties.FirstOrDefault(party => party.Id == (party.IsTeam ? Form.TeamId : Form.DeciderId));
 
     private RenderFragment DeciderPicker =>
-        @<AskedPicker Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Parties="Parties" Value="Parties.FirstOrDefault(party => party.Id == (party.IsTeam ? Form.TeamId : Form.DeciderId))" OnPick="Ask"/>;
+        @<div class="asked-party">
+            <AskedPicker Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Parties="Parties" Value="Asked" OnPick="Ask"/>
+            @if (Asked is { IsOutsider: true })
+            {
+                <span class="asked-party-note">@Localizer["WillSeeTask"]</span>
+            }
+        </div>;
 
     private RenderFragment DuePicker =>
         @<div><DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" @bind-Value="Form.AnswerBy"/></div>;

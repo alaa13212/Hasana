@@ -72,7 +72,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.DoesNotContain(gone.Id, offered);
         Assert.DoesNotContain(_cast.Mona.Id, offered);
         await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotReview, () => RequestAsync(guest));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => RequestAsync(gone));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AskedPersonDeactivated, () => RequestAsync(gone));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, review.ApprovalsNeeded);
         await VerdictAsync(_cast.Sara, (Verdict.RequestChanges, "Darker still"));
         await DeactivateAsync(_cast.Sara);
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingReviewer, () => ResubmitAsync(_cast.Mona));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AskedPersonDeactivated, () => ResubmitAsync(_cast.Mona));
     }
 
     [Fact]

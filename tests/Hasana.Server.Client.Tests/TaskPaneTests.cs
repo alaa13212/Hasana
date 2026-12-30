@@ -1,5 +1,4 @@
 using Hasana.Application.RichText;
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
@@ -76,9 +75,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Private project")]
-    [InlineData("ar", "مشروع خاص")]
-    public void An_owning_project_the_person_may_not_read_shows_as_a_private_project_link_without_its_name(string code, string privateProject)
+    [InlineData("en", "In a private project you cannot open")]
+    [InlineData("ar", "في مشروع خاص لا يمكنك فتحه")]
+    public void An_owning_project_the_person_may_not_read_is_told_of_without_its_name_or_a_link(string code, string privateProject)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
@@ -86,14 +85,25 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        IElement link = pane.Find("#task-private-project a");
-        Assert.Equal(privateProject, link.TextContent.Trim());
-        Assert.Equal("/projects/9", link.GetAttribute("href"));
+        Assert.Equal(privateProject, pane.Find("#task-private-project").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-private-project a"));
         Assert.Equal(["Launch"], pane.FindAll("#task-homes .task-home-label").Select(home => home.TextContent.Trim()));
     }
 
     [Fact]
-    public void An_owning_project_the_person_may_read_shows_no_private_project_link()
+    public void A_task_whose_only_project_the_person_may_not_read_says_that_alone()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { ProjectId = 9, ProjectName = null, Homes = [] });
+
+        IRenderedComponent<TaskPane> pane = Show(21);
+
+        Assert.Equal(["In a private project you cannot open"], pane.FindAll("#task-projects-section p").Select(line => line.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void An_owning_project_the_person_may_read_says_nothing_of_a_private_project()
     {
         UseLanguage("en");
 

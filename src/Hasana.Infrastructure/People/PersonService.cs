@@ -1,3 +1,4 @@
+using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
@@ -9,6 +10,7 @@ using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +23,7 @@ internal sealed class PersonService(
     IPersonAccess access,
     IAuthenticatorCodeChecks codeChecks,
     IChangeList changes,
+    IJobQueue jobs,
     TimeProvider clock) : IPersonService
 {
     public async Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken)
@@ -60,6 +63,7 @@ internal sealed class PersonService(
             changes.Add(admin, OrganisationSettingChange.OfPerson(OrganisationSetting.PersonStanding,
                 new RecordedPersonChange(person.Name, RecordedPersonState.Deactivated, RecordedPersonState.Active)));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+            await jobs.EnqueueAsync(new RecheckReviews(personId), cancellationToken);
         });
     }
 
@@ -163,5 +167,6 @@ internal sealed class PersonService(
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        await jobs.EnqueueAsync(new RecheckReviews(personId), cancellationToken);
     }
 }

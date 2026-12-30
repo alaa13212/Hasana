@@ -40,7 +40,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     public EventCallback OnChanged { get; set; }
 
     /// <summary>What the last load or change was refused for; null when it was accepted.</summary>
-    protected Refusal? Refusal { get; private set; }
+    protected Refusal? Refusal => Refused?.Reason;
+
+    /// <summary>What the last load or change was refused with, which may name people; null when it was accepted.</summary>
+    protected RefusedException? Refused { get; private set; }
 
     /// <summary>Whether the last load was refused, meaning the item is missing or out of sight.</summary>
     protected bool IsMissing { get; private set; }
@@ -124,7 +127,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>Clears any earlier refusal or missing state, cancels any earlier load and reads anew.</summary>
     protected Task LoadAsync()
     {
-        Refusal = null;
+        Refused = null;
         _isLoadRefusal = false;
         IsMissing = false;
         return RunFirstLoadAsync();
@@ -169,7 +172,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
     {
         _reading?.Forget();
-        Refusal = null;
+        Refused = null;
         _isLoadRefusal = false;
         TaskCompletionSource acting = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _actingFinished = acting;
@@ -183,9 +186,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             }
             catch (RefusedException refused)
             {
-                Refusal = refused.Reason;
+                Refused = refused;
                 if (_isDisposed)
-                    Toasts.Say(Words["ChangeTakenBack", Words.Name(refused.Reason)]);
+                    Toasts.Say(Words["ChangeTakenBack", Words.Words(refused)]);
                 else
                     StateHasChanged();
             }
@@ -238,7 +241,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>Has <paramref name="read" /> read more of what is shown, and keeps the reason it is refused for, if any, beside what shows already.</summary>
     protected async Task ReadMoreAsync(Func<Task> read)
     {
-        Refusal = null;
+        Refused = null;
         _isLoadRefusal = false;
         try
         {
@@ -246,7 +249,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
         catch (RefusedException refused)
         {
-            Refusal = refused.Reason;
+            Refused = refused;
         }
     }
 
@@ -328,7 +331,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     protected void ForgetRefusal()
     {
         if (!_isLoadRefusal)
-            Refusal = null;
+            Refused = null;
     }
 
     /// <summary>Reloads once <paramref name="change" /> has finished, unless a read has begun since the reload was asked for.</summary>
@@ -455,7 +458,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             IsMissing = false;
             if (_isLoadRefusal)
             {
-                Refusal = null;
+                Refused = null;
                 _isLoadRefusal = false;
             }
         }
@@ -476,7 +479,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
             CopiedAt = null;
             IsMissing = true;
-            Refusal = refused.Reason;
+            Refused = refused;
             _isLoadRefusal = true;
         }
 

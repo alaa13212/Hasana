@@ -1,0 +1,34 @@
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Deliverable.PullRequest is null)
+{
+    <p id="@($"{Id}-approvals")" class="field-hint text-muted">@Localizer[ShouldCount ? "EarlierApprovalsCount" : "EverybodyAskedAnew"]</p>
+}
+@if (IsRequiredNamed && Deliverable.UnableRequired.Count > 0)
+{
+    <p id="@($"{Id}-unable")" class="field-hint text-muted">@Localizer.UnableRequired(Deliverable.UnableRequired)</p>
+}
+@if (Deliverable.LeftOut.Count > 0)
+{
+    <p id="@($"{Id}-left-out")" class="field-hint text-muted">@Localizer.LeftOut(Deliverable.LeftOut)</p>
+}
+
+@code {
+    /// <summary>What the element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The deliverable asked about again; nothing shows of the Approves of a pull request, which GitHub answers for.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    /// <summary>Whether the Approves given so far count in the next round.</summary>
+    [Parameter]
+    public bool ShouldCount { get; set; }
+
+    /// <summary>Whether the Required reviewers who can no longer review are named.</summary>
+    [Parameter]
+    public bool IsRequiredNamed { get; set; } = true;
+}

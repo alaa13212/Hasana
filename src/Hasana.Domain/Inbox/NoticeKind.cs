@@ -317,4 +317,7 @@ public enum NoticeKind
 
     /// <summary>A save of the description of a project template, or of a task of a Task template, replaced words the recipient had saved in it.</summary>
     TemplateDescriptionReplaced,
+
+    /// <summary>A person was deactivated without whose Approve or decision a request cannot go on that the recipient made, or that is about their task while its Author is deactivated too.</summary>
+    AskedPersonDeactivated,
 }

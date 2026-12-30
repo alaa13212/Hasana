@@ -1,5 +1,6 @@
 using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
@@ -65,6 +66,7 @@ internal static class TemplateAnswers
     public static void AnswerParts(FakeRemoteServer server, ProjectTemplateParts parts)
     {
         server.Answer<IProjectTemplateService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
+        server.Answer<IProjectTemplateService, IReadOnlyList<PersonSummary>>(service => service.GetReviewerCandidatesAsync(0, default), [DefaultServerAnswers.SARA]);
         server.Answer<IProjectTemplatePartService, ProjectTemplateParts>(service => service.GetPartsAsync(0, default), parts);
         server.Answer<IProjectTemplatePartService, ProjectRules>(service => service.GetRulesAsync(0, default), parts.Rules);
         server.Answer<IProjectTemplatePartService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), CHOICES);

@@ -26,6 +26,12 @@ public sealed record DecisionRequestView(
     bool IsSuperseded = false,
     SupersedingDecisionView? SupersededBy = null)
 {
+    /// <summary>Whether it waits for a decider who is deactivated, until somebody else is asked.</summary>
+    public bool IsStalled { get; init; }
+
+    /// <summary>Whether the account of the current round's Author is deactivated.</summary>
+    public bool IsAuthorDeactivated { get; init; }
+
     /// <summary>The view of <paramref name="decision" /> read with the standing Recorded decisions that supersede it, as <paramref name="reading" /> reads it, which needs its rounds loaded as <see cref="DecisionRoundView.ListOf" /> says.</summary>
     public static DecisionRequestView From(DecisionRequest decision, DecisionReading reading)
     {
@@ -41,7 +47,11 @@ public sealed record DecisionRequestView(
             !reading.Review.Viewer.IsTaskClosed && decision.IsAnswerLate(reading.Review.Today),
             decision.TypeName,
             decision.SupersededBy.Count > 0,
-            SupersedingDecisionView.From(decision, reading.ReadableProjectIds));
+            SupersedingDecisionView.From(decision, reading.ReadableProjectIds))
+        {
+            IsStalled = decision.IsStalled && !reading.Review.Viewer.IsTaskClosed,
+            IsAuthorDeactivated = decision.CurrentRound.Author.IsDeactivated,
+        };
     }
 
     /// <summary>The view of what <paramref name="form" /> asks for the first time, before it has an id, with what <paramref name="asking" /> holds.</summary>
@@ -52,14 +62,14 @@ public sealed record DecisionRequestView(
     public DecisionRequestView Answered(DecideForm form, DateTimeOffset at)
     {
         bool isDecided = DecisionRound.DECIDING_OUTCOMES.Contains(form.Outcome);
-        return WithLast(Rounds[^1].Answered(form, at)) with { IsWaiting = false, IsDecided = isDecided, IsOpen = !isDecided, IsLate = false, CanAnswer = false };
+        return WithLast(Rounds[^1].Answered(form, at)) with { IsWaiting = false, IsDecided = isDecided, IsOpen = !isDecided, IsLate = false, IsStalled = false, CanAnswer = false };
     }
 
     /// <summary>The request with <paramref name="person" /> to decide in place of the team asked to route it.</summary>
     public DecisionRequestView RoutedTo(PersonSummary person) => !CanRoute ? this : WithLast(Rounds[^1].RoutedTo(person)) with { CanRoute = false };
 
     /// <summary>The request asking what <paramref name="form" /> asks instead, with what <paramref name="asking" /> holds.</summary>
-    public DecisionRequestView Changed(DecisionRequestForm form, UnsentDecisionRequest asking) => WithLast(Rounds[^1].Changed(form, asking)) with { IsRequired = form.IsRequired };
+    public DecisionRequestView Changed(DecisionRequestForm form, UnsentDecisionRequest asking) => WithLast(Rounds[^1].Changed(form, asking)) with { IsRequired = form.IsRequired, IsStalled = false };
 
     /// <summary>The request sent back that asks again what <paramref name="form" /> asks, with what <paramref name="asking" /> holds.</summary>
     public DecisionRequestView AskedAgain(DecisionRequestForm form, UnsentDecisionRequest asking) =>
@@ -67,7 +77,7 @@ public sealed record DecisionRequestView(
 
     /// <summary>The request taken back, which nobody answers.</summary>
     public DecisionRequestView Withdrawn() =>
-        this with { IsWaiting = false, IsOpen = false, IsLate = false, CanAnswer = false, CanChange = false, CanAskAgain = false, CanWithdraw = false, CanAttach = false, CanRoute = false };
+        this with { IsWaiting = false, IsOpen = false, IsLate = false, IsStalled = false, CanAnswer = false, CanChange = false, CanAskAgain = false, CanWithdraw = false, CanAttach = false, CanRoute = false };
 
     private DecisionRequestView WithLast(DecisionRoundView round) => this with { Rounds = [.. Rounds.SkipLast(1), round] };
 }

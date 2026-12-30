@@ -2,14 +2,14 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Refusal is { } refusal && IsSmall)
+@if (Words is { } words && IsSmall)
 {
-    <p class="text-sm text-error" role="alert">@Localizer.Name(refusal)</p>
+    <p class="text-sm text-error" role="alert">@words</p>
 }
-else if (Refusal is { } shown)
+else if (Words is { } shown)
 {
     <div role="alert" class="alert alert-error">
-        @Localizer.Name(shown)
+        @shown
         @if (OnClose.HasDelegate)
         {
             <ActionButton Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="OnClose"/>
@@ -22,6 +22,10 @@ else if (Refusal is { } shown)
     [Parameter]
     public Refusal? Refusal { get; set; }
 
+    /// <summary>What an action outside a form was refused with, in place of <see cref="Refusal" /> where the refusal may name people; null to show nothing.</summary>
+    [Parameter]
+    public RefusedException? Refused { get; set; }
+
     /// <summary>Whether the refusal shows as small text under a control instead of an alert box.</summary>
     [Parameter]
     public bool IsSmall { get; set; }
@@ -29,4 +33,6 @@ else if (Refusal is { } shown)
     /// <summary>Runs when the person closes the alert box, which has a button for it only when this is given.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    private string? Words => Refused is not null ? Localizer.Words(Refused) : Refusal is { } refusal ? Localizer.Name(refusal) : null;
 }

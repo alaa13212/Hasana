@@ -587,6 +587,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
         server.Answer<IProjectService, long>(service => service.AddSectionAsync(default!, default), 201L);
         server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
+        server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetReviewerCandidatesAsync(0, default), [HUDA, SAAD, MONA]);
         server.Answer<IProjectService>(service => service.RenameAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetTeamAsync(default!, default));
         server.Answer<IProjectService, IReadOnlyList<StandingLoss>>(service => service.GetTeamChangeLossesAsync(0, 0, default), Array.Empty<StandingLoss>());

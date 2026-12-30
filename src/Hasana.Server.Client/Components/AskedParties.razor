@@ -8,6 +8,10 @@
             <PersonAvatar PersonId="party.Id" Name="@party.Name" IsSmall="true"/>
             <UserText Text="@party.Name"/>
             <span class="text-muted">@LockedText</span>
+            @if (party.IsOutsider)
+            {
+                <span class="asked-party-note">@Localizer["WillSeeTask"]</span>
+            }
         </span>
     }
     @foreach ((int place, AskedParty? party) in Picked.Index())
@@ -18,6 +22,10 @@
             {
                 <ActionButton Id="@($"{Id}-remove-{(party.IsTeam ? "team" : party.Id)}")" Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", party.Name.Isolated()]"
                               OnClick="() => ValueChanged.InvokeAsync(Value.Where(other => other != party).ToList())"/>
+            }
+            @if (party is { IsOutsider: true })
+            {
+                <span class="asked-party-note">@Localizer["WillSeeTask"]</span>
             }
         </span>
     }

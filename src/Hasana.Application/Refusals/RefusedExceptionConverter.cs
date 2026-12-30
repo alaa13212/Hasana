@@ -13,7 +13,7 @@ namespace Hasana.Application.Refusals;
 
 /// <summary>
 ///     Carries a <see cref="RefusedException" /> across the HTTP API as its <see cref="Refusal" /> code, and each kind of it that says more as what it says: the refused answers or assignees, the tasks
-///     in the way, the forms to fill in, what the team still has, the person to confirm or who loses what. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
+///     in the way, the forms to fill in, what the team still has, the person to confirm, who loses what or the people it names. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
 /// </summary>
 internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
 {
@@ -25,6 +25,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
     private const string TEAM_REMOVAL_TYPE = "team-removal-refused";
     private const string UNCONFIRMED_INVITE_TYPE = "unconfirmed-invite";
     private const string UNCONFIRMED_STANDING_LOSS_TYPE = "unconfirmed-standing-loss";
+    private const string PEOPLE_TYPE = "people-refused";
 
     public bool TryToError(Exception exception, [NotNullWhen(true)] out RemoteError? error)
     {
@@ -37,6 +38,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             TeamRemovalRefusedException removal => new RemoteError(TEAM_REMOVAL_TYPE, RemoteJson.ToElement(removal.Refusal)),
             UnconfirmedInviteException unconfirmed => new RemoteError(UNCONFIRMED_INVITE_TYPE, RemoteJson.ToElement(unconfirmed.Holder)),
             UnconfirmedStandingLossException unconfirmed => new RemoteError(UNCONFIRMED_STANDING_LOSS_TYPE, RemoteJson.ToElement(unconfirmed.Losses)),
+            PeopleRefusedException people => new RemoteError(PEOPLE_TYPE, RemoteJson.ToElement(people.Refusal)),
             RemoteCallTooLargeException => new RemoteError(TYPE, RemoteJson.ToElement(Refusal.TooMuchSent)),
             RefusedException refused => new RemoteError(TYPE, RemoteJson.ToElement(refused.Reason)),
             _ => null,
@@ -56,6 +58,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             TEAM_REMOVAL_TYPE => new TeamRemovalRefusedException(error.Data.Deserialize<TeamRemovalRefusal>(RemoteJson.OPTIONS)!),
             UNCONFIRMED_INVITE_TYPE => new UnconfirmedInviteException(error.Data.Deserialize<PersonSummary>(RemoteJson.OPTIONS)!),
             UNCONFIRMED_STANDING_LOSS_TYPE => new UnconfirmedStandingLossException(error.Data.Deserialize<IReadOnlyList<StandingLoss>>(RemoteJson.OPTIONS)!),
+            PEOPLE_TYPE => new PeopleRefusedException(error.Data.Deserialize<PeopleRefusal>(RemoteJson.OPTIONS)!),
             _ => null,
         };
         return exception is not null;

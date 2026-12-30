@@ -7155,6 +7155,24 @@
         min-inline-size: 0;
     }
 
+    .asked-party-note {
+        inline-size: 0;
+        min-inline-size: 100%;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    /* What a person will be able to do stands under their name. */
+    .asked-picker .picker-option:has(.picker-item-note) {
+        flex-wrap: wrap;
+        row-gap: 0.125rem;
+    }
+
+    .asked-picker .picker-item-note {
+        margin-inline-start: 2rem;
+    }
+
     .asked-party.is-locked {
         padding-inline: 0.25rem;
         font-weight: 500;

@@ -215,11 +215,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (deciderId == asking.AuthorId)
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
-            if (!await db.People.AnyAsync(person => person.Id == deciderId && person.DeactivatedAt == null, cancellationToken))
-                throw new RefusedException(Refusal.UnknownPerson);
-
-            if ((await reviewers.ReadEligibleAsync(asking.Task, cancellationToken)).All(person => person.Id != deciderId))
-                throw new RefusedException(Refusal.GuestCannotDecide);
+            await reviewers.RequireAbleAsync(AskedPeople.On(asking.Task, [deciderId]) with { GuestRefusal = Refusal.GuestCannotDecide }, cancellationToken);
 
             if (deciderId != asking.AllowedDeciderId && (await reviewers.ReadDirectCandidatesAsync(asking.Task, asking.AuthorId, cancellationToken)).All(person => person.Id != deciderId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);

@@ -48,9 +48,19 @@
     }
     else if (Decision is { IsWaiting: true, CanAnswer: false })
     {
-        <p class="text-sm font-medium">@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</p>
+        <p class="flex flex-wrap items-baseline gap-2 text-sm font-medium">
+            <span>@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</span>
+            @if (Decision.IsStalled)
+            {
+                <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+            }
+        </p>
     }
-    <RefusalAlert Refusal="Refusal"/>
+    @if (Decision.IsStalled)
+    {
+        <StalledLine Id="@($"decision-stalled-{Decision.Id}")" CanChange="Decision.CanChange" Author="Round.Author" IsAuthorDeactivated="Decision.IsAuthorDeactivated"/>
+    }
+    <RefusalAlert Refused="Refused"/>
     <div class="review-actions" hidden="@IsSettling">
         @if (Read.CanRoute)
         {
@@ -63,16 +73,16 @@
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
                         Model="_form" IsClosedOnSend="true" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
     </div>
     <div class="review-asides" hidden="@IsSettling">
         @if (Read.CanChange)
         {
-            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
+            <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="@(Decision.IsStalled ? "btn-primary btn-sm" : "btn-ghost btn-sm")"
                         Model="_form" IsClosedOnSend="true" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" OutsiderIds="Options.OutsiderIds" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Read.CanWithdraw)

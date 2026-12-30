@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -288,8 +289,10 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_required_reviewer_who_may_not_review_the_task_is_not_asked()
     {
-        TestWorkspace.Member guest = await _cast.Workspace.AddPersonToAsync("Gus Farouk", (_cast.ArtId, TeamRole.Guest));
+        TestWorkspace.Member guest = await _cast.Workspace.AddPersonToAsync("Gus Farouk", (_cast.ArtId, TeamRole.Member));
         await SetRulesAsync(_cast.Lina, new ReviewRulesForm { RequiredReviewerIds = [guest.Id] });
+        await _cast.Lina.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _cast.ProjectId, PersonId = guest.Id }, Ct);
+        await _cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _cast.ArtId, PersonId = guest.Id, Role = TeamRole.Guest }, Ct);
 
         await _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara));
 

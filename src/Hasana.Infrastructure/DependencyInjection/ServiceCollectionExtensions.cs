@@ -397,6 +397,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
+        services.AddJob<RecheckReviews, RecheckReviewsHandler>();
         services.AddScoped<IRepeatCopies, RepeatCopies>();
         services.AddScoped<IDecisionRequestService, DecisionRequestService>();
         services.AddScoped<IActivityLog, ActivityLog>();

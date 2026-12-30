@@ -1,0 +1,36 @@
+@using Hasana.Application.People
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="text-sm font-medium">
+    @if (CanChange)
+    {
+        @Localizer["StalledUntilAsked"]
+    }
+    else if (IsAuthorDeactivated)
+    {
+        @Localizer["StalledUntilSomebodyAsks"]
+    }
+    else
+    {
+        @Localizer.WithUserText("StalledUntilAuthorAsks", Author.Name)
+    }
+</p>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Whether the signed-in person can ask somebody else.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Who asked.</summary>
+    [Parameter, EditorRequired]
+    public PersonSummary Author { get; set; } = null!;
+
+    /// <summary>Whether the account of <see cref="Author" /> is deactivated.</summary>
+    [Parameter]
+    public bool IsAuthorDeactivated { get; set; }
+}

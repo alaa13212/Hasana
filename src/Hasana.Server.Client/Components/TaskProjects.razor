@@ -24,11 +24,11 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        @if (Detail.Homes.Count == 0)
+        @if (Detail.Homes.Count == 0 && !IsProjectHidden)
         {
             <p class="text-muted text-sm">@Localizer["NoTaskProjects"]</p>
         }
-        else
+        else if (Detail.Homes.Count > 0)
         {
             <ul id="task-homes" class="@($"task-homes {(Detail.Homes.Any(HasFields) ? "has-fields" : null)}")">
                 @foreach (TaskHomeView home in Detail.Homes)
@@ -75,9 +75,9 @@
                 }
             </ul>
         }
-        @if (Detail.ProjectName is null)
+        @if (IsProjectHidden)
         {
-            <p id="task-private-project" class="text-sm"><a class="link" href="@ProjectLink.PathOf(Detail.ProjectId)">@Localizer["PrivateProject"]</a></p>
+            <p id="task-private-project" class="text-muted text-sm">@Localizer["InPrivateProject"]</p>
         }
     </ChildContent>
 </PageSection>
@@ -90,6 +90,9 @@
     private IReadOnlyList<ProjectSummary> _projects = [];
 
     protected override ReadSource LoadsFor => new(LastRead);
+
+    /// <summary>Whether the person may not read the project the task belongs to.</summary>
+    private bool IsProjectHidden => Detail.ProjectName is null;
 
     /// <summary>Whether the person may add the task to a project and there is one to add it to.</summary>
     private bool CanAdd => Detail.CanAddToProject && Addable.Count > 0;
