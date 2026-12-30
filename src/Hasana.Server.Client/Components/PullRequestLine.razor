@@ -17,23 +17,26 @@
     {
         <p class="text-warning text-sm" role="alert">@Localizer["PullRequestUnreadable"]</p>
     }
-    @if (Pull is { IsDeciding: true, IsAwaitingMerge: true })
+    @if (Pull.State == PullRequestState.Open || Pull.ReviewState != ReviewDecision.ReviewRequired)
     {
-        <p class="text-sm">@Localizer["PullRequestAwaitingMerge"]</p>
+        <p class="text-sm">
+            <span class="text-muted">@Localizer["ReviewOnGitHub"]</span>
+            <span class="font-medium">@Localizer.Name(Pull.ReviewState)</span>
+        </p>
     }
-    @if (Pull is { IsDeciding: true, RequestedNames.Count: > 0 } && Deliverable.IsPending)
+    @if (Pull is { State: PullRequestState.Open, RequestedNames.Count: > 0 })
     {
         <p class="text-muted text-sm">
             <span>@Localizer["WaitingOnGitHub"]</span>
             <span><UserTextList Texts="Pull.RequestedNames"/></span>
         </p>
     }
-    @if (Deliverable.Rounds[^1].GitHubReviews is { Count: > 0 } reviews)
+    @if (Pull.Reviews.Count > 0)
     {
         <ul class="flex flex-col gap-1">
-            @foreach (GitHubReviewView review in reviews)
+            @foreach (GitHubReviewView review in Pull.Reviews)
             {
-                <li class="flex flex-wrap items-center gap-2 text-sm">
+                <li @key="review" class="flex flex-wrap items-center gap-2 text-sm">
                     <bdi>@review.Login</bdi>
                     <VerdictBadge Verdict="review.Kind"/>
                     <RelativeTime At="review.At"/>
@@ -41,6 +44,7 @@
             }
         </ul>
     }
+    <p class="text-muted text-sm">@Localizer["ReadFromGitHub"] <RelativeTime At="Pull.ReadAt"/></p>
 </div>
 
 @code {

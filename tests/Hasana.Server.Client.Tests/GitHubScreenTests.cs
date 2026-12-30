@@ -7,8 +7,12 @@ using Hasana.Application.Teams;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -215,35 +219,111 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Approved, waiting to be merged")]
-    [InlineData("ar", "وُوفق عليه، بانتظار الدمج")]
-    public void The_summary_says_an_approved_pull_request_waits_to_be_merged(string code, string words)
+    [InlineData("en", "Approved", "Last read from GitHub")]
+    [InlineData("ar", "موافَق عليه", "آخر قراءة من GitHub")]
+    public void The_pull_request_shows_its_own_review_state_the_reviews_that_stand_and_when_it_was_read_after_the_Review_is_over(string code, string state, string read)
+    {
+        UseLanguage(code);
+        TaskDetail task = Asked(Pull() with { IsDeciding = false, ReviewState = ReviewDecision.Approved, Reviews = [new GitHubReviewView("octocat", Verdict.Approve, DateTimeOffset.UnixEpoch)], RequestedNames = ["hubot"] });
+        DeliverableView cancelled = task.Review!.Deliverables[0] with
+        {
+            IsOver = true,
+            IsPending = false,
+            Rounds = [task.Review.Deliverables[0].Rounds[0] with { GitHubReviews = [new GitHubReviewView("dismissed-cat", Verdict.Approve, DateTimeOffset.UnixEpoch)] }],
+        };
+
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(task with { Review = task.Review with { Deliverables = [cancelled] } }));
+
+        string shown = review.Find("#pull-request-5").TextContent;
+        Assert.All([state, read, "octocat", "hubot"], words => Assert.Contains(words, shown));
+        Assert.DoesNotContain("dismissed-cat", shown);
+        AssertFitsAPhone(review);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_merged_pull_request_that_nobody_reviewed_waits_for_no_review(string code)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { State = PullRequestState.Merged, RequestedNames = ["octocat"] })));
+
+        string shown = review.Find("#pull-request-5").TextContent;
+        Assert.DoesNotContain(Services.GetRequiredService<IStringLocalizer<Strings>>().Name(ReviewDecision.ReviewRequired), shown);
+        Assert.DoesNotContain("octocat", shown);
+    }
+
+    [Theory]
+    [InlineData("en", ReviewOutcome.Approved, false, "Round 2, approved on GitHub")]
+    [InlineData("ar", ReviewOutcome.Approved, false, "الجولة 2، تمت الموافقة على GitHub")]
+    [InlineData("en", ReviewOutcome.Approved, true, "Round 2, merged on GitHub")]
+    [InlineData("ar", ReviewOutcome.Approved, true, "الجولة 2، تم الدمج على GitHub")]
+    [InlineData("en", ReviewOutcome.Rejected, false, "Round 2, closed on GitHub without merging")]
+    [InlineData("ar", ReviewOutcome.Rejected, false, "الجولة 2، أُغلق طلب الدمج على GitHub دون دمج")]
+    [InlineData("en", ReviewOutcome.ChangesRequested, false, "Round 2, changes requested on GitHub")]
+    [InlineData("ar", ReviewOutcome.ChangesRequested, false, "الجولة 2، طُلبت تعديلات على GitHub")]
+    public void The_Review_says_in_one_line_what_decided_its_round_and_when_whatever_the_pull_request_became(string code, ReviewOutcome outcome, bool isApprovedByMerge, string words)
+    {
+        UseLanguage(code);
+        WorkReviewView review = Asked(Pull() with { State = PullRequestState.Merged }).Review!;
+        DeliverableView decided = review.Deliverables[0] with
+        {
+            Outcome = outcome,
+            IsPending = false,
+            Rounds = [review.Deliverables[0].Rounds[0] with
+            {
+                Number = 2,
+                MirroredAt = DateTimeOffset.UnixEpoch,
+                IsApprovedByMerge = isApprovedByMerge,
+                GitHubReviews = [new GitHubReviewView("octocat", Verdict.RequestChanges, DateTimeOffset.UnixEpoch)],
+            }],
+        };
+
+        IRenderedComponent<ReviewSummary> summary = Render<ReviewSummary>(parameters => parameters
+            .Add(component => component.Review, review with { Outcome = outcome, Deliverables = [decided] }));
+
+        Assert.Equal(words, summary.Find("p > span").TextContent);
+        Assert.StartsWith($"{words} {summary.Find("p > time").TextContent}", summary.Find("p").TextContent.Trim());
+        Assert.DoesNotContain("octocat", summary.Find("p").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", false, false, "Round 1, waiting for a review on GitHub")]
+    [InlineData("ar", false, false, "الجولة 1، بانتظار المراجعة على GitHub")]
+    [InlineData("en", true, false, "Round 1, approved, waiting to be merged")]
+    [InlineData("ar", true, false, "الجولة 1، تمت الموافقة، بانتظار الدمج")]
+    [InlineData("en", false, true, "Round 1, waiting while the pull request is a draft")]
+    [InlineData("ar", false, true, "الجولة 1، بانتظار اكتمال مسودة طلب الدمج")]
+    public void The_Review_says_what_a_waiting_round_waits_for_without_naming_reviewers_on_GitHub(string code, bool isAwaitingMerge, bool isDraft, string words)
     {
         UseLanguage(code);
 
         IRenderedComponent<ReviewSummary> summary = Render<ReviewSummary>(parameters => parameters
-            .Add(component => component.Review, Asked(Pull() with { IsAwaitingMerge = true }).Review!));
+            .Add(component => component.Review, Asked(Pull() with { IsAwaitingMerge = isAwaitingMerge, IsDraft = isDraft, RequestedNames = ["octocat"] }).Review!));
 
         Assert.Equal(words, summary.Find("p").TextContent.Trim());
     }
 
     [Theory]
-    [InlineData("en", "Changes requested on GitHub · octocat")]
-    [InlineData("ar", "طُلبت تعديلات على GitHub · octocat")]
-    public void The_summary_names_who_asked_for_changes_on_GitHub(string code, string words)
+    [InlineData("en", ReviewOutcome.Pending)]
+    [InlineData("ar", ReviewOutcome.Pending)]
+    [InlineData("en", ReviewOutcome.ChangesRequested)]
+    [InlineData("ar", ReviewOutcome.ChangesRequested)]
+    public void The_line_of_several_deliverables_names_GitHub_and_none_of_its_reviewers(string code, ReviewOutcome outcome)
     {
         UseLanguage(code);
-        WorkReviewView review = Asked(Pull()).Review!;
-        DeliverableView sentBack = review.Deliverables[0] with
-        {
-            Outcome = ReviewOutcome.ChangesRequested,
-            Rounds = [review.Deliverables[0].Rounds[0] with { GitHubReviews = [new GitHubReviewView("octocat", Verdict.RequestChanges, DateTimeOffset.UnixEpoch)] }],
-        };
+        WorkReviewView review = Asked(Pull() with { RequestedNames = ["octocat"] }).Review!;
+        DeliverableView site = review.Deliverables[0] with { Name = "site#7", Outcome = outcome, IsPending = outcome == ReviewOutcome.Pending };
+        DeliverableView shop = site with { Id = 6, Name = "shop#8", Outcome = ReviewOutcome.Approved, IsPending = false };
 
         IRenderedComponent<ReviewSummary> summary = Render<ReviewSummary>(parameters => parameters
-            .Add(component => component.Review, review with { Outcome = ReviewOutcome.ChangesRequested, Deliverables = [sentBack] }));
+            .Add(component => component.Review, review with { Outcome = outcome, Deliverables = [site, shop] }));
 
-        Assert.Equal(words, summary.Find("p").TextContent.Trim());
+        string shown = summary.Find("p").TextContent;
+        Assert.Contains("GitHub", shown);
+        Assert.Contains("site#7", shown);
+        Assert.DoesNotContain("shop#8", shown);
+        Assert.DoesNotContain("octocat", shown);
     }
 
     [Theory]
@@ -273,7 +353,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Assert.Equal((URL, 0), (sent.PullRequestUrl, sent.ReviewerIds.Count));
     }
 
-    private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, false, false, true, []);
+    private static PullRequestView Pull() => new(URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, false, false, true, [], ReviewDecision.ReviewRequired, [], DateTimeOffset.UnixEpoch);
 
     private static TaskDetail Asked(PullRequestView pull) => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {
@@ -281,7 +361,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Review = new WorkReviewView(ReviewOutcome.Pending, false,
         [
             new DeliverableView(5, "", false, ApprovalRule.AtLeast, ReviewOutcome.Pending, false, 0, 1, [], [],
-                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, [])], ApprovalsAsked: 1, IsPending: true, PullRequest: pull),
+                [new ReviewRoundView(1, DefaultServerAnswers.SARA, DateTimeOffset.UnixEpoch, []) { IsMirrored = true }], ApprovalsAsked: 1, IsPending: true, PullRequest: pull),
         ], true),
     };
 }

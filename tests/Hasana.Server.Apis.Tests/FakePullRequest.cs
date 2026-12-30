@@ -23,6 +23,9 @@ internal sealed class FakePullRequest(int number, string repository)
     /// <summary>Whether the repository has no such pull request any more.</summary>
     public bool IsMissing { get; set; }
 
+    /// <summary>When it was merged or closed, answered once it is.</summary>
+    public DateTimeOffset ClosedAt { get; set; } = HasanaServer.START;
+
     /// <summary><c>APPROVED</c>, <c>CHANGES_REQUESTED</c>, <c>REVIEW_REQUIRED</c> or null when no review is required.</summary>
     public string? Decision { get; set; }
 
@@ -32,20 +35,32 @@ internal sealed class FakePullRequest(int number, string repository)
     /// <summary>A recorded reply about a pull request, answered as it is instead of what the test set.</summary>
     public JsonObject? Recorded { get; set; }
 
+    /// <summary>When the next reviews are given.</summary>
+    public DateTimeOffset ReviewedAt { get; set; } = HasanaServer.START;
+
     /// <summary>The logins review is requested of.</summary>
     public List<string> Requested { get; } = new();
 
     /// <summary>Gives the latest review of <paramref name="login" />, replacing the one before and ending its review request.</summary>
-    public void Review(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: false));
+    public void Review(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: false, ReviewedAt));
 
     /// <summary>Gives the latest review of an app account.</summary>
-    public void BotReview(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: true));
+    public void BotReview(string login, string state) => Give(new Given(string.Empty, login, state, IsBot: true, ReviewedAt));
+
+    /// <summary>Dismisses the latest review of <paramref name="login" />.</summary>
+    public void Dismiss(string login)
+    {
+        int index = _reviews.FindIndex(review => review.Login == login);
+        _reviews[index] = _reviews[index] with { State = "DISMISSED" };
+    }
 
     public JsonObject ToJson() => Recorded?.DeepClone().AsObject() ?? new JsonObject
     {
         ["title"] = Title,
         ["state"] = State,
         ["isDraft"] = IsDraft,
+        ["mergedAt"] = State == "MERGED" ? Written(ClosedAt) : null,
+        ["closedAt"] = State == "OPEN" ? null : Written(ClosedAt),
         ["reviewDecision"] = IsDecisionFailing ? null : Decision,
         ["latestOpinionatedReviews"] = new JsonObject
         {
@@ -53,7 +68,7 @@ internal sealed class FakePullRequest(int number, string repository)
             {
                 ["id"] = review.Id,
                 ["state"] = review.State,
-                ["submittedAt"] = HasanaServer.START.ToString("O", CultureInfo.InvariantCulture),
+                ["submittedAt"] = Written(review.At),
                 ["author"] = new JsonObject { ["__typename"] = review.IsBot ? "Bot" : "User", ["login"] = review.Login },
             }).ToArray()),
         },
@@ -66,6 +81,8 @@ internal sealed class FakePullRequest(int number, string repository)
         },
     };
 
+    private static string Written(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
+
     private void Give(Given given)
     {
         _reviews.RemoveAll(review => review.Login == given.Login);
@@ -74,5 +91,5 @@ internal sealed class FakePullRequest(int number, string repository)
         _reviews.Add(given with { Id = $"PRR_{number}_{_nextReview}" });
     }
 
-    private readonly record struct Given(string Id, string Login, string State, bool IsBot);
+    private readonly record struct Given(string Id, string Login, string State, bool IsBot, DateTimeOffset At);
 }

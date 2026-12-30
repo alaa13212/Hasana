@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Reviews;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,13 @@ public sealed class PullRequest : IWorkRecord
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_TITLE_LENGTH = 300;
     public const int MAX_ADDRESS_LENGTH = 500;
+
+    /// <summary>Whether GitHub is asked about a pull request again: an open one, or, while its task is open and its current round is not over, a closed one or a merged one whose merge has not approved that round.</summary>
+    public static readonly Expression<Func<PullRequest, bool>> IS_FOLLOWED = pull =>
+        pull.State == PullRequestState.Open
+        || (pull.Deliverable.Review.Task.ClosedAt == null
+            && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null
+                && (pull.State == PullRequestState.Closed || round.MirroredOutcome != ReviewOutcome.Approved)));
 
     public long Id { get; set; }
 
@@ -43,10 +51,50 @@ public sealed class PullRequest : IWorkRecord
     /// <summary>The GitHub names of the people and teams whose review is requested.</summary>
     public List<string> RequestedNames { get; set; } = new();
 
+    /// <summary>What GitHub decides by the rules of the branch; null where they ask for no review.</summary>
+    public ReviewDecision? Decision { get; set; }
+
+    /// <summary>The approvals and change requests that stand, one per reviewer.</summary>
+    public List<StandingReview> StandingReviews { get; set; } = new();
+
     public DateTimeOffset ReadAt { get; set; }
 
     /// <summary>When the read of it last queued is due, which may be still to come; null for never.</summary>
     public DateTimeOffset? ReadRequestedAt { get; set; }
 
     public Deliverable Deliverable { get; set; } = null!;
+
+    /// <summary>Its review state on GitHub: GitHub's decision or, without one, changes requested while anyone's request for them stands, else approved while an approval does.</summary>
+    public ReviewDecision ReviewState =>
+        Decision ?? (StandingReviews.Any(review => review.Kind == Verdict.RequestChanges) ? ReviewDecision.ChangesRequested :
+            StandingReviews.Any(review => review.Kind == Verdict.Approve) ? ReviewDecision.Approved :
+            ReviewDecision.ReviewRequired);
+
+    /// <summary>Takes over what GitHub says of it; whether anything but the time of the read changed.</summary>
+    public bool TakeOver(PullRequestSnapshot snapshot)
+    {
+        Shown before = NoteShown();
+        List<StandingReview> standing = snapshot.Reviews.OrderBy(review => review.At).Select(review => new StandingReview { Login = review.Login, Kind = review.Kind, At = review.At }).ToList();
+        bool hasOtherReviews = !standing.Select(Told).SequenceEqual(StandingReviews.Select(Told));
+
+        Title = snapshot.Title.Length > MAX_TITLE_LENGTH ? snapshot.Title[..MAX_TITLE_LENGTH] : snapshot.Title;
+        State = snapshot.State;
+        IsDraft = snapshot.IsDraft && snapshot.State == PullRequestState.Open;
+        IsUnreadable = false;
+        ReadAt = snapshot.AskedAt;
+        RequestedNames = snapshot.RequestedNames.ToList();
+        Decision = snapshot.Decision;
+        if (hasOtherReviews)
+            StandingReviews = standing;
+
+        return hasOtherReviews || NoteShown() != before;
+
+        Shown NoteShown() => new(Title, State, IsDraft, IsUnreadable, Decision, string.Join('\n', RequestedNames));
+
+        static (string, Verdict, DateTimeOffset) Told(StandingReview review) => (review.Login, review.Kind, review.At);
+    }
+
+    /// <summary>What a page shows of a pull request beside its reviews and the time of the read.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
+    private sealed record Shown(string Title, PullRequestState State, bool IsDraft, bool IsUnreadable, ReviewDecision? Decision, string RequestedNames);
 }

@@ -572,7 +572,7 @@ _Avoid_: Decision log, decisions page
 A Decision request the task cannot be completed past until it is decided or withdrawn. One that is not Required holds up no completion, and is withdrawn when the task completes.
 
 **Pull request**:
-A Deliverable of the GitHub pull request kind, linked by its address: GitHub alone decides it, not Verdicts in Hasana, though the Author may name reviewers instead when GitHub cannot be read.
+A Deliverable of the GitHub pull request kind, linked by its address: GitHub alone decides it, not Verdicts in Hasana, though the Author may name reviewers instead when GitHub cannot be read. Its state there is its own, apart from the state of the Work review, and may move on after that is over.
 _Avoid_: PR review, merge request
 
 **Review rules**:

@@ -5,6 +5,8 @@
         "title": "A recorded pull request: changes requested",
         "state": "OPEN",
         "isDraft": false,
+        "mergedAt": null,
+        "closedAt": null,
         "reviewDecision": "CHANGES_REQUESTED",
         "latestOpinionatedReviews": {
           "nodes": [

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.GitHub;
 
-/// <summary>Reads the unmerged pull requests GitHub decides about again every half hour, and at the next check when GitHub was down.</summary>
+/// <summary>Reads the pull requests <see cref="PullRequest.IS_FOLLOWED" /> tells of again every half hour, and at the next check when GitHub was down.</summary>
 internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<PullRequestPollWorker> logger) : PeriodicWorkerBase(scopes, clock, logger)
 {
     /// <summary>How old a read, or an ask that left a pull request unread while GitHub was up, is when the next check reads again.</summary>
@@ -25,8 +25,8 @@ internal sealed class PullRequestPollWorker(IServiceScopeFactory scopes, TimePro
         DateTimeOffset readBefore = now - READ_AGE;
         _askedAt = _askedAt.Where(asked => asked.Value > readBefore).ToDictionary();
         List<long> ids = await db.PullRequests
-            .Where(pull => pull.State != PullRequestState.Merged && pull.ReadAt <= readBefore && pull.Deliverable.Review.Task.ClosedAt == null
-                           && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null))
+            .Where(PullRequest.IS_FOLLOWED)
+            .Where(pull => pull.ReadAt <= readBefore && pull.Deliverable.Review.Task.DeletedAt == null)
             .Select(pull => pull.Id)
             .ToListAsync(cancellationToken);
         ids.RemoveAll(_askedAt.ContainsKey);

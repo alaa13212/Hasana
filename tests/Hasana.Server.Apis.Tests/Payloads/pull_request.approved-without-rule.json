@@ -5,6 +5,8 @@
         "title": "A recorded pull request: approved without rule",
         "state": "OPEN",
         "isDraft": false,
+        "mergedAt": null,
+        "closedAt": null,
         "reviewDecision": null,
         "latestOpinionatedReviews": {
           "nodes": [

@@ -6,7 +6,7 @@ namespace Hasana.Domain.GitHub;
 
 /// <summary>An approval or change request given on GitHub during one round.</summary>
 [Index(nameof(RoundId))]
-public sealed class GitHubReview : IWorkRecord
+public sealed class GitHubReview : IWorkRecord, IGitHubReview
 {
     public const int MAX_NODE_ID_LENGTH = 100;
     public const int MAX_LOGIN_LENGTH = 100;
