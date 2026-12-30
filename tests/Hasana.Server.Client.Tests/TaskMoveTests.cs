@@ -83,6 +83,19 @@ public sealed class TaskMoveTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Work_that_could_be_submitted_again_but_was_not_sent_back_is_nobodys_move()
+    {
+        UseLanguage("en");
+        DeliverableView approved = Deliverable(ReviewOutcome.Approved) with { CanResubmit = true };
+        DeliverableView waiting = Deliverable(ReviewOutcome.Pending) with { Id = 6, IsPending = true, WaitingOn = [DefaultServerAnswers.SARA] };
+        TaskDetail inReview = Reviewed(approved, waiting) with { Status = WorkStatus.InReview, Assignee = OMAR };
+        TaskDetail cancelled = Reviewed(Deliverable(ReviewOutcome.Pending) with { CanResubmit = true, IsOver = true }) with { Status = WorkStatus.InProgress };
+
+        Assert.Empty(Show(inReview, OMAR.Id).FindAll("#task-move"));
+        Assert.Empty(Show(cancelled, MONA.Id).FindAll("#task-move"));
+    }
+
+    [Fact]
     public void A_late_verdict_that_stays_possible_is_not_the_reviewers_move()
     {
         UseLanguage("en");
@@ -126,8 +139,8 @@ public sealed class TaskMoveTests : LocalisedContextBase
     private static DeliverableView Deliverable(ReviewOutcome outcome) =>
         new(5, string.Empty, false, ApprovalRule.All, outcome, false, 0, 1, [], [], [new ReviewRoundView(1, MONA, DefaultServerAnswers.POSTED, [])]);
 
-    private static TaskDetail Reviewed(DeliverableView deliverable) =>
-        DefaultServerAnswers.BARE_TASK_DETAIL with { CanEdit = true, Review = new WorkReviewView(deliverable.Outcome, false, [deliverable], CanChange: true) };
+    private static TaskDetail Reviewed(params DeliverableView[] deliverables) =>
+        DefaultServerAnswers.BARE_TASK_DETAIL with { CanEdit = true, Review = new WorkReviewView(deliverables[^1].Outcome, false, deliverables, CanChange: true) };
 
     private IRenderedComponent<TaskMove> Show(TaskDetail detail, long readerId) => Render<TaskMove>(parameters => parameters
         .Add(move => move.Detail, detail)

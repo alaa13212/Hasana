@@ -8,7 +8,7 @@
 @inject IBrowserFiles Files
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="flex flex-col gap-1" hidden="@(Instead is not null && !_isHeld && !_isSending && _failed.Count == 0)">
+<div id="@Id" class="flex flex-col gap-1" hidden="@(Instead is not null && _heldFor is null && !_isSending && _failed.Count == 0)">
     <div class="attach-buttons" hidden="@(Instead is not null && !_isSending)">
         @if (Offer != AttachmentOffer.Links)
         {
@@ -34,12 +34,12 @@
             <span class="text-muted text-sm" role="status">@Localizer["Uploading"]</span>
         }
     </div>
-    @if (_isHeld)
+    @if (_heldFor is { } heldFor)
     {
         <p id="@($"{Id}-ended")" class="text-warning text-sm" role="status">@Localizer["RoundTakesNoFile"]</p>
         <div class="flex flex-wrap gap-2">
-            <ActionButton Id="@($"{Id}-instead")" Class="btn-primary btn-sm" Text="@Localizer["AttachToTask"]" OnClick="SendHeldAsync"/>
-            <ActionButton Id="@($"{Id}-drop")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="() => _isHeld = false"/>
+            <ActionButton Id="@($"{Id}-instead")" Class="btn-primary btn-sm" Text="@Localizer["AttachToTask"]" OnClick="() => SendHeldAsync(heldFor)"/>
+            <ActionButton Id="@($"{Id}-drop")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="() => _heldFor = null"/>
         </div>
     }
     <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
@@ -52,8 +52,8 @@
     private long _sizeLimit;
     private bool _isSending;
 
-    /// <summary>Whether files picked for a <see cref="Place" /> that takes no more wait for the person to say where they go.</summary>
-    private bool _isHeld;
+    /// <summary>Where files picked for a <see cref="Place" /> that took no more go if the person says so; null while none wait for that.</summary>
+    private AttachmentPlace? _heldFor;
 
     /// <summary>The id told to the last link added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
@@ -115,11 +115,9 @@
 
     private async Task SendAsync()
     {
-        if (Instead is not null)
-        {
-            _isHeld = true;
+        _heldFor = Instead;
+        if (_heldFor is not null)
             return;
-        }
 
         if (SendFiles is not null)
         {
@@ -130,10 +128,10 @@
         await SendToAsync(Place);
     }
 
-    private Task SendHeldAsync()
+    private Task SendHeldAsync(AttachmentPlace place)
     {
-        _isHeld = false;
-        return SendToAsync(Instead ?? Place);
+        _heldFor = null;
+        return SendToAsync(place);
     }
 
     private async Task SendToAsync(AttachmentPlace place)

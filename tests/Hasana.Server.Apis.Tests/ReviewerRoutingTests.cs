@@ -216,6 +216,23 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task Someone_who_declines_a_round_again_shows_the_reason_they_gave_last()
+    {
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_sara.Id, _artLead.Id] }] }, Ct);
+        long deliverableId = Assert.Single((await DetailAsync()).Review!.Deliverables).Id;
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = deliverableId, Comment = "Out of office" }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+        await _mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Id = deliverableId, ReviewerIds = [_sara.Id, _artLead.Id] }] }, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
+
+        await _sara.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = _task, DeliverableId = deliverableId, Comment = "Too close to the work" }, Ct);
+
+        DeliverableView deliverable = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        Assert.Single(deliverable.Rounds);
+        Assert.Equal("Too close to the work", Assert.Single(deliverable.Declines).Reason);
+    }
+
+    [Fact]
     public async Task Required_reviewer_cannot_decline_but_can_hand_off_required_slot_and_team_routed_hand_stays_in_routed_team()
     {
         await _artLead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, RequiredReviewerIds = [_artLead.Id] }, Ct);

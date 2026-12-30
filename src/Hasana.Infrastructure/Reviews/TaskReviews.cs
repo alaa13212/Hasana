@@ -146,7 +146,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return await db.Drafts.Where(draft => draft.AuthorId == me && draft.Deliverable!.ReviewId == reviewId).Select(draft => draft.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
     }
 
-    /// <summary>Who declined to review the rounds of <paramref name="review" /> that wait, the first to do so first, by the id of the round.</summary>
+    /// <summary>Who declined to review the rounds of <paramref name="review" /> that wait, each with the reason they gave last and in the order they gave it, by the id of the round.</summary>
     private async Task<ILookup<long, ReviewDeclineView>> ReadDeclinesAsync(WorkReview review, CancellationToken cancellationToken)
     {
         long[] waitingIds = review.Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.CurrentRound.Id).ToArray();
@@ -154,7 +154,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             ? []
             : await db.RoundAsks.AsNoTracking()
                 .Where(ask => ask.Ending == AskEnding.Declined && ask.Person != null && waitingIds.Contains(ask.ReviewRoundId!.Value))
-                .OrderBy(ask => ask.EndedAt)
+                .OrderBy(ask => ask.EndedAt).ThenBy(ask => ask.Id)
                 .Select(ask => new
                 {
                     RoundId = ask.ReviewRoundId!.Value,
@@ -164,7 +164,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
                         .OrderBy(entry => entry.At).ThenBy(entry => entry.Id).Select(entry => entry.To).FirstOrDefault(),
                 })
                 .ToListAsync(cancellationToken);
-        return declines.DistinctBy(decline => (decline.RoundId, decline.Person.Id)).ToLookup(decline => decline.RoundId, decline => ReviewDeclineView.From(decline.Person, decline.Reason ?? string.Empty));
+        return declines.AsEnumerable().Reverse().DistinctBy(decline => (decline.RoundId, decline.Person.Id)).Reverse().ToLookup(decline => decline.RoundId, decline => ReviewDeclineView.From(decline.Person, decline.Reason ?? string.Empty));
     }
 
     /// <summary>Who cancelled the request for the current rounds of <paramref name="review" />; null when nobody did or a round waits.</summary>

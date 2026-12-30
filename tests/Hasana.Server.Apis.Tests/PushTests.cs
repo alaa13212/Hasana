@@ -48,6 +48,20 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
         Assert.Equal((await PushOf(Huda).GetAsync(Ct)).PublicKey, Assert.Single(Service.Signers).Key);
     }
 
+    [Theory]
+    [InlineData("Sketch", "Sketch: Out of office")]
+    [InlineData("", "Out of office")]
+    public async Task A_declined_review_goes_with_its_deliverable_and_the_reason(string deliverable, string body)
+    {
+        await ChooseAsync(NoticeTopic.RestOfActivity, true);
+        await Huda.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = TaskId, Deliverables = [new DeliverableForm { Name = deliverable, ReviewerIds = [Mona.Id] }] }, Ct);
+
+        await Mona.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = TaskId, DeliverableId = await Mona.FirstDeliverableIdAsync(TaskId), Comment = "Out of office" }, Ct);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(body, Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "body")));
+    }
+
     [Fact]
     public async Task A_message_carries_the_start_of_the_comment_as_it_reads_when_it_is_sent()
     {

@@ -30,8 +30,8 @@ public static class TaskAttentionExtensions
             return task.Requester?.Name;
 
         IReadOnlyList<DeliverableView> deliverables = task.Review?.Deliverables ?? [];
-        if (deliverables.FirstOrDefault(deliverable => deliverable.IsAskedAnew()) is { } unasked)
-            return task.AskerAnewOf(unasked)?.Name;
+        if (deliverables.FirstOrDefault(deliverable => deliverable.IsLackingReviewer()) is { } lacking)
+            return task.ReviewerAskerOf(lacking)?.Name;
 
         if (task.IsWaitingOnReview())
             return null;
@@ -56,9 +56,9 @@ public static class TaskAttentionExtensions
         task.Review is { } review
         && (review.Deliverables.Any(deliverable => (deliverable.CanAnswer && deliverable.IsAnswerNeededFrom(personId))
                                                    || deliverable.CanRoute
-                                                   || (deliverable.CanResubmit && task.ReworkerOf(deliverable).Id == personId)
+                                                   || (deliverable.CanResubmit && deliverable.IsSentBack() && task.ReworkerOf(deliverable).Id == personId)
                                                    || (deliverable.IsStalled && review.CanChange)
-                                                   || (deliverable.IsAskedAnew() && review.CanChange && task.AskerAnewOf(deliverable)?.Id == personId))
+                                                   || (deliverable.IsLackingReviewer() && review.CanChange && task.ReviewerAskerOf(deliverable)?.Id == personId))
             || (task is { Status: WorkStatus.ReviewRejected, CanEdit: true } && review.Deliverables.Any(deliverable => deliverable.IsSentBack() && task.ReworkerOf(deliverable).Id == personId)));
 
     /// <summary>Whether the person may give a verdict on the task's review or route it.</summary>
@@ -73,7 +73,7 @@ public static class TaskAttentionExtensions
         decision.IsOpen && (decision.CanAnswer || decision.CanRoute || decision.CanAskAgain || decision is { IsStalled: true, CanChange: true });
 
     /// <summary>Whether the deliverable, which the review needs, stands still until its Author asks someone.</summary>
-    private static bool IsAskedAnew(this DeliverableView deliverable) => deliverable is { IsUnasked: true, IsOptional: false };
+    private static bool IsLackingReviewer(this DeliverableView deliverable) => deliverable is { IsUnasked: true, IsOptional: false };
 
     private static bool IsAnswerNeededFrom(this DeliverableView deliverable, long? personId) =>
         deliverable.Outcome == ReviewOutcome.Pending && deliverable.WaitingOn.Any(person => person.Id == personId);
@@ -84,5 +84,5 @@ public static class TaskAttentionExtensions
     private static PersonSummary ReworkerOf(this TaskDetail task, DeliverableView deliverable) => task.Assignee ?? deliverable.Rounds[^1].Author;
 
     /// <summary>Who asks someone to review <paramref name="deliverable" />, which nobody is asked to: its Author, or the assignee in place of a deactivated one.</summary>
-    private static PersonSummary? AskerAnewOf(this TaskDetail task, DeliverableView deliverable) => deliverable.IsAuthorDeactivated ? task.Assignee : deliverable.Rounds[^1].Author;
+    private static PersonSummary? ReviewerAskerOf(this TaskDetail task, DeliverableView deliverable) => deliverable.IsAuthorDeactivated ? task.Assignee : deliverable.Rounds[^1].Author;
 }

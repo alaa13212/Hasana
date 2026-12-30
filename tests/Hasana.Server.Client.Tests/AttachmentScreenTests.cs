@@ -433,6 +433,34 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#round-attach-5-ended"));
     }
 
+    [Fact]
+    public async Task Files_held_for_the_task_go_there_though_the_round_takes_files_again_which_newly_picked_ones_go_to()
+    {
+        UseLanguage("en");
+        Reviewed(new ReviewerView(HUDA));
+        IRenderedComponent<TaskPane> pane = Show();
+        await EndRoundAsync(pane);
+        pane.Find("#round-attach-5-file").Change("hero.png");
+        await TakeFilesAgainAsync();
+
+        pane.Find("#round-attach-5-instead").Click();
+        Assert.DoesNotContain(AttachmentRoutes.DELIVERABLE_PARAMETER, Assert.Single(_files.Sent).Address, StringComparison.Ordinal);
+
+        await EndRoundAsync(pane);
+        pane.Find("#round-attach-5-file").Change("hero.png");
+        await TakeFilesAgainAsync();
+        pane.Find("#round-attach-5-file").Change("lobby.png");
+
+        Assert.Contains(AttachmentRoutes.DELIVERABLE_PARAMETER, _files.Sent[^1].Address, StringComparison.Ordinal);
+        Assert.Empty(pane.FindAll("#round-attach-5-ended"));
+
+        Task TakeFilesAgainAsync()
+        {
+            Reviewed(new ReviewerView(HUDA));
+            return pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        }
+    }
+
     /// <summary>Has the round that waits approved elsewhere, which takes no more attachments.</summary>
     private async Task EndRoundAsync(IRenderedComponent<TaskPane> pane)
     {

@@ -276,6 +276,9 @@
     /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
     private string ActionClass => IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
 
+    /// <summary>The section outlet that the dialog for a link of the deliverable with <paramref name="deliverableId" /> stands in, among those of <paramref name="place" />.</summary>
+    public static string AttachPlaceOf(string place, long deliverableId) => $"{place}-attach-{deliverableId}";
+
     protected override Task OnParametersSetAsync()
     {
         _answered.UnionWith((LastRead.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAnswer).Select(deliverable => deliverable.Id));
@@ -368,9 +371,6 @@
         _guard.Forget();
         Fill(review);
     }
-
-    /// <summary>The section outlet that the dialog for a link of the deliverable with <paramref name="deliverableId" /> stands in, among those of <paramref name="place" />.</summary>
-    public static string AttachPlaceOf(string place, long deliverableId) => $"{place}-attach-{deliverableId}";
 
     /// <summary>What adds a file or a link to a deliverable's current round, or to the task once the round takes none; nothing for a person who could not since the task opened.</summary>
     private RenderFragment AttachTo(DeliverableView deliverable) => __builder =>
