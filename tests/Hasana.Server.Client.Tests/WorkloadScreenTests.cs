@@ -326,9 +326,9 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Spring release", "Campaign", "Private task")]
-    [InlineData("ar", "Spring release", "Campaign", "مهمة خاصة")]
-    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap_or_a_short_one_would_grow_into_the_next(string code, string project, string other, string hidden)
+    [InlineData("en", "\u2066", "Private task")]
+    [InlineData("ar", "\u2067", "مهمة خاصة")]
+    public void Clicking_a_person_opens_their_row_with_task_bars_on_the_days_they_span_stacked_when_they_overlap_or_the_name_beside_a_short_one_would_meet_the_next(string code, string towards, string hidden)
     {
         UseLanguage(code);
         IRenderedComponent<WorkloadPage> page = RenderPage();
@@ -340,14 +340,53 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         Assert.Equal("ltr", page.Find("#workload-tasks-1-4").Closest(".workload-scroll")!.GetAttribute("dir"));
         Assert.Equal(
         [
-            "is-view --from: 1; --to: 4; --row: 1|Sketch the hero|\u2068Sketch the hero\u2069 · \u2068" + project + "\u2069",
-            "is-view --from: 2; --to: 10; --row: 2|Rig|\u2068Rig\u2069 · \u2068" + project + "\u2069",
-            "is-other --from: 4; --to: 5; --row: 3|Brochure · Campaign|\u2068Brochure\u2069 · \u2068" + other + "\u2069",
-            "is-private --from: 5; --to: 22; --row: 4|" + hidden + "|" + hidden,
+            "is-view --from: 1; --to: 4; --row: 1; --name-days: 21|Sketch the hero|" + towards + "\u2068Sketch the hero\u2069 · \u2068Spring release\u2069\u2069",
+            "is-view --from: 2; --to: 10; --row: 2; --name-days: 20|Rig|" + towards + "\u2068Rig\u2069 · \u2068Spring release\u2069\u2069",
+            "is-other --from: 4; --to: 5; --row: 3; --name-days: 18|Brochure · Campaign|" + towards + "\u2068Brochure\u2069 · \u2068Campaign\u2069\u2069",
+            "is-private --from: 5; --to: 22; --row: 4; --name-days: 17|" + hidden + "|" + towards + "\u2068" + hidden + "\u2069\u2069",
         ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar =>
             $"{bar.ClassList[^1]} {bar.GetAttribute("style")}|{string.Join(' ', bar.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}|{bar.GetAttribute("title")}"));
-        Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
+        Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task-label [dir]"), name => Assert.Equal("auto", name.GetAttribute("dir")));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "ltr")]
+    [InlineData("ar", "rtl")]
+    public void A_bar_runs_left_to_right_as_its_weeks_do_while_its_name_follows_the_page(string code, string direction)
+    {
+        UseLanguage(code);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task"), bar => Assert.Equal("ltr", bar.Closest("[dir]")!.GetAttribute("dir")));
+        Assert.Equal(TASKS.Length, page.FindAll("#workload-tasks-1-4 .workload-task-label").Count);
+        Assert.All(page.FindAll("#workload-tasks-1-4 .workload-task-label"), label => Assert.Equal(direction, label.GetAttribute("dir")));
+    }
+
+    [Fact]
+    public void A_short_bar_at_the_end_of_the_weeks_has_its_name_before_it_on_days_its_row_keeps_clear()
+    {
+        UseLanguage("en");
+        Answer(
+        [
+            new WorkloadTask(10, "Sketch", null, WEEK, WEEK, WorkloadTaskKind.InView),
+            new WorkloadTask(11, "Rig", null, WEEK.AddDays(6), WEEK.AddDays(6), WorkloadTaskKind.InView),
+            new WorkloadTask(12, "Ink", null, WEEK.AddDays(13), WEEK.AddDays(13), WorkloadTaskKind.InView),
+            new WorkloadTask(13, "Print", null, WEEK.AddDays(13), WEEK.AddDays(20), WorkloadTaskKind.InView),
+        ], new WorkloadWeek(WEEK, 2, 0, 0), new WorkloadWeek(WEEK.AddDays(7), 2, 0, 0));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-toggle-1-4").Click();
+
+        Assert.Equal(
+        [
+            "False --from: 1; --to: 2; --row: 1; --name-days: 6",
+            "False --from: 7; --to: 8; --row: 1; --name-days: 8",
+            "True --from: 14; --to: 15; --row: 2; --name-days: 6",
+            "True --from: 14; --to: 15; --row: 3; --name-days: 6",
+        ], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => $"{bar.ClassList.Contains("is-named-before")} {bar.GetAttribute("style")}"));
     }
 
     [Fact]
@@ -375,6 +414,40 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
         Assert.True(isShown);
         Assert.DoesNotContain("is-shown", page.Find("#workload-tasks-1-4 .workload-task").ClassList);
+    }
+
+    [Fact]
+    public async Task A_name_shown_whole_stays_so_when_a_live_update_changes_the_next_bar_of_its_row()
+    {
+        UseLanguage("en");
+        WorkloadTask sketch = new(10, "Sketch", null, WEEK, WEEK, WorkloadTaskKind.InView);
+        WorkloadTask rig = new(11, "Rig", null, WEEK.AddDays(6), WEEK.AddDays(6), WorkloadTaskKind.InView);
+        WorkloadWeek[] weeks = [new(WEEK, 2, 0, 0), new(WEEK.AddDays(7), 0, 0, 0)];
+        Answer([sketch, rig], weeks);
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+        page.Find("#workload-tasks-1-4 .workload-task").Click();
+        Answer([sketch, rig with { StartDate = WEEK.AddDays(7), DueDate = WEEK.AddDays(7) }], weeks);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Workload, ART)));
+
+        page.WaitForAssertion(() => Assert.Contains("--name-days: 7", page.Find("#workload-tasks-1-4 .workload-task").GetAttribute("style"), StringComparison.Ordinal));
+        Assert.Equal([true, false], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => bar.ClassList.Contains("is-shown")));
+    }
+
+    [Fact]
+    public async Task Of_two_private_bars_on_the_same_days_only_the_one_tapped_shows_its_whole_name()
+    {
+        UseLanguage("en");
+        WorkloadTask hidden = new(null, null, null, WEEK, WEEK, WorkloadTaskKind.Private);
+        Answer([hidden, hidden], new WorkloadWeek(WEEK, 0, 0, 2));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+
+        page.FindAll("#workload-tasks-1-4 .workload-task")[1].Click();
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Workload, ART)));
+
+        Assert.Equal([false, true], page.FindAll("#workload-tasks-1-4 .workload-task").Select(bar => bar.ClassList.Contains("is-shown")));
     }
 
     [Fact]

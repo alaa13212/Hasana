@@ -6582,6 +6582,9 @@
   <data name="Reassign" xml:space="preserve">
     <value>إعادة الإسناد</value>
   </data>
+  <data name="ReassignNobodyElse" xml:space="preserve">
+    <value>لا يوجد شخص آخر في هذا العرض يمكنه تولي هذه المهمة.</value>
+  </data>
   <data name="WorkloadHandOffByDragging" xml:space="preserve">
     <value>لا يمكنك إسنادها إليه مباشرة. اسحب المهمة إلى صفّه لتسليمها إلى طلبات فريق {0}.</value>
   </data>

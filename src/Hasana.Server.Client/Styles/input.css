@@ -13045,7 +13045,7 @@
         visibility: hidden;
     }
 
-    .check-reason {
+    .blocked-reason {
         max-inline-size: min(18rem, 100vw - 2rem);
         padding: 0.5rem 0.75rem;
         border: 1px solid var(--color-base-300);
@@ -13060,7 +13060,7 @@
     }
 
     @supports (position-area: block-end) {
-        .check-reason {
+        .blocked-reason {
             position-area: block-end span-inline-end;
             position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
             inset: auto;
@@ -13823,23 +13823,17 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* A bar is tinted with its kind's colour and marked at its start the way the legend draws the kind. A short bar grows past its days to show the
-       start of its name, as the lane keeps its row clear for; its title holds the whole name. */
+    /* A bar covers exactly its task's days, tinted with its kind's colour and marked at its start the way the legend draws the kind. The name starts in
+       the bar and runs on past a short one, up to the next bar in its row; its title holds the whole name. */
     .workload-task {
         position: relative;
         grid-column: var(--from) / var(--to);
         grid-row: var(--row);
-        justify-self: start;
+        isolation: isolate;
         display: flex;
-        gap: 0.25rem;
-        inline-size: calc(100% - 4px);
-        min-inline-size: 5rem;
         margin-inline: 2px;
-        padding-block: 0.2rem;
-        padding-inline: 0.65rem 0.4rem;
-        overflow: hidden;
-        --workload-tint: color-mix(in oklab, var(--workload-kind) 14%, transparent);
-        background: linear-gradient(var(--workload-tint), var(--workload-tint)) var(--color-base-100);
+        --workload-name-room: calc((100% + 6px) / (var(--to) - var(--from)) * var(--name-days) - 6px);
+        background: var(--color-base-100);
         border: 1px solid var(--color-base-300);
         border-radius: 0.35rem;
         font-size: 0.75rem;
@@ -13848,17 +13842,12 @@
         cursor: pointer;
     }
 
-    /* A bar's part in one week, laid over it so a click says which week was clicked. The lane's days run the same way in every language, so in an
-       Arabic bar a part starts from the bar's end. */
+    /* A bar's part in one week, laid over it so a click says which week was clicked. */
     .workload-task-week {
         position: absolute;
         inset-block: 0;
         inset-inline-start: calc((var(--week-from) - var(--from)) / (var(--to) - var(--from)) * 100%);
         inline-size: calc((var(--week-to) - var(--week-from)) / (var(--to) - var(--from)) * 100%);
-    }
-
-    .workload-task[dir="rtl"] .workload-task-week {
-        inset-inline-start: calc((var(--to) - var(--week-to)) / (var(--to) - var(--from)) * 100%);
     }
 
     .workload-task::before {
@@ -13867,41 +13856,90 @@
         inset-block: 0;
         inset-inline-start: 0;
         inline-size: 0.3rem;
+        border-start-start-radius: calc(0.35rem - 1px);
+        border-end-start-radius: calc(0.35rem - 1px);
         background: var(--workload-fill);
     }
 
-    .workload-task > span {
+    .workload-task::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: calc(0.35rem - 1px);
+        background: color-mix(in oklab, var(--workload-kind) 14%, transparent);
+    }
+
+    /* A task's name, over its bar and beside it. The bar runs left to right in every language, and the name with the page. */
+    .workload-task-label {
+        position: relative;
+        display: flex;
+        flex: none;
+        gap: 0.25rem;
+        max-inline-size: var(--workload-name-room);
+        padding: 0.2rem 0.5rem;
+        overflow: hidden;
+    }
+
+    .workload-task.is-named-before {
+        justify-content: flex-end;
+    }
+
+    .workload-task.is-named-before > .workload-task-label {
+        margin-inline-end: 100%;
+    }
+
+    .workload-task.is-named-before > .workload-task-label[dir="rtl"] {
+        margin-inline: 100% 0;
+    }
+
+    .workload-task-label > span {
         flex: 0 1 auto;
         min-inline-size: 0;
     }
 
-    .workload-task > span,
-    .workload-task > span > div {
+    .workload-task-label > span,
+    .workload-task-label > span > div {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
     }
 
-    .workload-task > .workload-task-project {
+    .workload-task-label > .workload-task-project {
         display: flex;
         flex-shrink: 1000;
         gap: 0.25rem;
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
     }
 
-    /* A tapped bar grows past its days to show its whole name. */
+    /* A tapped bar's whole name shows on a card under the bar's fill, over the bars beside it. */
     .workload-task.is-shown {
         z-index: 1;
-        justify-self: start;
-        inline-size: max-content;
-        min-inline-size: max(5rem, calc(100% - 4px));
-        max-inline-size: 16rem;
+    }
+
+    .workload-task.is-shown > .workload-task-label {
         flex-wrap: wrap;
+        inline-size: max-content;
+        max-inline-size: max(16rem, 100%);
+        overflow: visible;
+    }
+
+    .workload-task.is-shown:not(.is-named-before) > .workload-task-label {
+        min-inline-size: 100%;
+    }
+
+    .workload-task.is-shown > .workload-task-label::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        border-radius: 0.35rem;
+        background: var(--color-base-100);
         box-shadow: 0 2px 6px color-mix(in oklab, var(--color-base-content) 18%, transparent);
     }
 
-    .workload-task.is-shown > span,
-    .workload-task.is-shown > span > div {
+    .workload-task.is-shown > .workload-task-label > span,
+    .workload-task.is-shown > .workload-task-label > span > div {
         white-space: normal;
         overflow-wrap: anywhere;
     }
@@ -17170,9 +17208,14 @@
             min-inline-size: 2.75rem;
         }
 
-        .workload-task {
+        .workload-task,
+        .workload-task-label {
             align-items: center;
             min-block-size: 2.75rem;
+        }
+
+        .workload-task-label {
+            align-content: center;
         }
     }
 
