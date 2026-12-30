@@ -276,6 +276,17 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_link_typed_without_a_scheme_is_sent_with_https()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#task-attach-link-url").Change("figma.com/file/abc");
+        pane.Find("#task-attach-link-form").Submit();
+
+        Assert.Equal("https://figma.com/file/abc", Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default))).Url);
+    }
+
+    [Fact]
     public void A_link_is_checked_before_it_is_sent()
     {
         UseLanguage("en");

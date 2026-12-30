@@ -6,7 +6,12 @@
     <label class="label" for="@WordsId">@Localizer["LinkWords"]</label>
     <input id="@WordsId" @ref="_wordsInput" class="input input-sm w-full" dir="auto" form="@NoFormId" autocomplete="off" @bind="_words" @bind:event="oninput"/>
     <label class="label" for="@AddressId">@Localizer["LinkAddress"]</label>
-    <input id="@AddressId" @ref="_addressInput" class="input input-sm w-full" dir="ltr" inputmode="url" form="@NoFormId" autocomplete="off" @bind="_address" @bind:event="oninput"/>
+    <input id="@AddressId" @ref="_addressInput" class="@($"input input-sm w-full {(_isRefused ? "input-error" : null)}".TrimEnd())" dir="ltr" inputmode="url" form="@NoFormId" autocomplete="off"
+           aria-describedby="@(_isRefused ? RefusalId : null)" aria-invalid="@(_isRefused ? "true" : null)" @bind="_address" @bind:event="oninput" @bind:after="() => _isRefused = false"/>
+    @if (_isRefused)
+    {
+        <p id="@RefusalId" class="text-sm text-error" role="alert">@Localizer["LinkNotAnAddress"]</p>
+    }
     <div class="flex gap-2">
         <ActionButton Id="@($"{Id}-set")" Class="btn-primary btn-sm" Text="@Localizer["LinkSet"]" IsDisabled="!CanSet" OnClick="SetAsync"/>
         <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="() => OnClose.InvokeAsync()"/>
@@ -18,6 +23,7 @@
     private ElementReference _addressInput;
     private string _words = string.Empty;
     private string _address = string.Empty;
+    private bool _isRefused;
 
     /// <summary>The box's element id, which the ids of its inputs start with.</summary>
     [Parameter, EditorRequired]
@@ -39,6 +45,8 @@
 
     private string AddressId => $"{Id}-address";
 
+    private string RefusalId => $"{Id}-refusal";
+
     /// <summary>The form of the inputs, which is not on the page: Enter in them sends nothing.</summary>
     private string NoFormId => $"{Id}-form";
 
@@ -52,7 +60,20 @@
             await (_words.Length == 0 ? _wordsInput : _addressInput).FocusAsync();
     }
 
-    private Task SetAsync() => CanSet ? OnSet.InvokeAsync(new LinkText(_words.Trim(), _address.ToLinkAddress())) : Task.CompletedTask;
+    private async Task SetAsync()
+    {
+        if (!CanSet)
+            return;
+
+        if (_address.ToLinkAddress() is { } address)
+        {
+            await OnSet.InvokeAsync(new LinkText(_words.Trim(), address));
+            return;
+        }
+
+        _isRefused = true;
+        await _addressInput.FocusAsync();
+    }
 
     private Task PressAsync(KeyboardEventArgs press) => press switch
     {

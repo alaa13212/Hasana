@@ -2712,6 +2712,9 @@
   <data name="LinkSet" xml:space="preserve">
     <value>Set link</value>
   </data>
+  <data name="LinkNotAnAddress" xml:space="preserve">
+    <value>Enter a web address.</value>
+  </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>Title (optional)</value>
   </data>
