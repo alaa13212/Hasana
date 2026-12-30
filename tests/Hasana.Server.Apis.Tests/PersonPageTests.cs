@@ -133,6 +133,9 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([new MemberWork(_mona.Id, 3, 1)], await PagesOf(_huda).GetTeamWorkAsync(_art, Ct));
         Assert.Equal([new MemberWork(_mona.Id, 2, 1)], await PagesOf(_omar).GetTeamWorkAsync(_art, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => PagesOf(_omar).GetTeamWorkAsync(TestWorkspace.UNKNOWN_ID, Ct));
+
+        await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_mona.Id, Ct);
+        Assert.Empty(await PagesOf(_huda).GetTeamWorkAsync(_art, Ct));
     }
 
     [Fact]

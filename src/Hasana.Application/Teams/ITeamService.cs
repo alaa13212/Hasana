@@ -10,10 +10,10 @@ public interface ITeamService
     /// <summary>Every team in the workspace with what the caller may do to each.</summary>
     Task<TeamList> GetTeamsAsync(CancellationToken cancellationToken);
 
-    /// <summary>The people who belong to a team, strongest role first; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    /// <summary>The people who belong to a team, without those deactivated, strongest role first; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken);
 
-    /// <summary>The people who belong to each team; a team without any is left out.</summary>
+    /// <summary>The people who belong to each team, without those deactivated; a team without any is left out.</summary>
     Task<IReadOnlyList<TeamRoster>> GetRostersAsync(CancellationToken cancellationToken);
 
     /// <summary>Every active person in the workspace, ordered by name, to pick from when adding someone to a team.</summary>
@@ -46,6 +46,12 @@ public interface ITeamService
 
     /// <summary>Removes a person from a team, under the same rule as <see cref="SetMemberAsync" />; their open tasks there stay assigned, to be reassigned.</summary>
     Task RemoveMemberAsync(long teamId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     How many open tasks need reassignment once a person leaves a team, private ones included; none for someone who is not in it. For those who may change who belongs to
+    ///     the team, as <see cref="SetMemberAsync" /> says.
+    /// </summary>
+    Task<int> CountTasksLeftByAsync(long teamId, long personId, CancellationToken cancellationToken);
 
     /// <summary>The team's current policies and policy change list; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<TeamPolicies> GetPoliciesAsync(long teamId, CancellationToken cancellationToken);

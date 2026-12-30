@@ -49,7 +49,9 @@ internal sealed class WidgetNumbersService(
 
         long[] teamIds = teams.Select(team => team.Id).ToArray();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        TeamNumbersReadout readout = new(await CountTasksAsync(teamIds, calendar, cancellationToken), await CountActiveProjectsAsync(teamIds, calendar.Today, cancellationToken));
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        Counting counting = new(teamIds, calendar, scope);
+        TeamNumbersReadout readout = new(await CountTasksAsync(counting, cancellationToken), await CountActiveProjectsAsync(counting, cancellationToken));
         return teams.Select(team => TeamNumbers.From(team, readout)).ToList();
     }
 
@@ -57,19 +59,22 @@ internal sealed class WidgetNumbersService(
     private static DateTimeOffset CompletedSince(WorkingCalendar calendar) => calendar.StartOf(calendar.Today.AddDays(1 - NumberFilters.COMPLETED_DAYS));
 
     /// <summary>How many tasks each of the teams has: those assigned through it, and those with no team in its projects.</summary>
-    private Task<Dictionary<long, TeamTaskCounts>> CountTasksAsync(IReadOnlyList<long> teamIds, WorkingCalendar calendar, CancellationToken cancellationToken)
+    private Task<Dictionary<long, TeamTaskCounts>> CountTasksAsync(Counting counting, CancellationToken cancellationToken)
     {
-        DateTimeOffset since = CompletedSince(calendar);
+        long[] teamIds = counting.TeamIds;
+        DateTimeOffset since = CompletedSince(counting.Calendar);
+        IQueryable<TaskItem> readable = db.Tasks.Where(counting.Scope.Tasks);
         IQueryable<TaskItem> inIntake = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
         return db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN)
             .Where(task => task.ClosedAt == null || task.ClosedAt >= since)
-            .SelectTested(db.IsLateOn(calendar.Today), (task, isLate) => new
+            .SelectTested(db.IsLateOn(counting.Calendar.Today), (task, isLate) => new
             {
                 TeamId = task.AssigneeTeamId ?? task.Project.TeamId,
                 IsOpen = task.ClosedAt == null,
                 IsLate = isLate,
                 IsInIntake = inIntake.Any(item => item.Id == task.Id),
                 IsUnderReview = task.Status == WorkStatus.InReview || task.Status == WorkStatus.AwaitingDecision,
+                IsReadable = readable.Any(item => item.Id == task.Id),
             })
             .Where(task => teamIds.Contains(task.TeamId))
             .GroupBy(task => task.TeamId)
@@ -81,15 +86,25 @@ internal sealed class WidgetNumbersService(
                 Completed = team.Count(task => !task.IsOpen),
                 InIntake = team.Count(task => task.IsInIntake),
                 UnderReview = team.Count(task => task.IsUnderReview),
+                Hidden = team.Count(task => !task.IsReadable),
             })
             .ToDictionaryAsync(team => team.TeamId, cancellationToken);
     }
 
-    /// <summary>How many Delivery projects each of the teams has that are neither completed, archived nor starting after <paramref name="today" />.</summary>
-    private Task<Dictionary<long, int>> CountActiveProjectsAsync(IReadOnlyList<long> teamIds, DateOnly today, CancellationToken cancellationToken) =>
-        db.Projects.Where(Project.IsActive)
+    /// <summary>How many Delivery projects each of the teams has that are neither completed, archived nor starting after today.</summary>
+    private Task<Dictionary<long, TeamProjectCounts>> CountActiveProjectsAsync(Counting counting, CancellationToken cancellationToken)
+    {
+        long[] teamIds = counting.TeamIds;
+        DateOnly today = counting.Calendar.Today;
+        IQueryable<Project> readable = db.Projects.Where(counting.Scope.Projects);
+        return db.Projects.Where(Project.IsActive)
             .Where(project => teamIds.Contains(project.TeamId) && project.Kind == ProjectKind.Delivery && project.CompletedAt == null && (project.StartDate == null || project.StartDate <= today))
+            .Select(project => new { project.TeamId, IsReadable = readable.Any(own => own.Id == project.Id) })
             .GroupBy(project => project.TeamId)
-            .Select(team => new { TeamId = team.Key, Count = team.Count() })
-            .ToDictionaryAsync(team => team.TeamId, team => team.Count, cancellationToken);
+            .Select(team => new TeamProjectCounts { TeamId = team.Key, Active = team.Count(), Hidden = team.Count(project => !project.IsReadable) })
+            .ToDictionaryAsync(team => team.TeamId, cancellationToken);
+    }
+
+    /// <summary>The teams whose work is counted, the calendar that dates it and what the reader may read.</summary>
+    private readonly record struct Counting(long[] TeamIds, WorkingCalendar Calendar, ReadScope Scope);
 }

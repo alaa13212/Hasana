@@ -14,4 +14,7 @@ public sealed class TeamTaskCounts
     public int InIntake { get; init; }
 
     public int UnderReview { get; init; }
+
+    /// <summary>How many of the tasks counted the reader cannot read.</summary>
+    public int Hidden { get; init; }
 }

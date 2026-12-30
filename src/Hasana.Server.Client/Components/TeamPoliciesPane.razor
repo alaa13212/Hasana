@@ -44,7 +44,7 @@
                         }
                         else
                         {
-                            <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="ids => _form.DispatcherIds = ids"/>
+                            <PeopleField Id="policy-dispatchers" Label="@Localizer.Name(TeamPolicy.Dispatchers)" People="DispatcherCandidates" Value="@(_form.DispatcherIds ?? [])" ValueChanged="ids => _form.DispatcherIds = ids" PersonNote="JoiningNote"/>
                         }
                     </RefusalForm>
                     @if (_isSaved)
@@ -58,6 +58,14 @@
                         <p id="preview-claiming">@(_form.IsClaimingAllowed ? Localizer["PreviewClaimingOn"] : Localizer["PreviewClaimingOff"])</p>
                         <p id="preview-form-required">@FormRequirementPreview</p>
                         <p id="preview-dispatchers">@DispatcherPreview()</p>
+                        @if (Joining.Count > 0)
+                        {
+                            <p id="preview-dispatchers-joining">@Localizer.WithUserText("PreviewDispatchersJoining", new ListedText(Joining))</p>
+                        }
+                        @if (Staying.Count > 0)
+                        {
+                            <p id="preview-dispatchers-staying">@Localizer.WithUserText("PreviewDispatchersStaying", new ListedText(Staying))</p>
+                        }
                         <p id="preview-triage-target">@Localizer["PreviewTriageTarget".PluralKey(PreviewedTarget), PreviewedTarget]</p>
                     </section>
                 }
@@ -140,6 +148,14 @@
     private IReadOnlyList<PersonSummary> DispatcherCandidates =>
         _people.Where(person => _members.All(member => member.PersonId != person.Id || member.Role != TeamRole.Lead)).ToList();
 
+    /// <summary>The names of the people outside the team that saving the form brings into it.</summary>
+    private IReadOnlyList<string> Joining =>
+        _form.DispatcherIds is { } ids ? _people.Where(person => ids.Contains(person.Id) && IsOutside(person)).Select(person => person.Name).ToList() : [];
+
+    /// <summary>The names of the Dispatchers that saving the form makes Members.</summary>
+    private IReadOnlyList<string> Staying =>
+        _form.DispatcherIds is { } ids ? _policies.Shown!.Dispatchers.Where(dispatcher => !ids.Contains(dispatcher.PersonId)).Select(dispatcher => dispatcher.Name).ToList() : [];
+
     /// <summary>What the Form requirement does as the form stands.</summary>
     private string FormRequirementPreview =>
         Localizer[!_form.IsFormRequired ? "PreviewFormRequiredOff" : _policies.Shown!.HasOpenForm ? "PreviewFormRequiredOn" : "PreviewFormRequiredIdle"];
@@ -193,6 +209,10 @@
         DeliverableKindView kind = _policies.Shown!.DeliverableKinds.FirstOrDefault(own => own.Id == form.Id)?.With(form) ?? DeliverableKindView.From(form, --_unsavedId);
         return _policies.MakeAsync(policies => policies.With(kind), () => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None));
     }
+
+    private bool IsOutside(PersonSummary person) => _members.All(member => member.PersonId != person.Id);
+
+    private string? JoiningNote(PersonSummary person) => IsOutside(person) ? Localizer["JoinsTeam"].Value : null;
 
     private RenderFragment DispatcherPreview()
     {

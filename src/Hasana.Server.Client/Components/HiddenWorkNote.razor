@@ -1,0 +1,20 @@
+@inject IStringLocalizer<Strings> Localizer
+
+@if (HasTasks || HasProjects)
+{
+    <p id="@Id" class="hidden-work-note">@Localizer[HasTasks && HasProjects ? "IncludesHiddenTasksAndProjects" : HasTasks ? "IncludesHiddenTasks" : "IncludesHiddenProjects"]</p>
+}
+
+@code {
+    /// <summary>The element id of the note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Whether the numbers shown count tasks their reader cannot read.</summary>
+    [Parameter]
+    public bool HasTasks { get; set; }
+
+    /// <summary>Whether the numbers shown count projects their reader cannot read.</summary>
+    [Parameter]
+    public bool HasProjects { get; set; }
+}

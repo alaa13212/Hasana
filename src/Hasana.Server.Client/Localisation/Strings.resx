@@ -315,6 +315,36 @@
   <data name="RemoveMember" xml:space="preserve">
     <value>Remove {0}</value>
   </data>
+  <data name="RemoveMemberTitle" xml:space="preserve">
+    <value>Remove {0} from the team?</value>
+  </data>
+  <data name="RemoveMemberMessage" xml:space="preserve">
+    <value>{0} will no longer belong to {1}. Projects and goals they can then no longer own are left without an owner, and adding them back does not restore that.</value>
+  </data>
+  <data name="MemberTasksCounting" xml:space="preserve">
+    <value>Counting their open tasks…</value>
+  </data>
+  <data name="MemberTasksUncounted" xml:space="preserve">
+    <value>Their open tasks could not be counted. Those assigned to them in this team will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesNoTasks" xml:space="preserve">
+    <value>None of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksOne" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksTwo" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksFew" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksMany" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
+  <data name="MemberLeavesTasksOther" xml:space="preserve">
+    <value>{0} of their open tasks will need reassignment.</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
@@ -3127,10 +3157,19 @@
     <value>Only leads and Dispatchers assign tasks from this team's Intake.</value>
   </data>
   <data name="PreviewDispatchersNone" xml:space="preserve">
-    <value>No Dispatchers are set; only leads triage Intake.</value>
+    <value>No Dispatchers are set. The team's leads, and the leads and Dispatchers of teams above it, triage its Intake.</value>
   </data>
   <data name="PreviewDispatchersSome" xml:space="preserve">
     <value>Dispatchers who can triage Intake: {0}.</value>
+  </data>
+  <data name="JoinsTeam" xml:space="preserve">
+    <value>Joins the team</value>
+  </data>
+  <data name="PreviewDispatchersJoining" xml:space="preserve">
+    <value>Joining the team: {0}. They will see the private projects, portfolios and goals of this team and the teams below it.</value>
+  </data>
+  <data name="PreviewDispatchersStaying" xml:space="preserve">
+    <value>No longer Dispatchers: {0}. They stay in the team as Members. Remove them on the team page if they should leave it.</value>
   </data>
   <data name="PreviewTriageTargetZero" xml:space="preserve">
     <value>Intake items waiting longer than {0} working days are past target.</value>
@@ -5342,6 +5381,15 @@
   </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
+  </data>
+  <data name="IncludesHiddenTasks" xml:space="preserve">
+    <value>Includes private tasks you can't see</value>
+  </data>
+  <data name="IncludesHiddenProjects" xml:space="preserve">
+    <value>Includes private projects you can't see</value>
+  </data>
+  <data name="IncludesHiddenTasksAndProjects" xml:space="preserve">
+    <value>Includes private tasks and projects you can't see</value>
   </data>
   <data name="AssignedToYou" xml:space="preserve">
     <value>Assigned to you</value>

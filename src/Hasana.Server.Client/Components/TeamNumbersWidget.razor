@@ -18,6 +18,7 @@
             break;
         case [var only]:
             <NumberTiles Id="team-number" Numbers="CountedNumber.ListOf(only, Localizer)"/>
+            <HiddenWorkNote Id="team-numbers-hidden" HasTasks="only.HasHiddenTasks" HasProjects="only.HasHiddenProjects"/>
             break;
         case { } several:
             <TeamNumbersTable Id="team-numbers-table" Teams="several"/>

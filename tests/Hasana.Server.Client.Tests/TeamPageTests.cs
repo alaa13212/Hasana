@@ -7,14 +7,17 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class TeamPageTests : LocalisedContextBase
 {
+    public TeamPageTests() => Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
 
     [Theory]
     [InlineData("en", "Members", "Projects", "Goals", "Sub-teams", "Project templates", "Finished work", "Lead")]
@@ -131,7 +134,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Server.Hold<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
+        Remove(page, DefaultServerAnswers.SAAD);
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#remove-{DefaultServerAnswers.SAAD.Id}")));
         Assert.Equal([DefaultServerAnswers.MONA.Name], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
@@ -144,7 +147,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         page.Pick($"role-{DefaultServerAnswers.MONA.Id}", 1);
-        page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
+        Remove(page, DefaultServerAnswers.SAAD);
 
         MembershipForm change = Assert.Single(Server.Sent<ITeamService, MembershipForm>(service => service.SetMemberAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.MONA.Id, TeamRole.Dispatcher), (change.TeamId, change.PersonId, change.Role));
@@ -154,20 +157,94 @@ public sealed class TeamPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void Removing_a_member_a_rule_uses_names_the_rule_first(string code)
+    [InlineData("en", 0, "Remove \u2068Saad Al-Qahtani\u2069 from the team?", "None of their open tasks will need reassignment.")]
+    [InlineData("en", 3, "Remove \u2068Saad Al-Qahtani\u2069 from the team?", "3 of their open tasks will need reassignment.")]
+    [InlineData("ar", 0, "إزالة \u2068Saad Al-Qahtani\u2069 من الفريق؟", "لن تحتاج أي من مهامه المفتوحة إلى إعادة إسناد.")]
+    [InlineData("ar", 3, "إزالة \u2068Saad Al-Qahtani\u2069 من الفريق؟", "ستحتاج 3 مهام من مهامه المفتوحة إلى إعادة إسناد.")]
+    public void Removing_a_member_asks_first_and_tells_what_needs_reassignment_and_which_rules_use_them(string code, int taskCount, string title, string tasks)
     {
         UseLanguage(code);
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Server.AnswerOneRuleUse();
+        Server.Answer<ITeamService, int>(service => service.CountTasksLeftByAsync(0, 0, default), taskCount);
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
 
-        Assert.Equal(DefaultServerAnswers.CHARACTERS, page.AssertNamesRuleUse(Server, ("member-rules-rules", RuleThing.Person, [DefaultServerAnswers.SAAD.Id])).TeamId);
+        Assert.Equal(title, page.Find("#remove-member .dialog-title").TextContent.Trim());
+        Assert.Equal(tasks, page.Find("#remove-member-tasks").TextContent);
+        Assert.Equal(DefaultServerAnswers.CHARACTERS, page.AssertNamesRuleUse(Server, ("remove-member-uses-rules", RuleThing.Person, [DefaultServerAnswers.SAAD.Id])).TeamId);
+        RecordedCall counted = Assert.Single(Server.CallsTo<ITeamService>(service => service.CountTasksLeftByAsync(0, 0, default)));
+        Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.SAAD.Id), (counted.Argument<long>(), counted.Argument<long>(1)));
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
-        page.Find("#member-rules-confirm").Click();
+        AssertFitsAPhone(page);
+
+        page.Find("#remove-member-confirm").Click();
         Assert.Single(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Their open tasks could not be counted. Those assigned to them in this team will need reassignment.")]
+    [InlineData("ar", "تعذّر عدّ مهامه المفتوحة. ما أُسند إليه منها في هذا الفريق سيحتاج إلى إعادة إسناد.")]
+    public async Task A_member_whose_tasks_are_not_counted_in_time_can_still_be_removed(string code, string uncounted)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        Server.Hold<ITeamService, int>(service => service.CountTasksLeftByAsync(0, 0, default));
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
+        Assert.True(page.Find("#remove-member-confirm").HasAttribute("disabled"));
+
+        await page.InvokeAsync(() => clock.Advance(MemberDepartureNote.READ_LIMIT));
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#remove-member-confirm").HasAttribute("disabled")));
+        Assert.Equal(uncounted, page.Find("#remove-member-tasks").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Includes private tasks you can't see")]
+    [InlineData("ar", "تشمل مهام خاصة لا يمكنك رؤيتها")]
+    public void A_team_page_says_when_its_counts_include_tasks_the_reader_cannot_read(string code, string note)
+    {
+        UseLanguage(code);
+        TeamNumbers numbers = new(DefaultServerAnswers.CHARACTERS, "Characters", 7, 2, 4, 1, 3, 1) { HasHiddenProjects = true };
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [numbers]);
+        Assert.Empty(Show(DefaultServerAnswers.CHARACTERS).FindAll("#team-numbers-hidden"));
+
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [numbers with { HasHiddenTasks = true }]);
+        Assert.Equal(note, Show(DefaultServerAnswers.CHARACTERS).Find("#team-numbers-hidden").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Joins the team", "No Dispatchers are set. The team's leads, and the leads and Dispatchers of teams above it, triage its Intake.",
+        "Joining the team: هدى الحربي. They will see the private projects, portfolios and goals of this team and the teams below it.",
+        "No longer Dispatchers: منى السعود. They stay in the team as Members. Remove them on the team page if they should leave it.")]
+    [InlineData("ar", "ينضم إلى الفريق", "لا يوجد موزّعون. يفرز طلبات الفريق قادته، وقادة الفرق الأعلى منه وموزّعوها.",
+        "ينضمون إلى الفريق: هدى الحربي. وسيرون كل ما هو خاص من مشاريع ومحافظ وأهداف في هذا الفريق والفرق التي تحته.",
+        "لم يعودوا موزّعين: منى السعود. ويبقون في الفريق أعضاءً. أزلهم من صفحة الفريق إن كان عليهم مغادرته.")]
+    public void The_policy_preview_names_who_joins_the_team_and_who_stays_as_a_Member(string code, string joins, string none, string joining, string staying)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Lead, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers)));
+        Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [DefaultServerAnswers.HUDA, DefaultServerAnswers.MONA]);
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            _ => new TeamPolicies(DefaultServerAnswers.CHARACTERS, false, false, 2, [TeamMember.From(DefaultServerAnswers.MONA, TeamRole.Dispatcher)], [], [], []));
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
+        page.Find("#team-policies-button").Click();
+        Assert.Empty(page.FindAll("#preview-dispatchers-joining, #preview-dispatchers-staying"));
+
+        page.Find("#policy-dispatchers").Click();
+        Assert.Equal([joins], page.FindAll("#policy-dispatchers-options .picker-item-note").Select(note => note.TextContent));
+        page.Find("#policy-dispatchers").Click();
+        page.Find($"#policy-dispatchers-remove-{DefaultServerAnswers.MONA.Id}").Click();
+
+        Assert.Equal((none, staying), (page.Find("#preview-dispatchers").TextContent, page.Find("#preview-dispatchers-staying").TextContent));
+
+        page.Pick("policy-dispatchers", 0);
+        Assert.Equal(joining, page.Find("#preview-dispatchers-joining").TextContent);
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -179,7 +256,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Server.Refuse<ITeamService>(service => service.RemoveMemberAsync(0, 0, default), Refusal.MembershipChangeNotAllowed);
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        page.Find($"#remove-{DefaultServerAnswers.MONA.Id}").Click();
+        Remove(page, DefaultServerAnswers.MONA);
 
         Assert.Equal(message, page.Find("[role=alert].alert").TextContent);
     }
@@ -456,6 +533,13 @@ public sealed class TeamPageTests : LocalisedContextBase
         page.Find("#team-policies-button").Click();
 
         AssertFitsAPhone(page);
+    }
+
+    /// <summary>Asks to remove <paramref name="person" /> and confirms it.</summary>
+    private static void Remove(IRenderedComponent<TeamPage> page, PersonSummary person)
+    {
+        page.Find($"#remove-{person.Id}").Click();
+        page.Find("#remove-member-confirm").Click();
     }
 
     private IRenderedComponent<TeamPage> ShowPolicies(bool hasOpenForm, params PolicyChange[] changes)

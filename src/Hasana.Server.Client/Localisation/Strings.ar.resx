@@ -315,6 +315,36 @@
   <data name="RemoveMember" xml:space="preserve">
     <value>إزالة {0}</value>
   </data>
+  <data name="RemoveMemberTitle" xml:space="preserve">
+    <value>إزالة {0} من الفريق؟</value>
+  </data>
+  <data name="RemoveMemberMessage" xml:space="preserve">
+    <value>لن يكون {0} ضمن فريق {1} بعد ذلك. وتبقى المشاريع والأهداف التي لا يعود بإمكانه امتلاكها دون مالك، ولا تستعيدها إضافته من جديد.</value>
+  </data>
+  <data name="MemberTasksCounting" xml:space="preserve">
+    <value>يجري عدّ مهامه المفتوحة…</value>
+  </data>
+  <data name="MemberTasksUncounted" xml:space="preserve">
+    <value>تعذّر عدّ مهامه المفتوحة. ما أُسند إليه منها في هذا الفريق سيحتاج إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesNoTasks" xml:space="preserve">
+    <value>لن تحتاج أي من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesTasksOne" xml:space="preserve">
+    <value>ستحتاج مهمة واحدة من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesTasksTwo" xml:space="preserve">
+    <value>ستحتاج مهمتان من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesTasksFew" xml:space="preserve">
+    <value>ستحتاج {0} مهام من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesTasksMany" xml:space="preserve">
+    <value>ستحتاج {0} مهمة من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
+  <data name="MemberLeavesTasksOther" xml:space="preserve">
+    <value>ستحتاج {0} مهمة من مهامه المفتوحة إلى إعادة إسناد.</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>إزالة</value>
   </data>
@@ -3127,10 +3157,19 @@
     <value>القادة والموزّعون فقط يُسندون المهام من طلبات هذا الفريق.</value>
   </data>
   <data name="PreviewDispatchersNone" xml:space="preserve">
-    <value>لا يوجد موزّعون؛ القادة وحدهم يفرزون طلبات الفريق.</value>
+    <value>لا يوجد موزّعون. يفرز طلبات الفريق قادته، وقادة الفرق الأعلى منه وموزّعوها.</value>
   </data>
   <data name="PreviewDispatchersSome" xml:space="preserve">
     <value>الموزّعون القادرون على فرز طلبات الفريق: {0}.</value>
+  </data>
+  <data name="JoinsTeam" xml:space="preserve">
+    <value>ينضم إلى الفريق</value>
+  </data>
+  <data name="PreviewDispatchersJoining" xml:space="preserve">
+    <value>ينضمون إلى الفريق: {0}. وسيرون كل ما هو خاص من مشاريع ومحافظ وأهداف في هذا الفريق والفرق التي تحته.</value>
+  </data>
+  <data name="PreviewDispatchersStaying" xml:space="preserve">
+    <value>لم يعودوا موزّعين: {0}. ويبقون في الفريق أعضاءً. أزلهم من صفحة الفريق إن كان عليهم مغادرته.</value>
   </data>
   <data name="PreviewTriageTargetZero" xml:space="preserve">
     <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} يوم عمل تتجاوز الهدف.</value>
@@ -5342,6 +5381,15 @@
   </data>
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>المهام</value>
+  </data>
+  <data name="IncludesHiddenTasks" xml:space="preserve">
+    <value>تشمل مهام خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="IncludesHiddenProjects" xml:space="preserve">
+    <value>تشمل مشاريع خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="IncludesHiddenTasksAndProjects" xml:space="preserve">
+    <value>تشمل مهام ومشاريع خاصة لا يمكنك رؤيتها</value>
   </data>
   <data name="AssignedToYou" xml:space="preserve">
     <value>المُسندة إليك</value>

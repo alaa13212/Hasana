@@ -1,0 +1,70 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Rules
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject TimeProvider Clock
+@inject ILogger<MemberDepartureNote> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@($"{Id}-tasks")" class="mt-3" role="status">@TasksText</p>
+<RuleUseNote Id="@($"{Id}-uses")" Query="RuleUseQuery.Leaving(TeamId, PersonId)"/>
+
+@code {
+    /// <summary>How long the open tasks may take to be counted before the person can go on without their number.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
+    private int? _taskCount;
+    private bool _isCounting = true;
+
+    /// <summary>The dialog the note stands in, which cannot be confirmed while the tasks are counted.</summary>
+    [CascadingParameter]
+    private ConfirmDialog Dialog { get; set; } = null!;
+
+    /// <summary>What the element ids of the note's parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the team the person would leave.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>The id of the member, asked about once.</summary>
+    [Parameter, EditorRequired]
+    public long PersonId { get; set; }
+
+    private string TasksText => _taskCount switch
+    {
+        null => Localizer[_isCounting ? "MemberTasksCounting" : "MemberTasksUncounted"],
+        0 => Localizer["MemberLeavesNoTasks"],
+        { } count => Localizer["MemberLeavesTasks".PluralKey(count), count],
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Dialog.HoldConfirm();
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _isCounting = false;
+            Dialog.ReleaseConfirm();
+        }
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            _taskCount = await TeamService.CountTasksLeftByAsync(TeamId, PersonId, either.Token).WaitAsync(either.Token);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogWarning(exception, "Removing a member: counting the open tasks PersonId={PersonId} would leave in TeamId={TeamId} failed or timed out; they can be removed without the number.", PersonId, TeamId);
+        }
+    }
+}
