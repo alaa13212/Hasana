@@ -1848,4 +1848,16 @@ public enum Refusal
 
     /// <summary>A reviewer changes an approval that gave the task back to the person who handed it off.</summary>
     VerdictChangeAfterReturn,
+
+    /// <summary>The Daily routine would be on without a step.</summary>
+    DailyRoutineWithoutStep,
+
+    /// <summary>The Daily routine would be on for chosen teams with no team chosen that takes work.</summary>
+    DailyRoutineWithoutTeam,
+
+    /// <summary>A step chosen for the Daily routine is not one Hasana has.</summary>
+    UnknownDailyRoutineStep,
+
+    /// <summary>The Daily routine is neither for everyone nor for chosen teams.</summary>
+    UnknownDailyRoutineAudience,
 }

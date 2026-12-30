@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
@@ -61,11 +62,30 @@ public sealed class OrganisationSettingsForm
     [HourOfDay(Refusal.InvalidReminderHour)]
     public int ReminderHour { get; set; } = Organisation.DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether people have a Daily routine.</summary>
+    public bool IsDailyRoutineOn { get; set; }
+
+    /// <summary>Who has the Daily routine while it is on.</summary>
+    [DefinedValue(Refusal.UnknownDailyRoutineAudience)]
+    public DailyRoutineAudience DailyRoutineAudience { get; set; }
+
+    /// <summary>The ids of the teams chosen for the Daily routine, which count only while it is for chosen teams.</summary>
+    [NotEmpty(Refusal.DailyRoutineWithoutTeam, When = nameof(ShouldNameDailyRoutineTeam))]
+    public IReadOnlyList<long> DailyRoutineTeamIds { get; set; } = [];
+
+    /// <summary>The steps of the Daily routine.</summary>
+    [NotEmpty(Refusal.DailyRoutineWithoutStep, When = nameof(IsDailyRoutineOn))]
+    [DefinedValues(Refusal.UnknownDailyRoutineStep)]
+    public IReadOnlyList<DailyRoutineStep> DailyRoutineSteps { get; set; } = Organisation.DEFAULT_DAILY_ROUTINE_STEPS;
+
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; set; } = true;
 
     /// <summary>Whether a Form can be opened to anyone, with or without an account; while it cannot, one that was asks people to sign in.</summary>
     public bool CanOpenFormsToAnyone { get; set; }
+
+    /// <summary>Whether the Daily routine is on for chosen teams.</summary>
+    public bool ShouldNameDailyRoutineTeam => IsDailyRoutineOn && DailyRoutineAudience == DailyRoutineAudience.ChosenTeams;
 
     /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
     public static OrganisationSettingsForm From(OrganisationSettingValues settings)
@@ -91,6 +111,10 @@ public sealed class OrganisationSettingsForm
         IsSlackOn = IsSlackOn,
         CanSlackNamePrivateWork = CanSlackNamePrivateWork,
         ReminderHour = ReminderHour,
+        IsDailyRoutineOn = IsDailyRoutineOn,
+        DailyRoutineAudience = DailyRoutineAudience,
+        DailyRoutineTeamIds = DailyRoutineAudience == DailyRoutineAudience.ChosenTeams ? DailyRoutineTeamIds.Distinct().Order().ToArray() : [],
+        DailyRoutineSteps = DailyRoutineSteps.Distinct().Order().ToArray(),
         HasNamedFigures = HasNamedFigures,
         CanOpenFormsToAnyone = CanOpenFormsToAnyone,
     });
@@ -121,6 +145,10 @@ public sealed class OrganisationSettingsForm
         IsSlackOn = settings.IsSlackOn;
         CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork;
         ReminderHour = settings.ReminderHour;
+        IsDailyRoutineOn = settings.IsDailyRoutineOn;
+        DailyRoutineAudience = settings.DailyRoutineAudience;
+        DailyRoutineTeamIds = settings.DailyRoutineTeamIds;
+        DailyRoutineSteps = settings.DailyRoutineSteps;
         HasNamedFigures = settings.HasNamedFigures;
         CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;
     }

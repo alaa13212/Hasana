@@ -5,6 +5,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
@@ -172,6 +173,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
 
     public DbSet<PrivateNote> PrivateNotes => Set<PrivateNote>();
+
+    public DbSet<DailyRoutineDay> DailyRoutineDays => Set<DailyRoutineDay>();
 
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 

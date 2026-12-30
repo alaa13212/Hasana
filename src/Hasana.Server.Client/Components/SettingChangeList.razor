@@ -1,4 +1,5 @@
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.DailyRoutines
 @using Hasana.Domain.Organisations
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
@@ -27,12 +28,14 @@
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
-        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.PasswordSignIn => Switch(value),
+        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.DailyRoutine or OrganisationSetting.PasswordSignIn => Switch(value),
         OrganisationSetting.TimeZone => Words(value[0]),
         OrganisationSetting.WorkWeek => Words(Localizer.DayNames(value.Select(Enum.Parse<DayOfWeek>))),
         OrganisationSetting.DefaultLanguage => Words(Language.Find(value[0])?.NativeName ?? value[0]),
         OrganisationSetting.WeeklyCapacity => Capacity(value),
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
+        OrganisationSetting.DailyRoutinePeople => RoutinePeople(value),
+        OrganisationSetting.DailyRoutineSteps => Words(value.Count == 0 ? Localizer["NoValue"] : Localizer.ListOfWords(value.Select(step => Localizer.Name(Enum.Parse<DailyRoutineStep>(step))))),
         OrganisationSetting.TurnstileKeys or OrganisationSetting.SlackConnection => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),
@@ -80,6 +83,13 @@
         2 => Localizer.WithUserText("GroupMappedToAdmin", parts[0]),
         _ => Localizer.WithUserText("GroupMappedToRole", parts[0], Localizer.Name(Enum.Parse<TeamRole>(parts[1])), parts[2]),
     };
+
+    /// <summary>Who has the Daily routine as the change list recorded it: everyone, or chosen teams with their names.</summary>
+    private RenderFragment RoutinePeople(IReadOnlyList<string> parts)
+    {
+        string audience = Localizer.Name(Enum.Parse<DailyRoutineAudience>(parts[0]));
+        return parts.Count == 1 ? Words(audience) : Localizer.WithUserText("NamedValue", audience, new ListedText(parts.Skip(1).ToList()));
+    }
 
     private RenderFragment Count(string key, IReadOnlyList<string> value) =>
         @<span>@Localizer[key, value[0].ParseInvariant<int>()]</span>;

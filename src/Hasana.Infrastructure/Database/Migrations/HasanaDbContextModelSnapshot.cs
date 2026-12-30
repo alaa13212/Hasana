@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230143331_BranchRules";
+    public override string LastMigrationId => "20261230181030_DailyRoutineDays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1049,6 +1049,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_taken_saves_taken_at");
 
                 b.ToTable("taken_saves");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.DailyRoutineDay", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<int>("Outcome")
+                    .HasColumnType("integer")
+                    .HasColumnName("outcome");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_daily_routine_days");
+
+                b.ToTable("daily_routine_days");
             });
 
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
@@ -3948,6 +3968,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(7)")
                     .HasColumnName("colour");
 
+                b.Property<int>("DailyRoutineAudience")
+                    .HasColumnType("integer")
+                    .HasColumnName("daily_routine_audience");
+
+                b.PrimitiveCollection<int[]>("DailyRoutineSteps")
+                    .IsRequired()
+                    .HasColumnType("integer[]")
+                    .HasColumnName("daily_routine_steps");
+
+                b.PrimitiveCollection<long[]>("DailyRoutineTeamIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("daily_routine_team_ids");
+
                 b.Property<string>("DarkColour")
                     .HasMaxLength(7)
                     .HasColumnType("character varying(7)")
@@ -3984,6 +4018,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsAuthenticatorCodeRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_authenticator_code_required");
+
+                b.Property<bool>("IsDailyRoutineOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_daily_routine_on");
 
                 b.Property<bool>("IsPushOn")
                     .HasColumnType("boolean")
@@ -10989,6 +11027,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TaskRevision");
 
                 b.Navigation("TemplateChange");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.DailyRoutineDay", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_daily_routine_days_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>

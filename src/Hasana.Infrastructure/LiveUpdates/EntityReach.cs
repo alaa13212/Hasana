@@ -5,6 +5,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -96,6 +97,7 @@ internal static class EntityReach
         On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
+        On<DailyRoutineDay>(AddDailyRoutineDay),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),
@@ -275,6 +277,13 @@ internal static class EntityReach
     {
         reach.PersonIds.Add(section.PersonId);
         reach.Add(LiveItemKind.MyRules, section.PersonId);
+    }
+
+    /// <summary>Adds the person's own Daily routine once its day has ended.</summary>
+    private static void AddDailyRoutineDay(DailyRoutineDay day, SaveReach reach)
+    {
+        if (day.Outcome is DailyRoutineOutcome.Finished or DailyRoutineOutcome.Skipped)
+            reach.Add(LiveItemKind.DailyRoutine, day.PersonId);
     }
 
     private static void AddProject(long? projectId, SaveReach reach)
@@ -635,6 +644,9 @@ internal static class EntityReach
         if (change.OriginalTeamId is { } oldParentId)
             reach.ReseatedTeamIds.Add(oldParentId);
 
+        if (change.State == EntityState.Deleted || change.HasChanged(nameof(Team.RetiredAt)))
+            reach.Items.Add(LiveItem.DailyRoutineSettings);
+
         if (change.HasChanged(nameof(Team.Name)))
             reach.Items.UnionWith([LiveItem.ProjectList, LiveItem.PortfolioList, LiveItem.GoalList, new LiveItem(LiveItemKind.Intake, team.Id)]);
     }
@@ -648,6 +660,9 @@ internal static class EntityReach
 
     private static void AddPerson(PendingChange change, SaveReach reach)
     {
+        if (change.HasChanged(nameof(Person.IsWorkspaceAdmin)))
+            reach.Add(LiveItemKind.DailyRoutine, ((Person)change.Entity).Id);
+
         if (change.HasChanged(nameof(Person.DeactivatedAt)))
             reach.DeactivationIds.Add(((Person)change.Entity).Id);
 
@@ -659,5 +674,9 @@ internal static class EntityReach
     {
         reach.IsEveryIntakeReached |= change.HasChanged(nameof(Organisation.MemberCapacity));
         reach.IsEveryBacklogReached |= change.HasChanged(nameof(Organisation.BacklogCompletionWindowDays));
+        if (change.HasChanged(
+                nameof(Organisation.IsDailyRoutineOn), nameof(Organisation.DailyRoutineAudience), nameof(Organisation.DailyRoutineTeamIds), nameof(Organisation.DailyRoutineSteps),
+                nameof(Organisation.ReminderHour), nameof(Organisation.TimeZone), nameof(Organisation.WorkWeek)))
+            reach.Items.Add(LiveItem.DailyRoutineSettings);
     }
 }

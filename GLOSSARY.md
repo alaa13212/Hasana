@@ -461,8 +461,12 @@ The tie between a person and their one account in the Slack workspace the organi
 _Avoid_: Slack member, matched account
 
 **Reminder hour**:
-The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.
+The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day and the Daily routine appears; the Inbox has the reminders from the start of the day.
 _Avoid_: Quiet hours
+
+**Daily routine**:
+The steps a person goes through at the start of a Working day, each done by the work itself.
+_Avoid_: Morning ritual
 
 **Inbox**:
 A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.

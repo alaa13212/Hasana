@@ -11143,7 +11143,7 @@
     <value>ساعة التذكير</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل عبر قنوات الإشعارات ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
+    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل عبر قنوات الإشعارات ابتداءً من هذه الساعة بتوقيت المنظمة، وعندها يظهر الروتين اليومي.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع.</value>
@@ -16688,5 +16688,158 @@
   </data>
   <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>مستوفى</value>
+  </data>
+  <data name="DailyRoutine" xml:space="preserve">
+    <value>الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineRing" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات</value>
+  </data>
+  <data name="DailyRoutineRingDone" xml:space="preserve">
+    <value>الروتين اليومي: اكتمل</value>
+  </data>
+  <data name="DailyRoutineDone" xml:space="preserve">
+    <value>اكتملت خطوات اليوم</value>
+  </data>
+  <data name="DailyRoutineSkip" xml:space="preserve">
+    <value>تخطَّ اليوم</value>
+  </data>
+  <data name="DailyRoutineStart" xml:space="preserve">
+    <value>ابدأ</value>
+  </data>
+  <data name="DailyRoutineNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="DailyRoutineStepDone" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="DailyRoutineNothingPlanned" xml:space="preserve">
+    <value>لا شيء مخطط</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>راجع الوارد</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>عالج المهام المتأخرة</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>أجب عما ينتظر الرد</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>خطّط لعمل اليوم أو ما بعده</value>
+  </data>
+  <data name="DailyRoutineAudienceEveryone" xml:space="preserve">
+    <value>الجميع ما عدا الضيوف</value>
+  </data>
+  <data name="DailyRoutineAudienceChosenTeams" xml:space="preserve">
+    <value>فرق مختارة</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutine" xml:space="preserve">
+    <value>الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutinePeople" xml:space="preserve">
+    <value>من لديه الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSteps" xml:space="preserve">
+    <value>خطوات الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineHint" xml:space="preserve">
+    <value>في أيام العمل تظهر حلقة أعلى Hasana ترشد الشخص عبر هذه الخطوات ابتداءً من ساعة التذكير. لا تُرسل أي رسالة، ولا يرى أحد غيره إلى أين وصل.</value>
+  </data>
+  <data name="DailyRoutineTeams" xml:space="preserve">
+    <value>الفرق التي لديها الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineTeamsHint" xml:space="preserve">
+    <value>يشمل قادتها وموزّعيها وأعضاءها دون ضيوفها. ولا يشمل الفريق الفرعي إلا إذا اختير هو نفسه.</value>
+  </data>
+  <data name="DailyRoutineTeamsGone" xml:space="preserve">
+    <value>لا أحد لديه الروتين اليومي الآن: لم يعد أي فريق مختار مستخدمًا. اختر فريقًا آخر.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutStep" xml:space="preserve">
+    <value>اختر خطوة واحدة على الأقل للروتين اليومي.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutTeam" xml:space="preserve">
+    <value>اختر فريقًا واحدًا على الأقل يكون لديه الروتين اليومي.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineStep" xml:space="preserve">
+    <value>لا يعرف Hasana هذه الخطوة. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineAudience" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="DailyRoutineMinutesZero" xml:space="preserve">
+    <value>بقيت أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineMinutesOne" xml:space="preserve">
+    <value>بقيت نحو دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineMinutesTwo" xml:space="preserve">
+    <value>بقيت نحو دقيقتين</value>
+  </data>
+  <data name="DailyRoutineMinutesFew" xml:space="preserve">
+    <value>بقيت نحو {0} دقائق</value>
+  </data>
+  <data name="DailyRoutineMinutesMany" xml:space="preserve">
+    <value>بقيت نحو {0} دقيقة</value>
+  </data>
+  <data name="DailyRoutineMinutesOther" xml:space="preserve">
+    <value>بقيت نحو {0} دقيقة</value>
+  </data>
+  <data name="DailyRoutineLeftInboxZero" xml:space="preserve">
+    <value>لا جديد</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOne" xml:space="preserve">
+    <value>عنصر جديد</value>
+  </data>
+  <data name="DailyRoutineLeftInboxTwo" xml:space="preserve">
+    <value>عنصران جديدان</value>
+  </data>
+  <data name="DailyRoutineLeftInboxFew" xml:space="preserve">
+    <value>{0} عناصر جديدة</value>
+  </data>
+  <data name="DailyRoutineLeftInboxMany" xml:space="preserve">
+    <value>{0} عنصرًا جديدًا</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOther" xml:space="preserve">
+    <value>{0} عنصر جديد</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksZero" xml:space="preserve">
+    <value>لا متأخر</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOne" xml:space="preserve">
+    <value>مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksTwo" xml:space="preserve">
+    <value>مهمتان متأخرتان</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksFew" xml:space="preserve">
+    <value>{0} مهام متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksMany" xml:space="preserve">
+    <value>{0} مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOther" xml:space="preserve">
+    <value>{0} مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersZero" xml:space="preserve">
+    <value>لا شيء ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOne" xml:space="preserve">
+    <value>طلب ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersTwo" xml:space="preserve">
+    <value>طلبان ينتظران</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersFew" xml:space="preserve">
+    <value>{0} طلبات تنتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersMany" xml:space="preserve">
+    <value>{0} طلبًا ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
+    <value>{0} طلب ينتظر</value>
+  </data>
+  <data name="DailyRoutineAddTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
   </data>
 </root>
