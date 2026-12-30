@@ -201,14 +201,29 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
     public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count, TestContext.Current.CancellationToken);
 
-    /// <summary>Waits until a call waits for a lock that the open transaction of <paramref name="holder" /> holds.</summary>
-    public async Task WaitForBlockedByAsync(HasanaDbContext holder)
+    /// <summary>Waits until <paramref name="count" /> calls of this test wait for the open transaction of <paramref name="holder" /> to end, themselves or through others that wait for it.</summary>
+    public async Task WaitForBlockedByAsync(HasanaDbContext holder, int count = 1)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         int holderId = await holder.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync(cancellationToken);
         await using HasanaDbContext db = OpenDatabase();
-        IQueryable<bool> isBlocking = db.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND {holderId} = ANY(pg_blocking_pids(pid))) AS \"Value\"");
-        await PollUntilAsync(() => isBlocking.SingleAsync(cancellationToken), cancellationToken);
+        await PollUntilAsync(async () => await CountAsync() >= count, cancellationToken);
+
+        Task<int> CountAsync()
+        {
+            int[] connections = [.. _test.Connections.Keys];
+            return db.Database.SqlQuery<int>(
+                $"""
+                 WITH RECURSIVE waits AS MATERIALIZED (
+                     SELECT pid, unnest(pg_blocking_pids(pid)) AS blocker FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                 ), held_up (pid) AS (
+                     SELECT pid FROM waits WHERE blocker = {holderId}
+                     UNION
+                     SELECT waits.pid FROM waits INNER JOIN held_up ON waits.blocker = held_up.pid
+                 )
+                 SELECT count(*)::int AS "Value" FROM held_up WHERE pid = ANY({connections})
+                 """).SingleAsync(cancellationToken);
+        }
     }
 
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock, for a second at most, as some may end or wait for another before they reach one.</summary>
@@ -244,9 +259,9 @@ internal sealed class HasanaSession : IAsyncDisposable
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         await db.Database.ExecuteSqlAsync(stall, TestContext.Current.CancellationToken);
         Task<Refusal?> first = TestWorkspace.OutcomeAsync(calls.First);
-        await WaitForBlockedAsync(1).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
+        await WaitForBlockedByAsync(db).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
         Task<Refusal?> second = TestWorkspace.OutcomeAsync(calls.Second);
-        await WaitForBlockedAsync(2).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
+        await WaitForBlockedByAsync(db, 2).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
         await transaction.CommitAsync(TestContext.Current.CancellationToken);
         return (await first, await second);
     }

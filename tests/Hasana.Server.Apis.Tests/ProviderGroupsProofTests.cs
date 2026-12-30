@@ -6,7 +6,9 @@ using Hasana.Application.TeamSources;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -15,6 +17,9 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda Al-Harbi", Groups: ["administrators", "everyone"]);
+
+    /// <summary>The longest a command takes that waits for nobody.</summary>
+    private static readonly TimeSpan COMMAND_TIMEOUT = TimeSpan.FromSeconds(20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -121,6 +126,23 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task A_first_call_that_something_else_holds_up_on_its_way_still_goes_first()
+    {
+        await MapAdminsAsync("administrators");
+        await _server.SignInThroughProviderAsync(_admin, HUDA);
+        await using HasanaDbContext rival = _server.OpenDatabase();
+        await using IDbContextTransaction held = await rival.Database.BeginTransactionAsync(Ct);
+        await rival.HoldOrganisationAsync(Ct);
+
+        Task<(Refusal? First, Refusal? Second)> outcomes = _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", (SwitchAsync, AllowOnlyAnotherDomainAsync));
+        await _server.WaitForBlockedByAsync(rival);
+        await _server.LetQueueAsync(2);
+        await held.CommitAsync(Ct);
+
+        Assert.Equal((null, Refusal.NoAdminCouldSignIn), await outcomes);
+    }
+
+    [Fact]
     public async Task Another_provider_has_the_admin_sign_in_again_first()
     {
         await MapAdminsAsync("administrators");
@@ -217,6 +239,19 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
             lock (exits)
                 exits.Add(link is { IsMadeAdmin: true } ? ExitCodes.SUCCESS : ExitCodes.FAILURE);
         });
+    }
+
+    [Fact]
+    public async Task Admin_link_waits_for_no_change_to_the_organisation_of_another_test()
+    {
+        await LoseEveryAdminAsync();
+        await using HasanaSession other = HasanaServer.Start(postgres);
+        await SignInProviderTests.SetUpAsync(other);
+        await using HasanaDbContext db = other.OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.HoldOrganisationAsync(Ct);
+
+        Assert.Equal(ExitCodes.SUCCESS, await _server.RunAdminLinkAsync(new StringWriter(), HUDA.Email).WaitAsync(COMMAND_TIMEOUT, Ct));
     }
 
     /// <summary>Has the directory take the only workspace admin out of the admin group after its groups became the Team source.</summary>

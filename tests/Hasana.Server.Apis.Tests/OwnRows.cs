@@ -49,14 +49,13 @@ internal sealed partial class OwnRows
     /// <summary>Whether the test reads the rows of others too, so that PostgreSQL finds them as it does in an install.</summary>
     public bool IsReadingAll { get; set; }
 
-    /// <summary>Shows a program that does not know tests this test's people alone; the address of <paramref name="database" /> it finds them at.</summary>
+    /// <summary>Shows a program that does not know tests this test's install alone; the address of <paramref name="database" /> it finds it at.</summary>
     public async Task<string> ShowInstallAsync(string database, CancellationToken cancellationToken)
     {
         string schema = $"install_{Key}";
-        string shared = HasSharedAdmin ? "''" : $"'{Key}'";
         await using NpgsqlConnection connection = new(database);
         await connection.OpenAsync(cancellationToken);
-        await using NpgsqlCommand show = new($"CREATE SCHEMA IF NOT EXISTS {schema}; CREATE OR REPLACE VIEW {schema}.people AS SELECT * FROM public.people WHERE test IN ({shared}, '{Key}')", connection);
+        await using NpgsqlCommand show = new($"CREATE SCHEMA IF NOT EXISTS {schema}; {OwnInstall.ViewsIn(schema, this)}", connection);
         await show.ExecuteNonQueryAsync(cancellationToken);
         return new NpgsqlConnectionStringBuilder(database) { SearchPath = $"{schema},public", Pooling = false }.ConnectionString;
     }
