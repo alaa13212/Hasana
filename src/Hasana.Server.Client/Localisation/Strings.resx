@@ -7815,8 +7815,11 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>No status yet</value>
   </data>
-  <data name="NoStatusSinceReopening" xml:space="preserve">
+  <data name="StatusGapSinceReopening" xml:space="preserve">
     <value>No status since reopening</value>
+  </data>
+  <data name="StatusGapNotCurrent" xml:space="preserve">
+    <value>No current status</value>
   </data>
   <data name="CompletingLeavesOpenOne" xml:space="preserve">
     <value>{0} open task stays open.</value>
@@ -16029,8 +16032,11 @@
   <data name="StalledUntilAsked" xml:space="preserve">
     <value>This cannot go on until you ask somebody else.</value>
   </data>
-  <data name="StalledUntilAuthorAsks" xml:space="preserve">
+  <data name="StalledUntilPersonAsks" xml:space="preserve">
     <value>Waiting for {0} to ask somebody else.</value>
+  </data>
+  <data name="StalledUntilOneOfLeadsAsks" xml:space="preserve">
+    <value>Waiting for one of the leads ({0}) to ask somebody else.</value>
   </data>
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>Waiting for somebody else to be asked.</value>

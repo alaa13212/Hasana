@@ -31,10 +31,12 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         activity.Record(task, transition.Activity);
         bool didAwait = task.IsWithReviewers;
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
-        if (transition.Reviews.TakeStalls(task) is { Count: > 0 } stalls)
+        long[] leadIds = transition.Reviews.IsLeftToLeads(task.IsClosed) ? (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId] : [];
+        if (transition.Reviews.TakeStalls(task, leadIds) is { Count: > 0 } stalls)
             await notices.ProduceStalledAsync(task, stalls, cancellationToken);
 
-        if (task.IsWithReviewers && !didAwait)
+        bool isWithLeads = leadIds.Length > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
+        if ((task.IsWithReviewers && !didAwait) || isWithLeads)
             await places.ForgetBackAsync([task], cancellationToken);
 
         DateOnly? due = task.DueDate;
@@ -62,7 +64,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await ReturnAsync(task, back, cancellationToken);
 
         bool hasLeftWaiting = (didAwait || transition.WaitedSince is not null) && !task.IsWithReviewers && !task.IsClosed;
-        if (hasLeftWaiting && !transition.IsCalledOff)
+        if (hasLeftWaiting && !transition.IsCalledOff && !isWithLeads)
             await places.BringBackAsync(task, cancellationToken);
 
         bool isReopened = transition.PreviousStatus.IsClosed() && !transition.Status.IsClosed();

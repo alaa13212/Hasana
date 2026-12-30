@@ -128,7 +128,7 @@ public sealed class DirectoryScreenTests : LocalisedContextBase
         UseLanguage(code);
         ProjectSummary project = DefaultServerAnswers.PROJECTS[1] with { CanEdit = true, Status = new ProjectStatusReadout(null, IsLate: true) };
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [project with { Id = 11, Status = new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true) }, project with { Id = 12 }, project with { Id = 13, Status = new ProjectStatusReadout(null, HasNoneSinceReopening: true, IsLate: true) }, project with { Id = 14, Status = default }]);
+            [project with { Id = 11, Status = new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true) }, project with { Id = 12 }, project with { Id = 13, Status = new ProjectStatusReadout(null, Gap: StatusGap.SinceReopening, IsLate: true) }, project with { Id = 14, Status = default }]);
         Server.Hold<IStatusUpdateService, long>(service => service.PostAsync(default!, default));
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();

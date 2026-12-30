@@ -48,7 +48,9 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
     private static ProjectStatusReadout StatusOf(StatusRow row, WorkingCalendar calendar)
     {
         bool isLate = ScheduleOf(row, calendar).OwingAfter(LatestOf(row)) is { IsLate: true };
-        return row.LatestValue is null || row.IsGivenStatus ? ProjectStatusReadout.Saying(row.LatestValue, isLate) : ProjectStatusReadout.SinceReopening(isLate);
+        return row.LatestValue is null || row.IsGivenStatus
+            ? ProjectStatusReadout.Saying(row.LatestValue, isLate)
+            : ProjectStatusReadout.Without(row.IsReopened ? StatusGap.SinceReopening : StatusGap.NotCurrent, isLate);
     }
 
     private static StatusSchedule ScheduleOf(StatusRow row, WorkingCalendar calendar) =>

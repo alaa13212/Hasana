@@ -224,7 +224,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Post($$"""{"title":"Done","status_type":"complete","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
         long project = await ImportAsync();
         ProjectSummary listed = (await _workspace.Server.Api<IProjectService>(_lead.Browser).GetProjectsAsync(Ct)).Single(item => item.Id == project);
-        Assert.Equal((false, null, true), (listed.IsCompleted, listed.Status.Value, listed.Status.HasNoneSinceReopening));
+        Assert.Equal((false, null, StatusGap.NotCurrent), (listed.IsCompleted, listed.Status.Value, listed.Status.Gap));
 
         await CheckOnAsync(FIRST_DUE);
         Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue));

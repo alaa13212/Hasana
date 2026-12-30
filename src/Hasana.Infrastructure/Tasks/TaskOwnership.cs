@@ -1,3 +1,4 @@
+using Hasana.Application.Jobs;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
@@ -9,12 +10,13 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach, IActivityLog activity, IProjectActivityLog projectActivity, IRuleChecks rules, IChangeActor actor, TimeProvider clock) : ITaskOwnership
+internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach, IActivityLog activity, IProjectActivityLog projectActivity, IRuleChecks rules, IChangeActor actor, IJobQueue jobs, TimeProvider clock) : ITaskOwnership
 {
     public async Task<IReadOnlyList<long>> PassOnAsync(PassOn passOn, CancellationToken cancellationToken)
     {
@@ -46,6 +48,10 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
             await reach.ReachOfHandOverAsync(db, handOver with { TaskIds = affectedIds }, cancellationToken)), cancellationToken);
         await db.RequireOpenTasksOfTeamsInUseAsync(affectedIds, cancellationToken);
         await rules.QueueUsersAsync(new NamedThings(RuleThing.Task, affectedIds), cancellationToken);
+        long[] stalledIds = await db.Tasks.IgnoreQueryFilters().PossiblyLeftToLeads().Where(task => affectedIds.Contains(task.Id)).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        if (stalledIds.Length > 0)
+            await jobs.EnqueueAsync(new RecheckReviews { TaskIds = stalledIds }, cancellationToken);
+
         if (!await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == toProjectId && project.Kind != ProjectKind.Delivery, cancellationToken))
             return;
 

@@ -9,6 +9,8 @@ internal sealed class JobQueue(HasanaDbContext db, TimeProvider clock) : IJobQue
     public Task EnqueueAsync<TJob>(TJob job, CancellationToken cancellationToken) where TJob : notnull =>
         EnqueueAtAsync(job, clock.GetUtcNow(), cancellationToken);
 
+    public void EnqueueOnSave<TJob>(TJob job) where TJob : notnull => db.Jobs.Add(ToRow(job, clock.GetUtcNow()));
+
     public Task EnqueueAllAsync<TJob>(IEnumerable<TJob> queued, CancellationToken cancellationToken) where TJob : notnull
     {
         DateTimeOffset now = clock.GetUtcNow();

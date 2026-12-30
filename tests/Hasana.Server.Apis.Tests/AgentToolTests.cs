@@ -249,8 +249,8 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = _project, IsCompleted = false }, Ct);
         AgentProject reopened = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
 
-        Assert.Equal((StatusUpdateValue.Complete, false), (completed.Status, completed.HasNoStatusSinceReopening));
-        Assert.Equal((null, true), (reopened.Status, reopened.HasNoStatusSinceReopening));
+        Assert.Equal((StatusUpdateValue.Complete, null), (completed.Status, completed.StatusGap));
+        Assert.Equal((null, StatusGap.SinceReopening), (reopened.Status, reopened.StatusGap));
         Assert.Equal(StatusUpdateValue.Complete, reopened.LatestStatusUpdate!.Summary.Value);
     }
 

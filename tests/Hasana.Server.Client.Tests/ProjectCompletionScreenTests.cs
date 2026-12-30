@@ -121,15 +121,16 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "At risk", "No status yet", "No status since reopening", "Status late")]
-    [InlineData("ar", "معرّض للخطر", "لا حالة بعد", "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
-    public void The_header_of_an_open_Delivery_project_shows_its_status_or_the_lack_of_one_with_the_late_mark(string code, string atRisk, string none, string reopened, string late)
+    [InlineData("en", "At risk", "No status yet", "No status since reopening", "No current status", "Status late")]
+    [InlineData("ar", "معرّض للخطر", "لا حالة بعد", "لا حالة منذ إعادة الفتح", "لا حالة حاليًا", "تحديث الحالة متأخر")]
+    public void The_header_of_an_open_Delivery_project_shows_its_status_or_the_lack_of_one_with_the_late_mark(string code, string atRisk, string none, string reopened, string notCurrent, string late)
     {
         UseLanguage(code);
 
         Assert.Equal((atRisk, late), HeaderStandingOf(new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true)));
         Assert.Equal((none, late), HeaderStandingOf(new ProjectStatusReadout(null, IsLate: true)));
-        Assert.Equal((reopened, null), HeaderStandingOf(new ProjectStatusReadout(null, HasNoneSinceReopening: true)));
+        Assert.Equal((reopened, null), HeaderStandingOf(new ProjectStatusReadout(null, Gap: StatusGap.SinceReopening)));
+        Assert.Equal((notCurrent, null), HeaderStandingOf(new ProjectStatusReadout(null, Gap: StatusGap.NotCurrent)));
 
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
         Assert.Empty(Show().FindAll("#project-standing"));

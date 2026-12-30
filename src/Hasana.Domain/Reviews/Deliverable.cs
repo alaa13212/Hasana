@@ -3,6 +3,7 @@ using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One part of the work under review, with its own reviewers, approval rule and numbered rounds.</summary>
 [Index(nameof(ReviewId))]
-public sealed class Deliverable : IWorkRecord, ISearchable
+public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
 {
     public const int MAX_NAME_LENGTH = 100;
 
@@ -39,8 +40,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether the deliverable sits with its reviewers, or with the team asked to route it, as <see cref="NoteAwaited" /> last noted.</summary>
     public bool IsAwaited { get; set; }
 
-    /// <summary>Whether its Author, or the assignee in place of a deactivated one, was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
-    public bool IsStallTold { get; set; }
+    /// <summary>The ids of those told that it is stalled, for as long as it is.</summary>
+    public long[] StallToldIds { get; set; } = [];
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
@@ -184,6 +185,12 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
+    long IStallable.StalledById => Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId;
+
+    long IStallable.AuthorId => CurrentRound.AuthorId;
+
+    Person? IStallable.Author => CurrentRound.Author;
+
     /// <summary>Notes on the deliverable and each of its reviewers whether an answer is waited for from them.</summary>
     public void NoteAwaited()
     {
@@ -232,14 +239,6 @@ public sealed class Deliverable : IWorkRecord, ISearchable
             reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, ReviewRound: round));
 
         return reminders;
-    }
-
-    /// <summary>Who stalls the deliverable and whom to tell, once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
-    public Stall? TakeStall(bool isTaskClosed)
-    {
-        bool isNew = IsStalled && !isTaskClosed && !IsStallTold;
-        IsStallTold = IsStalled && !isTaskClosed;
-        return isNew ? new Stall(Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId, CurrentRound.AuthorId) : null;
     }
 
     /// <summary>

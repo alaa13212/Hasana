@@ -48,21 +48,29 @@ public sealed class StalledReviewTests
     }
 
     [Fact]
-    public void A_stall_is_told_once_until_the_person_is_back()
+    public void A_stall_is_told_once_to_each_of_the_Author_and_the_leads_until_the_person_is_back()
     {
         (WorkReview review, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA, OMAR], [], ApprovalRule.All, null));
         TaskItem task = new() { Id = 1, Status = WorkStatus.InReview };
         TaskReviewState state = new(review, [], IsCompletedByApproval: true);
-        Assert.Empty(state.TakeStalls(task));
+        Assert.Empty(state.TakeStalls(task, [LINA]));
 
         Deactivate(deliverable, SARA);
-        Assert.Equal([new Stall(SARA, MONA)], state.TakeStalls(task));
-        Assert.Empty(state.TakeStalls(task));
+        Assert.Equal([new Stall(SARA, MONA)], state.TakeStalls(task, [LINA]));
+        Assert.Empty(state.TakeStalls(task, [LINA]));
 
         deliverable.Reviewers.Single(reviewer => reviewer.PersonId == SARA).Person.DeactivatedAt = null;
-        Assert.Empty(state.TakeStalls(task));
+        Assert.Empty(state.TakeStalls(task, [LINA]));
         Deactivate(deliverable, SARA);
-        Assert.Equal([new Stall(SARA, MONA)], state.TakeStalls(task));
+        Assert.Equal([new Stall(SARA, MONA)], state.TakeStalls(task, [LINA]));
+
+        deliverable.CurrentRound.Author = new Person { Id = MONA, DeactivatedAt = NOW };
+        Assert.Empty(state.TakeStalls(task, []));
+        Assert.Equal([new Stall(SARA, LINA)], state.TakeStalls(task, [LINA]));
+        Assert.Equal([new Stall(SARA, OMAR)], state.TakeStalls(task, [OMAR]));
+        Assert.Empty(state.TakeStalls(task, [LINA, OMAR]));
+        deliverable.CurrentRound.Author.DeactivatedAt = null;
+        Assert.Empty(state.TakeStalls(task, [LINA]));
     }
 
     [Fact]
