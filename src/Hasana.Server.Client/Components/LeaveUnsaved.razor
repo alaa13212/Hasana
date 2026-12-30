@@ -32,6 +32,10 @@
     [Parameter]
     public Func<bool>? IsLostOnClosing { get; set; }
 
+    /// <summary>Whether the page at an address still holds the changes, so that going there loses none; null where every move loses them.</summary>
+    [Parameter]
+    public Func<string, bool>? IsKeptAt { get; set; }
+
     /// <summary>Saves what it can before the person is asked; null where nothing saves itself.</summary>
     [Parameter]
     public Func<Task>? Settle { get; set; }
@@ -113,7 +117,7 @@
     private async Task HoldAsync(LocationChangingContext leaving)
     {
         string target = leaving.TargetLocation;
-        if (_isLeaving || target == _agreedTarget || await IsNothingLostAsync())
+        if (_isLeaving || target == _agreedTarget || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
             return;
 
         leaving.PreventNavigation();

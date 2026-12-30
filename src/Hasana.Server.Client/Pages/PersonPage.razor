@@ -129,7 +129,7 @@ else
             }
         </ChildContent>
         <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" FindProject="ProjectOf" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
+            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" FindProject="ProjectOf" Hand="@(Page is null ? null : HandOf(Page))" KeepsNewTaskAt="IsPersonsPage" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
         </Pane>
     </PaneLayout>
 }
@@ -335,7 +335,13 @@ else
     });
 
     /// <summary>Opens the pane of a new task that is given to the person.</summary>
-    private Task BeginTaskAsync() => _pane!.BeginTaskAsync(new NewTaskHand(PersonSummary.Named(PersonId, Page!.Name), Page.Teams.Select(team => team.Id).ToList(), ASSIGN_ID));
+    private Task BeginTaskAsync() => _pane!.BeginTaskAsync(HandOf(Page!));
+
+    /// <summary>Whom a new task begun here is given to: the person <paramref name="page" /> is about.</summary>
+    private static NewTaskHand HandOf(PersonDetail page) => new(PersonSummary.Named(page.Id, page.Name), page.Teams.Select(team => team.Id).ToList(), ASSIGN_ID);
+
+    /// <summary>Whether <paramref name="path" /> is that of a person's page.</summary>
+    private static bool IsPersonsPage(string path) => $"/{path}".StartsWith($"{PersonLink.ROOT}/", StringComparison.Ordinal);
 
     private void Open(long taskId) => Navigation.NavigateTo(PathWith(Layout, taskId));
 

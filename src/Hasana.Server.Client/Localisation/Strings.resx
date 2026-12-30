@@ -14460,6 +14460,12 @@
   <data name="SuggestedPick" xml:space="preserve">
     <value>Suggested</value>
   </data>
+  <data name="TaskLeftIntake" xml:space="preserve">
+    <value>The task is no longer in the Intake.</value>
+  </data>
+  <data name="TaskLeftIntakeTo" xml:space="preserve">
+    <value>The task is no longer in the Intake. {0} has it now.</value>
+  </data>
   <data name="QuestionSent" xml:space="preserve">
     <value>Question sent to {0}</value>
   </data>

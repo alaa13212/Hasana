@@ -40,7 +40,10 @@
             }
         </div>
     </div>
-    <LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !IsOfNote && !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
+    @if (IsAskingOnLeave)
+    {
+        <LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
+    }
 }
 
 @code {
@@ -71,6 +74,10 @@
     /// <summary>Whether the task is being made of a Private note.</summary>
     [Parameter]
     public bool IsOfNote { get; set; }
+
+    /// <summary>Whether the person is asked before they leave what was typed, unless something around the help asks.</summary>
+    [Parameter]
+    public bool IsAskingOnLeave { get; set; } = true;
 
     /// <summary>Whether only projects that take a task of the person's own would do.</summary>
     [Parameter]

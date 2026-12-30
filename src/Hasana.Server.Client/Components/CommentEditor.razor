@@ -15,6 +15,7 @@
         </BesideSubmit>
     </RefusalForm>
 </div>
+<LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !_isSending && IsChanged" Settle="() => _field!.FlushAsync()" OnStay="() => Elements.FocusAsync(Id)"/>
 
 @code {
     private readonly EditCommentForm _form = new();
@@ -49,6 +50,8 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    private bool IsChanged => _form.Body != Comment.Markdown;
+
     protected override void OnInitialized()
     {
         _form.CommentId = Comment.Id;
@@ -64,7 +67,7 @@
     /// <summary>Hides the editor while the words are sent, and shows it again with them when they are refused.</summary>
     private async Task SendAsync(EditCommentForm form)
     {
-        if (form.Body == Comment.Markdown)
+        if (!IsChanged)
             return;
 
         CommentEdit edit = new(form.CommentId, new WrittenWords(form.Body, await _field!.ReadHtmlAsync(), Clock.GetUtcNow()));
@@ -95,7 +98,7 @@
             return;
 
         await _field!.FlushAsync();
-        if (_form.Body == Comment.Markdown)
+        if (!IsChanged)
             await OnClose.InvokeAsync();
     }
 }

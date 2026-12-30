@@ -123,6 +123,51 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public void Closing_a_form_with_an_answer_asks_first_and_staying_opens_it_with_the_answer(string code, string asks)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AssignmentForms> dialog = Assign();
+        dialog.Find("#question-3").Change("A3");
+
+        dialog.Find(DIALOG).TriggerEvent("onclose", EventArgs.Empty);
+
+        Assert.Equal(["assignment-form", "assignment-form-leave-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, dialog.Find("#assignment-form-leave-dialog-title").TextContent);
+        dialog.Find("#assignment-form-leave-stay").Click();
+        Assert.Equal("assignment-form", _elements.OpenedDialogs[^1]);
+        Assert.Equal("A3", dialog.Find("#question-3").GetAttribute("value"));
+        dialog.Find(DIALOG).TriggerEvent("onclose", EventArgs.Empty);
+        dialog.Find("#assignment-form-leave").Click();
+        Assert.Empty(dialog.FindAll(DIALOG));
+        Assert.Empty(_assigned);
+    }
+
+    [Theory]
+    [InlineData("send-without-form")]
+    [InlineData("other-forms")]
+    public void Going_on_without_the_answers_given_asks_first(string button)
+    {
+        if (button == "other-forms")
+            Offer(BANNER, VIDEO);
+
+        IRenderedComponent<AssignmentForms> dialog = Assign();
+        if (button == "other-forms")
+            dialog.Find("#assignment-form-71").Click();
+
+        dialog.Find("#question-3").Change("A3");
+        dialog.Find($"#{button}").Click();
+
+        Assert.Equal("assignment-form-leave-dialog", _elements.OpenedDialogs[^1]);
+        Assert.Equal("A3", dialog.Find("#question-3").GetAttribute("value"));
+        Assert.Empty(_assigned);
+        dialog.Find("#assignment-form-leave").Click();
+        Assert.Empty(dialog.FindAll("#question-3"));
+        Assert.Equal(button == "send-without-form" ? 1 : 0, _assigned.Count);
+    }
+
+    [Theory]
     [InlineData("en", "20 Dec", "The task's Requester sets this date.", "No requested date")]
     [InlineData("ar", "20 ديسمبر", "يحدد طالب المهمة هذا التاريخ.", "لا تاريخ مطلوب")]
     public void A_date_the_Requester_settles_is_shown_and_not_asked(string code, string day, string why, string none)

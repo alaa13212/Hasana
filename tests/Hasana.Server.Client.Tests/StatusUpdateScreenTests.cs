@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -99,6 +100,27 @@ public sealed class StatusUpdateScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Equal(["Next", "Theirs"],
             Server.Sent<IStatusUpdateService, StatusUpdateEditForm>(service => service.EditAsync(default!, default)).Select(form => form.Previous.NextSteps)));
         Assert.Equal("Mine", page.Find("#status-update-title").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Closing_an_earlier_update_asks_before_a_changed_comment_on_it_is_lost()
+    {
+        UseLanguage("en");
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        Server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default),
+            new Dictionary<long, IReadOnlyList<CommentView>> { [EARLIER] = [DefaultServerAnswers.COMMENTS[1] with { Markdown = "Mine" }] });
+        IRenderedComponent<ProjectPage> page = ShowOverview();
+        page.Find($"#status-update-open-{EARLIER}").Click();
+        page.WaitForElement("#edit-status-update-comment-2").Click();
+        page.Find("#status-update-comment-edit-2").Input("Better");
+
+        page.Find($"#status-update-open-{EARLIER}").Click();
+
+        Assert.Equal(["status-update-comment-edit-2-leave-dialog"], elements.OpenedDialogs);
+        Assert.Single(page.FindAll("#status-update-comment-edit-2"));
+        page.Find("#status-update-comment-edit-2-leave").Click();
+        Assert.Empty(page.FindAll($"#status-update-{EARLIER}"));
     }
 
     [Theory]
