@@ -130,7 +130,29 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
 
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true));
 
-        Assert.Equal(ChangePasswordPage.ROUTE, OpenLink().Find("#change-password").GetAttribute("href"));
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+        Assert.Equal(ChangePasswordPage.ROUTE, page.Find("#change-password").GetAttribute("href"));
+        Assert.Equal(ForgotPasswordPage.ROUTE, page.Find("#ask-new-link").GetAttribute("href"));
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, false));
+        Assert.Single(OpenLink().FindAll("#forgot-ask-admin"));
+    }
+
+    [Theory]
+    [InlineData("en", "Home")]
+    [InlineData("ar", "الرئيسية")]
+    public void Someone_with_a_session_asks_for_a_reset_link_too(string code, string home)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true));
+
+        IRenderedComponent<ForgotPasswordPage> page = Render<ForgotPasswordPage>();
+
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+        Assert.Equal((home, Home.ROUTE), (page.Find("#go-home").TextContent, page.Find("#go-home").GetAttribute("href")));
+        page.Find("#email").Change("huda@alnoor.example");
+        page.Find("form").Submit();
+        Assert.Single(page.FindAll("#reset-link-sent"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -140,7 +162,7 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IPasswordResetService, PasswordResetDetails>(service => service.OpenAsync(default!, default), new PasswordResetDetails(true));
-        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.FOR_SIGN_IN_WITH_CODE);
+        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.ForSignInWithCode);
         IRenderedComponent<ResetPasswordPage> page = OpenLink();
         Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
 
@@ -176,7 +198,7 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
-        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(true));
+        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.ForProvider);
         IRenderedComponent<ResetPasswordPage> page = OpenLink();
 
         Assert.Equal(submit, page.Find("button[type=submit]").TextContent);

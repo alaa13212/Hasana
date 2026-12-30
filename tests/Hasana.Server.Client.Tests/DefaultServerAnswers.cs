@@ -389,7 +389,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
         server.Answer<IPasswordResetService, PasswordResetDetails>(service => service.OpenAsync(default!, default), new PasswordResetDetails(false));
-        server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
+        server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), SavedPassword.ForSessionHere);
 
         server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false, true));
         server.Answer<IAuthenticatorCodeService, AuthenticatorSetup>(service => service.StartSetupAsync(default), AUTHENTICATOR_SETUP);
@@ -447,7 +447,7 @@ internal static class DefaultServerAnswers
         server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, "Sara", TOKEN, false));
         server.Answer<IInviteService>(service => service.CancelAsync(0, default));
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
-        server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
+        server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), SavedPassword.ForSessionHere);
 
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));

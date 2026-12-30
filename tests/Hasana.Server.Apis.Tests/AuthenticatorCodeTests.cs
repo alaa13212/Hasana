@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.AuthenticatorCodes;
+using Hasana.Application.Import;
 using Hasana.Application.Invites;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
@@ -433,6 +434,48 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Requiring_codes_while_the_admins_own_code_is_being_removed_is_refused()
+    {
+        await using Install install = await OwnInstallAsync();
+        await install.AdminAddsACodeAsync();
+        OrganisationSettingsForm form = Form(await install.AdminSettings.GetAsync(Ct), isRequired: true);
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
+        await db.People.Where(person => person.IsWorkspaceAdmin)
+            .ExecuteUpdateAsync(person => person.SetProperty(admin => admin.EncryptedAuthenticatorSecret, (string?)null), Ct);
+
+        IOrganisationSettingsService settings = install.AdminSettings;
+        Task<Refusal?> requiring = TestWorkspace.OutcomeAsync(() => settings.ChangeAsync(form, Ct));
+        await install.Server.WaitForBlockedAsync(1);
+        await removal.CommitAsync(Ct);
+
+        Assert.Equal(Refusal.OwnAuthenticatorCodeMissing, await requiring);
+        Assert.False((await settings.GetAsync(Ct)).IsAuthenticatorCodeRequired);
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_is_not_counted_among_those_held_back()
+    {
+        await using Install install = await OwnInstallAsync();
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        string email = install.OmarEmail;
+        DateTimeOffset now = install.Server.Clock.GetUtcNow();
+        await db.People.Where(person => person.Email == email).ExecuteUpdateAsync(person => person.SetProperty(omar => omar.DeactivatedAt, now), Ct);
+
+        Assert.Equal(new MissingAuthenticatorCodes(1, IsOwnMissing: true), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Nobody_is_held_back_while_password_sign_in_is_off()
+    {
+        await using Install install = await OwnInstallAsync();
+        await SignInProviderTests.ConnectAsync(install.Server, install.AdminBrowser);
+        await SignInProviderTests.TurnPasswordSignInOffAsync(install.Server, install.AdminBrowser);
+
+        Assert.Equal(new MissingAuthenticatorCodes(0, IsOwnMissing: true), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
+    }
+
+    [Fact]
     public async Task A_call_held_back_for_a_missing_code_is_marked_so_and_no_other_refused_call_is()
     {
         await using Install install = await OwnInstallAsync();
@@ -447,6 +490,10 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.True(held.Headers.Contains(IAuthenticatorCodeGate.HELD_BACK_HEADER));
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.False(allowed.Headers.Contains(IAuthenticatorCodeGate.HELD_BACK_HEADER));
+        await install.OmarAddsACodeAsync();
+        HttpResponseMessage notAllowed = await omar.GetAsync($"/{RawCrawlRoutes.PREFIX}/1", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);
+        Assert.False(notAllowed.Headers.Contains(IAuthenticatorCodeGate.HELD_BACK_HEADER));
     }
 
     [Fact]
@@ -493,7 +540,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         IPasswordResetService resets = install.Server.Api<IPasswordResetService>(browser);
         Assert.True((await resets.OpenAsync(outbox.LastTokenTo(install.OmarEmail), Ct)).HasAuthenticatorCode);
         SavedPassword saved = await resets.ResetAsync(new PasswordResetForm { Token = outbox.LastTokenTo(install.OmarEmail), Password = "a brand new passphrase" }, Ct);
-        Assert.Equal(SavedPassword.FOR_SIGN_IN_WITH_CODE, saved);
+        Assert.Equal(SavedPassword.ForSignInWithCode, saved);
 
         ISignInService signIn = install.Server.Api<ISignInService>(browser);
         Assert.Null((await signIn.GetStateAsync(Ct)).Person);

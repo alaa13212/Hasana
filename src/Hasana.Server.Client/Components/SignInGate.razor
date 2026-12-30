@@ -37,6 +37,10 @@ else
     [Parameter]
     public RenderFragment? Visitor { get; set; }
 
+    /// <summary>Whether someone with a session sees the content too, in place of being sent to where they belong.</summary>
+    [Parameter]
+    public bool IsForSignedIn { get; set; }
+
     /// <summary>The sign-in state the content is shown for; null until it belongs here.</summary>
     private SignInState? _shownState;
 
@@ -66,7 +70,7 @@ else
 
     /// <summary>
     ///     The Setup page on a fresh install, the sign-in page without a session, the authenticator code page for a person
-    ///     who must add a code, otherwise the shell.
+    ///     who must add a code, otherwise the shell; <see cref="Route" /> for anyone with a session when <see cref="IsForSignedIn" />.
     /// </summary>
     private string RouteOf(SignInState state)
     {
@@ -74,6 +78,8 @@ else
             return SetupPage.ROUTE;
         if (state.Person is null)
             return Visitor is null ? SignInPage.ROUTE : Route;
+        if (IsForSignedIn)
+            return Route;
 
         return state.ShouldAddAuthenticatorCode && !Navigation.IsOn(AuthenticatorCodePage.ROUTE) ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }

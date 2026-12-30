@@ -178,6 +178,22 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.Equal(new FinishedProviderSignIn(null, handedBack), finished);
     }
 
+    [Fact]
+    public async Task A_page_asked_for_that_does_not_fit_in_a_cookie_is_dropped_and_the_sign_in_goes_on()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+        CookieContainer browser = new();
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        string asked = "/search?" + new string('&', ReturnPath.MAX_LENGTH - 10);
+        Assert.Equal(asked, ReturnPath.Read(asked));
+
+        string address = await signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = HasanaServer.BROWSER_ADDRESS, ReturnPath = asked }, Ct);
+
+        Assert.Equal(new FinishedProviderSignIn(null), await signIn.FinishProviderSignInAsync(server.Provider.SignIn(address, SARA), Ct));
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+    }
+
     [Theory]
     [InlineData("forged state", null)]
     [InlineData(null, "access_denied")]

@@ -419,6 +419,26 @@ public sealed class OfflineShellTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_save_that_ends_on_this_device_as_the_person_signs_out_is_asked_about_and_kept()
+    {
+        Server.Answer<ISignInService>(service => service.SignOutAsync(default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body =>
+        {
+            body.OpenComponent<LeaveUnsaved>(0);
+            body.AddComponentParameter(1, nameof(LeaveUnsaved.IsUnsaved), (Func<bool>)(() => false));
+            body.AddComponentParameter(2, nameof(LeaveUnsaved.Settle), (Func<Task>)(() => Unsent.KeepAsync(TextOf(null))));
+            body.CloseComponent();
+        }));
+
+        await shell.InvokeAsync(Services.GetRequiredService<ISignOut>().SignOutAsync);
+
+        shell.WaitForAssertion(() => Assert.Contains("sign-out-question", _elements.OpenedDialogs));
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        Assert.Equal("Ink", Unsent.Find(PLACE)?.Text);
+        Assert.NotEmpty(_storage.Values);
+    }
+
+    [Fact]
     public async Task A_sign_out_that_fails_leaves_the_page_asking_before_it_goes()
     {
         Server.Refuse<ISignInService>(service => service.SignOutAsync(default), Refusal.NoConnection);

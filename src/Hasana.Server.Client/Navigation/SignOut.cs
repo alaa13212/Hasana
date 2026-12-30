@@ -16,7 +16,7 @@ internal sealed class SignOut(ISignInService signIn, IBrowserPush push, IDeviceS
         if (unsent.Items.Count > 0)
             Asked?.Invoke(this, EventArgs.Empty);
         else
-            await signingOut.Guards.AskBeforeAsync(LeaveAsync);
+            await signingOut.Guards.AskBeforeAsync(LeaveUnlessUnsentAsync);
     }
 
     public async Task LeaveAsync()
@@ -35,5 +35,15 @@ internal sealed class SignOut(ISignInService signIn, IBrowserPush push, IDeviceS
         await device.ClearAsync();
         await push.EndAsync();
         navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+    }
+
+    /// <summary>Signs the person out, or has them asked first when what the page held is now stored on this device alone.</summary>
+    private Task LeaveUnlessUnsentAsync()
+    {
+        if (unsent.Items.Count == 0)
+            return LeaveAsync();
+
+        Asked?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
     }
 }

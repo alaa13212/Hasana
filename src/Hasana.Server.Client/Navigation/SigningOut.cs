@@ -7,9 +7,17 @@ public sealed class SigningOut : ISigningOut
 {
     public event EventHandler? Changed;
 
+    private readonly List<Func<bool>> _uploads = [];
+
     public bool IsUnderWay { get; private set; }
 
     public LeaveGuards Guards { get; } = new();
+
+    public bool IsUploading => _uploads.Exists(isSending => isSending());
+
+    public void AddUploads(Func<bool> isSending) => _uploads.Add(isSending);
+
+    public void RemoveUploads(Func<bool> isSending) => _uploads.Remove(isSending);
 
     public void Begin() => Turn(true);
 

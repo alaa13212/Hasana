@@ -1,0 +1,22 @@
+@implements IDisposable
+@using Hasana.Server.Client.Navigation
+@inject ISigningOut SigningOut
+
+<NavigationLock ConfirmExternalNavigation="!SigningOut.IsUnderWay && IsLost()" OnBeforeInternalNavigation="OnMoving"/>
+
+@code {
+    /// <summary>Whether closing the page would lose something, which the browser then asks about unless the person signs out.</summary>
+    [Parameter, EditorRequired]
+    public Func<bool> IsLost { get; set; } = null!;
+
+    /// <summary>Runs before the person goes elsewhere in Hasana, which it may hold back.</summary>
+    [Parameter]
+    public EventCallback<LocationChangingContext> OnMoving { get; set; }
+
+    public void Dispose() => SigningOut.Changed -= Follow;
+
+    protected override void OnInitialized() => SigningOut.Changed += Follow;
+
+    /// <summary>Lets the browser close the page without asking once the person signs out.</summary>
+    private void Follow(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

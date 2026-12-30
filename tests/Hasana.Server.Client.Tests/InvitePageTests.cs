@@ -155,7 +155,7 @@ public sealed class InvitePageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
-        Server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(true));
+        Server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), SavedPassword.ForProvider);
         IRenderedComponent<InvitePage> page = Open();
 
         Assert.Equal(submit, page.Find("button[type=submit]").TextContent);

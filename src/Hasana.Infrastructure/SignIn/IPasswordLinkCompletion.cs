@@ -13,4 +13,7 @@ internal interface IPasswordLinkCompletion
     ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, and with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
     /// </summary>
     Task<SavedPassword?> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken);
+
+    /// <summary>Whether the admin <paramref name="link" /> needs is an active workspace admin, and its person's email is current when it needs that.</summary>
+    Task<bool> IsUsableAsync(IPasswordLink link, CancellationToken cancellationToken);
 }

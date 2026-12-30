@@ -61,11 +61,7 @@ internal sealed class PasswordResetService(HasanaDbContext db, IPasswordLinkComp
         if (reset.Person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
 
-        IQueryable<PasswordReset> opened = db.PasswordResets.Where(candidate => candidate.Id == reset.Id);
-        bool isUsable = reset.CopiedById is null
-            ? !await opened.Select(candidate => candidate.Person).AnyAsync(Person.HAS_OUTDATED_EMAIL, cancellationToken)
-            : await opened.Select(candidate => candidate.CopiedBy!).AnyAsync(Person.IS_ACTIVE_WORKSPACE_ADMIN, cancellationToken);
-        return isUsable ? PasswordResetDetails.From(reset) : throw new RefusedException(Refusal.InvalidPasswordResetLink);
+        return await completion.IsUsableAsync(reset, cancellationToken) ? PasswordResetDetails.From(reset) : throw new RefusedException(Refusal.InvalidPasswordResetLink);
     }
 
     public async Task<SavedPassword> ResetAsync(PasswordResetForm form, CancellationToken cancellationToken)

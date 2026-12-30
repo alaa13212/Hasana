@@ -9,7 +9,7 @@
 @inject ISigningOut SigningOut
 @inject IStringLocalizer<Strings> Localizer
 
-<NavigationLock ConfirmExternalNavigation="!SigningOut.IsUnderWay && (IsLostOnClosing ?? IsUnsaved)()" OnBeforeInternalNavigation="HoldAsync"/>
+<ClosingLock IsLost="IsLostOnClosing ?? IsUnsaved" OnMoving="HoldAsync"/>
 <Modal Id="@DialogId" Title="@Localizer["LeaveUnsavedTitle"]" OnClosed="StayAsync">
     <p>@Localizer["LeaveUnsavedIntro"]</p>
     <div class="dialog-actions">
@@ -42,6 +42,10 @@
     [Parameter]
     public Func<string, bool>? IsKeptAt { get; set; }
 
+    /// <summary>Whether only closing the page or signing out loses the changes, which going elsewhere in Hasana then never asks about.</summary>
+    [Parameter]
+    public bool IsLostOnlyWithPage { get; set; }
+
     /// <summary>Saves what it can before the person is asked; null where nothing saves itself.</summary>
     [Parameter]
     public Func<Task>? Settle { get; set; }
@@ -68,7 +72,6 @@
         Guards?.Remove(this);
         PageGuards?.Remove(this);
         SigningOut.Guards.Remove(this);
-        SigningOut.Changed -= FollowSigningOut;
         Navigation.LocationChanged -= Forget;
     }
 
@@ -126,21 +129,21 @@
 
     protected override void OnInitialized()
     {
-        Guards?.Add(this);
-        PageGuards?.Add(this);
+        if (!IsLostOnlyWithPage)
+        {
+            Guards?.Add(this);
+            PageGuards?.Add(this);
+        }
+
         SigningOut.Guards.Add(this);
-        SigningOut.Changed += FollowSigningOut;
         Navigation.LocationChanged += Forget;
     }
-
-    /// <summary>Lets the browser close the page without asking once the person signs out.</summary>
-    private void FollowSigningOut(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private async Task HoldAsync(LocationChangingContext leaving)
     {
         string target = leaving.TargetLocation;
         _isGivenUp = _isLeaving || SigningOut.IsUnderWay || target == _agreedTarget;
-        if (_isGivenUp || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
+        if (_isGivenUp || IsLostOnlyWithPage || IsKeptAt?.Invoke(target) == true || await IsNothingLostAsync())
             return;
 
         leaving.PreventNavigation();
