@@ -84,13 +84,23 @@
     /// <summary>Runs <paramref name="post" />, which takes the draft with it, while nothing is saved.</summary>
     public Task PostAsync(Func<Task> post) => _keeper.PostAsync(post);
 
+    /// <summary>Runs <paramref name="show" /> at once, while nothing is saved, giving it what runs <paramref name="send" /> after the save on its way.</summary>
+    public Task PostAsync<TResult>(Func<Func<Task<TResult>>, Task> show, Func<Task<TResult>> send) => _keeper.PostAsync(show, send);
+
     /// <summary>Starts over from <paramref name="left" /> after a post, keeping it as a new draft when it holds something.</summary>
     public Task FinishAsync(DraftContent left)
     {
         _held = Empty;
         _keeper.Finish();
-        _held = left;
-        return ContentChanged.InvokeAsync(_held);
+        return HoldAsync(left);
+    }
+
+    /// <summary>Puts <paramref name="content" /> in the editor, and keeps it at once when that has left the page.</summary>
+    public async Task HoldAsync(DraftContent content)
+    {
+        _held = content;
+        await ContentChanged.InvokeAsync(_held);
+        await _keeper.SaveIfClosedAsync();
     }
 
     protected override async Task OnInitializedAsync()

@@ -13,6 +13,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The HTML an editor makes of its text; null for one without an editor.</summary>
     public string? Html { get; set; }
 
+    /// <summary>What the browser waits for before it answers that HTML.</summary>
+    public Task Reading { get; set; } = Task.CompletedTask;
+
     public List<EditorFormat> Formats { get; } = new();
 
     /// <summary>The changes made to a table, in order.</summary>
@@ -51,9 +54,6 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>What each editor waits for before it has started.</summary>
     public Task Loading { get; set; } = Task.CompletedTask;
 
-    /// <summary>How many times an editor was asked to show a text the page changed.</summary>
-    public int ShownCount { get; private set; }
-
     /// <summary>How many times an editor was asked for its files again.</summary>
     public int FileRefreshCount { get; private set; }
 
@@ -79,12 +79,10 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return new MemoryStream();
     }
 
-    public Task<string?> ReadHtmlAsync(ElementReference textArea) => Task.FromResult(Html);
-
-    public Task ShowAsync(ElementReference textArea)
+    public async Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown)
     {
-        ShownCount++;
-        return Task.CompletedTask;
+        await Reading;
+        return Html;
     }
 
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format)

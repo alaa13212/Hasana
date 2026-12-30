@@ -17,6 +17,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string OPEN_ON_CLICK = "openOnClick";
     private const string FOLD_OVERFLOW = "foldOverflow";
     private const string FOCUS = "focus";
+    private const string NOTE_FOCUS = "noteFocus";
+    private const string FOCUS_UNLESS_MOVED = "focusUnlessMoved";
     private const string NOTE_CARET = "noteCaret";
     private const string PUT_CARET_BACK = "putCaretBack";
     private const string FOCUS_ROW = "focusRow";
@@ -52,6 +54,10 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task FoldOverflowAsync(string elementId) => CallAsync(FOLD_OVERFLOW, elementId);
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
+
+    public Task NoteFocusAsync() => CallAsync(NOTE_FOCUS);
+
+    public Task FocusUnlessMovedAsync(string elementId) => CallAsync(FOCUS_UNLESS_MOVED, elementId);
 
     public Task NoteCaretAsync(string elementId) => CallAsync(NOTE_CARET, elementId);
 

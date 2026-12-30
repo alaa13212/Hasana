@@ -528,14 +528,12 @@ public sealed class TextFilesTests : LocalisedContextBase
     {
         IRenderedComponent<TaskPane> pane = Show();
         await _textArea.Started[0].FilesOffered([HERO]);
-        int shown = _textArea.ShownCount;
         _textArea.Answer = "Look";
 
         pane.Find("#comment-file-31 button").Click();
 
         Assert.Equal(["hasana:attachment/31"], _textArea.Removed);
         Assert.Equal("Look", pane.Find(COMMENT).GetAttribute("value"));
-        Assert.Equal(shown, _textArea.ShownCount);
         Assert.Empty(pane.FindAll("#comment-files li"));
     }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { startEditing } from "../../wwwroot/js/editing.js";
+import { TextBox } from "./textBox.js";
 
 globalThis.MutationObserver = class {
     disconnect() {}
@@ -8,7 +9,7 @@ globalThis.MutationObserver = class {
     observe() {}
 };
 
-class FakeElement extends EventTarget {
+class FakeElement extends TextBox {
     parts = [];
 
     closest() {

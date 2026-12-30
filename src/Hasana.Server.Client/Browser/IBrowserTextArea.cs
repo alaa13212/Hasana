@@ -7,13 +7,10 @@ namespace Hasana.Server.Client.Browser;
 public interface IBrowserTextArea
 {
     /// <summary>
-    ///     Shows the text of <paramref name="textArea" /> formatted, in the empty element after it, while the person writes; the text box takes
-    ///     each change as Markdown. Dispose once the text box is gone.
+    ///     Shows the text of <paramref name="textArea" /> formatted, in the empty element after it, while the person writes, and each text the page
+    ///     puts there later; the text box takes each change as Markdown. Dispose once the text box is gone.
     /// </summary>
     Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings);
-
-    /// <summary>Shows the text of <paramref name="textArea" /> in its editor after the page changed it.</summary>
-    Task ShowAsync(ElementReference textArea);
 
     /// <summary>
     ///     Applies <paramref name="format" /> to the text selected in <paramref name="textArea" /> and answers the text box's new
@@ -75,8 +72,8 @@ public interface IBrowserTextArea
     /// </summary>
     Task<string?> PutFileAsync(ElementReference textArea, FileInText file);
 
-    /// <summary>The HTML that a page shows for the text of <paramref name="textArea" />; null while the person writes in the text box itself or when the browser could not make it.</summary>
-    Task<string?> ReadHtmlAsync(ElementReference textArea);
+    /// <summary>The HTML that a page shows for <paramref name="markdown" />, by the editor of <paramref name="textArea" />; null while the person writes in the text box itself or when the browser could not make it.</summary>
+    Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown);
 
     /// <summary>Shows the picture selected in <paramref name="textArea" /> in <paramref name="size" /> and answers the text box's new text; null when the browser could not.</summary>
     Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size);
