@@ -273,6 +273,34 @@ public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task Changed_files_take_their_round_out_of_the_earlier_item_and_leave_it_with_the_others()
+    {
+        await SetRulesAsync(isKept: false);
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        DeliverableForm video = Asked(_cast.Sara);
+        video.Name = "Video";
+        await _cast.RequestApprovalAsync(code, video);
+        foreach (DeliverableView asked in (await DetailAsync()).Review!.Deliverables)
+            await _cast.Sara.Reviews.GiveVerdictAsync(VerdictOn(asked, Verdict.Approve), Ct);
+
+        await AddToAsync("Code");
+        Assert.Equal([(NoticeKind.ReviewFilesChanged, "Code", true, false), (NoticeKind.ReviewRequested, "Video", false, true)], await ToldAsync());
+
+        await AddToAsync("Video");
+        Assert.Equal([(NoticeKind.ReviewFilesChanged, "Code", true, false), (NoticeKind.ReviewFilesChanged, "Video", true, false)], await ToldAsync());
+
+        async Task AddToAsync(string name)
+        {
+            DeliverableView deliverable = (await DetailAsync()).Review!.Deliverables.Single(part => part.Name == name);
+            await Files(_cast.Mona).UploadAsync(new AttachmentPlace { TaskId = _cast.TaskId, DeliverableId = deliverable.Id, Round = 1 }, "hero.png");
+        }
+
+        async Task<IEnumerable<(NoticeKind, string?, bool, bool)>> ToldAsync() =>
+            (await RequestsAsync(_cast.Sara)).OrderBy(item => item.Asked).Select(item => (item.Kind, item.Asked, item.IsNew, item.Standing.IsSettled));
+    }
+
+    [Fact]
     public async Task A_required_reviewers_stale_approval_is_asked_for_again()
     {
         await _cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _cast.ProjectId, ShouldCompleteOnApproval = false, RequiredReviewerIds = [_cast.Huda.Id] }, Ct);

@@ -239,7 +239,8 @@ public sealed class WizardAskTests(PostgresContainer postgres) : IAsyncLifetime
         await AskAsync(_mona, _omar);
         await Files(_mona).RemoveAsync(_round, Ct);
         Assert.False(await IsTheirMoveAsync(_omar));
-        Assert.True(Assert.Single(await ItemsAsync(_omar, InboxQueue.ReviewsForMe)).Standing.IsSettled);
+        InboxItemView item = Assert.Single(await ItemsAsync(_omar, InboxQueue.ReviewsForMe));
+        Assert.Equal((false, true), (item.IsNew, item.Standing.IsSettled));
 
         await RestoreAsync(_round);
 

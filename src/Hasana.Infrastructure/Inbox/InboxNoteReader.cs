@@ -29,7 +29,7 @@ internal sealed class InboxNoteReader(HasanaDbContext db, IRichText richText) : 
     /// <summary>Of those of <paramref name="items" /> that tell of an answer to a Decision request or of a mention in one, the words they tell of, by the item's id.</summary>
     private async Task<Dictionary<long, Written>> ReadDecisionWordsAsync(IReadOnlyList<InboxItem> items, CancellationToken cancellationToken)
     {
-        Dictionary<long, InboxItem> told = items.Where(item => item.MentionPlace == MentionPlace.Decision || IsAnswer(item.Kind)).ToDictionary(item => item.Id);
+        Dictionary<long, InboxItem> told = items.Where(item => item.MentionPlace == MentionPlace.Decision || NoticeFacts.Of(item.Kind).IsDecisionAnswer).ToDictionary(item => item.Id);
         if (told.Count == 0)
             return [];
 
@@ -44,8 +44,6 @@ internal sealed class InboxNoteReader(HasanaDbContext db, IRichText richText) : 
             _ => new Written(round.Context),
         });
     }
-
-    private static bool IsAnswer(NoticeKind kind) => kind is NoticeKind.DecisionMade or NoticeKind.DecisionRevisionAsked or NoticeKind.ProposalDeclined;
 
     /// <summary>The Rich text a person wrote, with the name of the option they picked, if any.</summary>
     private readonly record struct Written(string Words, string? Picked = null)
