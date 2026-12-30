@@ -1872,4 +1872,7 @@ public enum Refusal
 
     /// <summary>The Slack workspace does not let the app do what Hasana asked.</summary>
     SlackRequestRefused,
+
+    /// <summary>A reason to mention people in a Daily check is none Hasana knows.</summary>
+    UnknownMentionReason,
 }

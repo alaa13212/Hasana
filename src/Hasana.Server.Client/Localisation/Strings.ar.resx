@@ -14125,7 +14125,7 @@
     <value>المتابعة اليومية</value>
   </data>
   <data name="DailyChecksHint" xml:space="preserve">
-    <value>في كل يوم عمل يُظهر تقرير في قناة Slack عدد المهام المفتوحة لكل عضو فيها، وكم منها متأخر، وهل لديه ما يُستحق لاحقًا. وتشمل الأرقام المهام الخاصة أيضًا دون ذكر اسم أي مهمة. ويحتفظ Slack بكل تقرير.</value>
+    <value>في كل يوم عمل يُظهر تقرير في قناة Slack عدد المهام المفتوحة لكل عضو فيها، وكم منها متأخر، وهل لديه ما يُستحق لاحقًا، وهل نشر في القناة ذلك اليوم. وتشمل الأرقام المهام الخاصة أيضًا دون ذكر اسم أي مهمة. ولا يخزّن Hasana أبدًا ما يُكتب فيها. ويحتفظ Slack بكل تقرير.</value>
   </data>
   <data name="DailyChecksOn" xml:space="preserve">
     <value>نشر المتابعة اليومية</value>
@@ -14168,6 +14168,30 @@
   </data>
   <data name="DailyCheckTimeHint" xml:space="preserve">
     <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فيأتي التقرير التالي في يوم العمل القادم.</value>
+  </data>
+  <data name="MentionReasons" xml:space="preserve">
+    <value>الإشارة إلى الأشخاص في التقرير بسبب</value>
+  </data>
+  <data name="MentionReasonsHint" xml:space="preserve">
+    <value>يُشار إلى كل شخص مرة واحدة. وإن لم ينطبق على أحد سبب اخترته، أثنى التقرير على الجميع. وإن لم تختر أي سبب، فلا إشارة ولا ثناء.</value>
+  </data>
+  <data name="MentionReasonNoDailyUpdate" xml:space="preserve">
+    <value>لا تحديث يومي</value>
+  </data>
+  <data name="MentionReasonNoFutureDue" xml:space="preserve">
+    <value>لا تاريخ استحقاق قادم</value>
+  </data>
+  <data name="MentionReasonOverdue" xml:space="preserve">
+    <value>مهام متأخرة</value>
+  </data>
+  <data name="MentionsFor" xml:space="preserve">
+    <value>يُشار إلى الأشخاص بسبب: {0}</value>
+  </data>
+  <data name="MentionsNobody" xml:space="preserve">
+    <value>لا يُشار إلى أحد</value>
+  </data>
+  <data name="RefusalUnknownMentionReason" xml:space="preserve">
+    <value>لا يعرف Hasana هذا السبب للإشارة إلى الأشخاص. أعد تحميل الصفحة وحاول مرة أخرى.</value>
   </data>
   <data name="DailyCheckPermissionsComplete" xml:space="preserve">
     <value>لدى التطبيق الصلاحيات التي تحتاج إليها المتابعة اليومية.</value>

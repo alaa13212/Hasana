@@ -40,6 +40,17 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
         return new SlackFinding<IReadOnlyList<SlackAccount>>(accounts.Where(account => account.IsPersons).ToList());
     }
 
+    public async Task<SlackFinding<IReadOnlySet<string>>> ReadPostersAsync(string token, SlackChannelSince channel, CancellationToken cancellationToken)
+    {
+        HashSet<string> posters = [];
+        SlackReply<SlackMessagesAnswer>? failed = await ReadPagesAsync<SlackMessagesAnswer, SlackChannelMessage>(cursor => client.ReadMessagesAsync(token, new SlackPage(cursor, channel.ChannelId, channel.Since), cancellationToken), page =>
+        {
+            posters.UnionWith(page.Where(message => message.IsUpdate).Select(message => message.AccountId!));
+            return true;
+        });
+        return failed is null ? new SlackFinding<IReadOnlySet<string>>(posters) : SlackFinding<IReadOnlySet<string>>.Without(failed);
+    }
+
     /// <summary>What every page lists that <paramref name="ask" /> gets for the cursor of each.</summary>
     private static async Task<SlackFinding<IReadOnlyList<TItem>>> ReadAllAsync<TAnswer, TItem>(Func<string?, Task<SlackReply<TAnswer>>> ask)
         where TAnswer : SlackPageAnswerBase<TItem>

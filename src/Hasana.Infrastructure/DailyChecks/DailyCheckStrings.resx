@@ -27,4 +27,22 @@
   <data name="FutureDue" xml:space="preserve">
     <value>Future Due</value>
   </data>
+  <data name="DailyUpdate" xml:space="preserve">
+    <value>Daily Update</value>
+  </data>
+  <data name="Mentions" xml:space="preserve">
+    <value>👀 Something still needs you today; see your row below:</value>
+  </data>
+  <data name="Praise" xml:space="preserve">
+    <value>🎉 Well done, everyone!</value>
+  </data>
+  <data name="PraiseNoDailyUpdate" xml:space="preserve">
+    <value>Every daily update is in.</value>
+  </data>
+  <data name="PraiseNoFutureDue" xml:space="preserve">
+    <value>Work is planned for today or later.</value>
+  </data>
+  <data name="PraiseOverdue" xml:space="preserve">
+    <value>No overdue tasks.</value>
+  </data>
 </root>

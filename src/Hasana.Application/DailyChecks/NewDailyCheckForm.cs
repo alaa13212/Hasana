@@ -21,5 +21,9 @@ public sealed class NewDailyCheckForm
     [ListedLanguage]
     public Language? Language { get; set; } = Language.Current;
 
-    public DailyCheckValues ToValues() => new(Time, Language!);
+    /// <summary>The reasons the report mentions people for.</summary>
+    [DefinedValue(Refusal.UnknownMentionReason)]
+    public MentionReason Reasons { get; set; } = DailyCheckValues.FIRST_REASONS;
+
+    public DailyCheckValues ToValues() => new(Time, Language!) { Reasons = Reasons };
 }

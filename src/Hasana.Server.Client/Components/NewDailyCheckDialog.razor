@@ -11,6 +11,7 @@
     }
     <TimeField Id="daily-check-time" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="_form.Time"/>
     <LanguageField Id="daily-check-language" @bind-Value="_form.Language"/>
+    <MentionReasonsField Id="daily-check-reasons" @bind-Value="_form.Reasons"/>
 </FormDialog>
 
 @code {

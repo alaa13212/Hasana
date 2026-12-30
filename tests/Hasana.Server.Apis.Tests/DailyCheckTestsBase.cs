@@ -43,7 +43,7 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
     }
 
     private protected static NewDailyCheckForm New(string channel = CHANNEL, DailyCheckValues? values = null) =>
-        new() { ChannelId = channel, Time = values?.Time ?? ONE, Language = values?.Language ?? Language.ENGLISH };
+        new() { ChannelId = channel, Time = values?.Time ?? ONE, Language = values?.Language ?? Language.ENGLISH, Reasons = values?.Reasons ?? DailyCheckValues.FIRST_REASONS };
 
     /// <summary>Makes a check in English at <paramref name="time" />.</summary>
     private protected Task<DailyCheckView> MakeAtAsync(TimeOnly time) => MakeAsync(CHANNEL, new DailyCheckValues(time, Language.ENGLISH));
@@ -62,13 +62,32 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
     /// <summary>The rows of the table of <paramref name="report" />, each with its cells set apart by a bar.</summary>
     private protected static IReadOnlyList<string> RowsOf(JsonObject report)
     {
-        JsonNode table = Assert.Single(report["blocks"]!.AsArray())!;
+        JsonNode table = report["blocks"]!.AsArray()[^1]!;
         Assert.Equal("table", table["type"]!.GetValue<string>());
         return table["rows"]!.AsArray().Select(row => string.Join('|', row!.AsArray().Select(cell =>
         {
             Assert.Equal("raw_text", cell!["type"]!.GetValue<string>());
             return cell["text"]!.GetValue<string>();
         }))).ToList();
+    }
+
+    /// <summary>The paragraphs above the table of <paramref name="report" />.</summary>
+    private protected static IReadOnlyList<string> OpeningOf(JsonObject report) => report["blocks"]!.AsArray().SkipLast(1).Select(block =>
+    {
+        Assert.Equal(("section", "mrkdwn"), (block!["type"]!.GetValue<string>(), block["text"]!["type"]!.GetValue<string>()));
+        return block["text"]!["text"]!.GetValue<string>();
+    }).ToList();
+
+    /// <summary>Has <paramref name="account" /> post in the channel now, unless <paramref name="more" /> of what Slack says of a message has another time.</summary>
+    private protected void PostInSlack(string? account, JsonObject? more = null)
+    {
+        JsonObject message = more ?? [];
+        message["type"] = "message";
+        message["ts"] ??= FakeSlack.TimeOf(Workspace.Server.Clock.GetUtcNow());
+        message["text"] ??= "Drawing the hero";
+        if (account is not null)
+            message["user"] = account;
+        Slack.Posted.Enqueue((CHANNEL, message));
     }
 
     /// <summary>The changes to <paramref name="setting" /> in the change list, oldest first.</summary>

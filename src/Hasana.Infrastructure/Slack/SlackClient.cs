@@ -22,11 +22,14 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
     private const string LIST_CHANNELS = "conversations.list";
     private const string FIND_CHANNEL = "conversations.info";
     private const string LIST_MEMBERS = "conversations.members";
+    private const string LIST_MESSAGES = "conversations.history";
     private const string LIST_ACCOUNTS = "users.list";
     private const string FIND_ACCOUNT = "users.info";
     private const string CHANNEL = "channel";
     private const string CURSOR = "cursor";
     private const string LIMIT = "limit";
+    private const string FROM = "oldest";
+    private const string WITH_FIRST_MOMENT = "inclusive";
     private const string USER = "user";
     private const string CHANNEL_TYPES = "types";
     private const string PUBLIC_AND_PRIVATE = "public_channel,private_channel";
@@ -66,6 +69,9 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
     public Task<SlackReply<SlackMembersAnswer>> ReadMembersAsync(string token, SlackPage page, CancellationToken cancellationToken) =>
         AskAsync<SlackMembersAnswer>(new SlackRequest(LIST_MEMBERS, PageForm(page), token), cancellationToken);
 
+    public Task<SlackReply<SlackMessagesAnswer>> ReadMessagesAsync(string token, SlackPage page, CancellationToken cancellationToken) =>
+        AskAsync<SlackMessagesAnswer>(new SlackRequest(LIST_MESSAGES, PageForm(page), token), cancellationToken);
+
     public Task<SlackReply<SlackAccountsAnswer>> ReadAccountsAsync(string token, SlackPage page, CancellationToken cancellationToken) =>
         AskAsync<SlackAccountsAnswer>(new SlackRequest(LIST_ACCOUNTS, PageForm(page), token), cancellationToken);
 
@@ -73,7 +79,7 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
         AskAsync<SlackAccountAnswer>(new SlackRequest(FIND_ACCOUNT, new FormUrlEncodedContent(new Dictionary<string, string> { [USER] = accountId }), token), cancellationToken);
 
     public Task<SlackReply<SlackAnswer>> PostAsync(string token, SlackPost post, CancellationToken cancellationToken) =>
-        AskAsync<SlackAnswer>(new SlackRequest(POST_MESSAGE, JsonContent.Create(new Message(post.ReceiverId, post.Text) { Blocks = post.Table is null ? null : [TableBlock.Of(post.Table)] }), token), cancellationToken);
+        AskAsync<SlackAnswer>(new SlackRequest(POST_MESSAGE, JsonContent.Create(new Message(post.ReceiverId, post.Text) { Blocks = post.Table is null ? null : [.. post.Opening.Select(SectionBlock.Of), TableBlock.Of(post.Table)] }), token), cancellationToken);
 
     private static FormUrlEncodedContent PageForm(SlackPage page, params (string Name, string Value)[] more)
     {
@@ -83,6 +89,8 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
             form[CHANNEL] = channelId;
         if (page.Cursor is { } cursor)
             form[CURSOR] = cursor;
+        if (page.Since is { } since)
+            (form[FROM], form[WITH_FIRST_MOMENT]) = ($"{since.ToUnixTimeSeconds().ToInvariantString()}.000000", YES);
 
         return new FormUrlEncodedContent(form);
     }
@@ -139,7 +147,19 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
         [JsonPropertyName("mrkdwn")] public bool HasMarkup => false;
 
         [JsonPropertyName("blocks"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public IReadOnlyList<TableBlock>? Blocks { get; init; }
+        public IReadOnlyList<object>? Blocks { get; init; }
+    }
+
+    private sealed record SectionBlock([property: JsonPropertyName("text")] SectionText Text)
+    {
+        [JsonPropertyName("type")] public string Type => "section";
+
+        public static SectionBlock Of(string text) => new(new SectionText(text));
+    }
+
+    private sealed record SectionText([property: JsonPropertyName("text")] string Text)
+    {
+        [JsonPropertyName("type")] public string Type => "mrkdwn";
     }
     // ReSharper restore NotAccessedPositionalProperty.Local, UnusedMember.Local
 

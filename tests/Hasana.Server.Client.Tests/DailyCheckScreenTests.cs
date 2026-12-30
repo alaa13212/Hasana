@@ -15,7 +15,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class DailyCheckScreenTests : LocalisedContextBase
 {
     private static readonly DailyCheckView DAILY = new(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH), false);
-    private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC), true);
+    private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC) { Reasons = MentionReason.NoFutureDue | MentionReason.Overdue }, true);
     private static readonly DailyCheckSettings ON = new(true, true, [DAILY, FAILED]);
     private static readonly SlackSettings CONNECTED = new(new ConnectedSlack("Al Noor Studio", null), new SlackManifest("{ \"first\": 1 }", "https://api.slack.com/apps?new_app=1"));
 
@@ -52,7 +52,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Assert.True(Assert.Single(Server.Sent<IDailyCheckService, bool>(service => service.TurnAsync(default, default))));
         Assert.Contains("second", page.Find("#slack-manifest-json").TextContent, StringComparison.Ordinal);
         Assert.Equal(lacks, WordsOf(page.Find("#daily-check-permissions")));
-        Assert.Equal(["channels:read", "groups:read", "users:read"], page.FindAll("#daily-check-steps code").Select(WordsOf));
+        Assert.Equal(["channels:read", "groups:read", "channels:history", "groups:history", "users:read"], page.FindAll("#daily-check-steps code").Select(WordsOf));
         Assert.Contains(replace, page.Find("#daily-check-steps").TextContent, StringComparison.Ordinal);
         Assert.Contains("/invite @Hasana", page.Find("#daily-checks-invite").TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
@@ -80,9 +80,9 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "design-daily 13:00, in English", "sales-daily The last report failed 09:30, in العربية")]
-    [InlineData("ar", "design-daily 13:00، بلغة English", "sales-daily فشل التقرير الأخير 09:30، بلغة العربية")]
-    public void Each_check_shows_its_channel_time_and_language_and_whether_its_last_report_failed(string code, string first, string second)
+    [InlineData("en", "design-daily 13:00, in English Mentions people for: No daily update", "sales-daily The last report failed 09:30, in العربية Mentions people for: No future due date, Overdue tasks")]
+    [InlineData("ar", "design-daily 13:00، بلغة English يُشار إلى الأشخاص بسبب: لا تحديث يومي", "sales-daily فشل التقرير الأخير 09:30، بلغة العربية يُشار إلى الأشخاص بسبب: لا تاريخ استحقاق قادم، مهام متأخرة")]
+    public void Each_check_shows_its_channel_time_language_and_reasons_and_whether_its_last_report_failed(string code, string first, string second)
     {
         UseLanguage(code);
         AnswerChecks(ON);
@@ -139,10 +139,13 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         await section.Find("#daily-check-channel-option-1").ClickAsync();
         Assert.StartsWith(uninvited, section.Find("#daily-check-channel-uninvited").TextContent, StringComparison.Ordinal);
         await section.Find("#daily-check-time").ChangeAsync("14:15");
+        Assert.Equal([true, false, false], section.FindAll("#daily-check-reasons input").Select(input => input.HasAttribute("checked")));
+        await section.Find("#daily-check-reasons-NoDailyUpdate").ChangeAsync(false);
+        await section.Find("#daily-check-reasons-Overdue").ChangeAsync(true);
         await section.Find("#new-daily-check-form").SubmitAsync();
 
         NewDailyCheckForm sent = Assert.Single(Server.Sent<IDailyCheckService, NewDailyCheckForm>(service => service.MakeAsync(default!, default)));
-        Assert.Equal(("C2", new TimeOnly(14, 15), code), (sent.ChannelId, sent.Time, sent.Language!.Code));
+        Assert.Equal(("C2", new TimeOnly(14, 15), code, MentionReason.Overdue), (sent.ChannelId, sent.Time, sent.Language!.Code, sent.Reasons));
         Assert.Single(section.FindAll("#daily-check-list > li"));
     }
 
@@ -233,17 +236,37 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         await section.Find("#daily-check-4-time").ChangeAsync(string.Empty);
         Assert.Contains(noTime, section.Find("#edit-daily-check-4-form").TextContent, StringComparison.Ordinal);
         await section.Find("#daily-check-4-time").ChangeAsync("15:00");
-        DailyCheckView latest = DAILY with { Values = DAILY.Values with { Time = new TimeOnly(16, 45) } };
+        DailyCheckView latest = DAILY with { Values = DAILY.Values with { Time = new TimeOnly(16, 45), Reasons = MentionReason.Overdue } };
         AnswerChecks(ON with { Checks = [latest, FAILED] });
 
         await section.Find("#edit-daily-check-4-form").SubmitAsync();
 
         Assert.Contains(told, section.Find("#edit-daily-check-4-form").TextContent, StringComparison.Ordinal);
         Assert.StartsWith("16:45", section.Find("#daily-check-4-time").GetAttribute("value"), StringComparison.Ordinal);
+        Assert.Equal([false, false, true], section.FindAll("#daily-check-4-reasons input").Select(input => input.HasAttribute("checked")));
         await section.Find("#daily-check-4-time").ChangeAsync("17:00");
         await section.Find("#edit-daily-check-4-form").SubmitAsync();
         DailyCheckForm sent = Server.Sent<IDailyCheckService, DailyCheckForm>(service => service.ChangeAsync(default!, default))[^1];
         Assert.Equal((latest.Values, new TimeOnly(17, 0)), (sent.Before, sent.Time));
+    }
+
+    [Theory]
+    [InlineData("en", "Mention people in the report for", "No daily update", "No future due date", "Overdue tasks")]
+    [InlineData("ar", "الإشارة إلى الأشخاص في التقرير بسبب", "لا تحديث يومي", "لا تاريخ استحقاق قادم", "مهام متأخرة")]
+    public async Task The_reasons_to_mention_people_are_three_switches_named_in_words(string code, string legend, params string[] names)
+    {
+        UseLanguage(code);
+        AnswerChecks(ON);
+        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), ON);
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        await section.Find("#edit-daily-check-5-open").ClickAsync();
+        Assert.Equal(legend, section.Find("#daily-check-5-reasons legend").TextContent);
+        Assert.Equal(names, section.FindAll("#daily-check-5-reasons label").Select(WordsOf));
+
+        await section.Find("#daily-check-5-reasons-NoFutureDue").ChangeAsync(false);
+        await section.Find("#edit-daily-check-5-form").SubmitAsync();
+
+        Assert.Equal(MentionReason.Overdue, Assert.Single(Server.Sent<IDailyCheckService, DailyCheckForm>(service => service.ChangeAsync(default!, default))).Reasons);
     }
 
     [Theory]
@@ -278,20 +301,20 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Daily checks", "On", "Daily check in a channel", "design-daily: 13:00, in English")]
-    [InlineData("ar", "المتابعة اليومية", "قيد التشغيل", "متابعة يومية في قناة", "design-daily: 13:00، بلغة English")]
-    public void The_change_list_words_what_was_done_to_the_checks(string code, string turned, string on, string made, string check)
+    [InlineData("en", "Daily checks", "On", "Daily check in a channel", "design-daily: 13:00, in English", "Mentions nobody")]
+    [InlineData("ar", "المتابعة اليومية", "قيد التشغيل", "متابعة يومية في قناة", "design-daily: 13:00، بلغة English", "لا يُشار إلى أحد")]
+    public void The_change_list_words_what_was_done_to_the_checks(string code, string turned, string on, string made, string check, string mentions)
     {
         UseLanguage(code);
         SettingChange[] changes =
         [
             new() { Setting = OrganisationSetting.DailyChecks, From = [bool.FalseString], To = [bool.TrueString], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
-            new() { Setting = OrganisationSetting.DailyCheck, From = [], To = ["design-daily", "13:00", "en"], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
+            new() { Setting = OrganisationSetting.DailyCheck, From = [], To = ["design-daily", "13:00", "en", "None"], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
         ];
 
         string words = WordsOf(Render<SettingChangeList>(parameters => parameters.Add(list => list.Changes, changes)).Find("ol"));
 
-        Assert.All([turned, on, made, check], told => Assert.Contains(told, words, StringComparison.Ordinal));
+        Assert.All([turned, on, made, check, mentions], told => Assert.Contains(told, words, StringComparison.Ordinal));
     }
 
     private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));

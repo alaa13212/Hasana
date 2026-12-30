@@ -66,7 +66,7 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     /// <summary>The entry, without who or when, for turning Daily checks on or off.</summary>
     public static OrganisationSettingChange OfDailyChecks(bool isOn) => OfSwitch(OrganisationSetting.DailyChecks, isOn);
 
-    /// <summary>The entry, without who or when, for making, changing or deleting a Daily check: the channel's name, the time and the language code on each side it was there.</summary>
+    /// <summary>The entry, without who or when, for making, changing or deleting a Daily check: the channel's name, the time, the language code and the reasons to mention people on each side it was there.</summary>
     public static OrganisationSettingChange OfDailyCheck(RecordedDailyCheckChange change) => new()
     {
         Setting = OrganisationSetting.DailyCheck,
@@ -100,7 +100,7 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     };
 
     private static string[] Describe(string channelName, DailyCheckValues? check) =>
-        check is null ? [] : [channelName, check.Time.ToString(TIME_FORMAT, CultureInfo.InvariantCulture), check.Language.Code];
+        check is null ? [] : [channelName, check.Time.ToString(TIME_FORMAT, CultureInfo.InvariantCulture), check.Language.Code, check.Reasons.ToString()];
 
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
         (measure.IsDuration, capacity) switch

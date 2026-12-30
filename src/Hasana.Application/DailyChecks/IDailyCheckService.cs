@@ -34,7 +34,7 @@ public interface IDailyCheckService
 
     /// <summary>
     ///     Changes the settings of a check that differ from those the admin read. Refuses with <see cref="Refusal.UnknownDailyCheck" />, and with <see cref="Refusal.DailyCheckChangedMeanwhile" />
-    ///     a change to a setting somebody else changed since. A time still ahead today brings today's report unless that is settled already; one that has passed counts from the next Working day.
+    ///     a change to a setting somebody else changed since; each reason to mention people is a setting of its own. A time still ahead today brings today's report unless that is settled already; one that has passed counts from the next Working day.
     /// </summary>
     Task<DailyCheckSettings> ChangeAsync(DailyCheckForm form, CancellationToken cancellationToken);
 
