@@ -85,29 +85,30 @@
     private async Task AddAsync(NewStatusUpdateCommentForm form)
     {
         string sent = form.Body;
-        WrittenWords written = new(sent, await _editor!.ReadHtmlAsync(), Clock.GetUtcNow());
+        DateTimeOffset now = Clock.GetUtcNow();
         form.Body = string.Empty;
         NewStatusUpdateCommentForm added = new() { StatusUpdateId = form.StatusUpdateId, Body = sent };
-        Task adding = Me is null ? PostAsync(added) : _shown.AddAsync(CommentView.BeingAdded(written, Me), () => PostAsync(added));
         StateHasChanged();
         try
         {
-            await adding;
+            await _draft.PostAsync(async saved =>
+            {
+                WrittenWords written = new(sent, await _editor!.ReadHtmlAsync(sent), now);
+                await (Me is null ? SendAsync() : _shown.AddAsync(CommentView.BeingAdded(written, Me), SendAsync));
+
+                async Task<long> SendAsync()
+                {
+                    await saved;
+                    return await CommentService.AddCommentAsync(added, CancellationToken.None);
+                }
+            });
         }
         catch
         {
-            await _editor.FlushAsync();
+            await _editor!.FlushAsync();
             form.Body = sent.FollowedBy(form.Body);
             throw;
         }
-    }
-
-    /// <summary>Adds a comment with saving of the draft held, and answers its id.</summary>
-    private async Task<long> PostAsync(NewStatusUpdateCommentForm form)
-    {
-        long id = 0;
-        await _draft.PostAsync(async () => id = await CommentService.AddCommentAsync(form, CancellationToken.None));
-        return id;
     }
 
     /// <summary>Starts a new draft from what was typed since the comment was sent.</summary>

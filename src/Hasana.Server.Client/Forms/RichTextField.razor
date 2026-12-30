@@ -102,7 +102,6 @@
     private EditorBox? _menuBox;
     private EditorBox? _shownBox;
     private PlainTextReason? _plainReason;
-    private string _shown = string.Empty;
 
     /// <summary>The Markdown in the text box.</summary>
     [Parameter]
@@ -263,8 +262,8 @@
     /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
     public Task FlushAsync() => TextArea.FlushAsync(_textArea);
 
-    /// <summary>The text as a page shows it, before the server has made its own HTML of it.</summary>
-    public async Task<string> ReadHtmlAsync() => await TextArea.ReadHtmlAsync(_textArea) ?? $"<p>{WebUtility.HtmlEncode(Value).ReplaceLineEndings("<br>")}</p>";
+    /// <summary>The HTML a page shows for <paramref name="markdown" />, written here, before the server has made its own of it.</summary>
+    public async Task<string> ReadHtmlAsync(string markdown) => await TextArea.ReadHtmlAsync(_textArea, markdown) ?? $"<p>{WebUtility.HtmlEncode(markdown).ReplaceLineEndings("<br>")}</p>";
 
     /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
     public async Task RemoveFileAsync(long id)
@@ -291,7 +290,6 @@
     {
         if (firstRender)
         {
-            _shown = Value;
             _phoneWatch = await Document.WatchPhoneAsync(FitAsync);
             _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
         }
@@ -314,12 +312,6 @@
             _shownBox = box;
             await TextArea.ShowBoxAsync(_textArea, box);
         }
-
-        if (_shown == Value)
-            return;
-
-        _shown = Value;
-        await TextArea.ShowAsync(_textArea);
     }
 
     /// <summary>The box for the link or the picture at the cursor; null while the link box shows, or none.</summary>
@@ -498,7 +490,6 @@
 
     private async Task ChangeAsync(string text)
     {
-        _shown = text;
         if (!_isPuttingFile)
             _files.Forget();
 

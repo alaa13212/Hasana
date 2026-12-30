@@ -78,6 +78,7 @@
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
     private int _filesUnderWay;
+    private readonly List<CommentView> _unquoted = new();
     private bool _isToFocus;
     private bool _isDisposed;
 
@@ -126,7 +127,10 @@
     public async Task QuoteAsync(CommentView comment)
     {
         if (!_keeper.CanTakeTyping)
+        {
+            _unquoted.Add(comment);
             return;
+        }
 
         await Elements.FocusAsync(FIELD_ID);
         await _editor!.FlushAsync();
@@ -153,11 +157,19 @@
         if (firstRender)
             await _keeper.SaveWhenHiddenAsync(Document);
 
-        if (!_isToFocus || !_keeper.CanTakeTyping)
+        if (!_keeper.CanTakeTyping)
             return;
 
-        _isToFocus = false;
-        await Elements.FocusAsync(FIELD_ID);
+        if (_isToFocus)
+        {
+            _isToFocus = false;
+            await Elements.FocusAsync(FIELD_ID);
+        }
+
+        CommentView[] early = [.. _unquoted];
+        _unquoted.Clear();
+        foreach (CommentView comment in early)
+            await QuoteAsync(comment);
     }
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
@@ -195,31 +207,31 @@
         ComposedComment sent = Composed;
         NewCommentForm added = new() { TaskId = form.TaskId, Body = sent.Text, AttachmentIds = [.. form.AttachmentIds], Links = [.. sent.Links] };
         DateTimeOffset now = Clock.GetUtcNow();
-        WrittenWords written = new(sent.Text, await _editor!.ReadHtmlAsync(), now) { Attachments = sent.ListedAt(now) };
         Fill(ComposedComment.NOTHING);
-        Task adding = Add(written, () => PostAsync(added));
         StateHasChanged();
         try
         {
-            await adding;
+            await _keeper.PostAsync(async saved =>
+            {
+                WrittenWords written = new(sent.Text, await _editor!.ReadHtmlAsync(sent.Text), now) { Attachments = sent.ListedAt(now) };
+                await (_isDisposed ? SendAsync() : Add(written, SendAsync));
+
+                async Task<long> SendAsync()
+                {
+                    await saved;
+                    return await Comments.AddCommentAsync(added, CancellationToken.None);
+                }
+            });
         }
         catch
         {
-            await _editor.FlushAsync();
+            await _editor!.FlushAsync();
             Fill(sent.FollowedBy(Composed));
             if (_isDisposed)
                 await _keeper.ChangeLateAsync(() => { });
 
             throw;
         }
-    }
-
-    /// <summary>Adds a comment with saving of the draft held, and answers its id.</summary>
-    private async Task<long> PostAsync(NewCommentForm form)
-    {
-        long id = 0;
-        await _keeper.PostAsync(async () => id = await Comments.AddCommentAsync(form, CancellationToken.None));
-        return id;
     }
 
     /// <summary>Starts a new draft from what was typed and attached since the comment was sent.</summary>

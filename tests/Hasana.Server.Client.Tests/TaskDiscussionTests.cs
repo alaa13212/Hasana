@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.Drafts;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -185,6 +186,41 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#comment-form button[type=submit][disabled]")));
         Assert.Equal(DefaultServerAnswers.COMMENTS.Count + 1, pane.FindAll("#task-feed .feed-comment").Count);
+    }
+
+    [Fact]
+    public async Task A_sent_comment_leaves_the_box_before_its_html_is_made_and_what_is_typed_from_then_on_stays_there()
+    {
+        UseLanguage("en");
+        TaskCompletionSource reading = new();
+        _textArea.Reading = reading.Task;
+        _textArea.Html = "<p>First</p>";
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#comment-body").Input("First");
+
+        Task sending = pane.Find("#comment-form").SubmitAsync();
+        Assert.Equal(string.Empty, pane.Find("#comment-body").GetAttribute("value"));
+        await pane.Find("#comment-body").InputAsync("Second");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Empty(Server.CallsTo<IDraftService>(service => service.SaveDraftAsync(default!, default)));
+        reading.SetResult();
+        await sending;
+
+        Assert.Equal("First", Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).Body);
+        pane.WaitForAssertion(() => Assert.Equal("Second", pane.Find("#comment-body").GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task A_quote_asked_for_before_the_draft_is_in_the_box_follows_the_draft_once_it_is()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<FoundDraft> restoring = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        await pane.WaitForElement("#quote-comment-1").ClickAsync();
+
+        restoring.SetResult(new FoundDraft(new DraftView("Kept", 1, false, [], [])));
+
+        pane.WaitForAssertion(() => Assert.StartsWith("Kept\n\n> Looks good\n\n[@", pane.Find("#comment-body").GetAttribute("value"), StringComparison.Ordinal));
     }
 
     [Fact]

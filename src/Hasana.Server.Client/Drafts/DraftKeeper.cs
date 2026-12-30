@@ -133,12 +133,19 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
     }
 
     /// <summary>Runs <paramref name="post" /> with saving held, resuming when it fails; the caller finishes once the editor shows what stands.</summary>
-    public async Task PostAsync(Func<Task> post)
+    public Task PostAsync(Func<Task> post) => PostAsync(async saved =>
     {
-        await HoldAsync();
+        await saved;
+        await post();
+    });
+
+    /// <summary>Does what <see cref="PostAsync(Func{Task})" /> does at once, giving <paramref name="post" /> the save on its way, which it waits for before it sends.</summary>
+    public async Task PostAsync(Func<Task, Task> post)
+    {
+        Task saved = HoldAsync();
         try
         {
-            await post();
+            await post(saved);
         }
         catch
         {

@@ -1,7 +1,7 @@
 import { editingOf, editorFor, editorOf } from "./editing.js";
 import { replaceText } from "./plainText.js";
 
-export { showText, startEditing } from "./editing.js";
+export { startEditing } from "./editing.js";
 
 const WRAPS = { bold: "**", italic: "*", strikethrough: "~~", code: "`" };
 const HEADING = /^#{1,6} /;
@@ -31,9 +31,9 @@ export function flush(textArea) {
     editorOf(textArea)?.flush();
 }
 
-/** The HTML that a page shows for the text of textArea; null while the person writes in the text box itself. */
-export function readHtml(textArea) {
-    return editorOf(textArea)?.html() ?? null;
+/** The HTML that a page shows for markdown, by the editor over textArea; null while the person writes in the text box itself or when the editor would lose some of it. */
+export function readHtml(textArea, markdown) {
+    return editorOf(textArea)?.html(markdown) ?? null;
 }
 
 /** The words of the link at the cursor of textArea and its address, or the selected words and an empty address. */

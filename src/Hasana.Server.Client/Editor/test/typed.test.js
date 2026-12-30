@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startEditing } from "../../wwwroot/js/editing.js";
+import { TextBox } from "./textBox.js";
 
 const MENU = { id: "menu", listId: "menu-options", optionId: "menu-option-0" };
 
@@ -11,7 +12,7 @@ globalThis.MutationObserver = class {
 };
 globalThis.document = { hasFocus: () => true, getElementById: () => null };
 
-class FakeElement extends EventTarget {
+class FakeElement extends TextBox {
     classList = new Set();
 
     closest() {
@@ -31,7 +32,6 @@ class FakeElement extends EventTarget {
 
 class FakeTextArea extends FakeElement {
     parentElement = new FakeElement();
-    value = "";
     selectionStart = 0;
 
     get selectionEnd() {
@@ -45,7 +45,7 @@ class FakeTextArea extends FakeElement {
     focus() {}
 
     setRangeText(text, start, end) {
-        this.value = this.value.slice(0, start) + text + this.value.slice(end);
+        super.value = this.value.slice(0, start) + text + this.value.slice(end);
         this.selectionStart = start + text.length;
     }
 }

@@ -23,7 +23,6 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string REPLACE_TYPED = "replaceTyped";
     private const string SET_LINK = "setLink";
     private const string SET_PICTURE_SIZE = "setPictureSize";
-    private const string SHOW = "showText";
     private const string SHOW_BOX = "showBox";
     private const string START = "startEditing";
     private const string TYPE_SIGN = "typeSign";
@@ -35,8 +34,6 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
         DotNetObjectReference<EditorListener> listener = DotNetObjectReference.Create(new EditorListener(settings));
         return new StartedEditor(await AskAsync<IJSObjectReference>(START, textArea, settings, listener), listener);
     }
-
-    public Task ShowAsync(ElementReference textArea) => TellAsync(SHOW, textArea);
 
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format) =>
         AskAsync<string>(FORMAT, textArea, NameOf(format));
@@ -61,7 +58,7 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
 
     public Task FlushAsync(ElementReference textArea) => TellAsync(FLUSH, textArea);
 
-    public Task<string?> ReadHtmlAsync(ElementReference textArea) => AskAsync<string>(READ_HTML, textArea);
+    public Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown) => AskAsync<string>(READ_HTML, textArea, markdown);
 
     public Task PickFilesAsync(ElementReference textArea) => TellAsync(PICK_FILES, textArea);
 

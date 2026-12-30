@@ -99,6 +99,11 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         }
     }
 
+    /** The HTML that a page shows for markdown; null when the editor would lose some of what it says. */
+    function html(markdown) {
+        return keeps(markdown) ? postedHtml(ctx.get(sourceParserCtx)(markdown).doc, settings) : null;
+    }
+
     /** Runs onScroll once the editor has scrolled to the cursor. */
     function tellScroll(view) {
         queueMicrotask(() => {
@@ -305,7 +310,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         pointAt,
         goToEnd,
         markdown,
-        html: () => postedHtml(view.state, settings),
+        html,
         show,
         focus: () => view.focus(),
         refresh: () => view.updateState(view.state),
