@@ -52,11 +52,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     private static readonly Func<TaskItem, bool> IS_MILESTONE_LATE_UNTOLD = MILESTONE_LATE_UNTOLD.Compile();
 
-    /// <summary>Whether nobody checked yet, for its assignee, that an open task that is no Milestone is due on the given day or late.</summary>
+    /// <summary>Whether nobody checked yet, for its assignee, that an open task that is no Milestone is due on the given day, late, or late no longer.</summary>
     private static readonly Expression<Func<TaskItem, DateOnly, bool>> DUE_NEWS = (task, today) =>
         task.AssigneeId != null && task.ClosedAt == null && !task.IsMilestone
         && ((task.DueDate == today && (task.DueToldFor != task.DueDate || task.DueToldToId != task.AssigneeId))
-            || (task.DueDate < today && (!task.IsLateTold || task.DueToldToId != task.AssigneeId || task.DueToldFor < task.DueDate)));
+            || (task.DueDate < today && (!task.IsLateTold || task.DueToldToId != task.AssigneeId))
+            || (task.DueDate > today && task.IsLateTold));
 
     private static readonly Func<TaskItem, DateOnly, bool> HAS_DUE_NEWS = DUE_NEWS.Compile();
 
@@ -137,7 +138,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The id of the assignee <see cref="DueToldFor" /> was checked for; null for none.</summary>
     public long? DueToldToId { get; private set; }
 
-    /// <summary>Whether <see cref="DueToldFor" /> had passed when it was checked, and its assignee needs no more news of being late.</summary>
+    /// <summary>Whether the task was late when it was last checked, and its assignee needs no more news of that until its Due date is ahead again.</summary>
     public bool IsLateTold { get; private set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
@@ -277,7 +278,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
     public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => LATE_MILESTONE.With(today).And(MILESTONE_LATE_UNTOLD);
 
-    /// <summary>The tasks still to be checked on <paramref name="today" /> for being due or late, those whose Due date is paused among them.</summary>
+    /// <summary>The tasks still to be checked on <paramref name="today" /> for being due, late or late no longer, those whose Due date is paused among them.</summary>
     public static Expression<Func<TaskItem, bool>> DueNewsOn(DateOnly today) => DUE_NEWS.With(today);
 
     /// <summary>
@@ -289,6 +290,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         DateOnly today = calendar.Today;
         if (!HAS_DUE_NEWS(this, today))
             return null;
+
+        if (DueDate > today)
+        {
+            IsLateTold = false;
+            return null;
+        }
 
         bool isDue = DueDate == today;
         bool isToldDue = DueToldToId == AssigneeId && !IsLateTold;

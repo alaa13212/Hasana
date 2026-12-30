@@ -124,6 +124,26 @@ public sealed class DueTaskReminderTests(PostgresContainer postgres) : InboxNews
     }
 
     [Fact]
+    public async Task A_late_task_whose_Due_date_moves_to_another_passed_day_is_not_told_again_and_one_moved_ahead_is()
+    {
+        await GiveAsync(due: 10);
+        GoTo(13);
+        await RemindAsync();
+        await InboxOf(Cast.Mona).MarkSeenAsync(Assert.Single(await RemindersAsync()).Id, Ct);
+
+        await Cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Asked, Day(11)), Ct);
+        await RemindAsync();
+        Assert.False(Assert.Single(await RemindersAsync()).IsNew);
+
+        await Cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(Asked, Day(14)), Ct);
+        await RemindAsync();
+        GoTo(15);
+        await RemindAsync();
+        InboxItemView late = Assert.Single(await RemindersAsync());
+        Assert.Equal((NoticeKind.TaskLate, true), (late.Kind, late.IsNew));
+    }
+
+    [Fact]
     public async Task Whoever_gets_a_late_task_no_check_reached_before_is_not_told_so()
     {
         await GiveAsync(due: 10);
