@@ -465,8 +465,12 @@ What a workspace admin says of whose a Slack account is, so that a **Daily check
 _Avoid_: Slack member, matched account, admin's link
 
 **Daily check**:
-A report posted in one Slack channel on Working days that shows, for each member of the channel, figures about their open tasks and whether they posted in the channel that day.
+A report posted in one Slack channel on Working days that shows, for each member of the channel it does not skip, figures about their open tasks and whether they posted in the channel that day.
 _Avoid_: Daily report, standup, digest
+
+**Skip date**:
+A date on which a Daily check posts no report, such as a public holiday; it stays a Working day for everything else.
+_Avoid_: Holiday, day off, exception
 
 **Reminder hour**:
 The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day and the Daily routine appears; the Inbox has the reminders from the start of the day.

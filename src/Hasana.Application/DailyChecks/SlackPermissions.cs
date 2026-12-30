@@ -18,7 +18,7 @@ public static class SlackPermissions
     /// <summary>To see who posted in private channels the app was invited to.</summary>
     public const string PRIVATE_MESSAGES = "groups:history";
 
-    /// <summary>To see people's names, and which accounts are bots.</summary>
+    /// <summary>To see people's names and statuses, and which accounts are bots.</summary>
     public const string PEOPLE = "users:read";
 
     /// <summary>To see people's emails, by which ties are suggested.</summary>

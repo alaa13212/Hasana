@@ -194,7 +194,15 @@ internal sealed class FakeSlack : HttpMessageHandler
         ["real_name"] = account.RealName,
         ["is_bot"] = account.IsBot,
         ["deleted"] = account.IsClosed,
-        ["profile"] = new JsonObject { ["display_name"] = account.DisplayName, ["real_name"] = account.RealName, ["email"] = Permissions.Contains("users:read.email") ? account.Email : null },
+        ["profile"] = new JsonObject
+        {
+            ["display_name"] = account.DisplayName,
+            ["real_name"] = account.RealName,
+            ["email"] = Permissions.Contains("users:read.email") ? account.Email : null,
+            ["status_emoji"] = account.StatusEmoji,
+            ["status_text"] = account.StatusText,
+            ["status_expiration"] = account.StatusEndsAt?.ToUnixTimeSeconds() ?? 0,
+        },
     };
 
     /// <summary>The page of <paramref name="list" /> that <paramref name="form" /> asks for.</summary>

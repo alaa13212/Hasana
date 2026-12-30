@@ -1867,6 +1867,21 @@ public enum Refusal
     /// <summary>Someone else changed a setting of a Daily check after the admin who changes it too had read it.</summary>
     DailyCheckChangedMeanwhile,
 
+    /// <summary>Someone to be left out of a Daily check is not a member of its channel.</summary>
+    UnknownChannelMember,
+
+    /// <summary>What was given as a leave emoji is not the name of an emoji in Slack.</summary>
+    InvalidLeaveEmoji,
+
+    /// <summary>A Daily check has more leave emoji than one may have.</summary>
+    TooManyLeaveEmoji,
+
+    /// <summary>A new Skip date is before today.</summary>
+    SkipDatePassed,
+
+    /// <summary>There are more Skip dates than there may be.</summary>
+    TooManySkipDates,
+
     /// <summary>The Slack app lacks a permission that Daily checks need.</summary>
     SlackPermissionMissing,
 

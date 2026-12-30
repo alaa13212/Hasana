@@ -31,10 +31,19 @@ public sealed class DailyCheck
     /// <summary>The reasons the report mentions people for.</summary>
     public MentionReason Reasons { get; set; } = DailyCheckValues.FIRST_REASONS;
 
+    /// <summary>The members of the channel the report never lists.</summary>
+    public List<ChannelMember> LeftOut { get; set; } = [];
+
+    /// <summary>Slack's names of the emoji that keep whoever has one in their status out of the report.</summary>
+    public string[] LeaveEmoji { get; set; } = [];
+
+    /// <summary>The Skip dates, of which those passed are dropped.</summary>
+    public DateOnly[] SkipDates { get; set; } = [];
+
     /// <summary>The last day whose report went out, was refused, or was dropped with a part of it posted; null before the first.</summary>
     public DateOnly? SettledOn { get; set; }
 
-    /// <summary>The day no report is made for because its time had passed when the check or the calendar was set; null for none.</summary>
+    /// <summary>The day no report is made for because its time had passed when the check or the calendar was set, or when the day stopped being a Skip date; null for none.</summary>
     public DateOnly? PassedOverOn { get; set; }
 
     /// <summary>The day the report was last begun for; null before the first.</summary>
@@ -64,19 +73,29 @@ public sealed class DailyCheck
     /// <summary>Whether the workspace admins were told that the check cannot run, since it last could.</summary>
     public bool IsProblemTold { get; private set; }
 
-    public DailyCheckValues Values => new(Time, Language, Reasons);
+    public DailyCheckValues Values => new(Time, Language, Reasons) { LeftOut = LeftOut.ToArray(), LeaveEmoji = LeaveEmoji, SkipDates = SkipDates };
 
-    /// <summary>Sets <paramref name="values" />; a time that has passed by <paramref name="calendar" /> counts from the next day.</summary>
+    /// <summary>Sets <paramref name="values" />; a time that has passed by <paramref name="calendar" /> counts from the next day, and so does the end of a Skip date today.</summary>
     public void Set(DailyCheckValues values, WorkingCalendar calendar)
     {
+        bool isSkipLifted = SkipDates.Contains(calendar.Today) && !values.SkipDates.Contains(calendar.Today);
         Language = values.Language;
         Reasons = values.Reasons;
-        if (values.Time == Time && Id != 0)
+        LeftOut = values.LeftOut.Select(member => new ChannelMember(member.AccountId, member.Name)).ToList();
+        LeaveEmoji = values.LeaveEmoji.ToArray();
+        SkipDates = values.SkipDates.ToArray();
+        if (values.Time == Time && Id != 0 && !isSkipLifted)
             return;
 
         Time = values.Time;
         PassedOverOn = Time <= calendar.TimeOfDay ? calendar.Today : null;
     }
+
+    /// <summary>Whether the report does not list the member with <paramref name="accountId" />, whose status has <paramref name="statusEmoji" />, null for none.</summary>
+    public bool Skips(string accountId, string? statusEmoji) => LeftOut.Any(member => member.AccountId == accountId) || LeaveEmoji.Contains(statusEmoji);
+
+    /// <summary>Forgets the Skip dates before <paramref name="today" />.</summary>
+    public void DropPassedSkipDates(DateOnly today) => SkipDates = SkipDates.Where(date => date >= today).ToArray();
 
     /// <summary>Keeps the check from other processes until <paramref name="until" /> for the report of <paramref name="day" />.</summary>
     public void Take(DateOnly day, DateTimeOffset until)

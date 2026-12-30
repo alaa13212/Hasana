@@ -50,6 +50,18 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
     /// <summary>Makes a check in English at <paramref name="time" />.</summary>
     private protected Task<DailyCheckView> MakeAtAsync(TimeOnly time) => MakeAsync(CHANNEL, new DailyCheckValues(time, Language.ENGLISH, DailyCheckValues.FIRST_REASONS));
 
+    /// <summary>Changes the settings of <paramref name="check" />, as it was read, as <paramref name="change" /> says.</summary>
+    private protected async Task<DailyCheckView> ChangeAsync(DailyCheckView check, Action<DailyCheckForm> change) =>
+        (await Checks.ChangeAsync(Edited(check, change), Ct)).Checks.Single(changed => changed.Id == check.Id);
+
+    /// <summary>The form of <paramref name="check" />, as it was read, with <paramref name="change" /> made to it.</summary>
+    private protected static DailyCheckForm Edited(DailyCheckView check, Action<DailyCheckForm> change)
+    {
+        DailyCheckForm form = DailyCheckForm.From(check);
+        change(form);
+        return form;
+    }
+
     private protected Task RunAsync() => Workspace.Server.RunCheckAsync<DailyCheckWorker>();
 
     /// <summary>Lets <paramref name="time" /> go by and makes the reports due then.</summary>
@@ -100,6 +112,16 @@ public abstract class DailyCheckTestsBase(PostgresContainer postgres) : SlackTes
     {
         await using HasanaDbContext db = Workspace.OpenDatabase();
         await db.DailyChecks.ExecuteUpdateAsync(set => set.SetProperty(check => check.TakenUntil, Workspace.Server.Clock.GetUtcNow()), Ct);
+    }
+
+    /// <summary>Asserts that today brings no report any more and the next day brings one.</summary>
+    private protected async Task AssertReportsFromNextDayAsync()
+    {
+        await PassAndRunAsync(HOUR);
+        Assert.Empty(ReportsIn());
+
+        await PassAndRunAsync(DAY);
+        Assert.Single(ReportsIn());
     }
 
     private protected IReadOnlyList<JsonObject> ReportsIn(string channel = CHANNEL) => Slack.Messages.Where(message => message["channel"]!.GetValue<string>() == channel).ToList();

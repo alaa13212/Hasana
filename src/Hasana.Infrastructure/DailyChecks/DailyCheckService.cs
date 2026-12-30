@@ -72,6 +72,18 @@ internal sealed class DailyCheckService(
             .Select(channel => new SlackChannel(channel.Id, channel.Name!, channel.HasApp)).ToList();
     }
 
+    public async Task<IReadOnlyList<ChannelMember>> GetMembersAsync(long checkId, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        string channelId = await db.DailyChecks.Where(check => check.Id == checkId).Select(check => check.ChannelId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownDailyCheck);
+        SlackConnection connection = await slack.GetOnConnectionAsync(cancellationToken);
+        SlackFinding<IReadOnlyList<SlackAccount>> people = await directory.ReadPeopleAsync(await slack.OpenTokenAsync(connection, cancellationToken), channelId, cancellationToken);
+        if (people.Found is not { } accounts)
+            throw await slack.RefusalOfAsync(connection, people.Error, cancellationToken);
+
+        return (await db.NameAccountsAsync(accounts, cancellationToken)).Select(account => new ChannelMember(account.Id, account.Name)).OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
     public async Task<DailyCheckSettings> MakeAsync(NewDailyCheckForm form, CancellationToken cancellationToken)
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
@@ -107,19 +119,26 @@ internal sealed class DailyCheckService(
     {
         Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
+        IReadOnlyList<ChannelMember> found = await FindNewlyLeftOutAsync(form, cancellationToken);
         await db.ChangeHoldingSlackAsync(async () =>
         {
             DailyCheck check = await GetCheckAsync(form.Id, cancellationToken);
-            DailyCheckEdit edit = form.ToEdit();
-            DailyCheckValues before = check.Values;
+            WorkingCalendar calendar = await ReadCalendarAsync(cancellationToken);
+            DailyCheckEdit edit = form.ToEdit().From(calendar.Today);
+            DailyCheckValues before = check.Values.From(calendar.Today);
+            if (edit.After.SkipDates.Any(date => date < calendar.Today))
+                throw new RefusedException(Refusal.SkipDatePassed);
             if (edit.IsOvertakenBy(before))
                 throw new RefusedException(Refusal.DailyCheckChangedMeanwhile);
 
-            check.Set(edit.On(before), await ReadCalendarAsync(cancellationToken));
-            if (check.Values == before)
+            check.Set(edit.On(before).Naming([.. before.LeftOut, .. found]), calendar);
+            IReadOnlyList<OrganisationSettingChange> entries = OrganisationSettingChange.OfDailyCheckEdit(check.ChannelName, new DailyCheckEdit(before, check.Values));
+            if (entries.Count == 0)
                 return;
 
-            changes.Add(admin, OrganisationSettingChange.OfDailyCheck(new RecordedDailyCheckChange(check.ChannelName, before, check.Values)));
+            foreach (OrganisationSettingChange entry in entries)
+                changes.Add(admin, entry);
+
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         await looks.LookAsync(form.Id, cancellationToken);
@@ -144,7 +163,19 @@ internal sealed class DailyCheckService(
         SlackConnection? connection = await db.SlackConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         bool isSlackOn = await db.Organisations.AnyAsync(organisation => organisation.IsSlackOn, cancellationToken);
         List<DailyCheck> checks = await db.DailyChecks.AsNoTracking().OrderBy(check => check.ChannelName).ThenBy(check => check.Id).ToListAsync(cancellationToken);
-        return new DailyCheckSettings(connection is { HasDailyChecks: true }, isSlackOn, checks.Select(DailyCheckView.From).ToList(), connection is { Problem: not null });
+        DateOnly today = (await ReadCalendarAsync(cancellationToken)).Today;
+        return new DailyCheckSettings(connection is { HasDailyChecks: true }, isSlackOn, checks.Select(check => DailyCheckView.From(check, today)).ToList(), connection is { Problem: not null });
+    }
+
+    /// <summary>The members of the channel whom <paramref name="form" /> leaves out for the first time; refuses with <see cref="Refusal.UnknownChannelMember" /> anyone who is none.</summary>
+    private async Task<IReadOnlyList<ChannelMember>> FindNewlyLeftOutAsync(DailyCheckForm form, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ChannelMember> added = form.ToEdit().NewlyLeftOut;
+        if (added.Count == 0)
+            return [];
+
+        List<ChannelMember> found = (await GetMembersAsync(form.Id, cancellationToken)).Intersect(added).ToList();
+        return found.Count == added.Count ? found : throw new RefusedException(Refusal.UnknownChannelMember);
     }
 
     private async Task<DailyCheck> GetCheckAsync(long checkId, CancellationToken cancellationToken) =>

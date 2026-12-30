@@ -1,0 +1,27 @@
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Slack
+@using Hasana.Server.Client.Extensions
+@inherits ListFieldBase<string>
+@inject IStringLocalizer<Strings> Localizer
+
+<ListFieldFrame Id="@Id" Label="@Localizer["DailyCheckLeaveEmoji"]" Hint="@Localizer["DailyCheckLeaveEmojiHint"]" Field="Field" AddingRefusal="AddingRefusal">
+    <PropertyPicker TValue="string" Id="@Id" Class="assignee-field-picker" Label="@Localizer["DailyCheckLeaveEmoji"]" ButtonLabel="@Localizer["SettingValue", Localizer["DailyCheckLeaveEmoji"], Localizer["AddEmoji"]]"
+                    Items="PICTURES.Keys.Union(Value).ToList()" ItemText="@(name => name is null ? Localizer["AddEmoji"] : TextOf(name))" SearchLabel="@Localizer["EmojiName"]" EmptyIcon="IconName.Plus"
+                    NewText="@(typed => Localizer.WithUserText("AddNamed", SlackEmoji.Written(SlackEmoji.NameIn(typed))))" OnNew="AddTypedAsync" IsPicked="name => Value.Contains(name)" ValueChanged="ToggleAsync"/>
+    <RemovableChips TItem="string" Id="@Id" Items="Value" ItemKey="name => name" ItemName="SlackEmoji.Written" OnRemove="ToggleAsync">
+        <bdi>@TextOf(context)</bdi>
+    </RemovableChips>
+</ListFieldFrame>
+
+@code {
+    /// <summary>The emoji offered at first, by Slack's names.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PICTURES = new Dictionary<string, string> { [SlackEmoji.PALM_TREE] = "🌴", [SlackEmoji.THERMOMETER_FACE] = "🤒" };
+
+    private static string TextOf(string name) => PICTURES.TryGetValue(name, out string? picture) ? $"{picture} {SlackEmoji.Written(name)}" : SlackEmoji.Written(name);
+
+    private Task AddTypedAsync(string typed)
+    {
+        string name = SlackEmoji.NameIn(typed);
+        return AddAsync(name, SlackEmoji.IsName(name) ? null : Refusal.InvalidLeaveEmoji);
+    }
+}

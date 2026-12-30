@@ -16,6 +16,7 @@ internal sealed class DailyCheckWorker(IServiceScopeFactory scopes, TimeProvider
     protected override async Task CheckAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         IDailyCheckRuns runs = services.GetRequiredService<IDailyCheckRuns>();
+        await services.GetRequiredService<IDailyCheckDays>().DropPassedSkipDatesAsync(cancellationToken);
         await runs.DropUnfinishedAsync(cancellationToken);
         IReadOnlyList<long> due = await runs.ReadDueAsync(cancellationToken);
         await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = MAX_AT_ONCE, CancellationToken = cancellationToken }, async (checkId, token) =>

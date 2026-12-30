@@ -3,6 +3,7 @@
 @using Hasana.Domain.DailyChecks
 @using Hasana.Domain.DailyRoutines
 @using Hasana.Domain.Organisations
+@using Hasana.Domain.Slack
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
 @using Hasana.Application.Settings
@@ -45,6 +46,9 @@
         OrganisationSetting.SignInProvider => Provider(value),
         OrganisationSetting.DailyCheck => Check(value),
         OrganisationSetting.SlackTie => value.Count == 0 ? Words(Localizer["NoValue"]) : Localizer.WithUserText("NamedValue", value[0], value[1]),
+        OrganisationSetting.DailyCheckLeftOut => CheckList(value, name => name),
+        OrganisationSetting.DailyCheckLeaveEmoji => CheckList(value, SlackEmoji.Written),
+        OrganisationSetting.DailyCheckSkipDates => CheckList(value, date => date.ParseIsoDate().ToWholeDate()),
         OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
         OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
             Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),
@@ -83,6 +87,10 @@
               <span>@Localizer.WithUserText("NamedValue", parts[0], Localizer["DailyCheckSettings", TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture).ToTimeOfDay(), (Language.Find(parts[2])?.NativeName ?? parts[2]).Isolated()].Value)</span>
               <span>@Localizer.MentionsFor(Enum.Parse<MentionReason>(parts[3]))</span>
           </span>;
+
+    /// <summary>A list of a Daily check as the change list recorded it: its channel, then what the list held, each written as <paramref name="write" /> says.</summary>
+    private RenderFragment CheckList(IReadOnlyList<string> parts, Func<string, string> write) =>
+        Localizer.WithUserText("NamedValue", parts[0], parts.Count == 1 ? Localizer["NoValue"].Value : new ListedText(parts.Skip(1).Select(write).ToList()));
 
     private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 

@@ -59,7 +59,7 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
 
         foreach (Func<Task> call in new Func<Task>[]
                  {
-                     () => hudas.GetAsync(Ct), () => hudas.TurnAsync(false, Ct), () => hudas.FindMissingPermissionsAsync(Ct), () => hudas.GetChannelsAsync(Ct),
+                     () => hudas.GetAsync(Ct), () => hudas.TurnAsync(false, Ct), () => hudas.FindMissingPermissionsAsync(Ct), () => hudas.GetChannelsAsync(Ct), () => hudas.GetMembersAsync(check.Id, Ct),
                      () => hudas.MakeAsync(New(OTHER_CHANNEL), Ct), () => hudas.ChangeAsync(DailyCheckForm.From(check), Ct), () => hudas.DeleteAsync(check.Id, Ct),
                  })
             await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, call);

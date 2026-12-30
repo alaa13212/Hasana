@@ -116,12 +116,8 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     public async Task A_check_made_after_its_time_posts_first_on_the_next_Working_day()
     {
         await MakeAtAsync(new TimeOnly(11, 0));
-        await PassAndRunAsync(HOUR);
-        Assert.Empty(ReportsIn());
 
-        await PassAndRunAsync(DAY);
-
-        Assert.Single(ReportsIn());
+        await AssertReportsFromNextDayAsync();
     }
 
     [Fact]
@@ -458,6 +454,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     [InlineData("the day ends while they are off")]
     [InlineData("they are turned off")]
     [InlineData("it is passed over")]
+    [InlineData("it becomes a Skip date")]
     public async Task A_report_posted_in_part_and_dropped_keeps_no_accounts_and_counts_as_failed(string ending)
     {
         await PostFirstPartAsync();
@@ -466,12 +463,15 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
 
         if (ending == "it is passed over")
             await ChangeSettingsAsync(form => form.TimeZone = "Asia/Dubai");
+        else if (ending == "it becomes a Skip date")
+            await ChangeAsync(Assert.Single((await Checks.GetAsync(Ct)).Checks), form => form.SkipDates = [TODAY]);
         else if (ending != "the day ends")
             await Checks.TurnAsync(false, Ct);
         await PassAndRunAsync(ending.StartsWith("the day ends", StringComparison.Ordinal) ? TimeSpan.FromHours(12) : MINUTE);
 
         Assert.Empty(await ReportedAccountsAsync());
         Assert.True(await DidLastRunFailAsync());
+        await PassAndRunAsync(HOUR);
         Assert.Single(ReportsIn());
     }
 
@@ -550,8 +550,8 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Empty(ReportsIn());
     }
 
-    private Task<DailyCheckSettings> ChangeTimeAsync(DailyCheckView check, TimeOnly time) =>
-        Checks.ChangeAsync(new DailyCheckForm { Id = check.Id, Before = check.Values, Time = time, Language = check.Values.Language }, Ct);
+    private Task<DailyCheckView> ChangeTimeAsync(DailyCheckView check, TimeOnly time) =>
+        ChangeAsync(check, form => form.Time = time);
 
     /// <summary>Huda's row in the report of a check made now.</summary>
     private async Task<string> HudasRowAsync()

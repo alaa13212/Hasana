@@ -67,13 +67,33 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     /// <summary>The entry, without who or when, for turning Daily checks on or off.</summary>
     public static OrganisationSettingChange OfDailyChecks(bool isOn) => OfSwitch(OrganisationSetting.DailyChecks, isOn);
 
-    /// <summary>The entry, without who or when, for making, changing or deleting a Daily check: the channel's name, the time, the language code and the reasons to mention people on each side it was there.</summary>
+    /// <summary>The entry, without who or when, for making or deleting a Daily check, or changing its time, language or reasons to mention people: the channel's name, the time, the language code and the reasons on each side it was there.</summary>
     public static OrganisationSettingChange OfDailyCheck(RecordedDailyCheckChange change) => new()
     {
         Setting = OrganisationSetting.DailyCheck,
         From = Describe(change.ChannelName, change.From),
         To = Describe(change.ChannelName, change.To),
     };
+
+    /// <summary>The entries, without who or when, for making <paramref name="edit" /> to the Daily check of the channel with <paramref name="channelName" />: one for its time, language and reasons to mention people, and one for each list that changed, with the channel's name and then what the list holds on each side.</summary>
+    public static IReadOnlyList<OrganisationSettingChange> OfDailyCheckEdit(string channelName, DailyCheckEdit edit)
+    {
+        (DailyCheckValues before, DailyCheckValues after) = edit;
+        List<OrganisationSettingChange> entries = [];
+        if ((before.Time, before.Language, before.Reasons) != (after.Time, after.Language, after.Reasons))
+            entries.Add(OfDailyCheck(new RecordedDailyCheckChange(channelName, before, after)));
+
+        AddList(OrganisationSetting.DailyCheckLeftOut, values => values.LeftOut);
+        AddList(OrganisationSetting.DailyCheckLeaveEmoji, values => values.LeaveEmoji);
+        AddList(OrganisationSetting.DailyCheckSkipDates, values => values.SkipDates);
+        return entries;
+
+        void AddList<T>(OrganisationSetting setting, Func<DailyCheckValues, IReadOnlyList<T>> itemsOf) where T : notnull
+        {
+            if (new Unordered<T>(itemsOf(before)) != new Unordered<T>(itemsOf(after)))
+                entries.Add(new OrganisationSettingChange { Setting = setting, From = [channelName, .. itemsOf(before).Select(Describe)], To = [channelName, .. itemsOf(after).Select(Describe)] });
+        }
+    }
 
     /// <summary>The entry, without who or when, for making or else removing <paramref name="tie" />, read with its person: the person's name and the account's on the side it was there.</summary>
     public static OrganisationSettingChange OfSlackTie(SlackTie tie, bool isMade)
@@ -114,6 +134,13 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         Setting = setting,
         From = [(!isOn).ToString()],
         To = [isOn.ToString()],
+    };
+
+    private static string Describe<T>(T item) where T : notnull => item switch
+    {
+        ChannelMember member => member.Name,
+        DateOnly date => date.ToIsoDate(),
+        _ => item.ToString()!,
     };
 
     private static string[] Describe(string channelName, DailyCheckValues? check) =>

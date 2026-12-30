@@ -61,7 +61,7 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
         }
 
         DailyCheckReport report = new(run.Check.Language, run.Check.Reasons);
-        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(new ChannelPeople(accounts, posterIds), run.Day, cancellationToken);
+        IReadOnlyList<ReportedMember> members = await ReadMembersAsync(new ChannelPeople(ListedAmong(accounts, run.Check), posterIds), run.Day, cancellationToken);
         IReadOnlyList<DailyCheckReportPart> parts = report.Write(members, run.Check.ReportedAccounts);
         for (int index = 0; index < parts.Count; index++)
         {
@@ -79,21 +79,28 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
     /// <summary>The end of a lease that starts at <paramref name="now" />, in whole milliseconds.</summary>
     private static DateTimeOffset LeaseFrom(DateTimeOffset now) => DateTimeOffset.FromUnixTimeMilliseconds((now + LEASE).ToUnixTimeMilliseconds());
 
-    /// <summary>The checks that today still brings a report of, their time having come, while Daily checks and Slack messages are on and nothing keeps messages from Slack.</summary>
+    /// <summary>The people among <paramref name="accounts" /> whom <paramref name="check" /> does not skip by the status they have now.</summary>
+    private IReadOnlyList<SlackAccount> ListedAmong(IReadOnlyList<SlackAccount> accounts, DailyCheck check)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        return accounts.Where(account => !check.Skips(account.Id, account.StatusEmojiAt(now))).ToList();
+    }
+
+    /// <summary>The checks that today, which is none of their Skip dates, still brings a report of, their time having come, while Daily checks and Slack messages are on and nothing keeps messages from Slack.</summary>
     private IQueryable<DailyCheck> Open(WorkingCalendar calendar)
     {
         (DateTimeOffset now, DateOnly today, TimeOnly time) = (calendar.Now, calendar.Today, calendar.TimeOfDay);
-        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today) && check.PassedOverOn != today
+        return db.DailyChecks.Where(check => check.Time <= time && (check.SettledOn == null || check.SettledOn < today) && check.PassedOverOn != today && !check.SkipDates.Contains(today)
                                              && db.Organisations.Any(organisation => organisation.IsSlackOn)
                                              && db.SlackConnections.Any(connection => connection.HasDailyChecks && connection.Problem == null && (connection.PausedUntil == null || connection.PausedUntil <= now)));
     }
 
-    /// <summary>The checks that no process has and whose report was posted in part and gets no more: its day has ended or was passed over, or Daily checks are off.</summary>
+    /// <summary>The checks that no process has and whose report was posted in part and gets no more: its day has ended, was passed over or became a Skip date, or Daily checks are off.</summary>
     private IQueryable<DailyCheck> Unfinished(WorkingCalendar calendar)
     {
         (DateTimeOffset now, DateOnly today) = (calendar.Now, calendar.Today);
         return db.DailyChecks.Where(check => check.ReportedAccounts.Length > 0 && (check.TakenUntil == null || check.TakenUntil <= now)
-                                             && (check.BegunOn != today || check.PassedOverOn == today || !db.SlackConnections.Any(connection => connection.HasDailyChecks)));
+                                             && (check.BegunOn != today || check.PassedOverOn == today || check.SkipDates.Contains(today) || !db.SlackConnections.Any(connection => connection.HasDailyChecks)));
     }
 
     /// <summary>Keeps the check with <paramref name="checkId" /> from other processes; null when it is not due any more.</summary>
@@ -206,18 +213,14 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
 
     private async Task<IReadOnlyList<ReportedMember>> ReadMembersAsync(ChannelPeople channel, DateOnly today, CancellationToken cancellationToken)
     {
-        string[] accountIds = channel.Accounts.Select(account => account.Id).ToArray();
-        Dictionary<string, RecognisedSlackAccount> recognised = await db.RecognisedSlackAccounts().Where(account => accountIds.Contains(account.SlackUserId))
-            .ToDictionaryAsync(account => account.SlackUserId, cancellationToken);
-        long[] personIds = recognised.Values.Select(account => account.PersonId).ToArray();
+        IReadOnlyList<NamedAccount> named = await db.NameAccountsAsync(channel.Accounts, cancellationToken);
+        long[] personIds = named.Select(account => account.PersonId).OfType<long>().ToArray();
         Dictionary<long, MemberFigures> figures = (await db.Tasks.Where(task => task.ClosedAt == null && personIds.Contains(task.AssigneeId!.Value))
             .SelectTested(db.IsLateOn(today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate, IsFutureDue = task.DueDate >= today || db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) })
             .GroupBy(task => task.PersonId)
             .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasFutureDue = tasks.Any(task => task.IsFutureDue) })
             .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasFutureDue));
-        return channel.Accounts.Select(account => recognised.TryGetValue(account.Id, out RecognisedSlackAccount? known)
-            ? new ReportedMember(account.Id, known.PersonName, figures.GetValueOrDefault(known.PersonId, MemberFigures.NONE), channel.PosterIds.Contains(account.Id))
-            : new ReportedMember(account.Id, account.ShownName, null, channel.PosterIds.Contains(account.Id))).ToList();
+        return named.Select(account => new ReportedMember(account.Id, account.Name, account.PersonId is { } personId ? figures.GetValueOrDefault(personId, MemberFigures.NONE) : null, channel.PosterIds.Contains(account.Id))).ToList();
     }
 
     /// <summary>The accounts of the people in a channel, and Slack's ids of the accounts that posted there that day.</summary>
