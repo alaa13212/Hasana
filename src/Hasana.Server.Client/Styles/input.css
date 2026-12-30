@@ -8477,6 +8477,7 @@
     .pull-request {
         --panel: oklch(27% 0.022 255);
         --panel-line: oklch(100% 0 0 / 0.14);
+        --panel-muted: oklch(80% 0.012 250);
         --color-base-content: oklch(94% 0.006 250);
         --color-success: oklch(80% 0.14 155);
         --color-error: oklch(78% 0.13 25);
@@ -8496,7 +8497,7 @@
     }
 
     .pull-request .text-muted {
-        color: oklch(80% 0.012 250);
+        color: var(--panel-muted);
     }
 
     .pull-request-head {
@@ -8558,6 +8559,7 @@
     }
 
     .pull-request-standing > bdi {
+        color: var(--panel-muted);
         overflow-wrap: anywhere;
     }
 
@@ -8607,7 +8609,7 @@
 
     .pull-request-facts dt {
         margin-block-end: 0.125rem;
-        color: oklch(80% 0.012 250);
+        color: var(--panel-muted);
         font-size: 0.8125rem;
     }
 
@@ -8622,7 +8624,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.3125rem;
-        color: oklch(80% 0.012 250);
+        color: var(--panel-muted);
         font-weight: 500;
     }
 

@@ -425,12 +425,17 @@
         }
     };
 
-    /// <summary>By when a deliverable's review is due; nothing once its round is over.</summary>
+    /// <summary>By when a deliverable's review is due, and that it is late where no reviewer's line says so; nothing once its round is over.</summary>
     private RenderFragment DueOf(DeliverableView deliverable) => __builder =>
     {
         @if (deliverable is { IsPending: true, DueDate: { } due })
         {
-            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
+            <p id="deliverable-due-@deliverable.Id" class="@($"review-due {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]
+                @if (deliverable is { IsLate: true, PullRequest.IsDeciding: true })
+                {
+                    <span class="late-note">· @Localizer["Late"]</span>
+                }
+            </p>
         }
     };
 

@@ -736,7 +736,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.NotNull(pane.Find($"#deliverable-due-{DELIVERABLE}.is-late"));
+        Assert.EndsWith(code == "ar" ? "· متأخرة" : "· Late", PlainText(pane.Find($"#deliverable-due-{DELIVERABLE}.is-late")), StringComparison.Ordinal);
         Assert.Empty(pane.FindAll($"#pull-request-{DELIVERABLE} :is(.badge-error, .late-note)"));
         Assert.Empty(pane.FindAll($"#deliverable-unasked-{DELIVERABLE}"));
         AssertFitsAPhone(pane);
