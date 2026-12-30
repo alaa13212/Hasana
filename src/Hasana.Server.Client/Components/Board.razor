@@ -85,19 +85,44 @@
                     @SelectMenu(column)
                 </div>
             }
-            <div id="@($"board-column-{column.Key}")" class="board-cards" data-drop-list="@(column.CanDrop ? "" : null)"
-                 data-section-id="@(column.CanDrop ? column.SectionId : null)">
-                @foreach (TaskRow task in column.Tasks)
-                {
-                    @Card(task, today)
-                }
-            </div>
+            @if (GroupsOf(column.Tasks) is { } groups)
+            {
+                <div class="column-body">
+                    @foreach (TaskGroup group in groups)
+                    {
+                        string key = $"{column.Key}-{group.Key}";
+                        <div @key="group.Key">
+                            <TaskGroupTitle Id="@($"board-group-{key}")" Group="group"/>
+                            @Cards(new CardList($"board-column-{key}", column, group.Tasks) { Group = group.Key }, today)
+                        </div>
+                    }
+                    @if (column.CanDrop)
+                    {
+                        @Cards(new CardList($"board-column-{column.Key}", column, []), today)
+                    }
+                </div>
+            }
+            else
+            {
+                @Cards(new CardList($"board-column-{column.Key}", column, column.Tasks), today)
+            }
             @if (column is { CanDrop: true, IsBeingAdded: false } && Detail.CanEdit)
             {
                 <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"
                           Hidden="HiddenIn(column.SectionId)" OnOpenHidden="OpenHiddenAsync" AddLines="AddLinesAsync"/>
             }
         </section>
+    };
+
+    /// <summary>The cards of <paramref name="list" />, where its column takes drops with room for one.</summary>
+    private RenderFragment Cards(CardList list, DateOnly? today) => __builder =>
+    {
+        <div id="@list.Id" class="board-cards" data-drop-list="@(list.Column.CanDrop ? "" : null)" data-section-id="@(list.Column.CanDrop ? list.Column.SectionId : null)" data-group="@list.Group">
+            @foreach (TaskRow task in list.Tasks)
+            {
+                @Card(task, today)
+            }
+        </div>
     };
 
     private RenderFragment? SelectMenu(BoardColumn column, EventCallback onRemove = default) => column.Tasks.Count == 0 ? null
@@ -132,5 +157,12 @@
 
         /// <summary>Whether the section is still being added.</summary>
         public bool IsBeingAdded { get; init; }
+    }
+
+    /// <summary>Cards that stand together in a column, all of its own or those of one group.</summary>
+    private sealed record CardList(string Id, BoardColumn Column, IReadOnlyList<TaskRow> Tasks)
+    {
+        /// <summary>The key of the group; null outside any.</summary>
+        public string? Group { get; init; }
     }
 }

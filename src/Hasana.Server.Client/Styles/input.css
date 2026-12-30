@@ -7478,6 +7478,18 @@
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
     }
 
+    /* On a phone the menus of a page's tools open at the page's end, wherever their button stands. */
+    @media (width < 40rem) {
+        .view-tools > .dropdown:has(> .action-menu) {
+            position: static;
+        }
+
+        .view-tools > .dropdown > .dropdown-content.action-menu {
+            inset-block-start: auto;
+            inset-inline: auto 1rem;
+        }
+    }
+
     .dropdown-content.action-menu .btn:not(dialog *, :where(.filter-step *)) {
         --aim: 2.15rem;
         justify-content: flex-start;
@@ -11624,6 +11636,11 @@
         min-block-size: 0.35rem;
     }
 
+    /* Under the groups of a section, a dropped task that has no group there. */
+    .task-drop-rest:empty {
+        min-block-size: 1.75rem;
+    }
+
     .subtask-rows .task-cell-name {
         padding-inline-start: calc(var(--task-name-start) + 0.25rem);
     }
@@ -12391,6 +12408,26 @@
         margin-inline-start: auto;
     }
 
+    /* The name of a group of tasks inside a section. */
+    .task-group-title {
+        display: flex;
+        align-items: baseline;
+        padding-block: 0.6rem 0.3rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .task-table .task-group-title {
+        padding-block: 0.9rem 0.4rem;
+        padding-inline: var(--task-name-start) 0.75rem;
+        border-block-end: 1px solid var(--task-rule);
+    }
+
+    .board-column .task-group-title {
+        padding-inline: 0.75rem;
+    }
+
     /* Under a finger, which always sees the buttons, removing the section is in its menu alone. */
     @media (hover: none) {
         .section-tools:has(> .select-tasks) > .btn {
@@ -12549,8 +12586,8 @@
         scrollbar-width: thin;
     }
 
-    /* A column of My Tasks scrolls its cards and its folds together. */
-    .my-column-body {
+    /* A column scrolls its groups of cards, and in My Tasks its folds, together. */
+    .column-body {
         flex: 0 1 auto;
         min-block-size: 3rem;
         margin-inline: -0.5rem;
@@ -12559,11 +12596,11 @@
         scrollbar-width: thin;
     }
 
-    .my-column-body .board-cards {
+    .column-body .board-cards {
         overflow: visible;
     }
 
-    .my-column-body .my-task-fold {
+    .column-body .my-task-fold {
         margin-block-start: 0.25rem;
     }
 

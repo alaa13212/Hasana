@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230045231_LostSectionsOfForms";
+    public override string LastMigrationId => "20261230060150_GroupViews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -10078,6 +10078,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FilterText")
                     .HasColumnType("text")
                     .HasColumnName("filter_text");
+
+                b.Property<string>("GroupBy")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasDefaultValue("None")
+                    .HasColumnName("group_by");
+
+                b.Property<long?>("GroupFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("group_field_id");
 
                 b.Property<bool>("HasTagsHidden")
                     .HasColumnType("boolean")

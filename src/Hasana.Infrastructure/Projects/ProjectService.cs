@@ -441,10 +441,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             : await lists.ReadAsync(source, cancellationToken);
         List<SectionView> views = await taskRows.LikeAsync(list.Rows, list.Sections, cancellationToken);
         List<FieldColumn> fields = [];
+        GroupField? groupField = null;
         if (query.Layout is ViewLayout.List or ViewLayout.Board)
         {
             fields = await db.FieldsListedBy([project.Id]).OrderBy(field => field.Position).ThenBy(field => field.Id).Select(FieldColumn.FROM_FIELD).ToListAsync(cancellationToken);
-            views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(query.FieldIds).ToList(), cancellationToken);
+            groupField = query.GroupFieldId is { } groupFieldId ? await ReadGroupFieldAsync(project.Id, groupFieldId, cancellationToken) : null;
+            IEnumerable<long> shownFieldIds = groupField is null ? query.FieldIds : query.FieldIds.Append(groupField.Id);
+            views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(shownFieldIds).ToList(), cancellationToken);
         }
 
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
@@ -473,9 +476,14 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
             Progress = list.Progress,
             Fields = fields,
+            GroupField = groupField,
             FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
         });
     }
+
+    /// <summary>The Dropdown field with <paramref name="fieldId" /> of the project with <paramref name="projectId" />, with its options; null when the project lists no such field.</summary>
+    private async Task<GroupField?> ReadGroupFieldAsync(long projectId, long fieldId, CancellationToken cancellationToken) =>
+        await db.DropdownsListedBy(projectId).AsNoTracking().Include(field => field.Options).SingleOrDefaultAsync(field => field.Id == fieldId, cancellationToken) is { } found ? GroupField.From(found) : null;
 
     private IQueryable<SectionFold> FoldedByCallerIn(long projectId)
     {

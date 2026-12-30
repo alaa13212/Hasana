@@ -109,6 +109,8 @@ public enum IconName
 
     Sort,
 
+    Group,
+
     LayoutList,
 
     LayoutBoard,

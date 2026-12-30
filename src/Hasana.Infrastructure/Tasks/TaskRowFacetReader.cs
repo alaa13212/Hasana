@@ -38,7 +38,7 @@ internal sealed class TaskRowFacetReader(HasanaDbContext db, IVisibility visibil
     private async Task<ILookup<long, TaskRowValue>> ReadValuesAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> fieldIds, CancellationToken cancellationToken)
     {
         if (taskIds.Count == 0 || fieldIds.Count == 0)
-            return Enumerable.Empty<long>().ToLookup(id => id, _ => new TaskRowValue(0, null, null));
+            return Enumerable.Empty<TaskRowValue>().ToLookup(value => value.FieldId);
 
         List<TaskFieldValue> values = await db.TaskFieldValues.AsNoTracking().Include(value => value.Option)
             .Where(value => taskIds.Contains(value.TaskId) && fieldIds.Contains(value.CustomFieldId))

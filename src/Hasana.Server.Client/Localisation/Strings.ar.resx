@@ -3108,6 +3108,18 @@
   <data name="TaskSortPushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
   </data>
+  <data name="TaskSortName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="TaskSortAssignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="TaskSortStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="TaskSortCreatedAt" xml:space="preserve">
+    <value>تاريخ الإنشاء</value>
+  </data>
   <data name="SortDescending" xml:space="preserve">
     <value>عكس الترتيب</value>
   </data>
@@ -9323,6 +9335,57 @@
   </data>
   <data name="RowsStayInPlace" xml:space="preserve">
     <value>لا يمكنك تغيير الترتيب هنا.</value>
+  </data>
+  <data name="GroupBy" xml:space="preserve">
+    <value>تجميع حسب</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>تجميع</value>
+  </data>
+  <data name="GroupedBy" xml:space="preserve">
+    <value>التجميع: {0}</value>
+  </data>
+  <data name="TaskGroupByNone" xml:space="preserve">
+    <value>بدون تجميع</value>
+  </data>
+  <data name="TaskGroupByAssignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="TaskGroupByStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="TaskGroupByDueDate" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="TaskGroupByCompletedOn" xml:space="preserve">
+    <value>تاريخ الإكمال</value>
+  </data>
+  <data name="TaskGroupSpanToday" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="TaskGroupSpanThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="TaskGroupSpanNextWeek" xml:space="preserve">
+    <value>الأسبوع التالي</value>
+  </data>
+  <data name="TaskGroupSpanLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="NoAssignee" xml:space="preserve">
+    <value>غير مُسنَدة</value>
+  </data>
+  <data name="NotCompleted" xml:space="preserve">
+    <value>غير مكتملة</value>
+  </data>
+  <data name="NoFieldValue" xml:space="preserve">
+    <value>بلا قيمة</value>
+  </data>
+  <data name="GroupToChange" xml:space="preserve">
+    <value>لنقل مهمة إلى مجموعة أخرى، غيّر قيمتها في المهمة نفسها.</value>
+  </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>تُجمَّع المهام هنا حسب يوم إكمالها، فلا يمكن نقلها إلى مجموعة أخرى.</value>
   </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>رتّب حسب ترتيب القسم لنقل المهام.</value>

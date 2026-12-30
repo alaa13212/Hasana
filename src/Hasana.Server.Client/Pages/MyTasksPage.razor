@@ -75,7 +75,7 @@
                 @Narrowed
                 <div class="view-tools">
                     @Narrowing
-                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
+                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.MY_TASKS_SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
                 </div>
             </div>
         }
@@ -193,8 +193,6 @@
     private const string ADD_SECTION_ID = "add-my-section";
     private const string SECTION_BOX_ID = $"{ADD_SECTION_ID}-name";
 
-    private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
-
     private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
     private RowHighlight _highlight = null!;
@@ -263,7 +261,7 @@
 
     private bool IsBoard => !IsPhone && Layout == ViewLayout.Board;
 
-    private TaskSort ShownSort => Sort == TaskSort.DueDate ? TaskSort.DueDate : TaskSort.Position;
+    private TaskSort ShownSort => TaskRowOrder.Among(TaskRowOrder.MY_TASKS_SORTS, Sort);
 
     /// <summary>Whether the page shows every task in the person's own order, which they may then change.</summary>
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
@@ -391,7 +389,7 @@
     });
 
     /// <summary>The groups the page shows, in the order it is sorted by: all of them, or while a filter is on those with a task that matches.</summary>
-    private List<MyTaskGroup> GroupsOf(MyTasks mine) => (ShownSort == TaskSort.DueDate ? mine.ByDueDate() : mine).Groups
+    private List<MyTaskGroup> GroupsOf(MyTasks mine) => mine.By(ShownSort).Groups
         .Where(group => !IsFiltered || group.YourMove.Count > 0 || FoldsOf(group).Any()).ToList();
 
     /// <summary>Whether <paramref name="group" /> holds no task and is no section the person made.</summary>
@@ -547,7 +545,7 @@
                 <h2 id="@($"my-column-heading-{key}")" class="section-title"><SectionName Id="@($"my-column-title-{key}")" Name="@NameOf(group)" Rename="RenameOf(group)" IsRenaming="IsRenaming(group)" IsRenamingChanged="isRenaming => ShowRenaming(group.SectionId!.Value, isRenaming)"/>@(group.Span == MyTaskSpan.Folded ? null : CountOf(group))</h2>
                 @ToolsOf(group)
             </div>
-            <div class="my-column-body">
+            <div class="column-body">
                 <div id="@($"my-column-cards-{key}")" class="board-cards" data-drop-list="@(CanDrag ? "" : null)" data-section-id="@group.SectionId">
                     @Cards(group, group.YourMove.Select(row => InputsOf(row, address) with { CanDrag = true }))
                 </div>

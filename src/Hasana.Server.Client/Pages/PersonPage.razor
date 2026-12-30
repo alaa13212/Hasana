@@ -63,7 +63,7 @@
                 }
                 <div class="view-tools">
                     <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
-                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
+                    <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.PERSON_SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
                 </div>
             </div>
 
@@ -143,8 +143,6 @@
     private const string COMPLETED_KEY = "completed";
     private const string ASSIGN_ID = "assign-to-person";
 
-    private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
-
     /// <summary>The groups the reader folded away on this visit.</summary>
     private readonly HashSet<PersonTaskGroupKind> _folded = [];
 
@@ -194,7 +192,7 @@
 
     private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
 
-    private TaskSort ShownSort => SortAddress.Read(SortText)?.Sort == TaskSort.DueDate ? TaskSort.DueDate : TaskSort.Position;
+    private TaskSort ShownSort => TaskRowOrder.Among(TaskRowOrder.PERSON_SORTS, SortAddress.Read(SortText)?.Sort ?? TaskSort.Position);
 
     /// <summary>Whether the page shows a filter that can be run.</summary>
     private bool IsFiltered => Address.Where is not null;
@@ -316,7 +314,7 @@
     ];
 
     /// <summary><paramref name="page" /> in the order the reader picked.</summary>
-    private PersonDetail Sorted(PersonDetail page) => ShownSort == TaskSort.DueDate ? page.ByDueDate() : page;
+    private PersonDetail Sorted(PersonDetail page) => page.By(ShownSort);
 
     /// <summary>Those of <paramref name="rows" /> that show now.</summary>
     private IReadOnlyList<PersonTaskRow> ShownNow(IReadOnlyList<PersonTaskRow> rows) =>

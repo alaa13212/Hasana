@@ -6,7 +6,7 @@ namespace Hasana.Application.People;
 ///     A task as its assignee's page lists it, with the project whose page shows it and its name, both null when the reader may read none that lists it, and
 ///     whether the reader may change the task.
 /// </summary>
-public sealed record PersonTaskRow(TaskRow Task, long? ProjectId, string? ProjectName, bool CanChange)
+public sealed record PersonTaskRow(TaskRow Task, long? ProjectId, string? ProjectName, bool CanChange) : ITaskRowHolder
 {
     /// <summary>The row with <paramref name="task" /> in place of its own.</summary>
     public PersonTaskRow With(TaskRow task) => this with { Task = task };

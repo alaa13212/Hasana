@@ -5,6 +5,7 @@ using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.People;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -494,11 +495,11 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "", "My order", "Due date", "Sort by My order to reorder.")]
-    [InlineData("ar", "", "ترتيبي", "تاريخ الاستحقاق", "رتّب حسب ترتيبي لإعادة الترتيب.")]
-    [InlineData("en", "?view=board", "My order", "Due date", null)]
-    [InlineData("ar", "?view=board", "ترتيبي", "تاريخ الاستحقاق", null)]
-    public void Sorting_by_Due_date_orders_each_group_turns_dragging_off_and_My_order_brings_the_own_order_back(string code, string layout, string myOrder, string dueDate, string? hint)
+    [InlineData("en", "", "My order", "Sort by My order to reorder.", "Name", "Assignee", "Status", "Due date", "Created on")]
+    [InlineData("ar", "", "ترتيبي", "رتّب حسب ترتيبي لإعادة الترتيب.", "الاسم", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
+    [InlineData("en", "?view=board", "My order", null, "Name", "Assignee", "Status", "Due date", "Created on")]
+    [InlineData("ar", "?view=board", "ترتيبي", null, "الاسم", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
+    public void Sorting_by_Due_date_orders_each_group_turns_dragging_off_and_My_order_brings_the_own_order_back(string code, string layout, string myOrder, string? hint, params string[] others)
     {
         UseLanguage(code);
         AnswerMine(RECENT with { YourMove = [Due(11, null), Due(12, DUE.AddDays(3)), Due(13, DUE)] }, LATER with { YourMove = [Due(14, DUE.AddDays(5)), Due(15, DUE.AddDays(1))] });
@@ -508,7 +509,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.True(_dragging.IsDragging);
 
         page.Find("#sort-menu").Click();
-        Assert.Equal([myOrder, dueDate], page.FindAll("#sort-panel button").Select(choice => choice.TextContent.Trim()));
+        Assert.Equal([myOrder, .. others], page.FindAll("#sort-panel button").Select(choice => choice.TextContent.Trim()));
         page.Find("#task-sort-DueDate").Click();
 
         page.WaitForAssertion(() => Assert.Equal([13L, 12, 11, 15, 14], Shown(page)));
@@ -525,6 +526,30 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         page.Find("#task-sort-Position").Click();
         page.WaitForAssertion(() => Assert.Equal([11L, 12, 13, 14, 15], Shown(page)));
         Assert.True(_dragging.IsDragging);
+    }
+
+    [Theory]
+    [InlineData("Name", new[] { 13L, 11, 12 })]
+    [InlineData("Assignee", new[] { 11L, 13, 12 })]
+    [InlineData("Status", new[] { 12L, 11, 13 })]
+    [InlineData("CreatedAt", new[] { 12L, 13, 11 })]
+    public void Name_assignee_status_and_created_date_order_my_tasks_too(string sort, long[] expected)
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT with
+        {
+            YourMove =
+            [
+                Made(new TaskRow(11, "Lip sync", WorkStatus.InProgress, 0, new PersonSummary(1, "Huda", "huda@alnoor.example")), 3),
+                Made(new TaskRow(12, "Rig the tail", WorkStatus.ToDo, 0), 1),
+                Made(new TaskRow(13, "Blocking", WorkStatus.InReview, 0, new PersonSummary(2, "Mona", "mona@alnoor.example")), 2),
+            ],
+        }, LATER with { YourMove = [] });
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}?sort={sort}");
+
+        Assert.Equal(expected, Shown(Show()));
+
+        static MyTaskRow Made(TaskRow task, int day) => new(task with { CreatedAt = new DateTimeOffset(2026, 12, day, 9, 0, 0, TimeSpan.Zero) }, null, true);
     }
 
     [Theory]

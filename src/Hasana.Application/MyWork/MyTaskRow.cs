@@ -6,7 +6,7 @@ namespace Hasana.Application.MyWork;
 ///     A task as My Tasks lists it, with the project whose page shows it, null when no readable one does, whether the caller is its
 ///     assignee, and whether it came back to them. Two are equal when they hold the same task with equal lists.
 /// </summary>
-public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, bool IsBack = false)
+public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, bool IsBack = false) : ITaskRowHolder
 {
     /// <summary>The reviews, decisions and Wizard round answers the caller owes on the task by kind, the soonest first; empty for none.</summary>
     public IReadOnlyList<OwedOfKind> Owed { get; init; } = [];

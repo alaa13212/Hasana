@@ -10,7 +10,7 @@ namespace Hasana.Infrastructure.Tasks;
 internal sealed record TaskSortKeys<T, TNatural>(Expression<Func<T, TaskItem>> Task, Expression<Func<T, TNatural>> Natural, Expression<Func<T, long>> Id)
 {
     /// <summary>
-    ///     <paramref name="rows" /> in the order <paramref name="order" /> asks, tasks without the date last and the most pushed first; ties keep
+    ///     <paramref name="rows" /> in the order <paramref name="order" /> asks, tasks without the date or person last and the most pushed first; ties keep
     ///     the natural order, which a descending <see cref="TaskSort.Position" /> reverses.
     /// </summary>
     public IOrderedQueryable<T> Order(IQueryable<T> rows, TaskSortOrder order)
@@ -21,6 +21,14 @@ internal sealed record TaskSortKeys<T, TNatural>(Expression<Func<T, TaskItem>> T
 
         IOrderedQueryable<T> ordered = (sort, isDescending) switch
         {
+            (TaskSort.Name, false) => rows.OrderBy(Of(task => task.Name.ToLower())),
+            (TaskSort.Name, true) => rows.OrderByDescending(Of(task => task.Name.ToLower())),
+            (TaskSort.Assignee, false) => rows.OrderBy(Of(task => task.AssigneeId == null)).ThenBy(Of(task => task.Assignee!.Name.ToLower())).ThenBy(Of(task => task.AssigneeId)),
+            (TaskSort.Assignee, true) => rows.OrderBy(Of(task => task.AssigneeId == null)).ThenByDescending(Of(task => task.Assignee!.Name.ToLower())).ThenBy(Of(task => task.AssigneeId)),
+            (TaskSort.Status, false) => rows.OrderBy(Of(StatusPlace.OF_TASK)),
+            (TaskSort.Status, true) => rows.OrderByDescending(Of(StatusPlace.OF_TASK)),
+            (TaskSort.CreatedAt, false) => rows.OrderBy(Of(task => task.CreatedAt)).ThenBy(Id),
+            (TaskSort.CreatedAt, true) => rows.OrderByDescending(Of(task => task.CreatedAt)).ThenByDescending(Id),
             (TaskSort.DueDate, false) => rows.OrderBy(Of(task => task.DueDate == null)).ThenBy(Of(task => task.DueDate)),
             (TaskSort.DueDate, true) => rows.OrderBy(Of(task => task.DueDate == null)).ThenByDescending(Of(task => task.DueDate)),
             (TaskSort.OriginalDueDate, false) => rows.OrderBy(Of(task => task.OriginalDueDate == null)).ThenBy(Of(task => task.OriginalDueDate)),

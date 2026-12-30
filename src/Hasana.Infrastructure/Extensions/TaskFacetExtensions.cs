@@ -24,4 +24,7 @@ internal static class TaskFacetExtensions
     /// <summary>The Custom fields on the lists of the projects with <paramref name="projectIds" />.</summary>
     public static IQueryable<CustomField> FieldsListedBy(this HasanaDbContext db, IReadOnlyCollection<long> projectIds) =>
         db.CustomFields.Where(field => !field.IsOffList && projectIds.Contains(field.ProjectId));
+
+    /// <summary>The Dropdown fields on the list of the project with <paramref name="projectId" />, which its tasks can be grouped by.</summary>
+    public static IQueryable<CustomField> DropdownsListedBy(this HasanaDbContext db, long projectId) => db.FieldsListedBy([projectId]).Where(field => field.Kind == CustomFieldKind.Dropdown);
 }

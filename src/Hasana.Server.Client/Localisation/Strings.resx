@@ -3108,6 +3108,18 @@
   <data name="TaskSortPushCount" xml:space="preserve">
     <value>Pushes</value>
   </data>
+  <data name="TaskSortName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="TaskSortAssignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="TaskSortStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="TaskSortCreatedAt" xml:space="preserve">
+    <value>Created on</value>
+  </data>
   <data name="SortDescending" xml:space="preserve">
     <value>Reverse order</value>
   </data>
@@ -9323,6 +9335,57 @@
   </data>
   <data name="RowsStayInPlace" xml:space="preserve">
     <value>You can't change the order here.</value>
+  </data>
+  <data name="GroupBy" xml:space="preserve">
+    <value>Group by</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="GroupedBy" xml:space="preserve">
+    <value>Group: {0}</value>
+  </data>
+  <data name="TaskGroupByNone" xml:space="preserve">
+    <value>No grouping</value>
+  </data>
+  <data name="TaskGroupByAssignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="TaskGroupByStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="TaskGroupByDueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="TaskGroupByCompletedOn" xml:space="preserve">
+    <value>Completed on</value>
+  </data>
+  <data name="TaskGroupSpanToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="TaskGroupSpanThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="TaskGroupSpanNextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="TaskGroupSpanLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="NoAssignee" xml:space="preserve">
+    <value>No assignee</value>
+  </data>
+  <data name="NotCompleted" xml:space="preserve">
+    <value>Not completed</value>
+  </data>
+  <data name="NoFieldValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="GroupToChange" xml:space="preserve">
+    <value>To move a task to another group, change its value in the task.</value>
+  </data>
+  <data name="GroupedByCompletion" xml:space="preserve">
+    <value>Tasks stand by the day they were completed, so they can't move to another group.</value>
   </data>
   <data name="SortToReorder" xml:space="preserve">
     <value>Sort by section order to move tasks.</value>

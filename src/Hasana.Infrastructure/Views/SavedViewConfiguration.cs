@@ -1,3 +1,4 @@
+using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,6 +17,7 @@ internal sealed class SavedViewConfiguration : IEntityTypeConfiguration<SavedVie
         builder.Property(view => view.CalendarSpan).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.CompletionFilter).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Sort).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
+        builder.Property(view => view.GroupBy).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH).HasDefaultValue(TaskGroupBy.None);
         builder.Property(view => view.Queue).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.HasIndex(view => new { view.Page, view.ProjectId, view.ProjectTemplateId, view.TeamId, view.OwnerId }).IsUnique().HasFilter("is_default").AreNullsDistinct(false);
         builder.HasOne(view => view.Project).WithMany().OnDelete(DeleteBehavior.Cascade);

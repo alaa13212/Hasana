@@ -59,6 +59,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         [nameof(TaskRow.IsMilestone)] = task => task with { IsMilestone = true },
         [nameof(TaskRow.IsInIntake)] = task => task with { IsInIntake = true },
         [nameof(TaskRow.AssigneeTeamName)] = task => task with { AssigneeTeamName = "Art" },
+        [nameof(TaskRow.CreatedAt)] = task => task with { CreatedAt = IN_JUNE },
+        [nameof(TaskRow.ClosedAt)] = task => task with { ClosedAt = IN_JUNE },
         [nameof(TaskRow.Likes)] = task => task with { Likes = new LikesView(["Huda Karim", "Mona Al-Saud"], true) },
         [nameof(TaskRow.Facets)] = task => task.Showing(new TaskRowFacets([new TagSummary(1, "Bug", TagColour.Red)], [])),
     };

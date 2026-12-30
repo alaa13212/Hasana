@@ -3,6 +3,7 @@
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
+@using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -23,6 +24,7 @@
         <ToggleField Id="@($"{Id}-done")" Label="@Localizer["GroupDone"]" @bind-Value="_draft.Settings.IsDoneGrouped"/>
         @if (_draft.Settings.Layout is ViewLayout.List or ViewLayout.Board)
         {
+            <OptionField TValue="TaskGrouping" Id="@($"{Id}-group")" Label="@Localizer["GroupBy"]" Items="Groupings" ItemText="GroupingText" @bind-Value="_draft.Settings.Grouping"/>
             <FormSection Legend="@Localizer["ShownOnTasks"]">
                 <ToggleField Id="@($"{Id}-tags")" Label="@Localizer["Tags"]" Value="!_draft.Settings.HasTagsHidden" ValueChanged="isShown => _draft.Settings.HasTagsHidden = !isShown" ValueExpression="() => _draft.Settings.HasTagsHidden"/>
                 @if (_draft.Settings.Layout == ViewLayout.List)
@@ -48,6 +50,8 @@
         [ProjectKind.Delivery] = Enum.GetValues<ViewLayout>(),
         [ProjectKind.Backlog] = Enum.GetValues<ViewLayout>().Where(layout => layout != ViewLayout.Timeline).ToList(),
     };
+
+    private static readonly IReadOnlyList<TaskGrouping> FIXED_GROUPINGS = Enum.GetValues<TaskGroupBy>().Except([TaskGroupBy.Field]).Select(by => new TaskGrouping(by)).ToList();
 
     private TemplateViewForm _draft = new();
     private FilterGroup _where = new();
@@ -80,12 +84,18 @@
     [Parameter, EditorRequired]
     public Func<TemplateViewForm, Task> Send { get; set; } = null!;
 
+    /// <summary>What the view can group by: what every project has, and the template's Dropdown fields.</summary>
+    private IReadOnlyList<TaskGrouping> Groupings => [.. FIXED_GROUPINGS, .. Fields.Where(offered => offered.Kind == CustomFieldKind.Dropdown).Select(offered => TaskGrouping.ByField(offered.Id!.Value))];
+
     protected override void OnInitialized() => Start();
 
-    /// <summary>Starts the answers from the view as it is.</summary>
+    /// <summary>Starts the answers from the view as it is, without a grouping that is no longer offered.</summary>
     private void Start()
     {
         _draft = View is null ? new TemplateViewForm() : JsonSerializer.Deserialize<TemplateViewForm>(JsonSerializer.Serialize(View))!;
+        if (!Groupings.Contains(_draft.Settings.Grouping))
+            _draft.Settings.Grouping = TaskGrouping.NONE;
+
         _where = _draft.Settings.Where ?? new FilterGroup();
     }
 
@@ -104,6 +114,8 @@
     }
 
     private string LayoutText(ViewLayout layout) => Localizer[$"View{layout}"];
+
+    private string GroupingText(TaskGrouping grouping) => Fields.FirstOrDefault(field => field.Id == grouping.FieldId)?.Name ?? Localizer.Name(grouping.By);
 
     private string FilterText(TaskFilter? filter) => filter is { } picked ? Localizer.Name(picked) : Localizer["ProjectsOwnFilter"];
 }
