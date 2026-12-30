@@ -107,8 +107,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
     private async Task<HashSet<long>> ActiveApproversAsync(List<TaskNode> fresh, BuildScope scope, CancellationToken cancellationToken)
     {
         HashSet<long> approvers = fresh.Select(node => node.ApproverGid).OfType<string>().Where(scope.People.ContainsKey).Select(gid => scope.People[gid]).ToHashSet();
-        long[] ids = approvers.ToArray();
-        approvers.ExceptWith(await db.People.AsNoTracking().Where(person => ids.Contains(person.Id) && person.DeactivatedAt != null).Select(person => person.Id).ToListAsync(cancellationToken));
+        approvers.ExceptWith(await db.ReadDeactivatedAsync(approvers, cancellationToken));
         return approvers;
     }
 

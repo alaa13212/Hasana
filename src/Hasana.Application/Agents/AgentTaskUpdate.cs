@@ -7,18 +7,31 @@ namespace Hasana.Application.Agents;
 public sealed record AgentTaskUpdate(
     [property: Description(AgentTaskText.ONE)]
     long? TaskId = null,
+    [property: Description("A new name.")]
     string? Name = null,
+    [property: Description("A new description as Markdown, in place of the whole old one.")]
     string? Description = null,
+    [property: Description("The person to assign.")]
     long? AssigneeId = null,
+    [property: Description("The task's own team; another one is refused.")]
     long? TeamId = null,
+    [property: Description("The project sectionId is in, when the tasks are in several.")]
     long? ProjectId = null,
+    [property: Description("The section to move to; 0 for no section.")]
     long? SectionId = null,
+    [property: Description("The names of tags to add.")]
     IReadOnlyList<string>? AddTags = null,
+    [property: Description("The names of tags to take off.")]
     IReadOnlyList<string>? RemoveTags = null,
+    [property: Description("Custom field values to set: a fieldId, and text, number or option by its kind; none of the three clears it.")]
     IReadOnlyList<AgentFieldChange>? Fields = null,
+    [property: Description("Tasks to relate it to.")]
     IReadOnlyList<long>? AddRelatedTaskIds = null,
+    [property: Description("The linkIds of related tasks to unrelate.")]
     IReadOnlyList<long>? RemoveRelatedLinkIds = null,
+    [property: Description("How it repeats; no kind stops the Repeat.")]
     AgentRepeat? Repeat = null,
+    [property: Description("Whether it is a Milestone.")]
     bool? IsMilestone = null,
     [property: Description(AgentTaskText.SEVERAL)]
     IReadOnlyList<long>? TaskIds = null,

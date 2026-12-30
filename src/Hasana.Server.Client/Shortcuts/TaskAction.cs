@@ -61,7 +61,7 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
         new(Shortcuts.Shortcut.AddToProject, standing => standing.Task.CanAddToProject) { Group = ActGroup.Contents, Icon = IconName.Projects, ControlId = TaskProjects.ADD_ID },
         new(Shortcuts.Shortcut.LikeTask, _ => true) { NameKeyOf = standing => standing.Task.Likes.IsLiked ? "TakeLikeBack" : "Like", IsToldBy = _ => true, Group = ActGroup.Others, Icon = IconName.ThumbUp },
         new(Shortcuts.Shortcut.FollowTask, standing => standing.Task.IsFollowing || standing.Task.CanFollow) { NameKeyOf = standing => standing.Task.IsFollowing ? "Unfollow" : "Follow", Group = ActGroup.Others, Icon = IconName.Bell },
-        new("RequestApproval", standing => RequestApproval.IsOfferedFor(standing.Task)) { IsToldBy = _ => true, Group = ActGroup.Others, Icon = IconName.Checks, ControlId = OpenerOf(RequestApproval.ID), MenuId = TaskPane.MENU_ID },
+        new("RequestApproval", standing => RequestApproval.IsOfferedFor(standing.Task)) { NameKeyOf = standing => RequestApproval.NameKeyOf(standing.Task), IsToldBy = told => !told.Row.IsReviewed, Group = ActGroup.Others, Icon = IconName.Checks, ControlId = OpenerOf(RequestApproval.ID), MenuId = TaskPane.MENU_ID },
         new(Shortcuts.Shortcut.HandOffTask, standing => standing.CanHandOff) { Group = ActGroup.Others, Icon = IconName.Exchange, ControlId = OpenerOf(TaskPane.HAND_OFF_ID), MenuId = TaskPane.MENU_ID },
         new("ReturnToIntake", standing => standing.Task.CanReturn) { Group = ActGroup.Others, Icon = IconName.ArrowBackUp, ControlId = OpenerOf(TaskPane.RETURN_ID), MenuId = TaskPane.MENU_ID },
         MARK_MILESTONE,

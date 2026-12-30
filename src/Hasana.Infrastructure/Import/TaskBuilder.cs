@@ -217,14 +217,14 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     private void AddComments(CommentBatch batch)
     {
         (TaskItem task, TaskNode node, IEnumerable<JsonObject> stories, string? approval) = batch;
+        string heading = approval is null ? string.Empty : $"**{approval.ToMarkdownLine()}**\n\n";
         foreach (JsonObject story in stories)
         {
-            string body = scope.MarkdownOf(node, AsanaWriting.TextOf(story)).CutMarkdownTo(Comment.MAX_BODY_LENGTH);
+            string body = scope.MarkdownOf(node, AsanaWriting.TextOf(story)).CutMarkdownTo(Comment.MAX_BODY_LENGTH - heading.Length);
             if (body.Length == 0)
                 continue;
 
-            if (approval is not null)
-                body = $"**{approval.ToMarkdownLine()}**\n\n{body}".CutMarkdownTo(Comment.MAX_BODY_LENGTH);
+            body = heading + body;
 
             long? authorId = PersonOf(story["created_by"].GidOf());
             if (authorId is null && _tasksReportedForAuthors.Add(task))

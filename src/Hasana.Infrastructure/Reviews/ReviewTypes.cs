@@ -44,6 +44,15 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
         return types.Select(type => new TypeOffer(type, sourceOf[type.TeamId], beforeId)).ToList();
     }
 
+    public async Task<bool> HasWorkTypeLeftAsync(TaskItem task, IReadOnlyCollection<long> waitingIds, CancellationToken cancellationToken)
+    {
+        if (await ReadOfferingAsync(task, cancellationToken) is not { } offering)
+            return false;
+
+        long[] teamIds = offering.SourceOf.Keys.ToArray();
+        return await db.ReviewTypes.AnyAsync(type => teamIds.Contains(type.TeamId) && type.Kind == ReviewKind.WorkReview && !waitingIds.Contains(type.Id), cancellationToken);
+    }
+
     public async Task<TypeOffer> RequireOfferedAsync(TypeChoice choice, CancellationToken cancellationToken)
     {
         List<TypeOffer> offers = (await ReadOfferedAsync(choice.Task, cancellationToken))

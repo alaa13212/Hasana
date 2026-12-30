@@ -138,8 +138,8 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         FilterGroup backlogs = Projects(Is(FilterField.ProjectKind, nameof(ProjectKind.Backlog)));
         string link = SearchAddress.Write(new SearchQuery(string.Empty, backlogs));
         ISavedSearchService searches = _cast.Workspace.Server.Api<ISavedSearchService>(_cast.Mona.Browser);
-        long saved = await searches.SaveSearchAsync(new NewSavedSearchForm { Name = "Backlogs", Content = SavedSearchContent.From(SearchAddress.Read(new Uri($"http://h{link}").Query)) }, Ct);
-        SearchQuery reopened = (await searches.GetSavedSearchAsync(saved, Ct)).Search!.Search;
+        SavedSearchListing saved = await searches.SaveSearchAsync(new NewSavedSearchForm { Name = "Backlogs", Content = SavedSearchContent.From(SearchAddress.Read(new Uri($"http://h{link}").Query)) }, Ct);
+        SearchQuery reopened = (await searches.GetSavedSearchAsync(saved.LinkKey, Ct)).Search!.Search;
         await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
         AgentSearchResults byLink = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = link[(link.IndexOf('?') + 1)..] } });
         AgentSearchResults typed = await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query = "find:projects kind:backlog" } });
@@ -165,7 +165,7 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         CallToolResult mine = await agent.CallToolAsync("list_my_tasks", McpClientCalls.Args(new { mine = new { query = "find:projects kind:delivery" } }), cancellationToken: Ct);
 
         Assert.Empty(listed.Items);
-        Assert.Equal("Refused: InvalidFilter.", string.Concat(mine.Content.OfType<TextContentBlock>().Select(block => block.Text)));
+        Assert.Equal("Refused: InvalidFilter.", McpClientCalls.CodesOf(mine));
     }
 
     [Fact]

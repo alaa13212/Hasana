@@ -1,17 +1,45 @@
 @using Hasana.Application.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Project.IsCompleted)
-{
-    <span class="badge badge-success badge-soft badge-sm project-completed">@Localizer["ProjectCompleted"]</span>
-}
-else if (Project.Status is { } status)
-{
-    <StatusUpdateValueBadge Value="status"/>
-}
+<span id="@Id" class="project-standing">
+    @if (IsCompleted)
+    {
+        <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+    }
+    else if (Status.Value is { } status)
+    {
+        <StatusUpdateValueBadge Value="status"/>
+    }
+    else if (Status.HasNoneSinceReopening || !IsQuietBeforeFirst)
+    {
+        <span class="text-muted">@Localizer.NoProjectStatus(Status.HasNoneSinceReopening)</span>
+    }
+    @ChildContent
+    @if (Status.IsLate)
+    {
+        <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
+    }
+</span>
 
 @code {
-    /// <summary>The project shown as completed, else as its latest Status update says it is going; nothing shows before the first.</summary>
+    /// <summary>The element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>What the project's Status updates say of it: its status, else the words for none, with a mark when a Status update is late.</summary>
     [Parameter, EditorRequired]
-    public ProjectSummary Project { get; set; } = null!;
+    public ProjectStatusReadout Status { get; set; }
+
+    /// <summary>Whether the project is completed, which shows in place of its status.</summary>
+    [Parameter]
+    public bool IsCompleted { get; set; }
+
+    /// <summary>Whether a project says nothing of its status before its first Status update.</summary>
+    [Parameter]
+    public bool IsQuietBeforeFirst { get; set; }
+
+    /// <summary>What stands between the status and the late mark; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 }

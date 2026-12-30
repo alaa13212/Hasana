@@ -20,6 +20,9 @@ public sealed class NewTaskForm
     /// <summary>The id of the person of the owning team the task is assigned to; null for nobody picked.</summary>
     public long? AssigneeId { get; set; }
 
+    /// <summary>Whether a task with no <see cref="AssigneeId" /> that is not the caller's own is assigned to the owning team.</summary>
+    public bool IsForTeam { get; set; }
+
     /// <summary>The Due date of the task; null for none.</summary>
     public DateOnly? DueDate { get; set; }
 }

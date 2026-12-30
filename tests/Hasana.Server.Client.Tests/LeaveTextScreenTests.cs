@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Decisions;
 using Hasana.Application.Projects;
+using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -55,6 +56,32 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
         pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         Assert.Empty(pane.Find("#decision-context").GetAttribute("value") ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData("note")]
+    [InlineData("reviewer")]
+    [InlineData("date")]
+    public async Task Closing_an_approval_request_that_was_changed_asks_first_and_one_left_as_filled_in_does_not(string changed)
+    {
+        UseLanguage("en");
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [], [], [], []) { SuggestedId = DefaultServerAnswers.SARA.Id });
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
+        Assert.Equal(DefaultServerAnswers.SARA.Name, pane.PickedIn("review-reviewers-0"));
+        pane.Find("#request-approval").KeyDown("Escape");
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Empty(pane.FindAll("#request-approval"));
+
+        pane.Find("#request-approval-open").Click();
+        await ChangeAsync(pane, changed);
+        pane.Find("#request-approval").KeyDown("Escape");
+
+        Assert.Equal(["request-approval-leave-dialog"], _elements.OpenedDialogs);
+        pane.Find("#request-approval-leave").Click();
+        pane.Find("#request-approval-open").Click();
+        Assert.Empty(pane.Find("#review-note").GetAttribute("value") ?? string.Empty);
     }
 
     [Fact]
@@ -213,6 +240,17 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
         Assert.NotEmpty(details.FindAll("#details-edit-fields-why"));
         details.Find("#details-leave").Click();
         Assert.Empty(details.FindAll("#details-edit-fields-why"));
+    }
+
+    private static async Task ChangeAsync(IRenderedComponent<TaskPane> pane, string changed)
+    {
+        IRenderedComponent<DatePicker> due = pane.FindComponents<DatePicker>().Single(picker => picker.Instance.Id == "review-due-0");
+        if (changed == "note")
+            pane.Find("#review-note").Change("Look at the colours");
+        else if (changed == "reviewer")
+            pane.Pick("review-reviewers-0-add", 0);
+        else
+            await due.InvokeAsync(() => due.Instance.ValueChanged.InvokeAsync(new DateOnly(2030, 1, 7)));
     }
 
     private static DecisionRequestView Asked(long id) => new(id, 3, true, true, true, false,

@@ -9,7 +9,6 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -58,8 +57,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         Server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default),
             [new TeamChoice(1, "Art", [new PersonSummary(1, "Huda Zaid", "Huda@example.com"), new PersonSummary(2, "Omar Salem", "Omar@example.com")]), new TeamChoice(2, "Engineering", [new PersonSummary(3, "Lina Haddad", "Lina@example.com")])]);
         Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), [new TeamChoice(1, "Art", []), new TeamChoice(2, "Engineering", [])]);
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
-            DefaultServerAnswers.TeamListWithRights(team => new TeamRights(null, team.Id == DefaultServerAnswers.ART ? TeamRight.WorkOnProjects : TeamRight.None)));
+        DefaultServerAnswers.AnswerRights(Server, team => new TeamRights(null, team.Id == DefaultServerAnswers.ART ? TeamRight.WorkOnProjects : TeamRight.None));
         AnswerStanding(new SelectionStanding([], [], 0) { Links = [LinkOf(12), LinkOf(13)] });
     }
 

@@ -81,6 +81,9 @@ public sealed record ProjectOverview(
         Headline = Headline?.With(edit),
     };
 
+    /// <summary>The Overview of a completed project that is open again.</summary>
+    public ProjectOverview Reopened() => this with { Headline = Headline?.Reopened() };
+
     /// <summary>The Overview with <paramref name="role" /> given, in the place of the one its person held or else last.</summary>
     public ProjectOverview WithRole(ProjectRoleView role) => this with
     {

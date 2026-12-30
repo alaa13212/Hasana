@@ -59,12 +59,15 @@ public interface IAgentWriteTools
 
     [AgentTool("delete_status_update", "Delete a status update")]
     [Description("Deletes a Status update for good.")]
-    Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
+    Task DeleteStatusUpdateAsync([Description("The id of the Status update.")] long statusUpdateId, CancellationToken cancellationToken);
 
     [AgentTool("set_project_completed", "Complete or reopen a project")]
     [Description("Completes a Delivery project, even with open tasks, or reopens it with isCompleted false; both are recorded in its Project activity. " +
-                 "Completing a Backlog is refused as status-update-needs-delivery-project, since a Backlog never completes, and completing a Delivery project as project-completion-needs-complete-update unless the project's latest Status update is Complete: post_status_update with value Complete completes it in one step, and any other value reopens it.")]
-    Task SetProjectCompletedAsync(long projectId, bool isCompleted, CancellationToken cancellationToken);
+                 "Completing a Backlog is refused as StatusUpdateNeedsDeliveryProject, since a Backlog never completes, and completing a Delivery project as ProjectCompletionNeedsCompleteUpdate unless the project's latest Status update is Complete: post_status_update with value Complete completes it in one step, and any other value reopens it.")]
+    Task SetProjectCompletedAsync(
+        [Description("The project's id.")] long projectId,
+        [Description("Whether the project is to be completed; false reopens it.")] bool isCompleted,
+        CancellationToken cancellationToken);
 
     [AgentTool("change_dates", "Change dates")]
     [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
@@ -76,12 +79,12 @@ public interface IAgentWriteTools
 
     [AgentTool("undo_date_change", "Undo a date change")]
     [Description("Undoes a change_dates change, or the shifts of a change_dependencies change, by its undoToken, for a short time after it, as if it never happened; those told of it are told the dates are back. " +
-                 "Refused as undo-dates-changed-since when a date it moved has changed since.")]
-    Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken);
+                 "Refused as UndoDatesChangedSince when a date it moved has changed since.")]
+    Task UndoDateChangeAsync([Description("The undoToken the change answered with.")] Guid undoToken, CancellationToken cancellationToken);
 
     [AgentTool("change_dependencies", "Change a task's dependencies")]
     [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none; each of the two takes at most 30 links in one call, and a link named twice in one is taken once, as named last. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
-                 "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as dependency-cycle and more than 30 dependencies and dependents together as dependency-limit-reached. " +
+                 "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as DependencyCycle and more than 30 dependencies and dependents together as DependencyLimitReached. " +
                  "Both tasks must be readable, and one of them changeable. A blocked task that now overlaps the task it waits on shifts later as its project's Shift mode says, with its dependents: " +
                  "the answer lists shifted and kept tasks as change_dates does, and its undoToken undoes the shifts, not the links, with undo_date_change.")]
     Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
@@ -91,7 +94,7 @@ public interface IAgentWriteTools
                  AgentToolText.ONE_OR_SEVERAL_TASKS +
                  "Several tasks are not completed while a review or any Decision request of one is open. This has no Undo.")]
     Task SetCompletedAsync(
-        bool isCompleted,
+        [Description("Whether the tasks are to be Done; false puts them back to To do.")] bool isCompleted,
         CancellationToken cancellationToken,
         [Description(AgentTaskText.ONE)] long? taskId = null,
         [Description(AgentTaskText.SEVERAL)] IReadOnlyList<long>? taskIds = null);

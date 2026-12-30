@@ -29,7 +29,7 @@ public sealed class PortfolioEditScreenTests : LocalisedContextBase
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with
         {
             Rollup = new PortfolioRollup(0, 1, 0, new DateOnly(2026, 12, 1)) { ProjectCount = 3, LateCount = 1, UnsaidCount = 1 },
-            Projects = [LAUNCH, DefaultServerAnswers.IDEAS_ROW, LAUNCH with { ItemId = 109, ProjectId = SHOP, Name = "Shop", Headline = LAUNCH.Headline with { Status = null, TargetFinish = null, IsLate = false }, Facts = LAUNCH.Facts with { StartDate = null } }],
+            Projects = [LAUNCH, DefaultServerAnswers.IDEAS_ROW, LAUNCH with { ItemId = 109, ProjectId = SHOP, Name = "Shop", Headline = LAUNCH.Headline with { Status = default, TargetFinish = null, IsLate = false }, Facts = LAUNCH.Facts with { StartDate = null } }],
         });
     }
 

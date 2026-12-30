@@ -15,6 +15,7 @@
 @inject ISignOut Leaving
 @inject IShortcuts Shortcuts
 @inject IBrowserElements Elements
+@inject IBrowserAppearance Look
 @inject IBrowserKeyboard Keyboard
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
@@ -159,6 +160,7 @@
     [
         PaletteEntry.OfWords(Localizer, "KeyboardShortcuts") with { Icon = IconName.Keyboard, Shortcut = Shortcut.ShowList, ActAsync = () => Elements.ShowDialogAsync(ShortcutList.ID) },
         PaletteEntry.OfWords(Localizer, "Language") with { Icon = IconName.Language, ActAsync = () => Elements.ShowDialogAsync(LanguageDialog.ID) },
+        .. Enum.GetValues<Appearance>().Select(appearance => PaletteEntry.OfAppearance(Localizer, appearance) with { ActAsync = () => Look.ChooseAsync(appearance) }),
         PaletteEntry.OfWords(Localizer, "SignOut") with { Icon = IconName.Logout, ActAsync = Leaving.SignOutAsync },
     ];
 
@@ -247,7 +249,7 @@
         new("PalettePages", Pages.Where(page => page.Shortcut is not null).ToList()),
     ];
 
-    /// <summary>The actions on what is open and the pages, then what the server found once it has answered, with what is created and done to the account last.</summary>
+    /// <summary>The actions on what is open and the pages, then what the server found once it has answered, the tasks first when one's number is typed, with what is created and done to the account last.</summary>
     private IEnumerable<PaletteGroup> MatchingGroups()
     {
         foreach (PaletteGroup acts in _acts)
@@ -257,7 +259,8 @@
         if (_isFinding)
             yield break;
 
-        foreach ((PaletteKind kind, string headingKey) in KINDS)
+        bool isNumberTyped = _found.Any(item => item.IsNumbered);
+        foreach ((PaletteKind kind, string headingKey) in KINDS.OrderBy(listed => isNumberTyped && listed.Kind != PaletteKind.Task))
         {
             yield return new PaletteGroup(headingKey, kind is PaletteKind.Intake or PaletteKind.SavedSearch
                 ? PaletteMatch.Matching(EntriesOf(_own, kind), _text)

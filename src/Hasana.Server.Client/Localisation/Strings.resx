@@ -414,6 +414,21 @@
   <data name="InviteLinkStoppedHint" xml:space="preserve">
     <value>An invite link stops working when the person who sent it is no longer an active workspace admin. Resend the invite to make a new link.</value>
   </data>
+  <data name="CancelInvite" xml:space="preserve">
+    <value>Cancel invite</value>
+  </data>
+  <data name="CancelInviteOf" xml:space="preserve">
+    <value>Cancel the invite to {0}</value>
+  </data>
+  <data name="CancelInviteTitle" xml:space="preserve">
+    <value>Cancel the invite to {0}?</value>
+  </data>
+  <data name="CancelInviteNote" xml:space="preserve">
+    <value>The invite link stops working at once. If they never joined and nothing refers to them, such as a task, they are removed too. Otherwise they stay on People.</value>
+  </data>
+  <data name="KeepInvite" xml:space="preserve">
+    <value>Keep invite</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
   </data>
@@ -428,6 +443,15 @@
   </data>
   <data name="AcceptInvite" xml:space="preserve">
     <value>Set password and sign in</value>
+  </data>
+  <data name="AlreadyJoinedSignIn" xml:space="preserve">
+    <value>If you already joined, sign in</value>
+  </data>
+  <data name="AlreadyJoinedHome" xml:space="preserve">
+    <value>If you already joined, go to Home</value>
+  </data>
+  <data name="InviteSignedInAs" xml:space="preserve">
+    <value>You are signed in as {0}. Joining with this invite signs {0} out in this browser.</value>
   </data>
   <data name="ForgotPassword" xml:space="preserve">
     <value>Forgot your password?</value>
@@ -493,13 +517,16 @@
     <value>This person already has a password account.</value>
   </data>
   <data name="RefusalUnknownInvite" xml:space="preserve">
-    <value>This invite was already accepted.</value>
+    <value>This invite is no longer waiting. It was accepted, cancelled or removed.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
     <value>This invite link no longer works. Ask a workspace admin to send it again.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>This invite expired. Ask a workspace admin to send it again.</value>
+  </data>
+  <data name="RefusalInvitedPersonDeactivated" xml:space="preserve">
+    <value>This person is deactivated. Reactivate them on the People page instead of inviting them.</value>
   </data>
   <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
     <value>This reset link does not work. It was used or expired, so ask for a new one.</value>
@@ -1200,6 +1227,36 @@
   <data name="Deactivate" xml:space="preserve">
     <value>Deactivate</value>
   </data>
+  <data name="Reactivate" xml:space="preserve">
+    <value>Reactivate</value>
+  </data>
+  <data name="NotJoined" xml:space="preserve">
+    <value>Not joined</value>
+  </data>
+  <data name="DeactivateTitle" xml:space="preserve">
+    <value>Deactivate {0}?</value>
+  </data>
+  <data name="DeactivateNote" xml:space="preserve">
+    <value>They can no longer sign in, and their sessions end within 30 minutes. Projects and goals they own are left without an owner, and an invite still waiting for them is removed.</value>
+  </data>
+  <data name="DeactivateReturnNote" xml:space="preserve">
+    <value>You can reactivate them later, with the same account and teams. Their agents, push devices and Slack link are disconnected now and have to be connected again.</value>
+  </data>
+  <data name="DeactivateOpenTasksOne" xml:space="preserve">
+    <value>{0} open task stays assigned to them until someone reassigns it.</value>
+  </data>
+  <data name="DeactivateOpenTasksTwo" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksFew" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksMany" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
+  <data name="DeactivateOpenTasksOther" xml:space="preserve">
+    <value>{0} open tasks stay assigned to them until someone reassigns them.</value>
+  </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>Name</value>
   </data>
@@ -1890,6 +1947,9 @@
   <data name="SendRequest" xml:space="preserve">
     <value>Send request</value>
   </data>
+  <data name="ReviewRequestedMeanwhile" xml:space="preserve">
+    <value>A review was already requested, so this cannot be sent. Copy your note, or pick another kind.</value>
+  </data>
   <data name="AskApproval" xml:space="preserve">
     <value>Approval</value>
   </data>
@@ -1919,6 +1979,9 @@
   </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>Request approval</value>
+  </data>
+  <data name="AskForDecision" xml:space="preserve">
+    <value>Ask for a decision</value>
   </data>
   <data name="ResubmitReview" xml:space="preserve">
     <value>Request approval again</value>
@@ -2543,6 +2606,9 @@
   </data>
   <data name="RefusalMissingOptionName" xml:space="preserve">
     <value>Name every option.</value>
+  </data>
+  <data name="RefusalSingleOption" xml:space="preserve">
+    <value>Add another option, or remove this one.</value>
   </data>
   <data name="RefusalOptionNameTooLong" xml:space="preserve">
     <value>That option name is too long.</value>
@@ -3579,8 +3645,11 @@
   <data name="DeliverableLinkOnHost" xml:space="preserve">
     <value>A link on {0}</value>
   </data>
-  <data name="DeliverableFileHint" xml:space="preserve">
-    <value>Attach the file to the deliverable after asking.</value>
+  <data name="DeliverableFileMissing" xml:space="preserve">
+    <value>No file yet. Reviewers are asked now and have nothing to look at until you attach it.</value>
+  </data>
+  <data name="DeliverableFiles" xml:space="preserve">
+    <value>Files</value>
   </data>
   <data name="OpenDeliverableLink" xml:space="preserve">
     <value>Open the link in a new tab</value>
@@ -4268,6 +4337,9 @@
   </data>
   <data name="FilterClear" xml:space="preserve">
     <value>Clear filter</value>
+  </data>
+  <data name="SearchFilterUnreadable" xml:space="preserve">
+    <value>This filter can't be read. Clear it, or start a new search.</value>
   </data>
   <data name="FilterUnreadable" xml:space="preserve">
     <value>This filter can't be read, so everything is shown.</value>
@@ -5031,6 +5103,18 @@
   <data name="MakeDefaultView" xml:space="preserve">
     <value>Make default</value>
   </data>
+  <data name="MakeDefaultViewForAll" xml:space="preserve">
+    <value>Make default for everyone</value>
+  </data>
+  <data name="SaveAsNewViewForAll" xml:space="preserve">
+    <value>Save as new view for everyone</value>
+  </data>
+  <data name="SaveAsDefaultForAll" xml:space="preserve">
+    <value>Save as default for everyone</value>
+  </data>
+  <data name="UpdateDefaultView" xml:space="preserve">
+    <value>Update “{0}”</value>
+  </data>
   <data name="DeleteView" xml:space="preserve">
     <value>Delete view</value>
   </data>
@@ -5087,9 +5171,6 @@
   </data>
   <data name="NoStartDate" xml:space="preserve">
     <value>No start date</value>
-  </data>
-  <data name="DeliverableType" xml:space="preserve">
-    <value>Type</value>
   </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>Other work</value>
@@ -6535,7 +6616,7 @@
     <value>Project owner</value>
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
-    <value>None yet</value>
+    <value>None</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>No projects match this filter.</value>
@@ -6772,7 +6853,7 @@
     <value>Ended</value>
   </data>
   <data name="PortfolioStandingUnsaid" xml:space="preserve">
-    <value>No status yet</value>
+    <value>No status</value>
   </data>
   <data name="PortfolioStandingLate" xml:space="preserve">
     <value>Late</value>
@@ -7149,6 +7230,9 @@
   <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
     <value>Status update shortened</value>
   </data>
+  <data name="ImportReportKindProjectDescriptionShortened" xml:space="preserve">
+    <value>Description shortened</value>
+  </data>
   <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
     <value>Status update author shown as Former Asana user</value>
   </data>
@@ -7313,6 +7397,24 @@
   </data>
   <data name="NoStatusYet" xml:space="preserve">
     <value>No status yet</value>
+  </data>
+  <data name="NoStatusSinceReopening" xml:space="preserve">
+    <value>No status since reopening</value>
+  </data>
+  <data name="CompletingLeavesOpenOne" xml:space="preserve">
+    <value>{0} open task stays open.</value>
+  </data>
+  <data name="CompletingLeavesOpenTwo" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenFew" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenMany" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
+  </data>
+  <data name="CompletingLeavesOpenOther" xml:space="preserve">
+    <value>{0} open tasks stay open.</value>
   </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>Outcome</value>
@@ -12168,6 +12270,9 @@
   <data name="HomeStartNoTeam" xml:space="preserve">
     <value>You are in no team yet. A team lead or a workspace admin adds you. Until then, look around.</value>
   </data>
+  <data name="HomeStartGuest" xml:space="preserve">
+    <value>You are a guest: you can read and comment, and request work from a team.</value>
+  </data>
   <data name="HomeStartNoTeamAdmin" xml:space="preserve">
     <value>You are in no team yet. Set up the teams and bring in the people first.</value>
   </data>
@@ -12653,6 +12758,33 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>No project here takes your tasks.</value>
+  </data>
+  <data name="NoProjectToAddTo" xml:space="preserve">
+    <value>There is no project you can add tasks to.</value>
+  </data>
+  <data name="NoProjectCreateOne" xml:space="preserve">
+    <value>You can create one.</value>
+  </data>
+  <data name="NoProjectAskLead" xml:space="preserve">
+    <value>Ask a team lead to make you a member of a team that has one.</value>
+  </data>
+  <data name="NoProjectAddYourself" xml:space="preserve">
+    <value>As a workspace admin, you can add yourself to a team that has one.</value>
+  </data>
+  <data name="NoProjectAskAdmin" xml:space="preserve">
+    <value>Team memberships follow the provider's groups, so ask a workspace admin which group to join.</value>
+  </data>
+  <data name="NoProjectJoinGroup" xml:space="preserve">
+    <value>Team memberships follow the provider's groups, so join a group there that a team follows.</value>
+  </data>
+  <data name="NoProjectTakesOwn" xml:space="preserve">
+    <value>No project takes a task of your own. You can create one that is not yours in a project you work on.</value>
+  </data>
+  <data name="NoProjectKeepNote" xml:space="preserve">
+    <value>You can also keep this as a private note for now.</value>
+  </data>
+  <data name="KeepAsPrivateNote" xml:space="preserve">
+    <value>Keep as a private note</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>The task has changed since, so nothing was done.</value>
@@ -13698,6 +13830,9 @@
   <data name="VersionReady" xml:space="preserve">
     <value>A new version of Hasana is ready.</value>
   </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>Something went wrong. Reload the page to go on.</value>
+  </data>
   <data name="Reload" xml:space="preserve">
     <value>Reload</value>
   </data>
@@ -14183,6 +14318,15 @@
   </data>
   <data name="PickerMoreOther" xml:space="preserve">
     <value>Show {0} more</value>
+  </data>
+  <data name="ThemeDevice" xml:space="preserve">
+    <value>Device theme</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>Light theme</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>Dark theme</value>
   </data>
   <data name="Appearance" xml:space="preserve">
     <value>Appearance</value>
@@ -15101,5 +15245,32 @@
   </data>
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
+  </data>
+  <data name="RefusalNoWizardAnswers" xml:space="preserve">
+    <value>An agent's call must give at least one answer, or finish the answers with shouldFinish.</value>
+  </data>
+  <data name="SectionRemoved" xml:space="preserve">
+    <value>Section {0} removed. Any tasks it held are now in No section.</value>
+  </data>
+  <data name="AddedHiddenByFilter" xml:space="preserve">
+    <value>Added, hidden by the filter:</value>
+  </data>
+  <data name="TasksHiddenByFilterZero" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterOne" xml:space="preserve">
+    <value>{0} added task is hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterTwo" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterFew" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterMany" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
+  </data>
+  <data name="TasksHiddenByFilterOther" xml:space="preserve">
+    <value>{0} added tasks are hidden by the filter.</value>
   </data>
 </root>

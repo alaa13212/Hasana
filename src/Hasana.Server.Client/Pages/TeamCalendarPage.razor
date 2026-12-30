@@ -1,15 +1,18 @@
 @attribute [Route(TeamCalendarPage.ROUTE)]
 @inherits TaskCalendarPageBase
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
 @using Hasana.Application.TaskCalendars
 @using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
+@using Hasana.Domain.Teams
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @inject ITeamService TeamService
+@inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -52,12 +55,12 @@
             {
                 @Messages
             }
-            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(_canAddOwn ? MyCalendarAdd.FORM : null)" OnBegin="@(_dispatchedTeamIds.Count > 0 ? EventCallback.Factory.Create<NewTaskDay>(this, BeginTaskAsync) : default)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                           OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" FindProject="CalendarProjectOf" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
+        <OpenTaskPane @ref="_pane" TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" FindProject="CalendarProjectOf" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -70,6 +73,13 @@
     private IReadOnlyList<TeamSummary> _teams = [];
     private TeamSummary? _team;
     private StatusGuard _guard = null!;
+    private OpenTaskPane _pane = null!;
+
+    /// <summary>Whether a project of the team, or of one below it, takes a task of the reader's own.</summary>
+    private bool _canAddOwn;
+
+    /// <summary>The ids of the team and those below it that have projects where the reader may date any task, though none takes one of their own; empty for none.</summary>
+    private IReadOnlyList<long> _dispatchedTeamIds = [];
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -98,9 +108,31 @@
     {
         Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
         await ReadCalendarAsync(cancellationToken);
-        _teams = (await teams).Teams;
+        TeamList list = await teams;
+        await ReadAddingAsync(list, cancellationToken);
+        _teams = list.Teams;
         _team = _teams.FirstOrDefault(team => team.Id == TeamId);
     }
+
+    /// <summary>Reads which way of adding a task on a day the reader can finish in the team, one of <paramref name="list" />, if any.</summary>
+    private async Task ReadAddingAsync(TeamList list, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TeamSummary> workedTeams = list.ListWorked();
+        if (workedTeams.All(team => team.Id != TeamId))
+        {
+            (_canAddOwn, _dispatchedTeamIds) = (false, []);
+            return;
+        }
+
+        Task<IReadOnlyList<ProjectChoice>> own = TaskCalendars.GetProjectsTakingOwnAsync(cancellationToken);
+        TeamTree tree = new(list.Teams.Select(team => team.ToNode()));
+        List<ProjectSummary> worked = (await ProjectService.GetWorkedProjectsAsync(cancellationToken)).Where(project => tree.IsSameOrBelow(project.TeamId, TeamId)).ToList();
+        HashSet<long> takingOwn = (await own).Select(project => project.Id).ToHashSet();
+        _canAddOwn = worked.Any(project => takingOwn.Contains(project.Id));
+        _dispatchedTeamIds = _canAddOwn ? [] : workedTeams.Where(team => team.Rights.Has(TeamRight.Dispatch) && worked.Any(project => project.TeamId == team.Id)).Select(team => team.Id).ToList();
+    }
+
+    private Task BeginTaskAsync(NewTaskDay day) => _pane.BeginTaskAsync(day with { TeamIds = _dispatchedTeamIds });
 
     protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>
         CalendarSource.From(await TaskCalendars.GetOfTeamAsync(TeamId, query, cancellationToken));

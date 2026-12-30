@@ -18,6 +18,9 @@ internal interface IReviewTypes
     /// <summary>The types <paramref name="task" /> offers, by their team's name and their own.</summary>
     Task<IReadOnlyList<TypeOffer>> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>Whether <paramref name="task" /> offers a type of Work review besides those with <paramref name="waitingIds" />.</summary>
+    Task<bool> HasWorkTypeLeftAsync(TaskItem task, IReadOnlyCollection<long> waitingIds, CancellationToken cancellationToken);
+
     /// <summary>The type the task offers as <paramref name="choice" /> names it, refused when it offers none such.</summary>
     Task<TypeOffer> RequireOfferedAsync(TypeChoice choice, CancellationToken cancellationToken);
 

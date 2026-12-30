@@ -49,7 +49,8 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
         object[] files = Many<object>(101, index => new { name = $"{index}.txt", contentBase64 = "aGk=" });
         object[] links = Many<object>(101, index => new { url = $"https://example.com/{index}" });
         object[] dependencies = Many<object>(31, _ => new { otherTaskId = _task });
-        object[] fields = Many<object>(101, _ => new { itemId = 1, fieldId = 1 });
+        object[] fields = Many<object>(101, _ => new { fieldId = 1 });
+        object[] itemFields = Many<object>(101, _ => new { itemId = 1, fieldId = 1 });
         string[] names = Many(101, index => $"Name {index}");
         string[] weekdays = Many(101, _ => "Monday");
         (string Tool, string List, int Max, object Arguments)[] calls =
@@ -87,7 +88,7 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
             ("update_portfolio", "removedProjectIds", 100, new { change = new { portfolioId = portfolio, removedProjectIds = ids } }),
             ("update_portfolio", "addedPortfolioIds", 100, new { change = new { portfolioId = portfolio, addedPortfolioIds = ids } }),
             ("update_portfolio", "removedPortfolioIds", 100, new { change = new { portfolioId = portfolio, removedPortfolioIds = ids } }),
-            ("update_portfolio", "fieldValues", 100, new { change = new { portfolioId = portfolio }, fieldValues = fields }),
+            ("update_portfolio", "fieldValues", 100, new { change = new { portfolioId = portfolio }, fieldValues = itemFields }),
         ];
 
         await using HasanaDbContext rival = _workspace.OpenDatabase();
@@ -97,7 +98,7 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
         foreach ((string tool, _, _, object arguments) in calls)
             answers.Add($"{tool}: {await AnswerAsync(agent, (tool, arguments))}");
 
-        Assert.Equal(calls.Select(call => $"{call.Tool}: Refused: AgentListTooLong. {call.List} takes at most {call.Max} entries in one call, so nothing was changed; send fewer at a time."), answers);
+        Assert.Equal(calls.Select(call => $"{call.Tool}: Refused: AgentListTooLong. {call.List} takes at most {call.Max} entries. Nothing was changed."), answers);
     }
 
     [Fact]
@@ -220,7 +221,7 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
     private static async Task<string> AnswerAsync(McpClient agent, (string Tool, object Arguments) call)
     {
         CallToolResult result = await agent.CallToolAsync(call.Tool, McpClientCalls.Args(call.Arguments), cancellationToken: Ct).AsTask().WaitAsync(ANSWER_LIMIT, Ct);
-        return string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        return McpClientCalls.CodesOf(result);
     }
 
     private static T[] Many<T>(int count, Func<int, T> entry) => Enumerable.Range(1, count).Select(entry).ToArray();

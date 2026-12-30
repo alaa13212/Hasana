@@ -9,6 +9,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @inject IProjectDecisionsService Decisions
+@inject IBrowserElements Elements
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -53,7 +54,7 @@
     {
         @if (shown.Items.Count > 0)
         {
-            <ItemTable TItem="ProjectDecisionEntry" Id="decision-list" Class="decision-table" Columns="Columns" Items="shown.Items" ItemId="RowIdOf" ItemKey="entry => entry.Key" ItemClass="_ => null"
+            <ItemTable TItem="ProjectDecisionEntry" Id="@LIST_ID" Class="decision-table" Columns="Columns" Items="shown.Items" ItemId="RowIdOf" ItemKey="entry => entry.Key" ItemClass="_ => null"
                        EmptyText="@string.Empty">
                 <ItemTemplate Context="entry">
                     @if (entry.Asked is { } decision)
@@ -108,7 +109,7 @@
                 <ActionButton Id="decisions-more" Class="btn-ghost btn-sm self-start" Text="@Localizer["DecisionsShowMore"]" OnClick="MoreAsync"/>
             }
         }
-        <DecisionsFold TItem="ProjectDecisionEntry" Id="superseded" Page="shown.Superseded" Heading="@Localizer["RecordedDecisionsSuperseded", shown.Superseded.Count]"
+        <DecisionsFold TItem="ProjectDecisionEntry" Id="@SUPERSEDED_ID" Page="shown.Superseded" Heading="@Localizer["RecordedDecisionsSuperseded", shown.Superseded.Count]"
                        MoreText="@Localizer["DecisionsShowMoreSuperseded"]" ItemKey="@(entry => entry.Key)" OnMore="MoreSupersededAsync">
             <ItemTemplate Context="entry">
                 @if (entry.Asked is { } asked)
@@ -132,7 +133,7 @@
                 }
             </ItemTemplate>
         </DecisionsFold>
-        <DecisionsFold TItem="RecordedDecisionSummary" Id="withdrawn" Page="shown.Withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]"
+        <DecisionsFold TItem="RecordedDecisionSummary" Id="@WITHDRAWN_ID" Page="shown.Withdrawn" Heading="@Localizer["RecordedDecisionsWithdrawn", shown.Withdrawn.Count]"
                        MoreText="@Localizer["DecisionsShowMoreWithdrawn"]" ItemKey="@(decision => decision.Id)" OnMore="MoreWithdrawnAsync">
             <ItemTemplate Context="withdrawn">
                 <RecordedDecisionLink Id="@($"recorded-decision-open-{withdrawn.Id}")" Decision="withdrawn" DetailsId="@DETAILS_ID" Class="text-muted line-through" OnOpen="Open"/>
@@ -147,6 +148,9 @@
 </div>
 
 @code {
+    private const string LIST_ID = "decision-list";
+    private const string SUPERSEDED_ID = "superseded";
+    private const string WITHDRAWN_ID = "withdrawn";
     private const string RECORD_ID = "record-decision";
     private const string FILTER_ID = "decisions-filter";
     private const string DECIDER_FIELD = "decider";
@@ -156,6 +160,7 @@
     private static readonly IReadOnlyList<DecisionOrigin> ORIGINS = Enum.GetValues<DecisionOrigin>();
 
     private readonly ProjectDecisionsQuery _query = new();
+    private readonly PendingFocus _focus = new();
     private readonly TypingPause _typing = new();
     private ShownWithChanges<ProjectDecisions> _changes = null!;
     private RecordDecision? _record;
@@ -210,6 +215,12 @@
     }
 
     protected override void OnInitialized() => _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        await _focus.GiveAsync(Elements);
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -267,18 +278,27 @@
     private Task MoreAsync()
     {
         _query.Pages++;
-        return LoadAsync();
+        return LoadMoreAsync(LIST_ID, shown => shown.Items.Count);
     }
 
     private Task MoreSupersededAsync()
     {
         _query.SupersededPages++;
-        return LoadAsync();
+        return LoadMoreAsync(DecisionsFold<ProjectDecisionEntry>.ListIdOf(SUPERSEDED_ID), shown => shown.Superseded.Items.Count);
     }
 
     private Task MoreWithdrawnAsync()
     {
         _query.WithdrawnPages++;
-        return LoadAsync();
+        return LoadMoreAsync(DecisionsFold<RecordedDecisionSummary>.ListIdOf(WITHDRAWN_ID), shown => shown.Withdrawn.Items.Count);
+    }
+
+    /// <summary>Reads the Decisions again and moves focus to the first row that came to the list with <paramref name="listId" />, whose rows <paramref name="count" /> counts.</summary>
+    private async Task LoadMoreAsync(string listId, Func<ProjectDecisions, int> count)
+    {
+        int before = count(Shown!);
+        await LoadAsync();
+        if (Shown is { } shown && count(shown) > before)
+            _focus.AskRow(listId, before);
     }
 }

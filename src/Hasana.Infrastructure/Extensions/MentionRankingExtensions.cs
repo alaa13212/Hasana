@@ -9,6 +9,13 @@ internal static class MentionRankingExtensions
 {
     private const string ANY_TEXT = "%";
 
+    /// <summary>The one of <paramref name="tasks" /> whose number the <paramref name="words" /> name, and those that have every one of them, with how well they match.</summary>
+    public static IQueryable<RankedCandidate<MentionCandidate>> RankTasks(this IQueryable<MentionCandidate> tasks, MentionWords words) =>
+        words.Number is { } number
+            ? tasks.Where(task => task.Id == number).Select(task => new RankedCandidate<MentionCandidate> { Item = task, Match = MentionMatch.Number })
+                .Concat(tasks.Where(task => task.Id != number).Rank(words))
+            : tasks.Rank(words);
+
     /// <summary>Those of <paramref name="items" /> that have every one of <paramref name="words" />, with how well they match.</summary>
     public static IQueryable<RankedCandidate<T>> Rank<T>(this IQueryable<T> items, MentionWords words) where T : NamedCandidate
     {

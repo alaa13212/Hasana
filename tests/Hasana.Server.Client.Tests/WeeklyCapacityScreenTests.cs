@@ -137,6 +137,21 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_Guest_of_the_team_has_no_capacity_to_set()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, IReadOnlyList<TeamMember>>(service => service.GetMembersAsync(0, default),
+            [new TeamMember(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name, TeamRole.Lead), new TeamMember(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.MONA.Name, TeamRole.Guest)]);
+        Server.Answer<IWeeklyCapacityService, IReadOnlyList<MemberWeeklyCapacities>>(service => service.GetForTeamAsync(0, default),
+            [new MemberWeeklyCapacities(DefaultServerAnswers.SAAD.Id, SARA_LINES), new MemberWeeklyCapacities(DefaultServerAnswers.MONA.Id, SARA_LINES)]);
+
+        IRenderedComponent<TeamPage> page = RenderTeam();
+
+        Assert.NotEmpty(page.FindAll($"#role-{DefaultServerAnswers.MONA.Id}"));
+        Assert.Empty(page.FindAll($"[id^=capacity-{DefaultServerAnswers.MONA.Id}]"));
+    }
+
+    [Fact]
     public void A_refused_override_says_why()
     {
         UseLanguage("en");

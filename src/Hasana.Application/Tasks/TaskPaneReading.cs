@@ -31,7 +31,7 @@ public sealed record TaskPaneReading
 
     public required TaskTagChoices? TagChoices { get; init; }
 
-    /// <summary>The projects that are not archived, among them those the task can be added to.</summary>
+    /// <summary>The projects the person may add tasks to, among them those the task can be added to.</summary>
     public required IReadOnlyList<ProjectSummary>? Projects { get; init; }
 
     public required IReadOnlyList<RecordedDecisionSummary>? RecordedDecisions { get; init; }

@@ -13,6 +13,11 @@ internal sealed record ProjectFacts(AsanaProject Asana, JsonObject Record, IRead
 
     public JsonArray? StatusUpdates { get; init; }
 
+    /// <summary>The ids of the people its notes mention and the crawl lists, by the Asana ids of their users.</summary>
+    public IReadOnlyDictionary<string, long> Mentioned { get; init; } = new Dictionary<string, long>();
+
+    public AsanaWriting Notes => AsanaWriting.NotesOf(Record);
+
     public required DateTimeOffset Now { get; init; }
 
     public required WorkingCalendar Calendar { get; init; }

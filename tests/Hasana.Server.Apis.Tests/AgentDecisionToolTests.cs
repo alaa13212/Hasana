@@ -70,7 +70,7 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
         CallToolResult readOnly = await reader.CallToolAsync("record_decision", McpClientCalls.Args(decision), cancellationToken: Ct);
         CallToolResult notAllowed = await outsider.CallToolAsync("record_decision", McpClientCalls.Args(decision), cancellationToken: Ct);
 
-        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: ProjectChangeNotAllowed."), (McpClientCalls.TextOf(readOnly), McpClientCalls.TextOf(notAllowed)));
+        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: ProjectChangeNotAllowed."), (McpClientCalls.CodesOf(readOnly), McpClientCalls.CodesOf(notAllowed)));
         Assert.Empty((await reader.ReadAsync<ProjectDecisions>("list_decisions", new { query = new { projectId = _project } })).Items);
     }
 

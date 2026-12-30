@@ -21,6 +21,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string IS_NARROW = "isNarrow";
     private const string GO_BACK = "goBack";
     private const string GO_BACK_TO = "goBackTo";
+    private const string GO_TO_PLACE = "goToPlace";
 
     public async Task SetLanguageAsync(Language language)
     {
@@ -53,6 +54,8 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     public Task<bool> GoBackAsync() => AskAsync(GO_BACK);
 
     public Task<bool> GoBackToAsync(string path) => AskAsync(GO_BACK_TO, path);
+
+    public Task<bool> GoToPlaceAsync(int place) => AskAsync(GO_TO_PLACE, place);
 
     /// <summary>What the module's function <paramref name="question" /> answers when given <paramref name="arguments" />; false when the browser cannot run it.</summary>
     private async Task<bool> AskAsync(string question, params object?[] arguments)

@@ -1,11 +1,11 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
-using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -68,19 +68,7 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
     /// <summary>Puts on the comment the files its author uploaded for it and its links.</summary>
     private async Task AttachAsync(Comment comment, NewCommentForm form, CancellationToken cancellationToken)
     {
-        List<long> ids = form.AttachmentIds.Distinct().ToList();
-        List<Attachment> uploads = await db.Attachments
-            .Where(upload => ids.Contains(upload.Id) && upload.IsDraft && upload.TaskId == comment.TaskId && upload.AddedById == comment.AuthorId)
-            .ToListAsync(cancellationToken);
-        if (uploads.Count != ids.Count)
-            throw new RefusedException(Refusal.UnknownAttachment);
-
-        foreach (Attachment upload in uploads)
-        {
-            upload.IsDraft = false;
-            upload.DraftId = null;
-            comment.Attachments.Add(upload);
-        }
+        comment.Attachments.AddRange(await db.TakeUnsentAsync(new UnsentFileHolder(comment.TaskId, comment.AuthorId), form.AttachmentIds, cancellationToken));
 
         foreach (NewLinkForm link in form.Links)
         {

@@ -44,5 +44,5 @@ public interface IAgentIntakeTools
     Task ClaimIntakeAsync(
         [Description(AgentToolText.INTAKE_TASK_IDS)] IReadOnlyList<long> taskIds,
         CancellationToken cancellationToken,
-        [Description("The Due date all of them get. Required.")] DateOnly? dueDate = null);
+        [Description("The Due date all of them get.")][Needed] DateOnly? dueDate = null);
 }

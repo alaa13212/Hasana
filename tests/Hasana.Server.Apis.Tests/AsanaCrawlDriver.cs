@@ -169,6 +169,17 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
             Asana.Changed[$"project_templates/of/{gid}"] = $$"""{"data":{{templates}}}""";
     }
 
+    /// <summary>Has the Asana task <paramref name="task" /> hold only <paramref name="files" />, kept by Asana.</summary>
+    public void Attach(string task, params (string Gid, string Name)[] files)
+    {
+        Asana.Changed[$"attachments/{task}"] = $$"""{"data":[{{string.Join(',', files.Select(file => $$"""{"gid":"{{file.Gid}}","name":"{{file.Name}}","host":"asana"}"""))}}]}""";
+        foreach ((string gid, string name) in files)
+        {
+            Asana.Files[gid] = "content";
+            Asana.Changed[$"attachments/{gid}"] = $$"""{"data":{"gid":"{{gid}}","name":"{{name}}","host":"asana","download_url":"https://asanausercontent.example/files/{{gid}}"} }""";
+        }
+    }
+
     /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered project.</summary>
     public void Describe(string gid, string facts)
     {

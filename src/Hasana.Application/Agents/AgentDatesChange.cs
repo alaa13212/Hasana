@@ -10,9 +10,13 @@ namespace Hasana.Application.Agents;
 public sealed record AgentDatesChange(
     [property: Description(AgentTaskText.ONE)]
     long? TaskId = null,
+    [property: Description("The new Due date; no date clears it.")]
     DateUpdate? Due = null,
+    [property: Description("The new Start date; no date clears it.")]
     DateUpdate? Start = null,
+    [property: Description("A preset reason for a new Due date, or Other.")]
     string? ReasonPreset = null,
+    [property: Description("The reason in words.")]
     string ReasonText = "",
     [property: Description(AgentTaskText.SEVERAL)]
     IReadOnlyList<long>? TaskIds = null);

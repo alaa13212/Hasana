@@ -26,7 +26,7 @@ public sealed record PortfolioRollup(int OnTrackCount, int AtRiskCount, int OffT
     /// <summary>The earliest start date among the projects; null when none has one.</summary>
     public DateOnly? EarliestStart { get; init; }
 
-    /// <summary>How many Delivery projects have said nothing of how they are going.</summary>
+    /// <summary>How many Delivery projects have no status.</summary>
     public int UnsaidCount { get; init; }
 
     /// <summary>The rollup <paramref name="counts" /> was counted for.</summary>

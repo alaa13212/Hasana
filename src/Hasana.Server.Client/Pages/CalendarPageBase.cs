@@ -41,8 +41,13 @@ public abstract class CalendarPageBase : NamedViewPageBase
     /// <summary>The completion filter the layout shown starts with; null while that is not known.</summary>
     protected abstract TaskFilter? OwnCompletionFilter { get; }
 
+    /// <summary>The query parameters that hold which tasks the page now shows by their completion.</summary>
+    protected virtual Dictionary<string, object?> CompletionQuery => new() { [ProjectLink.SHOW_QUERY] = LayoutAddress.WriteShow(PickedCompletionFilter) };
+
     /// <summary>Whether the Calendar view's list of a day is open.</summary>
     protected bool IsDayListed { get; set; }
+
+    protected override bool IsSomethingOpen => IsDayListed;
 
     /// <summary>Whether the page shows its Calendar view.</summary>
     protected abstract bool IsCalendar { get; }
@@ -100,7 +105,7 @@ public abstract class CalendarPageBase : NamedViewPageBase
     {
         [ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(settings.CalendarSpan),
         [ProjectLink.DAY_QUERY] = null,
-        [ProjectLink.SHOW_QUERY] = IsCalendar ? LayoutAddress.WriteShow(settings.CompletionFilter) : null,
+        [ProjectLink.SHOW_QUERY] = LayoutAddress.WriteShow(settings.CompletionFilter),
     };
 
     /// <summary>Has the address hold the day a Calendar view opened on.</summary>
@@ -122,17 +127,17 @@ public abstract class CalendarPageBase : NamedViewPageBase
     /// <summary><paramref name="filter" /> as a view that shows tasks by their dates takes it: one with a completion window becomes All.</summary>
     internal static TaskFilter? WithoutWindow(TaskFilter? filter) => filter is null or TaskFilter.Incomplete ? filter : TaskFilter.All;
 
-    /// <summary>Shows the tasks <paramref name="filter" /> lets through, which the address then holds in a Calendar view and wherever it held one before.</summary>
+    /// <summary>Shows the tasks <paramref name="filter" /> lets through and names it in the address.</summary>
     protected virtual Task PickCompletionFilterAsync(TaskFilter filter)
     {
         PickedCompletionFilter = filter == OwnCompletionFilter ? null : filter;
-        return IsCalendar || ShowText is not null ? MoveToAsync(Navigation.GetUriWithQueryParameter(ProjectLink.SHOW_QUERY, LayoutAddress.WriteShow(PickedCompletionFilter))) : LoadAsync();
+        return MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
     }
 
     /// <summary>Shows another month or week, or another day of the one shown, and names it in the address.</summary>
-    protected void MoveCalendar(CalendarPlace place) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    protected void MoveCalendar(CalendarPlace place) => Navigation.Replace(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
     {
         [ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(place.Span),
         [ProjectLink.DAY_QUERY] = place.Day.ToIsoDate(),
-    }), replace: true);
+    }));
 }

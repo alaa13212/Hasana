@@ -113,8 +113,8 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Open", "Status: None yet", "Kind: Backlog")]
-    [InlineData("ar", "مفتوح", "الحالة: لا يوجد بعد", "النوع: قائمة الأعمال المؤجلة")]
+    [InlineData("en", "Open", "Status: None", "Kind: Backlog")]
+    [InlineData("ar", "مفتوح", "الحالة: بلا حالة", "النوع: قائمة الأعمال المؤجلة")]
     public void Project_conditions_show_as_chips_and_taking_the_switch_off_clears_them(string code, string open, string status, string kind)
     {
         UseLanguage(code);

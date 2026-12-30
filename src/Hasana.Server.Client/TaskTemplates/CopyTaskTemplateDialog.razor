@@ -1,10 +1,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.TaskTemplates
-@using Hasana.Application.Teams
-@using Hasana.Server.Client.Extensions
 @inject ITaskTemplateService Templates
 @inject IProjectService ProjectService
-@inject ITeamService TeamService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -33,7 +30,7 @@
     protected override async Task OnInitializedAsync()
     {
         _form.TemplateId = Template.Id;
-        _projects = (await ProjectService.GetWorkedProjectsAsync(TeamService)).Where(project => project.Id != Template.Project.Id).ToList();
+        _projects = (await ProjectService.GetWorkedProjectsAsync(CancellationToken.None)).Where(project => project.Id != Template.Project.Id).ToList();
     }
 
     private async Task CopyAsync(CopyTaskTemplateForm form) => _saved = await Templates.CopyTemplateAsync(form, CancellationToken.None);

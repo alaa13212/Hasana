@@ -26,7 +26,7 @@ public sealed class InviteTests(PostgresContainer postgres)
         Assert.False(sent.IsEmailed);
         CookieContainer omarsBrowser = new();
         IInviteService invite = server.Api<IInviteService>(omarsBrowser);
-        Assert.Equal(new InviteDetails("Al-Noor Studio", "Omar Haddad", email), await invite.OpenAsync(sent.Token, Ct));
+        Assert.Equal(new InviteDetails("Al-Noor Studio", "Omar Haddad", email, false), await invite.OpenAsync(sent.Token, Ct));
         await invite.AcceptAsync(Accept(sent.Token), Ct);
         SignedInPerson? omar = (await server.Api<ISignInService>(omarsBrowser).GetStateAsync(Ct)).Person;
         Assert.Equal("Omar Haddad", omar?.Name);
@@ -141,7 +141,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task Inviting_someone_again_keeps_the_name_they_already_have()
+    public async Task Inviting_someone_who_has_not_joined_again_takes_the_new_name()
     {
         await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
@@ -150,8 +150,9 @@ public sealed class InviteTests(PostgresContainer postgres)
 
         SentInvite second = await admin.InviteAsync(Form(form => (form.Name, form.Email) = ("Omar H.", email)), Ct);
 
-        Assert.Equal("Omar Haddad", (await server.Api<IInviteService>().OpenAsync(second.Token, Ct)).Name);
-        Assert.Equal("Omar Haddad", (await admin.ListAsync(Ct)).Single(waiting => waiting.Id == first.Id).Name);
+        Assert.Equal("Omar H.", second.Name);
+        Assert.Equal("Omar H.", (await server.Api<IInviteService>().OpenAsync(second.Token, Ct)).Name);
+        Assert.Equal("Omar H.", (await admin.ListAsync(Ct)).Single(waiting => waiting.Id == first.Id).Name);
     }
 
     [Fact]

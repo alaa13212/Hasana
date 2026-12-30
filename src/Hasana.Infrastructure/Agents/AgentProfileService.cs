@@ -18,6 +18,6 @@ internal sealed class AgentProfileService(HasanaDbContext db, ICurrentSession se
             .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
             .Select(membership => new AgentProfileTeam(membership.TeamId, membership.Team.Name, membership.Role))
             .ToListAsync(cancellationToken);
-        return new AgentProfile(person.Name, person.Email, organisation, person.IsWorkspaceAdmin, teams);
+        return new AgentProfile(person.Id, person.Name, person.Email, organisation, person.IsWorkspaceAdmin, teams);
     }
 }

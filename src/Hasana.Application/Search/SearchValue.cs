@@ -12,7 +12,7 @@ public enum SearchValue
     /// <summary>Projects not completed.</summary>
     OpenProject,
 
-    /// <summary>Projects with no Status update yet.</summary>
+    /// <summary>Projects without a status.</summary>
     NoStatus,
 
     /// <summary>The reader.</summary>

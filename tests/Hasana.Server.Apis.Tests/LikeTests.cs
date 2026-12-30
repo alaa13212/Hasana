@@ -285,7 +285,7 @@ public sealed class LikeTests(PostgresContainer postgres) : IAsyncLifetime
             Assert.Equal(2, likes!.Count);
             Assert.Equal(["Huda Karim", "Omar Haddad"], likes.Names);
         });
-        Assert.Equal(["Omar Haddad"], Assert.Single(task.Comments).Likes!.Names);
+        Assert.Equal(["Omar Haddad"], Assert.Single(task.Comments.Items).Likes!.Names);
         Assert.Equal(["Huda Karim"], project.LatestStatusUpdate!.Likes!.Names);
         Assert.DoesNotContain(await agent.ListToolsAsync(cancellationToken: Ct), tool => tool.Name.Contains("like", StringComparison.OrdinalIgnoreCase));
     }

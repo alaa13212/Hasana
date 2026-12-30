@@ -71,6 +71,7 @@ public sealed class NamedItemsTests
         [typeof(ReassignmentRow)] = Of((nameof(ReassignmentRow.Name), "ReassignmentRow.Id"), (nameof(ReassignmentRow.StatusName), OF_TASK)),
         [typeof(MemberLoad)] = Of(),
         [typeof(ProjectSummary)] = Of((nameof(ProjectSummary.Name), "ProjectSummary.Id"), (nameof(ProjectSummary.TeamName), TEAMS)),
+        [typeof(ProjectStatusReadout)] = Of(),
         [typeof(ProjectTally)] = Of(),
         [typeof(PinListing)] = Of(
             (nameof(PinListing.Name), "PinSubject.ProjectId, or SavedViewTarget.ProjectId for a project's view; everybody may read a team's. NamedItems answers null with a portfolio pinned."),

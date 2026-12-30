@@ -74,6 +74,62 @@ public sealed class InvitePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", false, "If you already joined, sign in")]
+    [InlineData("ar", false, "إذا كنت قد انضممت من قبل، فسجّل الدخول")]
+    [InlineData("en", true, "If you already joined, go to Home")]
+    [InlineData("ar", true, "إذا كنت قد انضممت من قبل، فانتقل إلى الرئيسية")]
+    public void An_unusable_link_leads_those_who_joined_on(string code, bool isSignedIn, string words)
+    {
+        UseLanguage(code);
+        AnswerSignedIn(isSignedIn ? DefaultServerAnswers.ADMIN : null);
+        Server.Refuse<IInviteService>(service => service.OpenAsync(default!, default), Refusal.InvalidInviteLink);
+
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Equal((words, isSignedIn ? Home.ROUTE : SignInPage.ROUTE), (page.Find("#already-joined").TextContent, page.Find("#already-joined").GetAttribute("href")));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Joining with this invite signs")]
+    [InlineData("ar", "الانضمام بهذه الدعوة يسجّل خروج")]
+    public void Somebody_elses_invite_says_who_is_signed_in_and_that_joining_signs_them_out(string code, string words)
+    {
+        UseLanguage(code);
+        AnswerSignedIn(DefaultServerAnswers.ADMIN);
+
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Contains(words, page.Find("#signed-in-as").TextContent);
+        Assert.Equal(DefaultServerAnswers.ADMIN.Name, page.Find("#signed-in-as bdi").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Nobody_is_warned_when_nobody_else_is_signed_in(bool isForCaller)
+    {
+        UseLanguage("en");
+        AnswerSignedIn(isForCaller ? DefaultServerAnswers.ADMIN : null);
+        Server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), DefaultServerAnswers.INVITE_DETAILS with { IsForCaller = isForCaller });
+
+        Assert.Empty(Open().FindAll("#signed-in-as"));
+    }
+
+    [Fact]
+    public void Nobody_is_warned_when_only_admins_sign_in_with_a_password()
+    {
+        UseLanguage("en");
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Empty(page.FindAll("#signed-in-as"));
+        Assert.Single(page.FindAll("form"));
+    }
+
+    [Theory]
     [InlineData("en", "Password sign-in is off. Sign in with your organisation account.")]
     [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.")]
     public void With_password_sign_in_off_an_invite_offers_the_provider_instead_of_a_password(string code, string notice)
@@ -114,6 +170,8 @@ public sealed class InvitePageTests : LocalisedContextBase
 
         AssertFitsAPhone(Open());
     }
+
+    private void AnswerSignedIn(SignedInPerson? person) => Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, person, false));
 
     private IRenderedComponent<InvitePage> Open() =>
         Render<InvitePage>(parameters => parameters.Add(page => page.Token, DefaultServerAnswers.TOKEN));

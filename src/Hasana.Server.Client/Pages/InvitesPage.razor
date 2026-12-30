@@ -4,6 +4,7 @@
 @using Hasana.Application.Invites
 @using Hasana.Application.People
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -47,7 +48,7 @@
             else if (_sent is not null && _isPasswordSignInOn == true)
             {
                 <div id="sent-invite" class="notice-block" role="status">
-                    <p><strong><UserText Text="@_sentTo"/></strong> @(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
+                    <p><strong><UserText Text="@_sent.Name"/></strong> @(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
                     <CopyLink Id="invite-link" Label="@Localizer["InviteLink"]" Link="@LinkOf(_sent)"/>
                 </div>
             }
@@ -64,10 +65,14 @@
                             {
                                 <ActionButton Class="btn-ghost btn-sm" IsWaitShown="true" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
                             }
+                            <ActionButton Id="@($"cancel-invite-{invite.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["CancelInvite"]" AriaLabel="@Localizer["CancelInviteOf", invite.Name.Isolated()]" OnClick="() => AskToCancelAsync(invite)"/>
                         </span>
                     </ItemTemplate>
                 </ItemTable>
             </PageSection>
+            <ConfirmDialog Id="@CANCEL_ID" Title="@Localizer["CancelInviteTitle", (_cancelled?.Name ?? string.Empty).Isolated()]" ConfirmId="@($"{CANCEL_ID}-confirm")" ConfirmText="@Localizer["CancelInvite"]" DismissText="@Localizer["KeepInvite"]" OnConfirm="CancelAsync">
+                <Message>@Localizer["CancelInviteNote"]</Message>
+            </ConfirmDialog>
         }
     </ChildContent>
 </SettingsLayout>
@@ -78,6 +83,7 @@
 
     private const string FORM_ID = "invite";
     private const string CONFIRM_ID = "confirm-invite";
+    private const string CANCEL_ID = "cancel-invite";
 
     private InviteForm _form = new();
     private IReadOnlyList<WaitingInvite>? _invites;
@@ -86,7 +92,9 @@
     /// <summary>Whether an invite the person confirmed is on its way.</summary>
     private bool _isSending;
 
-    private string _sentTo = string.Empty;
+    /// <summary>The invite the admin is asked whether to cancel; null before the first.</summary>
+    private WaitingInvite? _cancelled;
+
     private PersonSummary? _holder;
     private bool? _isPasswordSignInOn;
     private bool _isPasswordForAdminsOnly;
@@ -122,7 +130,6 @@
         try
         {
             _sent = await InviteService.InviteAsync(form, CancellationToken.None);
-            _sentTo = form.Name.Trim();
         }
         catch (UnconfirmedInviteException unconfirmed)
         {
@@ -148,7 +155,6 @@
             try
             {
                 _sent = await InviteService.InviteAsync(new InviteForm { Name = _form.Name, Email = holder.Email, ConfirmedPersonId = holder.Id }, CancellationToken.None);
-                _sentTo = holder.Name;
                 _form = new InviteForm();
             }
             finally
@@ -168,11 +174,22 @@
     private async Task ResendAsync(WaitingInvite invite)
     {
         _sent = null;
-        await ActAsync(async () =>
-        {
-            _sent = await InviteService.ResendAsync(invite.Id, CancellationToken.None);
-            _sentTo = invite.Name;
-        });
+        await ActAsync(async () => _sent = await InviteService.ResendAsync(invite.Id, CancellationToken.None));
+    }
+
+    private Task AskToCancelAsync(WaitingInvite invite)
+    {
+        _cancelled = invite;
+        return Elements.ShowDialogAsync(CANCEL_ID);
+    }
+
+    private Task CancelAsync()
+    {
+        long inviteId = _cancelled!.Id;
+        if (_sent?.Id == inviteId)
+            _sent = null;
+
+        return ActAsync(() => InviteService.CancelAsync(inviteId, CancellationToken.None));
     }
 
     private string LinkOf(SentInvite sent) => Navigation.ToAbsoluteUri(InviteLink.PathOf(sent.Token)).AbsoluteUri;

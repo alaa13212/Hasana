@@ -20,13 +20,14 @@
 }
 @foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
 {
-    <AskedPart @key="option" Id="@($"{Id}-option-{index}")" Title="@Localizer["OptionName", index + 1]" RemoveId="@($"{Id}-remove-option-{index}")" RemoveText="@Localizer["RemoveOption"]"
-               OnRemove="() => Form.Options.Remove(option)">
+    <AskedPart @key="option" Id="@OptionIdOf(index)" Title="@Localizer["OptionName", index + 1]" RemoveId="@($"{Id}-remove-option-{index}")" RemoveText="@Localizer["RemoveOption"]"
+               OnRemove="() => Remove(index)">
         <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["DecisionOptionName"]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
         <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
     </AskedPart>
 }
-<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
+<FieldMessages Id="@($"{Id}-options-refusal")" Field="OptionsField"/>
+<button id="@AddId" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
     <Icon Name="IconName.Plus" Class="size-4"/>
     @Localizer["AddOption"]
 </button>
@@ -79,6 +80,10 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    private string AddId => $"{Id}-add-option";
+
+    private FieldIdentifier OptionsField => FieldIdentifier.Create(() => Form.Options);
+
     private IReadOnlyList<AskedParty> Parties => [.. Deciders.Select(AskedParty.From), .. Teams.Select(AskedParty.From)];
 
     private RenderFragment DeciderPicker =>
@@ -102,10 +107,27 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
 
+    private string OptionIdOf(int index) => $"{Id}-option-{index}";
+
     private void Add()
     {
         Form.Options.Add(new DecisionOptionForm());
+        CheckCount();
         _focus.Ask($"{Id}-option-name-{Form.Options.Count - 1}");
+    }
+
+    private void Remove(int index)
+    {
+        Form.Options.RemoveAt(index);
+        CheckCount();
+        _focus.Ask(index < Form.Options.Count ? OptionIdOf(index) : AddId);
+    }
+
+    /// <summary>Checks the number of options again unless there is one.</summary>
+    private void CheckCount()
+    {
+        if (!Form.HasSingleOption)
+            Context.NotifyFieldChanged(OptionsField);
     }
 
     private void Ask(AskedParty? asked)

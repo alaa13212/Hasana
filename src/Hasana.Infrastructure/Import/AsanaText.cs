@@ -7,19 +7,19 @@ using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Turns the plain text Asana keeps into the Markdown Hasana stores, which shows it as it was written.</summary>
+/// <summary>Turns the text Asana keeps into the Markdown Hasana stores, which shows it as it was written.</summary>
 internal static partial class AsanaText
 {
     private const char ESCAPE = '\\';
 
     /// <summary>
-    ///     The plain form of <paramref name="writing" /> as <see cref="ToMarkdown(string)" /> gives it, with each person mentioned as a Mention of who they are among <paramref name="people" />, by
-    ///     Asana id, or as an @ and their name when they are none of these.
+    ///     The rich form of <paramref name="writing" /> with its formatting, and with each person mentioned as a Mention of who they are among <paramref name="people" />, by Asana id, or as an @
+    ///     and their name when they are none of these; the plain form, as <see cref="ToMarkdown(string)" /> gives it, when the rich one holds nothing.
     /// </summary>
     public static string ToMarkdown(AsanaWriting writing, IReadOnlyDictionary<string, long> people)
     {
-        MarkedMentions marked = MarkedMentions.In(writing);
-        return marked.Write(ToMarkdown(marked.Text), people);
+        string formatted = AsanaFormatting.ToMarkdown(writing.Html, people);
+        return formatted.Length > 0 ? formatted : ToMarkdown(writing.Plain);
     }
 
     /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept, its lists as lists and its checklists as plain ones; empty for no text.</summary>

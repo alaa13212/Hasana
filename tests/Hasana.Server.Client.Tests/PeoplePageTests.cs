@@ -1,7 +1,6 @@
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
@@ -15,7 +14,13 @@ public sealed class PeoplePageTests : LocalisedContextBase
 {
     private static readonly SignedInPerson MEMBER = new(2, "Sara Al-Qahtani", false, HasLetterShortcuts: true);
 
-    public PeoplePageTests() => AnswerPeople(isSaraDeactivated: false);
+    private readonly StubBrowserElements _elements = new();
+
+    public PeoplePageTests()
+    {
+        Services.AddSingleton<IBrowserElements>(_elements);
+        AnswerPeople(isSaraDeactivated: false);
+    }
 
     [Theory]
     [InlineData("en", "People", "Deactivate", "Deactivated")]
@@ -33,37 +38,36 @@ public sealed class PeoplePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Deactivate \u2068سارة\u2069?", "3 open tasks stay assigned", "have to be connected again")]
+    [InlineData("ar", "تعطيل \u2068سارة\u2069؟", "تبقى 3 مهام مفتوحة", "ويلزم ربطها من جديد")]
+    public void Deactivating_asks_first_and_names_what_happens(string code, string title, string tasks, string back)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        AskToDeactivateSara(page);
+
+        Assert.Equal(["deactivate-person"], _elements.OpenedDialogs);
+        Assert.Equal(title, page.Find("#deactivate-person-title").TextContent);
+        Assert.StartsWith(tasks, page.Find("#deactivate-open-tasks").TextContent);
+        Assert.Contains(back, page.Find("#deactivate-person").TextContent);
+        Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Deactivating_someone_a_rule_uses_names_the_rule_first(string code)
     {
         UseLanguage(code);
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Server.AnswerOneRuleUse();
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
-        page.Find("#person-actions-7-button").Click();
-        page.Find("#deactivate-7").Click();
+        AskToDeactivateSara(page);
 
-        Assert.Null(page.AssertNamesRuleUse(Server, ("person-rules-rules", RuleThing.Person, [7])).TeamId);
-        Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
-        page.Find("#person-rules-confirm").Click();
+        Assert.Null(page.AssertNamesRuleUse(Server, ("deactivate-uses-rules", RuleThing.Person, [7])).TeamId);
+        page.Find("#deactivate-person-confirm").Click();
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
-    }
-
-    [Fact]
-    public void Someone_deactivated_says_so_while_the_rules_that_use_them_are_looked_for_and_no_longer_when_some_do()
-    {
-        UseLanguage("en");
-        TaskCompletionSource<RulesInUse> looking = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
-        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
-
-        page.Find("#person-actions-7-button").Click();
-        page.Find("#deactivate-7").Click();
-
-        Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
-        looking.SetResult(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#person-7 .badge")));
-        Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
     }
 
     [Fact]
@@ -72,15 +76,50 @@ public sealed class PeoplePageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
         Assert.Empty(page.FindAll($"#person-actions-{DefaultServerAnswers.ADMIN.Id}-button"));
-        Assert.Empty(page.FindAll("#person-actions-8-button"));
 
+        AskToDeactivateSara(page);
         AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-actions-7-button").Click();
-        page.Find("#deactivate-7").Click();
+        page.Find("#deactivate-person-confirm").Click();
 
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
-        Assert.Empty(page.FindAll("#person-actions-7-button"));
+        page.Find("#person-actions-7-button").Click();
+        Assert.Empty(page.FindAll("#deactivate-7"));
         Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Reactivate")]
+    [InlineData("ar", "إعادة التفعيل")]
+    public void A_deactivated_person_can_be_reactivated(string code, string reactivate)
+    {
+        UseLanguage(code);
+        AnswerPeople(isSaraDeactivated: true);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.Find("#person-actions-7-button").Click();
+        Assert.Equal(reactivate, page.Find("#reactivate-7").TextContent.Trim());
+        AnswerPeople(isSaraDeactivated: false);
+        page.Find("#reactivate-7").Click();
+
+        Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.ReactivateAsync(0, default)));
+        Assert.Empty(page.FindAll("#person-7 .badge"));
+    }
+
+    [Theory]
+    [InlineData("en", "Not joined", "Deactivated")]
+    [InlineData("ar", "لم ينضم بعد", "معطَّل")]
+    public void Someone_who_has_not_joined_is_marked_unless_deactivated(string code, string notJoined, string deactivated)
+    {
+        UseLanguage(code);
+        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
+        [
+            new ListedPerson(7, "Sara", "sara@alnoor.example", false, false) { IsYetToJoin = true },
+            new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true) { IsYetToJoin = true },
+        ]);
+
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal([notJoined, deactivated], page.FindAll("#people .badge").Select(badge => badge.TextContent));
     }
 
     [Fact]
@@ -90,11 +129,11 @@ public sealed class PeoplePageTests : LocalisedContextBase
         Server.Refuse<IPersonService>(service => service.DeactivateAsync(0, default), Refusal.UnknownPerson);
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
-        AnswerPeople(isSaraDeactivated: true);
-        page.Find("#person-actions-7-button").Click();
-        page.Find("#deactivate-7").Click();
+        AskToDeactivateSara(page);
+        page.Find("#deactivate-person-confirm").Click();
 
         Assert.Equal("Choose a person from the list.", page.Find("[role=alert]").TextContent);
+        Assert.Empty(page.FindAll("#person-7 .badge"));
     }
 
     [Fact]
@@ -128,8 +167,6 @@ public sealed class PeoplePageTests : LocalisedContextBase
     public void Showing_more_people_moves_focus_to_the_first_new_one_until_everyone_shows()
     {
         UseLanguage("en");
-        StubBrowserElements elements = new();
-        Services.AddSingleton<IBrowserElements>(elements);
         AnswerPeople(250);
         IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
 
@@ -140,7 +177,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         page.Find("#people-more").Click();
         Assert.Equal(IdsOf(1, 250), RowIdsOf(page));
         Assert.Empty(page.FindAll("#people-more"));
-        Assert.Equal([("people", 100), ("people", 200)], elements.FocusedRows);
+        Assert.Equal([("people", 100), ("people", 200)], _elements.FocusedRows);
     }
 
     [Fact]
@@ -153,6 +190,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
 
         page.Find("#person-actions-150-button").Click();
         page.Find("#deactivate-150").Click();
+        page.Find("#deactivate-person-confirm").Click();
 
         Assert.Equal(IdsOf(1, 200), RowIdsOf(page));
     }
@@ -216,6 +254,12 @@ public sealed class PeoplePageTests : LocalisedContextBase
 
     private static IEnumerable<string?> RowIdsOf(IRenderedComponent<PeoplePage> page) => page.FindAll("#people > li").Select(row => row.Id);
 
+    private static void AskToDeactivateSara(IRenderedComponent<PeoplePage> page)
+    {
+        page.Find("#person-actions-7-button").Click();
+        page.Find("#deactivate-7").Click();
+    }
+
     private void AnswerPeople(int count) =>
         Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
             Enumerable.Range(1, count).Select(id => new ListedPerson(id, $"Person {id}", $"person{id}@alnoor.example", false, false)).ToList());
@@ -224,7 +268,7 @@ public sealed class PeoplePageTests : LocalisedContextBase
         Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
         [
             new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
-            new ListedPerson(7, "سارة", "sara@alnoor.example", false, isSaraDeactivated),
+            new ListedPerson(7, "سارة", "sara@alnoor.example", false, isSaraDeactivated) { OpenTaskCount = 3 },
             new ListedPerson(8, "Omar Haddad", "omar@alnoor.example", false, true),
         ]);
 

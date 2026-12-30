@@ -4,7 +4,9 @@ using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -18,7 +20,36 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 {
     private readonly StubChangeFeed _feed = new();
 
-    public ProjectsPageTests() => Services.AddSingleton<IChangeFeed>(_feed);
+    public ProjectsPageTests()
+    {
+        Services.AddSingleton<IChangeFeed>(_feed);
+        TemplateAnswers.LetWorkOnProjects(Server);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Someone_who_works_on_no_teams_projects_is_not_offered_to_create_one(string code)
+    {
+        UseLanguage(code);
+        AnswerProjects([]);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Guest, TeamRight.None)));
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.NotEmpty(page.FindAll("p.text-muted"));
+        Assert.Empty(page.FindAll("#create-project-open, #create-project, [commandfor=create-project]"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void An_empty_project_is_offered_only_the_teams_whose_projects_the_person_works_on()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.ENGINEERING ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE));
+
+        Assert.Equal(["Engineering"], Render<ProjectsPage>().OptionsOf("project-team"));
+    }
 
     [Fact]
     public async Task A_project_created_by_someone_else_appears_in_the_list_without_reloading()
@@ -96,8 +127,8 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         UseLanguage("en");
         AnswerProjects(
         [
-            DefaultServerAnswers.PROJECTS[0] with { Tally = new ProjectTally(9, 4, null) },
-            DefaultServerAnswers.PROJECTS[1] with { Tally = new ProjectTally(10, 4, null), Owner = DefaultServerAnswers.OMAR },
+            DefaultServerAnswers.PROJECTS[0] with { Tally = new ProjectTally(9, 4) },
+            DefaultServerAnswers.PROJECTS[1] with { Tally = new ProjectTally(10, 4), Owner = DefaultServerAnswers.OMAR },
         ]);
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();

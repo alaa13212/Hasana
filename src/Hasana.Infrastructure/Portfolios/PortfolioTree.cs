@@ -42,15 +42,14 @@ internal sealed class PortfolioTree(HasanaDbContext db, IVisibility visibility, 
         IQueryable<PortfolioItem> listings = db.PortfolioItems;
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
         IQueryable<Project> late = db.Projects.Where(Project.LateOn(today));
-        IQueryable<StatusUpdate> updates = db.StatusUpdates;
+        IQueryable<StatusUpdate> givingStatus = db.StatusUpdates.GivingStatus();
         List<PortfolioRollupCounts> rollups = await readablePaths
             .Join(listings, path => path.PortfolioId, item => item.PortfolioId, (path, item) => new ListedUnder { TopId = path.TopId, ProjectId = item.ProjectId!.Value })
             .Join(readableProjects, listed => listed.ProjectId, project => project.Id, (listed, project) => new ListedUnder
             {
                 TopId = listed.TopId,
                 ProjectId = project.Id,
-                Status = updates.Where(update => update.ProjectId == project.Id).OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id)
-                    .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault(),
+                Status = givingStatus.Where(update => update.ProjectId == project.Id).Select(update => (StatusUpdateValue?)update.Value).FirstOrDefault(),
                 IsDelivery = project.Kind == ProjectKind.Delivery,
                 IsLate = late.Any(other => other.Id == project.Id),
                 StartDate = project.StartDate,

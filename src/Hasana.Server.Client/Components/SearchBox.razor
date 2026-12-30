@@ -66,8 +66,8 @@
 
     private bool IsSearching => SearchPage.IsSearching(Navigation);
 
-    /// <summary>The saved search the page open shows or edits; null for none.</summary>
-    private long? SavedId => SearchPage.SavedIdOf(Navigation);
+    /// <summary>The link key of the saved search the page open shows or edits; null for none.</summary>
+    private Guid? SavedKey => SearchPage.SavedKeyOf(Navigation);
 
     private SearchScope? Scope => IsSearching ? _query.Scope : _isPlaceDismissed ? null : _place;
 
@@ -159,7 +159,14 @@
     }
 
     /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
-    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.Fitted(), SavedId), replace: IsSearching);
+    private void Show(SearchQuery query)
+    {
+        string address = SearchAddress.Write(query.Fitted(), SavedKey);
+        if (IsSearching)
+            Navigation.Replace(address);
+        else
+            Navigation.NavigateTo(address);
+    }
 
     private void Submit()
     {

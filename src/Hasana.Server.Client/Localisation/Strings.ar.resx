@@ -414,6 +414,21 @@
   <data name="InviteLinkStoppedHint" xml:space="preserve">
     <value>يتوقف رابط الدعوة عن العمل عندما لا يعود مرسلها مسؤولًا نشطًا لمساحة العمل. أعد إرسال الدعوة لإنشاء رابط جديد.</value>
   </data>
+  <data name="CancelInvite" xml:space="preserve">
+    <value>إلغاء الدعوة</value>
+  </data>
+  <data name="CancelInviteOf" xml:space="preserve">
+    <value>إلغاء دعوة {0}</value>
+  </data>
+  <data name="CancelInviteTitle" xml:space="preserve">
+    <value>إلغاء دعوة {0}؟</value>
+  </data>
+  <data name="CancelInviteNote" xml:space="preserve">
+    <value>يتوقف رابط الدعوة عن العمل فورًا. إذا لم ينضم هذا الشخص من قبل ولم يكن مذكورًا في شيء، مثل مهمة، فسيُزال أيضًا. وإلا فسيبقى في صفحة الأشخاص.</value>
+  </data>
+  <data name="KeepInvite" xml:space="preserve">
+    <value>إبقاء الدعوة</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
   </data>
@@ -428,6 +443,15 @@
   </data>
   <data name="AcceptInvite" xml:space="preserve">
     <value>تعيين كلمة المرور وتسجيل الدخول</value>
+  </data>
+  <data name="AlreadyJoinedSignIn" xml:space="preserve">
+    <value>إذا كنت قد انضممت من قبل، فسجّل الدخول</value>
+  </data>
+  <data name="AlreadyJoinedHome" xml:space="preserve">
+    <value>إذا كنت قد انضممت من قبل، فانتقل إلى الرئيسية</value>
+  </data>
+  <data name="InviteSignedInAs" xml:space="preserve">
+    <value>تستخدم هذا المتصفح الآن بحساب {0}. الانضمام بهذه الدعوة يسجّل خروج {0} من هذا المتصفح.</value>
   </data>
   <data name="ForgotPassword" xml:space="preserve">
     <value>هل نسيت كلمة المرور؟</value>
@@ -574,13 +598,16 @@
     <value>لدى هذا الشخص حساب بكلمة مرور بالفعل.</value>
   </data>
   <data name="RefusalUnknownInvite" xml:space="preserve">
-    <value>قُبلت هذه الدعوة بالفعل.</value>
+    <value>لم تعد هذه الدعوة منتظرة، فقد قُبلت أو أُلغيت أو أُزيلت.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
     <value>لم يعد رابط الدعوة هذا يعمل. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>انتهت صلاحية هذه الدعوة. اطلب من مسؤول مساحة العمل إرسالها مجددًا.</value>
+  </data>
+  <data name="RefusalInvitedPersonDeactivated" xml:space="preserve">
+    <value>هذا الشخص معطَّل. أعد تفعيله من صفحة الأشخاص بدلًا من دعوته.</value>
   </data>
   <data name="RefusalInvalidPasswordResetLink" xml:space="preserve">
     <value>رابط إعادة التعيين هذا لا يعمل، فقد استُخدم أو انتهت صلاحيته. اطلب رابطًا جديدًا.</value>
@@ -1199,6 +1226,36 @@
   </data>
   <data name="Deactivate" xml:space="preserve">
     <value>تعطيل</value>
+  </data>
+  <data name="Reactivate" xml:space="preserve">
+    <value>إعادة التفعيل</value>
+  </data>
+  <data name="NotJoined" xml:space="preserve">
+    <value>لم ينضم بعد</value>
+  </data>
+  <data name="DeactivateTitle" xml:space="preserve">
+    <value>تعطيل {0}؟</value>
+  </data>
+  <data name="DeactivateNote" xml:space="preserve">
+    <value>لن يتمكن هذا الشخص من تسجيل الدخول، وتنتهي جلساته خلال 30 دقيقة. وتبقى المشاريع والأهداف التي يملكها بلا مالك، وتُحذف دعوته إن كانت لا تزال منتظرة.</value>
+  </data>
+  <data name="DeactivateReturnNote" xml:space="preserve">
+    <value>يمكنك إعادة تفعيله لاحقًا بحسابه وفرقه نفسها. أما وكلاؤه وأجهزة إشعاراته وربطه بـ Slack فتُفصل الآن ويلزم ربطها من جديد.</value>
+  </data>
+  <data name="DeactivateOpenTasksOne" xml:space="preserve">
+    <value>تبقى مهمة مفتوحة واحدة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksTwo" xml:space="preserve">
+    <value>تبقى مهمتان مفتوحتان مسندتين إليه حتى يُعاد إسنادهما.</value>
+  </data>
+  <data name="DeactivateOpenTasksFew" xml:space="preserve">
+    <value>تبقى {0} مهام مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
+  </data>
+  <data name="DeactivateOpenTasksOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة مسندة إليه حتى يُعاد إسنادها.</value>
   </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>الاسم</value>
@@ -1890,6 +1947,9 @@
   <data name="SendRequest" xml:space="preserve">
     <value>إرسال الطلب</value>
   </data>
+  <data name="ReviewRequestedMeanwhile" xml:space="preserve">
+    <value>سبق أن طُلبت مراجعة، فلا يمكن إرسال هذا الطلب. انسخ ملاحظتك أو اختر نوعًا آخر.</value>
+  </data>
   <data name="AskApproval" xml:space="preserve">
     <value>موافقة</value>
   </data>
@@ -1919,6 +1979,9 @@
   </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>طلب الموافقة</value>
+  </data>
+  <data name="AskForDecision" xml:space="preserve">
+    <value>طلب قرار</value>
   </data>
   <data name="ResubmitReview" xml:space="preserve">
     <value>طلب الموافقة من جديد</value>
@@ -2543,6 +2606,9 @@
   </data>
   <data name="RefusalMissingOptionName" xml:space="preserve">
     <value>سمِّ كل خيار.</value>
+  </data>
+  <data name="RefusalSingleOption" xml:space="preserve">
+    <value>أضف خيارًا آخر، أو أزِل هذا الخيار.</value>
   </data>
   <data name="RefusalOptionNameTooLong" xml:space="preserve">
     <value>اسم الخيار طويل جدًا.</value>
@@ -3579,8 +3645,11 @@
   <data name="DeliverableLinkOnHost" xml:space="preserve">
     <value>رابط على {0}</value>
   </data>
-  <data name="DeliverableFileHint" xml:space="preserve">
-    <value>أرفق الملف بالمُخرَج بعد الطلب.</value>
+  <data name="DeliverableFileMissing" xml:space="preserve">
+    <value>لا يوجد ملف بعد. سيصل الطلب إلى المراجعين الآن، ولن يجدوا ما يراجعونه حتى ترفقه.</value>
+  </data>
+  <data name="DeliverableFiles" xml:space="preserve">
+    <value>الملفات</value>
   </data>
   <data name="OpenDeliverableLink" xml:space="preserve">
     <value>فتح الرابط في تبويب جديد</value>
@@ -4268,6 +4337,9 @@
   </data>
   <data name="FilterClear" xml:space="preserve">
     <value>مسح التصفية</value>
+  </data>
+  <data name="SearchFilterUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة عامل التصفية. امسحه أو ابدأ بحثًا جديدًا.</value>
   </data>
   <data name="FilterUnreadable" xml:space="preserve">
     <value>تعذّرت قراءة عامل التصفية، لذا يُعرض كل شيء.</value>
@@ -5031,6 +5103,18 @@
   <data name="MakeDefaultView" xml:space="preserve">
     <value>جعله الافتراضي</value>
   </data>
+  <data name="MakeDefaultViewForAll" xml:space="preserve">
+    <value>جعله الافتراضي للجميع</value>
+  </data>
+  <data name="SaveAsNewViewForAll" xml:space="preserve">
+    <value>حفظ كعرض جديد للجميع</value>
+  </data>
+  <data name="SaveAsDefaultForAll" xml:space="preserve">
+    <value>حفظ كافتراضي للجميع</value>
+  </data>
+  <data name="UpdateDefaultView" xml:space="preserve">
+    <value>تحديث «{0}»</value>
+  </data>
   <data name="DeleteView" xml:space="preserve">
     <value>حذف العرض</value>
   </data>
@@ -5087,9 +5171,6 @@
   </data>
   <data name="NoStartDate" xml:space="preserve">
     <value>لا يوجد تاريخ بدء</value>
-  </data>
-  <data name="DeliverableType" xml:space="preserve">
-    <value>النوع</value>
   </data>
   <data name="PlainDeliverable" xml:space="preserve">
     <value>عمل آخر</value>
@@ -6535,7 +6616,7 @@
     <value>مالك المشروع</value>
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
-    <value>لا يوجد بعد</value>
+    <value>بلا حالة</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>لا توجد مشاريع تطابق عامل التصفية.</value>
@@ -6772,7 +6853,7 @@
     <value>منتهٍ</value>
   </data>
   <data name="PortfolioStandingUnsaid" xml:space="preserve">
-    <value>لا حالة بعد</value>
+    <value>بلا حالة</value>
   </data>
   <data name="PortfolioStandingLate" xml:space="preserve">
     <value>متأخر</value>
@@ -7149,6 +7230,9 @@
   <data name="ImportReportKindStatusUpdateShortened" xml:space="preserve">
     <value>اختُصر تحديث الحالة</value>
   </data>
+  <data name="ImportReportKindProjectDescriptionShortened" xml:space="preserve">
+    <value>اختُصر الوصف</value>
+  </data>
   <data name="ImportReportKindStatusUpdateAuthorDropped" xml:space="preserve">
     <value>يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana</value>
   </data>
@@ -7313,6 +7397,24 @@
   </data>
   <data name="NoStatusYet" xml:space="preserve">
     <value>لا حالة بعد</value>
+  </data>
+  <data name="NoStatusSinceReopening" xml:space="preserve">
+    <value>لا حالة منذ إعادة الفتح</value>
+  </data>
+  <data name="CompletingLeavesOpenOne" xml:space="preserve">
+    <value>تبقى مهمة واحدة مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenTwo" xml:space="preserve">
+    <value>تبقى مهمتان مفتوحتين.</value>
+  </data>
+  <data name="CompletingLeavesOpenFew" xml:space="preserve">
+    <value>تبقى {0} مهام مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenMany" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة.</value>
+  </data>
+  <data name="CompletingLeavesOpenOther" xml:space="preserve">
+    <value>تبقى {0} مهمة مفتوحة.</value>
   </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>النتيجة</value>
@@ -12168,6 +12270,9 @@
   <data name="HomeStartNoTeam" xml:space="preserve">
     <value>لست في أي فريق بعد. يضيفك قائد فريق أو مشرف مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
   </data>
+  <data name="HomeStartGuest" xml:space="preserve">
+    <value>أنت ضيف: يمكنك القراءة والتعليق وطلب عمل من فريق.</value>
+  </data>
   <data name="HomeStartNoTeamAdmin" xml:space="preserve">
     <value>لست في أي فريق بعد. أنشئ الفرق وادعُ الأشخاص أولًا.</value>
   </data>
@@ -12653,6 +12758,33 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>لا يوجد هنا مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
+  <data name="NoProjectToAddTo" xml:space="preserve">
+    <value>لا يوجد مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
+  <data name="NoProjectCreateOne" xml:space="preserve">
+    <value>يمكنك إنشاء مشروع.</value>
+  </data>
+  <data name="NoProjectAskLead" xml:space="preserve">
+    <value>اطلب من قائد فريق لديه مشروع أن يضيفك عضوًا في فريقه.</value>
+  </data>
+  <data name="NoProjectAddYourself" xml:space="preserve">
+    <value>بصفتك مشرف مساحة العمل، يمكنك إضافة نفسك إلى فريق لديه مشروع.</value>
+  </data>
+  <data name="NoProjectAskAdmin" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا اسأل مشرف مساحة العمل عن المجموعة التي تنضم إليها.</value>
+  </data>
+  <data name="NoProjectJoinGroup" xml:space="preserve">
+    <value>عضويات الفرق تتبع مجموعات المزوّد، لذا انضم هناك إلى مجموعة يتبعها فريق.</value>
+  </data>
+  <data name="NoProjectTakesOwn" xml:space="preserve">
+    <value>لا يوجد مشروع يقبل مهمة خاصة بك. يمكنك إنشاء مهمة ليست لك في مشروع تعمل عليه.</value>
+  </data>
+  <data name="NoProjectKeepNote" xml:space="preserve">
+    <value>ويمكنك أيضًا الاحتفاظ بهذا كملاحظة خاصة في الوقت الحالي.</value>
+  </data>
+  <data name="KeepAsPrivateNote" xml:space="preserve">
+    <value>الاحتفاظ به كملاحظة خاصة</value>
   </data>
   <data name="TaskChangedSince" xml:space="preserve">
     <value>تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.</value>
@@ -13698,6 +13830,9 @@
   <data name="VersionReady" xml:space="preserve">
     <value>نسخة جديدة من Hasana جاهزة.</value>
   </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>حدث خطأ ما. أعد تحميل الصفحة للمتابعة.</value>
+  </data>
   <data name="Reload" xml:space="preserve">
     <value>إعادة التحميل</value>
   </data>
@@ -14183,6 +14318,15 @@
   </data>
   <data name="PickerMoreOther" xml:space="preserve">
     <value>عرض {0} خيار آخر</value>
+  </data>
+  <data name="ThemeDevice" xml:space="preserve">
+    <value>مظهر الجهاز</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>المظهر الفاتح</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>المظهر الداكن</value>
   </data>
   <data name="Appearance" xml:space="preserve">
     <value>المظهر</value>
@@ -15101,5 +15245,32 @@
   </data>
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>ينتظر هذا العنصر ردك، فلا يستطيع الوكيل أرشفته. يمكنه تأجيله بدلًا من ذلك.</value>
+  </data>
+  <data name="RefusalNoWizardAnswers" xml:space="preserve">
+    <value>على الوكيل أن يرسل إجابة واحدة على الأقل، أو أن ينهي الإجابات باستخدام shouldFinish.</value>
+  </data>
+  <data name="SectionRemoved" xml:space="preserve">
+    <value>أُزيل القسم {0}. أي مهام كانت فيه أصبحت بلا قسم.</value>
+  </data>
+  <data name="AddedHiddenByFilter" xml:space="preserve">
+    <value>أُضيفت، ويخفيها عامل التصفية:</value>
+  </data>
+  <data name="TasksHiddenByFilterZero" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterOne" xml:space="preserve">
+    <value>يخفي عامل التصفية مهمة واحدة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterTwo" xml:space="preserve">
+    <value>يخفي عامل التصفية مهمتين مضافتين.</value>
+  </data>
+  <data name="TasksHiddenByFilterFew" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهام مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterMany" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
+  </data>
+  <data name="TasksHiddenByFilterOther" xml:space="preserve">
+    <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
   </data>
 </root>

@@ -18,6 +18,7 @@
 @inject IProjectService Projects
 @inject ITaskService TaskService
 @inject IBrowserElements Elements
+@inject IBrowserStorage Storage
 @inject IBrowserDragging Dragging
 @inject IStringLocalizer<Strings> Localizer
 
@@ -28,7 +29,7 @@
         {
             <AddTaskButton Id="@ADD_ID" ProjectId="Detail.Id" OnClick="BeginAdd" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }
-        <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
+        <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomToAsync"/>
         <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
         @if (_unscheduled.Count > 0)
         {
@@ -127,6 +128,9 @@ else
     private const string SCROLL_ID = "timeline-scroll";
     private const string UNSCHEDULED_ID = "timeline-unscheduled";
 
+    /// <summary>What the key of a project's zoom in the browser's storage starts with, before the project's id.</summary>
+    private const string ZOOM_KEY = "hasana.timeline-zoom-";
+
     /// <summary>The element ids of what holds the tasks of the Timeline, whether wide or on a phone.</summary>
     private static readonly IReadOnlyList<string> MENUS_WITHIN = [SCROLL_ID, UNSCHEDULED_ID, TimelineAgenda.AGENDA_ID];
 
@@ -191,6 +195,17 @@ else
 
     /// <summary>The section a new task goes in: the first shown; null for no section.</summary>
     private SectionView? AddSection => Detail.Sections.FirstShown();
+
+    /// <summary>What this browser keeps the zoom last chosen for the project under.</summary>
+    private string ZoomKey => $"{ZOOM_KEY}{Detail.Id.ToInvariantString()}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Enum.TryParse(await Storage.GetAsync(ZoomKey), out TimelineZoom kept) && Enum.IsDefined(kept))
+            _zoom = kept;
+
+        await base.OnInitializedAsync();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -312,10 +327,12 @@ else
             : OnExpandHere.InvokeAsync(form);
     }
 
-    private void ZoomTo(TimelineZoom zoom)
+    /// <summary>Shows time as <paramref name="zoom" /> does and has this browser remember it for the project.</summary>
+    private Task ZoomToAsync(TimelineZoom zoom)
     {
         _zoom = zoom;
         LayOut();
+        return Storage.SetAsync(ZoomKey, zoom.ToString());
     }
 
     private void BeginAdd()

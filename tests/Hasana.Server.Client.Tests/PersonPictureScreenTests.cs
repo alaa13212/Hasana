@@ -190,7 +190,9 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerPictures((GONE, 21));
         IRenderedComponent<PeoplePage> page = RenderSignedIn<PeoplePage>(DefaultServerAnswers.ADMIN);
-        Assert.Empty(page.FindAll($"#person-actions-{GONE}-button"));
+        page.Find($"#person-actions-{GONE}-button").Click();
+        Assert.Empty(page.FindAll($"#remove-picture-{GONE}"));
+        page.Find($"#person-actions-{GONE}-button").Click();
         await page.InvokeAsync(() => Services.GetRequiredService<IPersonPictureAddresses>().ReloadAsync());
 
         Assert.All(page.FindAll("#people .list-row"), row => Assert.Contains("row-linked", row.ClassList));
@@ -205,7 +207,8 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
         page.Find("#remove-person-picture-confirm").Click();
 
         Assert.Equal([GONE], Server.Sent<IPersonPictureService, long>(service => service.RemoveAsync(0, default)));
-        Assert.Empty(page.FindAll($"#person-actions-{GONE}-button"));
+        page.Find($"#person-actions-{GONE}-button").Click();
+        Assert.Empty(page.FindAll($"#remove-picture-{GONE}"));
         Assert.Empty(page.FindAll($"#person-{GONE} img"));
     }
 

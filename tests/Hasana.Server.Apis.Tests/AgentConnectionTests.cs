@@ -69,7 +69,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         foreach (CallToolResult refused in new[] { unmarked, writing })
         {
             Assert.True(refused.IsError);
-            Assert.Equal("Refused: AgentIsReadOnly.", McpClientCalls.TextOf(refused));
+            Assert.Equal("Refused: AgentIsReadOnly.", McpClientCalls.CodesOf(refused));
         }
 
         Assert.NotEqual(true, reading.IsError);
@@ -86,7 +86,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         CallToolResult answer = await client.CallToolAsync("test_comment", Comment(UNKNOWN_ID, "Hello"), cancellationToken: Ct);
 
         Assert.True(answer.IsError);
-        Assert.Equal("Refused: UnknownTask.", McpClientCalls.TextOf(answer));
+        Assert.Equal("Refused: UnknownTask.", McpClientCalls.CodesOf(answer));
     }
 
     [Fact]

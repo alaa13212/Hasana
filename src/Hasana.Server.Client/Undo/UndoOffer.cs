@@ -6,7 +6,7 @@ using Hasana.Server.Client.Components;
 
 namespace Hasana.Server.Client.Undo;
 
-/// <summary>A change of a task, or of how the person arranged a page of their own, that the person just made and may still undo.</summary>
+/// <summary>A change of a task, or of how a page is arranged, that the person just made and may still undo.</summary>
 public sealed record UndoOffer
 {
     /// <summary>The name of the task changed; null for a change of an arrangement.</summary>
@@ -54,7 +54,7 @@ public sealed record UndoOffer
     /// <summary>Whether anything is offered to be undone.</summary>
     public bool CanUndo => UndoToken is not null || PutBack is not null || Answer is not null;
 
-    /// <summary>An offer for a change of how the person arranged their Home page or My Tasks, which <paramref name="putBack" /> undoes; null for one that changed nothing.</summary>
+    /// <summary>An offer for a change of how the Home page, My Tasks or a project is arranged, which <paramref name="putBack" /> undoes; null for one that changed nothing.</summary>
     public static UndoOffer OfArrangement(string words, Func<Task>? putBack) => new() { Words = words, PutBack = putBack };
 
     /// <summary>What undoes the change on the server, once that answered it; null for an offer of nothing to undo.</summary>

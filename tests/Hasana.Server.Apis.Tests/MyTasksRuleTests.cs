@@ -1,6 +1,5 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
-using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -108,7 +107,7 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
         await Work(Cast.Mona).RestoreSectionAsync(today, Ct);
 
         Assert.All(await MineAsync(Cast.Mona), rule => Assert.Empty(rule.Faults));
-        await ExpireAsync();
+        await ExpireAsync<MyTaskSectionExpiry>();
         Assert.Empty(await ToldAsync(Cast.Mona));
     }
 
@@ -121,7 +120,7 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
         await Rules.RunAsync();
         Assert.Empty(await ToldAsync(Cast.Mona));
 
-        await ExpireAsync();
+        await ExpireAsync<MyTaskSectionExpiry>();
 
         InboxItemView told = Assert.Single(await ToldAsync(Cast.Mona));
         Assert.Equal((rule, null, null), (told.AboutRuleId, told.ProjectId, told.TeamId));
@@ -158,14 +157,5 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
     {
         await Rules.RunAsync();
         return (await Cast.Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.Kind is NoticeKind.RuleSkipsAction or NoticeKind.RuleStopped).ToList();
-    }
-
-    /// <summary>Lets the time in which the removal of a section can be undone end.</summary>
-    private async Task ExpireAsync()
-    {
-        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        using DueJobs due = new(Cast.Workspace.Server, JobRunner<MyTaskSectionExpiry>.Type);
-        await due.RunUntilAsync(async () => !await db.Jobs.AnyAsync(job => job.Type == typeof(MyTaskSectionExpiry).FullName, Ct), "The time to undo the removal did not end");
     }
 }

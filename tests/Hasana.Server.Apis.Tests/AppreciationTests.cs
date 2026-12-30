@@ -297,7 +297,7 @@ public sealed class AppreciationTests(PostgresContainer postgres) : IAsyncLifeti
         AgentAppreciation[] given = [new("Omar Haddad", Celebration.Trophy), new("Mona Al-Saud", Celebration.HighFive)];
         Assert.Equal(given, task.Appreciations);
         Assert.All(lists, list => Assert.Equal(given, list.Items.Single(row => row.Id == _task).Appreciations));
-        Assert.Equal([new AgentAppreciation("Omar Haddad", Celebration.Flowers)], Assert.Single(above.Subtasks.SelectMany(section => section.Tasks)).Appreciations);
+        Assert.Equal([new AgentAppreciation("Omar Haddad", Celebration.Flowers)], Assert.Single(above.Subtasks.Sections.SelectMany(section => section.Tasks)).Appreciations);
         Assert.DoesNotContain(await agent.ListToolsAsync(cancellationToken: Ct), tool => tool.Name.Contains("appreciat", StringComparison.OrdinalIgnoreCase));
     }
 

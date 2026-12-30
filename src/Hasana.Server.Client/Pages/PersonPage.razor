@@ -345,7 +345,7 @@ else
 
     private void WriteSort(TaskSort sort) => WriteQuery(SortAddress.QUERY, sort == TaskSort.Position ? null : SortAddress.Write(sort, isDescending: false));
 
-    private void WriteQuery(string name, string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(name, value), replace: true);
+    private void WriteQuery(string name, string? value) => Navigation.Replace(Navigation.GetUriWithQueryParameter(name, value));
 
     private Task FitAsync(bool isPhone) => InvokeAsync(() =>
     {

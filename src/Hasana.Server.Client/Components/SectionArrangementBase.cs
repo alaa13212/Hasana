@@ -94,7 +94,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected string HandleIdOf(TaskRow item) => $"{ItemHandlePrefix}{item.Id}";
 
     /// <summary>Moves an item to the place <paramref name="drop" /> names.</summary>
-    protected Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop, []));
+    protected virtual Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop, []));
 
     /// <summary>Moves an item the person dragged to the place <paramref name="drop" /> names.</summary>
     protected virtual Task DropDraggedAsync(ItemDrop drop) => DropItemAsync(drop);

@@ -7,7 +7,10 @@ internal sealed class StubBrowserStorage : IBrowserStorage
 {
     public Dictionary<string, string> Values { get; } = new();
 
-    public Task<string?> GetAsync(string key) => Task.FromResult(Values.GetValueOrDefault(key));
+    /// <summary>The keys whose value is read only once its task completes, with that task's answer.</summary>
+    public Dictionary<string, Task<string?>> Held { get; } = new();
+
+    public Task<string?> GetAsync(string key) => Held.GetValueOrDefault(key) ?? Task.FromResult(Values.GetValueOrDefault(key));
 
     public Task<bool> SetAsync(string key, string value)
     {

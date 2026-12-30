@@ -5,7 +5,7 @@
         {
             <QuickFilters Items="QuickFilters" Text="@Text" TextChanged="TextChanged"/>
         }
-        <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilters" Text="@Text" TextChanged="TextChanged"/>
+        <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilters" Text="@Text" TextChanged="TextChanged" UnreadableText="@UnreadableText"/>
     </div>
 }
 
@@ -21,6 +21,10 @@
     /// <summary>The project the page shows; null for every readable one.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
+
+    /// <summary>What is said of a filter that cannot be read; null for that everything is shown.</summary>
+    [Parameter]
+    public string? UnreadableText { get; set; }
 
     /// <summary>Runs with the filter to write into the address, null for none.</summary>
     [Parameter]

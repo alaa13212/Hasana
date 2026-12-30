@@ -30,6 +30,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     public TaskShortcutTests()
     {
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [MYSELF, OTHER]);
+        TemplateAnswers.LetWorkOnProjects(Server);
         Answer(MINE_TO_CHANGE);
     }
 
@@ -248,7 +249,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     public async Task T_and_P_say_so_when_there_is_no_tag_or_project_to_add()
     {
         Server.Answer<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default), new TaskTagChoices([], null));
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), []);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), []);
         ShowPane();
 
         await Keyboard.PressAsync(Shortcut.TagTask);

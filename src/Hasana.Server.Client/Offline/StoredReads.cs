@@ -48,6 +48,7 @@ internal static class StoredReads
         [BRANDING] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))] = Nothing,
+        [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetWorkedProjectsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync))] = Nothing,

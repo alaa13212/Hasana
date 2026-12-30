@@ -229,8 +229,7 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
 
         Assert.True(refused.IsError);
         string told = Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text;
-        Assert.StartsWith("Refused: TooManyUnsentFiles. Nothing was changed. Your person and their agents can upload at most 100 files at the same time", told);
-        Assert.Contains("at most 20 times the size limit for one file", told);
+        Assert.Equal("Refused: TooManyUnsentFiles. Nothing was changed. The files your person's agents are uploading now, those of this call included, may be at most 100, together at most 20 times the size limit for one file. Send fewer at once.", told);
         Assert.Empty(Server.Files.Keys);
         await agent.CallOkAsync("add_attachments", new { attachments = new { taskId = _task, files = FilesOf(2) } });
         await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = "See", files = FilesOf(2) } });

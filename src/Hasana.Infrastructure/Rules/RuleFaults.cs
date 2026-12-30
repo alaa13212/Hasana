@@ -51,7 +51,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
 
     private static long[] IdsOf(IEnumerable<RuleUse> uses, RuleThing thing) => uses.Where(use => use.Part.Thing == thing && use.Part.Id != 0).Select(use => use.Part.Id).Distinct().ToArray();
 
-    /// <summary>Reads what there is of everything <paramref name="uses" /> name, with the sections of people that were removed and can still be put back if <paramref name="shouldCountRestorable" />.</summary>
+    /// <summary>Reads what there is of everything <paramref name="uses" /> name, with the removed sections that can still be put back if <paramref name="shouldCountRestorable" />.</summary>
     private async Task<FoundThings> ReadThingsAsync(List<RuleUse> uses, bool shouldCountRestorable, CancellationToken cancellationToken)
     {
         RuleHolder[] holders = uses.Select(use => use.Holder).Distinct().ToArray();
@@ -65,7 +65,9 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         return new FoundThings
         {
             ProjectIds = (await ListAsync(projectIds, db.Projects.Where(project => projectIds.Contains(project.Id)).Select(project => project.Id))).ToHashSet(),
-            Sections = (await ListAsync(sectionIds, db.Sections.AsNoTracking().Where(section => sectionIds.Contains(section.Id)))).Select(section => (section.ProjectId, section.Id)).ToHashSet(),
+            Sections = (await ListAsync(sectionIds, db.Sections.Where(section => sectionIds.Contains(section.Id)).Select(section => new { section.ProjectId, section.Id })
+                    .Concat(db.RemovedSections.Where(section => shouldCountRestorable && sectionIds.Contains(section.Id)).Select(section => new { section.ProjectId, section.Id }))))
+                .Select(section => (section.ProjectId, section.Id)).ToHashSet(),
             People = (await ListAsync(personIds, db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)))).ToDictionary(person => person.Id),
             TeamsOf = (await ListAsync(assignedIds, db.TeamMemberships.AsNoTracking().Include(seat => seat.Team).Where(seat => assignedIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest)))
                 .ToLookup(seat => seat.PersonId, seat => seat.Team),
@@ -148,7 +150,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         /// <summary>The project template the Rules are in; null for none.</summary>
         public ProjectTemplate? Template { get; init; }
 
-        /// <summary>Whether a section of a person that was removed and can still be put back counts as there.</summary>
+        /// <summary>Whether a removed section that can still be put back counts as there.</summary>
         public bool ShouldCountRestorable { get; init; }
     }
 }

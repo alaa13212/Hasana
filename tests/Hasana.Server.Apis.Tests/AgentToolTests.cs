@@ -91,7 +91,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         {
             CallToolResult refused = await reader.CallToolAsync((string)change["tool"]!, (Dictionary<string, object?>)change["args"]!, cancellationToken: Ct);
             Assert.True(refused.IsError);
-            Assert.Equal("Refused: AgentIsReadOnly.", McpClientCalls.TextOf(refused));
+            Assert.Equal("Refused: AgentIsReadOnly.", McpClientCalls.CodesOf(refused));
         }
 
         AgentTask task = await reader.ReadAsync<AgentTask>("get_task", new { taskId = _task });
@@ -140,7 +140,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((null, true, null, null), (seenByMember.Items[1].Name, seenByMember.Items[1].IsPrivate, seenByMember.Items[1].Status, seenByMember.Items[1].Id));
         Assert.Equal([_task], seenByLead.Items.Select(item => item.Id!.Value));
         CallToolResult refused = await member.CallToolAsync("update_task", Args(new { update = new { taskId = _task, addRelatedTaskIds = new[] { _secretTask } } }), cancellationToken: Ct);
-        Assert.Equal("Refused: UnknownTask.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: UnknownTask.", McpClientCalls.CodesOf(refused));
 
         await member.CallOkAsync("update_task", new { update = new { taskId = _task, removeRelatedLinkIds = seenByMember.Items.Select(item => item.LinkId).ToArray() } });
         Assert.Empty((await lead.ReadAsync<AgentTask>("get_task", new { taskId = _task })).RelatedTasks.Items);
@@ -176,7 +176,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult refused = await agent.CallToolAsync("create_task", Args(new { task = new { projectId = _project, name = "Water the ferns", repeat = new { kind = "Weekly", weekdays = new[] { "Friday" } } } }), cancellationToken: Ct);
 
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: RepeatNeedsDueDate.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: RepeatNeedsDueDate.", McpClientCalls.CodesOf(refused));
         Assert.Empty((await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query = "ferns" } })).Items);
 
         long created = (await agent.ReadAsync<CreatedItem>("create_task", new { task = new { projectId = _project, name = "Water the ferns", dueDate = "2027-01-15", repeat = new { kind = "WorkingDays" } } })).Id;
@@ -215,7 +215,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("Huda Nasser[bot]", comment.Author.Name);
         AgentTask read = await agent.ReadAsync<AgentTask>("get_task", new { taskId = created });
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
-        Assert.Equal("Started.", Assert.Single(read.Comments).Body);
+        Assert.Equal("Started.", Assert.Single(read.Comments.Items).Body);
 
         await agent.CallOkAsync("set_completed", new { taskId = created, isCompleted = false });
 
@@ -237,6 +237,21 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.MentionedInProject));
         ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity, item => item.Kind == ProjectActivityKind.DescriptionChanged);
         Assert.Equal("Mona Al-Saud[bot]", entry.Actor.Name);
+    }
+
+    [Fact]
+    public async Task An_agent_reads_a_reopened_project_as_one_without_a_status_beside_the_Complete_update_it_posted()
+    {
+        await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
+        await using McpClient agent = await OpenAsync(_mona);
+        AgentProject completed = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        await _mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = _project, IsCompleted = false }, Ct);
+        AgentProject reopened = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
+
+        Assert.Equal((StatusUpdateValue.Complete, false), (completed.Status, completed.HasNoStatusSinceReopening));
+        Assert.Equal((null, true), (reopened.Status, reopened.HasNoStatusSinceReopening));
+        Assert.Equal(StatusUpdateValue.Complete, reopened.LatestStatusUpdate!.Summary.Value);
     }
 
     [Fact]
@@ -274,7 +289,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.True(moved.Dates!.IsMoved);
         Assert.True(late.Dates!.IsLate);
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: ProjectStartAfterTargetFinish.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: ProjectStartAfterTargetFinish.", McpClientCalls.CodesOf(refused));
         Assert.Null((await agent.ReadAsync<AgentProject>("get_project", new { projectId = backlog })).Dates);
     }
 
@@ -287,7 +302,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult refused = await agent.CallToolAsync("set_completed", Named("set_completed", new { taskId = _task, isCompleted = false })["args"] as Dictionary<string, object?>, cancellationToken: Ct);
 
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: ClosedByReviewNotReopened.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: ClosedByReviewNotReopened.", McpClientCalls.CodesOf(refused));
         Assert.Equal(WorkStatus.Approved, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Status);
     }
 
@@ -300,7 +315,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult refused = await agent.CallToolAsync("update_task", Named("update_task", new { update = new { taskId = _task, name = "Mine now" } })["args"] as Dictionary<string, object?>, cancellationToken: Ct);
 
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: ProjectChangeNotAllowed.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: ProjectChangeNotAllowed.", McpClientCalls.CodesOf(refused));
         Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
     }
 
@@ -313,7 +328,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         await using McpClient agent = await OpenAsync(_mona);
 
-        AgentComment read = Assert.Single((await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Comments);
+        AgentComment read = Assert.Single((await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Comments.Items);
         Assert.Equal(("Former Asana user", "Ship it"), (read.Author, read.Body));
     }
 
@@ -331,9 +346,9 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         AgentTask asFollower = await follower.ReadAsync<AgentTask>("get_task", new { taskId = _task });
 
         Assert.Equal($"[{PRIVATE_TASK_WORDS}](hasana:task/{_secretTask}) and [@Omar Haddad](hasana:person/{_omar.Id})", asEditor.Description);
-        Assert.Equal(asEditor.Description, Assert.Single(asEditor.Comments).Body);
+        Assert.Equal(asEditor.Description, Assert.Single(asEditor.Comments.Items).Body);
         Assert.False(asFollower.CanEdit);
-        foreach (string text in new[] { asFollower.Description, Assert.Single(asFollower.Comments).Body })
+        foreach (string text in new[] { asFollower.Description, Assert.Single(asFollower.Comments.Items).Body })
         {
             Assert.Equal($"{PRIVATE_TASK_WORDS} and [@Omar Haddad](hasana:person/{_omar.Id})", text);
             Assert.DoesNotContain(SECRET_TASK, text);
@@ -390,7 +405,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult outside = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, assigneeId = _omar.Id } }), cancellationToken: Ct);
         await agent.CallOkAsync("update_task", new { update = new { taskId = _task, assigneeId = _huda.Id } });
 
-        Assert.Equal("Refused: AssigneeNotInTeam.", McpClientCalls.TextOf(outside));
+        Assert.Equal("Refused: AssigneeNotInTeam.", McpClientCalls.CodesOf(outside));
         Assert.Equal(_huda.Id, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Assignee!.Id);
     }
 
@@ -477,7 +492,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.NotNull(first.NextCursor);
         Assert.Equal(55, first.Items.Concat(second.Items).Select(row => row.Id).Distinct().Count());
         Assert.Equal(50, found.Items.Count);
-        Assert.Equal("Refused: InvalidAgentPage.", McpClientCalls.TextOf(invalid));
+        Assert.Equal("Refused: InvalidAgentPage.", McpClientCalls.CodesOf(invalid));
     }
 
     [Fact]
@@ -521,7 +536,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         CallToolResult refused = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, name = "Renamed", teamId = _air } }), cancellationToken: Ct);
 
-        Assert.Equal("Refused: AgentHandOffNotAllowed.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: AgentHandOffNotAllowed.", McpClientCalls.CodesOf(refused));
         Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
     }
 
@@ -552,7 +567,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(_task, Assert.Single(found.Tasks.Items).Id);
         AgentTaskRow row = Assert.Single(queue.Items);
         Assert.Equal((_task, AgentMyTasksPart.YourMove), (row.Id, row.Part));
-        Assert.Equal("Refused: AgentListNeedsProjectOrQuery.", McpClientCalls.TextOf(none));
+        Assert.Equal("Refused: AgentListNeedsProjectOrQuery.", McpClientCalls.CodesOf(none));
     }
 
     [Fact]
@@ -571,14 +586,14 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         AgentTask after = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
         Assert.Contains(after.Attachments, attachment => attachment.Name == "plan.md");
         Assert.Contains(after.Attachments, attachment => attachment.Url == "https://example.com/plan");
-        Assert.Contains(Assert.Single(after.Comments).Attachments, attachment => attachment.Name == "proof.png");
-        Assert.Contains(Assert.Single(after.Comments).Attachments, attachment => attachment.Url == "https://example.com/proof");
+        Assert.Contains(Assert.Single(after.Comments.Items).Attachments, attachment => attachment.Name == "proof.png");
+        Assert.Contains(Assert.Single(after.Comments.Items).Attachments, attachment => attachment.Url == "https://example.com/proof");
         Assert.Equal("https://example.com/round", Assert.Single(Assert.Single(after.Review).Attachments).Url);
 
         CallToolResult script = await agent.CallToolAsync("add_attachments", Args(new { attachments = new { taskId = _task, links = new[] { new { url = "javascript:alert(1)" } } } }), cancellationToken: Ct);
         CallToolResult notBase64 = await agent.CallToolAsync("add_attachments", Args(new { attachments = new { taskId = _task, files = new[] { new { name = "x.png", contentBase64 = "***" } } } }), cancellationToken: Ct);
-        Assert.Equal("Refused: InvalidLink.", McpClientCalls.TextOf(script));
-        Assert.Equal("Refused: InvalidAgentFile.", McpClientCalls.TextOf(notBase64));
+        Assert.Equal("Refused: InvalidLink.", McpClientCalls.CodesOf(script));
+        Assert.Equal("Refused: InvalidAgentFile.", McpClientCalls.CodesOf(notBase64));
     }
 
     [Fact]
@@ -656,7 +671,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult unknown = await agent.CallToolAsync("update_task", McpClientCalls.Args(new { update = new { taskId = _task, fields = new object[] { new { fieldId = 999_999, text = "x" } } } }), cancellationToken: Ct);
 
         Assert.Equal(["Fresh"], (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Tags.Select(tag => tag.Name).ToArray());
-        Assert.Equal("Refused: FieldNotOnTask.", McpClientCalls.TextOf(unknown));
+        Assert.Equal("Refused: FieldNotOnTask.", McpClientCalls.CodesOf(unknown));
     }
 
     [Fact]
@@ -689,7 +704,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal($"![hero.png](hasana:attachment/{picture}?size=small)", before);
         AgentTask after = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
         Assert.Equal($"- Rig\n\n![hero.png](hasana:attachment/{picture}?size=full)", after.Description);
-        Assert.Equal("- Print", Assert.Single(after.Comments).Body);
+        Assert.Equal("- Print", Assert.Single(after.Comments.Items).Body);
         AgentStatusUpdate update = (await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).LatestStatusUpdate!;
         Assert.Equal(("- Hero", "1. Post"), (update.CurrentProgress, update.NextSteps));
     }
@@ -728,12 +743,12 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult both = await agent.CallToolAsync("add_comment", Args(new { comment = new { statusUpdateId = update, taskId = _task, body = "Both" } }), cancellationToken: Ct);
         CallToolResult neither = await agent.CallToolAsync("add_comment", Args(new { comment = new { body = "Nowhere" } }), cancellationToken: Ct);
         CallToolResult withFile = await agent.CallToolAsync("add_comment",
-            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", content = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
+            Args(new { comment = new { statusUpdateId = update, body = "See", files = new[] { new { name = "a.txt", contentBase64 = Convert.ToBase64String("a"u8.ToArray()) } } } }), cancellationToken: Ct);
         JsonElement place = (await agent.ListToolsAsync(cancellationToken: Ct)).Single(tool => tool.Name == "add_comment").JsonSchema.GetProperty("properties").GetProperty("comment");
 
         CommentView added = Assert.Single((await _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser).GetCommentsAsync([update], Ct))[update]);
         Assert.Equal((commentId, "Huda Nasser[bot]"), (added.Id, added.Author.Name));
-        Assert.Equal(Enumerable.Repeat("Refused: InvalidCommentPlace.", 4), new[] { withLink, withFile, both, neither }.Select(McpClientCalls.TextOf));
+        Assert.Equal(Enumerable.Repeat("Refused: InvalidCommentPlace.", 4), new[] { withLink, withFile, both, neither }.Select(McpClientCalls.CodesOf));
         Assert.False(place.TryGetProperty("required", out JsonElement required) && required.EnumerateArray().Any(name => name.GetString() is "taskId" or "statusUpdateId"));
         Assert.All(new[] { "taskId", "statusUpdateId" }, name => Assert.Contains("Exactly one of taskId and statusUpdateId is required.", place.GetProperty("properties").GetProperty(name).GetProperty("description").GetString()));
         Assert.Contains(await _workspace.Server.Api<IInboxService>(_mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.CommentedOnStatusUpdate);
@@ -746,7 +761,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
 
         CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = _project, isCompleted = true }), cancellationToken: Ct);
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: ProjectCompletionNeedsCompleteUpdate.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: ProjectCompletionNeedsCompleteUpdate.", McpClientCalls.CodesOf(refused));
 
         await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "Complete", title = "Shipped" } });
         Assert.True((await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).IsCompleted);
@@ -783,7 +798,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         CallToolResult refused = await agent.CallToolAsync("set_project_completed", Args(new { projectId = backlog, isCompleted = true }), cancellationToken: Ct);
 
         Assert.True(refused.IsError);
-        Assert.Equal("Refused: StatusUpdateNeedsDeliveryProject.", McpClientCalls.TextOf(refused));
+        Assert.Equal("Refused: StatusUpdateNeedsDeliveryProject.", McpClientCalls.CodesOf(refused));
     }
 
     [Fact]

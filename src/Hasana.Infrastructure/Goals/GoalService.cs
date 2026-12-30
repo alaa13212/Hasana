@@ -62,6 +62,9 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
                 throw new RefusedException(Refusal.GoalCreationNotAllowed);
 
             await RequireInGoalYearAsync(form.Period!, cancellationToken);
+            if (form.ParentId is not null)
+                memberIds = memberIds.Except(await db.ReadDeactivatedAsync(memberIds, cancellationToken)).ToList();
+
             await db.RequireActivePeopleAsync(memberIds, cancellationToken);
             made = new Goal { Name = form.Name.Trim(), TeamId = form.TeamId, Visibility = form.Visibility, OwnerId = makerId, Period = form.Period!, CreatedAt = clock.GetUtcNow() };
             made.StartReminders(made.CreatedAt);

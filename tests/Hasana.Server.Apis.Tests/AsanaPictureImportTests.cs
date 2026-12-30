@@ -38,7 +38,7 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
     public async Task Pictures_and_files_show_where_a_description_and_a_comment_had_them_and_stay_listed_once()
     {
         Fill(($"Before\n{ADDRESS}3001\nafter {ADDRESS}3003.", null));
-        Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"), ("3004", "note.mp3"));
+        Crawl.Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"), ("3004", "note.mp3"));
         Say("2001", $"Look: {ADDRESS}3001 and {ADDRESS}3004");
 
         await LoadAsync();
@@ -76,7 +76,7 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
             """);
         Crawl.Asana.Changed["attachments/2001"] = """{"data":[{"gid":"3009","name":"lost.png","host":"asana"}]}""";
         Crawl.Asana.Errors["attachments/3009"] = HttpStatusCode.NotFound;
-        Attach("2002", ("3003", "plan.pdf"));
+        Crawl.Attach("2002", ("3003", "plan.pdf"));
 
         await LoadAsync();
 
@@ -92,7 +92,7 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
         const string mention = $"<a href=\"{profile}\" data-asana-gid=\"600\" data-asana-type=\"user\">@Lina Haddad</a>";
         string plain = $"*{ADDRESS}3001*Wow!{ADDRESS}3003!{ADDRESS}3001{ADDRESS}3003{profile}{ADDRESS}3001{profile} {link}{ADDRESS}3001{link} \\!{ADDRESS}30032 parts";
         Fill((plain, $"<body>{plain.Replace(profile, mention).Replace($"{ADDRESS}3001", "<img data-asana-gid=\"3001\">").Replace($"{ADDRESS}3003", "<img data-asana-gid=\"3003\">")}</body>"));
-        Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"));
+        Crawl.Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"));
         Crawl.Fill("1002", """[{"gid":"2002","name":"Archive it","num_subtasks":0}]""");
 
         await LoadAsync();
@@ -111,12 +111,12 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
     public async Task Comments_and_verdicts_of_an_approval_show_the_files_that_moved_to_its_parent_task(string status)
     {
         Fill((string.Empty, null), "\"num_subtasks\":1");
-        Attach("2001");
+        Crawl.Attach("2001");
         Say("2001");
         Crawl.Asana.Changed["tasks/2001/subtasks"] = $$"""
             {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"{{status}}","completed":false,"assignee":{"gid":"600","name":"Lina Haddad"},"num_subtasks":0}]}
             """;
-        Attach("2020", ("3001", "hero.png"));
+        Crawl.Attach("2020", ("3001", "hero.png"));
         Say("2020", $"Early {ADDRESS}3001", $"Late {ADDRESS}3001");
 
         await LoadAsync();
@@ -135,7 +135,7 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
         string filler = new('x', TaskItem.MAX_DESCRIPTION_LENGTH - 10);
         string commentFiller = new('x', Comment.MAX_BODY_LENGTH);
         Fill(($"{filler} {ADDRESS}3001", null));
-        Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"));
+        Crawl.Attach("2001", ("3001", "hero.png"), ("3003", "plan.pdf"));
         Say("2001", $"{commentFiller[..^1]}{ADDRESS}3001", $"{commentFiller[..^2]}{ADDRESS}3001", $"{commentFiller[..^5]} {ADDRESS}3003");
 
         await LoadAsync();
@@ -149,7 +149,7 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
     public async Task Removing_a_trial_leaves_none_of_the_files_its_texts_showed()
     {
         Fill(($"See {ADDRESS}3001", null));
-        Attach("2001", ("3001", "hero.png"));
+        Crawl.Attach("2001", ("3001", "hero.png"));
         await Crawl.CrawlAsync();
         await Crawl.StartAsync(ImportLoadKind.Trial, SPRING);
         await Crawl.UntilLoadedAsync();
@@ -164,9 +164,9 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
     public async Task A_load_that_fails_after_a_text_showed_a_file_leaves_neither()
     {
         Crawl.Fill("1002", $$"""[{"gid":"2001","name":"Archive it","num_subtasks":0,"notes":{{Json($"See {ADDRESS}3001")}}}]""");
-        Attach("2001", ("3001", "hero.png"));
+        Crawl.Attach("2001", ("3001", "hero.png"));
         Crawl.Fill("1001", """[{"gid":"2002","name":"Build the hero","num_subtasks":0}]""");
-        Attach("2002", ("3003", "plan.pdf"));
+        Crawl.Attach("2002", ("3003", "plan.pdf"));
         await Crawl.CrawlAsync();
         await Workspace.Server.StopWorkersAsync();
         await Crawl.StartAsync(ImportLoadKind.Bulk);
@@ -187,17 +187,6 @@ public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaI
     /// <summary>Has Spring release hold one task with the notes given and the JSON member <paramref name="more" />.</summary>
     private void Fill((string Plain, string? Html) notes, string more = "\"num_subtasks\":0") =>
         Crawl.Fill("1001", $$"""[{"gid":"2001","name":"Build the hero","completed":false,"notes":{{Json(notes.Plain)}},"html_notes":{{Json(notes.Html)}},{{more}}}]""");
-
-    /// <summary>Has the Asana task <paramref name="task" /> hold only <paramref name="files" />, kept by Asana.</summary>
-    private void Attach(string task, params (string Gid, string Name)[] files)
-    {
-        Crawl.Asana.Changed[$"attachments/{task}"] = $$"""{"data":[{{string.Join(',', files.Select(file => $$"""{"gid":"{{file.Gid}}","name":"{{file.Name}}","host":"asana"}"""))}}]}""";
-        foreach ((string gid, string name) in files)
-        {
-            Crawl.Asana.Files[gid] = "content";
-            Crawl.Asana.Changed[$"attachments/{gid}"] = $$"""{"data":{"gid":"{{gid}}","name":"{{name}}","host":"asana","download_url":"https://asanausercontent.example/files/{{gid}}"} }""";
-        }
-    }
 
     /// <summary>Has Lina write <paramref name="texts" />, a minute apart, on the Asana task <paramref name="task" />.</summary>
     private void Say(string task, params string[] texts) => Crawl.Asana.Changed[$"tasks/{task}/stories"] = $$"""

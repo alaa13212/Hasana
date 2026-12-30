@@ -97,7 +97,7 @@
     /// <summary>How many projects the task lives in.</summary>
     private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
 
-    /// <summary>Each project the task does not live in.</summary>
+    /// <summary>Each project the person may add tasks to and the task does not live in.</summary>
     private IReadOnlyList<ProjectSummary> Addable => _projects.Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList();
 
     /// <summary>Whether the person may take the task out of a project: one it was added to itself, and for a task that is no subtask, not its last.</summary>
@@ -118,7 +118,7 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _projects = Detail.CanAddToProject ? await ProjectService.GetActiveProjectsAsync(cancellationToken).OrIfRefusedAsync([]) : [];
+        _projects = Detail.CanAddToProject ? await ProjectService.GetWorkedProjectsAsync(cancellationToken).OrIfRefusedAsync([]) : [];
 
     /// <summary>
     ///     The sections the task may be moved between in <paramref name="home" />, no section first, and always the one it is in; null where the

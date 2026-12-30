@@ -32,10 +32,18 @@ internal sealed class TextPictures(
     ICurrentSession session,
     TimeProvider clock) : ITextPictures
 {
+    /// <summary>The query for which of the attachments with the ids of its parameter a text shows.</summary>
+    private const string SHOWN_QUERY =
+        $$"""
+        SELECT DISTINCT found[1] AS id, is_in_draft
+        FROM ({{WrittenTexts.QUERY}}) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
+        WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({0})
+        """;
+
     public async Task RequirePlaceAsync(AttachmentPlace place, CancellationToken cancellationToken)
     {
         if (place.TaskId != 0 || new[] { place.GoalId, place.FormId, place.ProjectTemplateId, place.TaskTemplateId }.Count(id => id is not null) != 1
-                              || (place.ProjectId ?? place.RecordedDecisionId ?? place.PrivateNoteId ?? place.DeliverableId ?? place.DecisionRequestId) is not null || place.IsForComment)
+                              || (place.ProjectId ?? place.RecordedDecisionId ?? place.PrivateNoteId ?? place.DeliverableId ?? place.DecisionRequestId) is not null || place.IsUnsentOnTask)
             throw new RefusedException(Refusal.UnknownAttachment);
 
         if (place.GoalId is { } goalId)
@@ -122,33 +130,7 @@ internal sealed class TextPictures(
 
         await HoldAsync(pictureIds, cancellationToken);
         List<string> ids = pictureIds.Select(id => id.ToInvariantString()).ToList();
-        return ShownPictures.From(await db.Database.SqlQuery<FoundInText>($"""
-            SELECT DISTINCT found[1] AS id, is_in_draft
-            FROM (
-                SELECT description AS body, false AS is_in_draft FROM tasks
-                UNION ALL SELECT body, false FROM comments
-                UNION ALL SELECT text, true FROM drafts
-                UNION ALL SELECT next_steps, true FROM drafts
-                UNION ALL SELECT description, false FROM private_notes
-                UNION ALL SELECT description, false FROM goals
-                UNION ALL SELECT current_progress, false FROM goal_status_updates
-                UNION ALL SELECT next_steps, false FROM goal_status_updates
-                UNION ALL SELECT description, false FROM projects
-                UNION ALL SELECT current_progress, false FROM status_updates
-                UNION ALL SELECT next_steps, false FROM status_updates
-                UNION ALL SELECT body, false FROM status_update_comments
-                UNION ALL SELECT why, false FROM recorded_decisions
-                UNION ALL SELECT context, false FROM decision_rounds
-                UNION ALL SELECT answer, false FROM decision_rounds
-                UNION ALL SELECT comment, false FROM review_verdicts
-                UNION ALL SELECT comment, false FROM rule_actions
-                UNION ALL SELECT introduction, false FROM forms
-                UNION ALL SELECT description, false FROM project_templates
-                UNION ALL SELECT content::text, false FROM project_template_parts
-                UNION ALL SELECT description, false FROM task_template_tasks
-            ) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
-            WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({ids})
-            """).ToListAsync(cancellationToken));
+        return ShownPictures.From(await db.Database.SqlQueryRaw<FoundInText>(SHOWN_QUERY, ids).ToListAsync(cancellationToken));
     }
 
     /// <summary>A copy of <paramref name="picture" />, added to <paramref name="owner" /> by the caller now.</summary>

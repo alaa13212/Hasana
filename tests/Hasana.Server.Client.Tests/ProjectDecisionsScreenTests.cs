@@ -26,6 +26,8 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
     private static readonly ProjectDecision ANSWERED = new(3, 33, "Name the launch", "What do we call it?", new DecisionResult(DecisionOutcome.Answered, "Dawn", string.Empty, null), SARA, DefaultServerAnswers.POSTED);
 
+    private readonly StubBrowserElements _elements = new();
+
     private readonly StubChangeFeed _feed = new();
 
     private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
@@ -33,6 +35,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     public ProjectDecisionsScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
         AnswerDecisions(Listed([PICKED, DECLINED]));
@@ -123,6 +126,21 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Assert.Equal(2, Sent()[^1].Pages);
     }
 
+    [Theory]
+    [InlineData("decisions-more", "decision-list")]
+    [InlineData("decisions-superseded-more", "superseded-decisions")]
+    [InlineData("decisions-withdrawn-more", "withdrawn-decisions")]
+    public void Show_more_moves_focus_to_the_first_row_that_came(string button, string list)
+    {
+        AnswerDecisions(Page(1));
+        IRenderedComponent<ProjectPage> page = Show();
+        AnswerDecisions(Page(2));
+
+        page.Find($"#{button}").Click();
+
+        page.WaitForAssertion(() => Assert.Equal([(list, 1)], _elements.FocusedRows));
+    }
+
     [Fact]
     public void Typing_reads_once_it_pauses()
     {
@@ -202,6 +220,16 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW);
         Assert.Empty(Show(ProjectLink.OVERVIEW_VIEW).FindAll("#project-decisions-card"));
+    }
+
+    /// <summary>Every list with <paramref name="count" /> rows and more to come.</summary>
+    private static ProjectDecisions Page(int count)
+    {
+        List<ProjectDecisionEntry> asked = new[] { PICKED, DECLINED }.Take(count).Select(ProjectDecisionEntry.From).ToList();
+        List<RecordedDecisionSummary> withdrawn = Enumerable.Range(5, count)
+            .Select(id => new RecordedDecisionSummary(id, DefaultServerAnswers.LAUNCH, "Ship in May", new DateOnly(2026, 12, 7), []) { WithdrawnAt = DateTimeOffset.UnixEpoch })
+            .ToList();
+        return Listed([]) with { Items = asked, HasMore = true, Superseded = new(asked, 3, true), Withdrawn = new(withdrawn, 3, true) };
     }
 
     private static ProjectDecisions Listed(IReadOnlyList<ProjectDecision> asked, bool hasMore = false) =>

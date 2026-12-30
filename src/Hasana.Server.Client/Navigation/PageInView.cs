@@ -37,6 +37,8 @@ internal sealed class PageInView(NavigationManager navigation) : IPageInView
         return Task.CompletedTask;
     }
 
+    public Task BeginTaskAsync(string name) => _place is null ? BeginTaskAsync() : _place.BeginTaskAsync(name);
+
     public long? ProjectOf(long taskId) => _place?.ProjectOf(taskId);
 
     public bool TakeBegunTask()

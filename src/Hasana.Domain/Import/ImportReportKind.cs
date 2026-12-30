@@ -197,4 +197,7 @@ public enum ImportReportKind
 
     /// <summary>The load brought in no forms or rules, which Asana lets no program read; one entry about the whole load says it.</summary>
     FormsAndRulesLeftOut,
+
+    /// <summary>The project arrived with its description cut to the length Hasana keeps.</summary>
+    ProjectDescriptionShortened,
 }

@@ -166,7 +166,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
-                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
+                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor(), new MentionHoldInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -308,6 +308,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IRemovedSections, RemovedSections>();
+        services.AddJob<RemovedSectionExpiry, RemovedSectionExpiryHandler>();
         services.AddScoped<IProjectOwners, ProjectOwners>();
         services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
         services.AddScoped<ITemplateProjects, TemplateProjects>();
@@ -433,6 +435,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDescriptionMentions, DescriptionMentions>();
         services.AddJob<WritingEnd, WritingEndHandler>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ICommentPages, CommentService>();
         services.AddScoped<ILikeService, LikeService>();
         services.AddScoped<IGivenLikes, GivenLikes>();
         services.AddScoped<IAppreciationService, AppreciationService>();

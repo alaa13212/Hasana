@@ -60,6 +60,7 @@ internal sealed class RuleService(
         await ChangeRulesAsync(form.Holder, async rules =>
         {
             form.Conditions = sent?.Copy();
+            await db.HoldNamedPeopleAsync(form.NamedPersonIds(), cancellationToken);
             RuleTrigger trigger = form.Trigger.ToTrigger()!.Value;
             if (form.RuleId is { } ruleId)
             {

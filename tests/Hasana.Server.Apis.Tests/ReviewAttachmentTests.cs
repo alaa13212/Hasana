@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
@@ -17,7 +18,7 @@ using Hasana.Server.Apis.Tests.Extensions;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Files and links on the rounds of a task's reviews, and what changing them does to the approvals given.</summary>
-public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLifetime
+public sealed partial class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -67,6 +68,99 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal(before.WaitingOn.Select(person => person.Id), after.WaitingOn.Select(person => person.Id));
         Assert.Equal(1, after.Approvals);
         Assert.DoesNotContain(after.Rounds[^1].Verdicts, verdict => verdict.IsStale);
+    }
+
+    [Fact]
+    public async Task A_request_brings_its_files_to_the_first_round_where_its_reviewers_open_them_and_only_there()
+    {
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        DeliverableForm video = _cast.ThroughTariqToOmar(string.Empty);
+        video.Name = "Video";
+        long id = await DraftAsync(_cast.Mona, _cast.TaskId);
+        Assert.Equal(HttpStatusCode.NotFound, await Files(_cast.Sara).DownloadStatusAsync(id));
+        video.Files = [new DeliverableFile(id, "ignored.png")];
+
+        await _cast.RequestApprovalAsync(code, video);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Empty(detail.Review!.Deliverables[0].Rounds[^1].Attachments!);
+        ReviewRoundView round = Assert.Single(detail.Review.Deliverables[1].Rounds);
+        Assert.Equal((id, "hero.png", 0), (Assert.Single(round.Attachments!).Id, round.Attachments![0].Name, round.Revision));
+        Assert.Empty(detail.Attachments!);
+        Assert.Equal(HttpStatusCode.OK, await Files(_cast.Omar).DownloadStatusAsync(id));
+        Assert.Single(await RequestsAsync(_cast.Sara));
+    }
+
+    [Fact]
+    public async Task A_request_takes_only_files_its_Author_uploaded_for_the_task_and_did_not_send_yet()
+    {
+        long other = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Another sketch");
+        long elsewhere = await DraftAsync(_cast.Mona, other);
+        long someone = await DraftAsync(_cast.Sara, _cast.TaskId);
+        long sent = await Files(_cast.Mona).UploadAsync(new AttachmentPlace { TaskId = _cast.TaskId }, "sent.png");
+        DeliverableForm form = _cast.ThroughTariqToOmar(string.Empty);
+
+        foreach (long id in new[] { elsewhere, someone, sent })
+        {
+            form.Files = [new DeliverableFile(id)];
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [form] }, Ct));
+        }
+
+        Assert.Null((await DetailAsync()).Review);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => DraftAsync(_cast.Omar, _cast.TaskId));
+    }
+
+    [Fact]
+    public async Task A_deliverable_added_to_a_request_brings_its_files()
+    {
+        DeliverableForm code = Asked(_cast.Sara);
+        code.Name = "Code";
+        await _cast.RequestApprovalAsync(code);
+        code.Id = (await DeliverableAsync()).Id;
+        DeliverableForm video = Asked(_cast.Lina);
+        video.Name = "Video";
+        long id = await DraftAsync(_cast.Mona, _cast.TaskId);
+        video.Files = [new DeliverableFile(id)];
+
+        await _cast.Mona.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [code, video] }, Ct);
+
+        Assert.Equal(id, Assert.Single((await DetailAsync()).Review!.Deliverables[1].Rounds[^1].Attachments!).Id);
+        Assert.Equal(HttpStatusCode.OK, await Files(_cast.Lina).DownloadStatusAsync(id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_files_of_every_deliverable_are_read_in_one_and_each_goes_to_its_own(bool isAdding)
+    {
+        QueryCount queries = new();
+        _cast.Workspace.Server.Intercept(queries);
+        List<DeliverableForm> parts = [];
+        if (isAdding)
+        {
+            DeliverableForm code = Asked(_cast.Sara);
+            code.Name = "Code";
+            await _cast.RequestApprovalAsync(code);
+            code.Id = (await DeliverableAsync()).Id;
+            parts.Add(code);
+        }
+
+        List<long> ids = [];
+        foreach (string name in new[] { "Video", "Poster", "Banner" })
+        {
+            DeliverableForm part = Asked(_cast.Lina);
+            part.Name = name;
+            ids.Add(await DraftAsync(_cast.Mona, _cast.TaskId));
+            part.Files = [new DeliverableFile(ids[^1])];
+            parts.Add(part);
+        }
+
+        RequestApprovalForm form = new() { TaskId = _cast.TaskId, Deliverables = parts };
+        await queries.OfAsync(() => isAdding ? _cast.Mona.Reviews.ChangeRequestAsync(form, Ct) : _cast.Mona.Reviews.RequestApprovalAsync(form, Ct));
+
+        Assert.Equal(1, queries.OfPattern(UnsentFilesRead()));
+        Assert.Equal(ids, (await DetailAsync()).Review!.Deliverables.TakeLast(ids.Count).Select(deliverable => Assert.Single(deliverable.Rounds[^1].Attachments!).Id));
     }
 
     [Fact]
@@ -362,6 +456,12 @@ public sealed class ReviewAttachmentTests(PostgresContainer postgres) : IAsyncLi
             Assert.Equal(Refusal.ReviewedWorkChanged, refused.Reason);
         }
     }
+
+    /// <summary>Uploads a file for a review request on the task with <paramref name="taskId" /> that is not sent yet.</summary>
+    private Task<long> DraftAsync(TestWorkspace.Member member, long taskId) => Files(member).UploadAsync(new AttachmentPlace { TaskId = taskId, IsForReviewRequest = true }, "hero.png");
+
+    [GeneratedRegex(@"FROM attachments AS (\w+)\s+WHERE .*\1\.is_draft AND \1\.task_id = ", RegexOptions.Singleline)]
+    private static partial Regex UnsentFilesRead();
 
     private AttachmentCalls Files(TestWorkspace.Member member) => new(_cast.Workspace, member);
 

@@ -20,11 +20,11 @@
 }
 
 <div class="view-toolbar calendar-tools">
-    @if (AddForm is { } addAnywhere)
+    @if (CanAdd)
     {
         <div class="calendar-add-anywhere">
-            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="() => ToggleAdding(CalendarAddPlace.Toolbar, _place.Day)" aria-expanded="@(AddingFrom(CalendarAddPlace.Toolbar) is null ? "false" : "true")"/>
-            @if (AddingFrom(CalendarAddPlace.Toolbar) is { } newTaskDay)
+            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="() => ToggleAddingAsync(CalendarAddPlace.Toolbar, _place.Day)" aria-expanded="@ExpandedText(AddingFrom(CalendarAddPlace.Toolbar) is not null)"/>
+            @if (AddForm is { } addAnywhere && AddingFrom(CalendarAddPlace.Toolbar) is { } newTaskDay)
             {
                 @addAnywhere(AddingOn(newTaskDay) with { OnDay = EventCallback.Factory.Create<DateOnly?>(this, day => _adding = (CalendarAddPlace.Toolbar, day ?? newTaskDay)) })
             }
@@ -66,10 +66,10 @@
                         {
                             <CalendarFlag @key="flag.Id" Flag="flag"/>
                         }
-                        @if (AddForm is not null)
+                        @if (CanAdd)
                         {
-                            <ActionButton Id="@AddIdOf(day.Date)" Class="btn-ghost btn-xs btn-square calendar-add" Text="+" Icon="IconName.Plus" AriaLabel="@Localizer["CalendarAddOn", day.Date.ToWeekdayDayAndMonth()]" OnClick="() => ToggleAdding(CalendarAddPlace.Day, day.Date)"
-                                          aria-expanded="@(day.Date == AddingFrom(CalendarAddPlace.Day) ? "true" : "false")"/>
+                            <ActionButton Id="@AddIdOf(day.Date)" Class="btn-ghost btn-xs btn-square calendar-add" Text="+" Icon="IconName.Plus" AriaLabel="@Localizer["CalendarAddOn", day.Date.ToWeekdayDayAndMonth()]" OnClick="() => ToggleAddingAsync(CalendarAddPlace.Day, day.Date)"
+                                          aria-expanded="@ExpandedText(day.Date == AddingFrom(CalendarAddPlace.Day))"/>
                         }
                     </div>
                 }
@@ -126,7 +126,7 @@
     }
 </Modal>
 <CalendarPhone IsFiltered="IsFiltered" IsReading="IsReading" Weeks="_weeks" Day="_place.Day" Unscheduled="AgendaEntry.ListOf(_contents.Unscheduled)" TaskIdsInConflict="Source.TaskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnTurn="TurnAsync" OnOpen="OpenAsync"
-               OnAdd="@(AddForm is null ? default : EventCallback.Factory.Create(this, () => ToggleAdding(CalendarAddPlace.Phone, _place.Day)))" AddForm="@(AddingFrom(CalendarAddPlace.Phone) is null ? null : AddForm?.Invoke(AddingOn(_place.Day)))"/>
+               OnAdd="@(CanAdd ? EventCallback.Factory.Create(this, () => ToggleAddingAsync(CalendarAddPlace.Phone, _place.Day)) : default)" AddForm="@(AddingFrom(CalendarAddPlace.Phone) is null ? null : AddForm?.Invoke(AddingOn(_place.Day)))"/>
 
 <TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="OpenAsync" OnChanged="OnChanged"/>
 
@@ -166,9 +166,13 @@
     [Parameter]
     public bool IsReading { get; set; }
 
-    /// <summary>What adds a task on a day; null where the reader adds none.</summary>
+    /// <summary>What adds a task on a day; null where the reader adds none, or begins one elsewhere.</summary>
     [Parameter]
     public RenderFragment<CalendarAdding>? AddForm { get; set; }
+
+    /// <summary>Runs with the day of a task the reader begins, in place of <see cref="AddForm" />, where the task is made beside the calendar.</summary>
+    [Parameter]
+    public EventCallback<NewTaskDay> OnBegin { get; set; }
 
     /// <summary>Shows a task at once and adds it, answering whether it was accepted; null where <see cref="AddForm" /> is.</summary>
     [Parameter]
@@ -222,6 +226,9 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    /// <summary>Whether the reader is offered to add a task on a day.</summary>
+    private bool CanAdd => AddForm is not null || OnBegin.HasDelegate;
+
     private bool IsWeek => Span == CalendarSpan.Week;
 
     private CalendarDay? ListedDay => _weeks.SelectMany(week => week.Days).FirstOrDefault(day => day.Date == _listed);
@@ -258,22 +265,32 @@
     /// <summary>The day of the task being added from <paramref name="place" />; null while none is added from there.</summary>
     private DateOnly? AddingFrom(CalendarAddPlace place) => _adding is { } adding && adding.From == place ? adding.Day : null;
 
-    /// <summary>Begins to add a task on <paramref name="day" /> from <paramref name="from" />, or leaves the one being added there.</summary>
-    private void ToggleAdding(CalendarAddPlace from, DateOnly day)
+    /// <summary>Whether a button that adds a task shows its card, for a screen reader; null where it opens none.</summary>
+    private string? ExpandedText(bool isExpanded) => AddForm is null ? null : isExpanded ? "true" : "false";
+
+    /// <summary>The element id of the button that adds a task on <paramref name="day" /> from <paramref name="from" />.</summary>
+    private static string OpenerIdOf(CalendarAddPlace from, DateOnly day) => from switch
     {
+        CalendarAddPlace.Day => AddIdOf(day),
+        CalendarAddPlace.Phone => CalendarPhone.ADD_ID,
+        _ => ADD_ID,
+    };
+
+    /// <summary>Begins to add a task on <paramref name="day" /> from <paramref name="from" />, or leaves the one being added there.</summary>
+    private Task ToggleAddingAsync(CalendarAddPlace from, DateOnly day)
+    {
+        if (AddForm is null)
+            return OnBegin.InvokeAsync(new NewTaskDay(day, OpenerIdOf(from, day)));
+
         _refused = null;
         bool isLeft = from == CalendarAddPlace.Day ? AddingFrom(from) == day : AddingFrom(from) is not null;
         _adding = isLeft ? null : (from, day);
+        return Task.CompletedTask;
     }
 
     private async Task CloseAddingAsync()
     {
-        string openerId = _adding switch
-        {
-            (CalendarAddPlace.Day, DateOnly day) => AddIdOf(day),
-            (CalendarAddPlace.Phone, _) => CalendarPhone.ADD_ID,
-            _ => ADD_ID,
-        };
+        string openerId = _adding is { } adding ? OpenerIdOf(adding.From, adding.Day) : ADD_ID;
         _adding = null;
         _refused = null;
         await Elements.FocusAsync(openerId);

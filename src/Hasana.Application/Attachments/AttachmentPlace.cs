@@ -1,7 +1,7 @@
 namespace Hasana.Application.Attachments;
 
 /// <summary>
-///     Where an attachment goes: on the task itself unless it is for a comment not posted yet, or names a deliverable or a Decision
+///     Where an attachment goes: on the task itself unless it is for a comment or review request not sent yet, or names a deliverable or a Decision
 ///     request, whose current round it goes on. One that names a project, a Form, a Task template, a Private note, a goal or a project template goes there and names nothing else.
 /// </summary>
 public sealed class AttachmentPlace
@@ -16,6 +16,12 @@ public sealed class AttachmentPlace
 
     /// <summary>Whether it goes on a comment the caller has not posted yet.</summary>
     public bool IsForComment { get; set; }
+
+    /// <summary>Whether it goes on a deliverable of a review request the caller has not sent yet.</summary>
+    public bool IsForReviewRequest { get; set; }
+
+    /// <summary>Whether it waits on the task for the comment or review request it is for.</summary>
+    public bool IsUnsentOnTask => IsForComment || IsForReviewRequest;
 
     /// <summary>The Form whose answers, not sent yet, it goes in.</summary>
     public long? FormId { get; set; }

@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using Hasana.Domain;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Domain.Visibility;
@@ -38,7 +40,7 @@ internal sealed class ProjectStructure
     public IReadOnlyDictionary<string, FieldMap> Fields { get; private set; } = new Dictionary<string, FieldMap>();
 
     /// <summary>Makes the project of <paramref name="facts" /> in the team and of the kind that <paramref name="mapping" /> gives it.</summary>
-    public ProjectStructure(ProjectFacts facts, ProjectMapping mapping)
+    public ProjectStructure(ProjectFacts facts, ProjectMapping mapping, IMarkdownText markdown)
     {
         Project = new Project
         {
@@ -58,6 +60,11 @@ internal sealed class ProjectStructure
         new ProjectPlan(facts).ApplyTo(Project, Report);
         if (IsPrivate(facts.Record) && !PRIVATE_SETTINGS.Contains(facts.Record["privacy_setting"].AsText()))
             Report.Add(new ReportedLoss(ImportReportKind.ProjectPrivacyUnknown));
+
+        (string description, bool isCut) = AsanaText.ToMarkdown(facts.Notes, facts.Mentioned).CutMarkdown(TaskItem.MAX_DESCRIPTION_LENGTH);
+        Project.Describe(StoredText.Of(description, markdown));
+        if (isCut)
+            Report.Add(new ReportedLoss(ImportReportKind.ProjectDescriptionShortened));
 
         AddSections(facts.Sections);
         _fields = new FieldPlan<CustomField, CustomFieldOption>(facts.Record, facts.FieldDefinitions);

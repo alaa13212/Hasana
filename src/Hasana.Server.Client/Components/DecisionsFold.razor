@@ -4,7 +4,7 @@
 @if (Page.Items.Count > 0)
 {
     <FoldedSection Id="@($"decisions-{Id}")" Heading="@Heading">
-        <ItemList TItem="TItem" Id="@($"{Id}-decisions")" Items="Page.Items" Label="@Heading" IsPlain="true" EmptyText="@string.Empty" ItemKey="ItemKey">
+        <ItemList TItem="TItem" Id="@ListIdOf(Id)" Items="Page.Items" Label="@Heading" IsPlain="true" EmptyText="@string.Empty" ItemKey="ItemKey">
             <ItemTemplate Context="item">
                 <div class="list-col-grow flex min-w-0 flex-col gap-1">
                     @ItemTemplate(item)
@@ -46,4 +46,7 @@
     /// <summary>Shows one more page.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnMore { get; set; }
+
+    /// <summary>The element id of the list in the fold with <paramref name="id" />.</summary>
+    public static string ListIdOf(string id) => $"{id}-decisions";
 }

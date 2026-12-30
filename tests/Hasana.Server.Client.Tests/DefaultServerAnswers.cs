@@ -99,6 +99,9 @@ internal static class DefaultServerAnswers
     public const string TOKEN = "secret-token";
     public const string PROVIDER_ADDRESS = "https://login.alnoor.example/authorize?state=abc";
 
+    /// <summary>What the link of the search saved last names it by.</summary>
+    public static readonly Guid MADE_SEARCH_KEY = new("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a60");
+
     public static readonly DateTimeOffset POSTED = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
     public static readonly DateTimeOffset CONNECTED = POSTED;
 
@@ -115,7 +118,7 @@ internal static class DefaultServerAnswers
     private static readonly PersonSummary HUDA_KARIM = new(7, "Huda Karim", "huda@alnoor.example");
     private static readonly PersonSummary MONA_AL_SAUD = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
-    public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example");
+    public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example", false);
     public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", new QrCode(2, "M0 0h1v1h-1zM1 1h1v1h-1z"));
     public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
 
@@ -138,8 +141,8 @@ internal static class DefaultServerAnswers
 
     public static readonly ProjectOverview LAUNCH_OVERVIEW = new(true, "Ship **launch**", "<p>Ship <strong>launch</strong></p>", null, new OverviewCounts(2, 3, 1, 4), [], false);
 
-    public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.AtRisk, new DateOnly(2026, 12, 1), true, null);
-    public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, null, null, false, new BacklogHealth(7, new OldestOpenTask(40, 31, "Fix the roof"), 3, 14));
+    public static readonly ProjectHeadline LAUNCH_HEADLINE = new(ProjectKind.Delivery, false, 10, 4, new ProjectStatusReadout(StatusUpdateValue.AtRisk), new DateOnly(2026, 12, 1), true, null);
+    public static readonly ProjectHeadline IDEAS_HEADLINE = new(ProjectKind.Backlog, false, 9, 2, default, null, false, new BacklogHealth(7, new OldestOpenTask(40, 31, "Fix the roof"), 3, 14));
 
     public static readonly IReadOnlyList<PortfolioSummary> PORTFOLIOS =
     [
@@ -341,6 +344,15 @@ internal static class DefaultServerAnswers
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
         new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList(), TEAM_LIST.Source);
 
+    /// <summary>Has the reader hold <paramref name="rights" /> in each team, and work on the <see cref="PROJECTS" /> of those that let them.</summary>
+    public static void AnswerRights(FakeRemoteServer server, Func<TeamSummary, TeamRights> rights)
+    {
+        TeamList teams = TeamListWithRights(rights);
+        HashSet<long> workedIds = teams.ListWorked().Select(team => team.Id).ToHashSet();
+        server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), teams);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), PROJECTS.Where(project => workedIds.Contains(project.TeamId)).ToList());
+    }
+
     /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
     public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
 
@@ -421,10 +433,12 @@ internal static class DefaultServerAnswers
 
         server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default), Array.Empty<ListedPerson>());
         server.Answer<IPersonService>(service => service.DeactivateAsync(0, default));
+        server.Answer<IPersonService>(service => service.ReactivateAsync(0, default));
 
         server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), Array.Empty<WaitingInvite>());
-        server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, TOKEN, false));
-        server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, TOKEN, false));
+        server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, "Omar Haddad", TOKEN, false));
+        server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, "Sara", TOKEN, false));
+        server.Answer<IInviteService>(service => service.CancelAsync(0, default));
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
         server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
 
@@ -487,6 +501,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
+        server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetWorkedProjectsAsync(default), []);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
         server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), GoalsAtTop([.. GOALS]));
@@ -571,6 +586,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RestoreSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.FoldSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
@@ -604,7 +620,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), []);
         server.Answer<ISavedSearchService, IReadOnlyList<SavedSearchListing>>(service => service.GetSavedSearchesAsync(default), []);
         server.Answer<ISavedSearchService, FoundSavedSearch>(service => service.GetSavedSearchAsync(default, default), new FoundSavedSearch(null));
-        server.Answer<ISavedSearchService, long>(service => service.SaveSearchAsync(default!, default), 60L);
+        server.Answer<ISavedSearchService, SavedSearchListing>(service => service.SaveSearchAsync(default!, default), new SavedSearchListing(60, "logo", MADE_SEARCH_KEY));
         server.Answer<ISavedSearchService>(service => service.ChangeSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
@@ -618,6 +634,7 @@ internal static class DefaultServerAnswers
         server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
         server.Answer<IDeviceCopyService, CopiedTasksQuery, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), query => query.TaskIds.Select(CopyOf).ToList());
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
+        server.Answer<IHomePageService>(service => service.AddWidgetAsync(default!, default));
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
         server.Answer<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default));

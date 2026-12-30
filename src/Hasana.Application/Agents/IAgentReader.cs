@@ -5,8 +5,8 @@ namespace Hasana.Application.Agents;
 /// <summary>What an agent reads, as its person may read it; on the server only.</summary>
 public interface IAgentReader
 {
-    /// <summary>A task with its comments; refuses with <see cref="Refusal.UnknownTask" /> unless the person may read it.</summary>
-    Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken);
+    /// <summary>A task with a page of its comments and one of its subtasks; refuses with <see cref="Refusal.UnknownTask" /> unless the person may read it, and with <see cref="Refusal.InvalidAgentPage" />.</summary>
+    Task<AgentTask> GetTaskAsync(AgentTaskRequest request, CancellationToken cancellationToken);
 
     /// <summary>
     ///     A project with its Overview text and Status updates, and the one with <paramref name="statusUpdateId" /> in full if named; refuses with

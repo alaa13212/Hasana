@@ -6,6 +6,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,9 @@ public sealed class ChangesAtOnceScreenTests : ProjectPageContextBase
 {
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
     private const long UPDATE = 31;
+
+    /// <summary>The id the server gives a task that is added.</summary>
+    private const long ADDED = 301;
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -98,6 +102,42 @@ public sealed class ChangesAtOnceScreenTests : ProjectPageContextBase
         Assert.Empty(Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default)));
     }
 
+    [Theory]
+    [InlineData("en", "list", "Added, hidden by the filter:")]
+    [InlineData("ar", "list", "أُضيفت، ويخفيها عامل التصفية:")]
+    [InlineData("en", "board", "Added, hidden by the filter:")]
+    [InlineData("ar", "board", "أُضيفت، ويخفيها عامل التصفية:")]
+    public void A_task_added_that_the_filter_hides_says_so_with_a_link_that_opens_it(string code, string view, string words)
+    {
+        UseLanguage(code);
+        AnswerProject(DefaultServerAnswers.LAUNCH_DETAIL with { Filter = TaskFilter.CompletedOnly });
+        IRenderedComponent<ProjectPage> page = ShowAs(view);
+
+        Add(page, "Paint the cape");
+
+        page.WaitForAssertion(() => Assert.Contains(words, page.Find("#quick-add-hidden-31[role=status]").TextContent, StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+        Assert.Equal("Paint the cape", page.Find("#quick-add-open-31").TextContent.Trim());
+        page.Find("#quick-add-open-31").Click();
+        page.WaitForAssertion(() => Assert.Contains(ADDED, Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default))));
+        Assert.Empty(page.FindAll("#quick-add-hidden-31"));
+    }
+
+    [Fact]
+    public void A_task_added_that_shows_or_that_no_filter_hides_says_nothing()
+    {
+        ProjectDetail launch = DefaultServerAnswers.LAUNCH_DETAIL;
+        IRenderedComponent<ProjectPage> page = ShowAs("list");
+
+        Add(page, "Paint the cape");
+        Assert.Empty(page.FindAll("[id^=quick-add-hidden]"));
+
+        AnswerProject(launch with { Filter = TaskFilter.Incomplete, Sections = [launch.Sections[0], launch.Sections[1] with { Tasks = [new TaskRow(ADDED, "Paint the cape", WorkStatus.ToDo, 0)] }] });
+        Add(page, "Paint the cape");
+        Assert.NotEmpty(page.FindAll($"#task-{ADDED}"));
+        Assert.Empty(page.FindAll("[id^=quick-add-hidden]"));
+    }
+
     [Fact]
     public void A_status_update_deleted_leaves_the_Overview_at_once_and_comes_back_when_that_is_refused()
     {
@@ -143,6 +183,16 @@ public sealed class ChangesAtOnceScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#task-{TASK}")));
         Assert.Equal("Deleting the task…", page.Find("#task-deleting").TextContent);
+    }
+
+    /// <summary>Has the server answer <paramref name="detail" /> anew each time the project is read.</summary>
+    private void AnswerProject(ProjectDetail detail) => Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), () => detail with { });
+
+    /// <summary>Adds a task to the section Polish from its adding row.</summary>
+    private static void Add(IRenderedComponent<ProjectPage> page, string name)
+    {
+        page.Find("#quick-add-31").Change(name);
+        page.Find("#quick-add-form-31").Submit();
     }
 
     private IRenderedComponent<ProjectPage> ShowAs(string view)

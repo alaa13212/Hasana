@@ -14,6 +14,9 @@ public interface IProjectService
     /// <summary>Every project the person may read that is not archived, ordered by name: what the side navigation, the team page and project pickers offer.</summary>
     Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The projects of <see cref="GetActiveProjectsAsync" /> whose team takes work and has the caller work on its projects, which lets them add tasks there.</summary>
+    Task<IReadOnlyList<ProjectSummary>> GetWorkedProjectsAsync(CancellationToken cancellationToken);
+
     /// <summary>
     ///     Creates a project owned by a team, with the caller as its Project owner, and answers its id. Whoever works on the team's projects may; anyone else is
     ///     refused with <see cref="Refusal.ProjectChangeNotAllowed" />, and a person it is shared with who is not active with
@@ -47,6 +50,12 @@ public interface IProjectService
 
     /// <summary>Removes a section, moving its tasks to no section, after those already there and in the same order, under the same rule as <see cref="RenameSectionAsync" />.</summary>
     Task RemoveSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Puts a removed section back in its place with its tasks in their order, apart from those moved to another section or out of the project since, under the same rule as
+    ///     <see cref="RenameSectionAsync" />; one that is there already stays as it is. Refuses with <see cref="Refusal.UndoExpired" /> a while after it was removed.
+    /// </summary>
+    Task RestoreSectionAsync(RemoveSectionForm form, CancellationToken cancellationToken);
 
     /// <summary>The people added to a project, ordered by name; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<IReadOnlyList<ProjectMemberSummary>> GetMembersAsync(long projectId, CancellationToken cancellationToken);

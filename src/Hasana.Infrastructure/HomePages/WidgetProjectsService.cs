@@ -11,7 +11,6 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Portfolios;
-using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.HomePages;
@@ -21,7 +20,6 @@ internal sealed class WidgetProjectsService(
     IWidgetTeams widgetTeams,
     IVisibility visibility,
     IPortfolioProjectReader reader,
-    IStatusOwings owings,
     IWorkingCalendarService calendars,
     TimeProvider clock) : IWidgetProjectsService
 {
@@ -36,7 +34,7 @@ internal sealed class WidgetProjectsService(
         IQueryable<Project> listed = readable.Where(Project.IS_IN_WORK).Where(project => teamIds.Contains(project.TeamId) || pins.Any(pin => pin.ProjectId == project.Id));
         IQueryable<long> ordered = PressingFirst(listed, calendar.Today);
         List<long> shownIds = await (query.IsWhole ? ordered : ordered.Take(WidgetPlace.ROWS_WIDE)).ToListAsync(cancellationToken);
-        return new WidgetProjects(teamIds.Length > 0, await ReadRowsAsync(shownIds, calendar, cancellationToken), await listed.CountAsync(cancellationToken),
+        return new WidgetProjects(teamIds.Length > 0, await ReadRowsAsync(shownIds, cancellationToken), await listed.CountAsync(cancellationToken),
             await ofTeams.CountAsync(project => !readable.Any(allowed => allowed.Id == project.Id), cancellationToken));
     }
 
@@ -65,16 +63,15 @@ internal sealed class WidgetProjectsService(
     }
 
     /// <summary>The rows of the projects with <paramref name="projectIds" />, in their order.</summary>
-    private async Task<IReadOnlyList<WidgetProjectRow>> ReadRowsAsync(List<long> projectIds, WorkingCalendar calendar, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<WidgetProjectRow>> ReadRowsAsync(List<long> projectIds, CancellationToken cancellationToken)
     {
         if (projectIds.Count == 0)
             return [];
 
         IQueryable<Project> projects = db.Projects.Where(project => projectIds.Contains(project.Id));
         Dictionary<long, PortfolioProjectReadout> readouts = (await reader.ReadAsync(projects, cancellationToken)).ToDictionary(readout => readout.Project.Id);
-        HashSet<long> lateIds = (await owings.ReadAsync(projects, calendar, cancellationToken)).Where(owed => owed.Owing.IsLate).Select(owed => owed.Project.Id).ToHashSet();
         Dictionary<long, StatusUpdateSummary> latest = await ReadLatestUpdatesAsync(projectIds, cancellationToken);
-        return projectIds.Where(readouts.ContainsKey).Select(id => WidgetProjectRow.From(readouts[id], new WidgetProjectStatus(latest.GetValueOrDefault(id), lateIds.Contains(id)))).ToList();
+        return projectIds.Where(readouts.ContainsKey).Select(id => WidgetProjectRow.From(readouts[id], latest.GetValueOrDefault(id))).ToList();
     }
 
     /// <summary>The latest Status update of each of the projects with <paramref name="projectIds" /> that has one, by the project's id.</summary>

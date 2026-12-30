@@ -10,6 +10,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Application.Teams;
 using Hasana.Domain.Extensions;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Layout;
@@ -25,6 +26,8 @@ namespace Hasana.Server.Client.Palette;
 public sealed record PaletteEntry
 {
     private const string INTAKE_KEY = "IntakeOf";
+    private const string APPEARANCE_KEY = "Appearance";
+    private const string THEME_KEY = "Theme";
 
     /// <summary>What tells the entry from the others.</summary>
     public required string Key { get; init; }
@@ -63,6 +66,13 @@ public sealed record PaletteEntry
     {
         string name = localizer[key];
         return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Names = [name, EnglishStrings.Of(key)] };
+    }
+
+    /// <summary>Showing Hasana in <paramref name="appearance" />, found by the name of that setting too.</summary>
+    public static PaletteEntry OfAppearance(IStringLocalizer<Strings> localizer, Appearance appearance)
+    {
+        PaletteEntry entry = OfWords(localizer, THEME_KEY + appearance);
+        return entry with { Icon = IconName.Appearance, Names = [.. entry.Names, localizer[APPEARANCE_KEY], EnglishStrings.Of(APPEARANCE_KEY)] };
     }
 
     /// <summary>A view of the Inbox, found by the Inbox's name too.</summary>
@@ -145,7 +155,7 @@ public sealed record PaletteEntry
         PaletteKind.Portfolio => PortfolioLink.PathOf(item.Id),
         PaletteKind.Goal => GoalLink.PathOf(item.Id),
         PaletteKind.Form => FormLink.PathOf(item.LinkKey!.Value),
-        PaletteKind.SavedSearch => SearchAddress.WriteSaved(item.Id),
+        PaletteKind.SavedSearch => SearchAddress.WriteSaved(item.LinkKey!.Value),
         _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
     };
 }

@@ -8,7 +8,7 @@
     }
     <CascadingValue Value="this" IsFixed="true">@Details</CascadingValue>
     <div class="dialog-actions">
-        <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@Localizer["Cancel"]</button>
+        <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@(DismissText ?? Localizer["Cancel"])</button>
         @Alternative?.Invoke(Id)
         @if (!_isWithheld)
         {
@@ -35,6 +35,10 @@
     /// <summary>The daisyUI classes of the confirming button beside <c>btn</c>.</summary>
     [Parameter]
     public string ConfirmClass { get; set; } = "btn-error";
+
+    /// <summary>The words on the button that leaves everything as it is; null for "Cancel".</summary>
+    [Parameter]
+    public string? DismissText { get; set; }
 
     /// <summary>Shows the message and the confirming button, disabled until <see cref="ReleaseConfirm" /> was called as often as this.</summary>
     public void HoldConfirm()

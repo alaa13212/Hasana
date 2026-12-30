@@ -81,6 +81,24 @@ public sealed class ReviewTypeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_reviewed_task_tells_whether_a_Review_type_of_a_Work_review_is_left_to_ask()
+    {
+        ReviewTypeForm budget = Form("Budget call");
+        budget.Kind = ReviewKind.DecisionRequest;
+        await DefineAsync(budget);
+        await AskForOmarAsync();
+        await AskPlainAsync(_cast.Omar, _cast.Mona.Id);
+        Assert.False((await DetailAsync()).HasReviewTypeLeft);
+
+        await DefineAsync(Form("Art check"));
+        Assert.True((await DetailAsync()).HasReviewTypeLeft);
+
+        long typeId = (await _cast.Omar.Reviews.GetRequestOptionsAsync(_cast.TaskId, Ct)).Types.Single(type => type.Kind == ReviewKind.WorkReview).Id;
+        await _cast.Omar.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _cast.TaskId, Deliverables = [new DeliverableForm { TypeId = typeId, ReviewerIds = [_cast.Mona.Id] }] }, Ct);
+        Assert.False((await DetailAsync()).HasReviewTypeLeft);
+    }
+
+    [Fact]
     public async Task Approving_a_typed_review_along_the_chain_closes_the_link_and_returns_the_task()
     {
         ReviewTypeForm form = Form("Art check");

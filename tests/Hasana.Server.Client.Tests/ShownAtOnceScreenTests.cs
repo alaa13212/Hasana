@@ -54,7 +54,7 @@ public sealed class ShownAtOnceScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#request-approval-open").Click();
         pane.Pick("review-reviewers-0", 1);
-        pane.Find("#review-name-0").Change("Poster");
+        pane.Find("#review-note").Change("Look at the poster");
         pane.Find("#request-approval-form").Submit();
         Assert.NotEmpty(pane.FindAll("#task-review"));
 
@@ -63,7 +63,7 @@ public sealed class ShownAtOnceScreenTests : LocalisedContextBase
         pane.WaitForAssertion(() => Assert.False(pane.Find("#request-approval").HasAttribute("hidden")));
         Assert.Empty(pane.FindAll("#task-review"));
         Assert.NotEmpty(pane.FindAll("#request-approval [role=alert]"));
-        Assert.Equal((DefaultServerAnswers.SAAD.Name, "Poster"), (pane.PickedIn("review-reviewers-0"), pane.Find("#review-name-0").GetAttribute("value")));
+        Assert.Equal((DefaultServerAnswers.SAAD.Name, "Look at the poster"), (pane.PickedIn("review-reviewers-0"), pane.Find("#review-note").GetAttribute("value")));
     }
 
     [Fact]

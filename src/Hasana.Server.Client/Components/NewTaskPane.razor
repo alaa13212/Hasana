@@ -1,12 +1,10 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
-@using Hasana.Application.Teams
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITaskService Tasks
 @inject IProjectService Projects
-@inject ITeamService Teams
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
@@ -24,6 +22,24 @@
                                ReadReach="ReadReach" ReachOf="_form.ProjectId" NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
                 <FormSection>
                     <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId" @bind-Value:after="CheckReachAsync"/>
+                    @if (_isWithoutProject)
+                    {
+                        <NoProjectHelp Typed="@_form.Name" IsOfNote="Start is not null" OnLeave="OnClose"/>
+                    }
+                    @if (Day is not null)
+                    {
+                        <div class="assignee-field">
+                            <span class="assignee-field-label">@Localizer["DueDate"]</span>
+                            <DatePicker Id="new-task-day" Label="@Localizer["DueDate"]" IsLabelHidden="true" IsClearable="true" @bind-Value="_form.DueDate"/>
+                        </div>
+                    }
+                    @if (Day is not null && _worked.FirstOrDefault(project => project.Id == _form.ProjectId) is { } picked)
+                    {
+                        <div id="new-task-team" class="assignee-field">
+                            <span class="assignee-field-label">@Localizer["Assignee"]</span>
+                            <span class="property-value"><UserText Text="@picked.TeamName"/></span>
+                        </div>
+                    }
                     @if (Hand is { Person: var person })
                     {
                         <div id="new-task-assignee" class="assignee-field">
@@ -47,8 +63,12 @@
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
+    private IReadOnlyList<ProjectSummary> _worked = [];
     private Task _reading = Task.CompletedTask;
     private TaskNameField _name = null!;
+
+    /// <summary>Whether there is no project at all that the reader may add tasks to.</summary>
+    private bool _isWithoutProject;
 
     /// <summary>Whether the reader may not give <see cref="Hand" /> a task of the picked project.</summary>
     private bool _isBeyondReach;
@@ -61,6 +81,10 @@
     [Parameter]
     public bool IsOwn { get; set; }
 
+    /// <summary>The name the task has at first; null for none, or for that of <see cref="Start" />.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
     /// <summary>What the task is made of; null for an empty task.</summary>
     [Parameter]
     public NewTaskStart? Start { get; set; }
@@ -68,6 +92,10 @@
     /// <summary>Whom the task is given to unless its name says someone else; null for nobody.</summary>
     [Parameter]
     public NewTaskHand? Hand { get; set; }
+
+    /// <summary>The day the task is due unless its name or the person says another, and where it can go, its project's team having it unless its name says someone; null for a task begun on no day.</summary>
+    [Parameter]
+    public NewTaskDay? Day { get; set; }
 
     /// <summary>Runs when the person closes the pane, which leaves no task behind.</summary>
     [Parameter, EditorRequired]
@@ -77,12 +105,16 @@
     [Parameter, EditorRequired]
     public EventCallback<long> OnCreated { get; set; }
 
+    /// <summary>The ids of the teams whose projects the task can go to; null for every team.</summary>
+    private IReadOnlyList<long>? TeamIds => Hand?.TeamIds ?? Day?.TeamIds;
+
     private Func<Task<NewTaskReach>>? ReadReach => _form.ProjectId is { } projectId ? () => Tasks.GetNewTaskReachAsync(projectId, CancellationToken.None) : null;
 
     protected override Task OnInitializedAsync()
     {
-        _form.Name = Start?.Name ?? string.Empty;
+        _form.Name = Start?.Name ?? Typed ?? string.Empty;
         _form.ProjectId = ProjectId;
+        _form.DueDate = Day?.Day;
         _reading = ReadProjectsAsync();
         return _reading;
     }
@@ -99,10 +131,12 @@
     /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
     private async Task ReadProjectsAsync()
     {
-        _projects = (await Projects.GetWorkedProjectsAsync(Teams)).Where(project => Hand is null || Hand.TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
+        _worked = await Projects.GetWorkedProjectsAsync(CancellationToken.None);
+        _isWithoutProject = _worked.Count == 0;
+        _projects = _worked.Where(project => TeamIds is null || TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
         if (_projects.All(project => project.Id != _form.ProjectId))
             _form.ProjectId = null;
-        if (Hand is null || _projects.Count != 1)
+        if (TeamIds is null || _projects.Count != 1)
             return;
 
         _form.ProjectId = _projects[0].Id;
@@ -130,7 +164,7 @@
         if (await _name.ReadAsync() is not { } typed)
             return;
 
-        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day };
+        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, IsForTeam = Day is not null, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day ?? form.DueDate };
         await OnCreated.InvokeAsync(await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None)));
     }
 }

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.PasswordResets;
 
 /// <summary>
-///     Emails a new password reset link, unless password sign-in is off, the request is older than a link lasts, nobody has a password account with the email, their email is outdated or another link
+///     Emails a new password reset link, unless password sign-in is off, the request is older than a link lasts, no active person has a password account with the email, their email is outdated or another link
 ///     was emailed to them just before. While it is unknown whether the email server took that link, the request waits until a new one may be sent; a link it took serves every request made until then.
 /// </summary>
 internal sealed class SendPasswordResetHandler(
@@ -89,11 +89,11 @@ internal sealed class SendPasswordResetHandler(
         await sender.SendAsync(writer.PasswordReset(new PasswordResetEmail(person, token.Value, brand)), stop.Token).WaitAsync(stop.Token);
     }
 
-    /// <summary>Saves <paramref name="token" /> as the password reset of the person with a password account whom <paramref name="job" /> is for; that person, or null with no token saved when none is to be emailed now.</summary>
+    /// <summary>Saves <paramref name="token" /> as the password reset of the active person with a password account whom <paramref name="job" /> is for; that person, or null with no token saved when none is to be emailed now.</summary>
     private async Task<Person?> KeepAsync(SecretToken token, SendPasswordReset job, CancellationToken cancellationToken)
     {
         await db.HoldEmailAsync(job.Email, cancellationToken);
-        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == job.Email && candidate.PasswordHash != null, cancellationToken);
+        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == job.Email && candidate.PasswordHash != null && candidate.DeactivatedAt == null, cancellationToken);
         if (person is null)
             return null;
 

@@ -71,12 +71,34 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         pane.Find("#decision-option-trade-off-0").Change("Cheaper, slower.");
         pane.Pick("decision-decider", 0);
         pane.Find("#request-approval-form").Submit();
+        Assert.Equal("Add another option, or remove this one.", pane.Find("#decision-options-refusal").TextContent);
+        Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.AskAsync(default!, default)));
+        pane.Find("#decision-add-option").Click();
+        Assert.Empty(pane.FindAll("#decision-options-refusal"));
+        pane.Find("#decision-option-name-1").Change("Vendor B");
+        pane.Find("#request-approval-form").Submit();
 
         DecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.AskAsync(default!, default)));
         Assert.Equal((TASK, QUESTION, "Two quotes came in.", DefaultServerAnswers.OMAR.Id), (sent.TaskId, sent.Question, sent.Context, sent.DeciderId));
-        DecisionOptionForm option = Assert.Single(sent.Options);
-        Assert.Equal(("Vendor A", "Cheaper, slower."), (option.Name, option.TradeOff));
+        Assert.Equal([("Vendor A", "Cheaper, slower."), ("Vendor B", string.Empty)], sent.Options.Select(option => (option.Name, option.TradeOff)));
         Assert.NotNull(sent.AnswerBy);
+    }
+
+    [Fact]
+    public void Removing_an_option_moves_focus_to_the_next_one_or_to_the_Add_button()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#decision-add-option").Click();
+        pane.Find("#decision-add-option").Click();
+
+        pane.Find("#decision-remove-option-0").Click();
+        Assert.Equal("decision-option-0", _elements.Focused[^1]);
+        Assert.Equal("-1", pane.Find("#decision-option-0").GetAttribute("tabindex"));
+
+        pane.Find("#decision-remove-option-0").Click();
+        Assert.Equal("decision-add-option", _elements.Focused[^1]);
     }
 
     [Fact]

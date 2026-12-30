@@ -140,7 +140,7 @@ internal sealed class ProviderSignIns(
         return joined!;
     }
 
-    /// <summary>The person with <paramref name="email" />, or a new one, now linked to <paramref name="identity" />'s subject; refuses when they are linked to another.</summary>
+    /// <summary>The person with <paramref name="email" />, whose invite is removed, or a new one, now linked to <paramref name="identity" />'s subject; refuses when they are linked to another.</summary>
     private async Task<Person> LinkAsync(ProviderIdentity identity, string email, CancellationToken cancellationToken)
     {
         Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email, cancellationToken);
@@ -153,6 +153,8 @@ internal sealed class ProviderSignIns(
             person = new Person { Name = name.Length == 0 ? email.CutTo(DisplayName.MAX_LENGTH) : name, Email = email, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
+        else
+            await db.Invites.Where(invite => invite.PersonId == person.Id).ExecuteDeleteAsync(cancellationToken);
 
         person.ProviderSubject = identity.Subject;
         person.ProviderEmail = email;

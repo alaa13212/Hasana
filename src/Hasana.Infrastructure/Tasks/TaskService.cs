@@ -66,6 +66,7 @@ internal sealed class TaskService(
     ITaskNameLabels nameLabels,
     ITriageGate triage,
     ITaskReviews reviews,
+    IReviewTypes reviewTypes,
     IPullRequests pullRequests,
     IRichText richText,
     ISelfSavedTexts texts,
@@ -121,6 +122,7 @@ internal sealed class TaskService(
             CanAddToProject = isReadThroughProject && scope.CanWorkOnProjects,
             Dependencies = await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken),
             Review = review,
+            HasReviewTypeLeft = canChange && !task.IsClosed && review is not null && await reviewTypes.HasWorkTypeLeftAsync(task, review.WaitingTypeIds, cancellationToken),
             Triage = new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             DecisionRequests = decisions,
             Attachments = await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
@@ -179,7 +181,7 @@ internal sealed class TaskService(
             if (form is { IsOwnWhereAllowed: true, AssigneeId: null } && await hands.MayAssignSelfAsync(teamId, cancellationToken))
                 await GiveToCallerAsync(added, form.DueDate, cancellationToken);
             else
-                await GiveAsAskedAsync(added, new GivenAtStart(teamId, form.AssigneeId, form.DueDate), cancellationToken);
+                await GiveAsAskedAsync(added, new GivenAtStart(teamId, form.AssigneeId, form.DueDate) { IsForTeam = form.IsForTeam }, cancellationToken);
         }, cancellationToken))[0];
     }
 
@@ -439,19 +441,19 @@ internal sealed class TaskService(
     /// <summary>Dates <paramref name="added" />, at least one and all just added to one project, and assigns them, as <paramref name="given" /> asks; nothing when it asks neither.</summary>
     private async Task GiveAsAskedAsync(IReadOnlyList<TaskItem> added, GivenAtStart given, CancellationToken cancellationToken)
     {
-        if (given is { AssigneeId: null, DueDate: null })
+        if (given is { AssigneeId: null, DueDate: null, IsForTeam: false })
             return;
 
         if (given.DueDate is not null && given.AssigneeId != session.RequirePersonId() && !await MayDateAnyAsync(given.TeamId, cancellationToken))
             throw new RefusedException(Refusal.DueDateNotAllowed);
 
-        if (given.AssigneeId is not { } assigneeId)
+        if (given is { AssigneeId: null, IsForTeam: false })
         {
             Date(added, given.DueDate);
             return;
         }
 
-        AssignmentPlacement placement = await hands.PlaceNewAsAskedAsync(given.TeamId, new AssignTaskForm { PersonId = assigneeId, TeamId = given.TeamId }, cancellationToken);
+        AssignmentPlacement placement = await hands.PlaceNewAsAskedAsync(given.TeamId, new AssignTaskForm { PersonId = given.AssigneeId, TeamId = given.TeamId }, cancellationToken);
         Date(added, given.DueDate);
         await GiveAsync(added, placement, cancellationToken);
     }

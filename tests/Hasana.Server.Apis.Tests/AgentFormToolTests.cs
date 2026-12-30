@@ -246,8 +246,7 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
         string warned = await RefusedAsync(agent, new { key = form.Key, version = form.Version, taskId = task });
 
         Assert.True(form.HasMoreReaders);
-        Assert.StartsWith("Refused: MoreReadersNotConfirmed.", warned);
-        Assert.Contains("hasConfirmedReaders", warned);
+        Assert.Equal("Refused: MoreReadersNotConfirmed. Nothing was changed. Warning: this lists a private task where more people can read it or its subtasks. Ask your person, and call again with hasConfirmedReaders true only if they agree.", warned);
         Assert.Null((await huda.Tasks.GetTaskAsync(task, Ct)).AssigneeTeam);
         await agent.CallOkAsync("send_form", new { form = new { key = form.Key, version = form.Version, taskId = task, hasConfirmedReaders = true } });
         Assert.Equal("Art", (await huda.Tasks.GetTaskAsync(task, Ct)).AssigneeTeam?.Name);

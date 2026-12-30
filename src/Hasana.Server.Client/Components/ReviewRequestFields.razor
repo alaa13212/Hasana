@@ -1,4 +1,5 @@
 @using Hasana.Application.SignIn
+@using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Teams
@@ -13,9 +14,9 @@
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <AskedPart @key="part" Id="@($"deliverable-fields-{index}")" Title="@(IsTyped ? null : TitleOf(index, part))" RemoveId="@($"remove-deliverable-{index}")"
-               RemoveText="@Localizer["RemoveDeliverable"]" CanRemove="Request.Deliverables.Count > 1" OnRemove="() => Request.Deliverables.Remove(part)">
-        @if (!IsTyped && part.TypeId is null)
+    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" HasBand="!IsTyped && IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
+               RemoveText="@Localizer["RemoveDeliverable"]" OnRemove="() => Remove(index)">
+        @if (!IsTyped && part.TypeId is null && (IsOneOfSeveral || part.Name.Length > 0))
         {
             @NameField(index, part)
         }
@@ -46,11 +47,6 @@
                 <NumberField TValue="int?" Id="@($"review-approvals-{index}")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="part.ApprovalsAsked"/>
             }
         }
-        @if (!IsTyped && part.Id is null && TypeIdsFor(part) is { Count: > 1 } typeIds)
-        {
-            <OptionField TValue="long?" Id="@($"review-type-{index}")" Label="@Localizer["DeliverableType"]" Items="typeIds" ItemText="TypeText"
-                         Value="part.TypeId" ValueChanged="typeId => SetType(part, typeId)" ValueExpression="() => part.TypeId"/>
-        }
         @if (HasKinds(part))
         {
             <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="KindIdsFor(part)" ItemText="KindText"
@@ -61,9 +57,9 @@
             <TextField Id="@($"review-link-{index}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                        HintWords="LinkHint(part)" MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="part.Link"/>
         }
-        @if (CarriesOf(part) == DeliverableCarries.File)
+        @if (part.Id is null && CarriesOf(part) == DeliverableCarries.File)
         {
-            <p id="@($"review-file-hint-{index}")" class="text-muted text-sm">@Localizer["DeliverableFileHint"]</p>
+            @FilesField(index, part)
         }
         @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
         {
@@ -76,22 +72,31 @@
             <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
                          @bind-Value="part.ApprovalsAsked"/>
         }
-        @if (!IsTyped || part.IsOptional)
+        @if (!IsTyped && IsOneOfSeveral || part.IsOptional)
         {
-            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional" IsDisabled="!CanBeOptional(part)"
+            <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
+            @if (index == Request.Deliverables.Count - 1)
+            {
+                <FieldMessages Id="review-optional-refusal" Field="RequiredField"/>
+            }
         }
     </AskedPart>
 }
 @if (!IsTyped)
 {
-    <p id="deliverables-hint" class="field-hint text-muted">@Localizer["SeveralDeliverablesHint"]</p>
+    @if (IsOneOfSeveral)
+    {
+        <p id="deliverables-hint" class="field-hint text-muted">@Localizer["SeveralDeliverablesHint"]</p>
+    }
     @AddButton
 }
 
 @code {
     /// <summary>The element id of what picks the first reviewer.</summary>
     public const string FIRST_REVIEWER_ID = "review-reviewers-0";
+
+    private const string ADD_ID = "add-deliverable";
 
     private readonly PendingFocus _focus = new();
 
@@ -128,16 +133,48 @@
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
 
+    /// <summary>Runs as files set off and arrive, which they may do after other fields took the place of these.</summary>
+    [Parameter]
+    public EventCallback OnUploaded { get; set; }
+
+    /// <summary>The id of the task the review is of, which files are uploaded for.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>Whether the request asks about more than one deliverable.</summary>
+    private bool IsOneOfSeveral => Request.Deliverables.Count > 1;
+
+    private FieldIdentifier RequiredField => FieldIdentifier.Create(() => Request.HasRequiredDeliverable);
+
     private RenderFragment AddButton =>
-        @<button id="add-deliverable" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
+        @<button id="@ADD_ID" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
             <Icon Name="IconName.Plus" Class="size-4"/>
             @Localizer["AddDeliverable"]
         </button>;
 
     /// <summary>What the deliverable is called, which only several need.</summary>
     private RenderFragment NameField(int index, DeliverableForm part) =>
-        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH"
-                    Placeholder="@(Request.Deliverables.Count > 1 ? null : Localizer["OptionalDeliverable"].Value)" @bind-Value="part.Name"/>;
+        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
+
+    /// <summary>The files a new round starts with, and a warning while there are none.</summary>
+    private RenderFragment FilesField(int index, DeliverableForm part)
+    {
+        DeliverableUploads uploads = part.Uploads;
+        return
+            @<div id="@($"review-files-{index}")" class="flex flex-col gap-1" role="group" aria-label="@Localizer["DeliverableFiles"]">
+                <span class="label" aria-hidden="true">@Localizer["DeliverableFiles"]</span>
+                <div class="flex flex-col gap-1">
+                    <UnsentFilesField @key="uploads" TFile="DeliverableFile" Id="@($"review-file-{index}")" Place="new AttachmentPlace { TaskId = TaskId, IsForReviewRequest = true }" Read="() => part.Files" NameOf="file => file.Name"
+                                      UploadIdOf="file => file.AttachmentId" Offer="AttachmentOffer.Files" OnSending="isSending => ShowSendingAsync(new Batch(part, uploads), isSending)" OnAdded="file => KeepAsync(new Batch(part, uploads), file)"
+                                      OnDropped="file => SetFiles(part, part.Files.Where(other => other != file).ToList())"/>
+                </div>
+                <FieldMessages Id="@($"review-files-{index}-refusal")" Field="FieldIdentifier.Create(() => part.Files)"/>
+                @if (part.Files.Count == 0 && !part.IsUploading)
+                {
+                    <p id="@($"review-file-hint-{index}")" class="text-warning text-sm" role="status">@Localizer["DeliverableFileMissing"]</p>
+                }
+            </div>;
+    }
 
     private RenderFragment ReviewersOf(int index, DeliverableForm part) =>
         @<AskedParties Id="@($"review-reviewers-{index}")" Label="@Localizer["Reviewers"]" Parties="PartiesFor(part)" Value="AskedIn(part)" ValueChanged="asked => Ask(part, asked)" Locked="RequiredOn(part)"
@@ -162,8 +199,11 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
 
-    /// <summary>What heads a deliverable: its Review type, or its place among them.</summary>
-    private string TitleOf(int index, DeliverableForm part) => part.TypeId is null ? Localizer["DeliverableNumber", index + 1] : TypeText(part.TypeId);
+    private static string PartIdOf(int index) => $"deliverable-fields-{index}";
+
+    /// <summary>What heads a deliverable: its Review type, or its place among several.</summary>
+    private string TitleOf(int index, DeliverableForm part) =>
+        part.TypeId is not null ? TypeText(part) : IsOneOfSeveral ? Localizer["DeliverableNumber", index + 1] : Localizer["AskApproval"];
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()
@@ -205,14 +245,9 @@
         part.ApprovalsAsked = null;
     }
 
-    /// <summary>The Review types a new deliverable may be asked with, after plain work: those of Work review the task offers and that no other deliverable of the request has.</summary>
-    private IReadOnlyList<long?> TypeIdsFor(DeliverableForm part) =>
-        [null, .. WorkTypes.Where(type => type.Id == part.TypeId || Request.Deliverables.All(other => other.TypeId != type.Id)).Select(type => (long?)type.Id)];
-
-    private IEnumerable<OfferedReviewType> WorkTypes => Options.Types.Where(type => type.Kind == ReviewKind.WorkReview && !type.IsPending);
-
-    private string TypeText(long? typeId) =>
-        WorkTypes.FirstOrDefault(type => type.Id == typeId) is { } found ? found.TeamName is null ? found.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", found.Name), found.TeamName) : Localizer["PlainDeliverable"];
+    /// <summary>The name of the Review type of a typed deliverable, with its team when another offered type shares it.</summary>
+    private string TypeText(DeliverableForm part) =>
+        Options.Types.FirstOrDefault(type => type.Id == part.TypeId) is not { } found ? part.Name : found.TeamName is null ? found.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", found.Name), found.TeamName);
 
     /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers, and no pull request when a Review type names the deliverable.</summary>
     private IReadOnlyList<long?> KindIdsFor(DeliverableForm part) =>
@@ -240,44 +275,44 @@
     private DeliverableView? AskedOf(DeliverableForm part) =>
         Review?.Deliverables.LastOrDefault(deliverable => part.Id is null ? deliverable.TypeId is not null && deliverable.TypeId == part.TypeId : deliverable.Id == part.Id);
 
-    /// <summary>Makes the deliverable asked with the Review type picked, filling the type's defaults or, for plain work, clearing them.</summary>
-    private void SetType(DeliverableForm part, long? typeId)
-    {
-        part.TypeId = typeId;
-        if (KindOf(part)?.Carries.IsMirrored() == true)
-            part.KindId = null;
-
-        SetPullRequest(part, string.Empty);
-        if (WorkTypes.FirstOrDefault(offered => offered.Id == typeId) is not { } type)
-            return;
-
-        part.Name = string.Empty;
-        part.ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [];
-        part.TeamId = type.TeamId;
-        part.Rule = type.Rule;
-        part.ApprovalsAsked = type.ApprovalsAsked;
-        part.DueDate = type.DueDate;
-        if (type.DeliverableKindId is { } kindId && Options.Kinds.Any(kind => kind.Id == kindId))
-            SetKind(part, kindId);
-
-        Seat(part);
-    }
-
-    /// <summary>Makes the deliverable the kind picked, clearing the link or pull request address of the kind before.</summary>
+    /// <summary>Makes the deliverable the kind picked, clearing the link, files, files on their way or pull request address of the kind before.</summary>
     private void SetKind(DeliverableForm part, long? kindId)
     {
         part.KindId = kindId;
         part.Link = string.Empty;
+        part.Files = [];
+        part.Uploads = new DeliverableUploads();
         SetPullRequest(part, string.Empty);
     }
-
-    /// <summary>Whether the deliverable's choice to be optional is open: not for the only one, which the review waits for.</summary>
-    private bool CanBeOptional(DeliverableForm part) => Request.Deliverables.Count > 1 || part.IsOptional || (part.TypeId is not null && Review is not null);
 
     private void SetOptional(DeliverableForm part, bool isOptional)
     {
         part.IsOptional = isOptional;
         Seat(part);
+        Form.NotifyFieldChanged(RequiredField);
+    }
+
+    private Task ShowSendingAsync(Batch batch, bool isSending)
+    {
+        batch.Uploads.Count(isSending);
+        Form.NotifyFieldChanged(FieldIdentifier.Create(() => batch.Part.Files));
+        return OnUploaded.InvokeAsync();
+    }
+
+    /// <summary>Adds an uploaded file, unless the deliverable became another kind meanwhile.</summary>
+    private Task KeepAsync(Batch batch, SentFile file)
+    {
+        if (batch.Part.Uploads != batch.Uploads)
+            return Task.CompletedTask;
+
+        SetFiles(batch.Part, [.. batch.Part.Files, new DeliverableFile(file.Id!.Value, file.Name)]);
+        return OnUploaded.InvokeAsync();
+    }
+
+    private void SetFiles(DeliverableForm part, IReadOnlyList<DeliverableFile> files)
+    {
+        part.Files = files;
+        Form.NotifyFieldChanged(FieldIdentifier.Create(() => part.Files));
     }
 
     private void Add()
@@ -285,7 +320,20 @@
         DeliverableForm added = new() { DueDate = DefaultDue };
         Seat(added);
         Request.Deliverables.Add(added);
+        Form.NotifyFieldChanged(RequiredField);
         _focus.Ask($"review-name-{Request.Deliverables.Count - 1}");
+    }
+
+    /// <summary>Takes a deliverable off the request; one left alone is required.</summary>
+    private void Remove(int index)
+    {
+        Request.Deliverables.RemoveAt(index);
+        if (Request.Deliverables is [{ IsOptional: true } left])
+            SetOptional(left, isOptional: false);
+        else
+            Form.NotifyFieldChanged(RequiredField);
+
+        _focus.Ask(index < Request.Deliverables.Count ? PartIdOf(index) : ADD_ID);
     }
 
     /// <summary>Whether Hasana's reviewers answer for the deliverable, not GitHub.</summary>
@@ -313,4 +361,7 @@
         IReadOnlyList<PersonSummary> existing = AskedOf(part)?.Reviewers.Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList() ?? [];
         return existing.Count == 0 ? Options.Candidates : Options.Candidates.Concat(existing).DistinctBy(person => person.Id).ToList();
     }
+
+    /// <summary>A deliverable, and the uploads for the kind it had as they set off.</summary>
+    private readonly record struct Batch(DeliverableForm Part, DeliverableUploads Uploads);
 }

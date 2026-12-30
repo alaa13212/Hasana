@@ -53,16 +53,14 @@ internal sealed class ProjectFiltering(HasanaDbContext db, IFilterRuns runs) : I
         return project => project.OwnerId != null && (isAny || ids.Contains(project.OwnerId.Value));
     }
 
-    /// <summary>The projects whose latest Status update has one of the values, or, for any value, that have one.</summary>
+    /// <summary>The projects whose status is one of the values, or, for any value, that have one.</summary>
     private Expression<Func<Project, bool>> Statuses(FilterCondition condition)
     {
-        IQueryable<StatusUpdate> newestFirst = db.StatusUpdates.NewestFirst();
+        IQueryable<StatusUpdate> givingStatus = db.StatusUpdates.GivingStatus();
         if (condition.Operator == FilterOperator.IsNotEmpty)
-            return project => newestFirst.Any(update => update.ProjectId == project.Id);
+            return project => givingStatus.Any(update => update.ProjectId == project.Id);
 
-        List<StatusUpdateValue?> values = condition.Named<StatusUpdateValue>().Select(value => (StatusUpdateValue?)value).ToList();
-        return project => values.Contains(newestFirst.Where(update => update.ProjectId == project.Id)
-            .Select(update => (StatusUpdateValue?)update.Value)
-            .FirstOrDefault());
+        List<StatusUpdateValue> values = condition.Named<StatusUpdateValue>();
+        return project => givingStatus.Any(update => update.ProjectId == project.Id && values.Contains(update.Value));
     }
 }

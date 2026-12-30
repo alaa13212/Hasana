@@ -24,7 +24,8 @@ public sealed class DecisionRequestForm : ICompositeForm
     [MaxTextLength(Refusal.DecisionContextTooLong, DecisionRound.MAX_TYPED_CONTEXT_LENGTH)]
     public string Context { get; set; } = string.Empty;
 
-    /// <summary>The ways to go; none leaves the decider to write the answer.</summary>
+    /// <summary>The ways to go, at least two; none leaves the decider to write the answer.</summary>
+    [LeftOut(Refusal.SingleOption, When = nameof(HasSingleOption))]
     public List<DecisionOptionForm> Options { get; set; } = new();
 
     [Chosen(Refusal.MissingDecider, When = nameof(HasNoTeam))]
@@ -41,6 +42,10 @@ public sealed class DecisionRequestForm : ICompositeForm
 
     [JsonIgnore]
     public IEnumerable<object> Parts => Options;
+
+    /// <summary>Whether there is only one way to go.</summary>
+    [JsonIgnore]
+    public bool HasSingleOption => Options.Count == 1;
 
     /// <summary>Whether no team is named to route the decision.</summary>
     public bool HasNoTeam => TeamId is null;

@@ -213,19 +213,20 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     {
         await DeactivateSaraAsync();
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.InviteAsync(FormFor(isConfirmed ? _sara : null), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvitedPersonDeactivated, () => Admin.InviteAsync(FormFor(isConfirmed ? _sara : null), Ct));
 
         Assert.Empty(await Admin.ListAsync(Ct));
         Assert.Empty(Outbox.Sent);
     }
 
     [Fact]
-    public async Task An_invite_of_a_person_deactivated_since_is_not_sent_again()
+    public async Task Deactivating_a_person_removes_their_waiting_invite()
     {
         SentInvite sent = await Admin.InviteAsync(FormFor(_sara), Ct);
         await DeactivateSaraAsync();
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.ResendAsync(sent.Id, Ct));
+        Assert.Empty(await Admin.ListAsync(Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInvite, () => Admin.ResendAsync(sent.Id, Ct));
 
         Assert.Single(Outbox.Sent);
     }
@@ -266,6 +267,20 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(Refusal.UnknownInvite, outcome);
         Assert.Single(Outbox.Sent);
+    }
+
+    [Fact]
+    public async Task The_first_sign_in_through_the_provider_removes_a_waiting_invite_and_a_later_invite_stays()
+    {
+        ProviderAccount noura = new("noura-at-provider", "noura@alnoor.example", Name: "Noura Al-Saud");
+        await Admin.InviteAsync(new InviteForm { Name = "Noura", Email = noura.Email }, Ct);
+
+        long id = await SignInAsync(noura);
+
+        Assert.Empty(await Admin.ListAsync(Ct));
+        SentInvite later = await Admin.InviteAsync(new InviteForm { Name = "Noura Typed", Email = noura.Email, ConfirmedPersonId = id }, Ct);
+        await SignInAsync(noura);
+        Assert.Equal((later.Id, "Noura"), (Assert.Single(await Admin.ListAsync(Ct)).Id, later.Name));
     }
 
     private static InviteForm FormFor(long? confirmedPersonId) => new() { Name = "Salem Nasser", Email = OLD, ConfirmedPersonId = confirmedPersonId };

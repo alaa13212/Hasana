@@ -17,9 +17,16 @@ public interface IPersonService
 
     /// <summary>
     ///     Deactivates a person: they cannot sign in from now on and their sessions end at the next re-check, within
-    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />, and their open tasks stay assigned, to be reassigned, while their open Access requests close. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
+    ///     <see cref="SignIn.SessionRecheck.INTERVAL" />, and their open tasks stay assigned, to be reassigned, while their open Access requests close and their waiting invite and their unused links to reset a password or sign in as an admin are removed. Refuses with <see cref="Refusal.UnknownPerson" /> and, for the
     ///     caller themselves, <see cref="Refusal.CannotDeactivateYourself" />.
     /// </summary>
     [Authorize]
     Task DeactivateAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Reactivates a deactivated person, who can sign in anew with the account, memberships and workspace admin standing they had; sessions from before stay ended. Changes nothing for an active
+    ///     person and refuses with <see cref="Refusal.UnknownPerson" />.
+    /// </summary>
+    [Authorize]
+    Task ReactivateAsync(long personId, CancellationToken cancellationToken);
 }

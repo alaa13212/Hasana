@@ -30,8 +30,8 @@ public static class NamedItems
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetSnoozedAsync))] = In<IReadOnlyList<InboxItemView>>(OfInbox),
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetArchivedAsync))] = In<IReadOnlyList<InboxItemView>>(OfInbox),
         [RemoteRoutes.RouteOf(nameof(IIntakeService), nameof(IIntakeService.GetIntakeAsync))] = In<IReadOnlyList<IntakeGroup>>(OfIntake),
-        [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))] =
-            In<IReadOnlyList<ProjectSummary>>(projects => ListOf([], projects.Select(project => (long?)project.Id))),
+        [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))] = In<IReadOnlyList<ProjectSummary>>(OfProjects),
+        [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetWorkedProjectsAsync))] = In<IReadOnlyList<ProjectSummary>>(OfProjects),
         [RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync))] = In<IReadOnlyList<PinListing>>(OfPins),
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IHomePageService), nameof(IHomePageService.GetArrangementAsync))] = Nothing,
@@ -57,6 +57,8 @@ public static class NamedItems
         answer => named(answer is JsonElement json ? json.Deserialize<TAnswer>(RemoteJson.OPTIONS)! : (TAnswer)answer);
 
     private static CopiedItems Nothing(object answer) => new();
+
+    private static CopiedItems OfProjects(IReadOnlyList<ProjectSummary> projects) => ListOf([], projects.Select(project => (long?)project.Id));
 
     private static CopiedItems OfMyTasks(MyTasks listed)
     {

@@ -44,6 +44,9 @@ public sealed record TaskDetailReadout
 
     public required WorkReviewView? Review { get; init; }
 
+    /// <summary>Whether the reviewed task offers the caller a Review type of a Work review that does not wait already.</summary>
+    public required bool HasReviewTypeLeft { get; init; }
+
     public required TriageRights Triage { get; init; }
 
     public required IReadOnlyList<DecisionRequestView> DecisionRequests { get; init; }

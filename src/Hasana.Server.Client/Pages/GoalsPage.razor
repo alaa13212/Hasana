@@ -182,6 +182,9 @@
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
 
+    /// <summary>The team the page last had a new goal start in; null for the Organisation or before it did.</summary>
+    private long? _startTeamId;
+
     /// <summary>The id of the goal shown last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
 
@@ -356,6 +359,12 @@
     {
         _teamsRead.Resume(Before, ROUTE);
         _choicesRead.Resume(Before, ROUTE);
+        if (Choices is { } kept)
+        {
+            FitPeriod(kept);
+            StartInShownTeam();
+        }
+
         DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
         await Task.WhenAll(_teamsRead.ReadAsync(() => TeamService.GetTeamsAsync(CancellationToken.None)), OrganisationCalendar.ReadAsync(CancellationToken.None), ReadChoicesAsync());
     }
@@ -364,18 +373,21 @@
     {
         if (!IsListNamed)
         {
-            Navigation.NavigateTo(await ReadLastListAsync(), replace: true);
+            string last = await ReadLastListAsync();
+            if (!HasLeft && !IsListNamed)
+                Navigation.NavigateTo(last, replace: true);
+
             return;
         }
 
         if (_shown != (Scope, ShownTeamId))
         {
+            StartInShownTeam();
             _shown = (Scope, ShownTeamId);
             _list.Clear();
             StoredNames folded = new(Storage, FOLDED_GOALS_KEY + ShownPath);
             await folded.LoadAsync();
             (_folded, _openedIds) = (folded, []);
-            _newGoal.TeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
         }
 
         _list.Resume(Before, Navigation.PathAndQuery());
@@ -502,12 +514,29 @@
         _people = await TeamService.GetPeopleAsync(CancellationToken.None);
     }
 
-    /// <summary>Reads what a new goal may be, and starts its period on this quarter unless the one picked still fits.</summary>
-    private async Task ReadChoicesAsync()
+    /// <summary>Reads what a new goal may be, and shows it once its period fits.</summary>
+    private Task ReadChoicesAsync() => _choicesRead.ReadAsync(async () =>
     {
-        await _choicesRead.ReadAsync(() => GoalService.GetChoicesAsync(CancellationToken.None));
-        if (_newGoal.Period?.FitsYearsFrom(Choices!.Calendar.YearStartMonth) != true)
-            _newGoal.Period = Choices!.Calendar.Year.QuarterOf(Choices.Calendar.Today);
+        GoalChoices choices = await GoalService.GetChoicesAsync(CancellationToken.None);
+        FitPeriod(choices);
+        return choices;
+    });
+
+    /// <summary>Starts the new goal's period on this quarter of <paramref name="choices" />, unless the one picked still fits.</summary>
+    private void FitPeriod(GoalChoices choices)
+    {
+        if (_newGoal.Period?.FitsYearsFrom(choices.Calendar.YearStartMonth) != true)
+            _newGoal.Period = choices.Calendar.Year.QuarterOf(choices.Calendar.Today);
+    }
+
+    /// <summary>Starts the new goal in the team whose goals are listed, or else in the first it may belong to, unless another was picked before the first list showed.</summary>
+    private void StartInShownTeam()
+    {
+        if (_shown is null && _newGoal.TeamId != _startTeamId)
+            return;
+
+        _startTeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
+        _newGoal.TeamId = _startTeamId;
     }
 
     private async Task CreateAsync(NewGoalForm form)
