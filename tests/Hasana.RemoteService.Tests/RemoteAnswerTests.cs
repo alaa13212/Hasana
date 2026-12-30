@@ -10,6 +10,9 @@ public sealed class RemoteAnswerTests
     private const string ROUTE = "Calculator/Add";
     private const string SUM = """{ "value": 5, "expression": "٢ + 3" }""";
 
+    /// <summary>A text too long to be read in one piece.</summary>
+    private static readonly string LONG = new('a', 100_000);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -105,6 +108,40 @@ public sealed class RemoteAnswerTests
         Assert.Equal(Encoding.UTF8.GetByteCount(sent), answer.Json!.Value.Length);
     }
 
+    [Fact]
+    public async Task A_very_large_answer_is_read_with_pauses()
+    {
+        NotingContext context = new();
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        Task<RemoteAnswer<string[]>?> reading = RemoteAnswerReader.ReadAsync<string[]>(Encoding.UTF8.GetBytes($$"""{"status":"Ok","result":["{{LONG}}","{{LONG}}"]}"""), Ct);
+        SynchronizationContext.SetSynchronizationContext(before);
+
+        Assert.Equal([LONG, LONG], (await reading)!.Value.Value);
+        Assert.True(context.HasPaused);
+    }
+
+    [Theory]
+    [InlineData("""{"result":""", ""","status":"Ok"}""")]
+    [InlineData("""{"status":"Ok","result":""", ""","message":"Later"}""")]
+    public async Task A_very_large_envelope_written_another_way_is_read_as_well(string before, string after) =>
+        Assert.Equal(100_000, (await AskAsync<string>($"{before}\"{LONG}\"{after}")).Value.Length);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("}}")]
+    public async Task A_very_large_success_without_a_whole_result_fails(string end) =>
+        await Assert.ThrowsAsync<RemoteServiceException>(() => AskAsync<string>($$"""{"status":"Ok","result":"{{LONG}}"{{end}}"""));
+
+    [Fact]
+    public async Task A_very_large_refusal_reaches_a_caller_who_wants_a_result()
+    {
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
+            AskAsync<Sum>($$$"""{"status":"Error","error":{"type":"refused","data":"{{{LONG}}}"}}""", new Sending(HttpStatusCode.BadRequest, Encoding.UTF8)));
+
+        Assert.Equal(LONG, refusal.Message);
+    }
+
     /// <summary>What a call returns when the server sends <paramref name="envelope" />.</summary>
     private static async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string envelope, Sending? sending = null)
     {
@@ -118,6 +155,18 @@ public sealed class RemoteAnswerTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(sending.Status) { Content = new StringContent(envelope, sending.Encoding, "application/json") });
+    }
+
+    /// <summary>Notes whether what runs in it lets something else run.</summary>
+    private sealed class NotingContext : SynchronizationContext
+    {
+        public bool HasPaused { get; private set; }
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            HasPaused = true;
+            base.Post(d, state);
+        }
     }
 
     /// <summary>How an envelope is sent.</summary>

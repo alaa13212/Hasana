@@ -1,4 +1,6 @@
 
+using Microsoft.AspNetCore.Components;
+
 namespace Hasana.Server.Client.Browser;
 
 /// <summary>What the browser does to single elements of the page: focus, selection, dialogs and pane widths.</summary>
@@ -96,6 +98,9 @@ public interface IBrowserElements
     ///     <c>data-more</c> names, while there is one, until the returned handle is disposed.
     /// </summary>
     Task<IAsyncDisposable> WatchMoreAsync(string elementId, Func<Task> neared);
+
+    /// <summary>Runs <paramref name="neared" /> each time <paramref name="element" /> is in the window or near it, once at a time and with the page drawn in between, until the returned handle is disposed.</summary>
+    Task<IAsyncDisposable> WatchNearingAsync(ElementReference element, Func<Task> neared);
 
     /// <summary>Lets the separator with <paramref name="elementId" /> resize the pane it sits in, keeping the width on this device.</summary>
     Task EnableResizingAsync(string elementId);

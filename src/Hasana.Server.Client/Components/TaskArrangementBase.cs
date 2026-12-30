@@ -94,6 +94,12 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The rows or cards as Shortcuts and a Selection act on them.</summary>
     protected RowHighlight Highlight { get; set; } = null!;
 
+    /// <summary>The lists that draw the rows or cards.</summary>
+    protected RowLists<TaskRow> Lists { get; } = new();
+
+    /// <summary>What the rows or cards drawn are of.</summary>
+    protected object RowsOf => (Detail.Id, Detail.Filter, FilterText);
+
     /// <summary>What reads the reader's rights to the rows or cards.</summary>
     protected TaskRowEditing? Editing { get; set; }
 
@@ -256,6 +262,17 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         IsOpen = task.Id == OpenTaskId,
         Tell = () => ToldTask.Of(task, Detail.Id) is { } told ? told with { CanChange = CanComplete(task), Rights = RightsTo(task) } : null,
     };
+
+    /// <summary>The element id of the row or card of <paramref name="task" />.</summary>
+    protected abstract string ElementIdOf(TaskRow task);
+
+    /// <summary>Draws the row or card with <paramref name="elementId" /> where it is not drawn yet.</summary>
+    protected Task ReachAsync(string elementId) => Lists.ReachAsync(task => ElementIdOf(task) == elementId);
+
+    /// <summary>Marks the highlighted and the selected rows or cards among those drawn since.</summary>
+    protected void MarkDrawn() => Highlight.MarkDrawn();
+
+    protected override Task ReachItemAsync(long itemId) => Lists.ReachAsync(task => task.Id == itemId);
 
     /// <summary>What the reader may do to <paramref name="task" /> from its row or card; null while that is not known.</summary>
     protected TaskRowRights? RightsTo(TaskRow task) => Editing?.RightsTo(task);

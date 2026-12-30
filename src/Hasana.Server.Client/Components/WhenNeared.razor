@@ -1,0 +1,59 @@
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+
+@if (IsListItem)
+{
+    <li @ref="_element" class="@Class" style="@Style">@ChildContent</li>
+}
+else
+{
+    <div @ref="_element" class="@Class" style="@Style" aria-hidden="@(ChildContent is null ? "true" : null)">@ChildContent</div>
+}
+
+@code {
+    private ElementReference _element;
+    private IAsyncDisposable? _watch;
+    private bool _isDisposed;
+
+    /// <summary>Runs each time the element is in the window or near it, for as long as it stays there.</summary>
+    [Parameter, EditorRequired]
+    public Action OnNeared { get; set; } = null!;
+
+    /// <summary>Whether the element is an item of a list.</summary>
+    [Parameter]
+    public bool IsListItem { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    /// <summary>What the element holds; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_watch is not null)
+            await _watch.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _watch = await Elements.WatchNearingAsync(_element, NearAsync);
+        if (_isDisposed)
+            await _watch.DisposeAsync();
+    }
+
+    private Task NearAsync() => InvokeAsync(() =>
+    {
+        if (!_isDisposed)
+            OnNeared();
+    });
+}

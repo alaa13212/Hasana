@@ -11631,6 +11631,25 @@
         font-size: 0.875rem;
     }
 
+    /* Room for the rows of a list that are not drawn yet, each about as high as those drawn. */
+    .rows-left {
+        --row: 2.57rem;
+        flex: none;
+        block-size: calc(var(--row) * var(--rows));
+    }
+
+    .board-cards > .rows-left {
+        --row: 5.5rem;
+    }
+
+    .agenda .rows-left {
+        --row: 5.3rem;
+    }
+
+    .timeline-unscheduled .rows-left {
+        --row: 4rem;
+    }
+
     /* An empty section still takes a dropped task. */
     .task-drop-list:empty {
         min-block-size: 0.35rem;
@@ -11705,6 +11724,10 @@
     @container task-table (width < 34rem) {
         .task-table-head {
             display: none;
+        }
+
+        .rows-left {
+            --row: 4.07rem;
         }
 
         .task-table .list-row {
@@ -14069,6 +14092,20 @@
         inset-inline: 0;
         block-size: var(--timeline-row);
         border-block-end: 1px solid color-mix(in oklab, var(--color-base-300) 60%, transparent);
+    }
+
+    /* The rows of a block, which has no box of its own. */
+    .timeline-block {
+        display: contents;
+    }
+
+    /* Room for the rows of a block that is not drawn yet. */
+    .timeline-rows-left {
+        position: absolute;
+        inset-block-start: var(--top);
+        inset-inline: 0;
+        block-size: calc(var(--timeline-row) * var(--rows));
+        pointer-events: none;
     }
 
     .timeline-row.is-section {

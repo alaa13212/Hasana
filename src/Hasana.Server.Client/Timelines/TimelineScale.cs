@@ -3,7 +3,7 @@ using Hasana.Domain.Calendar;
 namespace Hasana.Server.Client.Timelines;
 
 /// <summary>Which days a Timeline shows and where each stands, in pixels from the chart's left edge.</summary>
-public sealed class TimelineScale
+public sealed record TimelineScale
 {
     /// <summary>How many years from today a Timeline reaches at most, either way, and the longest a task runs before its dates count as mistyped.</summary>
     public const int MAX_YEARS = 3;

@@ -16,6 +16,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Selecting;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -28,8 +29,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private const long OTHER = DefaultServerAnswers.REVIEW_TASK;
     private const long SUBTASK = 41;
 
-    /// <summary>The fewest rows with which a list waits for the rights to them.</summary>
-    private const int LONG = ListView.MAX_ROWS_SHOWN_AT_ONCE + 1;
+    /// <summary>How many tasks a project has that is not drawn all at once.</summary>
+    private const int LONG = 1000;
 
     /// <summary>What the ids of the tasks that only fill a list follow.</summary>
     private const long FILLER = 100_000;
@@ -79,11 +80,17 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private TaskRowRights _rights = new(CHANGED, true, new TaskDateRights(CHANGED, true, true, "Design"));
     private Func<TaskRow, TaskRow> _change = task => task;
 
+    private StubBrowserElements Elements { get; } = new();
+
+    private StubBrowserDocument Document { get; } = new();
+
     private FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
 
     public RowRenderTests()
     {
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IBrowserElements>(Elements);
+        Services.AddSingleton<IBrowserDocument>(Document);
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), Project);
         Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default),
             () => [_rights with { }, new TaskRowRights(OTHER, true, new TaskDateRights(OTHER, true, true, "Design"))]);
@@ -237,40 +244,24 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Opening_a_long_list_shows_its_first_rows_at_once_and_the_rest_once_with_the_rights_to_them(bool canEdit)
+    [MemberData(nameof(LAYOUTS))]
+    public async Task A_long_list_or_column_draws_its_first_rows_and_the_rest_as_it_comes_near_each_once(bool isBoard)
     {
-        _canEdit = canEdit;
         _rowCount = LONG;
-        TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
-        IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement(".task-drop-list[aria-busy='true']");
-        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
+        IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
+        int first = DrawnRows(page);
+        Assert.InRange(first, 1, 60);
+        Assert.Contains($"{LONG - first:N0}", page.Find(".rows-left").TextContent);
 
-        await page.InvokeAsync(() => held.SetResult([_rights with { CanAssign = canEdit, Dates = null }]));
+        await NearAsync(page);
+        Assert.Equal(first + RowsInView<TaskRow>.STEP, DrawnRows(page));
 
-        page.WaitForElement($"#task-{FILLER + LONG - 2}");
-        Assert.Equal(canEdit ? 1 : 0, page.FindAll($"#assignee-of-{CHANGED}").Count);
-        Assert.Empty(page.FindAll("[aria-busy='true']"));
-        Assert.Equal([2, .. Enumerable.Repeat(1, LONG - 1)], page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
-    }
+        while (page.FindAll(".rows-left").Count > 0)
+            await NearAsync(page);
 
-    [Fact]
-    public async Task A_list_whose_rights_are_known_at_once_shows_its_first_rows_with_them_and_the_rest_once_those_are_drawn()
-    {
-        _rowCount = TaskRowEditing.FIRST_ROWS + 1;
-        TaskCompletionSource drawn = new();
-        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument { Drawn = drawn.Task });
-        IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement($"#assignee-of-{CHANGED}");
-        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
-
-        await page.InvokeAsync(drawn.SetResult);
-
-        page.WaitForElement($"#task-{FILLER + _rowCount - 2}");
-        Assert.Empty(page.FindAll("[aria-busy='true']"));
-        Assert.All(page.FindComponents<TaskFlags>(), flags => Assert.Equal(1, flags.RenderCount));
+        Assert.Equal(LONG, DrawnRows(page));
+        Assert.Empty(Elements.Nearing);
+        Assert.All(page.FindComponents<TaskFlags>().TakeLast(100), flags => Assert.Equal(1, flags.RenderCount));
     }
 
     [Fact]
@@ -278,58 +269,109 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     {
         _rowCount = LONG;
         _isFolded = true;
-        HoldRights();
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement(".task-drop-list[aria-busy='true']");
 
+        page.WaitForElement(".rows-left");
         Assert.Equal([$"task-{CHANGED}"], page.FindAll(".task-item").Select(row => row.Id));
+
+        page.Find($"#section-fold-{DefaultServerAnswers.SECTION}").Click();
+        Assert.Equal(RowsInView<TaskRow>.STEP, DrawnRows(page));
     }
 
     [Fact]
-    public async Task A_list_that_is_not_long_shows_its_rows_before_the_rights_to_them()
+    public async Task Show_more_draws_more_rows_and_moves_focus_to_the_first_of_them()
     {
-        _rowCount = LONG - 1;
-        TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
+        _rowCount = LONG;
+        IRenderedComponent<ProjectPage> page = Show();
+        string list = $"tasks-{DefaultServerAnswers.SECTION}";
+
+        await page.WaitForElement($"#{list}-more").ClickAsync();
+
+        Assert.Equal(2 * RowsInView<TaskRow>.STEP, DrawnRows(page));
+        Assert.Equal([(list, RowsInView<TaskRow>.STEP - 1)], Elements.FocusedRows);
+    }
+
+    [Theory]
+    [MemberData(nameof(LAYOUTS))]
+    public async Task Moving_on_from_an_open_task_that_is_not_drawn_draws_down_to_the_next_a_few_rows_at_a_time(bool isBoard)
+    {
+        _rowCount = LONG;
+        IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
+        int first = DrawnRows(page);
+        long openId = FILLER + 200;
+        await page.InvokeAsync(() => page.FindComponent<RowHighlight>().Instance.GoToAsync("none"));
+        await page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo($"{(isBoard ? ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH) + "&" : ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + "?")}{ProjectLink.TASK_QUERY}={openId}"));
+        TaskCompletionSource drawn = new();
+        Document.Drawn = drawn.Task;
+
+        Task step = page.InvokeAsync(() => page.FindComponent<RowHighlight>().Instance.StepAsync(false));
+        Assert.Equal(first + RowsInView<TaskRow>.STEP, DrawnRows(page));
+
+        Document.Drawn = Task.CompletedTask;
+        await page.InvokeAsync(drawn.SetResult);
+        await step;
+
+        Assert.Single(page.FindAll($"#{(isBoard ? "board-" : null)}task-{openId + 1}"));
+        Assert.True(DrawnRows(page) < LONG);
+    }
+
+    [Fact]
+    public async Task A_row_moved_with_the_keys_to_where_no_row_is_drawn_yet_is_drawn_there()
+    {
+        _rowCount = LONG;
+        IRenderedComponent<ProjectPage> page = ShowRows(false);
+        TaskRow last = page.FindComponents<RowsInView<TaskRow>>().Single(list => list.Instance.ListId == $"tasks-{DefaultServerAnswers.SECTION}").Instance.Items[RowsInView<TaskRow>.STEP - 2];
+
+        await page.Find($"#task-handle-{last.Id}").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        page.WaitForElement($"#task-handle-{last.Id}");
+        Assert.Equal($"task-handle-{last.Id}", Elements.Focused[^1]);
+    }
+
+    [Fact]
+    public async Task Every_row_is_selected_drawn_or_not()
+    {
+        _rowCount = LONG;
+        IRenderedComponent<ProjectPage> page = ShowRows(false);
+
+        await page.InvokeAsync(() => Services.GetRequiredService<ISelection>().Toggle(new RowPick($"task-{FILLER + LONG - 2}", null)));
+        await NearAsync(page);
+
+        Assert.Equal([FILLER + LONG - 2], Services.GetRequiredService<ISelection>().TaskIds);
+    }
+
+    [Fact]
+    public async Task Nothing_more_is_drawn_once_the_page_is_left()
+    {
+        _rowCount = LONG;
+        IRenderedComponent<ProjectPage> page = ShowRows(false);
+        Func<Task> neared = Elements.Nearing[0];
+
+        await DisposeComponentsAsync();
+        await neared();
+
+        Assert.Empty(Elements.Nearing);
+    }
+
+    [Fact]
+    public async Task The_rights_to_the_rows_render_those_drawn_as_they_come()
+    {
+        _rowCount = LONG;
+        TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = Server.HoldNext<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default));
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForElement($"#task-{CHANGED}");
-        Assert.Equal(LONG - 1, page.FindComponents<TaskFlags>().Count);
-        Assert.Empty(page.FindAll($"[aria-busy='true'], #assignee-of-{CHANGED}"));
-
-        await AssertRightsRenderTheirRowAsync(page, held);
-    }
-
-    [Fact]
-    public async Task A_long_list_shows_without_rights_that_are_late_and_renders_with_them_as_they_come()
-    {
-        _rowCount = LONG;
-        TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
-        IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement(".task-drop-list[aria-busy='true']");
-
-        await WaitOutRightsAsync(page);
-        page.WaitForElement($"#task-{FILLER + LONG - 2}");
         Assert.Empty(page.FindAll($"#assignee-of-{CHANGED}"));
+        RowRenders renders = new(page);
 
-        await AssertRightsRenderTheirRowAsync(page, held);
+        await page.InvokeAsync(() => held.SetResult([_rights]));
+
+        page.WaitForElement($"#assignee-of-{CHANGED}");
+        Assert.Equal((1, 0), renders.Since());
     }
 
     [Fact]
-    public async Task A_long_list_waits_through_one_long_stall_of_the_browser()
+    public void Rows_show_when_the_rights_to_them_cannot_be_read()
     {
-        _rowCount = LONG;
-        HoldRights();
-        IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement(".task-drop-list[aria-busy='true']");
-
-        await page.InvokeAsync(() => Clock.Advance(TaskRowEditing.WAIT * TaskRowEditing.WAIT_COUNT));
-
-        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
-    }
-
-    [Fact]
-    public void A_long_list_shows_at_once_when_the_rights_cannot_be_read()
-    {
-        _rowCount = LONG;
         Server.Fault<ITaskService>(service => service.GetRowRightsAsync(default!, default), new RefusedException(Refusal.NoConnection));
 
         IRenderedComponent<ProjectPage> page = Show();
@@ -409,29 +451,10 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
     private static string MarkupOf(IRenderedComponent<ProjectPage> page, bool isBoard) => HandlerIds().Replace(page.Find($"#{RowId(isBoard)}").OuterHtml, string.Empty);
 
-    private TaskCompletionSource<IReadOnlyList<TaskRowRights>> HoldRights() =>
-        Server.HoldNext<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default));
+    private static int DrawnRows(IRenderedComponent<ProjectPage> page) => page.FindAll(".task-item, .board-card").Count;
 
-    /// <summary>Answers <paramref name="held" /> with the rights to one task, whose row alone then renders with them.</summary>
-    private async Task AssertRightsRenderTheirRowAsync(IRenderedComponent<ProjectPage> page, TaskCompletionSource<IReadOnlyList<TaskRowRights>> held)
-    {
-        RowRenders renders = new(page);
-
-        await page.InvokeAsync(() => held.SetResult([_rights]));
-
-        page.WaitForElement($"#assignee-of-{CHANGED}");
-        Assert.Equal((1, 0), renders.Since());
-    }
-
-    /// <summary>Lets the time pass that rows wait for the rights to them.</summary>
-    private async Task WaitOutRightsAsync(IRenderedComponent<ProjectPage> page)
-    {
-        for (int wait = 0; wait < TaskRowEditing.WAIT_COUNT; wait++)
-            await page.InvokeAsync(() => Clock.Advance(TaskRowEditing.WAIT));
-    }
-
-    private static IEnumerable<string> FirstRowIds() =>
-        Enumerable.Range(1, TaskRowEditing.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
+    /// <summary>Has the first rows not drawn yet come near the window.</summary>
+    private Task NearAsync(IRenderedComponent<ProjectPage> page) => page.InvokeAsync(() => Elements.Nearing[0]());
 
     private int SubtaskReads() => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default)).Count(id => id == CHANGED);
 

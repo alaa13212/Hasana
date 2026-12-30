@@ -33,7 +33,7 @@
 
     /// <summary>Draws the row with an element id when the page has not drawn it yet; null for a page that draws every row.</summary>
     [Parameter]
-    public Action<string>? OnReach { get; set; }
+    public Func<string, Task>? OnReach { get; set; }
 
     /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
     [Parameter]
@@ -106,7 +106,6 @@
         if ((beyond ?? onward.FirstOrDefault(row => row.IsSelectable)) is not { } next)
             return Task.CompletedTask;
 
-        OnReach?.Invoke(next.ElementId);
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
         return HighlightAsync(next.ElementId, true);
     }
@@ -151,6 +150,13 @@
     /// <summary>Highlights the row with <paramref name="elementId" /> when the page lists it and highlights one.</summary>
     public Task GoToAsync(string elementId) => _isShown && PlaceOf(elementId) != NOWHERE ? HighlightAsync(elementId, true) : Task.CompletedTask;
 
+    /// <summary>Marks the highlighted and the selected rows among those the page has drawn since.</summary>
+    public void MarkDrawn()
+    {
+        if (_isShown || Selection.Rows.Count > 0)
+            StateHasChanged();
+    }
+
     /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
     public Task ChangeSelectionAsync(Func<Task> change) => _selection!.ChangeAsync(change);
 
@@ -188,13 +194,16 @@
         return Browser.HighlightAsync(null, false);
     }
 
-    private Task HighlightAsync(string elementId, bool shouldReach)
+    private async Task HighlightAsync(string elementId, bool shouldReach)
     {
         _elementId = elementId;
         _place = PlaceNow();
         _isShown = true;
-        OnReach?.Invoke(elementId);
-        return Browser.HighlightAsync(elementId, shouldReach);
+        if (OnReach is not null)
+            await OnReach(elementId);
+
+        if (_elementId == elementId)
+            await Browser.HighlightAsync(elementId, shouldReach);
     }
 
     private async Task OpenMenuAsync(RowMenuPlace place)
@@ -258,11 +267,8 @@
         }
 
         await OnMove.InvokeAsync(new RowMove((isUp ? moved[0] : moved[^1]).Id, isUp));
-        if (place == NOWHERE)
-            return;
-
-        _isShown = true;
-        await Browser.HighlightAsync(_elementId, true);
+        if (place != NOWHERE)
+            await HighlightAsync(_elementId!, true);
     }
 
     private int PlaceNow() => PlaceOf(_elementId);

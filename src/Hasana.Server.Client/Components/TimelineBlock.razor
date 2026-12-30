@@ -1,0 +1,40 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Timelines
+
+<div class="timeline-block">
+    @if (_isDrawn)
+    {
+        @ChildContent(Rows)
+    }
+    else
+    {
+        <WhenNeared Class="timeline-rows-left" Style="@($"{Rows[0].Place}; --rows: {Rows.Count.ToInvariantString()}")" OnNeared="Draw"/>
+    }
+</div>
+
+@code {
+    /// <summary>How many rows a block has at most.</summary>
+    public const int SIZE = 20;
+
+    private bool _isDrawn;
+
+    /// <summary>The rows of the block, which follow one another on the Timeline.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
+
+    /// <summary>Whether the rows are drawn before they come near the window.</summary>
+    [Parameter]
+    public bool IsDrawnFirst { get; set; }
+
+    /// <summary>Draws the rows of the block.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyList<TimelineRow>> ChildContent { get; set; } = null!;
+
+    protected override void OnParametersSet() => _isDrawn |= IsDrawnFirst;
+
+    private void Draw()
+    {
+        _isDrawn = true;
+        StateHasChanged();
+    }
+}

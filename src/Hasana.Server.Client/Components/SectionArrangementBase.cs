@@ -87,8 +87,12 @@ public abstract class SectionArrangementBase : ActingComponentBase
             return;
 
         await DropItemAsync(place);
+        await ReachItemAsync(item.Id);
         await Elements.FocusAsync(HandleIdOf(item));
     }
+
+    /// <summary>Draws the item with <paramref name="itemId" /> where it is not drawn yet.</summary>
+    protected virtual Task ReachItemAsync(long itemId) => Task.CompletedTask;
 
     /// <summary>The element id of the handle that drags <paramref name="item" />.</summary>
     protected string HandleIdOf(TaskRow item) => $"{ItemHandlePrefix}{item.Id}";

@@ -1,0 +1,148 @@
+@typeparam TItem
+@implements IDisposable
+@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserDocument Document
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@ChildContent(_drawnCount == Items.Count ? Items : Items.Take(_drawnCount).ToList())
+@if (_drawnCount < Items.Count)
+{
+    int left = Items.Count - _drawnCount;
+    <WhenNeared Class="rows-left" Style="@($"--rows: {left.ToInvariantString()}")" IsListItem="IsListItem" OnNeared="DrawMore">
+        <ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm" Text="@Localizer["ShowMoreLeft", left.ToString("N0", CultureInfo.CurrentCulture)]" data-works-offline OnClick="ShowMore"/>
+    </WhenNeared>
+}
+
+@code {
+    /// <summary>How many rows are drawn at a time.</summary>
+    public const int STEP = 20;
+
+    private int _drawnCount;
+    private int _lastCount;
+    private bool _wereAllDrawn;
+    private bool _isDisposed;
+    private bool _hasDrawnMore;
+    private object? _drawnOf;
+    private int? _placeToFocus;
+
+    /// <summary>The element id of the list, which holds nothing but these rows.</summary>
+    [Parameter, EditorRequired]
+    public string ListId { get; set; } = string.Empty;
+
+    /// <summary>All the rows, in the order they stand.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>Draws those of the rows given to it.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyList<TItem>> ChildContent { get; set; } = null!;
+
+    /// <summary>How many rows are drawn before they come near the window.</summary>
+    [Parameter]
+    public int FirstCount { get; set; } = STEP;
+
+    /// <summary>What the rows are of; for another one only the first are drawn again.</summary>
+    [Parameter]
+    public object? ItemsOf { get; set; }
+
+    /// <summary>Whether the rows are items of a list element.</summary>
+    [Parameter]
+    public bool IsListItem { get; set; } = true;
+
+    /// <summary>The lists of the page among which a row is found that has to be drawn; null for none.</summary>
+    [Parameter]
+    public RowLists<TItem>? Lists { get; set; }
+
+    /// <summary>Runs after more rows were drawn.</summary>
+    [Parameter]
+    public Action? OnDrawn { get; set; }
+
+    public void Dispose()
+    {
+        _isDisposed = true;
+        Lists?.Leave(this);
+    }
+
+    /// <summary>Draws the rows down to the one <paramref name="isSought" /> finds, a few at a time; false when the list has none.</summary>
+    public async Task<bool> TryReachAsync(Func<TItem, bool> isSought)
+    {
+        bool isFound = false;
+        while (!_isDisposed && PlaceOf(isSought) is { } place)
+        {
+            isFound = true;
+            if (place < _drawnCount)
+                break;
+
+            await InvokeAsync(DrawMore);
+            await Document.WhenDrawnAsync();
+        }
+
+        return isFound;
+    }
+
+    protected override void OnInitialized() => Lists?.Join(this);
+
+    protected override void OnParametersSet()
+    {
+        if (!Equals(ItemsOf, _drawnOf))
+        {
+            _drawnCount = 0;
+            _wereAllDrawn = false;
+        }
+        else if (_wereAllDrawn && Items.Count - _lastCount <= STEP)
+            _drawnCount = Items.Count;
+
+        _drawnOf = ItemsOf;
+        Count(Math.Max(_drawnCount, FirstCount));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_hasDrawnMore)
+        {
+            _hasDrawnMore = false;
+            OnDrawn?.Invoke();
+        }
+
+        if (_placeToFocus is not { } place)
+            return;
+
+        _placeToFocus = null;
+        await Elements.FocusRowAsync(ListId, place);
+    }
+
+    private int? PlaceOf(Func<TItem, bool> isSought)
+    {
+        for (int place = 0; place < Items.Count; place++)
+        {
+            if (isSought(Items[place]))
+                return place;
+        }
+
+        return null;
+    }
+
+    private void DrawMore()
+    {
+        Count(_drawnCount + STEP);
+        _hasDrawnMore = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Draws more rows and moves focus to the first of them.</summary>
+    private void ShowMore()
+    {
+        _placeToFocus = _drawnCount;
+        DrawMore();
+    }
+
+    private void Count(int drawn)
+    {
+        _drawnCount = Math.Min(drawn, Items.Count);
+        _lastCount = Items.Count;
+        _wereAllDrawn = _drawnCount == Items.Count;
+    }
+}
