@@ -1,7 +1,9 @@
 using Bunit;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -222,6 +224,22 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         await page.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Inbox, DefaultServerAnswers.ADMIN.Id)));
 
         Assert.Equal(["inbox-group-11", "inbox-item-14", "inbox-item-13", "inbox-item-12", "inbox-item-11", "inbox-item-3"], RowIds(page));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_item_shows_its_tasks_tags_and_a_group_about_several_tasks_shows_them_on_each_item(string code)
+    {
+        UseLanguage(code);
+        AnswerInbox(Grouped(11, 12).Select(item => item with { Tags = [new TagSummary(item.Id, $"Tag {item.Id}", TagColour.Red)] }).ToArray());
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        Assert.Empty(page.FindAll(".tag-marks"));
+
+        page.Find("#inbox-open-group-11").Click();
+
+        Assert.Equal("Tag 12", page.Find("#inbox-item-12 .tag-marks bdi").TextContent);
+        Assert.Equal("Tag 11", page.Find("#inbox-item-11 .tag-marks bdi").TextContent);
+        AssertFitsAPhone(page);
     }
 
     /// <summary>The items with <paramref name="ids" />, a minute apart, in one group.</summary>

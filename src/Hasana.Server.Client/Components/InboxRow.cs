@@ -1,4 +1,5 @@
 using Hasana.Application.Inbox;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 
@@ -32,6 +33,9 @@ public sealed record InboxRow
 
     /// <summary>The words of the row.</summary>
     public string Text => IsGroup ? Item.Group!.Text : Item.Text;
+
+    /// <summary>The Tags of the task the row is about; none for a group about more than one.</summary>
+    public IReadOnlyList<TagSummary> Tags => Items.All(item => item.TaskId == Item.TaskId) ? Item.Tags : [];
 
     /// <summary>What tells the ids of the row's elements from those of the others.</summary>
     public string Key => IsGroup ? $"group-{Item.Group!.Id.ToInvariantString()}" : Item.Id.ToInvariantString();

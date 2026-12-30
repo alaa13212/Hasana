@@ -161,6 +161,7 @@ else
                     <div class="view-tools">
                         @FilterOf(detail)
                         <SortMenu Sort="Sort" IsDescending="IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                        <FieldsMenu Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="HideTagsAsync" OnField="TurnFieldAsync"/>
                     </div>
                 </div>
             }
@@ -210,12 +211,12 @@ else
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
+                <Board @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
+                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -239,7 +240,7 @@ else
 
     /// <summary>The names in the address that each say what the page shows in place of its default.</summary>
     private static readonly string[] NAMING =
-        [ProjectLink.VIEW_QUERY, ProjectLink.SHOW_QUERY, ProjectLink.WINDOW_QUERY, ProjectLink.SINCE_QUERY, ProjectLink.GROUP_QUERY, FilterAddress.QUERY, SortAddress.QUERY];
+        [ProjectLink.VIEW_QUERY, ProjectLink.SHOW_QUERY, ProjectLink.WINDOW_QUERY, ProjectLink.SINCE_QUERY, ProjectLink.GROUP_QUERY, ProjectLink.FIELDS_QUERY, FilterAddress.QUERY, SortAddress.QUERY];
 
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
@@ -253,6 +254,8 @@ else
     private int? _ownWindowDays;
     private DateOnly? _since;
     private bool _isDoneGrouped;
+    private bool _hasTagsHidden;
+    private IReadOnlyList<long> _fieldIds = [];
     private int _opening;
 
     /// <summary>The id told to the last task added in the Calendar view, until the server gave it one of its own.</summary>
@@ -286,6 +289,10 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.GROUP_QUERY)]
     public string? GroupText { get; set; }
 
+    /// <summary>What the address has the tasks show of their Tags and Custom fields, as <see cref="FieldsAddress" /> writes it; null for the Tags alone.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.FIELDS_QUERY)]
+    public string? FieldsText { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -315,6 +322,7 @@ else
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
+        : Loaded is not null && (IsList || IsBoard) ? [new(LiveItemKind.Project, ProjectId), new(LiveItemKind.ProjectFields, ProjectId), new(LiveItemKind.ProjectTags, ProjectId)]
         : Loaded is not null ? [new(LiveItemKind.Project, ProjectId)]
         : [];
 
@@ -356,13 +364,15 @@ else
             ForgetExpandedHere();
     }
 
-    /// <summary>Shows the tasks by their completion, and grouped, as the address says.</summary>
+    /// <summary>Shows the tasks by their completion, grouped, and with their Tags and fields, as the address says.</summary>
     private void TakeUpCompletion()
     {
         PickCompletionFilterOfAddress();
         _windowDays = LayoutAddress.ReadWindow(WindowText);
         _since = LayoutAddress.ReadSince(SinceText);
         _isDoneGrouped = GroupText == ProjectLink.DONE_GROUP;
+        _hasTagsHidden = FieldsAddress.HidesTags(FieldsText);
+        _fieldIds = FieldsAddress.ReadIds(FieldsText);
     }
 
     protected override void ShowKept()
@@ -441,6 +451,8 @@ else
         _ownWindowDays = null;
         _since = null;
         _isDoneGrouped = false;
+        _hasTagsHidden = false;
+        _fieldIds = [];
         _isRenaming = false;
         ForgetExpandedHere();
     }
@@ -467,19 +479,23 @@ else
         Sort = Sort,
         IsSortDescending = IsSortDescending,
         IsDoneGrouped = _isDoneGrouped,
+        HasTagsHidden = _hasTagsHidden,
+        FieldIds = [.. _fieldIds],
     };
 
     protected override bool IsDefaultFollowed => !IsHeaderOnly;
 
-    protected override object AskedBesides => (PickedCompletionFilter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
+    protected override object AskedBesides => (PickedCompletionFilter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout, string.Join(',', _fieldIds));
 
-    protected override bool IsAddressNaming => (View ?? ShowText ?? WindowText ?? SinceText ?? GroupText) is not null || base.IsAddressNaming;
+    protected override bool IsAddressNaming => (View ?? ShowText ?? WindowText ?? SinceText ?? GroupText ?? FieldsText) is not null || base.IsAddressNaming;
 
     protected override void Show(SavedViewSettings settings)
     {
         _windowDays = settings.WindowDays;
         _since = settings.Since;
         _isDoneGrouped = settings.IsDoneGrouped;
+        _hasTagsHidden = settings.HasTagsHidden;
+        _fieldIds = [.. settings.FieldIds.Order()];
         View = LayoutAddress.Write(settings.Layout);
         base.Show(settings);
     }
@@ -491,6 +507,7 @@ else
         foreach ((string name, object? value) in LayoutAddress.WriteCompletion(settings))
             query[name] = value;
 
+        query[ProjectLink.FIELDS_QUERY] = FieldsAddress.Write(settings);
         return query;
     }
 
@@ -511,6 +528,8 @@ else
             Dictionary<string, object?> query = LayoutAddress.WriteCompletion(shown);
             if (held.IsDoneGrouped)
                 query[ProjectLink.GROUP_QUERY] ??= ProjectLink.NO_GROUP;
+
+            query[ProjectLink.FIELDS_QUERY] = FieldsAddress.Write(shown) ?? (FieldsAddress.Write(held) is null ? null : FieldsAddress.TAGS_ALONE);
 
             return query;
         }
@@ -622,7 +641,23 @@ else
         return WriteCompletionAsync();
     }
 
-    /// <summary>Names in the address which tasks the page shows by their completion, and how grouped.</summary>
+    private Task HideTagsAsync(bool isHidden)
+    {
+        _hasTagsHidden = isHidden;
+        return WriteCompletionAsync();
+    }
+
+    /// <summary>Shows the Custom field with <paramref name="fieldId" /> as a column, or no more when it is one.</summary>
+    private Task TurnFieldAsync(long fieldId)
+    {
+        _fieldIds = _fieldIds.Contains(fieldId) ? _fieldIds.Where(id => id != fieldId).ToList() : [.. _fieldIds.Append(fieldId).Order()];
+        return WriteCompletionAsync();
+    }
+
+    /// <summary>What the page shows of the Tags and Custom fields of the tasks of <paramref name="detail" />.</summary>
+    private ShownColumns ColumnsOf(ProjectDetail detail) => new(!_hasTagsHidden, detail.Fields.Where(field => _fieldIds.Contains(field.Id)).ToList());
+
+    /// <summary>Names in the address which tasks the page shows by their completion, how grouped, and with which Tags and fields.</summary>
     private Task WriteCompletionAsync() => MoveToAsync(Spelled(Navigation.GetUriWithQueryParameters(CompletionQuery)));
 
     /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>

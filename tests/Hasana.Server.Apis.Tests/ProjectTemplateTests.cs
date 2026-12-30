@@ -221,6 +221,28 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_view_shows_the_fields_of_the_project_or_template_it_is_carried_to_without_those_taken_out()
+    {
+        long source = await SetUpProjectAsync();
+        long notes = await Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = source, Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
+        long risk = (await Mona.Fields.GetProjectFieldsAsync(source, Ct)).Single(field => field.Name == "Risk").Id;
+        await Views(Mona).CreateViewAsync(new NewViewForm { Target = PageOf(source), Name = "Fields", Settings = new SavedViewSettings { HasTagsHidden = true, FieldIds = [risk, notes] } }, Ct);
+        long template = await SaveAsync(source, (Mona, _cast.ArtId));
+
+        ProjectTemplateDetail held = await Templates(Mona).GetTemplateAsync(template, Ct);
+        Assert.Equal(held.Fields.Select(field => field.Id!.Value).Order(), held.Views[0].Settings.FieldIds);
+        ProjectTemplateForm form = await FormAsync(Mona, template);
+        form.Fields = form.Fields.Where(field => field.Name == "Risk").ToList();
+        await Templates(Mona).ChangeTemplateAsync(form, Ct);
+        Assert.Single((await Templates(Mona).GetTemplateAsync(template, Ct)).Views[0].Settings.FieldIds);
+
+        long made = (await Templates(Mona).CreateProjectAsync(Using(template, (Mona, _cast.ArtId)), Ct)).ProjectId;
+        SavedViewSettings copied = await SettingsOfAsync(made, Assert.Single((await Views(Mona).GetViewsAsync(PageOf(made), Ct)).Views).Id);
+        Assert.True(copied.HasTagsHidden);
+        Assert.Equal((await Mona.Fields.GetProjectFieldsAsync(made, Ct)).Select(field => field.Id), copied.FieldIds);
+    }
+
+    [Fact]
     public async Task A_view_that_filters_by_a_section_taken_out_of_the_template_says_the_section_is_gone()
     {
         long source = await SetUpProjectAsync();

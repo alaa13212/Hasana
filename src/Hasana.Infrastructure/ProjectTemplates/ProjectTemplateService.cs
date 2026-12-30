@@ -402,8 +402,10 @@ internal sealed class ProjectTemplateService(
     private async Task ReplaceViewsAsync(ProjectTemplateForm form, IReadOnlyDictionary<long, long> sectionIds, CancellationToken cancellationToken)
     {
         await db.SavedViews.Where(view => view.ProjectTemplateId == form.TemplateId).ExecuteDeleteAsync(cancellationToken);
+        List<long> fieldIds = await db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == form.TemplateId).Select(field => field.Id).ToListAsync(cancellationToken);
         foreach (TemplateViewForm answer in form.Views)
         {
+            answer.Settings.FieldIds = answer.Settings.FieldIds.Intersect(fieldIds).ToList();
             SavedView view = new() { Name = answer.Name.Trim(), IsDefault = answer.IsDefault, Page = SavedViewPage.Project, ProjectTemplateId = form.TemplateId, SavedAt = clock.GetUtcNow() };
             answer.Settings.WriteTo(view, sectionIds);
             db.SavedViews.Add(view);

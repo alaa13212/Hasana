@@ -20,6 +20,20 @@
             <ToggleField Id="@($"{Id}-descending")" Label="@Localizer["SortDescending"]" @bind-Value="_draft.Settings.IsSortDescending"/>
         }
         <ToggleField Id="@($"{Id}-done")" Label="@Localizer["GroupDone"]" @bind-Value="_draft.Settings.IsDoneGrouped"/>
+        @if (_draft.Settings.Layout is ViewLayout.List or ViewLayout.Board)
+        {
+            <FormSection Legend="@Localizer["ShownOnTasks"]">
+                <ToggleField Id="@($"{Id}-tags")" Label="@Localizer["Tags"]" Value="!_draft.Settings.HasTagsHidden" ValueChanged="isShown => _draft.Settings.HasTagsHidden = !isShown" ValueExpression="() => _draft.Settings.HasTagsHidden"/>
+                @if (_draft.Settings.Layout == ViewLayout.List)
+                {
+                    @foreach (TemplateFieldForm field in Fields)
+                    {
+                        long fieldId = field.Id!.Value;
+                        <ToggleField @key="fieldId" Id="@($"{Id}-field-{fieldId}")" Label="@field.Name" IsTypedLabel="true" Value="_draft.Settings.FieldIds.Contains(fieldId)" ValueChanged="_ => TurnField(fieldId)" ValueExpression="() => _draft.Settings.HasTagsHidden"/>
+                    }
+                }
+            </FormSection>
+        }
         <FormSection Legend="@Localizer["FilterBuilder"]">
             <FilterGroupEditor Id="@($"{Id}-filter")" Group="_where" Setup="Setup" OnChanged="StateHasChanged"/>
         </FormSection>
@@ -58,6 +72,10 @@
     [Parameter, EditorRequired]
     public FilterEditorSetup Setup { get; set; } = null!;
 
+    /// <summary>The template's saved Custom fields, which a view can show as columns.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TemplateFieldForm> Fields { get; set; } = [];
+
     /// <summary>Takes the view as the person leaves it, or refuses it.</summary>
     [Parameter, EditorRequired]
     public Func<TemplateViewForm, Task> Send { get; set; } = null!;
@@ -69,6 +87,13 @@
     {
         _draft = View is null ? new TemplateViewForm() : JsonSerializer.Deserialize<TemplateViewForm>(JsonSerializer.Serialize(View))!;
         _where = _draft.Settings.Where ?? new FilterGroup();
+    }
+
+    /// <summary>Has the view show the field with <paramref name="fieldId" /> as a column, or no more when it does.</summary>
+    private void TurnField(long fieldId)
+    {
+        if (!_draft.Settings.FieldIds.Remove(fieldId))
+            _draft.Settings.FieldIds.Add(fieldId);
     }
 
     private Task SendAsync(TemplateViewForm form)

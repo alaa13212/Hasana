@@ -325,7 +325,7 @@ A coloured label that people put on tasks: one for the whole workspace, matched 
 _Avoid_: Label, Mention
 
 **Named view**:
-A page's layout, filter, sort and grouping saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
+A page's layout, filter, sort, grouping and shown Tags and Custom fields saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
 _Avoid_: Saved view, custom view, tab (a tab is a layout)
 
 **Subtask**:
@@ -584,7 +584,7 @@ The date a reviewer should give a verdict by, one per Deliverable, set in Workin
 ## Views and filters
 
 **Saved view**:
-A named record of a page's layout (list, board, calendar or timeline), filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
+A named record of a page's layout (list, board, calendar or timeline), filter, sort, grouping and shown Tags and Custom fields. The Page default is the one a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:

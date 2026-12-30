@@ -15273,4 +15273,10 @@
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>{0} added tasks are hidden by the filter.</value>
   </data>
+  <data name="ShownOnTasks" xml:space="preserve">
+    <value>Show on tasks</value>
+  </data>
+  <data name="MoreTags" xml:space="preserve">
+    <value>More tags: {0}</value>
+  </data>
 </root>

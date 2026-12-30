@@ -22,6 +22,7 @@ internal static class ProjectPageQuery
             Sort = isByDate ? TaskSort.Position : shown.Sort,
             IsSortDescending = !isByDate && shown.IsSortDescending,
             Where = shown.Where,
+            FieldIds = isByDate ? [] : shown.FieldIds,
             Layout = shown.Layout,
             ShouldReadDateRights = isByDate,
             ShouldReadDependencies = isByDate,
@@ -32,7 +33,7 @@ internal static class ProjectPageQuery
 
     /// <summary>Whether a page that read its project before it knew its default asks again to show it as the default's <paramref name="settings" /> say.</summary>
     public static bool IsAskedAnewFor(SavedViewSettings settings) =>
-        settings.Layout is not (ViewLayout.List or ViewLayout.Board) || !settings.IsSameBesidesLayout(new SavedViewSettings { IsDoneGrouped = settings.IsDoneGrouped });
+        settings.Layout is not (ViewLayout.List or ViewLayout.Board) || !settings.IsSameBesidesLayout(new SavedViewSettings { IsDoneGrouped = settings.IsDoneGrouped, HasTagsHidden = settings.HasTagsHidden });
 
     private static bool IsByDate(ViewLayout layout) => layout is ViewLayout.Timeline or ViewLayout.Calendar;
 }

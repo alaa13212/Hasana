@@ -74,6 +74,7 @@ internal sealed class TaskService(
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
+    ITaskRowFacetReader rowFacets,
     ITaskRowRightsReader rowRights,
     IGivenLikes likes,
     IGivenAppreciations appreciations,
@@ -97,6 +98,7 @@ internal sealed class TaskService(
         List<SectionView> subtasks = await ReadSubtasksAsync(taskId, new TaskRowsReader(scope, workingCalendar.Today), cancellationToken);
         IReadOnlyList<PersonSummary> followers = await facets.ReadFollowersAsync(task.Id, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesWithSectionsAsync(task.Id, cancellationToken);
+        IReadOnlyList<TaskFieldView> fields = await facets.ReadFieldsAsync(task.Id, homes, cancellationToken);
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
@@ -113,10 +115,10 @@ internal sealed class TaskService(
             TeamRights = teamRights,
             Description = description,
             DescriptionHtml = descriptionHtml,
-            SubtaskSections = subtasks,
+            SubtaskSections = await rowFacets.AddToAsync(subtasks, fields.Select(field => field.FieldId).ToList(), cancellationToken),
             CanAssign = await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             Homes = homes,
-            Fields = await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
+            Fields = fields,
             Tags = await facets.ReadTagsAsync(task.Id, homes, cancellationToken),
             Followers = followers,
             CanAddToProject = isReadThroughProject && scope.CanWorkOnProjects,

@@ -8,6 +8,7 @@
     <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
     @ChildContent
 </div>
+<TagMarks Tags="Tags"/>
 @if (Note is not null)
 {
     <div class="card-note">@Note</div>
@@ -68,6 +69,10 @@
     /// <summary>Whether the card says who has the task; false where every card is the reader's own.</summary>
     [Parameter]
     public bool IsAssigneeShown { get; set; } = true;
+
+    /// <summary>The Tags the card shows under the task's name; empty for none.</summary>
+    [Parameter]
+    public IReadOnlyList<TagSummary> Tags { get; set; } = [];
 
     /// <summary>Whether the card shows the task's likes, from the first one on.</summary>
     [Parameter]

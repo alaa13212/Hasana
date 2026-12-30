@@ -6,14 +6,14 @@
 
 <PageSection Id="template-views-section" Heading="@Localizer["Views"]" Hint="@Localizer["TemplateViewsHint"]">
     <Actions>
-        <TemplateViewDialog Id="new-template-view" Title="@Localizer["NewView"]" Kind="Kind" Setup="Setup" Send="AddAsync"/>
+        <TemplateViewDialog Id="new-template-view" Title="@Localizer["NewView"]" Kind="Kind" Setup="Setup" Fields="Fields" Send="AddAsync"/>
     </Actions>
     <ChildContent>
         <ItemList TItem="TemplateViewForm" Id="template-views" Items="Views" IsPlain="true" EmptyText="@Localizer["NoTemplateViews"]" ItemKey="view => view">
             <ItemTemplate Context="view">
                 @{ int index = IndexOf(view); }
                 <TemplateViewLine View="view"/>
-                <TemplateViewDialog Id="@($"template-view-{index}")" Title="@Localizer["EditNamed", view.Name.Isolated()]" View="view" Kind="Kind" Setup="Setup" Send="changed => ReplaceAsync(view, changed)"/>
+                <TemplateViewDialog Id="@($"template-view-{index}")" Title="@Localizer["EditNamed", view.Name.Isolated()]" View="view" Kind="Kind" Setup="Setup" Fields="Fields" Send="changed => ReplaceAsync(view, changed)"/>
                 <ActionButton Id="@($"remove-view-{index}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
                               AriaLabel="@Localizer["RemoveMember", view.Name.Isolated()]" OnClick="() => ViewsChanged.InvokeAsync(Views.Where(other => other != view).ToList())"/>
             </ItemTemplate>
@@ -36,6 +36,10 @@
     /// <summary>What the conditions of a view's filter offer.</summary>
     [Parameter, EditorRequired]
     public FilterEditorSetup Setup { get; set; } = null!;
+
+    /// <summary>The template's saved Custom fields, which a view can show as columns.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TemplateFieldForm> Fields { get; set; } = [];
 
     private int IndexOf(TemplateViewForm view) => Views.Index().First(item => item.Item == view).Index;
 

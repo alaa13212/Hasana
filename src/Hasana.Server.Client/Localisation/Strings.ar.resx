@@ -15273,4 +15273,10 @@
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
   </data>
+  <data name="ShownOnTasks" xml:space="preserve">
+    <value>إظهار مع المهام</value>
+  </data>
+  <data name="MoreTags" xml:space="preserve">
+    <value>وسوم أخرى: {0}</value>
+  </data>
 </root>

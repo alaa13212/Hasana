@@ -12,8 +12,8 @@ internal static class SavedViewExtensions
     private const long MISSING_SECTION_ID = 0;
 
     /// <summary>
-    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section and Form its conditions name replaced
-    ///     as <paramref name="ids" /> say.
+    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section and Form its conditions name and each Custom field it shows
+    ///     replaced as <paramref name="ids" /> say.
     /// </summary>
     public static SavedView Copy(this SavedView view, SetupIds ids)
     {
@@ -22,7 +22,9 @@ internal static class SavedViewExtensions
         foreach (FilterCondition condition in filter?.AllConditions().Where(condition => condition.Field == FilterField.Form) ?? [])
             condition.RenameIds(ids.FormOf);
 
-        SavedViewSettings.From(view, filter).WriteTo(copy, ids.Sections);
+        SavedViewSettings settings = SavedViewSettings.From(view, filter);
+        settings.FieldIds = settings.FieldIds.Where(ids.Fields.ContainsKey).Select(id => ids.Fields[id]).ToList();
+        settings.WriteTo(copy, ids.Sections);
         return copy;
     }
 
