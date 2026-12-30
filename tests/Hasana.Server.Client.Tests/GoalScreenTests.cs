@@ -729,7 +729,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Workspace admins and the leads of teams with no team above them", "People who work on the team's projects")]
-    [InlineData("ar", "مديرو مساحة العمل وقادة الفرق", "من يعملون على مشاريع الفريق")]
+    [InlineData("ar", "مسؤولو مساحة العمل وقادة الفرق", "من يعملون على مشاريع الفريق")]
     public void A_goal_made_Private_is_shared_with_the_people_picked_and_says_who_reads_it_already(string code, string ofOrganisation, string ofTeam)
     {
         UseLanguage(code);
@@ -800,7 +800,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Delete goal", "Its sub-goals and connected work stay as they are. A workspace admin can restore it for 30 days.")]
-    [InlineData("ar", "حذف الهدف", "وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.")]
+    [InlineData("ar", "حذف الهدف", "وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مسؤول مساحة العمل استعادته خلال 30 يومًا.")]
     public void Deleting_the_goal_asks_first_and_then_leads_to_the_list_it_was_in(string code, string delete, string words)
     {
         UseLanguage(code);

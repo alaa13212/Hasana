@@ -140,7 +140,7 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     [InlineData("en", LATE_TASK, "Only a lead or Dispatcher of Lighting can change these dates.")]
     [InlineData("en", DONE_TASK, "A closed task's dates cannot be changed.")]
     [InlineData("en", ELSEWHERE, "This task belongs to another project. Open it to change its dates.")]
-    [InlineData("ar", ASKED, "في الوارد: يُحدَّد تاريخها حين يلتزم الفريق")]
+    [InlineData("ar", ASKED, "في طلبات الفريق: يُحدَّد تاريخها حين يلتزم الفريق")]
     public async Task Trying_to_drag_a_task_that_stays_says_why(string code, long taskId, string words)
     {
         UseLanguage(code);

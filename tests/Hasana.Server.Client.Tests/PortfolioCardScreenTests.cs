@@ -70,7 +70,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake,Goals", "Status,Projects,Dates")]
-    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق,الأهداف", "الحالة,المشاريع,التواريخ")]
+    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,في طلبات الفريق,الأهداف", "الحالة,المشاريع,التواريخ")]
     public void A_card_leaves_out_the_columns_that_never_apply_to_its_kind_of_item(string code, string backlog, string rollup)
     {
         UseLanguage(code);

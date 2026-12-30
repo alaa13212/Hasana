@@ -367,7 +367,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Intake", "Art intake")]
-    [InlineData("ar", "طلبات الفريق", "وارد Art")]
+    [InlineData("ar", "طلبات الفريق", "طلبات فريق Art")]
     public void A_lead_sees_each_groups_dated_Intake_tasks_above_its_members_and_drags_one_onto_a_member_to_assign_it(string code, string row, string pane)
     {
         UseLanguage(code);

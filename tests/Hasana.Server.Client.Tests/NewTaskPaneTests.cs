@@ -245,7 +245,7 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
     [InlineData("en", true, TeamSource.Hasana, "you can add yourself to a team", "/teams")]
     [InlineData("ar", true, TeamSource.Hasana, "يمكنك إضافة نفسك إلى فريق", "/teams")]
     [InlineData("en", false, TeamSource.ProviderGroups, "ask a workspace admin which group to join", null)]
-    [InlineData("ar", false, TeamSource.ProviderGroups, "اسأل مشرف مساحة العمل", null)]
+    [InlineData("ar", false, TeamSource.ProviderGroups, "اسأل مسؤول مساحة العمل", null)]
     [InlineData("en", true, TeamSource.ProviderGroups, "join a group there", "/admin/team-source")]
     [InlineData("ar", true, TeamSource.ProviderGroups, "انضم هناك إلى مجموعة", "/admin/team-source")]
     public async Task Without_a_project_to_add_to_it_says_how_the_person_can_join_a_team(string code, bool isAdmin, TeamSource source, string joining, string? address)

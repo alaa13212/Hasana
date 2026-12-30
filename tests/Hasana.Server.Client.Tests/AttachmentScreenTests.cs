@@ -109,7 +109,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Remove brief.pdf? A workspace admin can restore it for 30 days.", "Remove", "Keep it")]
-    [InlineData("ar", "هل تريد إزالة brief.pdf؟ يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.", "إزالة", "إبقاؤه")]
+    [InlineData("ar", "هل تريد إزالة brief.pdf؟ يستطيع مسؤول مساحة العمل استعادته خلال 30 يومًا.", "إزالة", "إبقاؤه")]
     public void Taking_an_attachment_off_asks_in_its_place(string code, string question, string remove, string keep)
     {
         UseLanguage(code);

@@ -799,7 +799,7 @@
     <value>No active workspace admin has a password. Under Invite people, invite one by their email so that they set one first.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
-    <value>Only workspace admins can do this.</value>
+    <value>Only a workspace admin can do this.</value>
   </data>
   <data name="RefusalInvalidAdminSignInLink" xml:space="preserve">
     <value>This link has been used or has expired. Run the admin-link command again for a new one.</value>
@@ -15754,7 +15754,7 @@
     <value>A task typically took {0}</value>
   </data>
   <data name="ReportGlanceEmpty" xml:space="preserve">
-    <value>Nothing completed in the last 8 weeks.</value>
+    <value>No completed task counts in the last 8 weeks.</value>
   </data>
   <data name="WeekBars" xml:space="preserve">
     <value>{0}, week by week</value>

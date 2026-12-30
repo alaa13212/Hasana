@@ -95,7 +95,7 @@ public sealed class PeopleAccessTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Make workspace admin", "Make \u2068Sara\u2069 a workspace admin?")]
-    [InlineData("ar", "تعيين مسؤولًا لمساحة العمل", "هل تريد تعيين \u2068Sara\u2069 مسؤولًا لمساحة العمل؟")]
+    [InlineData("ar", "تعيين مسؤول لمساحة العمل", "هل تريد تعيين \u2068Sara\u2069 مسؤولًا لمساحة العمل؟")]
     public void Making_a_workspace_admin_asks_first(string code, string action, string title)
     {
         Open(code);

@@ -23,6 +23,9 @@ public sealed class LanguageTests
 {
     private const double MINIMUM_COVERAGE = 0.8;
     private const string ARABIC_INDIC_DIGITS = @"[٠-٩۰-۹]";
+    private const string OTHER_WORDS_FOR_WORKSPACE_ADMIN = "مشرف|مدير[^ ]* (?:ل|على )?مساحة";
+    private const string OTHER_WORD_FOR_ORGANISATION = "مؤسسة";
+    private const string WORD_FOR_INBOX = @"\b[^\Wم]*وارد\b";
 
     private static readonly ResourceManager RESOURCES = new(typeof(Strings).FullName!, typeof(Strings).Assembly);
 
@@ -136,6 +139,19 @@ public sealed class LanguageTests
         Assert.Contains(RESOURCES.GetString("OtherReason", CultureInfo.GetCultureInfo(code)), OrganisationSettings.OTHER_REASON_NAMES);
 
     [Fact]
+    public void Arabic_has_one_word_for_the_workspace_admin_and_one_for_the_Organisation() =>
+        Assert.All(ArabicTexts(), text =>
+        {
+            Assert.DoesNotMatch(OTHER_WORDS_FOR_WORKSPACE_ADMIN, text.Arabic);
+            if (!text.Key.Contains("GitHub", StringComparison.Ordinal))
+                Assert.DoesNotContain(OTHER_WORD_FOR_ORGANISATION, text.Arabic, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void Arabic_keeps_the_word_of_the_Inbox_from_the_Intake() =>
+        Assert.All(ArabicTexts().Where(text => !text.English.Contains("Inbox", StringComparison.Ordinal)), text => Assert.DoesNotMatch(WORD_FOR_INBOX, text.Arabic));
+
+    [Fact]
     public void An_Arabic_string_with_no_translation_falls_back_to_English()
     {
         ResourceManagerStringLocalizerFactory factory = new(Options.Create(new LocalizationOptions()), NullLoggerFactory.Instance);
@@ -148,6 +164,12 @@ public sealed class LanguageTests
         Assert.Equal("مترجم", translated.Value);
         Assert.False(missing.ResourceNotFound);
         Assert.Equal("English only", missing.Value);
+    }
+
+    private static List<(string Key, string English, string Arabic)> ArabicTexts()
+    {
+        CultureInfo arabic = CultureInfo.GetCultureInfo(Language.ARABIC.Code);
+        return Keys(arabic).Select(key => (key, RESOURCES.GetString(key, CultureInfo.InvariantCulture) ?? string.Empty, RESOURCES.GetString(key, arabic)!)).ToList();
     }
 
     private static HashSet<string> Keys(CultureInfo culture)

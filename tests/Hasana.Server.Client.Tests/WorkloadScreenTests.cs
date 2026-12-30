@@ -254,7 +254,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Only members of the team or a team above it, and workspace admins, can open its workload.")]
-    [InlineData("ar", "يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح عبء عمله.")]
+    [InlineData("ar", "يستطيع أعضاء الفريق أو فريق أعلى منه ومسؤولو مساحة العمل فقط فتح عبء عمله.")]
     public void Someone_who_may_not_open_it_is_told_why(string code, string message)
     {
         UseLanguage(code);
