@@ -21,9 +21,10 @@ public static class RepeatText
         _ => localizer.Every(repeat.Unit, repeat.Interval),
     };
 
+    /// <summary>The names of <paramref name="days" /> as one line.</summary>
+    public static LocalizedString DayNames(this IStringLocalizer<Strings> localizer, IEnumerable<DayOfWeek> days) =>
+        localizer.ListOfWords(days.Select(CultureInfo.CurrentCulture.DateTimeFormat.GetDayName));
+
     private static LocalizedString Every(this IStringLocalizer<Strings> localizer, RepeatUnit unit, int interval) =>
         interval == 1 ? localizer[$"RepeatEvery{unit}"] : localizer[$"RepeatEveryN{unit}s".PluralKey(interval), interval];
-
-    private static LocalizedString DayNames(this IStringLocalizer<Strings> localizer, IEnumerable<DayOfWeek> days) =>
-        localizer.ListOfWords(days.Select(CultureInfo.CurrentCulture.DateTimeFormat.GetDayName));
 }

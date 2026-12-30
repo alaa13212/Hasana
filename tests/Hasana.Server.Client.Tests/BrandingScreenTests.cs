@@ -161,6 +161,43 @@ public sealed class BrandingScreenTests : LocalisedContextBase
         Assert.Equal("Changes saved.", section.Find("[role=status]").TextContent);
     }
 
+    [Theory]
+    [InlineData("#colour-picker")]
+    [InlineData("#colour")]
+    [InlineData("#logo")]
+    [InlineData("#logo-remove")]
+    [InlineData("#remove-colours")]
+    public void The_note_that_the_branding_was_saved_goes_with_the_next_change(string changed)
+    {
+        UseLanguage("en");
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor", LogoId = 7, Colour = "#0a5c36", DarkColour = "#7fd1a5" });
+        Branding.Picked = new PickedLogo(new LogoUpload { Content = [1] }, PREVIEW);
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+        section.Find("#branding-form").Submit();
+        Assert.Equal("Changes saved.", section.Find("#branding-saved").TextContent);
+
+        if (changed.Contains("remove", StringComparison.Ordinal))
+            section.Find(changed).Click();
+        else
+            section.Find(changed).Change("#1b4f9c");
+
+        Assert.Empty(section.FindAll("#branding-saved"));
+    }
+
+    [Fact]
+    public void The_note_that_the_branding_was_saved_goes_as_a_later_save_is_refused()
+    {
+        UseLanguage("en");
+        AnswerBranding(new OrganisationBranding { Name = "Al-Noor" });
+        IRenderedComponent<BrandingSection> section = Render<BrandingSection>();
+        section.Find("#branding-form").Submit();
+        Server.Refuse<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default), Refusal.MissingOrganisationName);
+
+        section.Find("#branding-form").Submit();
+
+        Assert.Empty(section.FindAll("#branding-saved"));
+    }
+
     [Fact]
     public void Removing_a_picked_main_logo_drops_the_picked_dark_one_too()
     {

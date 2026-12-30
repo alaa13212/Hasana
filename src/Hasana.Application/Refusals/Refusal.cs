@@ -1755,4 +1755,10 @@ public enum Refusal
 
     /// <summary>Someone asked to review or decide is deactivated.</summary>
     AskedPersonDeactivated,
+
+    /// <summary>Someone else changed an organisation setting after the admin who changes it too had read it.</summary>
+    OrganisationSettingChangedMeanwhile,
+
+    /// <summary>A change of the organisation settings does not say, or says only in part, what the settings were when the admin read them.</summary>
+    IncompleteSettingsBefore,
 }

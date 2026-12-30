@@ -1,8 +1,8 @@
 @attribute [Route(OrganisationSettingsPage.ROUTE)]
 @layout SettingsArea
-@using Hasana.Application.Refusals
+@inherits AdminPageBase
+@using RefusalCode = Hasana.Application.Refusals.Refusal
 @using Hasana.Application.Settings
-@using Hasana.Application.SignIn
 @using Hasana.Application.Validation
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Organisations
@@ -11,18 +11,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["OrganisationSettings"]">
-    @if (!Person.IsWorkspaceAdmin)
-    {
-        <p>@Localizer.Name(Refusal.NotWorkspaceAdmin)</p>
-    }
-    else if (_form is null)
-    {
-        <Loading/>
-    }
-    else
-    {
+    <AdminOnly Refused="Refusal">
+        @if (_form is null)
+        {
+            <Loading/>
+            return;
+        }
+
         <section class="flex flex-col gap-2">
-            <RefusalForm Model="_form" Send="ChangeAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="ShowSavedAsync">
+            <RefusalForm Model="_form" Send="ChangeAsync" SavedNoteId="settings-saved" SubmitText="@Localizer["SaveChanges"]" OnAccepted="ReloadAsync" OnRefused="ShowRefusedAsync">
+                <TimeZoneField Id="time-zone" @bind-Value="_form.TimeZone"/>
+                <DaysOfWeekField Id="work-week" Legend="@Localizer.Name(OrganisationSetting.WorkWeek)" @bind-Value="_form.WorkWeek"/>
+                <p class="field-hint">@Localizer["CalendarChangeHint"]</p>
+                <LanguageField Id="default-language" Legend="@Localizer.Name(OrganisationSetting.DefaultLanguage)" @bind-Value="_form.DefaultLanguage"/>
                 <NumberField Id="member-capacity" Label="@Localizer.Name(OrganisationSetting.MemberCapacity)" Hint="@Localizer["MemberCapacityHint"]"
                              @bind-Value="_form.MemberCapacity"/>
                 <NumberField Id="backlog-completion-window" Label="@Localizer.Name(OrganisationSetting.BacklogCompletionWindow)"
@@ -31,7 +32,7 @@
                                RowLabel="ReasonLabel" FixedLast="@Localizer["OtherReason"]" MaxLength="OrganisationSettings.MAX_DUE_DATE_REASON_PRESET_LENGTH"
                                @bind-Value="_form.DueDateReasonPresets"/>
                 <NumberField Id="attachment-size-limit" Label="@Localizer["AttachmentSizeLimitMegabytes"]"
-                             Hint="@Localizer["AttachmentSizeLimitHint", _uploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
+                             Hint="@Localizer["AttachmentSizeLimitHint", _settings!.UploadCeilingMegabytes]" @bind-Value="_form.AttachmentSizeLimitMegabytes"/>
                 <OptionField TValue="int" Id="goal-year-start" Label="@Localizer.Name(OrganisationSetting.GoalYearStart)" Items="MONTHS" ItemText="month => month.MonthName()"
                              @bind-Value="_form.GoalYearStartMonth"/>
                 <p class="field-hint">@Localizer["GoalYearStartHint"]</p>
@@ -55,24 +56,20 @@
                 <ToggleField Id="named-figures" Label="@Localizer.Name(OrganisationSetting.NamedFigures)" @bind-Value="_form.HasNamedFigures"/>
                 <p class="field-hint">@Localizer["NamedFiguresHint"]</p>
             </RefusalForm>
-            @if (_isSaved)
-            {
-                <p class="text-success" role="status">@Localizer["ChangesSaved"]</p>
-            }
         </section>
 
-        <WeeklyCapacityDefaults/>
+        <WeeklyCapacityDefaults OnChanged="ReloadAsync"/>
 
-        <BrandingSection OnSaved="LoadChangesAsync"/>
+        <BrandingSection OnChanged="ReloadAsync"/>
 
-        <TurnstileSection OnChanged="LoadChangesAsync"/>
+        <TurnstileSection OnChanged="ReloadAsync"/>
 
         <PageSection Id="change-list" Heading="@Localizer["ChangeList"]">
             <SettingChangeList Changes="_changes"/>
         </PageSection>
 
         <ReleaseLine/>
-    }
+    </AdminOnly>
 </SettingsLayout>
 
 @code {
@@ -84,47 +81,45 @@
     private static readonly IReadOnlyList<int> HOURS = Enumerable.Range(0, HourOfDayAttribute.HOURS).ToList();
 
     private OrganisationSettingsForm? _form;
-    private int _uploadCeilingMegabytes;
+
+    /// <summary>The settings as last read; null until then.</summary>
+    private OrganisationSettings? _settings;
+
     private IReadOnlyList<SettingChange> _changes = [];
-    private bool _isSaved;
+
+    /// <summary>How many Forms turning Public forms on makes public, none while it is on.</summary>
     private int _formsBecomingPublic;
 
-    /// <summary>The person signed in, as the shell passes them down.</summary>
-    [CascadingParameter]
-    private SignedInPerson Person { get; set; } = null!;
-
-    protected override async Task OnInitializedAsync()
+    protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
-        if (!Person.IsWorkspaceAdmin)
-            return;
-
-        Task<OrganisationSettings> read = SettingsService.GetAsync(CancellationToken.None);
-        Task changes = LoadChangesAsync();
-        OrganisationSettings settings = await read;
-        await changes;
-        _uploadCeilingMegabytes = settings.UploadCeilingMegabytes;
-        await CountFormsBecomingPublicAsync(settings.CanOpenFormsToAnyone);
-        _form = settings.ToForm();
+        Task<OrganisationSettings> settings = SettingsService.GetAsync(cancellationToken);
+        Task<IReadOnlyList<SettingChange>> changes = SettingsService.GetChangesAsync(cancellationToken);
+        Task<int> forms = SettingsService.CountFormsOpenToAnyoneAsync(cancellationToken);
+        await Task.WhenAll(settings, changes, forms);
+        _settings = await settings;
+        _changes = await changes;
+        _formsBecomingPublic = _settings.CanOpenFormsToAnyone ? 0 : await forms;
+        if (_form is null)
+            _form = _settings.ToForm();
+        else
+            _form.Take(_settings);
     }
 
-    private Task ChangeAsync(OrganisationSettingsForm form)
+    /// <summary>Saves the settings the admin changed; they are then what the admin last read.</summary>
+    private async Task ChangeAsync(OrganisationSettingsForm form)
     {
-        _isSaved = false;
-        return SettingsService.ChangeAsync(form, CancellationToken.None);
+        OrganisationSettingValues sent = form.ToEdit().After;
+        await SettingsService.ChangeAsync(form, CancellationToken.None);
+        form.Before = sent;
     }
 
-    /// <summary>Says that the changes were saved, then reads what they changed.</summary>
-    private async Task ShowSavedAsync()
+    /// <summary>Reads the page again, and shows what someone else changed meanwhile when the save was refused for it.</summary>
+    private async Task ShowRefusedAsync(RefusalCode refusal)
     {
-        _isSaved = true;
-        await Task.WhenAll(LoadChangesAsync(), CountFormsBecomingPublicAsync(_form!.CanOpenFormsToAnyone));
+        await ReloadAsync();
+        if (refusal == RefusalCode.OrganisationSettingChangedMeanwhile)
+            _form!.Take(_settings!, shouldDropOvertaken: true);
     }
-
-    /// <summary>Counts the Forms that turning Public forms on makes public, none while <paramref name="isOn" />.</summary>
-    private async Task CountFormsBecomingPublicAsync(bool isOn) =>
-        _formsBecomingPublic = isOn ? 0 : await SettingsService.CountFormsOpenToAnyoneAsync(CancellationToken.None);
-
-    private async Task LoadChangesAsync() => _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
 
     private string ReasonLabel(int number) => Localizer["ReasonNumber", number];
 }

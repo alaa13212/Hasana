@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Organisations;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Settings;
@@ -10,13 +11,14 @@ public interface IOrganisationSettingsService
     Task<OrganisationSettings> GetAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Applies <paramref name="form" /> and lists each setting it changes in the change list; refuses with
-    ///     <see cref="Refusal.NotWorkspaceAdmin" /> unless the session's person is a workspace admin.
+    ///     Applies what <paramref name="form" /> changes of the settings the admin read and lists each in the change list; refuses with <see cref="Refusal.NotWorkspaceAdmin" />, with
+    ///     <see cref="Refusal.IncompleteSettingsBefore" /> when the form lacks some of the settings read, and with <see cref="Refusal.OrganisationSettingChangedMeanwhile" /> when
+    ///     someone else changed one of those it changes since.
     /// </summary>
     Task ChangeAsync(OrganisationSettingsForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     How many Forms that take answers are open to anyone, and so are Public forms once <see cref="OrganisationSettings.CanOpenFormsToAnyone" /> is on;
+    ///     How many Forms that take answers are open to anyone, and so are Public forms once <see cref="OrganisationSettingValues.CanOpenFormsToAnyone" /> is on;
     ///     refuses with <see cref="Refusal.NotWorkspaceAdmin" /> unless the session's person is a workspace admin.
     /// </summary>
     Task<int> CountFormsOpenToAnyoneAsync(CancellationToken cancellationToken);

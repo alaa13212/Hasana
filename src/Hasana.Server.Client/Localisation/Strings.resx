@@ -117,6 +117,27 @@
   <data name="OrganisationSettings" xml:space="preserve">
     <value>Organisation settings</value>
   </data>
+  <data name="OrganisationSettingTimeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="OrganisationSettingWorkWeek" xml:space="preserve">
+    <value>Work week</value>
+  </data>
+  <data name="OrganisationSettingDefaultLanguage" xml:space="preserve">
+    <value>Workspace default language</value>
+  </data>
+  <data name="OrganisationSettingWeeklyCapacity" xml:space="preserve">
+    <value>Weekly capacity default</value>
+  </data>
+  <data name="CalendarChangeHint" xml:space="preserve">
+    <value>Another time zone or work week moves no dates. What is late or due today follows it at once.</value>
+  </data>
+  <data name="RefusalIncompleteSettingsBefore" xml:space="preserve">
+    <value>Nothing was saved: the settings as you last read them are missing or incomplete. Reload the page, then try again.</value>
+  </data>
+  <data name="RefusalOrganisationSettingChangedMeanwhile" xml:space="preserve">
+    <value>Nothing was saved: someone else changed a setting you changed too. It now shows their value. Check it, then save again.</value>
+  </data>
   <data name="OrganisationSettingMemberCapacity" xml:space="preserve">
     <value>Member capacity</value>
   </data>

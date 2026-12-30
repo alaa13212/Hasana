@@ -447,7 +447,7 @@ internal static class DefaultServerAnswers
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
         server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
 
-        server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
+        server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { TimeZone = "Asia/Riyadh", WorkWeek = SetupForm.DEFAULT_WORK_WEEK, UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
         server.Answer<ITurnstileService, TurnstileSettings>(service => service.GetSettingsAsync(default), new TurnstileSettings(null, TurnstileKeyState.Unchecked));
         server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), 0);
