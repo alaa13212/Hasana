@@ -324,11 +324,12 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     public async Task A_stalled_task_a_deleted_project_passes_on_is_told_to_the_lead_of_the_next_project()
     {
         long engines = await Cast.EngLead.CreateProjectAsync("Engines", Cast.EngineeringId);
-        await Cast.Workspace.Admin.Homes.AddHomeAsync(new AddHomeForm { TaskId = Cast.TaskId, ProjectId = engines }, Ct);
+        await SetArtRoleAsync(Cast.EngLead, TeamRole.Member);
+        await Cast.EngLead.Homes.AddHomeAsync(new AddHomeForm { TaskId = Cast.TaskId, ProjectId = engines }, Ct);
         await StallWithoutAuthorAsync();
         await UntilToldOfStallAsync(Cast.Lina);
 
-        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).DeleteProjectAsync(Cast.ProjectId, Ct);
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Lina.Browser).DeleteProjectAsync(Cast.ProjectId, Ct);
 
         await UntilToldOfStallAsync(Cast.EngLead);
     }
