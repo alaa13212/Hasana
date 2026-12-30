@@ -43,11 +43,11 @@ public sealed class SlackTieTests(PostgresContainer postgres) : DailyCheckTestsB
         SlackTieView tie = Assert.Single(await Ties.TieAsync(To(Mona), Ct));
         Assert.Equal((RAMIS_ACCOUNT, "rami", Mona.Id, "Mona Al-Saud"), (tie.AccountId, tie.AccountName, tie.PersonId, tie.PersonName));
         await PassAndRunAsync(HOUR);
-        Assert.Contains("Mona Al-Saud|1|0|❌", RowsOf(ReportsIn()[^1]));
+        Assert.Contains("Mona Al-Saud|1|0|❌|❌", RowsOf(ReportsIn()[^1]));
 
         Assert.Empty(await Ties.RemoveAsync(tie.Id, Ct));
         await PassAndRunAsync(DAY);
-        Assert.Contains("rami|–|–|–", RowsOf(ReportsIn()[^1]));
+        Assert.Contains("rami|–|–|–|❌", RowsOf(ReportsIn()[^1]));
         Assert.Equal([("", "Mona Al-Saud rami"), ("Mona Al-Saud rami", "")], await ChangesOfAsync(OrganisationSetting.SlackTie));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSlackTie, () => Ties.RemoveAsync(tie.Id, Ct));
     }
@@ -276,7 +276,7 @@ public sealed class SlackTieTests(PostgresContainer postgres) : DailyCheckTestsB
 
         Assert.Empty(await Ties.GetAsync(Ct));
         await PassAndRunAsync(HOUR);
-        Assert.Contains("Omar Salem|0|0|❌", RowsOf(Assert.Single(ReportsIn())));
+        Assert.Contains("Omar Salem|0|0|❌|❌", RowsOf(Assert.Single(ReportsIn())));
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackAccountTaken, () => LinkAsync(Mona, RAMIS_ACCOUNT));
     }
 
@@ -365,7 +365,7 @@ public sealed class SlackTieTests(PostgresContainer postgres) : DailyCheckTestsB
         Assert.Null(Assert.Single((await Ties.FindUnrecognisedAsync(Ct)).Accounts).Suggestion);
         Assert.Single(await Ties.TieAsync(To(Mona), Ct));
         await PassAndRunAsync(HOUR);
-        Assert.Contains("Mona Al-Saud|0|0|❌", RowsOf(Assert.Single(ReportsIn())));
+        Assert.Contains("Mona Al-Saud|0|0|❌|❌", RowsOf(Assert.Single(ReportsIn())));
     }
 
     [Fact]

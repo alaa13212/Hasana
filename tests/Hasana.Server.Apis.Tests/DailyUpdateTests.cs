@@ -181,6 +181,16 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
         Assert.All(Slack.Messages, message => Assert.Equal(CHANNEL, message["channel"]!.GetValue<string>()));
     }
 
+    [Fact]
+    public async Task Someone_the_check_skips_is_not_mentioned()
+    {
+        await ChangeAsync(await MakeAsync(), form => form.LeftOut = [new ChannelMember(RAMIS_ACCOUNT, string.Empty)]);
+
+        await PassAndRunAsync(HOUR);
+
+        Assert.Equal([$"{LEAD} {HUDA}"], OpeningOf(Assert.Single(ReportsIn())));
+    }
+
     private static JsonObject Parse(string message) => JsonNode.Parse(message)!.AsObject();
 
     /// <summary>The report of a check made now in <paramref name="language" /> that mentions people for <paramref name="reasons" />.</summary>
