@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question (#1071): what should a Pull request look like on a task?
+     Four cards inside the Review section of a task, switched by the bar, the arrow keys or #a, #b, #c, #d:
+       A  headline: the state and title lead, facts under them, one line per reviewer
+       B  one line: a row that says it all and unfolds, made for tasks with several pull requests
+       C  path: opened, reviewed, merged as steps, with the reviewers under the step they hold
+       D  labelled facts: after the owner's sample from Asana, each fact under its own label
+     Outcome: the owner chose D with the reviewer lines of A, which is what D shows now. A, B and C stay for comparison.
+     Settled before: the card shows only GitHub's side and sits inside its Deliverable; the Review repeats one line for the round;
+     who opened it, size, branches and last read show; test results do not.
+     Invented data, in memory only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull request card prototype</title>
+<style>
+:root{color-scheme:light dark;
+--b1:light-dark(oklch(100% 0 0),oklch(21.5% .006 250));--b2:light-dark(oklch(97.2% .003 160),oklch(18.5% .006 250));--b3:light-dark(oklch(91.5% .004 160),oklch(30% .008 250));
+--fg:light-dark(oklch(24% .012 250),oklch(93% .006 250));--mut:light-dark(oklch(48% .01 250),oklch(72% .01 250));
+--pri:light-dark(oklch(47% .085 172),oklch(70% .1 172));
+--ok:light-dark(oklch(48% .12 155),oklch(74% .13 155));--mrg:light-dark(oklch(50% .14 285),oklch(75% .12 285));--err:light-dark(oklch(53% .19 25),oklch(73% .16 25));--chg:light-dark(oklch(52% .12 62),oklch(80% .13 68));--warn:var(--chg)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b2);color:var(--fg);font:15px/1.45 Inter,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit}button{cursor:pointer}p,h1,h2,h3,h4,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[dir=rtl] svg.flip{transform:scaleX(-1)}
+.mut{color:var(--mut)}.sm{font-size:13px}.num{unicode-bidi:isolate;direction:ltr;white-space:nowrap}
+.add{color:var(--ok)}.del{color:var(--err)}
+/* the task around it */
+#stage{padding:20px 16px 110px;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:flex-start}
+.pane{width:560px;max-width:100%;background:var(--b1);border:1px solid var(--b3);border-radius:10px;padding:18px 20px 22px}
+.phone .pane{width:390px;padding:16px 14px}
+.cap{font:600 12px system-ui;color:var(--mut);margin-bottom:12px}
+.pane h1{font-size:20px;line-height:1.3;margin-bottom:14px;letter-spacing:-.01em}
+.facts{display:grid;grid-template-columns:110px 1fr;gap:7px 12px;font-size:14px;margin-bottom:20px}.facts dt{color:var(--mut)}.facts dd{margin:0}
+.rv{border:1px solid var(--b3);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.rvh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.rvh h2{font-size:15px}.rvh .due{margin-inline-start:auto;font-size:14px;color:var(--mut)}.rvh .due.late{color:var(--err);font-weight:500}
+.rvh p{flex-basis:100%;font-size:14px;color:var(--mut)}
+.dot{display:inline-flex;gap:6px;align-items:center;font-size:14px;font-weight:500}.dot::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.dl{display:flex;flex-direction:column;gap:7px}.dl h3{font-size:14px;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.dl h3 .dot{font-weight:500;font-size:13px}
+/* shared by the cards */
+.t-draft{--t:var(--mut)}.t-open{--t:var(--ok)}.t-merged{--t:var(--mrg)}.t-closed{--t:var(--err)}
+.soft{background:color-mix(in oklab,var(--t) 15%,var(--b1));color:var(--t)}
+.av{width:22px;height:22px;border-radius:50%;background:color-mix(in oklab,var(--fg) 14%,var(--b1));display:inline-grid;place-items:center;font-size:10px;font-weight:600;flex:none;text-transform:uppercase}
+.v{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;white-space:nowrap}.v svg{width:16px;height:16px}.v-ok{color:var(--ok)}.v-chg{color:var(--chg)}.v-ask{color:var(--mut)}.v-merged{color:var(--mrg)}.v-closed{color:var(--err)}
+.nt{flex:1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.v-ok,.v-chg,.v-ask{flex:none}.stand.v{flex:initial;white-space:normal}
+.alert{display:flex;gap:8px;color:var(--warn);font-size:13px;align-items:flex-start}.alert svg{width:16px;height:16px;margin-top:1px}
+.br{display:inline-flex;align-items:center;gap:5px;max-width:100%}.br svg{width:14px;height:14px;color:var(--mut)}
+.br bdi{font:12px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;background:color-mix(in oklab,var(--fg) 7%,transparent);border-radius:4px;padding:1px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title{overflow-wrap:anywhere}
+/* A headline */
+.A{border:1px solid var(--b3);border-radius:8px;overflow:hidden;background:var(--b1)}
+.A .top{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;padding:12px;position:relative}.A .top:hover{background:color-mix(in oklab,var(--fg) 4%,transparent)}
+.A .tile{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;grid-row:span 2;margin-top:2px}.A .tile svg{width:22px;height:22px}
+.A .title{font-weight:600;font-size:15px;line-height:1.35}.A .title a::after{content:"";position:absolute;inset:0}
+.A .meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:var(--mut)}.A .meta b{color:var(--t);font-weight:600}
+.A .more{grid-column:2;display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;font-size:13px;margin-top:5px}
+.A .who{border-top:1px solid var(--b3);padding:8px 12px}.A .who li{display:flex;gap:8px;align-items:center;min-height:30px;font-size:14px}.A .who .v{margin-inline-start:auto}
+.A .stand{font-size:14px;font-weight:500;padding:4px 0}
+.A .foot{padding:7px 12px;background:var(--b2);font-size:12.5px;color:var(--mut)}.A .alert{padding:8px 12px;border-top:1px solid var(--b3)}
+/* B one line */
+.B{border:1px solid var(--b3);border-radius:8px;background:var(--b1)}
+.B .row{display:flex;align-items:center;gap:10px;padding:7px 6px 7px 10px;min-height:46px}[dir=rtl] .B .row{padding:7px 10px 7px 6px}
+.B .pill{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 10px 3px 7px;font-size:13px;font-weight:600;flex:none}[dir=rtl] .B .pill{padding:3px 7px 3px 10px}.B .pill svg{width:16px;height:16px}
+.B .title{flex:1;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.B.on .title{white-space:normal;overflow:visible}
+.B .stack{display:flex}.B .stack .av{margin-inline-start:-3px;box-shadow:0 0 0 2px var(--b1)}
+.B .fold{border:0;background:none;border-radius:6px;width:34px;height:34px;display:grid;place-items:center;color:var(--mut);flex:none}.B .fold:hover{background:color-mix(in oklab,var(--fg) 8%,transparent);color:var(--fg)}.B.on .fold svg{transform:rotate(180deg)}
+.B dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0;padding:10px 12px 12px;border-top:1px solid var(--b3);font-size:13.5px}.B dt{color:var(--mut)}.B dd{margin:0}
+.B dd li{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;padding-bottom:5px}.B .alert{padding:0 12px 10px}
+.phone .B .row{flex-wrap:wrap}.phone .B .title{order:5;flex-basis:100%;white-space:normal;padding-inline-end:6px;padding-bottom:4px}.phone .B .stack{margin-inline-start:auto}
+/* D labelled facts */
+.D{border:1px solid var(--b3);border-radius:10px;background:var(--b1)}
+.D .hd{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--b3);position:relative}.D .hd:hover{background:color-mix(in oklab,var(--fg) 4%,transparent)}
+.D .gh{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;grid-row:span 2;background:var(--fg);color:var(--b1)}.D .gh svg{width:23px;height:23px;fill:currentColor;stroke:none}
+.D .title{font-weight:600;font-size:15px;line-height:1.35}.D .title a::after{content:"";position:absolute;inset:0}.D .hd p{font-size:13px;color:var(--mut)}
+.D dl{margin:0;padding:12px 14px 4px;display:flex;flex-wrap:wrap;gap:12px 26px}.D dt{font-size:12.5px;color:var(--mut);margin-bottom:3px}.D dd{margin:0;font-size:14px;min-height:24px;display:flex;align-items:center;gap:6px}
+.D dd.v{font-size:14px}.D .state{color:var(--t);font-weight:500}.D .wide{flex-basis:100%}.D .wide dd{flex-wrap:wrap;gap:5px 14px}
+.D .who{margin-top:10px;border-top:1px solid var(--b3);padding:8px 14px 0}.D .who li{display:flex;gap:8px;align-items:center;min-height:30px;font-size:14px}
+.D .foot{padding:8px 14px 11px;font-size:12.5px;color:var(--mut)}.D .alert{padding:8px 14px 2px}
+/* C path */
+.C{background:var(--b2);border-radius:10px;padding:14px}
+.C .title{font-weight:600;font-size:15px;line-height:1.35}.C .meta{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;align-items:center}
+.C ol{margin-top:14px}.C li.s{display:grid;grid-template-columns:28px 1fr;gap:0 10px;position:relative;padding-bottom:14px}.C li.s:last-child{padding-bottom:0}
+.C li.s:not(:last-child)::before{content:"";position:absolute;inset-inline-start:13px;top:28px;bottom:0;width:2px;background:var(--b3)}.C li.s.done:not(:last-child)::before{background:color-mix(in oklab,var(--ok) 55%,var(--b3))}
+.C .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--b3);color:var(--mut);background:var(--b2)}.C .n svg{width:15px;height:15px}
+.C .done .n{border-color:transparent;background:color-mix(in oklab,var(--ok) 18%,var(--b1));color:var(--ok)}
+.C .now .n{border-color:var(--n);color:var(--n)}.C .full .n{border-color:transparent;background:var(--n);color:var(--b1)}
+.C .s h4{font-size:14px;font-weight:600;line-height:28px}.C .todo h4{color:var(--mut);font-weight:500}.C .s p{font-size:13px;color:var(--mut)}
+.C .s ul li{display:flex;gap:8px;align-items:center;font-size:13.5px;min-height:28px}.C .s ul .v{margin-inline-start:auto}
+.C .foot{font-size:12.5px;color:var(--mut);margin-top:12px}.C .alert{margin-top:10px}
+/* prototype controls */
+.bar{position:fixed;inset-inline:0;bottom:14px;margin:auto;width:max-content;max-width:calc(100% - 20px);background:#111;color:#fff;border-radius:14px;padding:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font:13px system-ui;box-shadow:0 8px 30px #0007;z-index:9;border:1px solid #444}
+.bar button,.bar select{background:#2c2c2c;color:#fff;border:0;border-radius:8px;padding:7px 10px;min-height:34px}.bar button:hover{background:#444}.bar .nm{font-weight:600;min-width:120px;text-align:center}
+</style>
+</head>
+<body>
+<main id="stage"></main>
+<nav class="bar" id="bar" aria-label="Prototype controls"></nav>
+<script>
+const ui={v:'d',s:'all',lang:'en',phone:0,dark:1,open:{}};
+const T=(e,a)=>ui.lang=='ar'?a:e;
+const I=(d,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d.split('|').map(x=>`<path d="${x}"/>`).join('')}</svg>`;
+const dots='M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M4 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M6 8v8';
+const IC={open:dots+'|M11 6h5a2 2 0 0 1 2 2v8|M14 9l-3 -3l3 -3',draft:dots+'|M18 11h.01|M18 6h.01',closed:dots+'|M18 11v5|M16 4l4 4|M20 4l-4 4',
+merged:'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M15 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M7 8v8|M7 8a4 4 0 0 0 4 4h4',
+ok:'M5 12l5 5l10 -10',chg:'M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4|M13.500 6.500l4 4',ask:'M12 7v5l3 3|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0',x:'M18 6l-12 12|M6 6l12 12',
+go:'M5 12h14|M13 18l6 -6|M13 6l6 6',down:'M6 9l6 6l6 -6',warn:'M12 9v4|M12 16h.01|M10.300 3.900l-8.200 14.100a2 2 0 0 0 1.700 3h16.400a2 2 0 0 0 1.700 -3l-8.200 -14.100a2 2 0 0 0 -3.400 0'};
+const ST={draft:['Draft','مسودة'],open:['Open','مفتوح'],merged:['Merged','مدموج'],closed:['Closed','مغلق']};
+const V={ok:['Approved','وافق'],chg:['Asked for changes','طلب تعديلات'],ask:['Asked to review','بانتظار مراجعته']};
+const A3=['3 hours ago','قبل 3 ساعات'],A2=['20 minutes ago','قبل 20 دقيقة'],D1=['yesterday','أمس'];
+const base={st:'open',t:'Save the cart when a player leaves the store',n:482,by:'omar-dev',at:['2 days ago','قبل يومين'],from:'feature/keep-cart',to:'main',f:6,a:128,d:34,read:['1 minute ago','قبل دقيقة'],r:[]};
+const S={
+ none:{n:['Open, nobody asked','مفتوح ولم يُطلب من أحد'],p:{},rs:'wait',rl:['Round 1, waiting for a review on GitHub','الجولة 1، بانتظار مراجعة على GitHub']},
+ wait:{n:['Open, waiting on two people','مفتوح بانتظار شخصين'],p:{r:[['sara-k','ask'],['yousef99','ask']]},rs:'wait',rl:['Round 1, waiting for a review on GitHub','الجولة 1، بانتظار مراجعة على GitHub'],due:['Late since yesterday','متأخرة منذ أمس'],late:1},
+ draft:{n:['Draft','مسودة'],p:{st:'draft'},rs:'wait',rl:['Round 1, starts when the draft is ready','الجولة 1، تبدأ حين تجهز المسودة']},
+ changes:{n:['Changes requested','طُلبت تعديلات'],p:{r:[['sara-k','chg',A3],['yousef99','ok',A2],['store-reviews','ask']]},rs:'chg',rl:['Round 1, changes requested on GitHub 3 hours ago','الجولة 1، طُلبت تعديلات على GitHub قبل 3 ساعات']},
+ approved:{n:['Approved, must be merged too','موافَق عليه ويلزم دمجه'],p:{r:[['sara-k','ok',A2],['yousef99','ok',A3]]},rs:'wait',rl:['Round 2, approved on GitHub, waiting to be merged','الجولة 2، تمت الموافقة على GitHub بانتظار الدمج']},
+ merged:{n:['Merged','مدموج'],p:{st:'merged',end:['20 minutes ago','قبل 20 دقيقة'],r:[['sara-k','ok',A3]]},rs:'ok',rl:['Round 2, approved on GitHub 3 hours ago','الجولة 2، تمت الموافقة على GitHub قبل 3 ساعات']},
+ closed:{n:['Closed without merging','أُغلق دون دمج'],p:{st:'closed',end:D1,r:[['sara-k','chg',D1]]},rs:'rej',rl:['Round 1, closed on GitHub yesterday','الجولة 1، أُغلق على GitHub أمس']},
+ differ:{n:['Task finished, still open on GitHub','المهمة منتهية وما زال مفتوحًا على GitHub'],p:{r:[['sara-k','ok',D1]]},rs:'ok',rl:['Round 1, approved on GitHub yesterday','الجولة 1، تمت الموافقة على GitHub أمس'],done:1},
+ unread:{n:['GitHub cannot be read','تعذّرت قراءة GitHub'],p:{bad:1,read:['4 hours ago','قبل 4 ساعات'],r:[['sara-k','ask']]},rs:'wait',rl:['Round 1, waiting for a review on GitHub','الجولة 1، بانتظار مراجعة على GitHub']},
+ long:{n:['Long title and branch names','عنوان وأسماء فروع طويلة'],p:{t:'Move every purchase check of the store, the season pass and the clan shop to the new receipt service and drop the old one',from:'feature/HSN-1842-receipt-service-for-store-season-pass-and-clan-shop',to:'release/2026.12',f:143,a:12840,d:9311,r:[['a-very-long-github-user-name-here','chg',A3],['sara-k','ask']]},rs:'chg',rl:['Round 3, changes requested on GitHub 3 hours ago','الجولة 3، طُلبت تعديلات على GitHub قبل 3 ساعات']},
+ several:{n:['Three pull requests on one task','ثلاثة طلبات سحب في مهمة'],many:[['Game client','عميل اللعبة',{st:'merged',end:A3,r:[['sara-k','ok',D1]]},'ok'],['Server','الخادم',{t:'Keep carts for seven days',n:91,by:'yousef99',from:'keep-carts',f:3,a:57,d:4,r:[['omar-dev','chg',A3]]},'chg'],['Admin tools','أدوات الإدارة',{t:'Show a saved cart to support',n:17,from:'show-cart',f:9,a:210,d:12,r:[['sara-k','ask']]},'wait']],rs:'chg',rl:['1 of 3 approved, changes requested on Server','وُوفق على 1 من 3، وطُلبت تعديلات على الخادم']}};
+const RS={wait:['In review','قيد المراجعة','var(--chg)'],ok:['Approved','موافَق عليها','var(--pri)'],chg:['Changes requested','مطلوب تعديلات','oklch(70% .15 62)'],rej:['Review rejected','رُفضت المراجعة','var(--err)']};
+const dot=k=>`<span class="dot" style="--c:${RS[k][2]}">${T(...RS[k])}</span>`;
+const av=n=>`<span class="av" aria-hidden="true">${n.slice(0,2)}</span>`,nm=n=>`<bdi style="overflow-wrap:anywhere">${n}</bdi>`;
+const verdict=([n,v,t])=>`<span class="v v-${v}">${I(IC[v])}${T(...V[v])}</span>`;
+const size=p=>`<span class="num"><span class="add">+${p.a.toLocaleString('en')}</span> <span class="del">&minus;${p.d.toLocaleString('en')}</span></span> <span class="mut">${T(`in ${p.f} files`,`في ${p.f} ملفات`)}</span>`;
+const br=p=>`<span class="br" title="${p.from} → ${p.to}"><bdi dir="ltr">${p.from}</bdi>${I(IC.go,'flip')}<bdi dir="ltr" style="flex:none">${p.to}</bdi></span>`;
+const link=p=>`<a href="#" dir="auto">${p.t}</a>`,ref=p=>`<bdi dir="ltr">acme/store#${p.n}</bdi>`;
+const list=a=>a.map(nm).join(T(' and ',' و'));
+const standing=p=>{const by=k=>p.r.filter(r=>r[1]==k).map(r=>r[0]);
+ if(p.st=='merged')return['merged','merged',T('Merged ','دُمج ')+T(...p.end)];if(p.st=='closed')return['closed','x',T('Closed without merging ','أُغلق دون دمج ')+T(...p.end)];
+ if(p.st=='draft')return['ask','draft',T('Not ready for review yet','ليس جاهزًا للمراجعة بعد')];
+ if(by('chg').length)return['chg','chg',list(by('chg'))+T(' asked for changes',' طلب تعديلات')];
+ if(by('ok').length)return['ok','ok',T('Approved, ready to merge','موافَق عليه وجاهز للدمج')];
+ return by('ask').length?['ask','ask',T('Waiting for ','بانتظار ')+list(by('ask'))]:['ask','ask',T('No review yet, nobody is asked','لا مراجعة بعد ولم يُطلب من أحد')]};
+const alertOf=p=>p.bad?`<p class="alert" role="alert">${I(IC.warn)}<span>${T('GitHub cannot be read. This is what it said ','تعذّرت قراءة GitHub. هذا ما ورد ')+T(...p.read)}.</span></p>`:'';
+const foot=p=>`${T('GitHub decides this review.','القرار في هذه المراجعة لـ GitHub.')} ${p.bad?'':T('Read ','قُرئ ')+T(...p.read)}`;
+const opened=p=>T(`opened by `,`فتحه `)+nm(p.by)+' '+T(...p.at);
+const card={
+a:p=>{const[c,i,w]=standing(p);const plain=!p.r.length||['merged','closed','draft'].includes(p.st);
+ return`<article class="A t-${p.st}"><div class="top"><span class="tile soft">${I(IC[p.st])}</span><h4 class="title">${link(p)}</h4><p class="meta"><b>${T(...ST[p.st])}</b><span>${ref(p)}</span><span>${opened(p)}</span></p><p class="more">${br(p)}<span>${size(p)}</span></p></div>${alertOf(p)}<div class="who">${plain?`<p class="stand v v-${c}">${I(IC[i])}<span>${w}</span></p>`:''}<ul>${p.r.map(r=>`<li>${av(r[0])}<span class="nt">${nm(r[0])}${r[2]?`<span class="mut sm">${T(...r[2])}</span>`:''}</span>${verdict(r)}</li>`).join('')}</ul></div><p class="foot">${foot(p)}</p></article>`},
+b:p=>{const[c,i,w]=standing(p),k=p.n+p.st+p.t.length+c+(p.key||''),on=ui.open[k];
+ return`<article class="B t-${p.st} ${on?'on':''}"><div class="row"><span class="pill soft">${I(IC[p.st])}${T(...ST[p.st])}</span><h4 class="title">${link(p)}</h4>${['open'].includes(p.st)?`<span class="v v-${c}" title="${w.replace(/<[^>]+>/g,'')}">${I(IC[i])}${c=='ok'?T('Approved','موافَق عليه'):c=='chg'?T('Changes','تعديلات'):T('Waiting','بانتظار')}</span>`:''}${p.r.length?`<span class="stack">${p.r.slice(0,3).map(r=>av(r[0])).join('')}</span>`:''}<button class="fold" data-k="${k}" aria-expanded="${!!on}" aria-label="${T('Details of the pull request','تفاصيل طلب السحب')}">${I(IC.down)}</button></div>${alertOf(p)}${on?`<dl><dt>${T('Now','الآن')}</dt><dd class="v v-${c}" style="white-space:normal">${w}</dd>${p.r.length?`<dt>${T('Reviews','المراجعات')}</dt><dd><ul>${p.r.map(r=>`<li>${nm(r[0])}${verdict(r)}${r[2]?`<span class="mut sm">${T(...r[2])}</span>`:''}</li>`).join('')}</ul></dd>`:''}<dt>${T('Opened','فُتح')}</dt><dd>${nm(p.by)} <span class="mut">${T(...p.at)}</span></dd><dt>${T('Branches','الفروع')}</dt><dd>${br(p)}</dd><dt>${T('Size','الحجم')}</dt><dd>${size(p)}</dd><dt>GitHub</dt><dd>${ref(p)} <span class="mut">${T('read ','قُرئ ')+T(...p.read)}</span></dd></dl>`:''}</article>`},
+c:p=>{const[c,i,w]=standing(p),end=p.st=='merged'||p.st=='closed',ok=c=='ok'||(p.st=='merged');const vs=p.r.map(r=>`<li>${av(r[0])}<span class="nt">${nm(r[0])}${r[2]?`<span class="mut sm">${T(...r[2])}</span>`:''}</span>${verdict(r)}</li>`).join('');
+ const step=(cl,col,ic,h,b='')=>`<li class="s ${cl}" style="--n:${col}" ${cl.includes('now')?'aria-current="step"':''}><span class="n">${I(ic)}</span><div><h4>${h}</h4>${b}</div></li>`;
+ return`<article class="C t-${p.st}"><h4 class="title">${link(p)}</h4><p class="meta"><span>${ref(p)}</span>${br(p)}<span>${size(p)}</span></p><ol>`
+ +(p.st=='draft'?step('now','var(--mut)',IC.draft,T('Draft','مسودة'),`<p>${opened(p)}</p>`):step('done','',IC.open,T('Opened','فُتح'),`<p>${T('by ','فتحه ')+nm(p.by)+' '+T(...p.at)}</p>`))
+ +(p.st=='draft'?step('todo','',IC.ask,T('Review','المراجعة')):step(ok?'done':end?'todo':'now',c=='chg'?'var(--chg)':'var(--fg)',ok?IC.ok:c=='chg'?IC.chg:IC.ask,ok?T('Approved','موافَق عليه'):c=='chg'?T('Changes requested','طُلبت تعديلات'):p.r.length?T('In review','قيد المراجعة'):T('No review yet','لا مراجعة بعد'),vs?`<ul>${vs}</ul>`:!end?`<p>${T('Nobody is asked','لم يُطلب من أحد')}</p>`:''))
+ +(p.st=='merged'?step('full','var(--mrg)',IC.merged,T('Merged','مدموج'),`<p>${T(...p.end)}</p>`):p.st=='closed'?step('full','var(--err)',IC.x,T('Closed without merging','أُغلق دون دمج'),`<p>${T(...p.end)}</p>`):step(ok?'now':'todo','var(--ok)',IC.merged,ok?T('Ready to merge','جاهز للدمج'):T('Merge','الدمج')))
+ +`</ol>${alertOf(p)}<p class="foot">${foot(p)}</p></article>`}};
+const GH='M12 .5C5.650 .5 .5 5.650 .5 12c0 5.080 3.290 9.390 7.860 10.910.580.110.790-.250.790-.560v-2c-3.200.700-3.870-1.370-3.870-1.370-.520-1.330-1.280-1.680-1.280-1.680-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.690 1.250 3.350.960.100-.750.400-1.250.730-1.540-2.550-.290-5.240-1.280-5.240-5.690 0-1.250.450-2.280 1.180-3.080-.120-.290-.510-1.460.110-3.040 0 0 .970-.310 3.160 1.180a11 11 0 0 1 5.760 0c2.190-1.490 3.150-1.180 3.150-1.180.630 1.580.240 2.750.120 3.040.740.800 1.180 1.830 1.180 3.080 0 4.420-2.690 5.390-5.250 5.680.410.360.780 1.060.780 2.130v3.160c0 .310.210.670.800.560A11.500 11.500 0 0 0 23.500 12C23.500 5.650 18.350 .5 12 .5z';
+card.d=p=>{const[c,i]=standing(p),has=k=>p.r.some(r=>r[1]==k);const k=has('chg')?'chg':has('ok')?'ok':'ask';
+ const word=k=='chg'?T('Changes requested','طُلبت تعديلات'):k=='ok'?T('Approved','موافَق عليه'):p.st=='draft'?T('Not ready yet','ليس جاهزًا بعد'):has('ask')?T('Waiting for a review','بانتظار مراجعة'):T('Nobody asked yet','لم يُطلب من أحد');
+ const f=(l,v,cl='',dd='')=>`<div class="${cl}"><dt>${l}</dt><dd class="${dd}">${v}</dd></div>`;
+ return`<article class="D t-${p.st}"><div class="hd"><span class="gh">${I(GH)}</span><h4 class="title">${link(p)}</h4><p>${ref(p)}</p></div>${alertOf(p)}<dl>${f(T('Review on GitHub','المراجعة على GitHub'),I(IC[k])+word,'','v v-'+k)}${f(T('Pull request','طلب السحب'),I(IC[p.st])+T(...ST[p.st])+(p.end?` <span class="mut sm">${T(...p.end)}</span>`:''),'','state')}${f(T('Size','الحجم'),`<span>${size(p)}</span>`)}${f(T('Branches','الفروع'),br(p),'wide')}</dl>${p.r.length?`<ul class="who">${p.r.map(r=>`<li>${av(r[0])}<span class="nt">${nm(r[0])}${r[2]?`<span class="mut sm">${T(...r[2])}</span>`:''}</span>${verdict(r)}</li>`).join('')}</ul>`:''}<p class="foot">${opened(p).replace(/^o/,'O')} &middot; ${T('read from GitHub ','قُرئ من GitHub ')+T(...p.read)}</p></article>`};
+const P=(o,key)=>({...base,...o,key});
+const pane=k=>{const s=S[k];const parts=s.many?s.many.map((m,i)=>`<section class="dl"><h3>${T(m[0],m[1])} ${dot(m[3])}</h3>${card[ui.v](P(m[2],k+i))}</section>`).join(''):card[ui.v](P(s.p,k));
+ return`<section class="pane"><p class="cap">${T(...s.n)}</p>${ui.s=='all'?'':`<h1>${T('Players lose their cart when they leave the store','يفقد اللاعبون سلتهم عند مغادرة المتجر')}</h1><dl class="facts"><dt>${T('Assignee','المسؤول')}</dt><dd>${T('Omar','عمر')}</dd><dt>${T('Due date','تاريخ الاستحقاق')}</dt><dd>${T('Thursday','الخميس')}</dd><dt>${T('Status','الحالة')}</dt><dd>${dot(s.rs)}</dd></dl>`}<section class="rv"><div class="rvh"><h2>${T('Review','المراجعة')}</h2>${dot(s.rs)}<span class="due ${s.late?'late':''}">${s.done?T('Task completed','اكتملت المهمة'):['ok','rej'].includes(s.rs)?'':T(...(s.due||['Due Thursday','تُستحق الخميس']))}</span><p>${T(...s.rl)}</p></div>${parts}</section></section>`};
+const NM={a:'A  Headline',b:'B  One line',c:'C  Path',d:'D  Chosen'};
+function draw(){document.documentElement.style.colorScheme=ui.dark?'dark':'light';const st=document.getElementById('stage');st.dir=ui.lang=='ar'?'rtl':'ltr';st.lang=ui.lang;st.className=ui.phone?'phone':'';
+ st.innerHTML=(ui.s=='all'?Object.keys(S):[ui.s]).map(pane).join('');
+ document.getElementById('bar').innerHTML=`<button data-v="-1" aria-label="Previous design">&larr;</button><span class="nm">${NM[ui.v]}</span><button data-v="1" aria-label="Next design">&rarr;</button><select id="scn" aria-label="Situation"><option value="all">All situations</option>${Object.entries(S).map(([k,s])=>`<option value="${k}" ${ui.s==k?'selected':''}>${s.n[0]}</option>`).join('')}</select><button data-t="lang">${ui.lang=='ar'?'English':'العربية'}</button><button data-t="phone">${ui.phone?'Desktop':'Phone'}</button><button data-t="dark">${ui.dark?'Light':'Dark'}</button>`;
+ try{history.replaceState(null,'','#'+[ui.v,ui.s,ui.lang,ui.phone?'phone':'',ui.dark?'dark':'light'].filter(Boolean).join('-'))}catch{}}
+const turn=d=>{ui.v='abcd'[('abcd'.indexOf(ui.v)+d+4)%4];draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b)return;if(b.tagName=='A')return e.preventDefault();const{v,t,k}=b.dataset;if(v)turn(+v);else if(k){ui.open[k]=!ui.open[k];draw();document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({preventScroll:true})}else if(t){ui[t]=t=='lang'?(ui.lang=='ar'?'en':'ar'):ui[t]?0:1;draw()}});
+document.addEventListener('change',e=>{if(e.target.id=='scn'){ui.s=e.target.value;draw();scrollTo(0,0)}});
+document.addEventListener('keydown',e=>{if(/SELECT|INPUT/.test(e.target.tagName))return;if(e.key=='ArrowLeft')turn(-1);if(e.key=='ArrowRight')turn(1)});
+for(const x of location.hash.slice(1).split('-')){if(x&&'abcd'.includes(x))ui.v=x;if(S[x]||x=='all')ui.s=x;if(x=='ar')ui.lang='ar';if(x=='phone')ui.phone=1;if(x=='light')ui.dark=0;if(x=='unfolded')ui.all=1}
+if(innerWidth<560)ui.phone=1;
+draw();
+</script>
+</body>
+</html>
