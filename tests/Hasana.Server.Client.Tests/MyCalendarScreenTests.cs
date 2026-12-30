@@ -150,9 +150,9 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
 
         await page.Find(ADD_TENTH).ClickAsync();
 
-        Assert.Contains(none, page.Find($"{FORM} #no-project-help").TextContent, StringComparison.Ordinal);
-        Assert.NotEmpty(page.FindAll($"{FORM} #no-project-note"));
-        Assert.Empty(page.FindAll("#no-project-task"));
+        Assert.Contains(none, page.Find($"{FORM} #calendar-no-project-help").TextContent, StringComparison.Ordinal);
+        Assert.NotEmpty(page.FindAll($"{FORM} #calendar-no-project-note"));
+        Assert.Empty(page.FindAll("#calendar-no-project-task"));
         AssertFitsAPhone(page);
     }
 
@@ -167,10 +167,12 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         IRenderedComponent<MyTasksPage> page = ShowCalendar();
 
         await page.Find(ADD_TENTH).ClickAsync();
-        Assert.Contains(none, page.Find("#no-project-help").TextContent, StringComparison.Ordinal);
-        await page.Find("#no-project-task").ClickAsync();
+        Assert.Contains(none, page.Find("#calendar-no-project-help").TextContent, StringComparison.Ordinal);
+        await page.Find("#calendar-own-name").ChangeAsync("Ink the hero");
+        await page.Find("#calendar-no-project-task").ClickAsync();
 
-        page.WaitForElement("#new-task-pane");
+        Assert.Equal("Ink the hero", page.WaitForElement("#new-task-name").GetAttribute("value"));
+        Assert.Empty(page.FindAll(FORM));
     }
 
     [Fact]

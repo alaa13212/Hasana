@@ -187,13 +187,14 @@ public sealed class TaskCalendarTests(PostgresContainer postgres) : ArtTeamCalen
     [Fact]
     public async Task Only_a_lead_or_Dispatcher_creates_a_task_on_a_day_where_none_may_be_their_own()
     {
-        NewTaskForm form = new() { Name = "Ink the hero", ProjectId = Cast.ProjectId, DueDate = THURSDAY };
+        NewTaskForm form = new() { Name = "Ink the hero", ProjectId = Cast.ProjectId, DueDate = THURSDAY, IsForTeam = true };
         await Cast.Workspace.MakeLeadOnlyAsync(Cast.ArtId);
         Assert.Empty(await TakingOwnAsync(Cast.Lina));
 
         long created = await Cast.Lina.Tasks.CreateTaskAsync(form, Ct);
 
         Assert.Equal(THURSDAY, (await Cast.Lina.Tasks.GetTaskAsync(created, Ct)).DueDate);
+        Assert.Contains(created, (await OfTeamAsync(Cast.Lina, Cast.ArtId)).Select(shown => shown.Task.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => Cast.Mona.Tasks.CreateTaskAsync(form, Ct));
     }
 

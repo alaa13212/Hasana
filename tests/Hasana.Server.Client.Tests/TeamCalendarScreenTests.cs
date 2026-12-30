@@ -76,11 +76,12 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         Assert.Contains(dueDate, page.WaitForElement("#new-task-pane").TextContent, StringComparison.Ordinal);
         Assert.Equal(["Launch", "أفكار"], await ProjectsOfferedAsync(page));
         page.Pick("new-task-project", 0);
+        Assert.NotEmpty(page.Find("#new-task-team .property-value").TextContent);
         await page.Find("#new-task-name").ChangeAsync("Ink the hero");
         await page.Find("#new-task-form").SubmitAsync();
 
         NewTaskForm sent = Assert.Single(Server.Sent<ITaskService, NewTaskForm>(service => service.CreateTaskAsync(default!, default)));
-        Assert.Equal(("Ink the hero", TENTH, false), (sent.Name, sent.DueDate, sent.IsOwnWhereAllowed));
+        Assert.Equal(("Ink the hero", TENTH, false, true), (sent.Name, sent.DueDate, sent.IsOwnWhereAllowed, sent.IsForTeam));
         AssertFitsAPhone(page);
     }
 

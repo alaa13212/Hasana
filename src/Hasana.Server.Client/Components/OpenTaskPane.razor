@@ -8,7 +8,7 @@
 
 @if (_isNaming)
 {
-    <NewTaskPane @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Start="_beginning.Start" Hand="_beginning.Hand" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
+    <NewTaskPane @key="_beginningCount" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Typed="@_beginning.Name" Start="_beginning.Start" Hand="_beginning.Hand" Day="_beginning.Day" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
 }
 else if (TaskId is { } taskId)
 {
@@ -79,6 +79,8 @@ else
     public void Dispose() => Page.Leave(this);
 
     public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(Beginning.EMPTY));
+
+    public Task BeginTaskAsync(string name) => AskBeforeAsync(() => BeginAsync(new Beginning { Name = name }));
 
     public long? ProjectOf(long taskId) => FindProject is null ? ProjectId : FindProject(taskId);
 
@@ -158,10 +160,13 @@ else
         await OnChanged.InvokeAsync();
     }
 
-    /// <summary>What a new task was begun with: something it is made of, someone it is given to, a day it is due on, or nothing.</summary>
+    /// <summary>What a new task was begun with: a name, something it is made of, someone it is given to, a day it is due on, or nothing.</summary>
     private sealed record Beginning
     {
         public static readonly Beginning EMPTY = new();
+
+        /// <summary>The name typed for it before; null for none.</summary>
+        public string? Name { get; init; }
 
         public NewTaskStart? Start { get; init; }
 

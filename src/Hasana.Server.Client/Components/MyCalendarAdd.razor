@@ -7,8 +7,10 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
+@using Hasana.Server.Client.Navigation
 @inject ITaskCalendarService Calendars
 @inject ITaskService Tasks
+@inject IPageInView Page
 @inject IBrowserElements Elements
 @inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
@@ -21,7 +23,7 @@
             <ProjectPickField Id="calendar-own-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
             @if (_projects is [])
             {
-                <NoProjectHelp Typed="@_form.Name" IsForOwn="true"/>
+                <NoProjectHelp Id="calendar-no-project" Typed="@_form.Name" IsForOwn="true" OnElsewhere="BeginElsewhereAsync"/>
             }
         </FormSection>
     </RefusalForm>
@@ -67,6 +69,13 @@
     {
         _projects = await Calendars.GetProjectsTakingOwnAsync(cancellationToken);
         _form.ProjectId ??= await GuessProjectAsync(_projects);
+    }
+
+    /// <summary>Closes the card and opens the pane of a new task with the name typed in it.</summary>
+    private async Task BeginElsewhereAsync(string name)
+    {
+        await Adding.OnLeave.InvokeAsync();
+        await Page.BeginTaskAsync(name);
     }
 
     /// <summary>The project of <paramref name="projects" /> a task was added to last on this device, or the only one there is; null for neither.</summary>

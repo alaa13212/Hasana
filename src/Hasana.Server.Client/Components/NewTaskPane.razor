@@ -33,6 +33,13 @@
                             <DatePicker Id="new-task-day" Label="@Localizer["DueDate"]" IsLabelHidden="true" IsClearable="true" @bind-Value="_form.DueDate"/>
                         </div>
                     }
+                    @if (Day is not null && _worked.FirstOrDefault(project => project.Id == _form.ProjectId) is { } picked)
+                    {
+                        <div id="new-task-team" class="assignee-field">
+                            <span class="assignee-field-label">@Localizer["Assignee"]</span>
+                            <span class="property-value"><UserText Text="@picked.TeamName"/></span>
+                        </div>
+                    }
                     @if (Hand is { Person: var person })
                     {
                         <div id="new-task-assignee" class="assignee-field">
@@ -56,6 +63,7 @@
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
+    private IReadOnlyList<ProjectSummary> _worked = [];
     private Task _reading = Task.CompletedTask;
     private TaskNameField _name = null!;
 
@@ -73,6 +81,10 @@
     [Parameter]
     public bool IsOwn { get; set; }
 
+    /// <summary>The name the task has at first; null for none, or for that of <see cref="Start" />.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
     /// <summary>What the task is made of; null for an empty task.</summary>
     [Parameter]
     public NewTaskStart? Start { get; set; }
@@ -81,7 +93,7 @@
     [Parameter]
     public NewTaskHand? Hand { get; set; }
 
-    /// <summary>The day the task is due unless its name or the person says another, and where it can go; null for a task begun on no day.</summary>
+    /// <summary>The day the task is due unless its name or the person says another, and where it can go, its project's team having it unless its name says someone; null for a task begun on no day.</summary>
     [Parameter]
     public NewTaskDay? Day { get; set; }
 
@@ -100,7 +112,7 @@
 
     protected override Task OnInitializedAsync()
     {
-        _form.Name = Start?.Name ?? string.Empty;
+        _form.Name = Start?.Name ?? Typed ?? string.Empty;
         _form.ProjectId = ProjectId;
         _form.DueDate = Day?.Day;
         _reading = ReadProjectsAsync();
@@ -119,9 +131,9 @@
     /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
     private async Task ReadProjectsAsync()
     {
-        IReadOnlyList<ProjectSummary> worked = await Projects.GetWorkedProjectsAsync(CancellationToken.None);
-        _isWithoutProject = worked.Count == 0;
-        _projects = worked.Where(project => TeamIds is null || TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
+        _worked = await Projects.GetWorkedProjectsAsync(CancellationToken.None);
+        _isWithoutProject = _worked.Count == 0;
+        _projects = _worked.Where(project => TeamIds is null || TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
         if (_projects.All(project => project.Id != _form.ProjectId))
             _form.ProjectId = null;
         if (TeamIds is null || _projects.Count != 1)
@@ -152,7 +164,7 @@
         if (await _name.ReadAsync() is not { } typed)
             return;
 
-        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day ?? form.DueDate };
+        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, IsForTeam = Day is not null, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day ?? form.DueDate };
         await OnCreated.InvokeAsync(await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None)));
     }
 }

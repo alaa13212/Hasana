@@ -6,43 +6,41 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.HomePages
 @using Hasana.Domain.Teams
-@using Hasana.Server.Client.Navigation
 @inject ITeamService Teams
 @inject IProjectService Projects
 @inject IPrivateNoteService Notes
 @inject IHomePageService HomePages
-@inject IPageInView Page
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_teams is { } teams)
 {
-    <div id="no-project-help" class="alert alert-soft flex flex-col items-start gap-2 text-sm" role="note">
+    <div id="@($"{Id}-help")" class="alert alert-soft flex flex-col items-start gap-2 text-sm" role="note">
         <p>@string.Join(' ', SentenceKeys(teams).Select(key => Localizer[key].Value))</p>
         <RefusalAlert Refusal="Refusal"/>
         <div class="flex flex-wrap gap-2">
             @if (_worksElsewhere)
             {
-                <ActionButton Id="no-project-task" Class="btn-sm" Text="@Localizer["CreateTask"]" OnClick="Page.BeginTaskAsync"/>
+                <ActionButton Id="@($"{Id}-task")" Class="btn-sm" Text="@Localizer["CreateTask"]" OnClick="BeginElsewhereAsync"/>
             }
             else
             {
                 @if (CanCreate(teams))
                 {
-                    <a id="no-project-create" class="btn btn-sm" href="@DialogByAddress.PathOf(ProjectsPage.ROUTE)">@Localizer["CreateProject"]</a>
+                    <a id="@($"{Id}-create")" class="btn btn-sm" href="@DialogByAddress.PathOf(ProjectsPage.ROUTE)">@Localizer["CreateProject"]</a>
                 }
                 @if (IsAdmin)
                 {
-                    <a id="no-project-join" class="btn btn-sm" href="@(IsByProvider(teams) ? TeamSourcePage.ROUTE : TeamsPage.ROUTE)">@Localizer[IsByProvider(teams) ? "TeamSource" : "Teams"]</a>
+                    <a id="@($"{Id}-join")" class="btn btn-sm" href="@(IsByProvider(teams) ? TeamSourcePage.ROUTE : TeamsPage.ROUTE)">@Localizer[IsByProvider(teams) ? "TeamSource" : "Teams"]</a>
                 }
             }
             @if (!IsOfNote)
             {
-                <ActionButton Id="no-project-note" Class="btn-sm" Text="@Localizer["KeepAsPrivateNote"]" OnClick="KeepAsNoteAsync"/>
+                <ActionButton Id="@($"{Id}-note")" Class="btn-sm" Text="@Localizer["KeepAsPrivateNote"]" OnClick="KeepAsNoteAsync"/>
             }
         </div>
     </div>
-    <LeaveUnsaved Id="no-project-leave" IsUnsaved="() => !IsOfNote && !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
+    <LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !IsOfNote && !_isKept && !string.IsNullOrWhiteSpace(Typed)"/>
 }
 
 @code {
@@ -55,8 +53,16 @@
     /// <summary>The id of the note added for what was typed; null for none.</summary>
     private long? _noteId;
 
-    /// <summary>Whether what was typed is kept in a note.</summary>
+    /// <summary>Whether what was typed is kept, in a note or in the pane of a new task.</summary>
     private bool _isKept;
+
+    /// <summary>What the element ids of the help and of its buttons and dialog start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "no-project";
+
+    /// <summary>Runs with the name typed when the person makes the task in a project that takes none of their own.</summary>
+    [Parameter]
+    public EventCallback<string> OnElsewhere { get; set; }
 
     /// <summary>The name typed for the task, which the note takes.</summary>
     [Parameter]
@@ -106,6 +112,12 @@
             _ => "NoProjectAskLead",
         };
         return CanCreate(teams) ? ["NoProjectToAddTo", "NoProjectCreateOne", joining, "NoProjectKeepNote"] : ["NoProjectToAddTo", joining, "NoProjectKeepNote"];
+    }
+
+    private async Task BeginElsewhereAsync()
+    {
+        _isKept = true;
+        await OnElsewhere.InvokeAsync(Typed ?? string.Empty);
     }
 
     /// <summary>Adds a Private note titled with what was typed, has the Home page show the notes and goes there.</summary>
