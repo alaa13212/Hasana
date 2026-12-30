@@ -14167,7 +14167,7 @@
     <value>الوقت</value>
   </data>
   <data name="DailyCheckTimeHint" xml:space="preserve">
-    <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فيأتي التقرير التالي في يوم العمل القادم.</value>
+    <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فلن يأتي التقرير التالي قبل يوم العمل القادم.</value>
   </data>
   <data name="DailyCheckLeftOut" xml:space="preserve">
     <value>المستثنَون</value>

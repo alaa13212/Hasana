@@ -15,6 +15,10 @@ public sealed class DailyCheckSkipTests(PostgresContainer postgres) : DailyCheck
     private const string HUDA = "Huda Karim";
     private const string RAMI = "rami";
 
+    /// <summary>The time until one o'clock at night in Riyadh, when UTC still has the day before.</summary>
+    private static readonly TimeSpan TO_ONE_AT_NIGHT = TimeSpan.FromHours(13);
+
+    private static readonly DateOnly TOMORROW = TODAY.AddDays(1);
     private static readonly ChannelMember RAMIS = new(RAMIS_ACCOUNT, string.Empty);
     private static readonly ChannelMember HUDAS = new(HUDAS_ACCOUNT, string.Empty);
 
@@ -221,6 +225,33 @@ public sealed class DailyCheckSkipTests(PostgresContainer postgres) : DailyCheck
         check = await ChangeAsync(check, form => form.SkipDates = [.. form.SkipDates, TODAY.AddDays(5)]);
         Assert.Equal([TODAY.AddDays(2), TODAY.AddDays(5)], check.Values.SkipDates);
         Assert.Equal([("daily", "daily 2026-12-08 2026-12-10"), ("daily 2026-12-10", "daily 2026-12-10 2026-12-13")], await ChangesOfAsync(OrganisationSetting.DailyCheckSkipDates));
+    }
+
+    [Fact]
+    public async Task Skip_dates_pass_by_the_date_of_the_organisation_while_UTC_has_the_day_before()
+    {
+        DailyCheckView check = await ChangeAsync(await MakeAsync(), form => form.SkipDates = [TODAY, TOMORROW]);
+        Workspace.Server.Clock.Advance(TO_ONE_AT_NIGHT);
+
+        check = Assert.Single((await Checks.GetAsync(Ct)).Checks, view => view.Id == check.Id);
+        Assert.Equal([TOMORROW], check.Values.SkipDates);
+        await TestWorkspace.AssertRefusedAsync(Refusal.SkipDatePassed, () => ChangeAsync(check, form => form.SkipDates = [TODAY]));
+
+        await RunAsync();
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        Assert.Equal([TOMORROW], (await db.DailyChecks.SingleAsync(Ct)).SkipDates);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task The_date_of_the_organisation_says_whether_a_report_is_skipped_while_UTC_has_the_day_before(int daysFromToday, int reports)
+    {
+        await ChangeAsync(await MakeAtAsync(new TimeOnly(1, 0)), form => form.SkipDates = [TODAY.AddDays(daysFromToday)]);
+
+        await PassAndRunAsync(TO_ONE_AT_NIGHT);
+
+        Assert.Equal(reports, ReportsIn().Count);
     }
 
     [Fact]

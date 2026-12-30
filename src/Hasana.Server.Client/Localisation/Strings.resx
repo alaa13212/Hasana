@@ -14167,7 +14167,7 @@
     <value>Time</value>
   </data>
   <data name="DailyCheckTimeHint" xml:space="preserve">
-    <value>On Working days, in the organisation’s time zone. If that time has passed today, the next report comes on the next Working day.</value>
+    <value>On Working days, in the organisation’s time zone. If that time has passed today, the next report comes no earlier than the next Working day.</value>
   </data>
   <data name="DailyCheckLeftOut" xml:space="preserve">
     <value>People left out</value>

@@ -81,10 +81,7 @@ internal sealed class DailyCheckService(
         if (people.Found is not { } accounts)
             throw await RefusalOfAsync(connection, people.Error, cancellationToken);
 
-        string[] accountIds = accounts.Select(account => account.Id).ToArray();
-        Dictionary<string, string> linked = await db.SlackLinks.Where(link => accountIds.Contains(link.SlackUserId)).Select(link => new { link.SlackUserId, link.Person.Name })
-            .ToDictionaryAsync(link => link.SlackUserId, link => link.Name, cancellationToken);
-        return accounts.Select(account => new ChannelMember(account.Id, linked.GetValueOrDefault(account.Id, account.ShownName))).OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return (await db.NameAccountsAsync(accounts, cancellationToken)).Select(account => new ChannelMember(account.Id, account.Name)).OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     public async Task<DailyCheckSettings> MakeAsync(NewDailyCheckForm form, CancellationToken cancellationToken)

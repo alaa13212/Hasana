@@ -189,18 +189,14 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
 
     private async Task<IReadOnlyList<ReportedMember>> ReadMembersAsync(IReadOnlyList<SlackAccount> accounts, DateOnly today, CancellationToken cancellationToken)
     {
-        string[] accountIds = accounts.Select(account => account.Id).ToArray();
-        var linked = await db.SlackLinks.Where(link => accountIds.Contains(link.SlackUserId)).Select(link => new { link.SlackUserId, link.PersonId, link.Person.Name })
-            .ToDictionaryAsync(link => link.SlackUserId, cancellationToken);
-        long[] personIds = linked.Values.Select(link => link.PersonId).ToArray();
+        IReadOnlyList<NamedAccount> named = await db.NameAccountsAsync(accounts, cancellationToken);
+        long[] personIds = named.Select(account => account.PersonId).OfType<long>().ToArray();
         Dictionary<long, MemberFigures> figures = (await db.Tasks.Where(task => task.ClosedAt == null && personIds.Contains(task.AssigneeId!.Value))
             .SelectTested(db.IsLateOn(today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate, IsFutureDue = task.DueDate >= today || db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) })
             .GroupBy(task => task.PersonId)
             .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasFutureDue = tasks.Any(task => task.IsFutureDue) })
             .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasFutureDue));
-        return accounts.Select(account => linked.TryGetValue(account.Id, out var link)
-            ? new ReportedMember(account.Id, link.Name, figures.GetValueOrDefault(link.PersonId, MemberFigures.NONE))
-            : new ReportedMember(account.Id, account.ShownName, null)).ToList();
+        return named.Select(account => new ReportedMember(account.Id, account.Name, account.PersonId is { } personId ? figures.GetValueOrDefault(personId, MemberFigures.NONE) : null)).ToList();
     }
 
     /// <summary>A message of a report, sent with <paramref name="Token" />, and Slack's ids of the accounts in it.</summary>

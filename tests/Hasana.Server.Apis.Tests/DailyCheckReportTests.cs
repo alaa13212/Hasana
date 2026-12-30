@@ -449,6 +449,7 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     [InlineData("the day ends while they are off")]
     [InlineData("they are turned off")]
     [InlineData("it is passed over")]
+    [InlineData("it becomes a Skip date")]
     public async Task A_report_posted_in_part_and_dropped_keeps_no_accounts_and_counts_as_failed(string ending)
     {
         await PostFirstPartAsync();
@@ -457,12 +458,15 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
 
         if (ending == "it is passed over")
             await ChangeSettingsAsync(form => form.TimeZone = "Asia/Dubai");
+        else if (ending == "it becomes a Skip date")
+            await ChangeAsync(Assert.Single((await Checks.GetAsync(Ct)).Checks), form => form.SkipDates = [TODAY]);
         else if (ending != "the day ends")
             await Checks.TurnAsync(false, Ct);
         await PassAndRunAsync(ending.StartsWith("the day ends", StringComparison.Ordinal) ? TimeSpan.FromHours(12) : MINUTE);
 
         Assert.Empty(await ReportedAccountsAsync());
         Assert.True(await DidLastRunFailAsync());
+        await PassAndRunAsync(HOUR);
         Assert.Single(ReportsIn());
     }
 

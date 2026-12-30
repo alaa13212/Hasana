@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.DailyChecks;
 using Hasana.Application.Refusals;
@@ -13,7 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
+public sealed class DailyCheckSkipScreenTests : DailyCheckContextBase
 {
     private const string LEFT_OUT = "#daily-check-4-left-out";
     private const string LEAVE = "#daily-check-4-leave";
@@ -28,10 +27,10 @@ public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
 
     public DailyCheckSkipScreenTests()
     {
-        AnswerChecks(DAILY);
-        Server.Answer<IDailyCheckService, IReadOnlyList<string>>(service => service.FindMissingPermissionsAsync(default), []);
+        AnswerChecks(SettingsOf(DAILY));
+        AnswerMissing();
         Server.Answer<IDailyCheckService, IReadOnlyList<ChannelMember>>(service => service.GetMembersAsync(default, default), [HUDA]);
-        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), new DailyCheckSettings(true, true, [DAILY]));
+        Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), SettingsOf(DAILY));
     }
 
     [Theory]
@@ -71,6 +70,35 @@ public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
         Assert.Equal(["face_with_thermometer", "al-noor_leave"], sent.LeaveEmoji);
         Assert.Equal([TODAY], sent.SkipDates);
         Assert.Equal(DAILY.Values, sent.Before);
+    }
+
+    [Fact]
+    public async Task Someone_left_out_who_has_left_the_channel_can_be_put_back_after_being_taken_off()
+    {
+        IRenderedComponent<DailyChecksSection> section = await OpenAsync();
+        await section.Find($"{LEFT_OUT}-remove-U2").ClickAsync();
+        Assert.Empty(ChipsOf(section, LEFT_OUT));
+
+        await section.Find(LEFT_OUT).ClickAsync();
+        section.WaitForElement($"{LEFT_OUT}-option-0");
+        Assert.Equal(["Huda Karim", "rami"], section.FindAll($"{LEFT_OUT}-options .picker-option").Select(WordsOf));
+        await section.Find($"{LEFT_OUT}-option-1").ClickAsync();
+        await section.Find("#edit-daily-check-4-form").SubmitAsync();
+
+        Assert.Equal([RAMI], Assert.Single(Server.Sent<IDailyCheckService, DailyCheckForm>(service => service.ChangeAsync(default!, default))).LeftOut);
+    }
+
+    [Fact]
+    public async Task A_date_taken_off_can_be_picked_again_at_once()
+    {
+        IRenderedComponent<DailyChecksSection> section = await OpenAsync();
+
+        await PickDateAsync(section, "2026-12-09");
+        Assert.Equal("Add a date", section.Find(DATES).TextContent.Trim());
+        await section.Find($"{DATES}-remove-2026-12-09").ClickAsync();
+        await PickDateAsync(section, "2026-12-09");
+
+        Assert.Equal(["Wed 9 Dec", "Thu 24 Dec"], ChipsOf(section, DATES));
     }
 
     [Theory]
@@ -130,7 +158,7 @@ public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
         Server.Refuse<IDailyCheckService, DailyCheckSettings>(service => service.ChangeAsync(default!, default), Refusal.DailyCheckChangedMeanwhile);
         IRenderedComponent<DailyChecksSection> section = await OpenAsync();
         await section.Find($"{LEFT_OUT}-remove-U2").ClickAsync();
-        AnswerChecks(DAILY with { Values = DAILY.Values with { LeftOut = [HUDA], LeaveEmoji = [], SkipDates = [TODAY] } });
+        AnswerChecks(SettingsOf(DAILY with { Values = DAILY.Values with { LeftOut = [HUDA], LeaveEmoji = [], SkipDates = [TODAY] } }));
 
         await section.Find("#edit-daily-check-4-form").SubmitAsync();
 
@@ -157,13 +185,12 @@ public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
         Assert.All([setting, none, people, emoji, date], told => Assert.Contains(told, words, StringComparison.Ordinal));
     }
 
+    private static DailyCheckSettings SettingsOf(DailyCheckView check) => new(true, true, [check]);
+
     private static SettingChange Change(OrganisationSetting setting, params string[] items) =>
         new() { Setting = setting, From = ["design-daily"], To = ["design-daily", .. items], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED };
 
     private static IReadOnlyList<string> ChipsOf(IRenderedComponent<DailyChecksSection> section, string id) => section.FindAll($"{id}-picked > li").Select(WordsOf).ToList();
-
-    private static string WordsOf(IElement element) =>
-        string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
 
     private static async Task TypeEmojiAsync(IRenderedComponent<DailyChecksSection> section, string name)
     {
@@ -185,6 +212,4 @@ public sealed class DailyCheckSkipScreenTests : LocalisedContextBase
         await section.WaitForElement("#edit-daily-check-4-open").ClickAsync();
         return section;
     }
-
-    private void AnswerChecks(DailyCheckView check) => Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), new DailyCheckSettings(true, true, [check]));
 }

@@ -50,7 +50,7 @@
                                 Model="form" Send="ChangeAsync" OnOpening="() => _forms.Forget(check)" OnRefused="reason => TakeLatestAsync(check, reason)" OnClosed="ReloadAsync">
                         <TimeField Id="@($"daily-check-{check.Id}-time")" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="form.Time"/>
                         <LanguageField Id="@($"daily-check-{check.Id}-language")" @bind-Value="form.Language"/>
-                        <LeftOutField Id="@($"daily-check-{check.Id}-left-out")" CheckId="check.Id" @bind-Value="form.LeftOut"/>
+                        <LeftOutField Id="@($"daily-check-{check.Id}-left-out")" CheckId="check.Id" LeftOutBefore="form.Before.LeftOut" @bind-Value="form.LeftOut"/>
                         <LeaveEmojiField Id="@($"daily-check-{check.Id}-leave")" @bind-Value="form.LeaveEmoji"/>
                         <DateListField Id="@($"daily-check-{check.Id}-skip-dates")" Label="@Localizer["SkipDates"]" Hint="@Localizer["DailyCheckSkipDatesHint"]" Passed="Application.Refusals.Refusal.SkipDatePassed" @bind-Value="form.SkipDates"/>
                     </FormDialog>

@@ -1,65 +1,27 @@
-@using System.Linq.Expressions
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Slack
 @using Hasana.Server.Client.Extensions
+@inherits ListFieldBase<string>
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="picked-field">
-    <span class="label">@Localizer["DailyCheckLeaveEmoji"]</span>
+<ListFieldFrame Id="@Id" Label="@Localizer["DailyCheckLeaveEmoji"]" Hint="@Localizer["DailyCheckLeaveEmojiHint"]" Field="Field" AddingRefusal="AddingRefusal">
     <PropertyPicker TValue="string" Id="@Id" Class="assignee-field-picker" Label="@Localizer["DailyCheckLeaveEmoji"]" ButtonLabel="@Localizer["SettingValue", Localizer["DailyCheckLeaveEmoji"], Localizer["AddEmoji"]]"
                     Items="PICTURES.Keys.Union(Value).ToList()" ItemText="@(name => name is null ? Localizer["AddEmoji"] : TextOf(name))" SearchLabel="@Localizer["EmojiName"]" EmptyIcon="IconName.Plus"
-                    NewText="@(typed => Localizer.WithUserText("AddNamed", Written(SlackEmoji.NameIn(typed))))" OnNew="AddAsync" IsPicked="name => Value.Contains(name)" ValueChanged="ToggleAsync"/>
-    <RemovableChips TItem="string" Id="@Id" Items="Value" ItemKey="name => name" ItemName="Written" OnRemove="ToggleAsync">
+                    NewText="@(typed => Localizer.WithUserText("AddNamed", SlackEmoji.Written(SlackEmoji.NameIn(typed))))" OnNew="AddTypedAsync" IsPicked="name => Value.Contains(name)" ValueChanged="ToggleAsync"/>
+    <RemovableChips TItem="string" Id="@Id" Items="Value" ItemKey="name => name" ItemName="SlackEmoji.Written" OnRemove="ToggleAsync">
         <bdi>@TextOf(context)</bdi>
     </RemovableChips>
-    <p class="field-hint">@Localizer["DailyCheckLeaveEmojiHint"]</p>
-    <RefusalAlert IsSmall="true" Refusal="_refusal"/>
-    <FieldMessages Id="@($"{Id}-refusal")" Field="Field"/>
-</div>
+</ListFieldFrame>
 
 @code {
     /// <summary>The emoji offered at first, by Slack's names.</summary>
     private static readonly IReadOnlyDictionary<string, string> PICTURES = new Dictionary<string, string> { [SlackEmoji.PALM_TREE] = "🌴", [SlackEmoji.THERMOMETER_FACE] = "🤒" };
 
-    /// <summary>What the emoji last typed was not added for; null when it was.</summary>
-    private Refusal? _refusal;
+    private static string TextOf(string name) => PICTURES.TryGetValue(name, out string? picture) ? $"{picture} {SlackEmoji.Written(name)}" : SlackEmoji.Written(name);
 
-    /// <summary>The picker's element id, which the refusal id starts with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>Slack's names of the emoji, without colons.</summary>
-    [Parameter]
-    public IReadOnlyList<string> Value { get; set; } = [];
-
-    [Parameter]
-    public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
-
-    /// <summary>The form property the names go to.</summary>
-    [Parameter]
-    public Expression<Func<IReadOnlyList<string>>> ValueExpression { get; set; } = null!;
-
-    [CascadingParameter]
-    private EditContext EditContext { get; set; } = null!;
-
-    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
-
-    /// <summary>The emoji named <paramref name="name" /> as people write it in Slack.</summary>
-    private static string Written(string name) => $":{name}:";
-
-    private static string TextOf(string name) => PICTURES.TryGetValue(name, out string? picture) ? $"{picture} {Written(name)}" : Written(name);
-
-    private Task AddAsync(string typed)
+    private Task AddTypedAsync(string typed)
     {
         string name = SlackEmoji.NameIn(typed);
-        _refusal = SlackEmoji.IsName(name) ? null : Refusal.InvalidLeaveEmoji;
-        return _refusal is not null || Value.Contains(name) ? Task.CompletedTask : ToggleAsync(name);
-    }
-
-    private async Task ToggleAsync(string name)
-    {
-        _refusal = null;
-        await ValueChanged.InvokeAsync(Value.Contains(name) ? Value.Where(kept => kept != name).ToList() : [.. Value, name]);
-        EditContext.NotifyFieldChanged(Field);
+        return AddAsync(name, SlackEmoji.IsName(name) ? null : Refusal.InvalidLeaveEmoji);
     }
 }

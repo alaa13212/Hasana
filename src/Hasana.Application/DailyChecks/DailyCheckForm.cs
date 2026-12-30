@@ -11,7 +11,7 @@ public sealed class DailyCheckForm
 {
     private const int MAX_LEAVE_EMOJI = 50;
 
-    /// <summary>The most Skip dates a check may have, as many as a year has days.</summary>
+    /// <summary>The most Skip dates a check may have.</summary>
     private const int MAX_SKIP_DATES = 366;
 
     public long Id { get; set; }

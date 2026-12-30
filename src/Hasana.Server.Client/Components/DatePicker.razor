@@ -109,6 +109,10 @@
     [Parameter]
     public bool IsClearable { get; set; }
 
+    /// <summary>Whether each date picked is added to others, after which the picker holds none again.</summary>
+    [Parameter]
+    public bool IsForAdding { get; set; }
+
     [Parameter]
     public EventCallback<DateOnly?> ValueChanged { get; set; }
 
@@ -402,7 +406,7 @@
             return;
         }
 
-        Value = range.End;
+        Value = IsForAdding ? null : range.End;
         await ValueChanged.InvokeAsync(range.End);
     }
 }

@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Organisations
+@using Hasana.Domain.Slack
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
 @using Hasana.Application.Settings
@@ -41,8 +42,8 @@
         OrganisationSetting.SignInProvider => Provider(value),
         OrganisationSetting.DailyCheck => Check(value),
         OrganisationSetting.DailyCheckLeftOut => CheckList(value, name => name),
-        OrganisationSetting.DailyCheckLeaveEmoji => CheckList(value, name => $":{name}:"),
-        OrganisationSetting.DailyCheckSkipDates => CheckList(value, date => DateOnly.Parse(date, CultureInfo.InvariantCulture).ToWholeDate()),
+        OrganisationSetting.DailyCheckLeaveEmoji => CheckList(value, SlackEmoji.Written),
+        OrganisationSetting.DailyCheckSkipDates => CheckList(value, date => date.ParseIsoDate().ToWholeDate()),
         OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
         OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
             Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),

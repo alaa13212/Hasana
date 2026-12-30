@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.DailyChecks;
 using Hasana.Application.Refusals;
@@ -12,7 +11,7 @@ using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class DailyCheckScreenTests : LocalisedContextBase
+public sealed class DailyCheckScreenTests : DailyCheckContextBase
 {
     private static readonly DailyCheckView DAILY = new(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH), false);
     private static readonly DailyCheckView FAILED = new(5, "sales-daily", new DailyCheckValues(new TimeOnly(9, 30), Language.ARABIC), true);
@@ -296,15 +295,5 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
 
     private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));
 
-    /// <summary>The words of <paramref name="element" /> with one space between them and without the marks that isolate names.</summary>
-    private static string WordsOf(IElement element) =>
-        Plain(string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
-
-    private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
-
     private void AnswerChannels(params IReadOnlyList<SlackChannel> channels) => Server.Answer<IDailyCheckService, IReadOnlyList<SlackChannel>>(service => service.GetChannelsAsync(default), channels);
-
-    private void AnswerChecks(DailyCheckSettings settings) => Server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), settings);
-
-    private void AnswerMissing(params IReadOnlyList<string> missing) => Server.Answer<IDailyCheckService, IReadOnlyList<string>>(service => service.FindMissingPermissionsAsync(default), missing);
 }
