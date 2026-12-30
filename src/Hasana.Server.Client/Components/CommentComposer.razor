@@ -123,16 +123,22 @@
         StateHasChanged();
     }
 
-    /// <summary>Quotes <paramref name="comment" /> after what is written in the box, and moves focus there to answer it, once the person's draft is in it.</summary>
+    /// <summary>Quotes <paramref name="comment" /> after what is written in the box, and moves focus there to answer it, once the person's draft is in it; focus that was moved elsewhere meanwhile stays.</summary>
     public async Task QuoteAsync(CommentView comment)
     {
         if (!_keeper.CanTakeTyping)
         {
             _unquoted.Add(comment);
+            await Elements.NoteFocusAsync();
             return;
         }
 
         await Elements.FocusAsync(FIELD_ID);
+        await InsertQuoteAsync(comment);
+    }
+
+    private async Task InsertQuoteAsync(CommentView comment)
+    {
         await _editor!.FlushAsync();
         _form.Body = _form.Body.FollowedBy(Navigation.QuoteOf(comment, Localizer));
         StateHasChanged();
@@ -166,10 +172,14 @@
             await Elements.FocusAsync(FIELD_ID);
         }
 
+        if (_unquoted.Count == 0)
+            return;
+
         CommentView[] early = [.. _unquoted];
         _unquoted.Clear();
+        await Elements.FocusUnlessMovedAsync(FIELD_ID);
         foreach (CommentView comment in early)
-            await QuoteAsync(comment);
+            await InsertQuoteAsync(comment);
     }
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
@@ -211,25 +221,17 @@
         StateHasChanged();
         try
         {
-            await _keeper.PostAsync(async saved =>
+            await _keeper.PostAsync(async send =>
             {
                 WrittenWords written = new(sent.Text, await _editor!.ReadHtmlAsync(sent.Text), now) { Attachments = sent.ListedAt(now) };
-                await (_isDisposed ? SendAsync() : Add(written, SendAsync));
-
-                async Task<long> SendAsync()
-                {
-                    await saved;
-                    return await Comments.AddCommentAsync(added, CancellationToken.None);
-                }
-            });
+                await (_isDisposed ? send() : Add(written, send));
+            }, () => Comments.AddCommentAsync(added, CancellationToken.None));
         }
         catch
         {
             await _editor!.FlushAsync();
             Fill(sent.FollowedBy(Composed));
-            if (_isDisposed)
-                await _keeper.ChangeLateAsync(() => { });
-
+            await _keeper.SaveIfClosedAsync();
             throw;
         }
     }
@@ -242,6 +244,7 @@
         Clear();
         _keeper.Finish();
         Fill(since);
+        await _keeper.SaveIfClosedAsync();
         await OnAdded.InvokeAsync();
     }
 

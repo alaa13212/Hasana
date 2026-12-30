@@ -11,4 +11,22 @@ export class TextBox extends EventTarget {
     }
 }
 
+/** The classes of an element. */
+export class ClassList extends Set {
+    contains(name) {
+        return this.has(name);
+    }
+
+    remove(name) {
+        this.delete(name);
+    }
+
+    toggle(name, isOn) {
+        if (isOn)
+            this.add(name);
+        else
+            this.delete(name);
+    }
+}
+
 globalThis.HTMLTextAreaElement = TextBox;

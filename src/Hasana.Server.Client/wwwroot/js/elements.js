@@ -194,6 +194,23 @@ export function focus(elementId) {
     document.getElementById(elementId)?.focus();
 }
 
+/** What had the focus when the page last noted it; null for none. */
+let notedFocus = null;
+
+/** Notes what has the focus, for focusUnlessMoved. */
+export function noteFocus() {
+    notedFocus = document.activeElement;
+}
+
+/** Moves focus to the element with this id unless it went from what was noted to something else. */
+export function focusUnlessMoved(elementId) {
+    const active = document.activeElement;
+    if (!active || active === document.body || active === notedFocus)
+        focus(elementId);
+
+    notedFocus = null;
+}
+
 /** The id of a text field being written in that something takes the place of, with its caret or marked text; null for none. */
 let notedCaret = null;
 

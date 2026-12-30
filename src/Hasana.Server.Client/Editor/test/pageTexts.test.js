@@ -1,39 +1,8 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { beforeEach, test } from "node:test";
+import { textBoxWith } from "./fakeEditor.js";
 import { TextBox } from "./textBox.js";
-
-const EDITOR = "export const createEditor = (host, settings) => globalThis.makeEditor(settings);";
-
-registerHooks({
-    resolve: (specifier, context, next) => specifier === "./editor.js"
-        ? { url: `data:text/javascript,${encodeURIComponent(EDITOR)}`, shortCircuit: true }
-        : next(specifier, context),
-});
-
-globalThis.MutationObserver = class {
-    disconnect() {}
-
-    observe() {}
-};
-globalThis.window = new EventTarget();
-globalThis.document = { getElementById: () => null, activeElement: null };
-
-const { startEditing } = await import("../../wwwroot/js/editing.js");
-
-class FakeElement extends TextBox {
-    classList = { add() {}, remove() {}, toggle() {} };
-
-    closest(selector) {
-        return selector === ".editor-field" ? new FakeElement() : null;
-    }
-
-    getAttribute() {
-        return null;
-    }
-
-    focus() {}
-}
+import { startEditing } from "../../wwwroot/js/editing.js";
 
 let editor;
 let open;
@@ -65,7 +34,7 @@ beforeEach(() => {
 
 /** A text box the person has started to write in, whose editor is there once open runs. */
 function write() {
-    const textArea = Object.assign(new FakeElement(), { parentElement: new FakeElement() });
+    const textArea = textBoxWith("");
     const editing = startEditing(textArea, {}, { invokeMethodAsync() {} });
     textArea.dispatchEvent(new Event("focus"));
     return { editing, textArea };
@@ -104,6 +73,50 @@ test("a text the page puts in while the editor loads is Markdown, even when the 
     assert.deepEqual(editor.typed, []);
     assert.equal(editor.shown.at(-1), "> Quoted");
     assert.equal(textArea.value, "> Quoted");
+});
+
+test("a text the page puts in while the editor loads is hidden until the editor shows it", async () => {
+    const { textArea } = write();
+    const { classList } = textArea.parentElement;
+    await settle();
+    assert.equal(classList.contains("is-loading"), false);
+
+    textArea.value = "> Quoted";
+    await settle();
+    assert.equal(classList.contains("is-loading"), true);
+
+    open();
+    await settle();
+    assert.equal(classList.contains("is-loading"), false);
+});
+
+test("words typed while the editor loads are in sight, after a text of the page and once it empties the box", async () => {
+    const { textArea } = write();
+    const { classList } = textArea.parentElement;
+    textArea.value = "> Quoted";
+    await settle();
+
+    typeIn(textArea, "> Quoted, and");
+    textArea.dispatchEvent(new Event("input"));
+    assert.equal(classList.contains("is-loading"), false);
+
+    textArea.value = "> Quoted again";
+    await settle();
+    assert.equal(classList.contains("is-loading"), true);
+    textArea.value = "";
+    await settle();
+    assert.equal(classList.contains("is-loading"), false);
+});
+
+test("a text the page puts in once the editor could not load is in sight", async () => {
+    globalThis.makeEditor = () => Promise.reject(new Error("No editor"));
+    const { textArea } = write();
+    await settle();
+
+    textArea.value = "> Quoted";
+    await settle();
+
+    assert.equal(textArea.parentElement.classList.contains("is-loading"), false);
 });
 
 test("what the person typed while the editor loads stays words when the page puts the same text in", async () => {

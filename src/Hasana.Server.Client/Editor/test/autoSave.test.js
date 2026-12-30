@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoSave, focusIfLost, openOnClick } from "../../wwwroot/js/elements.js";
+import { autoSave, focusIfLost, focusUnlessMoved, noteFocus, openOnClick } from "../../wwwroot/js/elements.js";
 
 /** A form in the page whose answer saves as focus leaves it, with what it was sent and told. */
 function open() {
@@ -98,4 +98,24 @@ test("focus that nothing holds goes to an element without moving the page, and f
     document.activeElement = {};
     focusIfLost("edit");
     assert.equal(asked.length, 1);
+});
+
+test("focus still where it was noted, or held by nothing, goes to the element, and focus moved since stays", () => {
+    const body = {};
+    const quote = {};
+    const asked = [];
+    globalThis.document = { body, activeElement: quote, getElementById: id => ({ focus: () => asked.push(id) }) };
+    noteFocus();
+    focusUnlessMoved("still");
+
+    noteFocus();
+    document.activeElement = body;
+    focusUnlessMoved("lost");
+
+    document.activeElement = quote;
+    noteFocus();
+    document.activeElement = {};
+    focusUnlessMoved("moved");
+
+    assert.deepEqual(asked, ["still", "lost"]);
 });

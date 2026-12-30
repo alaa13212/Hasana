@@ -91,22 +91,16 @@
         StateHasChanged();
         try
         {
-            await _draft.PostAsync(async saved =>
+            await _draft.PostAsync(async send =>
             {
                 WrittenWords written = new(sent, await _editor!.ReadHtmlAsync(sent), now);
-                await (Me is null ? SendAsync() : _shown.AddAsync(CommentView.BeingAdded(written, Me), SendAsync));
-
-                async Task<long> SendAsync()
-                {
-                    await saved;
-                    return await CommentService.AddCommentAsync(added, CancellationToken.None);
-                }
-            });
+                await (Me is null || HasLeft ? send() : _shown.AddAsync(CommentView.BeingAdded(written, Me), send));
+            }, () => CommentService.AddCommentAsync(added, CancellationToken.None));
         }
         catch
         {
             await _editor!.FlushAsync();
-            form.Body = sent.FollowedBy(form.Body);
+            await _draft.HoldAsync(new DraftContent(sent.FollowedBy(form.Body)));
             throw;
         }
     }

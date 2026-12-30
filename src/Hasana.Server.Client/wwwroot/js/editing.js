@@ -104,8 +104,10 @@ class Editing {
                 if (this.isShown)
                     return;
 
-                if (move === "input")
+                if (move === "input") {
                     this.#box.classList.add("is-settled");
+                    this.#box.classList.remove("is-loading");
+                }
 
                 this.#boxes.read(move === "input");
             }, { signal });
@@ -297,7 +299,7 @@ class Editing {
         return this.isShown ? this.#editor : this.#plain;
     }
 
-    /** Takes each other text the page puts in the text box, and shows it before the person can do anything more; the page cannot be called while it draws. */
+    /** Takes each other text the page puts in the text box, and shows it before the person can do anything more. */
     #followPage() {
         const textArea = this.#textArea;
         const { get, set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
@@ -324,11 +326,18 @@ class Editing {
         this.#isMarkdown = this.#textArea.value !== "";
     }
 
+    /** Shows the text of the text box in the editor, or hides its Markdown until the editor is there. */
     #show() {
-        if (this.#editor)
+        if (this.#editor) {
             this.#present();
-        else if (this.#isMarkdown && !this.#leaving.signal.aborted)
+            return;
+        }
+
+        const isAwaited = this.#isMarkdown && !this.#leaving.signal.aborted;
+        if (isAwaited)
             this.#load();
+
+        this.#box.classList.toggle("is-loading", isAwaited && this.#reason === null);
     }
 
     /**
@@ -381,7 +390,6 @@ class Editing {
         const textArea = this.#textArea;
         const { signal } = this.#leaving;
         const opening = takeOpening();
-        this.#box.classList.toggle("is-loading", this.#isMarkdown);
         try {
             const host = textArea.nextElementSibling;
             const editor = await within(LOAD_LIMIT_MS, import("./editor.js").then(({ createEditor }) => createEditor(host, {

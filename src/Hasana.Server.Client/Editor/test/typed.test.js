@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startEditing } from "../../wwwroot/js/editing.js";
-import { TextBox } from "./textBox.js";
+import { ClassList, TextBox } from "./textBox.js";
 
 const MENU = { id: "menu", listId: "menu-options", optionId: "menu-option-0" };
 
@@ -13,7 +13,7 @@ globalThis.MutationObserver = class {
 globalThis.document = { hasFocus: () => true, getElementById: () => null };
 
 class FakeElement extends TextBox {
-    classList = new Set();
+    classList = new ClassList();
 
     closest() {
         return this;
