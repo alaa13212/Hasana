@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
 using Hasana.Application.MyWork;
@@ -317,6 +318,19 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         await Cast.Lina.AssignTeamAsync(Cast.TaskId, Cast.EngineeringId);
         await RecheckAllAsync();
         Assert.Equal((1, 1), (await StallsToldAsync(Cast.Lina), await StallsToldAsync(Cast.EngLead)));
+    }
+
+    [Fact]
+    public async Task A_stalled_task_a_deleted_project_passes_on_is_told_to_the_lead_of_the_next_project()
+    {
+        long engines = await Cast.EngLead.CreateProjectAsync("Engines", Cast.EngineeringId);
+        await Cast.Workspace.Admin.Homes.AddHomeAsync(new AddHomeForm { TaskId = Cast.TaskId, ProjectId = engines }, Ct);
+        await StallWithoutAuthorAsync();
+        await UntilToldOfStallAsync(Cast.Lina);
+
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).DeleteProjectAsync(Cast.ProjectId, Ct);
+
+        await UntilToldOfStallAsync(Cast.EngLead);
     }
 
     [Theory]
