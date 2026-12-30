@@ -283,17 +283,23 @@ internal sealed class SelectionService(
     {
         long[] taskIds = reviewed.IdsNotAt(change.Status).Order().ToArray();
         List<StatusChangeResult> made = [];
+        bool isEachClosedBefore = true;
         foreach (long taskId in taskIds)
         {
             TaskItem task = await reader.FindReadableAsync(taskId, cancellationToken);
             bool isClosedBefore = task.IsClosed;
+            isEachClosedBefore &= isClosedBefore;
             StatusByHand byHand = new(task, reviewed.States[taskId], change.Status) { IsInSelection = true, DeclineReason = change.DeclineReason, IsNoticeHeld = change.IsNoticeHeld };
             made.Add(await statuses.SetByHandAsync(byHand, cancellationToken));
             if (task.IsClosed != isClosedBefore)
                 await changes.SaveSoFarAsync(cancellationToken);
         }
 
-        return SelectionStatusResult.From(made, change.Status == WorkStatus.Done ? await statuses.CountOpenSubtasksAsync(taskIds, cancellationToken) : 0);
+        return SelectionStatusResult.From(new SelectionStatusReadout(made)
+        {
+            IsEachClosedBefore = isEachClosedBefore,
+            OpenSubtaskCount = change.Status == WorkStatus.Done ? await statuses.CountOpenSubtasksAsync(taskIds, cancellationToken) : 0,
+        });
     }
 
     /// <summary>The tasks to give to a person, and the Due date for those that wait in an Intake; null when none is named.</summary>

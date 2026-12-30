@@ -1,5 +1,4 @@
 using Hasana.Application.Tasks;
-using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Selections;
 
@@ -22,13 +21,13 @@ public sealed record SelectionStatusResult(int ChangedCount)
     /// <summary>How many of the changed tasks offer no Undo.</summary>
     public int KeptCount => ChangedCount - UndoTokens.Count;
 
-    /// <summary>What <paramref name="changes" />, one for each task that changed, did together, leaving <paramref name="openSubtaskCount" /> subtasks open.</summary>
-    public static SelectionStatusResult From(IReadOnlyList<StatusChangeResult> changes, int openSubtaskCount) => changes.Count == 0
+    /// <summary>What the changes of <paramref name="readout" /> did together.</summary>
+    public static SelectionStatusResult From(SelectionStatusReadout readout) => readout.Changes.Count == 0
         ? NONE
-        : new SelectionStatusResult(changes.Count)
+        : new SelectionStatusResult(readout.Changes.Count)
         {
-            UndoTokens = changes.Select(change => change.UndoToken).OfType<Guid>().ToList(),
-            IsEachClosedBefore = changes.All(change => change.StatusBefore?.IsClosed() == true),
-            OpenSubtaskCount = openSubtaskCount,
+            UndoTokens = readout.Changes.Select(change => change.UndoToken).OfType<Guid>().ToList(),
+            IsEachClosedBefore = readout.IsEachClosedBefore,
+            OpenSubtaskCount = readout.OpenSubtaskCount,
         };
 }

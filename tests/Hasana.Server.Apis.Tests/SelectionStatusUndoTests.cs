@@ -79,6 +79,16 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task Declined_tasks_put_back_count_as_reopened()
+    {
+        await DeclineAsync();
+
+        SelectionStatusResult reopened = await SetAsync(WorkStatus.ToDo, _sketch, _ink);
+
+        Assert.Equal((2, true), (reopened.ChangedCount, reopened.IsEachClosedBefore));
+    }
+
+    [Fact]
     public async Task Closing_the_offer_tells_whoever_waits_outside_the_Selection_once_and_nobody_of_a_task_completed_with_it()
     {
         long paint = await _sara.QuickAddOwnAsync(_cast.ProjectId, "Paint");
