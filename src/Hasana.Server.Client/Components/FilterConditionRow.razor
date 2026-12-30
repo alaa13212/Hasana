@@ -14,6 +14,10 @@
         {
             <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
         }
+        @if (Setup.IsMarked(Condition))
+        {
+            <p id="@($"{Id}-refusal")" class="text-error basis-full text-sm">@Localizer["FilterConditionUnfinished"]</p>
+        }
     </div>
     <ActionButton Id="@($"{Id}-remove")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["FilterRemove"]" AriaLabel="@Localizer["FilterRemove"]"
                   OnClick="OnRemove"/>

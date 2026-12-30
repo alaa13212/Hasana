@@ -27,6 +27,10 @@ public static class RuleFilter
     /// <summary>Whether no condition of <paramref name="conditions" /> misses what it compares with, and no group is empty.</summary>
     public static bool IsComplete(FilterGroup conditions) => !conditions.IsEmpty && conditions.Conditions.All(IsComplete) && conditions.Groups.All(IsComplete);
 
+    /// <summary>The conditions in <paramref name="conditions" /> that miss what they compare with, and the empty groups in it.</summary>
+    public static IEnumerable<object> UnfinishedIn(FilterGroup conditions) =>
+        conditions.Conditions.Where(condition => !IsComplete(condition)).Concat(conditions.Groups.SelectMany(inner => inner.IsEmpty ? [inner] : UnfinishedIn(inner)));
+
     /// <summary>Whether a condition of <paramref name="conditions" /> compares with whoever reads, whom a Rule does not have.</summary>
     public static bool AsksForReader(FilterGroup conditions) => conditions.AllConditions().Any(condition =>
         FilterFields.ShapeOf(condition).ValueType is FilterValueType.Person or FilterValueType.Team && condition.Values.Contains(FilterValues.ME));

@@ -18,6 +18,10 @@
             <ActionButton Id="@($"{Id}-g{index}-remove")" Class="btn-ghost btn-sm" Text="@Localizer["FilterRemoveGroup"]" OnClick="() => RemoveGroupAsync(inner)"/>
         </div>
     }
+    @if (Setup.IsMarked(Group))
+    {
+        <p id="@($"{Id}-refusal")" class="text-error text-sm">@Localizer["FilterGroupUnfinished"]</p>
+    }
     <div class="flex flex-wrap gap-2">
         <ActionButton Id="@($"{Id}-add")" Class="btn-sm" Text="@Localizer["FilterAddCondition"]" OnClick="AddAsync"/>
         @if (Depth < FilterRules.MAX_DEPTH)

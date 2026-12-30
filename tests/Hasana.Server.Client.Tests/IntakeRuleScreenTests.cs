@@ -81,13 +81,14 @@ public sealed class IntakeRuleScreenTests : RuleScreenContextBase
     }
 
     [Theory]
-    [InlineData("en", "No date yet? Ask for one", "Ask the Requester a question", "When do you need this?")]
-    [InlineData("ar", "لا تاريخ بعد؟ اسأل عنه", "اسأل طالب المهمة سؤالًا", "متى تحتاج إلى هذا؟")]
-    public void An_Intake_without_rules_offers_its_own_examples(string code, string example, string asks, string question)
+    [InlineData("en", "No rules yet.", "No date yet? Ask for one", "Ask the Requester a question", "When do you need this?")]
+    [InlineData("ar", "لا قواعد بعد.", "لا تاريخ بعد؟ اسأل عنه", "اسأل طالب المهمة سؤالًا", "متى تحتاج إلى هذا؟")]
+    public void An_Intake_without_rules_offers_its_own_examples(string code, string none, string example, string asks, string question)
     {
         UseLanguage(code);
         Answer(RULES with { Rules = [] });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        Assert.Equal(none, page.Find("#no-rules").TextContent.Trim());
         Assert.Equal(["rule-example-FormWork", "rule-example-AskForDate", "rule-example-LongWait"], page.FindAll("#rule-examples a").Select(link => link.Id));
         Assert.Contains(example, page.Find("#rule-example-AskForDate").TextContent);
         AssertFitsAPhone(page);

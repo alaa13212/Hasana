@@ -222,6 +222,39 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Assignee (still to choose)", "Choose a value for this condition.", "Add a condition to this group, or remove the group.")]
+    [InlineData("ar", "المكلَّف (لم يُختر بعد)", "اختر قيمة لهذا الشرط.", "أضف شرطًا إلى هذه المجموعة أو أزلها.")]
+    public void A_refused_save_marks_each_unfinished_condition_until_it_is_finished(string code, string told, string unfinished, string empty)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], []));
+        IRenderedComponent<RulePage> page = ShowRule(82);
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-add").Click();
+        page.Find("#rule-filter-add").Click();
+        page.Find("#rule-filter-add-group").Click();
+        page.Find("#rule-filter-add-group").Click();
+        page.Find("#rule-filter-g1-0-remove").Click();
+        PickAssignee(page);
+        Assert.Equal(told, page.Find("#rule-conditions .rule-condition").TextContent.Trim());
+        Assert.Empty(Marks());
+
+        page.Find("#rule-builder").Submit();
+        Assert.Equal([("rule-filter-0-refusal", unfinished), ("rule-filter-1-refusal", unfinished), ("rule-filter-g0-0-refusal", unfinished), ("rule-filter-g1-refusal", empty)], Marks());
+        AssertFitsAPhone(page);
+
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values-menu [role=option]").Click();
+        page.Find("#rule-filter-add").Click();
+        Assert.Equal(["rule-filter-1-refusal", "rule-filter-g0-0-refusal", "rule-filter-g1-refusal"], Marks().Select(mark => mark.Id));
+
+        page.Find("#rule-builder").Submit();
+        Assert.Contains("rule-filter-2-refusal", Marks().Select(mark => mark.Id));
+
+        (string? Id, string Text)[] Marks() => page.FindAll("#rule-filter [id$=-refusal]").Select(mark => (mark.Id, mark.TextContent)).ToArray();
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void Only_if_tells_no_number_when_the_matches_cannot_be_counted(string code)

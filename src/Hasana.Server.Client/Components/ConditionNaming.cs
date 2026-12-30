@@ -19,4 +19,7 @@ public readonly record struct ConditionNaming(Func<FilterValueType, long, string
 
     /// <summary>How whoever fills the Template role with an id is shown; null where no condition names one.</summary>
     public Func<long, ConditionValue>? RoleOf { get; init; }
+
+    /// <summary>Whether a condition that is still to be given a value is told by its field alone, not as one that any value meets.</summary>
+    public bool IsUnansweredByField { get; init; }
 }

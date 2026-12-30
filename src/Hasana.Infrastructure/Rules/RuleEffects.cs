@@ -34,7 +34,7 @@ internal sealed class RuleEffects(
     ICommentWriter comments,
     IMyTaskMoves moves) : IRuleEffects
 {
-    public async Task ApplyAsync(RuleDeed deed, CancellationToken cancellationToken)
+    public async Task<RuleRunNote?> ApplyAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
         (Rule rule, RuleEffect effect, long taskId) = deed;
         switch (effect)
@@ -55,8 +55,7 @@ internal sealed class RuleEffects(
                 await intake.AskRequesterAsync(new AskRequesterForm { TaskId = taskId, Question = question }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddComment, Comment: { } comment }:
-                await CommentAsync(effect with { Comment = comment }, taskId, cancellationToken);
-                break;
+                return await CommentAsync(effect with { Comment = comment }, taskId, cancellationToken);
             case { Kind: RuleActionKind.AddFollowers }:
                 await FollowAsync(effect, taskId, cancellationToken);
                 break;
@@ -94,6 +93,8 @@ internal sealed class RuleEffects(
             default:
                 throw new InvalidOperationException($"Rule {rule.Id} has an action of kind {effect.Kind} with nothing to do.");
         }
+
+        return null;
     }
 
     /// <summary>Puts the task on top of the section <paramref name="deed" /> names on the My Tasks of the Rule's person, or of Recently assigned; refuses with <see cref="Refusal.UnknownTask" /> one that is not there.</summary>
@@ -116,12 +117,14 @@ internal sealed class RuleEffects(
             throw new RefusedException(Refusal.RuleProjectOfOtherTeam);
     }
 
-    /// <summary>Adds the comment, below a line that mentions those of its roles who are there; refuses when it has roles, none of them is there and its text mentions no person or team.</summary>
-    private async Task CommentAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken)
+    /// <summary>Adds the comment, below a line that mentions those of its roles who are there; notes when it has roles, none of them is there and its text mentions no person or team, and refuses with <see cref="Refusal.RuleNobodyToMention" /> when that text shows nothing either.</summary>
+    private async Task<RuleRunNote?> CommentAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken)
     {
         WrittenComment text = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = effect.Comment! }, cancellationToken);
+        RuleRunNote? note = null;
         await changes.ChangeTasksAsync(text.TasksToHold, async () =>
         {
+            note = null;
             long[] mentionedIds = await ReadActiveAsync(effect.Roles, await access.RequireReadAsync(taskId, cancellationToken), cancellationToken);
             WrittenComment written = text;
             if (mentionedIds.Length > 0)
@@ -130,10 +133,11 @@ internal sealed class RuleEffects(
                 written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = $"{mentions}\n\n{effect.Comment}" }, cancellationToken);
             }
             else if (effect.Roles != RuleRoles.None && !text.Words.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))
-                throw new RefusedException(Refusal.RuleNobodyToMention);
+                note = text.Words.IsSeen ? RuleRunNote.NobodyMentioned : throw new RefusedException(Refusal.RuleNobodyToMention);
 
             await comments.AddAsync(written, cancellationToken);
         }, cancellationToken);
+        return note;
     }
 
     private Task FollowAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken) =>

@@ -35,7 +35,7 @@ public static class ConditionWordsText
             return field.Then($" {localizer.Name(condition.Operator)}");
 
         if (condition.IsUnanswered)
-            return field.Then($": {localizer["FilterAnyValue"]}");
+            return naming.IsUnansweredByField ? field : field.Then($": {localizer["FilterAnyValue"]}");
 
         ConditionWords start = field.Then(condition.Operator is FilterOperator.Is or FilterOperator.Contains ? ": " : $" {localizer.Name(condition.Operator)} ");
         if (condition.Date is { } date)

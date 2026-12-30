@@ -17,7 +17,7 @@ public sealed class OutsideRuleTests(PostgresContainer postgres) : PublicFormTes
     private RuleCast Rules => new(Cast);
 
     [Fact]
-    public async Task A_rule_that_forwards_it_adds_no_Requester_and_skips_what_is_for_one()
+    public async Task A_rule_that_forwards_it_adds_no_Requester_skips_what_is_for_one_and_adds_its_comment_without_a_mention()
     {
         long rule = await Rules.MakeInIntakeAsync(("To Studio", RuleCast.Lands()), RuleCast.Ask("Which size?"), RuleCast.Say("Hello", RuleRoles.Requester), RuleCast.Follow(RuleRoles.Requester), RuleCast.ForwardTo(Cast.StudioId));
 
@@ -27,7 +27,7 @@ public sealed class OutsideRuleTests(PostgresContainer postgres) : PublicFormTes
         TaskDetail sent = await OnlyTaskAsync();
         Assert.Equal(("Studio", null, true), (sent.AssigneeTeam?.Name, sent.Requester?.Name, sent.IsOutside));
         Assert.Empty(sent.Followers);
-        Assert.Equal([Refusal.NoRequester, Refusal.RuleNobodyToMention, Refusal.RuleNobodyToFollow, null], await Rules.SkippedAsync(rule));
+        Assert.Equal([Refusal.NoRequester, null, Refusal.RuleNobodyToFollow, null], await Rules.SkippedAsync(rule));
     }
 
     [Fact]

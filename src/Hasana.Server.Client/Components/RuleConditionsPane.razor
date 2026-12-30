@@ -14,7 +14,7 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (_choices is { } choices)
             {
-                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles }" OnChanged="TellAsync"/>
+                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles, Refused = _refused }" OnChanged="TellAsync"/>
                 @if (!Home.IsTemplate)
                 {
                     <RuleMatchCount Content="Content"/>
@@ -31,6 +31,7 @@
 @code {
     private FilterChoices? _choices;
     private FilterGroup _group = new();
+    private IReadOnlyList<object> _refused = [];
 
     /// <summary>The Rule whose conditions the pane changes.</summary>
     [Parameter, EditorRequired]
@@ -57,6 +58,21 @@
 
     protected override ReadSource LoadsFor => new(Content);
 
+    private FieldIdentifier Conditions => new(Content, nameof(RuleForm.HasCompleteConditions));
+
+    public override ValueTask DisposeAsync()
+    {
+        EditContext.OnValidationStateChanged -= MarkUnfinished;
+        return base.DisposeAsync();
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        EditContext.OnValidationStateChanged += MarkUnfinished;
+        TakeRefused();
+    }
+
     protected override Task OnParametersSetAsync()
     {
         if (Content.Conditions is { } conditions)
@@ -67,11 +83,24 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Home.ReadConditionChoicesAsync(Offered, cancellationToken);
 
+    private void MarkUnfinished(object? sender, ValidationStateChangedEventArgs args)
+    {
+        TakeRefused();
+        StateHasChanged();
+    }
+
+    /// <summary>Marks what is unfinished now when the conditions are refused; otherwise leaves the marks there are.</summary>
+    private void TakeRefused()
+    {
+        if (Content.Conditions is { } conditions && !EditContext.IsValid(Conditions))
+            _refused = RuleFilter.UnfinishedIn(conditions).ToList();
+    }
+
     /// <summary>Hands the conditions to the Rule, takes away what they were refused for and tells the page of the change.</summary>
     private Task TellAsync()
     {
         Content.Conditions = _group.IsEmpty ? null : _group;
-        EditContext.NotifyFieldChanged(new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions)));
+        EditContext.NotifyFieldChanged(Conditions);
         return OnEdited.InvokeAsync();
     }
 }
