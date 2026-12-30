@@ -1,4 +1,6 @@
 using System.Linq.Expressions;
+using Hasana.Application.Projects;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -8,14 +10,38 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class StandingEntries(HasanaDbContext db, IProjectReaders readers, IProjectActivityLog activity) : IStandingEntries
 {
+    public async Task<IReadOnlyList<StandingLoss>> ReadLossesAsync(Project project, CancellationToken cancellationToken)
+    {
+        List<ProjectRole> roles = await db.ProjectRoles.AsNoTracking().Include(role => role.Person).Where(role => role.ProjectId == project.Id).ToListAsync(cancellationToken);
+        List<Person> reviewers = await db.ProjectRequiredReviewers.AsNoTracking().Where(rule => rule.ProjectId == project.Id).Select(rule => rule.Person).ToListAsync(cancellationToken);
+        List<Person> named = roles.Select(role => role.Person).Concat(reviewers).DistinctBy(person => person.Id).ToList();
+        if (named.Count == 0)
+            return [];
+
+        ReadingRequest request = new([project.Id], named.Select(person => person.Id).ToArray());
+        ProjectReadings readings = (await readers.ReadChangedAsync(request, cancellationToken)).With(project);
+        return named.Where(person => !readings.MayRead(project.Id, person.Id)).OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(person => person.Id)
+            .Select(person => StandingLoss.From(person, new StandingLossReadout(roles.Find(role => role.PersonId == person.Id)?.Label, reviewers.Any(reviewer => reviewer.Id == person.Id))))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<StandingLoss>> HoldLossesAsync(Project project, CancellationToken cancellationToken)
+    {
+        ReadingRequest named = await ReadNamedAsync(entry => entry.ProjectId == project.Id, cancellationToken);
+        if (named.ProjectIds.Count == 0)
+            return [];
+
+        await HoldAsync(named, cancellationToken);
+        return await ReadLossesAsync(project, cancellationToken);
+    }
+
     public async Task DropUnreadableAsync(Expression<Func<StandingEntry, bool>> among, CancellationToken cancellationToken)
     {
         ReadingRequest named = await ReadNamedAsync(among, cancellationToken);
         if (named.ProjectIds.Count == 0)
             return;
 
-        await db.HoldPeopleAsync(named.PersonIds.ToArray(), cancellationToken);
-        await db.HoldTeamTreeAsync(cancellationToken);
+        await HoldAsync(named, cancellationToken);
         await DropAsync(named, new Reading(await readers.ReadChangedAsync(named, cancellationToken)), cancellationToken);
     }
 
@@ -24,6 +50,13 @@ internal sealed class StandingEntries(HasanaDbContext db, IProjectReaders reader
         ReadingRequest named = await ReadNamedAsync(among, cancellationToken);
         if (named.ProjectIds.Count > 0)
             await DropAsync(named, new Reading(await readers.ReadChangedAsync(named, cancellationToken), await readers.ReadSavedAsync(named, cancellationToken)), cancellationToken);
+    }
+
+    /// <summary>Holds the people among <paramref name="named" /> and the team tree until the open change ends.</summary>
+    private async Task HoldAsync(ReadingRequest named, CancellationToken cancellationToken)
+    {
+        await db.HoldPeopleAsync(named.PersonIds.ToArray(), cancellationToken);
+        await db.HoldTeamTreeAsync(cancellationToken);
     }
 
     private async Task DropAsync(ReadingRequest named, Reading reading, CancellationToken cancellationToken)

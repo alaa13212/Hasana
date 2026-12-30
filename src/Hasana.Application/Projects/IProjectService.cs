@@ -28,10 +28,14 @@ public interface IProjectService
     Task RenameAsync(ProjectNameForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Hands a project to another team, recording it in its Project activity; a Project owner who does not work on that team's projects is cleared. The caller needs the right
-    ///     of <see cref="CreateProjectAsync" /> in both teams; refuses with <see cref="Refusal.UnknownTeam" /> and, for a retired team, with <see cref="Refusal.TeamRetired" />.
+    ///     Hands a project to another team, clearing a Project owner who does not work on that team's projects. The caller needs the right of <see cref="CreateProjectAsync" /> in both; refuses with
+    ///     <see cref="Refusal.UnknownTeam" /> and <see cref="Refusal.TeamRetired" />, and with an <see cref="UnconfirmedStandingLossException" /> while <see cref="ProjectTeamForm.Losses" /> misses
+    ///     someone who can no longer read the project and so loses their Project role or required review.
     /// </summary>
     Task SetTeamAsync(ProjectTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>Who would lose their Project role or required review if the project went to the team, ordered by name, under the same rule as <see cref="SetTeamAsync" />.</summary>
+    Task<IReadOnlyList<StandingLoss>> GetTeamChangeLossesAsync(long projectId, long teamId, CancellationToken cancellationToken);
 
     /// <summary>A project's List view; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken);
@@ -75,7 +79,10 @@ public interface IProjectService
     /// <summary>The people who may be named Project owner, ordered by name, under the same rule as <see cref="CreateProjectAsync" />.</summary>
     Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long projectId, CancellationToken cancellationToken);
 
-    /// <summary>Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />.</summary>
+    /// <summary>
+    ///     Makes a project public or private, under the same rule as <see cref="CreateProjectAsync" />. Refuses as <see cref="SetTeamAsync" /> does
+    ///     while <see cref="ProjectVisibilityForm.Losses" /> misses someone who loses something.
+    /// </summary>
     Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken);
 
     /// <summary>Sets how the project's tasks move when a task they wait on moves later, under the same rule as <see cref="CreateProjectAsync" />.</summary>

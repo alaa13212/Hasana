@@ -12,6 +12,9 @@ internal sealed class ProjectReadings(ReadingFacts facts)
     private readonly ILookup<long, TeamMembership> _held = facts.Memberships.ToLookup(membership => membership.PersonId);
     private readonly HashSet<(long ProjectId, long PersonId)> _members = facts.Members.Select(member => (member.ProjectId, member.PersonId)).ToHashSet();
 
+    /// <summary>The same with <paramref name="project" /> in place of the one with its id.</summary>
+    public ProjectReadings With(Project project) => new(facts with { Projects = [.. facts.Projects.Where(other => other.Id != project.Id), project] });
+
     /// <summary>Whether the person is active and may read the project.</summary>
     public bool IsReader(long projectId, long personId) => _people.TryGetValue(personId, out Person? person) && !person.IsDeactivated && MayRead(projectId, personId);
 

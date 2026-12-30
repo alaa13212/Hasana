@@ -28,5 +28,9 @@ public abstract record ProjectEditBase(long ProjectId)
     public sealed record ToStatus(long ProjectId, StatusUpdateValue Status) : ProjectEditBase(ProjectId);
 
     /// <summary>Another team owns the project.</summary>
-    public sealed record ToTeam(long ProjectId, long TeamId, string TeamName) : ProjectEditBase(ProjectId);
+    public sealed record ToTeam(long ProjectId, long TeamId, string TeamName) : ProjectEditBase(ProjectId)
+    {
+        /// <summary>What the person answered about those who lose their Project role or required review; null when nobody was listed.</summary>
+        public StandingLossAnswer? Losses { get; init; }
+    }
 }

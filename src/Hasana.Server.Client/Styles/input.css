@@ -6596,6 +6596,11 @@
         content: "·";
     }
 
+    .page-facts > .modal {
+        color: var(--color-base-content);
+        font-size: 1rem;
+    }
+
     .page-facts > .owning-team {
         flex: none;
         gap: 0.15rem;
