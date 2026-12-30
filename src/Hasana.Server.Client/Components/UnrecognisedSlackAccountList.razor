@@ -21,14 +21,14 @@
     @if (accounts.Count > 0 || found.UnreadChannels.Count == 0)
     {
         <div class="section-head">
-            <h4 class="font-medium">@Localizer["UnrecognisedSlackMembers"]</h4>
+            <h4 class="font-medium">@Localizer["UnrecognisedSlackAccounts"]</h4>
             @if (accounts.Count(account => account.Suggestion is not null) > 1)
             {
                 <ActionButton Id="accept-slack-ties" Class="btn-sm" IsWaitShown="true" Text="@Localizer["AcceptSlackTies"]" OnClick="AcceptAllAsync"/>
             }
         </div>
-        <ItemList TItem="UnrecognisedSlackAccount" Id="unrecognised-slack-members" Label="@Localizer["UnrecognisedSlackMembers"]" IsPlain="true" Items="accounts" EmptyText="@Localizer["NoUnrecognisedSlackMembers"]"
-                  ItemId="@(account => $"slack-member-{account.AccountId}")" ItemKey="account => account.AccountId">
+        <ItemList TItem="UnrecognisedSlackAccount" Id="unrecognised-slack-accounts" Label="@Localizer["UnrecognisedSlackAccounts"]" IsPlain="true" Items="accounts" EmptyText="@Localizer["NoUnrecognisedSlackAccounts"]"
+                  ItemId="@(account => $"slack-account-{account.AccountId}")" ItemKey="account => account.AccountId">
             <ItemTemplate Context="account">
                 <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-2">
                     <div class="flex min-w-0 grow basis-48 flex-col">
@@ -56,14 +56,21 @@ else if (Refusal is null)
 }
 @if (_found is null ? Refusal is not null : _found.UnreadChannels.Count > 0)
 {
-    <ActionButton Id="find-slack-members-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["ReadSlackMembersAgain"]" OnClick="LoadAsync"/>
+    <ActionButton Id="find-slack-accounts-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["ReadSlackAccountsAgain"]" OnClick="LoadAsync"/>
 }
 
 @code {
     private UnrecognisedSlackAccounts? _found;
 
+    /// <summary>What the accounts were last read for.</summary>
+    private ReadSource? _source;
+
     /// <summary>The names of the accounts whose suggestion no longer held when all were last accepted.</summary>
     private IReadOnlyList<string> _leftOut = [];
+
+    /// <summary>What the accounts are read for.</summary>
+    [Parameter, EditorRequired]
+    public ReadSource Source { get; set; } = null!;
 
     /// <summary>The ties there are, whose accounts are recognised.</summary>
     [Parameter, EditorRequired]
@@ -72,6 +79,12 @@ else if (Refusal is null)
     /// <summary>Runs with every tie once some were made.</summary>
     [Parameter, EditorRequired]
     public EventCallback<IReadOnlyList<SlackTieView>> OnTied { get; set; }
+
+    /// <summary>Runs when what a change came to says that others changed the ties.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnOutdated { get; set; }
+
+    protected override ReadSource LoadsFor => Source;
 
     /// <summary>The accounts Slack told of that still have no tie, each with the person suggested unless they have one.</summary>
     private IReadOnlyList<UnrecognisedSlackAccount> Accounts
@@ -85,10 +98,20 @@ else if (Refusal is null)
         }
     }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnParametersSetAsync()
+    {
+        if (!Source.Equals(_source))
+            ForgetRefusal();
+
+        _source = Source;
+        return base.OnParametersSetAsync();
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        if (_found is not null && Accounts.Count == 0)
+            _found = null;
+
         UnrecognisedSlackAccounts found = await Service.FindUnrecognisedAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _found = found;
@@ -112,13 +135,13 @@ else if (Refusal is null)
         });
     }
 
-    /// <summary>Runs <paramref name="tie" />, which gives the names of the accounts left out, and asks Slack again when it was refused or left some out.</summary>
+    /// <summary>Runs <paramref name="tie" />, which gives the names of the accounts left out, and reads the ties and asks Slack again when it was refused or left some out.</summary>
     private async Task ChangeAsync(Func<Task<IReadOnlyList<string>>> tie)
     {
         _leftOut = [];
         await ActAsync(async () => _leftOut = await tie(), shouldReload: false);
         if (Refusal is not null || _leftOut.Count > 0)
-            await ReloadAsync();
+            await Task.WhenAll(OnOutdated.InvokeAsync(), ReloadAsync());
     }
 
     private static SlackTieForm FormOf(UnrecognisedSlackAccount account, PersonSummary person) => new() { AccountId = account.AccountId, PersonId = person.Id };

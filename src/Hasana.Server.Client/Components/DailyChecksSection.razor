@@ -24,7 +24,7 @@
             {
                 <p id="daily-checks-slack-off" class="alert alert-soft alert-warning" role="status">@Localizer["DailyChecksSlackOff"]</p>
             }
-            <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys"/>
+            <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys" OnAskedAgain="() => _asks++"/>
             <p id="daily-checks-invite" class="field-hint">@Localizer["DailyChecksInvite"]</p>
         }
         else if (settings.Checks.Count > 0)
@@ -60,7 +60,7 @@
         }
         @if (_settings.Read is { } read)
         {
-            <SlackTiesSection @key="@string.Join(' ', read.Checks.Select(check => check.Id))" HasChannels="read is { IsOn: true, Checks.Count: > 0 }"/>
+            <SlackTiesSection Source="@(new ReadSource(this, string.Join(' ', read.Checks.Select(check => check.Id)), _asks))" HasChannels="read is { IsOn: true, Checks.Count: > 0 }"/>
         }
     }
 </PageSection>
@@ -68,6 +68,9 @@
 @code {
     private readonly ShownWithChanges<DailyCheckSettings> _settings;
     private readonly PolicyRowForms<DailyCheckView, DailyCheckForm> _forms = new(check => check.Id, DailyCheckForm.From);
+
+    /// <summary>How many times Slack said again what the app lacks.</summary>
+    private int _asks;
 
     /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
     [Parameter, EditorRequired]

@@ -14,16 +14,26 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
     {
         SlackFinding<IReadOnlyList<string>> members = await ReadMembersAsync(token, channelId, cancellationToken);
         return members.Found is { } memberIds
-            ? await ReadAccountsAsync(token, memberIds.ToHashSet(), cancellationToken)
+            ? await ReadAccountsAsync(token, new AskedAccounts(memberIds.ToHashSet(), channelId), cancellationToken)
             : new SlackFinding<IReadOnlyList<SlackAccount>>(null, members.Error, members.Trouble);
     }
 
-    public async Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadAccountsAsync(string token, IReadOnlySet<string> accountIds, CancellationToken cancellationToken)
+    public Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadAccountsAsync(string token, IReadOnlySet<string> accountIds, CancellationToken cancellationToken) =>
+        ReadAccountsAsync(token, new AskedAccounts(accountIds, null), cancellationToken);
+
+    public async Task<SlackFinding<SlackAccount>> ReadAccountAsync(string token, string accountId, CancellationToken cancellationToken)
     {
-        if (accountIds.Count == 0)
+        SlackFinding<SlackAccount> account = await FindAccountAsync(token, accountId, cancellationToken);
+        return account.Error == SlackErrors.NO_ACCOUNT ? account : NamelessWhenUndescribed(account, new AskedAccount(accountId, null));
+    }
+
+    /// <summary>The people among the accounts of <paramref name="asked" />; one Slack does not describe has only an id.</summary>
+    private async Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadAccountsAsync(string token, AskedAccounts asked, CancellationToken cancellationToken)
+    {
+        if (asked.Ids.Count == 0)
             return new SlackFinding<IReadOnlyList<SlackAccount>>([]);
 
-        HashSet<string> missing = accountIds.ToHashSet();
+        HashSet<string> missing = asked.Ids.ToHashSet();
         List<SlackAccount> accounts = [];
         SlackReply<SlackAccountsAnswer>? failed = await ReadPagesAsync<SlackAccountsAnswer, SlackAccount>(cursor => client.ReadAccountsAsync(token, new SlackPage(cursor), cancellationToken), page =>
         {
@@ -35,7 +45,7 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
 
         foreach (string accountId in missing)
         {
-            SlackFinding<SlackAccount> account = await ReadAccountAsync(token, accountId, cancellationToken);
+            SlackFinding<SlackAccount> account = NamelessWhenUndescribed(await FindAccountAsync(token, accountId, cancellationToken), new AskedAccount(accountId, asked.ChannelId));
             if (account.Found is not { } found)
                 return new SlackFinding<IReadOnlyList<SlackAccount>>(null, account.Error, account.Trouble);
 
@@ -45,16 +55,21 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
         return new SlackFinding<IReadOnlyList<SlackAccount>>(accounts.Where(account => account.IsPersons).ToList());
     }
 
-    public async Task<SlackFinding<SlackAccount>> ReadAccountAsync(string token, string accountId, CancellationToken cancellationToken)
+    /// <summary>The account with <paramref name="accountId" /> as Slack describes it.</summary>
+    private async Task<SlackFinding<SlackAccount>> FindAccountAsync(string token, string accountId, CancellationToken cancellationToken)
     {
         SlackReply<SlackAccountAnswer> reply = await client.ReadAccountAsync(token, accountId, cancellationToken);
-        if (reply.Answer is { IsOk: true, Account: { } account })
-            return new SlackFinding<SlackAccount>(account);
-        if (reply.Answer?.Error is not { } error || !SlackErrors.OF_PERSON.Contains(error))
-            return SlackFinding<SlackAccount>.Without(reply);
+        return reply.Answer is { IsOk: true, Account: { } account } ? new SlackFinding<SlackAccount>(account) : SlackFinding<SlackAccount>.Without(reply);
+    }
 
-        logger.LogWarning("Slack does not say who SlackUserId={SlackUserId} is. Error={Error}", accountId, error);
-        return new SlackFinding<SlackAccount>(new SlackAccount { Id = accountId });
+    /// <summary>What <paramref name="found" /> holds, or the account of <paramref name="asked" /> with only its id when Slack refused to describe it alone.</summary>
+    private SlackFinding<SlackAccount> NamelessWhenUndescribed(SlackFinding<SlackAccount> found, AskedAccount asked)
+    {
+        if (found.Error is not { } error || !SlackErrors.OF_PERSON.Contains(error))
+            return found;
+
+        logger.LogWarning("Slack does not say who SlackUserId={SlackUserId} in ChannelId={ChannelId} is. Error={Error}", asked.Id, asked.ChannelId, error);
+        return new SlackFinding<SlackAccount>(new SlackAccount { Id = asked.Id });
     }
 
     /// <summary>What every page lists that <paramref name="ask" /> gets for the cursor of each.</summary>
@@ -87,4 +102,10 @@ internal sealed class SlackDirectory(ISlackClient client, ILogger<SlackDirectory
 
         return null;
     }
+
+    /// <summary>An account asked for, and the channel it is a member of; null when it is asked for by itself.</summary>
+    private readonly record struct AskedAccount(string Id, string? ChannelId);
+
+    /// <summary>Accounts asked for, and the channel they are the members of; null when they are asked for by themselves.</summary>
+    private readonly record struct AskedAccounts(IReadOnlySet<string> Ids, string? ChannelId);
 }

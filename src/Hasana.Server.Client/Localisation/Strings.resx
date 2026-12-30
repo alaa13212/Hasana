@@ -14229,10 +14229,10 @@
   <data name="RemoveSlackTieOf" xml:space="preserve">
     <value>Stop counting {0} as {1} in Slack</value>
   </data>
-  <data name="UnrecognisedSlackMembers" xml:space="preserve">
+  <data name="UnrecognisedSlackAccounts" xml:space="preserve">
     <value>Members Hasana does not recognise</value>
   </data>
-  <data name="NoUnrecognisedSlackMembers" xml:space="preserve">
+  <data name="NoUnrecognisedSlackAccounts" xml:space="preserve">
     <value>Hasana recognises every member of the channels.</value>
   </data>
   <data name="SuggestedSlackTie" xml:space="preserve">
@@ -14256,7 +14256,7 @@
   <data name="SlackTiesLeftOut" xml:space="preserve">
     <value>These suggestions no longer held and were left out: {0}.</value>
   </data>
-  <data name="ReadSlackMembersAgain" xml:space="preserve">
+  <data name="ReadSlackAccountsAgain" xml:space="preserve">
     <value>Read the members again</value>
   </data>
   <data name="SlackChannelsUnread" xml:space="preserve">

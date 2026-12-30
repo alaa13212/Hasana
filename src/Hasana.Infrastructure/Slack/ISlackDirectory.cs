@@ -12,7 +12,7 @@ internal interface ISlackDirectory
     /// <summary>The people among the accounts with <paramref name="accountIds" />; one Slack does not describe has only an id.</summary>
     Task<SlackFinding<IReadOnlyList<SlackAccount>>> ReadAccountsAsync(string token, IReadOnlySet<string> accountIds, CancellationToken cancellationToken);
 
-    /// <summary>The account with <paramref name="accountId" />, a person's or not; one Slack does not describe has only an id.</summary>
+    /// <summary>The account with <paramref name="accountId" />, a person's or not; one the app may not see has only an id, and none is found with <see cref="SlackErrors.NO_ACCOUNT" /> when there is no such account.</summary>
     Task<SlackFinding<SlackAccount>> ReadAccountAsync(string token, string accountId, CancellationToken cancellationToken);
 
     /// <summary>The people among the members of the channel with <paramref name="channelId" />; a member Slack does not describe has only an id.</summary>

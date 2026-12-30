@@ -14229,10 +14229,10 @@
   <data name="RemoveSlackTieOf" xml:space="preserve">
     <value>إلغاء اعتبار {0} هو {1} في Slack</value>
   </data>
-  <data name="UnrecognisedSlackMembers" xml:space="preserve">
+  <data name="UnrecognisedSlackAccounts" xml:space="preserve">
     <value>أعضاء لا يتعرّف عليهم Hasana</value>
   </data>
-  <data name="NoUnrecognisedSlackMembers" xml:space="preserve">
+  <data name="NoUnrecognisedSlackAccounts" xml:space="preserve">
     <value>يتعرّف Hasana على جميع أعضاء القنوات.</value>
   </data>
   <data name="SuggestedSlackTie" xml:space="preserve">
@@ -14256,7 +14256,7 @@
   <data name="SlackTiesLeftOut" xml:space="preserve">
     <value>لم تعد هذه الاقتراحات صحيحة فتُركت: {0}.</value>
   </data>
-  <data name="ReadSlackMembersAgain" xml:space="preserve">
+  <data name="ReadSlackAccountsAgain" xml:space="preserve">
     <value>قراءة الأعضاء من جديد</value>
   </data>
   <data name="SlackChannelsUnread" xml:space="preserve">

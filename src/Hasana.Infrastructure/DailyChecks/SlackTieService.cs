@@ -51,7 +51,7 @@ internal sealed class SlackTieService(HasanaDbContext db, ISlackDirectory direct
     public async Task<IReadOnlyList<PersonSummary>> GetPeopleToTieAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        return PersonSummary.ByName(await PeopleToTie().ToListAsync(cancellationToken));
+        return PersonSummary.ByName(await PeopleToTie().AsNoTracking().ToListAsync(cancellationToken));
     }
 
     public async Task<IReadOnlyList<SlackTieView>> TieAsync(SlackTieForm form, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ internal sealed class SlackTieService(HasanaDbContext db, ISlackDirectory direct
         {
             await RequireSameWorkspaceAsync(asked, cancellationToken);
             await db.HoldPeopleForAsync(admin.Id, [form.PersonId], cancellationToken);
-            Person person = await db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == form.PersonId && candidate.DeactivatedAt == null, cancellationToken)
+            Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == form.PersonId && candidate.DeactivatedAt == null, cancellationToken)
                             ?? throw new RefusedException(Refusal.UnknownPerson);
             if (await db.RecognisedSlackAccounts().AnyAsync(known => known.SlackUserId == account.Id && known.PersonId != person.Id, cancellationToken))
                 throw new RefusedException(Refusal.SlackAccountTaken);
@@ -120,7 +120,7 @@ internal sealed class SlackTieService(HasanaDbContext db, ISlackDirectory direct
         {
             SlackTie tie = await db.SlackTies.Include(item => item.Person).SingleOrDefaultAsync(item => item.Id == tieId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownSlackTie);
             db.SlackTies.Remove(tie);
-            changes.Add(admin, OrganisationSettingChange.OfSlackTie(new RecordedSlackTieChange(tie.Person.Name, tie.AccountName, IsMade: false)));
+            changes.Add(admin, OrganisationSettingChange.OfSlackTie(tie, isMade: false));
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ReadAsync(cancellationToken);
@@ -138,7 +138,7 @@ internal sealed class SlackTieService(HasanaDbContext db, ISlackDirectory direct
 
     /// <summary>The active people without a Slack link or a tie.</summary>
     private IQueryable<Person> PeopleToTie() =>
-        db.People.AsNoTracking().Where(person => person.DeactivatedAt == null && !db.RecognisedSlackAccounts().Any(account => account.PersonId == person.Id));
+        db.People.Where(person => person.DeactivatedAt == null && !db.RecognisedSlackAccounts().Any(account => account.PersonId == person.Id));
 
     /// <summary>Whom to suggest for each of <paramref name="accounts" />, by Slack's id: the person to tie whose email it alone has, unless the account has a person already.</summary>
     private async Task<IReadOnlyDictionary<string, Person>> SuggestAsync(IReadOnlyList<SlackAccount> accounts, CancellationToken cancellationToken)
@@ -158,13 +158,12 @@ internal sealed class SlackTieService(HasanaDbContext db, ISlackDirectory direct
             throw new RefusedException(Refusal.UnknownSlackAccount);
     }
 
-    /// <summary>Makes <paramref name="tie" />, unsaved, and records it in the change list.</summary>
-    private void Add(Person admin, NewTie tie)
+    /// <summary>Makes the tie of <paramref name="made" />, unsaved, and records it in the change list.</summary>
+    private void Add(Person admin, NewTie made)
     {
-        (Person person, SlackAccount account) = tie;
-        string name = account.ShownName.CutTo(SlackTie.MAX_NAME_LENGTH);
-        db.SlackTies.Add(new SlackTie { PersonId = person.Id, SlackUserId = account.Id, AccountName = name });
-        changes.Add(admin, OrganisationSettingChange.OfSlackTie(new RecordedSlackTieChange(person.Name, name, IsMade: true)));
+        SlackTie tie = new() { Person = made.Person, SlackUserId = made.Account.Id, AccountName = made.Account.ShownName.CutTo(SlackTie.MAX_NAME_LENGTH) };
+        db.SlackTies.Add(tie);
+        changes.Add(admin, OrganisationSettingChange.OfSlackTie(tie, isMade: true));
     }
 
     /// <summary>An account to be tied to a person.</summary>

@@ -22,7 +22,7 @@ public interface ISlackTieService
     Task<IReadOnlyList<PersonSummary>> GetPeopleToTieAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Ties an account to a person and gives every tie. Refuses as <see cref="FindUnrecognisedAsync" /> does, with <see cref="Refusal.UnknownSlackAccount" /> an account no person uses,
+    ///     Ties an account to a person and gives every tie. Refuses as <see cref="FindUnrecognisedAsync" /> does, with <see cref="Refusal.UnknownSlackAccount" /> an account Slack does not know or no person uses,
     ///     with <see cref="Refusal.UnknownPerson" /> one who is not active, with <see cref="Refusal.SlackAccountTaken" /> an account another person has and with
     ///     <see cref="Refusal.PersonHasSlackAccount" /> a person who has one.
     /// </summary>

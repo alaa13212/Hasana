@@ -31,6 +31,8 @@ internal sealed class DailyCheckConnection(HasanaDbContext db, ISlackTokens toke
             return new RefusedException(Refusal.SlackPermissionMissing);
         if (SlackErrors.OF_CHANNEL.Contains(error))
             return new RefusedException(Refusal.UnknownSlackChannel);
+        if (error == SlackErrors.NO_ACCOUNT)
+            return new RefusedException(Refusal.UnknownSlackAccount);
         if (SlackErrors.FindTokenProblem(error) is not { } problem)
             return new RefusedException(Refusal.SlackRequestRefused);
 

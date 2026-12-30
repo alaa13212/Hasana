@@ -56,7 +56,7 @@ internal sealed class DailyCheckService(
         if (reply is not { Answer.IsOk: true, Permissions: { } granted })
             throw await slack.RefusalOfAsync(connection, reply.Answer?.Error, cancellationToken);
 
-        return SlackPermissions.FOR_DAILY_CHECKS.Except(granted).ToList();
+        return SlackPermissions.AllForDailyChecks.Except(granted).ToList();
     }
 
     public async Task<IReadOnlyList<SlackChannel>> GetChannelsAsync(CancellationToken cancellationToken)

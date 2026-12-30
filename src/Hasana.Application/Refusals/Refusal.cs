@@ -1699,7 +1699,7 @@ public enum Refusal
     /// <summary>The caller signed in to another Slack workspace than the connected one.</summary>
     OtherSlackWorkspace,
 
-    /// <summary>Another person is linked to the Slack account.</summary>
+    /// <summary>Another person has the Slack account, by their Slack link or a tie.</summary>
     SlackAccountTaken,
 
     /// <summary>More tasks are named than are added at once.</summary>

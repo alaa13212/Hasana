@@ -130,7 +130,7 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
     {
         List<SlackTie> ties = await db.SlackTies.Include(tie => tie.Person).OrderBy(tie => tie.Id).ToListAsync(cancellationToken);
         foreach (SlackTie tie in ties)
-            changes.Add(admin, OrganisationSettingChange.OfSlackTie(new RecordedSlackTieChange(tie.Person.Name, tie.AccountName, IsMade: false)));
+            changes.Add(admin, OrganisationSettingChange.OfSlackTie(tie, isMade: false));
 
         db.SlackTies.RemoveRange(ties);
     }

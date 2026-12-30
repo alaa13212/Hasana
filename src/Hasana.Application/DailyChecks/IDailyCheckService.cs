@@ -15,7 +15,7 @@ public interface IDailyCheckService
     Task<DailyCheckSettings> TurnAsync(bool isOn, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Asks Slack which of <see cref="SlackPermissions.FOR_DAILY_CHECKS" /> the connected app lacks. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackNotWorking" />
+    ///     Asks Slack which of <see cref="SlackPermissions.AllForDailyChecks" /> the connected app lacks. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackNotWorking" />
     ///     or <see cref="Refusal.SlackUnreachable" />.
     /// </summary>
     Task<IReadOnlyList<string>> FindMissingPermissionsAsync(CancellationToken cancellationToken);

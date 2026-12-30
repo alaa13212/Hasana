@@ -33,7 +33,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerTie(HUDAS);
         IRenderedComponent<DailyChecksSection> section = RenderSection();
-        Assert.Equal(row, string.Join(' ', section.FindAll("#slack-member-U1 .list-col-grow > div > span").Select(WordsOf)));
+        Assert.Equal(row, string.Join(' ', section.FindAll("#slack-account-U1 .list-col-grow > div > span").Select(WordsOf)));
         Assert.Equal(accept, Plain(section.Find("#accept-slack-tie-U1").GetAttribute("aria-label")!));
         Assert.Equal(choose, Plain(section.Find("#tie-slack-U3").GetAttribute("aria-label")!));
         Assert.Empty(section.FindAll("#accept-slack-tie-U3, #slack-tie-list"));
@@ -44,7 +44,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         SlackTieForm sent = Assert.Single(Server.Sent<ISlackTieService, SlackTieForm>(service => service.TieAsync(default!, default)));
         Assert.Equal(("U1", HUDA.Id), (sent.AccountId, sent.PersonId));
         Assert.Contains("huda.k", section.Find("#slack-tie-21").TextContent, StringComparison.Ordinal);
-        Assert.Equal(["slack-member-U2", "slack-member-U3"], MembersOf(section));
+        Assert.Equal(["slack-account-U2", "slack-account-U3"], AccountsOf(section));
         Assert.Single(Server.CallsTo<ISlackTieService>(service => service.FindUnrecognisedAsync(default)));
     }
 
@@ -63,7 +63,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         IReadOnlyList<SlackTieForm> sent = Assert.Single(Server.Sent<ISlackTieService, IReadOnlyList<SlackTieForm>>(service => service.AcceptAsync(default!, default)));
         Assert.Equal([("U1", HUDA.Id), ("U2", OMAR.Id)], sent.Select(form => (form.AccountId, form.PersonId)));
         Assert.Equal(told, WordsOf(section.Find("#slack-ties-left-out")));
-        Assert.Equal(["slack-member-U3"], MembersOf(section));
+        Assert.Equal(["slack-account-U3"], AccountsOf(section));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
 
         SlackTieForm sent = Assert.Single(Server.Sent<ISlackTieService, SlackTieForm>(service => service.TieAsync(default!, default)));
         Assert.Equal(("U3", OMAR.Id), (sent.AccountId, sent.PersonId));
-        Assert.Equal(["slack-member-U1", "slack-member-U2"], MembersOf(section));
+        Assert.Equal(["slack-account-U1", "slack-account-U2"], AccountsOf(section));
         Assert.Empty(section.FindAll("#accept-slack-tie-U2, #accept-slack-ties"));
     }
 
@@ -95,7 +95,76 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         await section.Find("#accept-slack-tie-U1").ClickAsync();
 
         Assert.Contains(told, section.Find("#slack-ties").TextContent, StringComparison.Ordinal);
-        Assert.Equal(["slack-member-U2"], MembersOf(section));
+        Assert.Equal(["slack-account-U2"], AccountsOf(section));
+    }
+
+    [Fact]
+    public async Task A_tie_another_admin_made_first_shows_once_ones_own_is_refused()
+    {
+        Server.Refuse<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.TieAsync(default!, default), Refusal.SlackAccountTaken);
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        AnswerTies(OMARS with { AccountId = "U1", AccountName = "huda.k" });
+
+        await section.Find("#accept-slack-tie-U1").ClickAsync();
+
+        Assert.Contains("huda.k", section.Find("#slack-tie-22").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["slack-account-U2", "slack-account-U3"], AccountsOf(section));
+        Assert.NotNull(section.Find("#slack-ties .alert-error"));
+
+        Server.Answer<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.RemoveAsync(default, default), []);
+        AnswerTies();
+        await section.Find("#remove-slack-tie-22").ClickAsync();
+
+        await section.WaitForAssertionAsync(() => Assert.Empty(section.FindAll("#slack-ties .alert-error")));
+    }
+
+    [Fact]
+    public async Task Suggestions_left_out_are_named_though_a_tie_was_removed_meanwhile()
+    {
+        AnswerTies(OMARS with { AccountId = "U9" });
+        Server.Answer<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.RemoveAsync(default, default), []);
+        AnswerFound(new UnrecognisedSlackAccounts([FOUND.Accounts[0], new UnrecognisedSlackAccount("U4", "sara", PersonSummary.Named(9, "Sara Nasser"))], []));
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        TaskCompletionSource<AcceptedSlackTies> accepting = Server.HoldNext<ISlackTieService, AcceptedSlackTies>(service => service.AcceptAsync(default!, default));
+        Task accepted = section.Find("#accept-slack-ties").ClickAsync();
+        AnswerTies();
+
+        await section.Find("#remove-slack-tie-22").ClickAsync();
+        accepting.SetResult(new AcceptedSlackTies([], ["U4"]));
+        await accepted;
+
+        await section.WaitForAssertionAsync(() => Assert.Contains("sara", section.Find("#slack-ties-left-out").TextContent, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(Refusal.SlackUnreachable, 1)]
+    [InlineData(Refusal.UnknownSlackTie, 2)]
+    public async Task A_refused_removal_reads_the_accounts_again_only_when_the_tie_is_gone(Refusal refusal, int reads)
+    {
+        AnswerTies(HUDAS);
+        Server.Refuse<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.RemoveAsync(default, default), refusal);
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        if (refusal == Refusal.UnknownSlackTie)
+            AnswerTies();
+
+        await section.Find("#remove-slack-tie-21").ClickAsync();
+
+        await section.WaitForAssertionAsync(() => Assert.Equal(reads, Server.CallsTo<ISlackTieService>(service => service.FindUnrecognisedAsync(default)).Count));
+    }
+
+    [Fact]
+    public async Task Suggestions_show_once_Slack_says_the_email_permission_was_added()
+    {
+        Server.Answer<IDailyCheckService, IReadOnlyList<string>>(service => service.FindMissingPermissionsAsync(default), [SlackPermissions.EMAILS]);
+        AnswerFound(FOUND with { Accounts = [FOUND.Accounts[0] with { Suggestion = null }] });
+        IRenderedComponent<DailyChecksSection> section = RenderSection();
+        Assert.Empty(section.FindAll("#accept-slack-tie-U1"));
+        Server.Answer<IDailyCheckService, IReadOnlyList<string>>(service => service.FindMissingPermissionsAsync(default), []);
+        AnswerFound(FOUND);
+
+        await section.Find("#daily-check-ask-again").ClickAsync();
+
+        await section.WaitForElementAsync("#accept-slack-tie-U1");
     }
 
     [Theory]
@@ -116,7 +185,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
 
         Assert.Equal([21], Server.Sent<ISlackTieService, long>(service => service.RemoveAsync(default, default)));
         Assert.Empty(section.FindAll("#slack-tie-list"));
-        Assert.Contains("slack-member-U1", MembersOf(section));
+        Assert.Contains("slack-account-U1", AccountsOf(section));
     }
 
     [Theory]
@@ -131,10 +200,10 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         Assert.DoesNotContain(all, section.Markup, StringComparison.Ordinal);
         AnswerFound(new UnrecognisedSlackAccounts([], []));
 
-        await section.Find("#find-slack-members-again").ClickAsync();
+        await section.Find("#find-slack-accounts-again").ClickAsync();
 
         Assert.Contains(all, section.Markup, StringComparison.Ordinal);
-        Assert.Empty(section.FindAll("#slack-channels-unread, #find-slack-members-again"));
+        Assert.Empty(section.FindAll("#slack-channels-unread, #find-slack-accounts-again"));
     }
 
     [Fact]
@@ -147,9 +216,9 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         Assert.Contains("Slack did not answer.", section.Find("#slack-ties").TextContent, StringComparison.Ordinal);
         AnswerFound(FOUND);
 
-        await section.Find("#find-slack-members-again").ClickAsync();
+        await section.Find("#find-slack-accounts-again").ClickAsync();
 
-        Assert.Equal(["slack-member-U2", "slack-member-U3"], MembersOf(section));
+        Assert.Equal(["slack-account-U2", "slack-account-U3"], AccountsOf(section));
     }
 
     [Fact]
@@ -162,7 +231,7 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         IRenderedComponent<DailyChecksSection> section = RenderSection();
 
         Assert.NotNull(section.Find("#remove-slack-tie-21"));
-        Assert.Empty(section.FindAll("#unrecognised-slack-members"));
+        Assert.Empty(section.FindAll("#unrecognised-slack-accounts"));
         Assert.Empty(Server.CallsTo<ISlackTieService>(service => service.FindUnrecognisedAsync(default)));
     }
 
@@ -178,10 +247,10 @@ public sealed class SlackTieScreenTests : LocalisedContextBase
         turning.SetResult(ON);
         await turned;
 
-        await section.WaitForAssertionAsync(() => Assert.Equal(3, MembersOf(section).Count));
+        await section.WaitForAssertionAsync(() => Assert.Equal(3, AccountsOf(section).Count));
     }
 
-    private static IReadOnlyList<string> MembersOf(IRenderedComponent<DailyChecksSection> section) => section.FindAll("#unrecognised-slack-members > li").Select(row => row.Id!).ToList();
+    private static IReadOnlyList<string> AccountsOf(IRenderedComponent<DailyChecksSection> section) => section.FindAll("#unrecognised-slack-accounts > li").Select(row => row.Id!).ToList();
 
     /// <summary>The words of <paramref name="element" /> with one space between them and without the marks that isolate names.</summary>
     private static string WordsOf(IElement element) => Plain(string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));

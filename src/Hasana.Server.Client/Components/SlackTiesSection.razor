@@ -26,7 +26,7 @@
             }
             @if (HasChannels)
             {
-                <UnrecognisedSlackMembers @key="_removals" Ties="ties" OnTied="_ties.Take"/>
+                <UnrecognisedSlackAccountList Source="@(new ReadSource(this, Source, _removals))" Ties="ties" OnTied="_ties.Take" OnOutdated="ReloadAsync"/>
             }
         }
         else if (Refusal is null)
@@ -39,22 +39,27 @@
 @code {
     private readonly ShownWithChanges<IReadOnlyList<SlackTieView>> _ties;
 
-    /// <summary>How many ties were removed on this page.</summary>
+    /// <summary>How many ties the person removed that are gone.</summary>
     private int _removals;
 
     /// <summary>Whether Daily checks are on and there is one, whose channel has members to recognise.</summary>
     [Parameter, EditorRequired]
     public bool HasChannels { get; set; }
 
-    public SlackTiesSection() => _ties = new ShownWithChanges<IReadOnlyList<SlackTieView>>(StateHasChanged);
+    /// <summary>What the ties and the accounts without one are read for.</summary>
+    [Parameter, EditorRequired]
+    public ReadSource Source { get; set; } = null!;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override ReadSource LoadsFor => Source;
+
+    public SlackTiesSection() => _ties = new ShownWithChanges<IReadOnlyList<SlackTieView>>(StateHasChanged);
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _ties.ReadAsync(() => Ties.GetAsync(cancellationToken));
 
     private async Task RemoveAsync(SlackTieView tie)
     {
         await ActAsync(() => _ties.ExchangeAsync(ties => ties.Where(other => other.Id != tie.Id).ToList(), () => Ties.RemoveAsync(tie.Id, CancellationToken.None)));
-        _removals++;
+        if (_ties.Shown?.All(other => other.Id != tie.Id) == true)
+            _removals++;
     }
 }

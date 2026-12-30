@@ -18,6 +18,9 @@ public static class SlackPermissions
     /// <summary>To see people's emails, by which ties are suggested.</summary>
     public const string EMAILS = "users:read.email";
 
+    /// <summary>All that the app is asked for while Daily checks are on, besides <see cref="WRITE" />.</summary>
+    public static IReadOnlyList<string> AllForDailyChecks => [.. FOR_DAILY_CHECKS, EMAILS];
+
     /// <summary>What Daily checks need besides <see cref="WRITE" />.</summary>
-    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE, EMAILS];
+    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE];
 }
