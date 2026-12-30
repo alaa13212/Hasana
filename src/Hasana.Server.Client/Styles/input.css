@@ -10675,29 +10675,38 @@
 
     .subtask-count {
         position: relative;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         white-space: nowrap;
     }
 
+    .subtask-count-words {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
     .subtask-count-short {
-        display: none;
+        display: inline-flex;
         align-items: center;
         gap: 0.2rem;
         font-size: 0.8125rem;
         font-variant-numeric: tabular-nums;
     }
 
-    /* In a narrow column the name keeps its room: the subtasks shrink to a number, then the likes go. */
-    @container task-name (width < 22rem) {
+    /* A name column with room says the subtasks in words; a narrow one keeps the number, then drops the likes. */
+    @container task-name (width >= 22rem) {
         .subtask-count-words {
-            position: absolute;
-            inline-size: 1px;
-            block-size: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
+            position: static;
+            inline-size: auto;
+            block-size: auto;
+            overflow: visible;
+            clip-path: none;
         }
 
         .subtask-count-short {
-            display: inline-flex;
+            display: none;
         }
     }
 
@@ -12779,14 +12788,6 @@
         block-size: auto;
         font-size: 0.8125rem;
         font-weight: 400;
-    }
-
-    .card-subtasks {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.2rem;
-        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
-        font-variant-numeric: tabular-nums;
     }
 
     /* A team's name that does not fit whole wraps out of sight, which leaves its mark. */
@@ -16530,9 +16531,10 @@
         background: var(--color-base-100);
     }
 
-    /* An empty box shows its hint from the side the page starts on, before there is text to follow. */
+    /* An empty box shows its hint and cursor from the side the page starts on, before there is text to follow. */
     [dir=rtl] :is(input, textarea)[dir=auto]:placeholder-shown {
         direction: rtl;
+        unicode-bidi: isolate;
     }
 
     /* The edge of the pane, dragged to make it wider or narrower. */

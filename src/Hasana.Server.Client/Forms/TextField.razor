@@ -34,10 +34,12 @@ else
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
 @code {
+    /// <summary>The placeholder of an empty input that shows no words.</summary>
+    public const string BLANK_PLACEHOLDER = " ";
+
     private const string TYPED_EVENT = "oninput";
     private const string FOCUSED_EVENT = "onfocus";
     private const string TEXT_DIRECTION = "auto";
-    private const string BLANK_PLACEHOLDER = " ";
 
     [Parameter]
     public string? Value { get; set; }
@@ -123,7 +125,7 @@ else
 
     private string TypedDirection => Direction?.ToString().ToLowerInvariant() ?? TEXT_DIRECTION;
 
-    /// <summary>The placeholder, which is blank and never missing, by which the styles tell an empty input.</summary>
+    /// <summary>The words shown in the empty input, or a blank.</summary>
     private string ShownPlaceholder => Placeholder ?? BLANK_PLACEHOLDER;
 
     private bool HasHint => Hint is not null || HintWords is not null;

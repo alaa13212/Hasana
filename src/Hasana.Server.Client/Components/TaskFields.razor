@@ -14,12 +14,12 @@
         {
             @if (!Detail.CanEdit)
             {
-                <p @key="field.FieldId" class="field-row text-sm"><span class="label">@NameOf(field)</span> <UserText Text="@ValueText(field)"/></p>
+                <p @key="field.FieldId" class="field-row text-sm"><span class="label">@LabelContentOf(field)</span> <UserText Text="@ValueText(field)"/></p>
             }
             else if (field.Kind == CustomFieldKind.Dropdown)
             {
                 <div @key="field.FieldId" class="field-row">
-                    <span class="label">@NameOf(field)</span>
+                    <span class="label">@LabelContentOf(field)</span>
                     <PropertyPicker TValue="long?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" Items="OptionIds(field)"
                                     ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
                                     ValueChanged="@(optionId => Set(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"/>
@@ -33,11 +33,11 @@
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
-                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" LabelContent="NameOf(field)" IsWhole="false" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
+                            <NumberField TValue="decimal?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" LabelContent="LabelContentOf(field)" IsWhole="false" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
                         }
                         else
                         {
-                            <TextField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" LabelContent="NameOf(field)" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                            <TextField Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" LabelContent="LabelContentOf(field)" InputClass="input-sm" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
                         }
                     </FormSection>
                 </RefusalForm>
@@ -85,7 +85,7 @@
     private static string LabelOf(TaskFieldView field) => field.Name;
 
     /// <summary>The field's name on the page, in the direction of its own words.</summary>
-    private static RenderFragment NameOf(TaskFieldView field) => @<UserText Text="@LabelOf(field)"/>;
+    private static RenderFragment LabelContentOf(TaskFieldView field) => @<UserText Text="@LabelOf(field)"/>;
 
     private string OptionText(TaskFieldView field, long? optionId) => field.Options.NameOf(optionId) ?? Localizer["FieldNone"];
 

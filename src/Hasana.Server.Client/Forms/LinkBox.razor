@@ -4,7 +4,7 @@
 
 <div id="@Id" class="editor-link" role="group" aria-label="@Localizer["Link"]" data-closes-on-escape="true" @onkeydown="PressAsync" @onkeydown:stopPropagation>
     <label class="label" for="@WordsId">@Localizer["LinkWords"]</label>
-    <input id="@WordsId" @ref="_wordsInput" class="input input-sm w-full" dir="auto" form="@NoFormId" autocomplete="off" @bind="_words" @bind:event="oninput"/>
+    <input id="@WordsId" @ref="_wordsInput" class="input input-sm w-full" dir="auto" placeholder="@TextField.BLANK_PLACEHOLDER" form="@NoFormId" autocomplete="off" @bind="_words" @bind:event="oninput"/>
     <label class="label" for="@AddressId">@Localizer["LinkAddress"]</label>
     <input id="@AddressId" @ref="_addressInput" class="@($"input input-sm w-full {(_isRefused ? "input-error" : null)}".TrimEnd())" dir="ltr" inputmode="url" form="@NoFormId" autocomplete="off"
            aria-describedby="@(_isRefused ? RefusalId : null)" aria-invalid="@(_isRefused ? "true" : null)" @bind="_address" @bind:event="oninput" @bind:after="() => _isRefused = false"/>

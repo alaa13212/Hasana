@@ -51,6 +51,37 @@ public sealed class WrittenDatesTests : LocalisedContextBase
         Assert.Equal(2, dates.Find(".task-due").GetAttribute("title")!.Split('\n').Length);
     }
 
+    [Theory]
+    [InlineData("en", "Starts 22 Feb 2028", "22 Feb 2028")]
+    [InlineData("ar", "يبدأ 22 فبراير 2028", "22 فبراير 2028")]
+    public void A_project_with_only_a_start_keeps_its_date_in_one_piece(string code, string words, string date)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ProjectDatesText> dates = Render<ProjectDatesText>(parameters => parameters.Add(shown => shown.Range, new DateRange(new DateOnly(2028, 2, 22), null)));
+
+        Assert.Equal(words, dates.Find("span").TextContent);
+        Assert.Equal(date, dates.Find(".written-dates > span").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "22 Feb 2028 –", "28 Feb 2029")]
+    [InlineData("ar", "22 فبراير 2028 –", "28 فبراير 2029")]
+    public void A_projects_long_range_in_a_table_breaks_only_between_its_dates(string code, string first, string last)
+    {
+        UseLanguage(code);
+        ProjectSummary project = new(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.CHARACTERS, "Characters")
+        {
+            StartDate = new DateOnly(2028, 2, 22),
+            TargetFinish = new DateOnly(2029, 2, 28),
+        };
+
+        IRenderedComponent<ProjectWhen> when = Render<ProjectWhen>(parameters => parameters.Add(shown => shown.Project, project));
+
+        Assert.Equal([first, last], when.FindAll(".project-dates-shown > .written-dates > span").Select(date => date.TextContent));
+        Assert.Empty(when.FindAll(".truncate"));
+    }
+
     [Fact]
     public void A_range_of_one_day_is_one_date()
     {
@@ -87,7 +118,7 @@ public sealed class WrittenDatesTests : LocalisedContextBase
 
         IRenderedComponent<ProjectWhen> when = Render<ProjectWhen>(parameters => parameters.Add(shown => shown.Project, project));
 
-        Assert.StartsWith(words, when.Find(".truncate").TextContent.Trim());
+        Assert.StartsWith(words, when.Find(".project-dates-shown").TextContent.Trim());
         Assert.Equal([red], RedIn(when));
     }
 
