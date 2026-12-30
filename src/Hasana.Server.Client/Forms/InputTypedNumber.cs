@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components.Forms;
 
 namespace Hasana.Server.Client.Forms;
 
-/// <summary>A number box that reads Western and Arabic digits, with no separators between thousands.</summary>
+/// <summary>A number box that reads Western and Arabic digits, with or without separators between thousands.</summary>
 public sealed class InputTypedNumber<TValue> : InputNumber<TValue>
 {
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out TValue result, [NotNullWhen(false)] out string? validationErrorMessage)

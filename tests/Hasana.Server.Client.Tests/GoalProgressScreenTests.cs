@@ -76,13 +76,13 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_value_typed_in_Arabic_digits_is_sent_for_the_line_seen_and_text_that_is_no_number_or_has_a_comma_is_not(string code)
+    public void A_value_typed_in_Arabic_digits_is_sent_for_the_line_seen_and_text_that_is_no_number_or_has_a_stray_comma_is_not(string code)
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(HALFWAY);
 
         Assert.Equal(("50", "text", "decimal"), (page.Find("#goal-value").GetAttribute("value"), page.Find("#goal-value").GetAttribute("type"), page.Find("#goal-value").GetAttribute("inputmode")));
-        foreach (string typed in new[] { "many", "1,5", "١,٥", "١،٥", "1,500" })
+        foreach (string typed in new[] { "many", "1,5", "١,٥", "١،٥", "1,50" })
         {
             page.Find("#goal-value").Change(typed);
             Assert.Empty(Values());
@@ -110,12 +110,13 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         page.Find("#change-goal-measure-form").Submit();
         Assert.Empty(Measures());
         page.Find("#goal-unit").Change("hours");
-        page.Find("#goal-target").Change("-٤٠");
+        page.Find("#goal-start").Change("1,234.50");
+        page.Find("#goal-target").Change("-٤٬٠٠٠");
         Assert.Equal(start, Words(page.Find("label[for=goal-start]")));
         AssertFitsAPhone(page);
         page.Find("#change-goal-measure-form").Submit();
 
-        page.WaitForAssertion(() => Assert.Equal([(GoalMeasureKind.Number, "hours", (decimal?)0m, (decimal?)-40m)], Measures().Select(form => (form.Kind, form.Unit, form.Start, form.Target))));
+        page.WaitForAssertion(() => Assert.Equal([(GoalMeasureKind.Number, "hours", (decimal?)1234.50m, (decimal?)-4000m)], Measures().Select(form => (form.Kind, form.Unit, form.Start, form.Target))));
     }
 
     [Theory]

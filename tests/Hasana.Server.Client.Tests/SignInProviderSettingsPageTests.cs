@@ -225,7 +225,7 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
 
         IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
 
-        Assert.Equal("Only workspace admins can do this.", page.Find("[role=alert]").TextContent);
+        Assert.Equal("Only a workspace admin can do this.", page.Find("[role=alert]").TextContent);
         Assert.Empty(page.FindAll("form"));
     }
 

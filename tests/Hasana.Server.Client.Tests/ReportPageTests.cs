@@ -70,7 +70,7 @@ public sealed class ReportPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Only members of the team or a team above it, and workspace admins, can open its report.")]
-    [InlineData("ar", "يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح تقريره.")]
+    [InlineData("ar", "يستطيع أعضاء الفريق أو فريق أعلى منه ومسؤولو مساحة العمل فقط فتح تقريره.")]
     public void Someone_who_may_not_open_a_team_s_Report_reads_why_and_nothing_else(string code, string message)
     {
         UseLanguage(code);

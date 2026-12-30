@@ -71,8 +71,8 @@ public sealed class ReportsPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Completed in 4 weeks12", "3 more than the 9 before", "A task typically took 2 days · 2 late reviews", "Completed in 4 weeks: 4, 0, 2, 6, week by week", "Nothing completed in the last 8 weeks.")]
-    [InlineData("ar", "أُنجزت خلال 4 أسابيع12", "أكثر بمقدار 3 عن 9 سابقًا", "تستغرق المهمة عادةً يومين · مراجعتان متأخرتان", "أُنجزت خلال 4 أسابيع: 4، 0، 2، 6، أسبوعًا بعد أسبوع", "لم يُنجز شيء خلال آخر 8 أسابيع.")]
+    [InlineData("en", "Completed in 4 weeks12", "3 more than the 9 before", "A task typically took 2 days · 2 late reviews", "Completed in 4 weeks: 4, 0, 2, 6, week by week", "No completed task counts in the last 8 weeks.")]
+    [InlineData("ar", "أُنجزت خلال 4 أسابيع12", "أكثر بمقدار 3 عن 9 سابقًا", "تستغرق المهمة عادةً يومين · مراجعتان متأخرتان", "أُنجزت خلال 4 أسابيع: 4، 0، 2، 6، أسبوعًا بعد أسبوع", "لا توجد مهام مكتملة محسوبة خلال آخر 8 أسابيع.")]
     public void A_card_tells_how_the_last_four_weeks_went(string code, string completed, string change, string facts, string weeks, string none)
     {
         UseLanguage(code);

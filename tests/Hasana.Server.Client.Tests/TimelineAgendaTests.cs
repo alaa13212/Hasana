@@ -113,7 +113,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
     [Theory]
     [InlineData("en", "No due date", "In intake: dated once the team commits", "No date", "Milestone")]
-    [InlineData("ar", "بدون تاريخ استحقاق", "في الوارد: يُحدَّد تاريخها حين يلتزم الفريق", "بلا تاريخ", "معلم")]
+    [InlineData("ar", "بدون تاريخ استحقاق", "في طلبات الفريق: يُحدَّد تاريخها حين يلتزم الفريق", "بلا تاريخ", "معلم")]
     public void An_unscheduled_task_says_why_it_has_no_date_and_has_no_bar(string code, params string[] texts)
     {
         UseLanguage(code);

@@ -57,7 +57,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
 
     [Theory]
     [InlineData("en", "Unscheduled", "No due date", "In intake: dated once the team commits", "No date")]
-    [InlineData("ar", "غير مجدولة", "بدون تاريخ استحقاق", "في الوارد: يُحدَّد تاريخها حين يلتزم الفريق", "بلا تاريخ")]
+    [InlineData("ar", "غير مجدولة", "بدون تاريخ استحقاق", "في طلبات الفريق: يُحدَّد تاريخها حين يلتزم الفريق", "بلا تاريخ")]
     public async Task The_panel_lists_the_tasks_the_agenda_does_and_folds_away(string code, string heading, params string[] texts)
     {
         UseLanguage(code);
@@ -158,7 +158,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
 
     [Theory]
     [InlineData("en", ASKED, "In intake: dated once the team commits")]
-    [InlineData("ar", ASKED, "في الوارد: يُحدَّد تاريخها حين يلتزم الفريق")]
+    [InlineData("ar", ASKED, "في طلبات الفريق: يُحدَّد تاريخها حين يلتزم الفريق")]
     [InlineData("en", HELD, "Only a lead or Dispatcher of Lighting can change these dates.")]
     [InlineData("en", DONE, "A closed task's dates cannot be changed.")]
     public async Task Trying_to_drag_a_task_that_stays_says_why(string code, long taskId, string words)

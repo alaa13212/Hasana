@@ -248,7 +248,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Arrives closed in each new project, with a link of its own", "Offered on the Intake of the project's team once it opens", "Art intake", "Designer (role) intake", "Only a team can take what a form sends.", "Once saved, it sends elsewhere and is no longer offered.")]
-    [InlineData("ar", "يصل مغلقًا إلى كل مشروع جديد، وبرابط خاص به", "يُعرض ضمن طلبات فريق المشروع عند فتحه", "وارد Art", "وارد Designer (دور)", "لا يستقبل ما يُرسله النموذج إلا فريق.", "بعد الحفظ يُرسل إلى مكان آخر ولا يعود معروضًا.")]
+    [InlineData("ar", "يصل مغلقًا إلى كل مشروع جديد، وبرابط خاص به", "يُعرض ضمن طلبات فريق المشروع عند فتحه", "طلبات فريق Art", "طلبات فريق Designer (دور)", "لا يستقبل ما يُرسله النموذج إلا فريق.", "بعد الحفظ يُرسل إلى مكان آخر ولا يعود معروضًا.")]
     public void A_form_of_the_template_sends_to_a_role_and_keeps_whether_it_is_offered(string code, string closed, string offered, string team, string role, string hint, string ends)
     {
         UseLanguage(code);

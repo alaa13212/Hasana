@@ -187,7 +187,7 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Art intake", "Nobody yet", "Film intake", "Art's lead and Dispatchers are told of each task in their Inbox.")]
-    [InlineData("ar", "وارد Art", "لا أحد بعد", "وارد Film", "يُبلَّغ قائد فريق Art وموزّعوه بكل مهمة في الوارد.")]
+    [InlineData("ar", "طلبات فريق Art", "لا أحد بعد", "طلبات فريق Film", "يُبلَّغ قائد فريق Art وموزّعوه بكل مهمة في الوارد.")]
     public void The_task_goes_to_the_own_teams_Intake_nobody_or_another_teams_and_to_no_person(string code, string own, string nobody, string film, string told)
     {
         UseLanguage(code);
