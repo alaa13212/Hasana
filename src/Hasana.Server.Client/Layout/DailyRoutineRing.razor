@@ -9,6 +9,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IDailyRoutineService Routine
 @inject IBrowserDocument Document
+@inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
@@ -91,11 +92,23 @@
 
     private bool _isPanelOpen;
     private bool _isSayingDone;
+
+    /// <summary>Whether this screen has said that every step of the day is done.</summary>
+    private bool _hasSaidDone;
+
+    /// <summary>Whether Hasana is to be told, once it shows, that this screen says so.</summary>
+    private bool _shouldNoteSaid;
+
+    /// <summary>Whether the panel has just gone by itself, with the focus that was in it.</summary>
+    private bool _hasPanelGone;
+
     private bool _isHidden;
     private ITimer? _beginning;
     private ITimer? _saying;
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.DailyRoutine, Person.Id), new(LiveItemKind.Inbox, Person.Id), new(LiveItemKind.MyWork, Person.Id)];
+    protected override IEnumerable<LiveItem> Watching => IsOpen
+        ? [new(LiveItemKind.DailyRoutine, Person.Id), new(LiveItemKind.Inbox, Person.Id), new(LiveItemKind.MyWork, Person.Id)]
+        : [new(LiveItemKind.DailyRoutine, Person.Id)];
 
     protected override IEnumerable<LiveItem> WatchingGathered => [LiveItem.DailyRoutineSettings];
 
@@ -121,19 +134,28 @@
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += ClosePanelOnNewPage;
+        DisposeWithComponent(await Document.WatchHiddenAsync(HideAsync));
+        DisposeWithComponent(await Document.WatchShownAsync(() => InvokeAsync(ShowAsync)));
+        _isHidden = await Document.IsHiddenAsync();
         await LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (_shouldNoteSaid)
+        {
+            _shouldNoteSaid = false;
+            RunAside(NoteSaidAsync);
+        }
+
+        if (!_hasPanelGone)
             return;
 
-        DisposeWithComponent(await Document.WatchHiddenAsync(HideAsync));
-        DisposeWithComponent(await Document.WatchShownAsync(() => InvokeAsync(ShowAsync)));
+        _hasPanelGone = false;
+        await Elements.FocusIfLostAsync(CreateMenu.BUTTON_ID);
     }
 
-    /// <summary>Reads the routine, unless nobody sees the page: what the read decides is then left to the screen the person looks at.</summary>
+    /// <summary>Reads the routine, unless the page is hidden.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (_isHidden)
@@ -142,10 +164,10 @@
         try
         {
             DailyRoutineView routine = await Routine.GetAsync(cancellationToken);
-            if (!HasLeft)
+            if (!HasLeft && !_isHidden)
                 Take(routine);
         }
-        catch (Exception exception) when (exception is not (RefusedException or OperationCanceledException))
+        catch (Exception exception) when (exception is not RefusedException && !cancellationToken.IsCancellationRequested)
         {
             Logger.LogWarning(exception, "Daily routine: reading it failed; keeping what was read before.");
         }
@@ -160,15 +182,18 @@
         _ => Localizer[$"DailyRoutineLeft{step.Step}".PluralKey(step.LeftCount), step.LeftCount],
     };
 
-    /// <summary>Shows <paramref name="routine" />, which says that every step is done when this screen found it or showed the steps until now.</summary>
+    /// <summary>Shows <paramref name="routine" />, and says that every step is done when no screen has said so.</summary>
     private void Take(DailyRoutineView routine)
     {
-        if (routine.Phase == DailyRoutinePhase.JustFinished || routine.Phase == DailyRoutinePhase.Finished && IsOpen)
+        bool isDone = routine.Phase is DailyRoutinePhase.FinishedUnsaid or DailyRoutinePhase.Finished;
+        _shouldNoteSaid = routine.Phase == DailyRoutinePhase.FinishedUnsaid;
+        _hasSaidDone &= isDone;
+        _isSayingDone &= isDone;
+        if (_shouldNoteSaid && !_hasSaidDone)
             SayDone();
-        else if (routine.Phase != DailyRoutinePhase.Finished)
-            _isSayingDone = false;
 
         _routine = routine;
+        _hasPanelGone |= _isPanelOpen && !IsOpen && !_isSayingDone;
         _isPanelOpen &= IsOpen || _isSayingDone;
         _beginning?.Dispose();
         _beginning = routine.BeginsIn is { } wait
@@ -179,8 +204,22 @@
     private void SayDone()
     {
         _isSayingDone = true;
+        _hasSaidDone = true;
         _saying?.Dispose();
         _saying = Clock.CreateTimer(_ => InvokeAsync(StopSaying), null, SAYING, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Tells Hasana that this screen says that every step is done.</summary>
+    private async Task NoteSaidAsync()
+    {
+        try
+        {
+            await Routine.NoteDoneSaidAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Daily routine: noting that this screen said it is done failed; it is said again when a page is opened anew.");
+        }
     }
 
     /// <summary>Stops saying that every step is done, unless the person has the panel open that says it.</summary>

@@ -115,7 +115,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal(1, await LeftAsync(DailyRoutineStep.LateTasks));
         await SetDueAsync(banner, TODAY.AddDays(3));
 
-        Assert.Equal(DailyRoutinePhase.JustFinished, await PhaseAsync(_mona));
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(_mona));
     }
 
     [Fact]
@@ -243,19 +243,104 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Once_every_step_is_done_it_says_so_once_and_stays_away_until_the_next_Working_day()
+    public async Task Once_every_step_is_done_it_stays_unsaid_until_a_screen_said_it_and_away_until_the_next_Working_day()
     {
         await TurnOnAsync(DailyRoutineStep.LateTasks);
         long poster = await AddOwnAsync(TODAY.AddDays(-1));
         Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
 
         await SetDueAsync(poster, TODAY);
-        Assert.Equal([DailyRoutinePhase.JustFinished, DailyRoutinePhase.Finished], [await PhaseAsync(_mona), await PhaseAsync(_mona)]);
+        Assert.Equal([DailyRoutinePhase.FinishedUnsaid, DailyRoutinePhase.FinishedUnsaid], [await PhaseAsync(_mona), await PhaseInAnotherBrowserAsync()]);
+        await RoutineOf(_mona).NoteDoneSaidAsync(Ct);
         await AddOwnAsync(TODAY.AddDays(-1));
-        Assert.Equal(DailyRoutinePhase.Finished, await PhaseInAnotherBrowserAsync());
+        Assert.Equal([DailyRoutinePhase.Finished, DailyRoutinePhase.Finished], [await PhaseAsync(_mona), await PhaseInAnotherBrowserAsync()]);
 
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
         Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
+        Assert.False(Assert.Single(await KeptAsync()).IsDoneSaid);
+    }
+
+    [Fact]
+    public async Task Noting_that_it_was_said_does_nothing_while_a_step_is_left()
+    {
+        await TurnOnAsync(DailyRoutineStep.LateTasks);
+        long poster = await AddOwnAsync(TODAY.AddDays(-1));
+        Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
+
+        await RoutineOf(_mona).NoteDoneSaidAsync(Ct);
+        await SetDueAsync(poster, TODAY);
+
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(_mona));
+    }
+
+    [Fact]
+    public async Task Work_finished_with_no_page_open_ends_the_day_though_new_work_comes_before_the_person_returns()
+    {
+        await TurnOnAsync(DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks);
+        long poster = await AddOwnAsync(TODAY.AddDays(-1));
+        Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.DailyRoutine, _mona.Id), signal.SignalAsync);
+
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = poster, Status = WorkStatus.Done }, Ct);
+        await CheckOpenAsync();
+        await signal.WaitAsync();
+        await AssignToMonaAsync();
+
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(_mona));
+    }
+
+    [Fact]
+    public async Task A_day_with_a_step_left_stays_open_and_one_skipped_stays_skipped()
+    {
+        await TurnOnAsync(DailyRoutineStep.LateTasks);
+        await AddOwnAsync(TODAY.AddDays(-1));
+        long hudas = await AddAsync(_huda, TODAY.AddDays(-1));
+        Assert.Equal([DailyRoutinePhase.Open, DailyRoutinePhase.Open], [await PhaseAsync(_mona), await PhaseAsync(_huda)]);
+        await RoutineOf(_huda).SkipTodayAsync(Ct);
+        await SetDueAsync(hudas, TODAY);
+
+        await CheckOpenAsync();
+
+        Assert.Equal([(_mona.Id, DailyRoutineOutcome.Open), (_huda.Id, DailyRoutineOutcome.Skipped)], (await KeptAsync()).OrderBy(day => day.Outcome).Select(day => (day.PersonId, day.Outcome)));
+    }
+
+    [Fact]
+    public async Task Of_a_person_who_has_not_opened_Hasana_that_day_nothing_is_decided()
+    {
+        await TurnOnAsync(DailyRoutineStep.LateTasks);
+        await AddOwnAsync(TODAY.AddDays(-1));
+        await CheckOpenAsync();
+        Assert.Empty(await KeptAsync());
+        Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
+        await CheckOpenAsync();
+
+        Assert.DoesNotContain(await KeptAsync(), day => day.Day > TODAY);
+    }
+
+    [Fact]
+    public async Task Several_workers_at_once_end_a_day_once()
+    {
+        await TurnOnAsync(DailyRoutineStep.LateTasks);
+        long poster = await AddOwnAsync(TODAY.AddDays(-1));
+        Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
+        await SetDueAsync(poster, TODAY);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => CheckOpenAsync()));
+
+        Assert.Equal(DailyRoutineOutcome.Finished, Assert.Single(await KeptAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task Live_updates_tell_a_person_that_their_roles_changed()
+    {
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.DailyRoutine, _mona.Id), signal.SignalAsync);
+
+        await signal.HearAsync(() => SetRoleAsync(_art, (_mona.Id, TeamRole.Guest)));
+        await signal.HearAsync(() => _workspace.Admin.Teams.RemoveMemberAsync(_art, _mona.Id, Ct));
     }
 
     [Fact]
@@ -285,10 +370,10 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(_mona));
         await SetDueAsync(poster, TODAY);
-        Assert.Equal(DailyRoutinePhase.JustFinished, await PhaseAsync(_mona));
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(_mona));
         await RoutineOf(_mona).SkipTodayAsync(Ct);
 
-        Assert.Equal(DailyRoutinePhase.Finished, await PhaseAsync(_mona));
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(_mona));
     }
 
     [Fact]
@@ -305,26 +390,25 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
             Assert.Equal(DailyRoutinePhase.Open, await PhaseAsync(person));
         Assert.Equal(DailyRoutinePhase.None, await PhaseAsync(_mona));
         await SetDueAsync(task, TODAY);
-        Assert.Equal(DailyRoutinePhase.JustFinished, await PhaseAsync(finished));
+        Assert.Equal(DailyRoutinePhase.FinishedUnsaid, await PhaseAsync(finished));
         await RoutineOf(skipped).SkipTodayAsync(Ct);
 
         await ChangeSettingsAsync(form => form.DailyRoutineSteps = [DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork]);
 
-        Assert.Equal([DailyRoutinePhase.Finished, DailyRoutinePhase.None, DailyRoutinePhase.Open], [await PhaseAsync(finished), await PhaseAsync(skipped), await PhaseAsync(_mona)]);
+        Assert.Equal([DailyRoutinePhase.FinishedUnsaid, DailyRoutinePhase.None, DailyRoutinePhase.Open], [await PhaseAsync(finished), await PhaseAsync(skipped), await PhaseAsync(_mona)]);
         Assert.Equal([DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork], (await RoutineOf(open).GetAsync(Ct)).Steps.Select(step => step.Step));
     }
 
     [Fact]
-    public async Task Of_reads_at_once_that_find_every_step_done_one_says_it_and_nothing_fails()
+    public async Task Reads_at_once_that_find_every_step_done_all_find_it_unsaid()
     {
         await TurnOnAsync(DailyRoutineStep.LateTasks);
         long poster = await AddOwnAsync(TODAY.AddDays(-1));
         Assert.All(await PhasesAtOnceAsync(), phase => Assert.Equal(DailyRoutinePhase.Open, phase));
         await SetDueAsync(poster, TODAY);
 
-        DailyRoutinePhase[] phases = await PhasesAtOnceAsync();
-
-        Assert.Equal([DailyRoutinePhase.JustFinished, DailyRoutinePhase.Finished, DailyRoutinePhase.Finished, DailyRoutinePhase.Finished], phases.Order());
+        Assert.All(await PhasesAtOnceAsync(), phase => Assert.Equal(DailyRoutinePhase.FinishedUnsaid, phase));
+        Assert.Single(await KeptAsync());
     }
 
     [Fact]
@@ -384,7 +468,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
         IList<McpClientTool> tools = await agent.ListToolsAsync(cancellationToken: Ct);
 
         Assert.DoesNotContain(tools, tool => (tool.Name + tool.Description).Contains("routine", StringComparison.OrdinalIgnoreCase));
-        foreach (string method in new[] { "Get", "SkipToday" })
+        foreach (string method in new[] { "Get", "SkipToday", "NoteDoneSaid" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/v1/DailyRoutineService/{method}", new { }, Ct)).StatusCode);
     }
 
@@ -405,6 +489,8 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
 
     /// <summary>How many things Mona's open routine says are left in <paramref name="step" />.</summary>
     private async Task<int> LeftAsync(DailyRoutineStep step) => (await RoutineOf(_mona).GetAsync(Ct)).Steps.Single(item => item.Step == step).LeftCount;
+
+    private Task CheckOpenAsync() => _workspace.Server.RunCheckAsync<OpenDailyRoutineWorker>();
 
     /// <summary>Every day kept of anyone's routine.</summary>
     private async Task<IReadOnlyList<DailyRoutineDay>> KeptAsync()

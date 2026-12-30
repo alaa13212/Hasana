@@ -26,6 +26,6 @@ public sealed record DailyRoutineView(DailyRoutinePhase Phase, IReadOnlyList<Dai
     /// <summary>The routine with <paramref name="steps" />, of which some are left.</summary>
     public static DailyRoutineView Open(IReadOnlyList<DailyRoutineStepView> steps) => new(DailyRoutinePhase.Open, steps);
 
-    /// <summary>The routine with every step done, found by this read or before.</summary>
-    public static DailyRoutineView Finished(bool isJustNow) => new(isJustNow ? DailyRoutinePhase.JustFinished : DailyRoutinePhase.Finished, []);
+    /// <summary>The routine with every step done, whether or not a screen told the person.</summary>
+    public static DailyRoutineView Finished(bool isSaid) => new(isSaid ? DailyRoutinePhase.Finished : DailyRoutinePhase.FinishedUnsaid, []);
 }

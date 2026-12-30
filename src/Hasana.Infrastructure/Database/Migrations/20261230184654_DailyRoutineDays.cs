@@ -45,7 +45,8 @@ internal partial class DailyRoutineDays : Migration
             {
                 person_id = table.Column<long>(type: "bigint", nullable: false),
                 day = table.Column<DateOnly>(type: "date", nullable: false),
-                outcome = table.Column<int>(type: "integer", nullable: false)
+                outcome = table.Column<int>(type: "integer", nullable: false),
+                is_done_said = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {

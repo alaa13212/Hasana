@@ -632,7 +632,7 @@ internal static class EntityReach
             reach.PersonIds.Add(deciderId);
     }
 
-    /// <summary>Adds what a changed team seats, and the lists that say its name when that changes.</summary>
+    /// <summary>Adds what a changed team seats, the Daily routine's settings when it is deleted, retired or brought back, and the lists that say its name when that changes.</summary>
     private static void AddTeam(PendingChange change, SaveReach reach)
     {
         if (change.State == EntityState.Added)
@@ -653,6 +653,7 @@ internal static class EntityReach
 
     private static void AddTeamMembership(TeamMembership membership, SaveReach reach)
     {
+        reach.Add(LiveItemKind.DailyRoutine, membership.PersonId);
         reach.TeamIds.Add(membership.TeamId);
         reach.PersonIds.Add(membership.PersonId);
         reach.ReseatedTeamIds.Add(membership.TeamId);

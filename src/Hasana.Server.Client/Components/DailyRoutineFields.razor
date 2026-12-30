@@ -49,7 +49,7 @@
 
     private FieldIdentifier TeamsField => FieldIdentifier.Create(() => Form.DailyRoutineTeamIds);
 
-    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["DailyRoutineAddTeam"];
+    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
 
     /// <summary>Chooses the teams with <paramref name="teamIds" />, leaving out those deleted since they were chosen.</summary>
     private void PickTeams(IReadOnlyList<long> teamIds)

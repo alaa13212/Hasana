@@ -18,18 +18,6 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
-    /// <summary>The ids of the teams chosen for the Daily routine before and after, until <see cref="NameTeams" /> has them named; none for another setting.</summary>
-    public IReadOnlyList<long> ReadRoutineTeamIds() => Setting == OrganisationSetting.DailyRoutinePeople ? From.Skip(1).Concat(To.Skip(1)).Select(id => id.ParseInvariant<long>()).Distinct().ToList() : [];
-
-    /// <summary>Has a change of who has the Daily routine tell each chosen team by its name in <paramref name="names" /> instead of its id.</summary>
-    public void NameTeams(IReadOnlyDictionary<long, string> names)
-    {
-        From = Named(From);
-        To = Named(To);
-
-        string[] Named(string[] people) => [people[0], .. people.Skip(1).Select(id => names[id.ParseInvariant<long>()]).Order(StringComparer.CurrentCultureIgnoreCase)];
-    }
-
     /// <summary>The entry, without who or when, for a change to the keys of <paramref name="setting" />, which says no more of them than whether there were any; null when there were none before or after.</summary>
     public static OrganisationSettingChange? OfKeys(OrganisationSetting setting, RecordedKeysChange change)
     {
@@ -74,6 +62,15 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         From = [(!isOn).ToString()],
         To = [isOn.ToString()],
     };
+
+    /// <summary>The entry, without who or when, for a change of who has the Daily routine: everyone or chosen teams, then the names of the teams in order.</summary>
+    public static OrganisationSettingChange OfDailyRoutinePeople(RecordedRoutinePeopleChange change)
+    {
+        return new OrganisationSettingChange { Setting = OrganisationSetting.DailyRoutinePeople, From = Describe(change.From), To = Describe(change.To) };
+
+        string[] Describe(OrganisationSettingValues values) =>
+            [values.DailyRoutineAudience.ToString(), .. values.DailyRoutineTeamIds.Select(id => change.TeamNames[id]).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
 
     /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
     public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()

@@ -44,16 +44,16 @@ internal sealed class OrganisationSettingsService(
             if (edit.IsOvertakenBy(OrganisationSettingValues.Of(organisation, ceiling.Megabytes)))
                 throw new RefusedException(Refusal.OrganisationSettingChangedMeanwhile);
 
-            long[] routineTeamIds = organisation.DailyRoutineTeamIds;
-            IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, ceiling.Megabytes);
+            if (edit.Changed.Any(part => part.Setting == OrganisationSetting.DailyRoutinePeople))
+                await db.RequireTeamsInUseAsync(edit.After.DailyRoutineTeamIds.Except(organisation.DailyRoutineTeamIds), cancellationToken);
+
+            Dictionary<long, string> teamNames = await ReadTeamNamesAsync(organisation.DailyRoutineTeamIds.Union(edit.After.DailyRoutineTeamIds).ToList(), cancellationToken);
+            IReadOnlyList<OrganisationSettingChange> changes = organisation.Apply(edit, new OrganisationSettingsReadout(ceiling.Megabytes, teamNames));
             if (organisation.IsAuthenticatorCodeRequired && changes.Any(change => change.Setting == OrganisationSetting.AuthenticatorCodeRequirement))
                 await RequireOwnAuthenticatorCodeAsync(admin.Id, cancellationToken);
 
             if (changes.Any(change => ROUTINE_SETTINGS.Contains(change.Setting)))
-                await RequireRoutineAsync(organisation, organisation.DailyRoutineTeamIds.Except(routineTeamIds), cancellationToken);
-
-            foreach (OrganisationSettingChange change in changes.Where(change => change.Setting == OrganisationSetting.DailyRoutinePeople))
-                change.NameTeams(await ReadTeamNamesAsync(change.ReadRoutineTeamIds(), cancellationToken));
+                await RequireRoutineAsync(organisation, cancellationToken);
 
             changes.RecordAuthor(admin, clock.GetUtcNow());
             db.OrganisationSettingChanges.AddRange(changes);
@@ -98,13 +98,9 @@ internal sealed class OrganisationSettingsService(
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>
-    ///     Refuses a Daily routine that <paramref name="organisation" /> has on without a step, or for chosen teams of which none takes work, and one for which a team among
-    ///     <paramref name="addedTeamIds" /> does not.
-    /// </summary>
-    private async Task RequireRoutineAsync(Organisation organisation, IEnumerable<long> addedTeamIds, CancellationToken cancellationToken)
+    /// <summary>Refuses a Daily routine that <paramref name="organisation" /> has on without a step, or for chosen teams of which none takes work.</summary>
+    private async Task RequireRoutineAsync(Organisation organisation, CancellationToken cancellationToken)
     {
-        await db.RequireTeamsInUseAsync(addedTeamIds, cancellationToken);
         if (!organisation.IsDailyRoutineOn)
             return;
 

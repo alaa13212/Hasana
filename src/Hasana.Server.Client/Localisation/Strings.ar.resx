@@ -16839,7 +16839,4 @@
   <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
     <value>{0} طلب ينتظر</value>
   </data>
-  <data name="DailyRoutineAddTeam" xml:space="preserve">
-    <value>اختر فريقًا</value>
-  </data>
 </root>

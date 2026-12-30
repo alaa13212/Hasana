@@ -5,7 +5,6 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
@@ -20,11 +19,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
 {
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
-        IQueryable<InboxItem> listed = ListedIn(await OwnAsync(cancellationToken));
-        Dictionary<InboxQueue, int> counts = await listed.Where(item => item.SeenAt == null)
-            .Select(item => new { item.Queue, item.GroupKey, item.GroupNumber, LoneId = item.GroupKey == null ? item.Id : 0 }).Distinct().GroupBy(row => row.Queue)
-            .Select(queue => new { Queue = queue.Key, Count = queue.Count() })
-            .ToDictionaryAsync(queue => queue.Queue, queue => queue.Count, cancellationToken);
+        Dictionary<InboxQueue, int> counts = await ListedIn(await OwnAsync(cancellationToken)).CountNewAsync(cancellationToken);
         return InboxQueueSummary.ListOf(counts);
     }
 
@@ -197,7 +192,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     /// <summary>The items the caller may read, archived and snoozed ones too.</summary>
     private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken) => items.ReadableBy(await visibility.GetScopeAsync(cancellationToken));
 
-    private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own) => own.Where(item => item.ArchivedAt == null).Where(InboxItem.SnoozedAt(clock.GetUtcNow()).Not());
+    private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own) => own.ListedAt(clock.GetUtcNow());
 
     /// <summary>One of the caller's items as it stands now, not to be changed.</summary>
     private async Task<InboxItem> FindAsync(long itemId, CancellationToken cancellationToken) => (await FindAllAsync([itemId], cancellationToken))[itemId];

@@ -17,19 +17,25 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class DailyRoutineRingTests : LocalisedContextBase
 {
-    public static readonly TheoryData<DailyRoutineView> NOT_SHOWN = [DailyRoutineView.NONE, DailyRoutineView.Beginning(TimeSpan.FromHours(1)), DailyRoutineView.Finished(isJustNow: false)];
+    public static readonly TheoryData<DailyRoutineView> NOT_SHOWN = [DailyRoutineView.NONE, DailyRoutineView.Beginning(TimeSpan.FromHours(1)), DailyRoutineView.Finished(isSaid: true)];
 
     private static readonly DailyRoutineView ONE_OF_THREE = Open((DailyRoutineStep.Inbox, 3), (DailyRoutineStep.LateTasks, 2), (DailyRoutineStep.PlannedWork, 0));
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
     private readonly StubChangeFeed _feed = new();
     private readonly StubBrowserDocument _document = new();
+    private readonly StubBrowserElements _elements = new();
+
+    private IReadOnlyList<RecordedCall> Reads => Server.CallsTo<IDailyRoutineService>(service => service.GetAsync(default));
+
+    private IReadOnlyList<RecordedCall> NotedSaid => Server.CallsTo<IDailyRoutineService>(service => service.NoteDoneSaidAsync(default));
 
     public DailyRoutineRingTests()
     {
         Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IBrowserDocument>(_document);
+        Services.AddSingleton<IBrowserElements>(_elements);
         Answer(ONE_OF_THREE);
     }
 
@@ -68,14 +74,14 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_button_starts_the_first_step_left_and_goes_on_to_it_once_one_is_done()
+    public async Task The_button_starts_the_first_step_left_and_goes_on_to_it_once_one_is_done()
     {
         Answer(Open((DailyRoutineStep.Inbox, 1), (DailyRoutineStep.LateTasks, 1)));
         IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
         Assert.Equal(("Start", InboxPage.ROUTE), NextOf(ring));
 
         Answer(Open((DailyRoutineStep.Inbox, 0), (DailyRoutineStep.LateTasks, 1)));
-        Raise(ring, new LiveItem(LiveItemKind.Inbox, DefaultServerAnswers.ADMIN.Id));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.Inbox, DefaultServerAnswers.ADMIN.Id));
 
         Assert.Equal(("Next", MyTasksPage.ROUTE), NextOf(ring));
         Assert.Equal("Deal with late tasks", ring.Find("a[aria-current=step] .daily-routine-name").TextContent);
@@ -85,25 +91,26 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     [InlineData(LiveItemKind.Inbox)]
     [InlineData(LiveItemKind.MyWork)]
     [InlineData(LiveItemKind.DailyRoutine)]
-    public void The_ring_and_the_open_panel_follow_the_work(LiveItemKind kind)
+    public async Task The_ring_and_the_open_panel_follow_the_work(LiveItemKind kind)
     {
         IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
 
         Answer(Open((DailyRoutineStep.Inbox, 0), (DailyRoutineStep.LateTasks, 1), (DailyRoutineStep.PlannedWork, 0)));
-        Raise(ring, new LiveItem(kind, DefaultServerAnswers.ADMIN.Id));
+        await RaiseAsync(ring, new LiveItem(kind, DefaultServerAnswers.ADMIN.Id));
 
         Assert.Equal("2/3", ring.Find("#daily-routine").TextContent.Trim());
         Assert.Equal(["Done", "1 late", "Done"], ring.FindAll(".daily-routine-left").Select(left => left.TextContent));
     }
 
     [Fact]
-    public void Changed_settings_are_followed()
+    public async Task Changed_settings_are_followed()
     {
         IRenderedComponent<DailyRoutineRing> ring = RenderRing();
 
         Answer(DailyRoutineView.NONE);
-        Raise(ring, LiveItem.DailyRoutineSettings);
-        ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(6)));
+        Task raised = RaiseAsync(ring, LiveItem.DailyRoutineSettings);
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(6)));
+        await raised;
 
         ring.WaitForAssertion(() => Assert.Empty(ring.FindAll("#daily-routine")));
     }
@@ -111,30 +118,33 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "All done for today")]
     [InlineData("ar", "اكتملت خطوات اليوم")]
-    public void Once_every_step_is_done_the_ring_says_so_and_disappears(string code, string words)
+    public async Task Once_every_step_is_done_the_ring_says_so_and_disappears(string code, string words)
     {
         UseLanguage(code);
         IRenderedComponent<DailyRoutineRing> ring = RenderRing();
         Assert.Empty(ring.Find("[role=status]").TextContent);
 
-        Answer(DailyRoutineView.Finished(isJustNow: false));
-        Raise(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+        Answer(DailyRoutineView.Finished(isSaid: false));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
 
+        Assert.Single(NotedSaid);
+        Answer(DailyRoutineView.Finished(isSaid: true));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
         Assert.Equal(words, ring.Find("#daily-routine").TextContent.Trim());
         Assert.Equal(words, ring.Find("[role=status]").TextContent);
-        ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(8)));
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(8)));
         ring.WaitForAssertion(() => Assert.Empty(ring.FindAll("#daily-routine")));
         Assert.Empty(ring.Find("[role=status]").TextContent);
     }
 
     [Fact]
-    public void An_open_panel_says_that_all_is_done_until_it_is_closed()
+    public async Task An_open_panel_says_that_all_is_done_until_it_is_closed()
     {
         IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
-        Answer(DailyRoutineView.Finished(isJustNow: true));
-        Raise(ring, new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id));
+        Answer(DailyRoutineView.Finished(isSaid: false));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id));
 
-        ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(30)));
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(30)));
         Assert.Contains("All done for today", ring.Find("#daily-routine-panel").TextContent, StringComparison.Ordinal);
         ring.Find("#daily-routine").Click();
 
@@ -154,15 +164,15 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_ring_appears_by_itself_soon_after_the_Reminder_hour()
+    public async Task The_ring_appears_by_itself_soon_after_the_Reminder_hour()
     {
         Answer(DailyRoutineView.Beginning(TimeSpan.FromMinutes(30)));
         IRenderedComponent<DailyRoutineRing> ring = RenderRing();
         Answer(ONE_OF_THREE);
 
-        ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1)));
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1)));
         Assert.Empty(ring.FindAll("#daily-routine"));
-        ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(21)));
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(21)));
 
         ring.WaitForAssertion(() => Assert.Equal("1/3", ring.Find("#daily-routine").TextContent.Trim()));
         Assert.Empty(ring.FindAll("#daily-routine-panel"));
@@ -173,13 +183,144 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     {
         IRenderedComponent<DailyRoutineRing> ring = RenderRing();
         await ring.InvokeAsync(_document.HideAsync);
-        Answer(DailyRoutineView.Finished(isJustNow: false));
+        Answer(DailyRoutineView.Finished(isSaid: false));
 
-        await ring.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id)));
-        Assert.Single(Server.CallsTo<IDailyRoutineService>(service => service.GetAsync(default)));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id));
+        Assert.Single(Reads);
+        Assert.Empty(NotedSaid);
         await ring.InvokeAsync(_document.ShowAsync);
 
         Assert.Equal("All done for today", ring.Find("[role=status]").TextContent);
+    }
+
+    [Fact]
+    public async Task A_page_opened_hidden_reads_nothing_until_it_shows()
+    {
+        _document.IsHidden = true;
+        Answer(DailyRoutineView.Finished(isSaid: false));
+
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        Assert.Empty(Reads);
+        await ring.InvokeAsync(_document.ShowAsync);
+
+        Assert.Equal("All done for today", ring.Find("[role=status]").TextContent);
+        Assert.Single(NotedSaid);
+    }
+
+    [Fact]
+    public async Task A_page_hidden_before_the_answer_comes_leaves_the_message_to_the_next_one_that_shows()
+    {
+        TaskCompletionSource<DailyRoutineView> held = Server.Hold<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default));
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        await ring.InvokeAsync(_document.HideAsync);
+
+        held.SetResult(DailyRoutineView.Finished(isSaid: false));
+        Answer(DailyRoutineView.Finished(isSaid: false));
+        await ring.InvokeAsync(() => Task.CompletedTask);
+        Assert.Empty(ring.FindAll("#daily-routine"));
+        Assert.Empty(NotedSaid);
+        await ring.InvokeAsync(_document.ShowAsync);
+
+        ring.WaitForAssertion(() => Assert.Equal("All done for today", ring.Find("[role=status]").TextContent));
+        Assert.Single(NotedSaid);
+    }
+
+    [Fact]
+    public async Task A_day_finished_and_said_elsewhere_ends_without_a_word()
+    {
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+
+        Answer(DailyRoutineView.Finished(isSaid: true));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Empty(ring.FindAll("#daily-routine"));
+        Assert.Empty(ring.Find("[role=status]").TextContent);
+        Assert.Empty(NotedSaid);
+    }
+
+    [Fact]
+    public async Task When_noting_that_it_was_said_fails_the_same_page_says_it_no_second_time_and_notes_it_later()
+    {
+        Server.Fault<IDailyRoutineService>(service => service.NoteDoneSaidAsync(default), new HttpRequestException("Down."));
+        Answer(DailyRoutineView.Finished(isSaid: false));
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        await ring.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(8)));
+        ring.WaitForAssertion(() => Assert.Empty(ring.FindAll("#daily-routine")));
+
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Empty(ring.FindAll("#daily-routine"));
+        Assert.Equal(2, NotedSaid.Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(NOT_SHOWN))]
+    public async Task Without_a_routine_open_work_makes_it_read_nothing_but_settings_and_teams_do(DailyRoutineView routine)
+    {
+        Answer(routine);
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.Inbox, DefaultServerAnswers.ADMIN.Id));
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id));
+        Assert.Single(Reads);
+        Answer(ONE_OF_THREE);
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Equal("1/3", ring.Find("#daily-routine").TextContent.Trim());
+        Assert.Contains(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id), _feed.Watching);
+        Assert.Contains(LiveItem.DailyRoutineSettings, _feed.Watching);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_read_that_fails_or_times_out_shows_no_ring_or_keeps_the_one_shown(bool isTimeout)
+    {
+        FailReads(isTimeout);
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        Assert.Empty(ring.FindAll("#daily-routine"));
+        Answer(ONE_OF_THREE);
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        FailReads(isTimeout);
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Equal("1/3", ring.Find("#daily-routine").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_read_that_never_answers_leaves_the_rest_of_the_top_bar_working()
+    {
+        Server.Hold<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default));
+
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await shell.Find("#account-menu").ClickAsync(new MouseEventArgs());
+
+        Assert.Empty(shell.FindAll("#daily-routine"));
+        Assert.NotEmpty(shell.FindAll("#account-menu-content"));
+    }
+
+    [Fact]
+    public async Task Skip_today_leaves_the_focus_on_the_create_menu()
+    {
+        IRenderedComponent<DailyRoutineRing> ring = OpenPanel();
+        Answer(DailyRoutineView.NONE);
+
+        await ring.Find("#daily-routine-skip").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal(["create-menu"], _elements.FocusedIfLost);
+    }
+
+    [Fact]
+    public async Task A_ring_that_goes_with_its_panel_closed_leaves_the_focus_alone()
+    {
+        IRenderedComponent<DailyRoutineRing> ring = RenderRing();
+        Answer(DailyRoutineView.NONE);
+
+        await RaiseAsync(ring, new LiveItem(LiveItemKind.DailyRoutine, DefaultServerAnswers.ADMIN.Id));
+
+        Assert.Empty(ring.FindAll("#daily-routine"));
+        Assert.Empty(_elements.FocusedIfLost);
     }
 
     [Fact]
@@ -240,7 +381,9 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
 
     private void Answer(DailyRoutineView routine) => Server.Answer<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), routine);
 
-    private void Raise(IRenderedComponent<DailyRoutineRing> ring, LiveItem item) => ring.InvokeAsync(() => _feed.RaiseAsync(item));
+    private void FailReads(bool isTimeout) => Server.Fault<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), isTimeout ? new TaskCanceledException("Too slow.") : new HttpRequestException("Down."));
+
+    private Task RaiseAsync(IRenderedComponent<DailyRoutineRing> ring, LiveItem item) => ring.InvokeAsync(() => _feed.RaiseAsync(item));
 
     private IRenderedComponent<DailyRoutineRing> RenderRing() => RenderSignedIn<DailyRoutineRing>(DefaultServerAnswers.ADMIN);
 

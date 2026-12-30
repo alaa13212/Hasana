@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230181030_DailyRoutineDays")]
+[Migration("20261230184654_DailyRoutineDays")]
 partial class DailyRoutineDays
 {
     /// <inheritdoc />
@@ -1058,6 +1058,10 @@ partial class DailyRoutineDays
                 b.Property<DateOnly>("Day")
                     .HasColumnType("date")
                     .HasColumnName("day");
+
+                b.Property<bool>("IsDoneSaid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_done_said");
 
                 b.Property<int>("Outcome")
                     .HasColumnType("integer")

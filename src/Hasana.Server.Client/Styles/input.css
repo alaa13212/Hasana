@@ -2122,13 +2122,28 @@
         gap: 0.5rem;
     }
 
-    /* On a phone the full ring says it alone, which leaves the search its room. */
+    /* On a phone a box under the ring says that every step is done. */
     @media (width < 40rem) {
         .daily-routine-button {
+            position: relative;
             padding-inline: 0.25rem;
         }
 
         .daily-routine-said {
+            position: absolute;
+            inset-block-start: calc(100% + 0.5rem);
+            inset-inline-end: 0;
+            z-index: 20;
+            padding: 0.375rem 0.625rem;
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-field);
+            background: var(--color-base-100);
+            color: var(--color-base-content);
+            box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+            pointer-events: none;
+        }
+
+        .daily-routine-button[aria-expanded="true"] .daily-routine-said {
             display: none;
         }
     }

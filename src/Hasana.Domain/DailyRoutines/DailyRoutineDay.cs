@@ -15,6 +15,9 @@ public sealed class DailyRoutineDay
 
     public DailyRoutineOutcome Outcome { get; set; }
 
+    /// <summary>Whether a screen told the person that every step is done.</summary>
+    public bool IsDoneSaid { get; set; }
+
     [ForeignKey(nameof(PersonId))] public Person Person { get; set; } = null!;
 
     /// <summary>How a day that stood at <paramref name="before" />, null for one not begun, stands with something left to do or nothing.</summary>

@@ -9,9 +9,9 @@ public enum DailyRoutinePhase
     /// <summary>The steps, of which some are left.</summary>
     Open,
 
-    /// <summary>That every step is done, found by this very read.</summary>
-    JustFinished,
+    /// <summary>That every step is done, which no screen has told them yet.</summary>
+    FinishedUnsaid,
 
-    /// <summary>Nothing, or that every step is done where the steps showed until now.</summary>
+    /// <summary>Nothing more: every step is done, and a screen told them.</summary>
     Finished,
 }

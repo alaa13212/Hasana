@@ -11,6 +11,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string DIR = "dir";
     private const string IMPORT = "import";
     private const string MODULE = "./js/page.js";
+    private const string IS_HIDDEN = "isHidden";
     private const string WATCH_HIDDEN = "watchHidden";
     private const string WATCH_LEFT = "watchLeft";
     private const string WATCH_SHOWN = "watchShown";
@@ -34,6 +35,8 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         {
         }
     }
+
+    public Task<bool> IsHiddenAsync() => AskAsync(IS_HIDDEN);
 
     public Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden) => WatchAsync(WATCH_HIDDEN, new HiddenListener(hidden));
 
