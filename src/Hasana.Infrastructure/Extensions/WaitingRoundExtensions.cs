@@ -15,6 +15,15 @@ internal static class WaitingRoundExtensions
         db.ReviewRounds.Where(round => round.Deliverable.IsAwaited && round.Deliverable.Review.Task.ClosedAt == null
                                                                    && !round.Deliverable.Rounds.Any(later => later.Number > round.Number));
 
+    /// <summary>The latest rounds of the deliverables that are stalled while their Author is deactivated, which their <see cref="Deliverable.StallToldIds" /> were told of.</summary>
+    public static IQueryable<ReviewRound> StalledReviewRounds(this HasanaDbContext db) =>
+        db.ReviewRounds.Where(round => round.EndedAt == null && round.Deliverable.StallToldIds.Length > 0 && round.Author.DeactivatedAt != null && round.Deliverable.Review.Task.ClosedAt == null
+                                       && !round.Deliverable.Rounds.Any(later => later.Number > round.Number));
+
+    /// <summary>The waiting rounds of the Decision requests that are stalled while their Author is deactivated, which their <see cref="DecisionRequest.StallToldIds" /> were told of.</summary>
+    public static IQueryable<DecisionRound> StalledDecisionRounds(this HasanaDbContext db) =>
+        db.WaitingDecisionRounds().Where(round => round.Request.StallToldIds.Length > 0 && round.Author.DeactivatedAt != null);
+
     /// <summary>The rounds a decision is waited for on.</summary>
     public static IQueryable<DecisionRound> WaitingDecisionRounds(this HasanaDbContext db) =>
         db.DecisionRounds.Where(round => round.EndedAt == null && round.Outcome == null && round.Request.Task.ClosedAt == null);

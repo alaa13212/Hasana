@@ -464,7 +464,7 @@ _Avoid_: Quiet hours
 A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.
 
 **My Tasks**:
-A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
+A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe or, stalled, must ask somebody else for, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
 
 **Person page**:
 A page for each person of the workspace, open to everyone in it: their name, picture and teams, and the tasks assigned to them that the reader may read. It shows nothing the person arranges for themselves, unlike their My Tasks.
@@ -479,7 +479,7 @@ The fixed first group of My Tasks, where a task arrives when it is newly assigne
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
-What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, and open tasks of theirs not waiting on others. A quick filter, not a group. A task that stops waiting on others is marked **Back to you**. An open task says it to whoever its next step waits for: a triager, its Requester, a review's Author or the lead in place of a deactivated one.
+What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, stalled ones that are theirs as lead, and open tasks of theirs not waiting. A task that stops waiting on others or a lead is marked **Back to you**. An open task says it to whoever it waits for: a triager, its Requester, a review's Author or the lead in place of a deactivated one.
 
 **Waiting on others** (tasks):
 The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.

@@ -33,9 +33,12 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
         long[] leadIds = transition.Reviews.IsLeftToLeads(task.IsClosed) ? (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId] : [];
         if (transition.Reviews.TakeStalls(task, leadIds) is { Count: > 0 } stalls)
+        {
             await notices.ProduceStalledAsync(task, stalls, cancellationToken);
+            await PutOnTopForLeadsAsync(task, stalls.Select(stall => stall.MoverId).Intersect(leadIds).ToArray(), cancellationToken);
+        }
 
-        bool isWithLeads = leadIds.Length > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
+        bool isWithLeads = task.IsWithLeads(leadIds);
         if ((task.IsWithReviewers && !didAwait) || isWithLeads)
             await places.ForgetBackAsync([task], cancellationToken);
 
@@ -92,6 +95,18 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
 
         await dependencies.ReleaseAsync(task, record, cancellationToken);
         return nextCopy;
+    }
+
+    /// <summary>Puts <paramref name="task" /> on top of the My Tasks of each of the leads with <paramref name="leadIds" />, apart from its assignee, who had it there.</summary>
+    private async Task PutOnTopForLeadsAsync(TaskItem task, long[] leadIds, CancellationToken cancellationToken)
+    {
+        long[] comingToIds = leadIds.Where(leadId => leadId != task.AssigneeId).ToArray();
+        if (comingToIds.Length == 0)
+            return;
+
+        await db.HoldPeopleSharedAsync(comingToIds, cancellationToken);
+        foreach (long leadId in comingToIds)
+            await places.PutAskedOnTopAsync(leadId, [task.Id], cancellationToken);
     }
 
     /// <summary>

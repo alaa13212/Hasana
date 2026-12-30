@@ -19,6 +19,7 @@ public static class OwedText
         OwedKind.Review => IconName.Checks,
         OwedKind.Decision => IconName.Decision,
         OwedKind.WizardRound => IconName.OrderedList,
+        OwedKind.StalledAsk => IconName.PersonOff,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No icon stands for these answers."),
     };
 }

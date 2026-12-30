@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places, ILiveReach reach) : IDependencyLinks
+internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, INoticeProducer notices, IMyTaskPlaces places, IOwedAnswers owedAnswers, ILiveReach reach) : IDependencyLinks
 {
     public async Task ReleaseAsync(TaskItem closed, StatusChange? record, CancellationToken cancellationToken)
     {
@@ -29,9 +29,10 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         else
             await notices.ProduceBlockingTaskCompletedAsync(dependents, cancellationToken);
 
+        WaitingAnswers owed = await owedAnswers.ReadOwedAsync(free, cancellationToken);
         foreach (TaskItem dependent in dependents)
         {
-            if (free.Contains(dependent.Id) && await places.BringBackAsync(dependent, cancellationToken) is { } moved)
+            if (free.Contains(dependent.Id) && !dependent.IsWithLeads(owed.LeadsAskingOn(dependent.Id)) && await places.BringBackAsync(dependent, cancellationToken) is { } moved)
                 record?.MovedPlaces.Add(moved);
         }
     }

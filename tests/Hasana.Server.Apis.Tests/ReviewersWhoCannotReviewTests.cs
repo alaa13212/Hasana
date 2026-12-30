@@ -1,8 +1,10 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
@@ -24,6 +26,9 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Who is asked when a reviewer or decider can no longer answer, or handed their review on.</summary>
 public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : ReorganisationTestsBase(postgres)
 {
+    /// <summary>What a lead owes on a task with one stalled review or decision.</summary>
+    private static readonly OwedOfKind STALLED = new(OwedKind.StalledAsk, 1, null);
+
     [Fact]
     public async Task A_teammate_who_took_a_required_review_over_is_asked_again_in_place_of_the_Required_reviewer()
     {
@@ -353,6 +358,101 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task A_stall_the_leads_have_the_move_on_is_not_back_to_the_assignee_once_its_blocking_task_completes()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        long blocking = await BlockAsync();
+        await StallWithoutAuthorAsync();
+
+        await Cast.Lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = blocking, Status = WorkStatus.Done }, Ct);
+
+        Assert.False(await IsBackToHudaAsync());
+    }
+
+    [Fact]
+    public async Task A_stall_is_back_to_an_assignee_who_is_the_lead_with_the_move_once_its_blocking_task_completes()
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Lina.Id);
+        long blocking = await BlockAsync();
+        await StallWithoutAuthorAsync();
+
+        await Cast.Lina.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = blocking, Status = WorkStatus.Done }, Ct);
+
+        MyTaskRow row = Assert.Single((await MineAsync(Cast.Lina)).YourMove, row => row.Task.Id == Cast.TaskId);
+        Assert.Equal((true, true, STALLED), (row.IsAssigned, row.IsBack, Assert.Single(row.Owed)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_stalled_review_is_the_leads_move_until_somebody_asks_again_or_it_is_cancelled(bool isAskedAgain)
+    {
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        await StallWithoutAuthorAsync();
+        long newer = await Cast.Lina.QuickAddOwnAsync(Cast.ProjectId, "Newer");
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        MyTasks mine = await MineAsync(Cast.Lina);
+        Assert.Equal([newer, Cast.TaskId], mine.YourMove.Select(row => row.Task.Id));
+        Assert.Equal((false, true, STALLED), (mine.YourMove[1].IsAssigned, mine.YourMove[1].CanChange, Assert.Single(mine.YourMove[1].Owed)));
+        Assert.Empty((await MineAsync(Cast.Huda)).YourMove.SelectMany(row => row.Owed));
+        Assert.Empty((await MineAsync(Cast.EngLead)).YourMove);
+        MyTasks filtered = await MyWorkOf(Cast.Lina).GetMyTasksAsync(new MyTasksQuery { Where = ReadyFilters.Of(ReadyFilter.WaitingOnMe) }, Ct);
+        Assert.Equal([newer, Cast.TaskId], filtered.YourMove.Select(row => row.Task.Id));
+        TodayAnswer today = Assert.Single((await MyWorkOf(Cast.Lina).GetTodayAsync(Ct)).Answers);
+        Assert.Equal((Cast.TaskId, STALLED), (today.OnTask.TaskId, today.OnTask.Owed));
+
+        ChangeSignal told = new();
+        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Lina.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, Cast.Lina.Id), told.SignalAsync);
+        if (isAskedAgain)
+        {
+            DeliverableForm again = new() { Id = (await DeliverableAsync(Cast.Lina)).Id, ReviewerIds = [Cast.Huda.Id] };
+            await Cast.Lina.Reviews.ChangeRequestAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [again] }, Ct);
+        }
+        else
+            await Cast.Lina.Reviews.CancelRequestAsync(Cast.TaskId, Ct);
+
+        await told.WaitAsync();
+        Assert.Equal([newer], (await MineAsync(Cast.Lina)).YourMove.Select(row => row.Task.Id));
+    }
+
+    [Fact]
+    public async Task A_stalled_review_and_decision_come_to_the_lead_on_top_and_stay_in_the_section_the_lead_keeps_the_task_in()
+    {
+        long older = await Cast.Lina.QuickAddOwnAsync(Cast.ProjectId, "Older");
+        await Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = Cast.TaskId, Question = "Which style?", DeciderId = Cast.Sara.Id }, Ct);
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        long newer = await Cast.Lina.QuickAddOwnAsync(Cast.ProjectId, "Newer");
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await StallWithoutAuthorAsync();
+
+        MyTasks mine = await MineAsync(Cast.Lina);
+        Assert.Equal([Cast.TaskId, newer, older], mine.YourMove.Select(row => row.Task.Id));
+        Assert.Equal(STALLED with { Count = 2 }, Assert.Single(mine.YourMove[0].Owed));
+
+        long later = await MyWorkOf(Cast.Lina).AddSectionAsync(new NewMyTaskSectionForm { Name = "Later" }, Ct);
+        await MyWorkOf(Cast.Lina).MoveAsync(new MoveMyTaskForm { TaskId = Cast.TaskId, SectionId = later }, Ct);
+        await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        Assert.Equal([Cast.TaskId], (await MineAsync(Cast.Lina)).Groups.Single(group => group.SectionId == later).YourMove.Select(row => row.Task.Id));
+
+        await Cast.Lina.Reviews.CancelRequestAsync(Cast.TaskId, Ct);
+        Assert.Equal(STALLED, Assert.Single((await MineAsync(Cast.Lina)).YourMove.Single(row => row.Task.Id == Cast.TaskId).Owed));
+    }
+
+    [Fact]
+    public async Task A_stalled_review_is_the_move_of_whoever_leads_the_team_now()
+    {
+        await StallWithoutAuthorAsync();
+
+        await SetArtRoleAsync(Cast.Huda, TeamRole.Lead);
+        await SetArtRoleAsync(Cast.Lina, TeamRole.Member);
+        await RecheckAllAsync();
+
+        Assert.Empty((await MineAsync(Cast.Lina)).YourMove);
+        Assert.Equal([Cast.TaskId], (await MineAsync(Cast.Huda)).YourMove.Select(row => row.Task.Id));
+    }
+
+    [Fact]
     public async Task A_decision_asked_of_a_deactivated_person_goes_to_its_Author()
     {
         await DueSoonAsync();
@@ -545,9 +645,21 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
     /// <summary>Whether Huda's My Tasks marks the task as back to her.</summary>
     private async Task<bool> IsBackToHudaAsync()
     {
-        MyTasks mine = await Cast.Workspace.Server.Api<IMyWorkService>(Cast.Huda.Browser).GetMyTasksAsync(new MyTasksQuery(), Ct);
+        MyTasks mine = await MineAsync(Cast.Huda);
         return mine.YourMove.Concat(mine.WaitingOnOthers).Single(row => row.Task.Id == Cast.TaskId).IsBack;
     }
+
+    /// <summary>Makes the task wait on a new one, and answers the id of that.</summary>
+    private async Task<long> BlockAsync()
+    {
+        long blocking = await Cast.Lina.QuickAddAsync(Cast.ProjectId, "Ink the hero");
+        await Cast.Workspace.Server.Api<IDependencyService>(Cast.Lina.Browser).SetDependencyAsync(new DependencyForm { TaskId = Cast.TaskId, OtherTaskId = blocking }, Ct);
+        return blocking;
+    }
+
+    private Task<MyTasks> MineAsync(TestWorkspace.Member person) => MyWorkOf(person).GetMyTasksAsync(new MyTasksQuery(), Ct);
+
+    private IMyWorkService MyWorkOf(TestWorkspace.Member person) => Cast.Workspace.Server.Api<IMyWorkService>(person.Browser);
 
     private Task<int> StallsToldAsync(TestWorkspace.Member person) => Cast.Workspace.ToldAsync(person, NoticeKind.AskedPersonDeactivated);
 

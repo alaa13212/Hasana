@@ -26,6 +26,9 @@ internal sealed class WaitingAnswers(IEnumerable<WaitingAnswer> answers, IReadOn
     /// <summary>The people who owe an answer on the task with <paramref name="taskId" />, each once.</summary>
     public IEnumerable<long> OwersOn(long taskId) => _ofTask[taskId].SelectMany(answer => answer.OwersIn(routers)).Distinct();
 
+    /// <summary>The leads who have to ask somebody else for something stalled on the task with <paramref name="taskId" />, each once.</summary>
+    public IReadOnlyCollection<long> LeadsAskingOn(long taskId) => _ofTask[taskId].SelectMany(answer => answer.LeadIds).ToHashSet();
+
     /// <summary><paramref name="taskIds" />, each with an answer waited for, the one asked last first.</summary>
     public IReadOnlyList<long> LastAskedFirst(IEnumerable<long> taskIds) =>
         taskIds.OrderByDescending(taskId => _ofTask[taskId].Max(answer => answer.AskedAt)).ThenByDescending(taskId => taskId).ToList();

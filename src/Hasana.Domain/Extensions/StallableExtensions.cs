@@ -1,4 +1,5 @@
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Extensions;
 
@@ -7,6 +8,10 @@ public static class StallableExtensions
 {
     /// <summary>Whether it is stalled on an open task while its Author is deactivated, which gives the leads the move.</summary>
     public static bool IsLeftToLeads(this IStallable stallable, bool isTaskClosed) => stallable.IsStalled && !isTaskClosed && stallable.Author is { IsDeactivated: true };
+
+    /// <summary>Whether the open <paramref name="task" />, on which <paramref name="leadIds" /> have the move in place of a deactivated Author, waits for them and not for its assignee: none of them is, and nothing was sent back.</summary>
+    public static bool IsWithLeads(this TaskItem task, IReadOnlyCollection<long> leadIds) =>
+        leadIds.Count > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
 
     /// <summary>
     ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told of it before; they are noted as told until it is

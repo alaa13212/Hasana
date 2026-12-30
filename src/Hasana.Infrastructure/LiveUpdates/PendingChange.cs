@@ -12,6 +12,9 @@ namespace Hasana.Infrastructure.LiveUpdates;
 /// </summary>
 internal readonly record struct PendingChange(object Entity, EntityState State, IReadOnlyCollection<string> ChangedProperties, long? OriginalTeamId, long? OriginalPersonId)
 {
+    /// <summary>The people told, until the save, that the deliverable or Decision request is stalled; empty for any other row.</summary>
+    public IReadOnlyList<long> FormerStallToldIds { get; private init; } = [];
+
     /// <summary>The change <paramref name="entry" /> is about to save.</summary>
     public static PendingChange Of(EntityEntry entry)
     {
@@ -19,7 +22,10 @@ internal readonly record struct PendingChange(object Entity, EntityState State, 
             return new PendingChange(entry.Entity, entry.State, [], null, null);
 
         string[] changed = entry.Properties.Where(property => !Equals(property.OriginalValue, property.CurrentValue)).Select(property => property.Metadata.Name).ToArray();
-        return new PendingChange(entry.Entity, entry.State, changed, OriginalIdOf(entry, TeamPropertyOf(entry.Entity)), OriginalIdOf(entry, PersonPropertyOf(entry.Entity)));
+        return new PendingChange(entry.Entity, entry.State, changed, OriginalIdOf(entry, TeamPropertyOf(entry.Entity)), OriginalIdOf(entry, PersonPropertyOf(entry.Entity)))
+        {
+            FormerStallToldIds = entry.Entity is IStallable ? (long[])entry.Property(nameof(IStallable.StallToldIds)).OriginalValue! : [],
+        };
     }
 
     /// <summary>Whether the save changes one of <paramref name="propertyNames" /> on a row it modifies.</summary>

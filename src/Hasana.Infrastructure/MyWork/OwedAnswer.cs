@@ -2,7 +2,7 @@ using Hasana.Application.MyWork;
 
 namespace Hasana.Infrastructure.MyWork;
 
-/// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, with the date they are wanted by, if any, and when they were asked for.</summary>
+/// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, or somebody else to ask for a stalled one, with the date they are wanted by, if any, and when they were asked for.</summary>
 internal sealed class OwedAnswer
 {
     public required long TaskId { get; init; }
