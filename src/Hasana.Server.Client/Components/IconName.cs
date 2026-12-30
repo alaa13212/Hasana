@@ -113,6 +113,8 @@ public enum IconName
 
     LayoutBoard,
 
+    Push,
+    Shift,
     Repeat,
 
     Video,
@@ -138,6 +140,7 @@ public enum IconName
     Language,
     PlugConnected,
     PersonOff,
+    PersonQuestion,
     Goal,
     Download,
     Keyboard,

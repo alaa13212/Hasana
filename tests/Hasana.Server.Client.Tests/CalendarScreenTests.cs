@@ -110,6 +110,54 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
     }
 
     [Theory]
+    [InlineData("en", "Needs reassignment", "Pushed once", "Shifted 2 times")]
+    [InlineData("ar", "بحاجة إلى إعادة إسناد", "أُجِّل مرة واحدة", "أُزيح مرتين")]
+    public void In_a_month_reassignment_and_pushes_are_icons_named_by_their_tooltips_and_in_a_week_they_are_words(string code, string reassign, string pushed, string shifted)
+    {
+        UseLanguage(code);
+        TaskRow row = new(40, "Ink the hero", WorkStatus.ToDo, 0, MONA, IsToReassign: true, DueDate: new DateOnly(2026, 12, 9), PushCount: 1, ShiftPushCount: 2);
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [new SectionView(null, null, [row])] });
+
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+
+        string badges = $"#{THIS_WEEK}-task-40 .badge";
+        Assert.Equal([reassign, pushed, shifted], page.FindAll(badges).Select(badge => badge.GetAttribute("title")));
+        Assert.Equal([reassign, pushed, shifted], page.FindAll($"{badges} > .sr-only").Select(words => words.TextContent));
+        Assert.All(page.FindAll(badges), badge => Assert.Single(badge.QuerySelectorAll("svg")));
+        page.Find("#calendar-span-Week").Change(true);
+        Assert.Equal([reassign, pushed, shifted], page.FindAll(badges).Select(badge => badge.TextContent.Trim()));
+        Assert.Empty(page.FindAll($"{badges} svg"));
+    }
+
+    [Fact]
+    public void The_week_of_today_is_brought_in_sight_as_its_month_opens_and_on_Today()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+        Assert.Equal([THIS_WEEK], Elements.Shown);
+
+        page.Find("[aria-label='Next month']").Click();
+        Assert.Equal([THIS_WEEK], Elements.Shown);
+        page.Find("#calendar-today").Click();
+        Assert.Equal([THIS_WEEK, THIS_WEEK], Elements.Shown);
+        page.Find("#calendar-today").Click();
+
+        Assert.Equal([THIS_WEEK, THIS_WEEK, THIS_WEEK], Elements.Shown);
+    }
+
+    [Theory]
+    [InlineData("&day=2026-11-10")]
+    [InlineData("&day=2026-12-08&span=week")]
+    public void Another_month_or_a_week_opens_where_it_starts(string query)
+    {
+        UseLanguage("en");
+
+        ShowCalendar(query);
+
+        Assert.Empty(Elements.Shown);
+    }
+
+    [Theory]
     [InlineData("en", "Start date", "Target finish")]
     [InlineData("ar", "تاريخ البدء", "موعد الانتهاء المستهدف")]
     public void The_projects_start_date_and_Target_finish_are_flags_on_their_days(string code, string start, string finish)

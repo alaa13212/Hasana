@@ -1,3 +1,16 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="reassign-flag badge badge-sm badge-soft badge-warning whitespace-nowrap">@Localizer["ToReassign"]</span>
+@if (IsIconOnly)
+{
+    <TimelineIconBadge Class="reassign-flag" Icon="IconName.PersonQuestion" Text="@Localizer["ToReassign"]"/>
+}
+else
+{
+    <span class="reassign-flag badge badge-sm badge-soft badge-warning whitespace-nowrap">@Localizer["ToReassign"]</span>
+}
+
+@code {
+    /// <summary>Whether the flag is an icon with its words as its tooltip, for where there is no room for them.</summary>
+    [Parameter]
+    public bool IsIconOnly { get; set; }
+}

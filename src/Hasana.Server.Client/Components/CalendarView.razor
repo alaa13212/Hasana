@@ -54,7 +54,7 @@
         </div>
         @foreach (CalendarWeek week in _weeks)
         {
-            string weekId = $"calendar-{week.First.ToIsoDate()}";
+            string weekId = IdOf(week);
             <section @key="week.First" id="@weekId" class="calendar-week" aria-label="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(calendar.Today)]" style="@($"--lanes: {week.LaneCount.ToInvariantString()}")">
                 @foreach ((int index, CalendarDay day) in week.Days.Index())
                 {
@@ -77,7 +77,7 @@
                     @foreach (CalendarRun run in week.Runs)
                     {
                         <li @key="run.Task.Key" class="@($"calendar-run {(run.Task.Key == _landing?.Held.Key ? "is-held" : null)}")" style="@run.Place">
-                            @TaskIn(new TaskPlace(run.Task, $"{weekId}-") { Class = run.Class })
+                            @TaskIn(new TaskPlace(run.Task, $"{weekId}-") { Class = run.Class, IsInMonth = !IsWeek })
                         </li>
                     }
                 </ul>
@@ -147,6 +147,9 @@
     private bool _isListOpen;
     private bool _isUnscheduledOpen;
     private bool _isDraggable;
+
+    /// <summary>The place the reader asked for that is yet to be scrolled to; null for none.</summary>
+    private CalendarPlace? _sought;
 
     /// <summary>Where a task is being added from, and its day; null for none.</summary>
     private (CalendarAddPlace From, DateOnly Day)? _adding;
@@ -238,29 +241,52 @@
         if (Calendar is not { } calendar)
             return;
 
+        bool isFirst = _weeks.Count == 0;
         _place = new CalendarPlace(Span, Day ?? calendar.Today);
+        if (isFirst)
+            _sought = _place;
+
         _contents = new CalendarContents(_place, calendar).Of(Source);
         _weeks = _contents.LayOut();
         if (AddForm is null || AddingFrom(CalendarAddPlace.Day) is { } addingOn && !_weeks.SelectMany(week => week.Days).Any(day => day.Date == addingOn))
             _adding = null;
     }
 
-    /// <summary>Lets tasks be dragged to other days once the calendar is drawn.</summary>
+    /// <summary>Lets tasks be dragged to other days once the calendar is drawn, and brings the week of today in sight in the month the reader asked for.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_isDraggable || Calendar is null)
+        if (Calendar is not { } calendar)
             return;
 
-        _isDraggable = true;
-        DisposeWithComponent(await Dragging.EnableCalendarAsync(_main, new CalendarGestures(drag => _dragger?.DragAsync(drag) ?? Task.CompletedTask, TurnAsync)));
+        if (!_isDraggable)
+        {
+            _isDraggable = true;
+            DisposeWithComponent(await Dragging.EnableCalendarAsync(_main, new CalendarGestures(drag => _dragger?.DragAsync(drag) ?? Task.CompletedTask, TurnHeldAsync)));
+        }
+
+        if (IsReading || _sought != _place)
+            return;
+
+        _sought = null;
+        if (!IsWeek && (_place.Day.Year, _place.Day.Month) == (calendar.Today.Year, calendar.Today.Month))
+            await Elements.RevealAsync(IdOf(_weeks.Single(week => week.Days.Any(day => day.IsToday))));
     }
+
+    private static string IdOf(CalendarWeek week) => $"calendar-{week.First.ToIsoDate()}";
 
     private static string AddIdOf(DateOnly day) => $"calendar-add-{day.ToIsoDate()}";
 
-    private Task MoveAsync(CalendarPlace place) => OnMove.InvokeAsync(place);
+    private Task MoveAsync(CalendarPlace place)
+    {
+        _sought = place;
+        return OnMove.InvokeAsync(place);
+    }
 
     /// <summary>Moves <paramref name="count" /> months or weeks on, or back when negative.</summary>
     private Task TurnAsync(int count) => MoveAsync(_place.Turn(count, Calendar!.Today));
+
+    /// <summary>Does what <see cref="TurnAsync" /> does under a task that is held, leaving the page where it is scrolled to.</summary>
+    private Task TurnHeldAsync(int count) => OnMove.InvokeAsync(_place.Turn(count, Calendar!.Today));
 
     /// <summary>The day of the task being added from <paramref name="place" />; null while none is added from there.</summary>
     private DateOnly? AddingFrom(CalendarAddPlace place) => _adding is { } adding && adding.From == place ? adding.Day : null;
@@ -350,7 +376,7 @@
         : _place.Day.ToMonthAndYear();
 
     private RenderFragment TaskIn(TaskPlace place) =>
-        @<CalendarTask Task="place.Task" IdPrefix="@place.IdPrefix" Class="@place.Class" DialogId="@place.DialogId" IsInConflict="Source.TaskIdsInConflict.Contains(place.Task.Row.Id)"
+        @<CalendarTask Task="place.Task" IdPrefix="@place.IdPrefix" Class="@place.Class" DialogId="@place.DialogId" IsInMonth="place.IsInMonth" IsInConflict="Source.TaskIdsInConflict.Contains(place.Task.Row.Id)"
                        IsOpen="place.Task.Row.Id == OpenTaskId" OnOpen="OpenAsync" OnStatus="OnStatus"/>;
 
     /// <summary>Where a task is added from: a day of the month or week, the toolbar, or the day chosen on a phone.</summary>
@@ -367,5 +393,7 @@
         public string? Class { get; init; }
 
         public string? DialogId { get; init; }
+
+        public bool IsInMonth { get; init; }
     }
 }

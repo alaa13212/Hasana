@@ -2988,14 +2988,38 @@
   <data name="PushCount" xml:space="preserve">
     <value>Pushes</value>
   </data>
-  <data name="PushedCount" xml:space="preserve">
-    <value>{0} pushed</value>
+  <data name="PushedCountOne" xml:space="preserve">
+    <value>Pushed once</value>
+  </data>
+  <data name="PushedCountTwo" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountFew" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountMany" xml:space="preserve">
+    <value>Pushed {0} times</value>
+  </data>
+  <data name="PushedCountOther" xml:space="preserve">
+    <value>Pushed {0} times</value>
   </data>
   <data name="ShiftPushCount" xml:space="preserve">
     <value>Shift pushes</value>
   </data>
-  <data name="ShiftPushedCount" xml:space="preserve">
-    <value>{0} shifted</value>
+  <data name="ShiftPushedCountOne" xml:space="preserve">
+    <value>Shifted once</value>
+  </data>
+  <data name="ShiftPushedCountTwo" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountFew" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountMany" xml:space="preserve">
+    <value>Shifted {0} times</value>
+  </data>
+  <data name="ShiftPushedCountOther" xml:space="preserve">
+    <value>Shifted {0} times</value>
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>Clear date</value>
@@ -7433,6 +7457,9 @@
   </data>
   <data name="PortfolioProjectCount" xml:space="preserve">
     <value>Projects: {0}</value>
+  </data>
+  <data name="ProjectDatesChanged" xml:space="preserve">
+    <value>Project dates changed</value>
   </data>
   <data name="ProjectDatesColumn" xml:space="preserve">
     <value>Dates</value>

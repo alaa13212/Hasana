@@ -180,6 +180,12 @@
                                 <p id="undo-rules-to-fix" class="text-xs">@Localizer.WithUserText("RulesToFix", new ListedText(offer.RulesToFix))</p>
                             }
                         }
+                        else if (offer.ProjectDates is { } project)
+                        {
+                            <p class="text-sm font-semibold">@Localizer["ProjectDatesChanged"]</p>
+                            <p class="text-muted text-xs"><UserText Text="@project.Name"/></p>
+                            <p id="undo-project-dates" class="text-xs"><ProjectDatesText Range="project.Dates"/></p>
+                        }
                         else if (offer.Dates is { } dates)
                         {
                             <p class="text-sm font-semibold">@DateSentence(dates)</p>

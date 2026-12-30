@@ -2988,14 +2988,38 @@
   <data name="PushCount" xml:space="preserve">
     <value>مرات التأجيل</value>
   </data>
-  <data name="PushedCount" xml:space="preserve">
-    <value>تأجيل {0}</value>
+  <data name="PushedCountOne" xml:space="preserve">
+    <value>أُجِّل مرة واحدة</value>
+  </data>
+  <data name="PushedCountTwo" xml:space="preserve">
+    <value>أُجِّل مرتين</value>
+  </data>
+  <data name="PushedCountFew" xml:space="preserve">
+    <value>أُجِّل {0} مرات</value>
+  </data>
+  <data name="PushedCountMany" xml:space="preserve">
+    <value>أُجِّل {0} مرة</value>
+  </data>
+  <data name="PushedCountOther" xml:space="preserve">
+    <value>أُجِّل {0} مرة</value>
   </data>
   <data name="ShiftPushCount" xml:space="preserve">
     <value>مرات الإزاحة</value>
   </data>
-  <data name="ShiftPushedCount" xml:space="preserve">
-    <value>إزاحة {0}</value>
+  <data name="ShiftPushedCountOne" xml:space="preserve">
+    <value>أُزيح مرة واحدة</value>
+  </data>
+  <data name="ShiftPushedCountTwo" xml:space="preserve">
+    <value>أُزيح مرتين</value>
+  </data>
+  <data name="ShiftPushedCountFew" xml:space="preserve">
+    <value>أُزيح {0} مرات</value>
+  </data>
+  <data name="ShiftPushedCountMany" xml:space="preserve">
+    <value>أُزيح {0} مرة</value>
+  </data>
+  <data name="ShiftPushedCountOther" xml:space="preserve">
+    <value>أُزيح {0} مرة</value>
   </data>
   <data name="ClearDate" xml:space="preserve">
     <value>مسح التاريخ</value>
@@ -7433,6 +7457,9 @@
   </data>
   <data name="PortfolioProjectCount" xml:space="preserve">
     <value>المشاريع: {0}</value>
+  </data>
+  <data name="ProjectDatesChanged" xml:space="preserve">
+    <value>تغيّرت تواريخ المشروع</value>
   </data>
   <data name="ProjectDatesColumn" xml:space="preserve">
     <value>التواريخ</value>

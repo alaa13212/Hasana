@@ -5,6 +5,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,20 +117,80 @@ public sealed class PortfolioEditScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IPortfolioService, IReadOnlyList<PortfolioMilestone>>(service => service.GetMilestonesAsync(0, default),
             [new PortfolioMilestone(LAUNCH.ProjectId, new MilestoneView(41, "Beta", new DateOnly(2026, 11, 1), false, false))]);
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"{PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP)}?{PortfolioLink.VIEW_QUERY}={PortfolioLink.TIMELINE_VIEW}");
-        IRenderedComponent<PortfolioPage> page = Show();
+        IRenderedComponent<PortfolioPage> page = ShowTimeline();
 
         Assert.Equal(["timeline-project-1"], page.FindAll(".portfolio-bar").Select(bar => bar.Id));
         Assert.Equal(ProjectLink.OverviewTaskPathOf(LAUNCH.ProjectId, 41), page.Find("#timeline-milestone-41").GetAttribute("href"));
         Assert.Equal((undated, "Shop"), (page.Find("#portfolio-undated-heading").TextContent, page.Find("#portfolio-undated-projects bdi").TextContent));
         AssertFitsAPhone(page);
 
-        TimelineDrag drop = new(LAUNCH.ProjectId, TimelineGrip.Due, TimelineDragStage.Dropped, 5, default);
-        await page.InvokeAsync(() => _dragging.DragOnTimelineAsync(drop with { Stage = TimelineDragStage.Moved }));
-        await page.InvokeAsync(() => _dragging.DragOnTimelineAsync(drop));
+        await DragFinishAsync(page);
 
         ProjectDatesForm sent = Assert.Single(Server.Sent<IProjectService, ProjectDatesForm>(service => service.SetDatesAsync(default!, default)));
         Assert.Equal((true, new DateOnly(2026, 12, 6)), (sent.Start is null, sent.TargetFinish?.Date));
+    }
+
+    [Theory]
+    [InlineData("en", "Project dates changed", "Undo")]
+    [InlineData("ar", "تغيّرت تواريخ المشروع", "تراجع")]
+    public async Task A_dropped_bar_tells_the_projects_new_dates_and_Undo_puts_the_earlier_ones_back(string code, string changed, string undo)
+    {
+        UseLanguage(code);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<PortfolioPage> page = ShowTimeline();
+
+        await DragFinishAsync(page);
+
+        message.WaitForAssertion(() => Assert.Contains(changed, message.Find("#undo-message").TextContent));
+        Assert.Contains(LAUNCH.Name, message.Find("#undo-message").TextContent);
+        Assert.Contains("6", message.Find("#undo-project-dates").TextContent);
+        Assert.Equal(undo, message.Find("#undo-button").TextContent.Trim());
+        AssertFitsAPhone(message);
+        message.Find("#undo-button").Click();
+
+        message.WaitForAssertion(() => Assert.Equal([new DateOnly(2026, 12, 6), new DateOnly(2026, 12, 1)], SentDates().Select(form => form.TargetFinish?.Date)));
+        Assert.All(SentDates(), form => Assert.Null(form.Start));
+        Assert.Empty(message.FindAll("#undo-message"));
+    }
+
+    [Fact]
+    public async Task Dates_that_are_refused_after_a_drop_offer_no_Undo()
+    {
+        UseLanguage("en");
+        Server.Fault<IProjectService>(service => service.SetDatesAsync(default!, default), new RefusedException(Refusal.ProjectChangeNotAllowed));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<PortfolioPage> page = ShowTimeline();
+
+        await DragFinishAsync(page);
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role=alert]")));
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+    }
+
+    [Fact]
+    public void The_name_shown_while_a_bars_end_is_out_of_sight_starts_where_the_bar_does()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<PortfolioPage> page = ShowTimeline();
+
+        string start = page.Find("#timeline-project-1").GetAttribute("style")!.Split(';')[0].Replace("--x", "--bar-start", StringComparison.Ordinal);
+        Assert.EndsWith(start, page.Find(".timeline-row:has(> #timeline-project-1)").GetAttribute("style"), StringComparison.Ordinal);
+    }
+
+    private async Task DragFinishAsync(IRenderedComponent<PortfolioPage> page)
+    {
+        TimelineDrag drop = new(LAUNCH.ProjectId, TimelineGrip.Due, TimelineDragStage.Dropped, 5, default);
+        await page.InvokeAsync(() => _dragging.DragOnTimelineAsync(drop with { Stage = TimelineDragStage.Moved }));
+        await page.InvokeAsync(() => _dragging.DragOnTimelineAsync(drop));
+    }
+
+    private IReadOnlyList<ProjectDatesForm> SentDates() => Server.Sent<IProjectService, ProjectDatesForm>(service => service.SetDatesAsync(default!, default));
+
+    private IRenderedComponent<PortfolioPage> ShowTimeline()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"{PortfolioLink.PathOf(DefaultServerAnswers.ROADMAP)}?{PortfolioLink.VIEW_QUERY}={PortfolioLink.TIMELINE_VIEW}");
+        return Show();
     }
 
     private static IReadOnlyList<string?> Rows(IRenderedComponent<PortfolioPage> page) => page.FindAll("tr[id^=portfolio-project-]").Select(row => row.Id).ToList();

@@ -14733,6 +14733,41 @@
         margin-block-start: 1rem;
     }
 
+    /* A bar that runs on past the chart's edge is named where the part of it in sight starts. */
+    @media (width >= 40rem) {
+        .is-portfolio .timeline-row[data-runs-on] {
+            display: flex;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on]::before {
+            flex: none;
+            inline-size: calc(var(--bar-start) + 0.5rem);
+            content: "";
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .timeline-away {
+            display: flex;
+            block-size: 1.5rem;
+            margin-block: 5px;
+            flex: none;
+            color: var(--color-base-content);
+            pointer-events: none;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .timeline-away > svg,
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar.is-moving ~ .timeline-away {
+            display: none;
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar > .timeline-label {
+            clip-path: inset(50%);
+        }
+
+        .is-portfolio .timeline-row[data-runs-on] > .portfolio-bar:hover ~ .timeline-away {
+            text-decoration-line: underline;
+        }
+    }
+
     /* On a phone each name stays in sight over its bar. */
     @media (width < 40rem) {
         .is-portfolio .timeline-scroll {
@@ -14987,6 +15022,11 @@
         min-block-size: 8.5rem;
         padding-block-end: 0.4rem;
         border-block-start: 1px solid var(--color-base-300);
+    }
+
+    /* Brought in sight, a week stands clear of the bar over the page. */
+    .calendar-week {
+        scroll-margin-block: calc(var(--topbar-size) + 0.5rem) 0.5rem;
     }
 
     .calendar-cell {
@@ -15271,6 +15311,27 @@
         padding-block: 0.1rem 0.3rem;
     }
 
+    /* In a month, a task's marks go to a line of their own rather than leave its name no room. */
+    .calendar:not(.is-week) .calendar-task-open {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+
+    .calendar:not(.is-week) .calendar-task-text {
+        --least-name: 4.5rem;
+        flex: 1 1 var(--least-name);
+        max-inline-size: max-content;
+    }
+
+    .calendar:not(.is-week) .calendar-task-open > .badge {
+        flex: none;
+        padding-inline: 0.15rem;
+    }
+
+    .calendar-task .reassign-flag:not(.badge-soft) {
+        color: color-mix(in oklab, var(--color-warning), var(--color-base-content) 25%);
+    }
+
     .calendar-parent {
         font-size: 0.6875rem;
         line-height: 1.2;
@@ -15395,6 +15456,12 @@
     .calendar.is-week .calendar-task-open {
         flex-wrap: wrap;
         padding-block: 0.2rem;
+    }
+
+    .calendar.is-week .calendar-task-open > .badge {
+        block-size: auto;
+        max-inline-size: 100%;
+        white-space: normal;
     }
 
     /* On a phone a small month, or a row of days, stands over the tasks of the day chosen. */
