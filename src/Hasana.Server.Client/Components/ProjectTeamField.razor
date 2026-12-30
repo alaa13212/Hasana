@@ -65,7 +65,7 @@ else
 
 @code {
     /// <summary>How long the search for who loses something may take before it is given up.</summary>
-    internal static readonly TimeSpan CHECK_LIMIT = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan CHECK_LIMIT = TimeSpan.FromSeconds(5);
 
     private IReadOnlyList<TeamSummary>? _teams;
     private ConfirmDialog _dialog = null!;
