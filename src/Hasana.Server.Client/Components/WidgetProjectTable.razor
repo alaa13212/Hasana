@@ -26,16 +26,9 @@
         else
         {
             <span class="item-cell project-update">
-                @if (row.Headline.Status is { } status && row.LatestUpdate is { } update)
+                @if (row.Headline.Status.Value is not null && row.LatestUpdate is { } update)
                 {
-                    <span class="project-status">
-                        <StatusUpdateValueBadge Value="status"/>
-                        <span class="project-posted">@Localizer.ShortDate(DayOf(update.PostedAt), Calendar)</span>
-                        @if (row.Headline.IsStatusLate)
-                        {
-                            <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
-                        }
-                    </span>
+                    <ProjectStanding Status="row.Headline.Status"><span class="project-posted">@Localizer.ShortDate(DayOf(update.PostedAt), Calendar)</span></ProjectStanding>
                     @if (update.Title.Length > 0)
                     {
                         <a class="project-update-title" href="@ProjectLink.OverviewPathOf(row.ProjectId)" title="@update.Title"><UserText Text="@update.Title"/></a>
@@ -43,13 +36,7 @@
                 }
                 else
                 {
-                    <span class="project-status">
-                        <span class="text-muted">@Localizer.NoProjectStatus(row.Headline.HasNoStatusSinceReopening)</span>
-                        @if (row.Headline.IsStatusLate)
-                        {
-                            <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
-                        }
-                    </span>
+                    <ProjectStanding Status="row.Headline.Status"/>
                 }
             </span>
             <span class="item-cell">

@@ -182,7 +182,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
 
         ProjectHeadline delivery = detail.Projects[0].Headline;
         Assert.Equal((ProjectKind.Delivery, 2, 1, (StatusUpdateValue?)StatusUpdateValue.AtRisk, (DateOnly?)finish, true),
-            (delivery.Kind, delivery.TaskCount, delivery.CompletedTaskCount, delivery.Status, delivery.TargetFinish, delivery.IsLate));
+            (delivery.Kind, delivery.TaskCount, delivery.CompletedTaskCount, delivery.Status.Value, delivery.TargetFinish, delivery.IsLate));
         ProjectHeadline chores = detail.Projects[1].Headline;
         Assert.Equal((ProjectKind.Backlog, new BacklogHealth(1, new OldestOpenTask(3, oldest, "Oldest"), 1, 14)), (chores.Kind, chores.Backlog));
         Assert.Equal(await HealthOfAsync(_omar, backlog), chores.Backlog);

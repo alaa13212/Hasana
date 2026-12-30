@@ -3267,13 +3267,11 @@
         row-gap: 0;
     }
 
-    .project-status {
-        display: flex;
+    .project-update > .project-standing {
         flex: none;
-        flex-wrap: wrap;
         max-inline-size: 100%;
-        align-items: center;
-        gap: 0 0.5rem;
+        row-gap: 0;
+        padding-block: 0;
     }
 
     .project-posted,
@@ -14451,7 +14449,6 @@
         white-space: nowrap;
     }
 
-    /* Rows are one line high here, so a status and its late mark share it. */
     .timeline-grid .project-standing {
         flex-wrap: nowrap;
     }

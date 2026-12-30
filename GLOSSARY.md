@@ -208,7 +208,7 @@ A named collection of projects and other portfolios, belonging to one team; Publ
 _Avoid_: Program, folder
 
 **Portfolio rollup**:
-What a portfolio sums up for a reader, on its own page, in the list of portfolios and in its row in a parent, over the projects they may read in it at any depth: how many stand at each status, have said none or are late, and the earliest start and latest Target finish.
+What a portfolio sums up for a reader, on its own page, in the list of portfolios and in its row in a parent, over the projects they may read in it at any depth: how many stand at each status, have none or are late, and the earliest start and latest Target finish.
 _Avoid_: Aggregate, totals
 
 **Access request**:
@@ -265,7 +265,7 @@ _Avoid_: Status report, check-in
 How often a Delivery project or a Goal owes a Status update, in calendar periods: weekly, every 2 weeks, monthly or off, with the quarters of the goal year also for a Goal. An update is due on the last Working day of each period, and any posted in the period counts.
 
 **Status late**:
-A Delivery project whose Status update is past its due day: its last status still shows, with a late mark, until an update is posted. A Goal is never Status late.
+A Delivery project whose Status update is past its due day: a late mark shows beside its last status, or the lack of one, until an update is posted. A Goal is never Status late.
 
 **Backlog health**:
 What a Backlog shows in place of a Status update, counted live and the same for every reader: its open tasks, subtasks not counted, the age of its oldest open task, and how many tasks it completed within the Backlog completion window.

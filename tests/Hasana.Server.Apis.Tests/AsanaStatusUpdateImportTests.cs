@@ -224,7 +224,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Post($$"""{"title":"Done","status_type":"complete","text":"","created_at":"{{Day(1)}}",{{LINA}}}""");
         long project = await ImportAsync();
         ProjectSummary listed = (await _workspace.Server.Api<IProjectService>(_lead.Browser).GetProjectsAsync(Ct)).Single(item => item.Id == project);
-        Assert.Equal((false, null, true), (listed.IsCompleted, listed.Status, listed.HasNoStatusSinceReopening));
+        Assert.Equal((false, null, true), (listed.IsCompleted, listed.Status.Value, listed.Status.HasNoneSinceReopening));
 
         await CheckOnAsync(FIRST_DUE);
         Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue));
@@ -276,7 +276,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = project });
         Assert.Equal(("Week 12", true, null, null), (read.LatestStatusUpdate!.Summary.Title, read.LatestStatusUpdate.Summary.IsImported, read.LatestStatusUpdate.Summary.Author, read.LatestStatusUpdate.Progress));
         ProjectOverview overview = await _workspace.Server.Api<IProjectOverviewService>(_lead.Browser).GetOverviewAsync(project, Ct);
-        Assert.Equal(StatusUpdateValue.AtRisk, overview.Headline!.Status);
+        Assert.Equal(StatusUpdateValue.AtRisk, overview.Headline!.Status.Value);
     }
 
     [Fact]

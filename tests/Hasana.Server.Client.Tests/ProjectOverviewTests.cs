@@ -59,7 +59,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
-            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsStatusLate = true }, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { Status = new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true) }, Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]] });
 
         IRenderedComponent<ProjectPage> page = Show();
 

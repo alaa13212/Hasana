@@ -89,9 +89,7 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
     [Theory]
     [InlineData("en", 3, "3 open tasks stay open.")]
     [InlineData("en", 1, "1 open task stays open.")]
-    [InlineData("en", 0, "The project has no open tasks.")]
     [InlineData("ar", 3, "تبقى 3 مهام مفتوحة.")]
-    [InlineData("ar", 0, "ليس في المشروع مهام مفتوحة.")]
     public void The_composer_tells_how_many_open_tasks_stay_open_while_Complete_is_chosen(string code, int open, string told)
     {
         UseLanguage(code);
@@ -109,15 +107,61 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
         Assert.Empty(page.FindAll("#status-update-open-tasks"));
     }
 
+    [Fact]
+    public void The_composer_says_nothing_of_open_tasks_where_no_top_level_one_is()
+    {
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), DefaultServerAnswers.NO_STATUS_UPDATES);
+        Server.Answer<IStatusUpdateService, ProgressSnapshot>(service => service.GetProgressAsync(0, default), new ProgressSnapshot(2, 2, 0, 0, 0));
+        IRenderedComponent<StatusUpdateComposerPage> page = WaitUntilEditable(Render<StatusUpdateComposerPage>(parameters => parameters.Add(composer => composer.ProjectId, DefaultServerAnswers.LAUNCH)));
+
+        page.Find("#status-update-value-Complete").Change(true);
+
+        Assert.True(page.Find("#status-update-value-Complete").HasAttribute("checked"));
+        Assert.Empty(page.FindAll("#status-update-open-tasks"));
+    }
+
+    [Theory]
+    [InlineData("en", "At risk", "No status yet", "No status since reopening", "Status late")]
+    [InlineData("ar", "معرّض للخطر", "لا حالة بعد", "لا حالة منذ إعادة الفتح", "تحديث الحالة متأخر")]
+    public void The_header_of_an_open_Delivery_project_shows_its_status_or_the_lack_of_one_with_the_late_mark(string code, string atRisk, string none, string reopened, string late)
+    {
+        UseLanguage(code);
+
+        Assert.Equal((atRisk, late), HeaderStandingOf(new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true)));
+        Assert.Equal((none, late), HeaderStandingOf(new ProjectStatusReadout(null, IsLate: true)));
+        Assert.Equal((reopened, null), HeaderStandingOf(new ProjectStatusReadout(null, HasNoneSinceReopening: true)));
+
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Kind = ProjectKind.Backlog });
+        Assert.Empty(Show().FindAll("#project-standing"));
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { IsCompleted = true, Status = new ProjectStatusReadout(StatusUpdateValue.Complete) });
+        Assert.Empty(Show().FindAll("#project-standing"));
+    }
+
+    [Fact]
+    public void Picking_a_status_on_the_Overview_shows_it_in_the_header_at_once()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Status = new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true) });
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE });
+        Server.Hold<IStatusUpdateService, long>(service => service.PostAsync(default!, default));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#overview-status").Click();
+        page.Find("#overview-status-option-0").Click();
+
+        Assert.Equal("On track", page.Find("#project-standing").TextContent.Trim());
+    }
+
     [Theory]
     [InlineData("en", "No status since reopening")]
     [InlineData("ar", "لا حالة منذ إعادة الفتح")]
     public void Reopening_from_the_menu_takes_Complete_off_the_Overview_at_once(string code, string none)
     {
         UseLanguage(code);
-        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { IsCompleted = true });
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { IsCompleted = true, Status = new ProjectStatusReadout(StatusUpdateValue.Complete) });
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
-            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, Status = StatusUpdateValue.Complete } });
+            DefaultServerAnswers.LAUNCH_OVERVIEW with { Headline = DefaultServerAnswers.LAUNCH_HEADLINE with { IsCompleted = true, Status = new ProjectStatusReadout(StatusUpdateValue.Complete) } });
         Server.Hold<IProjectService>(service => service.SetCompletedAsync(default!, default));
         Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
         IRenderedComponent<ProjectPage> page = Show();
@@ -127,6 +171,7 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
         page.Find("#project-reopen").Click();
 
         Assert.Equal(none, page.Find("#overview-status").TextContent.Trim());
+        Assert.Equal(none, page.Find(".page-head #project-standing").TextContent.Trim());
         Assert.Empty(page.FindAll("#project-completed"));
     }
 
@@ -171,5 +216,14 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
 
         Assert.Equal([$"Mona Al-Saud {unarchivedText}", $"Mona Al-Saud {archivedText}", $"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}", $"Mona Al-Saud {madeText}"],
             list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
+    }
+
+    /// <summary>The status, or the words for none, and the late mark in the header of an open Delivery project of which <paramref name="status" /> is read.</summary>
+    private (string Status, string? Late) HeaderStandingOf(ProjectStatusReadout status)
+    {
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Status = status });
+        IRenderedComponent<ProjectPage> page = Show();
+        AssertFitsAPhone(page);
+        return (page.Find(".page-head #project-standing :is(.status-badge, .text-muted)").TextContent, page.FindAll("#project-standing .status-late").SingleOrDefault()?.TextContent);
     }
 }

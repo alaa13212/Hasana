@@ -7317,9 +7317,6 @@
   <data name="NoStatusSinceReopening" xml:space="preserve">
     <value>No status since reopening</value>
   </data>
-  <data name="CompletingLeavesOpenZero" xml:space="preserve">
-    <value>The project has no open tasks.</value>
-  </data>
   <data name="CompletingLeavesOpenOne" xml:space="preserve">
     <value>{0} open task stays open.</value>
   </data>

@@ -45,8 +45,11 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
         return owing;
     }
 
-    private static ProjectStatusReadout StatusOf(StatusRow row, WorkingCalendar calendar) =>
-        new(row.IsGivenStatus ? row.LatestValue : null, row.LatestValue is not null && !row.IsGivenStatus, ScheduleOf(row, calendar).OwingAfter(LatestOf(row)) is { IsLate: true });
+    private static ProjectStatusReadout StatusOf(StatusRow row, WorkingCalendar calendar)
+    {
+        bool isLate = ScheduleOf(row, calendar).OwingAfter(LatestOf(row)) is { IsLate: true };
+        return row.LatestValue is null || row.IsGivenStatus ? ProjectStatusReadout.Saying(row.LatestValue, isLate) : ProjectStatusReadout.SinceReopening(isLate);
+    }
 
     private static StatusSchedule ScheduleOf(StatusRow row, WorkingCalendar calendar) =>
         new(row.Cadence, row.CadenceSetAt, calendar) { LateCarriedFor = row.LateCarriedFor, IsReopened = row.IsReopened };

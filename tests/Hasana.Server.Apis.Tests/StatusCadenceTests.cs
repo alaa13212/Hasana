@@ -395,7 +395,6 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await AssertRestartedAsync();
     }
 
-    /// <summary>Asserts the project owes nothing: no late mark, Today strip item, reminder or late notice.</summary>
     /// <summary>Whether the project is Status late in the project lists, a search and its Overview, which all have to agree.</summary>
     private async Task<bool> IsLateWhereverItsStatusShowsAsync()
     {
@@ -404,12 +403,13 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         ProjectOverview overview = await _cast.Workspace.Server.Api<IProjectOverviewService>(BrowserOf(_cast.Omar)).GetOverviewAsync(_cast.ProjectId, Ct);
         bool[] marks =
         [
-            .. new[] { await projects.GetProjectsAsync(Ct), await projects.GetActiveProjectsAsync(Ct), found.Projects.Items }.Select(listed => listed.Single(project => project.Id == _cast.ProjectId).IsStatusLate),
-            overview.Headline!.IsStatusLate,
+            .. new[] { await projects.GetProjectsAsync(Ct), await projects.GetActiveProjectsAsync(Ct), found.Projects.Items }.Select(listed => listed.Single(project => project.Id == _cast.ProjectId).Status.IsLate),
+            overview.Headline!.Status.IsLate,
         ];
         return Assert.Single(marks.Distinct());
     }
 
+    /// <summary>Asserts the project owes nothing: no late mark, Today strip item, reminder or late notice.</summary>
     private async Task AssertOwesNothingAsync()
     {
         Assert.False((await Updates(_cast.Omar).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);

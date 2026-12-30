@@ -43,7 +43,7 @@
                                     <span role="cell">
                                         @if (bar.Project is { } project)
                                         {
-                                            <ProjectStatusField Id="@($"timeline-status-{bar.Id}")" ProjectId="bar.Id" ProjectName="@bar.Name" Status="project.Headline.Status" HasNoStatusSinceReopening="project.Headline.HasNoStatusSinceReopening" IsStatusLate="project.Headline.IsStatusLate" IsCompleted="project.Headline.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
+                                            <ProjectStatusField Id="@($"timeline-status-{bar.Id}")" ProjectId="bar.Id" ProjectName="@bar.Name" Status="project.Headline.Status" IsCompleted="project.Headline.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
                                         }
                                         else
                                         {

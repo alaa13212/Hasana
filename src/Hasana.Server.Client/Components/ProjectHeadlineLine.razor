@@ -1,5 +1,4 @@
 @using Hasana.Application.Projects
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -33,39 +32,6 @@
             <span class="headline-value font-medium">@Localizer["BacklogHealthCompletedCount".PluralKey(backlog.WindowDays), backlog.CompletedTaskCount, backlog.WindowDays]</span>
         </span>
     }
-    else
-    {
-        <span class="headline-progress">
-            <ProgressFigure DoneCount="Headline.CompletedTaskCount" Count="Headline.TaskCount" Text="@Localizer["ProgressTasks", Headline.CompletedTaskCount, Headline.TaskCount]"/>
-        </span>
-        @if (Headline.Status is { } status)
-        {
-            <StatusUpdateValueBadge Value="status"/>
-        }
-        else if (Headline.HasNoStatusSinceReopening)
-        {
-            <span class="text-muted">@Localizer.NoProjectStatus(isSinceReopening: true)</span>
-        }
-        @if (Headline.IsStatusLate)
-        {
-            <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
-        }
-        @if (Headline.IsCompleted)
-        {
-            <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
-        }
-        @if (Headline.TargetFinish is { } finish)
-        {
-            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {Localizer.ShortDate(finish, Calendar)}")">
-                <span class="sr-only">@Localizer["TargetFinish"]</span>
-                <WrittenDates Range="new DateRange(null, finish)"/>
-                @if (Headline.IsLate)
-                {
-                    <LateBadge Class="headline-late" Text="@Localizer["ProjectLate"]"/>
-                }
-            </span>
-        }
-    }
 </div>
 
 @code {
@@ -77,7 +43,7 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>What the project reports at a glance: a Delivery project its progress, Status and Target finish; a Backlog its Backlog health.</summary>
+    /// <summary>What the Backlog reports at a glance, of which its Backlog health shows.</summary>
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
 
@@ -92,10 +58,6 @@
     /// <summary>Runs when the link to a Backlog's oldest task is followed.</summary>
     [Parameter]
     public EventCallback OnOpenOldest { get; set; }
-
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>Classes added to the line.</summary>
     [Parameter]

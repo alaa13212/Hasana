@@ -379,7 +379,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         int windowDays = listed.WindowDays;
         IQueryable<TaskHome> homes = listed.Homes;
 
-        DateOnly today = await TodayAsync(cancellationToken);
+        WorkingCalendar days = await calendar.ReadCalendarAsync(clock, cancellationToken);
+        DateOnly today = days.Today;
         TaskRowsReader reader = new(readScope, today);
         ProjectListSource source = new(project, homes, new TaskSortOrder(query.Sort, query.IsSortDescending), today) { ShouldReadProgress = query.Layout != ViewLayout.Calendar };
         bool isSameForAll = project.Kind == ProjectKind.Delivery && query.Where is null && filter is (TaskFilter.All or TaskFilter.Incomplete);
@@ -404,7 +405,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (query.ShouldReadSubtasks)
             shown = shown.Union(subtasks.ExpandedOf(expanding));
 
-        return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
+        return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today,
+            await StatusOfAsync(project.Id, days, cancellationToken))
         {
             CanAddOwn = canWork && query.Layout == ViewLayout.Calendar && await hands.MayAssignSelfAsync(project.TeamId, cancellationToken),
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
@@ -448,11 +450,16 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await db.StatusUpdates.Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusUpdateValue?)update.Value).FirstOrDefaultAsync(cancellationToken) == StatusUpdateValue.Complete;
 
-    private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken) =>
-        ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query,
-            query.Filter ?? Project.DefaultFilterOf(project.Kind, query.Layout), query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], ProjectDependencies.None, await TodayAsync(cancellationToken)));
+    private async Task<ProjectStatusReadout> StatusOfAsync(long projectId, WorkingCalendar days, CancellationToken cancellationToken) =>
+        (await owings.ReadStatusesAsync([projectId], days, cancellationToken)).GetValueOrDefault(projectId);
 
-    private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
+    private async Task<ProjectDetail> HeaderOfAsync(Project project, ProjectQuery query, CancellationToken cancellationToken)
+    {
+        WorkingCalendar days = await calendar.ReadCalendarAsync(clock, cancellationToken);
+        return ProjectDetail.From(project, new ProjectViewFacts(await access.CanWorkAsync(project.TeamId, cancellationToken), await IsPinnedAsync(project.Id, cancellationToken), query,
+            query.Filter ?? Project.DefaultFilterOf(project.Kind, query.Layout), query.WindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS, [], ProjectDependencies.None, days.Today,
+            await StatusOfAsync(project.Id, days, cancellationToken)));
+    }
 
     private Task<bool> IsPinnedAsync(long projectId, CancellationToken cancellationToken) =>
         db.Pins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);

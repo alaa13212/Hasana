@@ -7,7 +7,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <a id="@($"timeline-{Bar.Key}")" class="@($"timeline-task portfolio-bar {Bar.Class} {(IsMoving ? "is-moving" : null)}")" href="@Bar.Href" draggable="false" style="@Place" title="@($"{Bar.Name.Isolated()} · {Localizer.ProjectDates(Bar.Dates, Calendar).Isolated()}")"
-   data-update="@Bar.Project?.Headline.Status" data-timeline-task="@Bar.Project?.ProjectId" data-timeline-fixed="@(!CanMove)">
+   data-update="@Bar.Project?.Headline.Status.Value" data-timeline-task="@Bar.Project?.ProjectId" data-timeline-fixed="@(!CanMove)">
     <span class="timeline-bar" aria-hidden="true">
         <i class="portfolio-bar-done"></i>
         @if (CanMove)
@@ -25,7 +25,7 @@
         <span class="sr-only"><WrittenDates Range="Bar.Dates"/></span>
         @if (Bar.Project is { } project)
         {
-            <span class="sr-only">@(project.Headline.Status is { } status ? Localizer.Name(status) : Localizer.NoProjectStatus(project.Headline.HasNoStatusSinceReopening))</span>
+            <span class="sr-only">@(project.Headline.Status.Value is { } status ? Localizer.Name(status) : Localizer.NoProjectStatus(project.Headline.Status.HasNoneSinceReopening))</span>
             @if (project.Facts.Owner is { } owner)
             {
                 <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true" IsNamed="true"/>

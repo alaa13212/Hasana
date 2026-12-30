@@ -12,64 +12,42 @@ public sealed record ProjectHeadline(
     bool IsCompleted,
     int TaskCount,
     int CompletedTaskCount,
-    StatusUpdateValue? Status,
+    ProjectStatusReadout Status,
     DateOnly? TargetFinish,
     bool IsLate,
     BacklogHealth? Backlog)
 {
-    /// <summary>Whether the project is open though its latest Status update is a Complete one, which leaves it without a status until the next.</summary>
-    public bool HasNoStatusSinceReopening { get; init; }
-
-    /// <summary>Whether a Status update is past its due day.</summary>
-    public bool IsStatusLate { get; init; }
-
     /// <summary>The headline of <paramref name="project" /> as <paramref name="readout" /> counts it.</summary>
     public static ProjectHeadline From(Project project, ProjectHeadlineReadout readout) =>
-        new(project.Kind, project.IsCompleted, readout.Tally.TaskCount, readout.Tally.CompletedTaskCount, readout.Status.Status, project.TargetFinish,
-            project.IsLateOn(readout.Today), readout.Backlog)
-        {
-            HasNoStatusSinceReopening = readout.Status.HasNoneSinceReopening,
-            IsStatusLate = readout.Status.IsLate,
-        };
+        new(project.Kind, project.IsCompleted, readout.Tally.TaskCount, readout.Tally.CompletedTaskCount, readout.Status, project.TargetFinish,
+            project.IsLateOn(readout.Today), readout.Backlog);
 
     /// <summary>The headline of <paramref name="project" />, a Backlog's without its Backlog health.</summary>
     public static ProjectHeadline From(ProjectSummary project) =>
-        new(project.Kind, project.IsCompleted, project.Tally?.TaskCount ?? 0, project.Tally?.CompletedTaskCount ?? 0, project.Status, project.TargetFinish, project.IsLate, null)
-        {
-            HasNoStatusSinceReopening = project.HasNoStatusSinceReopening,
-            IsStatusLate = project.IsStatusLate,
-        };
+        new(project.Kind, project.IsCompleted, project.Tally?.TaskCount ?? 0, project.Tally?.CompletedTaskCount ?? 0, project.Status, project.TargetFinish, project.IsLate, null);
 
     /// <summary>Whether a portfolio counts the project by <paramref name="standing" />.</summary>
     public bool IsCountedAs(PortfolioStanding standing) => standing switch
     {
-        PortfolioStanding.OnTrack => Status == StatusUpdateValue.OnTrack,
-        PortfolioStanding.AtRisk => Status == StatusUpdateValue.AtRisk,
-        PortfolioStanding.OffTrack => Status == StatusUpdateValue.OffTrack,
-        PortfolioStanding.OnHold => Status == StatusUpdateValue.OnHold,
-        PortfolioStanding.Ended => Status is StatusUpdateValue.Complete or StatusUpdateValue.Dropped,
-        PortfolioStanding.Unsaid => Kind == ProjectKind.Delivery && Status is null,
+        PortfolioStanding.OnTrack => Status.Value == StatusUpdateValue.OnTrack,
+        PortfolioStanding.AtRisk => Status.Value == StatusUpdateValue.AtRisk,
+        PortfolioStanding.OffTrack => Status.Value == StatusUpdateValue.OffTrack,
+        PortfolioStanding.OnHold => Status.Value == StatusUpdateValue.OnHold,
+        PortfolioStanding.Ended => Status.Value is StatusUpdateValue.Complete or StatusUpdateValue.Dropped,
+        PortfolioStanding.Unsaid => Kind == ProjectKind.Delivery && Status.Value is null,
         _ => IsLate,
     };
 
     /// <summary>The headline once <paramref name="edit" /> is made.</summary>
     public ProjectHeadline With(ProjectEditBase edit) => edit switch
     {
-        ProjectEditBase.ToStatus said => this with
-        {
-            Status = said.Status,
-            HasNoStatusSinceReopening = false,
-            IsStatusLate = false,
-            IsCompleted = said.Status == StatusUpdateValue.Complete,
-            IsLate = said.Status != StatusUpdateValue.Complete && IsLate,
-        },
+        ProjectEditBase.ToStatus said => this with { Status = ProjectStatusReadout.Saying(said.Status), IsCompleted = false },
         ProjectEditBase.ToDates dates => this with { TargetFinish = dates.TargetFinishFrom(TargetFinish), IsLate = !IsCompleted && dates.TargetFinishFrom(TargetFinish) < dates.Today },
         _ => this,
     };
 
     /// <summary>The headline of a completed project that is open again, which a Complete update gives no status.</summary>
-    public ProjectHeadline Reopened() =>
-        Status == StatusUpdateValue.Complete ? this with { IsCompleted = false, Status = null, HasNoStatusSinceReopening = true } : this with { IsCompleted = false };
+    public ProjectHeadline Reopened() => this with { IsCompleted = false, Status = Status.Reopened() };
 }
 
 /// <summary>What a project's headline is counted from: its tally of tasks, what its Status updates say, the workspace's today and, for a Backlog, its Backlog health.</summary>

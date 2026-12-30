@@ -7317,9 +7317,6 @@
   <data name="NoStatusSinceReopening" xml:space="preserve">
     <value>لا حالة منذ إعادة الفتح</value>
   </data>
-  <data name="CompletingLeavesOpenZero" xml:space="preserve">
-    <value>ليس في المشروع مهام مفتوحة.</value>
-  </data>
   <data name="CompletingLeavesOpenOne" xml:space="preserve">
     <value>تبقى مهمة واحدة مفتوحة.</value>
   </data>

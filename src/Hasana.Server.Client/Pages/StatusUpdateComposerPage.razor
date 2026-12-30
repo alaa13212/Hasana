@@ -25,10 +25,9 @@ else
     <StatusUpdateComposer TValue="StatusUpdateValue" Form="Form" Values="VALUES" IsEditing="IsEditing" Place="@(IsEditing ? null : DraftPlace.OfStatusUpdate(ProjectId))" Crumbs="Crumbs(project)" BackHref="@ProjectLink.OverviewPathOf(ProjectId)" Refusal="Refusal" NotAllowed="NotAllowed"
                           MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync">
         <AfterValue>
-            @if (!IsEditing && Form.Value == StatusUpdateValue.Complete && _progress is { } counted)
+            @if (!IsEditing && Form.Value == StatusUpdateValue.Complete && OpenCount > 0)
             {
-                int openCount = counted.TaskCount - counted.CompletedTaskCount;
-                <p id="status-update-open-tasks" class="field-hint" role="status">@Localizer["CompletingLeavesOpen".PluralKey(openCount), openCount]</p>
+                <p id="status-update-open-tasks" class="field-hint" role="status">@Localizer["CompletingLeavesOpen".PluralKey(OpenCount), OpenCount]</p>
             }
         </AfterValue>
     </StatusUpdateComposer>
@@ -54,6 +53,9 @@ else
     /// <summary>The value a new update starts with chosen; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VALUE_QUERY)]
     public string? StartValue { get; set; }
+
+    /// <summary>How many of the project's top-level tasks are open; 0 until they are counted.</summary>
+    private int OpenCount => _progress is { } counted ? counted.TaskCount - counted.CompletedTaskCount : 0;
 
     protected override IEnumerable<LiveItem> Watching => _project is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 

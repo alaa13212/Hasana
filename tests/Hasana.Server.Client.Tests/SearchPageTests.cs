@@ -61,7 +61,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     public void A_found_project_tells_that_it_has_no_status_since_its_reopening_and_that_an_update_is_late(string code, string none, string late)
     {
         UseLanguage(code);
-        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Project, FOUND.Projects.Items[0] with { HasNoStatusSinceReopening = true, IsStatusLate = true }));
+        IRenderedComponent<ProjectStanding> standing = Render<ProjectStanding>(parameters => parameters.Add(shown => shown.Status, new ProjectStatusReadout(null, HasNoneSinceReopening: true, IsLate: true)).Add(shown => shown.IsQuietBeforeFirst, true));
 
         Assert.Equal((none, late), (standing.Find(".text-muted").TextContent, standing.Find(".status-late").TextContent));
     }

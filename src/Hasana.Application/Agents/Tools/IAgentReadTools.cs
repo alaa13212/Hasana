@@ -18,6 +18,7 @@ public interface IAgentReadTools
     [Description("A project with its team, visibility, sections in order, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
                  AgentToolText.INLINE_FILES +
                  "It has the latest Status update in full, with its frozen progress and its likes (how many, and the names), and the earlier ones by title; one with isImported came from Asana and has no progress, and no author when that was a Former Asana user. " +
+                 "status says how the project is going now: null before the first Status update and, with hasNoStatusSinceReopening, once it is reopened, though latestStatusUpdate still says Complete. " +
                  "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted. " +
                  "portfolios names the portfolios listing the project that you may read, and goals the goals it is connected to that you may read, each with its status and how far it is; get_goal reads one.")]
     Task<AgentProject> GetProjectAsync([Description("The project's id.")] long projectId, CancellationToken cancellationToken,

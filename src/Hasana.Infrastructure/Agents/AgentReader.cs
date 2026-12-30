@@ -83,7 +83,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             Dates = stored.Kind == ProjectKind.Delivery ? ProjectDates.From(stored, calendar.Today) : null,
             Milestones = stored.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,
-            Status = status.Status,
+            Status = status.Value,
             HasNoStatusSinceReopening = status.HasNoneSinceReopening,
             IsStatusLate = status.IsLate,
             LatestStatusUpdate = updates.Latest is null ? null : await ShowAsync(updates.Latest, cancellationToken),

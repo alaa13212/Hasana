@@ -205,7 +205,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
     public async Task The_project_list_and_search_tell_the_latest_status_and_the_dates()
     {
         _project = await _mona.CreateProjectAsync("Harbour lights festival", _art);
-        Assert.Null((await SummaryAsync(_project)).Status);
+        Assert.Null((await SummaryAsync(_project)).Status.Value);
 
         await PostAsync(_mona, new Post(StatusUpdateValue.OnTrack, "Fine"));
         await PostAsync(_mona, new Post(StatusUpdateValue.AtRisk, "Less fine"));
@@ -213,7 +213,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
         await _mona.Projects.SetDatesAsync(new ProjectDatesForm { ProjectId = _project, Start = new DateUpdate(start), TargetFinish = new DateUpdate(start.AddDays(30)) }, Ct);
 
         ProjectSummary listed = await SummaryAsync(_project);
-        Assert.Equal((StatusUpdateValue.AtRisk, start, start.AddDays(30)), (listed.Status, listed.StartDate, listed.TargetFinish));
+        Assert.Equal((StatusUpdateValue.AtRisk, start, start.AddDays(30)), (listed.Status.Value, listed.StartDate, listed.TargetFinish));
         ProjectSummary found = (await _workspace.Server.Api<ISearchService>(_mona.Browser).SearchAsync(new SearchForm { Text = listed.Name, Kind = SearchKind.Project }, Ct)).Projects.Items.Single(project => project.Id == _project);
         Assert.Equal((listed.Status, listed.StartDate, listed.TargetFinish), (found.Status, found.StartDate, found.TargetFinish));
     }
@@ -262,17 +262,17 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
         ProjectSummary found = (await search.SearchAsync(new SearchForm { Text = "find:projects Spring release" }, Ct)).Projects.Items.Single(project => project.Id == _project);
         ProjectHeadline overview = (await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Headline!;
         ProjectHeadline row = Assert.Single((await Portfolios.GetPortfolioAsync(portfolioId, Ct)).Projects).Headline;
-        (StatusUpdateValue?, bool) status = (listed.Status, listed.HasNoStatusSinceReopening);
-        Assert.All([(active.Status, active.HasNoStatusSinceReopening), (found.Status, found.HasNoStatusSinceReopening), (overview.Status, overview.HasNoStatusSinceReopening), (row.Status, row.HasNoStatusSinceReopening)],
-            other => Assert.Equal(status, other));
+        ProjectStatusReadout header = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, IsHeaderOnly = true }, Ct)).Status;
+        ProjectStatusReadout page = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).Status;
+        Assert.All([active.Status, found.Status, overview.Status, row.Status, header, page], other => Assert.Equal(listed.Status, other));
 
-        string typed = listed.Status switch { StatusUpdateValue.Complete => "complete", StatusUpdateValue.AtRisk => "at-risk", _ => "none" };
+        string typed = listed.Status.Value switch { StatusUpdateValue.Complete => "complete", StatusUpdateValue.AtRisk => "at-risk", _ => "none" };
         foreach (string asked in new[] { "complete", "at-risk", "none" })
             Assert.Equal(asked == typed, (await search.SearchAsync(new SearchForm { Text = $"find:projects status:{asked} Spring release" }, Ct)).Projects.Items.Any(project => project.Id == _project));
 
         PortfolioRollup rollup = Assert.Single((await Portfolios.GetPortfolioAsync(programmeId, Ct)).Portfolios).Rollup;
-        Assert.Equal((listed.Status is null ? 1 : 0, listed.Status == StatusUpdateValue.Complete ? 1 : 0), (rollup.UnsaidCount, rollup.EndedCount));
-        return status;
+        Assert.Equal((listed.Status.Value is null ? 1 : 0, listed.Status.Value == StatusUpdateValue.Complete ? 1 : 0), (rollup.UnsaidCount, rollup.EndedCount));
+        return (listed.Status.Value, listed.Status.HasNoneSinceReopening);
     }
 
     private Task<long> PostAsync(TestWorkspace.Member by, Post post) =>

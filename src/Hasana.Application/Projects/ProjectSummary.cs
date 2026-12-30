@@ -20,14 +20,8 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     /// <summary>Whether the project is an open Delivery project whose Target finish has passed.</summary>
     public bool IsLate { get; init; }
 
-    /// <summary>How the latest Status update says the project is going; null before the first and while <see cref="HasNoStatusSinceReopening" />.</summary>
-    public StatusUpdateValue? Status { get; init; }
-
-    /// <summary>Whether the project is open though its latest Status update is a Complete one, which leaves it without a status until the next.</summary>
-    public bool HasNoStatusSinceReopening { get; init; }
-
-    /// <summary>Whether a Status update is past its due day.</summary>
-    public bool IsStatusLate { get; init; }
+    /// <summary>What the project's Status updates say of it.</summary>
+    public ProjectStatusReadout Status { get; init; }
 
     /// <summary>The day the project starts; null for none.</summary>
     public DateOnly? StartDate { get; init; }
@@ -54,9 +48,7 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             IsLate = project.IsLateOn(listing.Today),
-            Status = listing.Status.Status,
-            HasNoStatusSinceReopening = listing.Status.HasNoneSinceReopening,
-            IsStatusLate = listing.Status.IsLate,
+            Status = listing.Status,
             StartDate = project.StartDate,
             TargetFinish = project.TargetFinish
         };
@@ -78,14 +70,7 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     public ProjectSummary With(ProjectEditBase edit) => edit switch
     {
         ProjectEditBase.ToOwner named => this with { Owner = named.Owner },
-        ProjectEditBase.ToStatus said => this with
-        {
-            Status = said.Status,
-            HasNoStatusSinceReopening = false,
-            IsStatusLate = false,
-            IsCompleted = said.Status == StatusUpdateValue.Complete,
-            IsLate = said.Status != StatusUpdateValue.Complete && IsLate,
-        },
+        ProjectEditBase.ToStatus said => this with { Status = ProjectStatusReadout.Saying(said.Status), IsCompleted = false },
         ProjectEditBase.ToDates dates => this with
         {
             StartDate = dates.StartFrom(StartDate),

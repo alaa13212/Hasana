@@ -62,6 +62,10 @@ else
                     {
                         <span id="project-completed" class="badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
                     }
+                    else if (detail.Kind == ProjectKind.Delivery)
+                    {
+                        <ProjectStanding Id="project-standing" Status="detail.Status"/>
+                    }
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
                         <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnEdit="EditAsync"/>

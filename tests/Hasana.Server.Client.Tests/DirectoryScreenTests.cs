@@ -126,9 +126,9 @@ public sealed class DirectoryScreenTests : LocalisedContextBase
     public void A_late_Status_update_is_marked_beside_the_status_or_the_lack_of_one(string code, string atRisk, string none, string reopened, string late)
     {
         UseLanguage(code);
-        ProjectSummary project = DefaultServerAnswers.PROJECTS[1] with { CanEdit = true, IsStatusLate = true };
+        ProjectSummary project = DefaultServerAnswers.PROJECTS[1] with { CanEdit = true, Status = new ProjectStatusReadout(null, IsLate: true) };
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [project with { Id = 11, Status = StatusUpdateValue.AtRisk }, project with { Id = 12 }, project with { Id = 13, HasNoStatusSinceReopening = true }, project with { Id = 14, IsStatusLate = false }]);
+            [project with { Id = 11, Status = new ProjectStatusReadout(StatusUpdateValue.AtRisk, IsLate: true) }, project with { Id = 12 }, project with { Id = 13, Status = new ProjectStatusReadout(null, HasNoneSinceReopening: true, IsLate: true) }, project with { Id = 14, Status = default }]);
         Server.Hold<IStatusUpdateService, long>(service => service.PostAsync(default!, default));
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
