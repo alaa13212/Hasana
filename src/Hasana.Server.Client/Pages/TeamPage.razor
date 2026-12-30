@@ -6,12 +6,12 @@
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
-@using Hasana.Application.Rules
 @using Hasana.Application.Teams
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.ActivityGrids
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
@@ -23,6 +23,7 @@
 @inject IPersonPageService PeoplePages
 @inject IWidgetNumbersService Numbers
 @inject IOrganisationCalendar OrganisationCalendar
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Teams is null)
@@ -82,6 +83,7 @@ else
                             {
                                 <OverviewCount @key="number.Kind" Id="@($"team-number-{number.Kind.ToString().ToLowerInvariant()}")" Text="@number.Label" Count="number.Count" Href="@number.Href" IsProblem="number.IsLate"/>
                             }
+                            <HiddenWorkNote Id="team-numbers-hidden" HasTasks="numbers.HasHiddenTasks"/>
                         }
                     </div>
                 }
@@ -124,7 +126,7 @@ else
                                     {
                                         <span class="item-cell is-tool row-tools">
                                             <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                                                          AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]" OnClick="() => RemoveAsync(member)"/>
+                                                          AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]" OnClick="() => AskRemovalAsync(member)"/>
                                         </span>
                                     }
                                 </ItemTemplate>
@@ -135,7 +137,20 @@ else
                             }
                             @if (CanManage)
                             {
-                                <RuleUseGuard @ref="_uses" Id="member-rules" ConfirmText="@Localizer["Remove"]"/>
+                                <ConfirmDialog Id="@REMOVAL_DIALOG_ID" Title="@(_leaver is { } named ? Localizer["RemoveMemberTitle", named.Name.Isolated()] : string.Empty)" ConfirmId="remove-member-confirm" ConfirmText="@Localizer["Remove"]" OnConfirm="RemoveAsync">
+                                    <Message>
+                                        @if (_leaver is { } leaver)
+                                        {
+                                            @Localizer.WithUserText("RemoveMemberMessage", leaver.Name, team.Name)
+                                        }
+                                    </Message>
+                                    <Details>
+                                        @if (_leaver is { } leaver)
+                                        {
+                                            <MemberDepartureNote @key="_removalAsks" Id="@REMOVAL_DIALOG_ID" TeamId="TeamId" PersonId="leaver.PersonId"/>
+                                        }
+                                    </Details>
+                                </ConfirmDialog>
                             }
                         </ChildContent>
                     </PageSection>
@@ -194,13 +209,20 @@ else
     /// <summary>Where a team's page lives.</summary>
     public const string ROUTE = "/teams/{TeamId:long}";
 
+    private const string REMOVAL_DIALOG_ID = "remove-member";
+
     private static readonly IReadOnlyList<TeamRole> ROLES = Enum.GetValues<TeamRole>();
 
     private readonly ShownWithChanges<TeamList> _teams;
     private readonly ShownWithChanges<TeamContents> _contents;
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
-    private RuleUseGuard _uses = null!;
+
+    /// <summary>The member asked about in the dialog that removes one; null until the first.</summary>
+    private TeamMember? _leaver;
+
+    /// <summary>How often the person asked to remove a member.</summary>
+    private int _removalAsks;
 
     /// <summary>The id of the sub-team shown last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
@@ -355,10 +377,19 @@ else
 
     private Task SendMemberAsync(long personId, TeamRole role) => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = personId, Role = role }, CancellationToken.None);
 
-    /// <summary>Removes a member, who returns to the list until the person agrees where a Rule names them.</summary>
-    private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
-        ifUnused => ActAsync(() => _contents.TryMakeAsync(contents => contents with { Members = contents.Members.Without(other => other.PersonId == member.PersonId) },
-            () => ifUnused(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))))));
+    /// <summary>Asks before <paramref name="member" /> is removed, telling what follows.</summary>
+    private Task AskRemovalAsync(TeamMember member)
+    {
+        _leaver = member;
+        _removalAsks++;
+        return Elements.ShowDialogAsync(REMOVAL_DIALOG_ID);
+    }
+
+    private Task RemoveAsync()
+    {
+        long personId = _leaver!.PersonId;
+        return ChangeMembersAsync(members => members.Without(member => member.PersonId == personId), () => TeamService.RemoveMemberAsync(TeamId, personId, CancellationToken.None));
+    }
 
     private Task RetireAsync()
     {

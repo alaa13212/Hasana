@@ -1,7 +1,10 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -57,6 +60,62 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<TeamRoster> rosters = await mona.Teams.GetRostersAsync(Ct);
         Assert.Equal([("Saad Al-Qahtani", TeamRole.Lead), ("Mona Al-Saud", TeamRole.Member)], rosters.Single(roster => roster.TeamId == art).Members.Select(member => (member.Name, member.Role)));
         Assert.DoesNotContain(rosters, roster => roster.TeamId == characters);
+    }
+
+    [Fact]
+    public async Task A_deactivated_person_is_left_out_of_their_teams_until_reactivated()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        Caller saad = await AddPersonAsync("Saad Al-Qahtani");
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(saad.AsMemberOf(art, TeamRole.Lead), Ct);
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(art, TeamRole.Member), Ct);
+        IPersonService people = _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser);
+
+        await people.DeactivateAsync(saad.Id, Ct);
+
+        TeamSummary listed = Find(await _admin.Teams.GetTeamsAsync(Ct), art);
+        Assert.Equal(1, listed.MemberCount);
+        Assert.Empty(listed.Leads!);
+        Assert.Equal(["Mona Al-Saud"], (await _admin.Teams.GetMembersAsync(art, Ct)).Select(member => member.Name));
+        Assert.Equal(["Mona Al-Saud"], await RosterAsync(art));
+
+        await people.DeactivateAsync(mona.Id, Ct);
+        Assert.Empty(await RosterAsync(art));
+
+        await people.ReactivateAsync(saad.Id, Ct);
+        Assert.Equal([(saad.Id, TeamRole.Lead)], (await _admin.Teams.GetMembersAsync(art, Ct)).Select(member => (member.PersonId, member.Role)));
+        Assert.Equal(["Saad Al-Qahtani"], Find(await _admin.Teams.GetTeamsAsync(Ct), art).Leads!.Select(lead => lead.Name));
+
+        async Task<IEnumerable<string>> RosterAsync(long teamId) =>
+            (await _admin.Teams.GetRostersAsync(Ct)).Where(roster => roster.TeamId == teamId).SelectMany(roster => roster.Members).Select(member => member.Name);
+    }
+
+    [Fact]
+    public async Task Those_who_manage_a_team_read_how_many_tasks_a_Departure_sends_to_Needs_reassignment()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long engineering = await _admin.CreateTeamAsync("Engineering");
+        TestWorkspace.Member mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        await _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = engineering, PersonId = mona.Id, Role = TeamRole.Member }, Ct);
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Saad Al-Qahtani", (art, TeamRole.Lead));
+        long hidden = await mona.CreateProjectAsync("Hidden", (engineering, ItemVisibility.Private));
+        long own = await mona.CreateProjectAsync("Spring", art);
+        await mona.QuickAddOwnAsync(own, "Open");
+        long elsewhere = await mona.QuickAddAsync(hidden, "Through the other team");
+        await mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = elsewhere, TeamId = engineering, PersonId = mona.Id }, Ct);
+        long secret = await mona.QuickAddAsync(hidden, "Private, through Art");
+        await mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = secret, TeamId = art, PersonId = mona.Id }, Ct);
+        await mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = await mona.QuickAddOwnAsync(own, "Closed"), Status = WorkStatus.Done }, Ct);
+        await mona.QuickAddAsync(own, "Nobody's");
+
+        Assert.Equal(2, await lead.Teams.CountTasksLeftByAsync(art, mona.Id, Ct));
+        Assert.Equal(0, await lead.Teams.CountTasksLeftByAsync(art, lead.Id, Ct));
+        await AssertRefusedAsync(Refusal.MembershipChangeNotAllowed, () => mona.Teams.CountTasksLeftByAsync(art, mona.Id, Ct));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => lead.Teams.CountTasksLeftByAsync(TestWorkspace.UNKNOWN_ID, mona.Id, Ct));
+
+        await lead.Teams.RemoveMemberAsync(art, mona.Id, Ct);
+        Assert.Equal(0, await lead.Teams.CountTasksLeftByAsync(art, mona.Id, Ct));
     }
 
     [Fact]

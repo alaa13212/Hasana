@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
@@ -153,6 +154,31 @@ public sealed class TeamPoliciesTests(PostgresContainer postgres) : IAsyncLifeti
             change => AssertChange(change, new ExpectedChange(TeamPolicy.Dispatchers, ["Mona Al-Saud", "Omar Haddad"], ["Omar Haddad"], "Saad Al-Qahtani", change.ChangedAt)),
             change => AssertChange(change, new ExpectedChange(TeamPolicy.Dispatchers, ["Mona Al-Saud"], ["Mona Al-Saud", "Omar Haddad"], "Saad Al-Qahtani", change.ChangedAt)),
             change => AssertChange(change, new ExpectedChange(TeamPolicy.Dispatchers, [], ["Mona Al-Saud"], "Saad Al-Qahtani", change.ChangedAt)));
+    }
+
+    [Fact]
+    public async Task A_deactivated_Dispatcher_is_left_out_and_is_one_again_once_reactivated_whatever_was_saved_meanwhile()
+    {
+        long art = await CreateTeamAsync("Art");
+        TestWorkspace.Member lead = await _workspace.AddPersonToAsync("Saad Al-Qahtani", (art, TeamRole.Lead));
+        TestWorkspace.Member mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Dispatcher));
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (art, TeamRole.Member));
+        IPersonService people = _workspace.Server.Api<IPersonService>(_admin.Browser);
+        await people.DeactivateAsync(mona.Id, Ct);
+        TeamPolicies read = await lead.Teams.GetPoliciesAsync(art, Ct);
+        Assert.Empty(read.Dispatchers);
+
+        TeamPoliciesForm form = read.ToForm();
+        form.DispatcherIds = [omar.Id];
+        await lead.Teams.ChangePoliciesAsync(form, Ct);
+
+        TeamPolicies saved = await lead.Teams.GetPoliciesAsync(art, Ct);
+        Assert.Equal(["Omar Haddad"], saved.Dispatchers.Select(dispatcher => dispatcher.Name));
+        Assert.Empty(saved.Changes[0].From);
+        Assert.Equal(["Omar Haddad"], saved.Changes[0].To);
+
+        await people.ReactivateAsync(mona.Id, Ct);
+        Assert.Equal(["Mona Al-Saud", "Omar Haddad"], (await lead.Teams.GetPoliciesAsync(art, Ct)).Dispatchers.Select(dispatcher => dispatcher.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

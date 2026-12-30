@@ -3,7 +3,7 @@
 @inherits PickedFieldBase
 @inject IStringLocalizer<Strings> Localizer
 
-<PickedField TItem="PersonSummary" Id="@Id" Label="@Label" Items="People" ItemText="PersonText" Value="Value" ValueChanged="ValueChanged" IsFocused="IsFocused" Locked="Locked" LockedText="@LockedText" SearchLabel="@Localizer["FindPerson"]">
+<PickedField TItem="PersonSummary" Id="@Id" Label="@Label" Items="People" ItemText="PersonText" Value="Value" ValueChanged="ValueChanged" IsFocused="IsFocused" Locked="Locked" LockedText="@LockedText" SearchLabel="@Localizer["FindPerson"]" ItemNote="PersonNote">
     <ItemIcon Context="person"><PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/></ItemIcon>
 </PickedField>
 
@@ -11,6 +11,10 @@
     /// <summary>Everyone who can be picked, in the order they are listed.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>What an offered person's option says of them after their name; null for nothing.</summary>
+    [Parameter]
+    public Func<PersonSummary, string?>? PersonNote { get; set; }
 
     private string PersonText(long? personId) =>
         Localizer.PersonChoice(new PersonAmong(People, personId), "AddPerson");

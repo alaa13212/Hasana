@@ -59,7 +59,7 @@ internal sealed class PersonPageService(
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         return await db.Tasks.Where(scope.Tasks)
-            .Where(task => task.ClosedAt == null && db.TeamMemberships.Any(membership => membership.TeamId == teamId && membership.PersonId == task.AssigneeId))
+            .Where(task => task.ClosedAt == null && db.TeamMemberships.Any(membership => membership.TeamId == teamId && membership.PersonId == task.AssigneeId && membership.Person.DeactivatedAt == null))
             .SelectTested(db.IsLateOn(calendar.Today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate })
             .GroupBy(task => task.PersonId)
             .Select(person => new MemberWork(person.Key, person.Count(), person.Count(task => task.IsLate)))

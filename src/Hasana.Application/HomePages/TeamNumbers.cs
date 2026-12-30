@@ -9,6 +9,12 @@ namespace Hasana.Application.HomePages;
 /// </summary>
 public sealed record TeamNumbers(long TeamId, string TeamName, int OpenCount, int LateCount, int CompletedCount, int InIntakeCount, int UnderReviewCount, int ActiveProjectCount)
 {
+    /// <summary>Whether tasks are counted that the reader cannot read.</summary>
+    public bool HasHiddenTasks { get; init; }
+
+    /// <summary>Whether projects are counted that the reader cannot read.</summary>
+    public bool HasHiddenProjects { get; init; }
+
     /// <summary>Whether there is nothing to count.</summary>
     [JsonIgnore]
     public bool IsNone => (OpenCount, LateCount, CompletedCount, InIntakeCount, UnderReviewCount, ActiveProjectCount) == default;
@@ -17,6 +23,11 @@ public sealed record TeamNumbers(long TeamId, string TeamName, int OpenCount, in
     public static TeamNumbers From(Team team, TeamNumbersReadout readout)
     {
         TeamTaskCounts tasks = readout.Tasks.GetValueOrDefault(team.Id) ?? new TeamTaskCounts();
-        return new TeamNumbers(team.Id, team.Name, tasks.Open, tasks.Late, tasks.Completed, tasks.InIntake, tasks.UnderReview, readout.ActiveProjects.GetValueOrDefault(team.Id));
+        TeamProjectCounts projects = readout.ActiveProjects.GetValueOrDefault(team.Id) ?? new TeamProjectCounts();
+        return new TeamNumbers(team.Id, team.Name, tasks.Open, tasks.Late, tasks.Completed, tasks.InIntake, tasks.UnderReview, projects.Active)
+        {
+            HasHiddenTasks = tasks.Hidden > 0,
+            HasHiddenProjects = projects.Hidden > 0,
+        };
     }
 }

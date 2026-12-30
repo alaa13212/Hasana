@@ -127,6 +127,23 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Includes private tasks and projects you can't see", "Includes private projects you can't see")]
+    [InlineData("ar", "تشمل مهام ومشاريع خاصة لا يمكنك رؤيتها", "تشمل مشاريع خاصة لا يمكنك رؤيتها")]
+    public void Numbers_that_count_private_work_the_reader_cannot_read_say_so(string code, string both, string projects)
+    {
+        UseLanguage(code);
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [ART with { HasHiddenTasks = true, HasHiddenProjects = true }]);
+        Assert.Equal(both, Render<Home>().Find("#team-numbers-hidden").TextContent);
+
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [ART with { HasHiddenProjects = true }, ENGINEERING]);
+        IRenderedComponent<Home> several = Render<Home>();
+
+        Assert.Equal(projects, Assert.Single(several.FindAll("#team-numbers-table .hidden-work-note")).TextContent);
+        Assert.Contains(projects, several.Find($"#team-numbers-table-{ART.TeamId} th").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(several);
+    }
+
+    [Theory]
     [InlineData("en", "My teams", "Other teams")]
     [InlineData("ar", "فرقي", "فرق أخرى")]
     public void The_list_of_teams_has_the_persons_own_first_is_searched_and_saves_each_tick(string code, string own, string others)

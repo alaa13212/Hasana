@@ -6,6 +6,7 @@ using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -22,7 +23,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     {
         WorkspaceStanding standing = await db.ReadStandingAsync(CallerId, cancellationToken);
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
-        ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken))
+        ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().OfActivePeople().Include(membership => membership.Person).ToListAsync(cancellationToken))
             .ToLookup(membership => membership.TeamId);
         TeamTree tree = new(teams.Select(team => team.ToNode()));
         return new TeamList(
@@ -36,7 +37,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
             throw new RefusedException(Refusal.UnknownTeam);
 
-        List<TeamMember> members = await db.TeamMemberships
+        List<TeamMember> members = await db.TeamMemberships.OfActivePeople()
             .Where(membership => membership.TeamId == teamId)
             .Select(membership => new TeamMember(membership.PersonId, membership.Person.Name, membership.Role))
             .ToListAsync(cancellationToken);
@@ -46,7 +47,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     public async Task<IReadOnlyList<TeamRoster>> GetRostersAsync(CancellationToken cancellationToken)
     {
         _ = CallerId;
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken);
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().OfActivePeople().Include(membership => membership.Person).ToListAsync(cancellationToken);
         return memberships.GroupBy(membership => membership.TeamId, membership => TeamMember.From(PersonSummary.From(membership.Person), membership.Role))
             .Select(team => TeamRoster.From(team.Key, team)).ToList();
     }
@@ -144,6 +145,13 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             return true;
         }), cancellationToken);
 
+    public async Task<int> CountTasksLeftByAsync(long teamId, long personId, CancellationToken cancellationToken)
+    {
+        await RefuseUnlessManagerAsync(teamId, Refusal.MembershipChangeNotAllowed, cancellationToken);
+        IQueryable<TaskItem> alreadyLeft = db.TasksToReassign;
+        return await db.Tasks.CountAsync(task => task.ClosedAt == null && task.AssigneeId == personId && task.AssigneeTeamId == teamId && !alreadyLeft.Any(left => left.Id == task.Id), cancellationToken);
+    }
+
     public async Task<TeamPolicies> GetPoliciesAsync(long teamId, CancellationToken cancellationToken)
     {
         _ = CallerId;
@@ -151,7 +159,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         if (team is null)
             throw new RefusedException(Refusal.UnknownTeam);
 
-        List<TeamMember> dispatchers = await db.TeamMemberships.AsNoTracking()
+        List<TeamMember> dispatchers = await db.TeamMemberships.AsNoTracking().OfActivePeople()
             .Where(membership => membership.TeamId == teamId && membership.Role == TeamRole.Dispatcher)
             .Select(membership => new TeamMember(membership.PersonId, membership.Person.Name, membership.Role))
             .ToListAsync(cancellationToken);
@@ -413,7 +421,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             return [];
 
         HashSet<long> changed = form.DispatcherIds.ToHashSet();
-        changed.SymmetricExceptWith(memberships.Where(membership => membership.Role == TeamRole.Dispatcher).Select(membership => membership.PersonId));
+        changed.SymmetricExceptWith(memberships.Where(IsActiveDispatcher).Select(membership => membership.PersonId));
         return changed.ToArray();
     }
 
@@ -461,7 +469,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         if (addedPeople.Count != missingIds.Count)
             throw new RefusedException(Refusal.UnknownPerson);
 
-        foreach (TeamMembership membership in update.Memberships.Where(candidate => candidate.Role == TeamRole.Dispatcher && !update.DesiredIds.Contains(candidate.PersonId)))
+        foreach (TeamMembership membership in update.Memberships.Where(candidate => IsActiveDispatcher(candidate) && !update.DesiredIds.Contains(candidate.PersonId)))
             membership.Role = TeamRole.Member;
 
         foreach (long personId in update.DesiredIds)
@@ -497,10 +505,13 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             await policies.RecordAsync(new PolicyEdit(change.TeamId, TeamPolicy.Dispatchers, change.Previous.Names, current.Names), cancellationToken);
     }
 
+    /// <summary>Whether <paramref name="membership" />, its person loaded, makes someone who is not deactivated a Dispatcher.</summary>
+    private static bool IsActiveDispatcher(TeamMembership membership) => membership.Role == TeamRole.Dispatcher && !membership.Person.IsDeactivated;
+
     private static DispatcherSnapshot DispatchersAmong(IEnumerable<TeamMembership> memberships)
     {
         List<TeamMembership> dispatchers = memberships
-            .Where(membership => membership.Role == TeamRole.Dispatcher)
+            .Where(IsActiveDispatcher)
             .OrderBy(membership => membership.Person.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(membership => membership.PersonId)
             .ToList();

@@ -3423,6 +3423,18 @@
         min-block-size: 4.75rem;
     }
 
+    .hidden-work-note {
+        flex-basis: 100%;
+        grid-column: 1 / -1;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+
+    #team-numbers > .hidden-work-note {
+        padding-block-end: 0.5rem;
+    }
+
     /* A card that holds nothing yet keeps to the line of its name and what fills it. */
     .widget.is-empty {
         padding-block: 0.4rem;
