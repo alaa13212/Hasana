@@ -204,11 +204,22 @@ export function noteFocus() {
 
 /** Moves focus to the element with this id unless it went from what was noted to something else. */
 export function focusUnlessMoved(elementId) {
-    const active = document.activeElement;
-    if (!active || active === document.body || active === notedFocus)
+    if (!takeFocusMoved())
         focus(elementId);
+}
 
+/** Moves focus to the text input with this id and selects all its text, unless focus went from what was noted to something else. */
+export function selectTextUnlessMoved(elementId) {
+    if (!takeFocusMoved() && document.getElementById(elementId))
+        selectText(elementId);
+}
+
+/** Whether focus went from what was noted to something else; forgets what was noted. */
+function takeFocusMoved() {
+    const active = document.activeElement;
+    const isMoved = active && active !== document.body && active !== notedFocus;
     notedFocus = null;
+    return isMoved;
 }
 
 /** The id of a text field being written in that something takes the place of, with its caret or marked text; null for none. */

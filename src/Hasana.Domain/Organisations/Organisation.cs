@@ -27,7 +27,7 @@ public sealed class Organisation
     private const int MAX_TIME_ZONE_LENGTH = 100;
 
     /// <summary>The steps the Daily routine has at first.</summary>
-    public static readonly DailyRoutineStep[] DEFAULT_DAILY_ROUTINE_STEPS = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork];
+    public static readonly DailyRoutineStep[] DEFAULT_DAILY_ROUTINE_STEPS = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate];
 
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int Id { get; set; } = ID;

@@ -38,6 +38,7 @@
 
             <RefusalAlert Refusal="Refusal"/>
             <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+            <TodaysUpdateBox/>
             @if (ShowsAttention)
             {
                 <AttentionReader @ref="_reader" OnRead="read => _attention = read"/>

@@ -652,6 +652,8 @@ internal static class DefaultServerAnswers
         server.Answer<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), DailyRoutineView.NONE);
         server.Answer<IDailyRoutineService>(service => service.SkipTodayAsync(default));
         server.Answer<IDailyRoutineService>(service => service.NoteDoneSaidAsync(default));
+        server.Answer<ITodaysUpdateService, TodaysUpdateView>(service => service.GetAsync(default), TodaysUpdateView.None(new DateOnly(2026, 12, 8)));
+        server.Answer<ITodaysUpdateService>(service => service.SaveAsync(default!, default));
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.AddWidgetAsync(default!, default));
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));

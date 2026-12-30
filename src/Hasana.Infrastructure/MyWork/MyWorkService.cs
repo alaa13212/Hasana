@@ -224,8 +224,7 @@ internal sealed class MyWorkService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         DateOnly today = calendar.Today;
-        List<TaskItem> due = await AssignedOpen(scope).AsNoTracking()
-            .Where(task => task.DueDate <= today && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
+        List<TaskItem> due = await db.TasksOnTodayStripOf(scope.PersonId, today).AsNoTracking()
             .OrderBy(task => task.DueDate).ThenBy(task => task.Id)
             .ToListAsync(cancellationToken);
         return TodayView.From(due, new TodayReadout(

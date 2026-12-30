@@ -99,6 +99,7 @@ internal static class EntityReach
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
         On<DailyRoutineDay>(AddDailyRoutineDay),
+        On<TodaysUpdate>((update, reach) => reach.Add(LiveItemKind.DailyRoutine, update.PersonId)),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),

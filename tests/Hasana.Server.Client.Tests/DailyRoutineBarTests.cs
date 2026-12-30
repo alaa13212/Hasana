@@ -65,9 +65,10 @@ public sealed class DailyRoutineBarTests : LocalisedContextBase
     [InlineData(DailyRoutineStep.LateTasks)]
     [InlineData(DailyRoutineStep.Answers)]
     [InlineData(DailyRoutineStep.PlannedWork)]
-    public async Task Each_step_of_My_Tasks_has_the_bar_once_that_step_is_done(DailyRoutineStep step)
+    [InlineData(DailyRoutineStep.TodaysUpdate)]
+    public async Task Each_step_after_the_inbox_has_the_bar_once_that_step_is_done(DailyRoutineStep step)
     {
-        DailyRoutineStep[] steps = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.Answers, DailyRoutineStep.PlannedWork];
+        DailyRoutineStep[] steps = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.Answers, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate];
         Answer(Open(steps.Select(item => (item, 1)).ToArray()));
         IRenderedComponent<MainLayout> shell = await OpenFromRoutineAsync(step);
 

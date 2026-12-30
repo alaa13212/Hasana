@@ -43,7 +43,7 @@ public static class NavigationExtensions
     }
 
     /// <summary>Whether the page open in <paramref name="navigation" /> is the one at <paramref name="route" />.</summary>
-    public static bool IsOn(this NavigationManager navigation, string route) => navigation.PagePath() == route.TrimStart(PATH_SEPARATOR);
+    public static bool IsOn(this NavigationManager navigation, string route) => navigation.PagePath() == PathIn(route.TrimStart(PATH_SEPARATOR));
 
     /// <summary>Opens the sign-in page with a full reload, to come back to the page open now afterwards.</summary>
     public static void GoToSignIn(this NavigationManager navigation) => navigation.NavigateTo(navigation.HoldUpAddress(SignInPage.ROUTE), forceLoad: true);

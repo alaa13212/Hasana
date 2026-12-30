@@ -53,7 +53,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
 
         DailyRoutineView routine = await RoutineOf(_mona).GetAsync(Ct);
         Assert.Equal(DailyRoutinePhase.Open, routine.Phase);
-        Assert.Equal([(DailyRoutineStep.Inbox, 0), (DailyRoutineStep.LateTasks, 0), (DailyRoutineStep.PlannedWork, 1)], routine.Steps.Select(step => (step.Step, step.LeftCount)));
+        Assert.Equal([(DailyRoutineStep.Inbox, 0), (DailyRoutineStep.LateTasks, 0), (DailyRoutineStep.PlannedWork, 1), (DailyRoutineStep.TodaysUpdate, 1)], routine.Steps.Select(step => (step.Step, step.LeftCount)));
         Assert.Equal((2, 1), (routine.DoneCount, routine.MinutesLeft));
     }
 

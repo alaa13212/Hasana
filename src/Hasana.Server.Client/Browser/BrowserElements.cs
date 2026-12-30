@@ -19,6 +19,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string FOCUS = "focus";
     private const string NOTE_FOCUS = "noteFocus";
     private const string FOCUS_UNLESS_MOVED = "focusUnlessMoved";
+    private const string SELECT_TEXT_UNLESS_MOVED = "selectTextUnlessMoved";
     private const string NOTE_CARET = "noteCaret";
     private const string PUT_CARET_BACK = "putCaretBack";
     private const string FOCUS_ROW = "focusRow";
@@ -58,6 +59,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task NoteFocusAsync() => CallAsync(NOTE_FOCUS);
 
     public Task FocusUnlessMovedAsync(string elementId) => CallAsync(FOCUS_UNLESS_MOVED, elementId);
+
+    public Task SelectTextUnlessMovedAsync(string elementId) => CallAsync(SELECT_TEXT_UNLESS_MOVED, elementId);
 
     public Task NoteCaretAsync(string elementId) => CallAsync(NOTE_CARET, elementId);
 
