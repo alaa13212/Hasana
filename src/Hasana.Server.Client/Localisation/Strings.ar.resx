@@ -4038,6 +4038,12 @@
   <data name="ReviewTypeDeliverableKind" xml:space="preserve">
     <value>نوع المُخرَج الذي يبدأ به</value>
   </data>
+  <data name="ReviewTypeOnGitHub" xml:space="preserve">
+    <value>يتولى GitHub قرار هذه المراجعات، فلا أسماء قرارات ولا مراجع افتراضي تحددها هنا.</value>
+  </data>
+  <data name="GitHubDecides" xml:space="preserve">
+    <value>القرار في GitHub</value>
+  </data>
   <data name="NoPreselectedKind" xml:space="preserve">
     <value>بلا</value>
   </data>

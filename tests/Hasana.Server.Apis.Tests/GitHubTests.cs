@@ -894,6 +894,209 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
     }
 
+    [Fact]
+    public async Task A_type_that_starts_with_a_pull_request_keeps_only_what_applies_to_one()
+    {
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: null), Ct);
+        ReviewTypeView single = await TypeAsync();
+        ReviewTypeForm changed = CodeReview(approvals: 2);
+        changed.Id = single.Id;
+        await _lead.Teams.SaveReviewTypeAsync(changed, Ct);
+        ReviewTypeView twice = await TypeAsync();
+
+        Assert.Equal((_pullKind, ApprovalRule.AtLeast, 1), (single.DeliverableKindId, single.Rule, single.ApprovalsAsked));
+        Assert.Equal((VerdictNames.Standard, DefaultReviewer.PersonBefore, 3, 2), (twice.Verdicts, twice.DefaultReviewer, twice.DueWorkingDays, twice.ApprovalsAsked));
+        changed.Rule = ApprovalRule.All;
+        changed.ApprovalsAsked = 5;
+        await _lead.Teams.SaveReviewTypeAsync(changed, Ct);
+        Assert.Equal((ApprovalRule.AtLeast, 5), ((await TypeAsync()).Rule, (await TypeAsync()).ApprovalsAsked));
+        changed.ApprovalsAsked = 0;
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => _lead.Teams.SaveReviewTypeAsync(changed, Ct));
+        changed.Rule = ApprovalRule.AtLeast;
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidApprovalCount, () => _lead.Teams.SaveReviewTypeAsync(changed, Ct));
+
+        await _lead.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Id = _pullKind, Carries = DeliverableCarries.PullRequest, IsOffered = false }, Ct);
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: 4, id: single.Id), Ct);
+
+        Assert.Equal(4, (await TypeAsync()).ApprovalsAsked);
+        ReviewTypeForm other = CodeReview(approvals: 1);
+        other.Name = "Another";
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => _lead.Teams.SaveReviewTypeAsync(other, Ct));
+        TeamPolicies policies = await _lead.Teams.GetPoliciesAsync(_art, Ct);
+        Assert.All(policies.Changes.Where(change => change.Policy == TeamPolicy.ReviewTypes), change => Assert.True(ReviewTypeRecord.From(change.To).IsLeftToGitHub));
+    }
+
+    [Fact]
+    public async Task A_type_starts_with_a_pull_request_only_while_one_can_be_asked()
+    {
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: 2), Ct);
+        Assert.Null((await OfferedAsync()).DeliverableKindId);
+
+        await ConnectAsync();
+        OfferedReviewType offered = await OfferedAsync();
+        Assert.Equal((_pullKind, 2), (offered.DeliverableKindId, offered.ApprovalsAsked));
+
+        await _lead.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Id = _pullKind, Carries = DeliverableCarries.PullRequest, IsOffered = false }, Ct);
+        Assert.Null((await OfferedAsync()).DeliverableKindId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_request_with_a_type_links_the_pull_request_and_follows_GitHub(bool isJoining)
+    {
+        await ConnectAsync();
+        await _lead.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _project, RequiredReviewerIds = [_sara.Id] }, Ct);
+        if (isJoining)
+            await RequestAsync(new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] });
+
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        await RequestAsync(asked);
+
+        DeliverableView made = await TypedOnlyAsync();
+        Assert.Equal(("Code review", 2, asked.DueDate, true), (made.Name, made.ApprovalsNeeded, made.DueDate, made.PullRequest!.IsDeciding));
+        Assert.Empty(made.Reviewers);
+
+        pull.Review("octocat", "APPROVED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ReviewOutcome.Pending, (await TypedOnlyAsync()).Outcome);
+        pull.Review("hubot", "APPROVED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ReviewOutcome.Approved, (await TypedOnlyAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task A_request_with_a_type_is_refused_for_a_pull_request_that_is_missing_or_not_named()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        asked.PullRequestUrl = "https://gitlab.com/alnoor/site/pull/7";
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(asked));
+
+        asked.PullRequestUrl = pull.Url;
+        asked.KindId = null;
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableKindCarriesOther, () => RequestAsync(asked));
+        Assert.Null((await DetailAsync()).Review);
+    }
+
+    [Fact]
+    public async Task Asking_a_type_again_starts_the_next_round_of_its_pull_request()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(await TypedAsync(pull));
+        await AskForChangesAsync(pull);
+        DeliverableForm again = new() { TypeId = (await TypeAsync()).Id, PullRequestUrl = pull.Url, ApprovalsAsked = 3 };
+        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubDecidesReview,
+            () => RequestAsync(new DeliverableForm { TypeId = again.TypeId, ReviewerIds = [_sara.Id] }));
+
+        await RequestAsync(again);
+
+        DeliverableView next = await OnlyAsync();
+        Assert.Equal((2, ReviewOutcome.Pending, 3, true), (next.Rounds.Count, next.Outcome, next.ApprovalsNeeded, next.PullRequest!.IsDeciding));
+    }
+
+    [Fact]
+    public async Task A_request_with_a_type_that_names_no_number_of_approvals_takes_the_types_and_again_the_pull_requests_own()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        asked.ApprovalsAsked = null;
+        await RequestAsync(asked);
+        Assert.Equal(2, (await OnlyAsync()).ApprovalsNeeded);
+
+        await AskForChangesAsync(pull);
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: 4, id: asked.TypeId), Ct);
+        await RequestAsync(new DeliverableForm { TypeId = asked.TypeId, PullRequestUrl = pull.Url });
+
+        DeliverableView next = await OnlyAsync();
+        Assert.Equal((2, 2), (next.Rounds.Count, next.ApprovalsNeeded));
+    }
+
+    [Fact]
+    public async Task Asking_a_type_again_is_refused_for_another_pull_request()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        DeliverableForm asked = await TypedAsync(pull);
+        await RequestAsync(asked);
+        await AskForChangesAsync(pull);
+
+        DeliverableForm again = new() { TypeId = asked.TypeId, PullRequestUrl = GitHub.Pull(8).Url };
+        await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableKindCarriesOther, () => RequestAsync(again));
+        Assert.Single((await OnlyAsync()).Rounds);
+
+        again.PullRequestUrl = $"{pull.Url}/files";
+        await RequestAsync(again);
+        Assert.Equal(2, (await OnlyAsync()).Rounds.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reviewers_named_in_place_of_GitHub_on_a_typed_pull_request_answer_with_the_standard_verdicts(bool isAskedAgain)
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(await TypedAsync(pull));
+        if (isAskedAgain)
+            await AskForChangesAsync(pull);
+
+        GitHub.Uninstalled["alnoor/site"] = true;
+        await DeliverAsync("pull_request.closed", pull);
+        DeliverableView lost = await OnlyAsync();
+        Assert.True(lost.PullRequest!.IsUnreadable);
+
+        await (isAskedAgain
+            ? RequestAsync(new DeliverableForm { TypeId = lost.TypeId, ReviewerIds = [_sara.Id] })
+            : ChangeAsync(new DeliverableForm { Id = lost.Id, TypeId = lost.TypeId, ReviewerIds = [_sara.Id] }));
+
+        DeliverableView taken = await OnlyAsync();
+        Assert.Equal((false, 2, "Code review", VerdictNames.Standard), (taken.PullRequest!.IsDeciding, taken.Rounds.Count, taken.Name, taken.Verdicts));
+        await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = taken.Id, Round = 2, Verdict = Verdict.Approve }, Ct);
+        Assert.Equal(ReviewOutcome.Approved, (await OnlyAsync()).Outcome);
+    }
+
+    /// <summary>A Code review type that starts with a pull request, with answers that do not apply to one, asking <paramref name="approvals" />.</summary>
+    private ReviewTypeForm CodeReview(int? approvals, long? id = null) => new()
+    {
+        TeamId = _art,
+        Id = id,
+        Name = "Code review",
+        ApproveName = "Ship it",
+        IsRejectHidden = true,
+        DefaultReviewer = DefaultReviewer.Team,
+        DueWorkingDays = 3,
+        Rule = approvals is null ? ApprovalRule.All : ApprovalRule.AtLeast,
+        ApprovalsAsked = approvals,
+        DeliverableKindId = _pullKind,
+    };
+
+    /// <summary>Has GitHub send <paramref name="pull" /> back.</summary>
+    private async Task AskForChangesAsync(FakePullRequest pull)
+    {
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ReviewOutcome.ChangesRequested, (await OnlyAsync()).Outcome);
+    }
+
+    private async Task<ReviewTypeView> TypeAsync() => Assert.Single((await _lead.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes);
+
+    private async Task<OfferedReviewType> OfferedAsync() => Assert.Single((await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Types);
+
+    /// <summary>Makes the Code review type and gives the form that asks with its defaults for <paramref name="pull" />.</summary>
+    private async Task<DeliverableForm> TypedAsync(FakePullRequest pull)
+    {
+        await _lead.Teams.SaveReviewTypeAsync(CodeReview(approvals: 2), Ct);
+        OfferedReviewType offered = await OfferedAsync();
+        return new DeliverableForm { TypeId = offered.Id, KindId = offered.DeliverableKindId, DueDate = offered.DueDate, ApprovalsAsked = offered.ApprovalsAsked, PullRequestUrl = pull.Url };
+    }
+
+    private async Task<DeliverableView> TypedOnlyAsync() => Assert.Single((await DetailAsync()).Review!.Deliverables, deliverable => deliverable.TypeId is not null);
+
     private IGitHubService Settings(TestWorkspace.Member member) => _workspace.Server.Api<IGitHubService>(member.Browser);
 
     internal static GitHubKeysForm Keys(string server = "") => new() { ServerAddress = server, AppId = (int)FakeGitHub.APP_ID, PrivateKey = FakeGitHub.PrivateKey, WebhookSecret = FakeGitHub.WEBHOOK_SECRET };

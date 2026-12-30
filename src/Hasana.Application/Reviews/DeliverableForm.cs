@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
@@ -9,6 +10,9 @@ namespace Hasana.Application.Reviews;
 /// <summary>What is asked of one deliverable: its name, whether it is optional, its kind and link, its reviewers and its approval rule.</summary>
 public sealed class DeliverableForm : DueFormBase
 {
+    /// <summary>What was asked in Hasana when a pull request was picked last; null before one is.</summary>
+    private AskedInHasana? _beforePullRequest;
+
     /// <summary>The id of the deliverable changed; null for a new one.</summary>
     public long? Id { get; set; }
 
@@ -43,8 +47,13 @@ public sealed class DeliverableForm : DueFormBase
     /// <summary>
     ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.
     /// </summary>
+    [NotBlank(Refusal.InvalidPullRequestAddress, When = nameof(IsPullRequest))]
     [MaxTextLength(Refusal.InvalidPullRequestAddress, PullRequest.MAX_ADDRESS_LENGTH)]
     public string PullRequestUrl { get; set; } = string.Empty;
+
+    /// <summary>Whether the kind picked for the deliverable carries a pull request, whose address may still be missing.</summary>
+    [JsonIgnore]
+    public bool IsPullRequestKind { get; set; }
 
     /// <summary>The people named; those a project rule requires are added to them unless the deliverable is optional.</summary>
     [NotEmpty(Refusal.MissingReviewer, When = nameof(IsAskedOfReviewers))]
@@ -72,10 +81,38 @@ public sealed class DeliverableForm : DueFormBase
     public bool HasNoTeam => TeamId is null;
 
     /// <summary>Whether the deliverable is a pull request.</summary>
-    public bool IsPullRequest => TypeId is null && !string.IsNullOrWhiteSpace(PullRequestUrl);
+    public bool IsPullRequest => IsPullRequestKind || !string.IsNullOrWhiteSpace(PullRequestUrl);
 
     /// <summary>Whether people are to be named to review it.</summary>
     public bool IsAskedOfReviewers => HasNoTeam && !IsPullRequest;
 
     protected override DateOnly? AskedDue => DueDate;
+
+    /// <summary>
+    ///     Makes the new deliverable one of <paramref name="kind" />, null for a plain one, without the link, files, files on their way or pull request address of the
+    ///     kind before. A pull request asks <paramref name="gitHubApprovals" /> and nobody in Hasana; any other kind picked after it asks what stood before it.
+    /// </summary>
+    public void Become(DeliverableKindView? kind, int? gitHubApprovals)
+    {
+        KindId = kind?.Id;
+        Link = string.Empty;
+        Files = [];
+        Uploads = new DeliverableUploads();
+        PullRequestUrl = string.Empty;
+        bool isPullRequest = kind is { IsMirrored: true };
+        if (isPullRequest == IsPullRequestKind)
+            return;
+
+        IsPullRequestKind = isPullRequest;
+        if (isPullRequest)
+        {
+            _beforePullRequest = new AskedInHasana(ReviewerIds, TeamId, Rule, ApprovalsAsked);
+            (ReviewerIds, TeamId, Rule, ApprovalsAsked) = ([], null, default, gitHubApprovals);
+        }
+        else if (_beforePullRequest is { } before)
+            (ReviewerIds, TeamId, Rule, ApprovalsAsked) = before;
+    }
+
+    /// <summary>Whom a deliverable asks in Hasana, and how many of them must approve.</summary>
+    private sealed record AskedInHasana(IReadOnlyList<long> ReviewerIds, long? TeamId, ApprovalRule Rule, int? ApprovalsAsked);
 }

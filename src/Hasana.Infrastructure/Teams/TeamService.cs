@@ -233,9 +233,11 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         RefusalRules.Enforce(form);
         await SaveRowAsync(new RowSave<ReviewType>(db.ReviewTypes, form.TeamId, form.Id, form.Name, new RowRefusals(Refusal.UnknownReviewType, Refusal.DuplicateReviewTypeName), () => new ReviewType { TeamId = form.TeamId }, async type =>
         {
-            await RequirePreselectableAsync(form, cancellationToken);
+            if (type.DeliverableKindId is { } kindId)
+                type.DeliverableKind = await db.DeliverableKinds.SingleAsync(kind => kind.Id == kindId, cancellationToken);
 
             string[] before = form.Id is null ? [] : ReviewTypeRecord.From(type).ToValues();
+            type.DeliverableKind = await FindPreselectedAsync(form, type.DeliverableKind, cancellationToken);
             Fill(type, form);
             string[] after = ReviewTypeRecord.From(type).ToValues();
             if (!before.SequenceEqual(after))
@@ -283,19 +285,24 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     {
         await ChangeAsLeadAsync(teamId, async () =>
         {
-            ReviewType type = await db.ReviewTypes.SingleOrDefaultAsync(candidate => candidate.Id == reviewTypeId && candidate.TeamId == teamId, cancellationToken)
+            ReviewType type = await db.ReviewTypes.Include(candidate => candidate.DeliverableKind).SingleOrDefaultAsync(candidate => candidate.Id == reviewTypeId && candidate.TeamId == teamId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownReviewType);
             await policies.RecordAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, ReviewTypeRecord.From(type).ToValues(), []), cancellationToken);
             db.ReviewTypes.Remove(type);
         }, cancellationToken);
     }
 
+    /// <summary>Makes the type what <paramref name="form" /> says, whose deliverable kind it already has; one that starts with a pull request keeps nothing that GitHub decides.</summary>
     private static void Fill(ReviewType type, ReviewTypeForm form)
     {
         bool isWork = form.Kind == ReviewKind.WorkReview;
+        bool isLeftToGitHub = type.DeliverableKind is { IsMirrored: true };
+        if (isLeftToGitHub && form.ApprovalsAsked < 1)
+            throw new RefusedException(Refusal.InvalidApprovalCount);
+
         type.Kind = form.Kind;
         type.Name = form.Name.Trim();
-        type.Verdicts = !isWork
+        type.Verdicts = !isWork || isLeftToGitHub
             ? VerdictNames.Standard
             : new VerdictNames
             {
@@ -312,25 +319,33 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
                 Declined = form.IsDeclineHidden ? string.Empty : form.DeclineName.Trim(),
                 IsDeclineHidden = form.IsDeclineHidden,
             };
-        type.DefaultReviewer = form.DefaultReviewer;
+        type.DefaultReviewer = isLeftToGitHub ? DefaultReviewer.PersonBefore : form.DefaultReviewer;
         type.DueWorkingDays = form.DueWorkingDays;
-        type.Rule = isWork ? form.Rule : ApprovalRule.All;
-        type.ApprovalsAsked = form.IsCounted ? form.ApprovalsAsked : null;
+        type.Rule = isLeftToGitHub ? ApprovalRule.AtLeast : isWork ? form.Rule : ApprovalRule.All;
+        type.ApprovalsAsked = isLeftToGitHub ? form.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS : form.IsCounted ? form.ApprovalsAsked : null;
         type.IsRequired = !isWork && form.IsRequired;
-        type.DeliverableKindId = isWork ? form.DeliverableKindId : null;
+        type.DeliverableKindId = type.DeliverableKind?.Id;
     }
 
-    /// <summary>Refuses a preselected kind that the team and the teams above it never had, or that carries a pull request. A replaced one stands for the kind that counts in its place.</summary>
-    private async Task RequirePreselectableAsync(ReviewTypeForm form, CancellationToken cancellationToken)
+    /// <summary>
+    ///     The kind <paramref name="form" /> preselects, null for none; refuses one that the team and the teams above it never had, and a pull request the team does not offer
+    ///     unless <paramref name="current" />, which the type preselects now, is one. A replaced one stands for the kind that counts in its place.
+    /// </summary>
+    private async Task<DeliverableKind?> FindPreselectedAsync(ReviewTypeForm form, DeliverableKind? current, CancellationToken cancellationToken)
     {
         if (form.DeliverableKindId is not { } kindId || form.Kind != ReviewKind.WorkReview)
-            return;
+            return null;
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(form.TeamId);
-        DeliverableKind? kind = await db.DeliverableKinds.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == kindId && teamIds.Contains(candidate.TeamId), cancellationToken);
-        if (kind is null || kind.IsMirrored)
-            throw new RefusedException(Refusal.UnknownDeliverableKind);
+        DeliverableKind kind = await db.DeliverableKinds.SingleOrDefaultAsync(candidate => candidate.Id == kindId && teamIds.Contains(candidate.TeamId), cancellationToken)
+                               ?? throw new RefusedException(Refusal.UnknownDeliverableKind);
+        if (!kind.IsMirrored || current is { IsMirrored: true })
+            return kind;
+
+        IReadOnlyList<DeliverableKind> counting = (await ReadDeliverableKindsAsync(form.TeamId, cancellationToken)).WithoutShadowed(tree);
+        long? standingId = counting.IdStandingFor(kind);
+        return counting.Any(other => other.Id == standingId && other.IsOffered) ? kind : throw new RefusedException(Refusal.UnknownDeliverableKind);
     }
 
     private async Task<IReadOnlyList<ReviewTypeView>> ReadReviewTypesAsync(long teamId, IReadOnlyList<DeliverableKind> countingKinds, CancellationToken cancellationToken)

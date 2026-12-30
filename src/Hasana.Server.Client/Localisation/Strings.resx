@@ -4038,6 +4038,12 @@
   <data name="ReviewTypeDeliverableKind" xml:space="preserve">
     <value>Deliverable kind it starts with</value>
   </data>
+  <data name="ReviewTypeOnGitHub" xml:space="preserve">
+    <value>GitHub decides these reviews, so there are no verdict names or default reviewer to set.</value>
+  </data>
+  <data name="GitHubDecides" xml:space="preserve">
+    <value>GitHub decides</value>
+  </data>
   <data name="NoPreselectedKind" xml:space="preserve">
     <value>None</value>
   </data>
