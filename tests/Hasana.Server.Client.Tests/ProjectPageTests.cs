@@ -584,7 +584,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Task", "Task name", "Description", "Assignee", "Subtasks")]
     [InlineData("ar", "المهمة", "اسم المهمة", "الوصف", "المُسنَد إليه", "المهام الفرعية")]
-    public void The_pane_speaks_its_language(string code, string heading, string name, string description, string assignee, string subtasks)
+    public async Task The_pane_speaks_its_language(string code, string heading, string name, string description, string assignee, string subtasks)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
@@ -596,7 +596,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(description, page.Find("#task-description-heading").TextContent);
         Assert.Equal(assignee, page.FindAll("#task-pane h3")[0].TextContent.Trim());
         Assert.Equal(subtasks, page.Find("#subtasks-section h3").TextContent.Trim());
-        page.EditDescription();
+        await page.EditDescriptionAsync();
         Assert.Equal(description, page.Find("#task-description-label").TextContent);
     }
 
@@ -615,13 +615,13 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_editor_is_a_text_box_holding_the_Markdown_and_every_format_is_offered()
+    public async Task The_editor_is_a_text_box_holding_the_Markdown_and_every_format_is_offered()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
         Open(page, 21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
 
         Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
         Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
@@ -641,7 +641,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
         _textArea.Answer = "Rig the *hero*";
 
         page.Find("#task-description-toolbar [data-format=italic]").Click();
@@ -653,12 +653,12 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_format_the_browser_could_not_apply_leaves_the_text_alone()
+    public async Task A_format_the_browser_could_not_apply_leaves_the_text_alone()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
 
         page.Find("#task-description-toolbar [data-format=bold]").Click();
 
@@ -671,7 +671,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
 
         page.Find("#task-name").Change("Rig the hero");
         page.Find("#task-description").Input("New _words_ and <script>x</script>");
@@ -695,7 +695,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Server.Fault<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new HttpRequestException());
         IRenderedComponent<ProjectPage> page = Show();
         OpenRow(21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
         page.Find("#task-description").Input("Rig the villain");
 
         OpenRow(DefaultServerAnswers.REVIEW_TASK);
@@ -1104,7 +1104,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
         Open(page, 21);
-        page.EditDescription();
+        await page.EditDescriptionAsync();
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it", DescriptionVersion = 1 });
 

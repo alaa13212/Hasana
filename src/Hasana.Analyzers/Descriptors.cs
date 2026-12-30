@@ -41,6 +41,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor TOOL_OUTSIDE_SETS = Create("HSN0032", "Declare the tool '{0}' with [AgentTool] on an interface of IAgentToolSets, which gives it to the MCP server and the CLI alike");
     public static readonly DiagnosticDescriptor UNMARKED_TOOL = Create("HSN0033", "Mark '{0}' with [AgentTool] and [Description]: every method of a tool set is a tool of the MCP server and a command of the CLI");
     public static readonly DiagnosticDescriptor CLI_REQUEST = Create("HSN0034", "Do not use '{0}' here: the CLI reaches Hasana only by calling an AgentTool, which the MCP server has too");
+    public static readonly DiagnosticDescriptor EVENT_NOT_AWAITED = Create("HSN0035", "Await this event of the page: write 'await element.{0}()', or keep its task and await it later");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);

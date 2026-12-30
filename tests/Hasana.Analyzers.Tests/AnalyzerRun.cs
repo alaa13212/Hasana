@@ -33,6 +33,7 @@ internal static class AnalyzerRun
         new GenericStaticAnalyzer(),
         new RazorUsingAnalyzer(),
         new AgentToolAnalyzer(),
+        new PageEventAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

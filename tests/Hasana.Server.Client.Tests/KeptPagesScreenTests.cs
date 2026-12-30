@@ -104,7 +104,7 @@ public sealed class KeptPagesScreenTests : ProjectPageContextBase
         TaskCompletionSource<object?> deleting = Server.Hold<IGoalService>(service => service.DeleteAsync(0, default));
         Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), DefaultServerAnswers.GROWTH_DETAIL with { CanDelete = true });
         IRenderedComponent<GoalPage> page = RenderSignedIn<GoalPage>(DefaultServerAnswers.ADMIN);
-        page.WaitForElement("#goal-actions-button").Click();
+        await page.WaitForElement("#goal-actions-button").ClickAsync();
         page.Find("#delete-goal-confirm").Click();
         Assert.Contains("/goals/", Navigation.Uri, StringComparison.Ordinal);
 

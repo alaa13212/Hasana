@@ -87,7 +87,7 @@ public sealed class PinScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Unpinning_shows_at_once_and_undoing_it_puts_the_Pin_back_where_it_stood()
+    public async Task Unpinning_shows_at_once_and_undoing_it_puts_the_Pin_back_where_it_stood()
     {
         UseLanguage("en");
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
@@ -98,7 +98,7 @@ public sealed class PinScreenTests : LocalisedContextBase
         Assert.Equal(["Launch", "Clients", "Late work"], Names(shell));
         Answer(LAUNCH, CLIENTS, LATE_WORK);
         unpinning.SetResult(null);
-        shell.WaitForElement("#undo-button").Click();
+        await shell.WaitForElement("#undo-button").ClickAsync();
         shell.WaitForAssertion(() => Assert.Single(Server.CallsTo<IPinService>(service => service.PinAsync(default!, default))));
         NewPinForm sent = Assert.Single(Server.Sent<IPinService, NewPinForm>(service => service.PinAsync(default!, default)));
         Assert.Equal((WEB.Subject, CLIENTS.Subject), (sent.Subject, sent.Before));

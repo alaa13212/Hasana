@@ -417,7 +417,7 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
+    public async Task The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
     {
         UseLanguage("en");
         FakeTimeProvider clock = new();
@@ -435,7 +435,7 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Empty(box.FindAll("#search-finds"));
 
         TypeRig(box, clock);
-        box.WaitForElement("#search-see-all").Click();
+        await box.WaitForElement("#search-see-all").ClickAsync();
         Assert.EndsWith("/search?q=rig&scope=project%3A1", navigation.Uri);
     }
 

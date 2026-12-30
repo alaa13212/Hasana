@@ -80,13 +80,13 @@ public sealed class SectionReadTests : LocalisedContextBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Typing_in_the_description_asks_the_server_nothing(bool isBusy)
+    public async Task Typing_in_the_description_asks_the_server_nothing(bool isBusy)
     {
         if (isBusy)
             AnswerTask(BUSY_TASK);
 
         IRenderedComponent<TaskPane> pane = ShowPane();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         Server.ClearCalls();
 
         foreach (string typed in new[] { "R", "Ri", "Rig", "Rig it" })
@@ -150,7 +150,7 @@ public sealed class SectionReadTests : LocalisedContextBase
     {
         AnswerTask(BUSY_TASK);
         IRenderedComponent<TaskPane> pane = ShowPane();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         pane.Pick("accept-assignee", 1);
         pane.Pick($"route-decision-target-{DECISION}", 0);
         AssertPicksStand();

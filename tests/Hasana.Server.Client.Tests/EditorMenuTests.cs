@@ -76,7 +76,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     public async Task The_description_asks_for_its_own_task_and_a_text_on_no_task_for_none()
     {
         IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
+        await pane.EditDescriptionAsync();
         await pane.InvokeAsync(() => _textArea.Started[^1].Typed("@"));
 
         Assert.Equal(DefaultServerAnswers.SETUP_TASK, Assert.Single(Sent()).TaskId);

@@ -210,19 +210,20 @@ public sealed class IntakePageTests : LocalisedContextBase
     [InlineData("forward")]
     [InlineData("merge")]
     [InlineData("decline")]
-    public void A_triaged_request_leaves_before_the_server_answers_and_comes_back_when_it_is_refused(string way)
+    public async Task A_triaged_request_leaves_before_the_server_answers_and_comes_back_when_it_is_refused(string way)
     {
         UseLanguage("en");
         AnswerTwoRequests();
         IRenderedComponent<IntakePage> page = Show();
         Action<Exception> refuse = Hold(way);
 
-        Triage(page, way);
+        Task triaging = TriageAsync(page, way);
 
-        Assert.Equal(["intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
-        Assert.Equal("intake-open-22", _elements.Focused[^1]);
+        page.WaitForAssertion(() => Assert.Equal(["intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id)));
+        page.WaitForAssertion(() => Assert.Equal("intake-open-22", _elements.Focused[^1]));
 
         refuse(new RefusedException(Refusal.NotInIntake));
+        await triaging;
 
         page.WaitForElement("#intake-task-21");
         Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
@@ -326,7 +327,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Undoing_an_assignment_puts_the_request_back_in_its_place()
+    public async Task Undoing_an_assignment_puts_the_request_back_in_its_place()
     {
         UseLanguage("en");
         AnswerTwoRequests();
@@ -336,10 +337,10 @@ public sealed class IntakePageTests : LocalisedContextBase
         IRenderedComponent<IntakePage> page = Show();
         Assert.Contains("4 open", page.Find("#member-load-1-7").TextContent);
         TaskCompletionSource<IReadOnlyList<IntakeGroup>> reading = Server.HoldNext<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default));
-        Triage(page, "assign");
+        await TriageAsync(page, "assign");
         Assert.Contains("5 open", page.Find("#member-load-1-7").TextContent);
 
-        message.WaitForElement("#undo-button").Click();
+        await message.WaitForElement("#undo-button").ClickAsync();
 
         Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
         Assert.Contains("4 open", page.Find("#member-load-1-7").TextContent);
@@ -644,7 +645,7 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Each_triage_action_sends_what_was_answered()
+    public async Task Each_triage_action_sends_what_was_answered()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
@@ -655,7 +656,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Pick("forward-task", 0);
         pane.Find("#merge-task").Click();
         pane.Find("#merge-task-search").Input("rig");
-        pane.WaitForElement("#merge-task-option-0").Click();
+        await pane.WaitForElement("#merge-task-option-0").ClickAsync();
         pane.Find("#decline-reason").Change("Out of scope");
         pane.Find("#decline-task-form").Submit();
 
@@ -718,7 +719,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         MemberCapacity = 6,
     };
 
-    private static void Triage(IRenderedComponent<IntakePage> page, string way)
+    private static async Task TriageAsync(IRenderedComponent<IntakePage> page, string way)
     {
         switch (way)
         {
@@ -728,7 +729,7 @@ public sealed class IntakePageTests : LocalisedContextBase
             case "merge":
                 page.Find("#intake-merge-21").Click();
                 page.Find("#intake-merge-21-search").Input("rig");
-                page.WaitForElement("#intake-merge-21-option-0").Click();
+                await page.WaitForElement("#intake-merge-21-option-0").ClickAsync();
                 break;
             default:
                 page.Find("#intake-actions-21-button").Click();

@@ -278,13 +278,13 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Entries_already_shown_stay_when_a_later_load_ends_while_an_earlier_report_is_read()
+    public async Task Entries_already_shown_stay_when_a_later_load_ends_while_an_earlier_report_is_read()
     {
         IRenderedComponent<AsanaImportReport> report = Show("en", new ImportReportView([LATER, BULK], LATER, ENTRIES, ENTRIES.Count));
         Answer(new ImportReportView([LATER, BULK], BULK, ENTRIES.Take(4).ToList(), ENTRIES.Count));
         report.Find("#import-report-load").Change("1");
         Answer(new ImportReportView([LATER, BULK], BULK, ENTRIES.Skip(4).ToList(), ENTRIES.Count));
-        report.WaitForElement("#show-more-report").Click();
+        await report.WaitForElement("#show-more-report").ClickAsync();
         report.WaitForAssertion(() => Assert.Equal(ENTRIES.Count, report.FindAll("li").Count));
 
         report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { EndedAt = ENDED.AddDays(1) }));

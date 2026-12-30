@@ -404,14 +404,14 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void Asking_again_offers_the_link_to_change_for_a_kind_that_carries_one(string code)
+    public async Task Asking_again_offers_the_link_to_change_for_a_kind_that_carries_one(string code)
     {
         UseLanguage(code);
         Server.Answer<IReviewService>(service => service.ResubmitAsync(default!, default));
         TaskDetail detail = Asked(FIGMA_KIND, FIGMA);
         detail = detail with { Review = detail.Review! with { Deliverables = [detail.Review.Deliverables[0] with { CanResubmit = true }] } };
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(detail));
-        review.WaitForElement("#resubmit-review-dialog-5-open").Click();
+        await review.WaitForElement("#resubmit-review-dialog-5-open").ClickAsync();
 
         Assert.Equal(FIGMA, review.Find("#resubmit-link-5").GetAttribute("value"));
         review.Find("#resubmit-link-5").Change("https://www.figma.com/file/second");

@@ -441,15 +441,16 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_new_note_takes_its_title_before_the_server_answers_which_is_kept_after()
+    public async Task A_new_note_takes_its_title_before_the_server_answers_which_is_kept_after()
     {
         TaskCompletionSource<long> adding = Server.Hold<IPrivateNoteService, long>(service => service.AddNoteAsync(default));
         IRenderedComponent<Home> home = Show();
 
         home.Find("#add-private-note").Click();
-        home.WaitForElement("#private-note-adding input").Input("Ink");
+        Task typing = home.WaitForElement("#private-note-adding input").InputAsync("Ink");
         _notes.Insert(0, NoteOf(ADDED, (string.Empty, string.Empty)));
         adding.SetResult(ADDED);
+        await typing;
 
         home.WaitForAssertion(() => Assert.Equal("Ink", home.Find(TITLE).GetAttribute("value")));
         Assert.Empty(home.FindAll("#private-note-adding"));
