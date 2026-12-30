@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
@@ -30,6 +31,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     private HasanaSession _server = null!;
     private ITeamSourceService _source = null!;
     private ITeamService _teams = null!;
+    private IPersonService _people = null!;
     private IOrganisationSettingsService _settings = null!;
     private long _art;
     private long _engineering;
@@ -42,6 +44,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
         await _server.SignInThroughProviderAsync(admin, HUDA);
         _source = _server.Api<ITeamSourceService>(admin);
         _teams = _server.Api<ITeamService>(admin);
+        _people = _server.Api<IPersonService>(admin);
         _settings = _server.Api<IOrganisationSettingsService>(admin);
         _art = await _teams.CreateTeamAsync(new NewTeamForm { Name = "Art" }, Ct);
         _engineering = await _teams.CreateTeamAsync(new NewTeamForm { Name = "Engineering" }, Ct);
@@ -182,8 +185,11 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(["directory-admins", "engineers", "interns"], settings.UnmappedGroups);
         Assert.Equal(["Art", "Engineering"], settings.MemberlessTeams.Select(team => team.Name));
-        await _teams.SetMemberAsync(new MembershipForm { TeamId = _art, PersonId = await PersonIdAsync(SARA.Email), Role = TeamRole.Member }, Ct);
+        long sara = await PersonIdAsync(SARA.Email);
+        await _teams.SetMemberAsync(new MembershipForm { TeamId = _art, PersonId = sara, Role = TeamRole.Member }, Ct);
         Assert.Equal(["Engineering"], (await _source.GetAsync(Ct)).MemberlessTeams.Select(team => team.Name));
+        await _people.DeactivateAsync(sara, Ct);
+        Assert.Equal(["Art", "Engineering"], (await _source.GetAsync(Ct)).MemberlessTeams.Select(team => team.Name));
 
         _server.Clock.Advance(TimeSpan.FromDays(20));
         Assert.NotEmpty((await _source.GetAsync(Ct)).UnmappedGroups);
