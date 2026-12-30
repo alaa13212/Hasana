@@ -9,7 +9,7 @@
             @Group.Text
         }
     </span>
-    <span class="section-count">@Group.Tasks.Count</span>
+    <span class="section-count">@Group.Count</span>
 </h3>
 
 @code {
@@ -18,5 +18,5 @@
 
     /// <summary>The group the heading names and counts.</summary>
     [Parameter, EditorRequired]
-    public TaskGroup Group { get; set; } = null!;
+    public IItemGroup Group { get; set; } = null!;
 }

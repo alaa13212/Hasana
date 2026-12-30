@@ -64,6 +64,10 @@
     [Parameter, EditorRequired]
     public PortfolioDetail Detail { get; set; } = null!;
 
+    /// <summary>The group whose items alone are listed; null for every item.</summary>
+    [Parameter]
+    public PortfolioItemGroup? Group { get; set; }
+
     /// <summary>The ids of the portfolios opened on the way to this one, the outermost first.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<long> OpenedFromIds { get; set; } = [];
@@ -104,9 +108,9 @@
     [Parameter]
     public EventCallback<ItemPlace> OnMove { get; set; }
 
-    private IReadOnlyList<PortfolioProjectRow> Projects => Shape.ProjectsOf(Detail);
+    private IReadOnlyList<PortfolioProjectRow> Projects => Group?.Projects ?? Shape.ProjectsOf(Detail);
 
-    private IReadOnlyList<NestedPortfolioRow> Portfolios => Shape.PortfoliosOf(Detail);
+    private IReadOnlyList<NestedPortfolioRow> Portfolios => Group?.Portfolios ?? Shape.PortfoliosOf(Detail);
 
     /// <summary>The ids of the portfolios opened on the way to a portfolio nested in this one.</summary>
     private IReadOnlyList<long> Trail => [.. OpenedFromIds, Detail.Id];

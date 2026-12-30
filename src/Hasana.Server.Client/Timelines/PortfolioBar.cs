@@ -21,7 +21,7 @@ public sealed record PortfolioBar(long Id, string Name, string Href, DateRange D
     public IReadOnlyList<MilestoneView> Milestones { get; private init; } = [];
 
     /// <summary>What tells the line from the others.</summary>
-    public string Key => $"{(Project is null ? "portfolio" : "project")}-{Id.ToInvariantString()}";
+    public string Key => Project is { } project ? KeyOf(project) : PortfolioKeyOf(Id);
 
     /// <summary>Whether the reader may drag the bar and its edges, which changes the project's dates.</summary>
     public bool CanMove => Project is { CanEdit: true, IsCompletedDelivery: false };
@@ -40,6 +40,12 @@ public sealed record PortfolioBar(long Id, string Name, string Href, DateRange D
 
     /// <summary>The classes that draw a nested portfolio, a late project or a completed one.</summary>
     public string Class => Project is not { } project ? "is-portfolio" : project.Headline.IsLate ? "is-late" : project.Headline.IsCompleted ? "is-completed" : string.Empty;
+
+    /// <summary>The <see cref="Key" /> of the line of a nested portfolio.</summary>
+    public static string KeyOf(NestedPortfolioRow row) => PortfolioKeyOf(row.PortfolioId);
+
+    /// <summary>The <see cref="Key" /> of the line of a project.</summary>
+    public static string KeyOf(PortfolioProjectRow row) => $"project-{row.ProjectId.ToInvariantString()}";
 
     /// <summary>The dated lines of <paramref name="detail" /> as <paramref name="shown" /> asks.</summary>
     public static IReadOnlyList<PortfolioBar> ListOf(PortfolioDetail detail, PortfolioBarsShown shown)
@@ -78,6 +84,8 @@ public sealed record PortfolioBar(long Id, string Name, string Href, DateRange D
             _ => MovedWhole(Math.Clamp(drag.Days, earliest, latest)),
         };
     }
+
+    private static string PortfolioKeyOf(long portfolioId) => $"portfolio-{portfolioId.ToInvariantString()}";
 
     private PortfolioBar MovedWhole(int days) => this with { Dates = new DateRange(Dates.Start?.AddDays(days), Dates.End?.AddDays(days)) };
 }

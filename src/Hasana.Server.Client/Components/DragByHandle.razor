@@ -7,8 +7,11 @@
 </div>
 
 @code {
+    /// <summary>The <see cref="Lists" /> of a single drop list that stays.</summary>
+    public const string ONE_LIST = "one";
+
     private ElementReference _root;
-    private IAsyncDisposable? _dragging;
+    private ListDragging? _dragging;
 
     [Parameter]
     public string? Id { get; set; }
@@ -19,7 +22,11 @@
     [Parameter]
     public string? Style { get; set; }
 
-    /// <summary>The drop list, whose items are dragged by their handles.</summary>
+    /// <summary>What names the drop lists there are now, which differs once one comes or goes.</summary>
+    [Parameter]
+    public string Lists { get; set; } = ONE_LIST;
+
+    /// <summary>The drop lists, whose items are dragged by their handles.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
@@ -35,7 +42,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-            _dragging = await Dragging.EnableAsync(_root, drop => InvokeAsync(() => OnDropped.InvokeAsync(drop)));
+        _dragging ??= new ListDragging(Dragging, drop => InvokeAsync(() => OnDropped.InvokeAsync(drop)));
+        await _dragging.FollowAsync(_root, Lists);
     }
 }

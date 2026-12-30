@@ -7,11 +7,15 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Palette
 @using Hasana.Server.Client.ProjectEdits
+@using Hasana.Server.Client.Shortcuts
 @using Hasana.Server.Client.Undo
 @inject IPortfolioFieldService FieldService
 @inject IAccessRequestService AccessRequests
@@ -19,6 +23,7 @@
 @inject IUndoOffers UndoOffers
 @inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
+@inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
@@ -73,12 +78,13 @@
             </ViewTabs>
         </div>
 
-        @if (!IsTimeline && (detail.CanEdit || CompletedCount > 0))
+        @if (!IsTimeline && (detail.CanEdit || CompletedCount > 0 || GroupableOf(detail).Count > 0))
         {
             <div class="@($"view-toolbar {(CompletedCount > 0 ? null : "is-by-tabs")}".TrimEnd())">
                 @AddButton(detail)
                 <div class="view-tools">
                     @CompletedToggle
+                    @GroupTool(detail)
                     @if (detail.CanEdit)
                     {
                         <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
@@ -92,14 +98,17 @@
         {
             <PortfolioTimeline @key="@($"timeline-{PortfolioId}")" Detail="detail" Shape="ShapeOf(detail)" OnEdit="EditAsync" OnDrop="ChangeDatesAsync">
                 <Lead>@AddButton(detail)</Lead>
-                <Tools>@CompletedToggle</Tools>
+                <Tools>
+                    @CompletedToggle
+                    @GroupTool(detail)
+                </Tools>
             </PortfolioTimeline>
         }
         else
         {
             <ItemMenus Id="portfolio-menus" Find="MenuOf">
-            <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)" OnDropped="drop => MoveAsync(new ItemPlace(drop.ItemId, drop.Position - 1))">
-                <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+            <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)" Groups="@(ShapeOf(detail).GroupsOf(detail, Localizer["NoFieldValue"]))" OnDropped="DropAsync" Context="group">
+                <PortfolioRows Detail="detail" Group="group" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                                OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
             </PortfolioTable>
             </ItemMenus>
@@ -129,6 +138,10 @@
     /// <summary>The view shown: <see cref="PortfolioLink.TIMELINE_VIEW" />, or the List for anything else.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.VIEW_QUERY)]
     public string? View { get; set; }
+
+    /// <summary>What the address has the items grouped by, as <see cref="PortfolioLink.GROUP_BY_QUERY" /> says; null for the portfolio's saved grouping.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.GROUP_BY_QUERY)]
+    public string? GroupByText { get; set; }
 
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
@@ -162,6 +175,14 @@
             {
                 <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="_isCompletedShown"
                              ValueChanged="ShowCompleted" ValueExpression="() => _isCompletedShown"/>
+            }
+        </text>;
+
+    private RenderFragment GroupTool(PortfolioDetail detail) =>
+        @<text>
+            @if (GroupableOf(detail) is { Count: > 0 } fields)
+            {
+                <PortfolioGroupMenu Fields="fields" Picked="GroupFieldOf(detail)" SavedFieldId="detail.GroupFieldId" CanSave="detail.CanEdit" OnPick="GroupBy" OnSave="SaveGroupingAsync"/>
             }
         </text>;
 
@@ -213,7 +234,20 @@
     private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
     /// <summary>What the table shows of <paramref name="detail" />.</summary>
-    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown) { Standing = _standing };
+    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown) { Standing = _standing, GroupField = GroupFieldOf(detail) };
+
+    /// <summary>The fields of <paramref name="detail" /> its items can be grouped by: its saved Dropdowns.</summary>
+    private static IReadOnlyList<PortfolioFieldSummary> GroupableOf(PortfolioDetail detail) => detail.Fields.Where(field => field is { Kind: CustomFieldKind.Dropdown, Id: > 0 }).ToList();
+
+    /// <summary>The field the items of <paramref name="detail" /> are grouped by: the one the address names, or the saved one when it names none that is there; null for no grouping.</summary>
+    private PortfolioFieldSummary? GroupFieldOf(PortfolioDetail detail)
+    {
+        if (GroupByText == PortfolioLink.NO_GROUP)
+            return null;
+
+        IReadOnlyList<PortfolioFieldSummary> fields = GroupableOf(detail);
+        return fields.FirstOrDefault(field => field.Id == GroupByAddress.Read(GroupByText).FieldId) ?? fields.FirstOrDefault(field => field.Id == detail.GroupFieldId);
+    }
 
     /// <summary>The page's address with another view shown, null for the List.</summary>
     private string AddressOf(string? view) => Navigation.GetUriWithQueryParameter(PortfolioLink.VIEW_QUERY, view);
@@ -280,6 +314,35 @@
         UndoOffers.Offer(UndoOffer.OfDates(change, () => Editor.SendAsync(change.Back)) with { OnUndo = ReadAfterAsync });
         return Editor.SendAsync(change.Edit);
     }));
+
+    /// <summary>Groups the items by the field with <paramref name="fieldId" />, or by none, for this person alone, and names it in the address.</summary>
+    private void GroupBy(long? fieldId)
+    {
+        string? text = fieldId == Detail?.GroupFieldId ? null : fieldId?.ToInvariantString() ?? PortfolioLink.NO_GROUP;
+        Navigation.Replace(Navigation.GetUriWithQueryParameter(PortfolioLink.GROUP_BY_QUERY, text));
+    }
+
+    /// <summary>Saves the grouping shown as the one the portfolio opens with for everyone.</summary>
+    private Task SaveGroupingAsync()
+    {
+        if (Detail is not { } detail)
+            return Task.CompletedTask;
+
+        PortfolioGroupingForm form = new() { PortfolioId = PortfolioId, FieldId = GroupFieldOf(detail)?.Id };
+        return ActAsync(() => Changes.MakeAsync(shown => shown.With(form), () => PortfolioService.SetGroupingAsync(form, CancellationToken.None)));
+    }
+
+    /// <summary>Moves a dropped row; a drop into another group moves nothing and says why.</summary>
+    private Task DropAsync(ItemDrop drop)
+    {
+        if (Detail is { } detail && GroupFieldOf(detail) is { } field && ShapeOf(detail).GroupKeyOf(detail, drop.ItemId) != drop.Group)
+        {
+            Shortcuts.Say(Localizer["GroupItemToChange", field.Name.Isolated()]);
+            return Task.CompletedTask;
+        }
+
+        return MoveAsync(new ItemPlace(drop.ItemId, drop.Position - 1));
+    }
 
     private Task MoveAsync(ItemPlace place)
     {

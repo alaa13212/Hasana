@@ -28,7 +28,7 @@
         }
         <div @ref="_main" class="timeline-main" hidden="@(_bars.Count == 0)">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@OpeningOf(scale).ToInvariantString()"
-                 style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_bars.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
+                 style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_lines.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
                 <div class="timeline-grid">
                     <div id="timeline-grid" role="table" aria-label="@Localizer["ViewTimeline"]" dir="@Language.Current.HtmlDirection">
                         <div class="timeline-grid-head" role="row">
@@ -37,8 +37,13 @@
                             <span role="columnheader">@Localizer["ProjectDatesColumn"]</span>
                         </div>
                         <div class="timeline-body" role="rowgroup">
-                            @foreach ((PortfolioBar bar, int index) in _bars.Select((bar, index) => (bar, index)))
+                            @foreach ((PortfolioLine line, int index) in _lines.Select((line, index) => (line, index)))
                             {
+                                @if (line.Bar is not { } bar)
+                                {
+                                    @Band(line, index, true)
+                                    continue;
+                                }
                                 <div @key="bar.Key" class="timeline-row" role="row" style="@PlaceOfRow(index)">
                                     <span role="cell" class="timeline-grid-name"><a class="timeline-task-name" href="@bar.Href" title="@bar.Name"><UserText Text="@bar.Name"/></a></span>
                                     <span role="cell">
@@ -64,8 +69,13 @@
                         {
                             <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
                         }
-                        @foreach ((PortfolioBar bar, int index) in _bars.Select((bar, index) => (bar, index)))
+                        @foreach ((PortfolioLine line, int index) in _lines.Select((line, index) => (line, index)))
                         {
+                            @if (line.Bar is not { } bar)
+                            {
+                                @Band(line, index, false)
+                                continue;
+                            }
                             <div @key="bar.Key" class="timeline-row" style="@($"{PlaceOfRow(index)}; --bar-start: {Moved(bar).EdgesOn(scale).Left.ToPixels()}")">
                                 <PortfolioTimelineBar Bar="Moved(bar)" Scale="scale" IsMoving="_moved?.Key == bar.Key"/>
                                 <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", bar.Name.Isolated()]" @onclick="() => ShowBarAsync(bar)">
@@ -117,6 +127,7 @@ else
     private TimelineScale? _scale;
     private TimelineScale? _shownScale;
     private IReadOnlyList<PortfolioBar> _bars = [];
+    private IReadOnlyList<PortfolioLine> _lines = [];
     private IReadOnlyList<PortfolioMilestone>? _milestones;
     private PortfolioBar? _held;
     private PortfolioBar? _moved;
@@ -157,6 +168,16 @@ else
     private IReadOnlyList<PortfolioProjectRow> Undated =>
         Shape.ProjectsOf(Detail).Where(row => row.Headline is { Backlog: null, TargetFinish: null } && row.Facts.StartDate is null).ToList();
 
+    /// <summary>The band of a group at its place, in the table of the lines or in the chart.</summary>
+    private RenderFragment Band(PortfolioLine line, int index, bool isInTable) =>
+        @<div @key="line.Key" class="timeline-row is-section" role="@(isInTable ? "row" : null)" style="@PlaceOfRow(index)">
+            <div class="timeline-section" role="@(isInTable ? "cell" : null)" aria-colspan="@(isInTable ? "3" : null)">
+                <div class="timeline-section-line gap-2" dir="@Language.Current.HtmlDirection">
+                    <TaskGroupTitle Id="@($"timeline-{(isInTable ? "table-" : null)}{line.Key}")" Group="line.Group!"/>
+                </div>
+            </div>
+        </div>;
+
     protected override async Task OnParametersSetAsync()
     {
         LayOut();
@@ -192,6 +213,7 @@ else
             return;
 
         _bars = PortfolioBar.ListOf(Detail, new PortfolioBarsShown(Shape, _milestones ?? []));
+        _lines = PortfolioLine.ListOf(_bars, Shape.GroupsOf(Detail, Localizer["NoFieldValue"]));
         TimelineScale scale = new(calendar, _zoom, _bars.SelectMany(bar => bar.Days));
         if (_scale is null || _scale.Zoom != scale.Zoom || _scale.First != scale.First || _scale.Width != scale.Width)
             _scale = scale;
