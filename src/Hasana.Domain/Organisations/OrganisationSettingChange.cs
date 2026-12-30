@@ -74,6 +74,13 @@ public sealed class OrganisationSettingChange : SettingChangeBase
         To = Describe(change.ChannelName, change.To),
     };
 
+    /// <summary>The entry, without who or when, for making or removing a tie to a Slack account: the person's name and the account's on the side it was there.</summary>
+    public static OrganisationSettingChange OfSlackTie(RecordedSlackTieChange change)
+    {
+        string[] tie = [change.PersonName, change.AccountName];
+        return new OrganisationSettingChange { Setting = OrganisationSetting.SlackTie, From = change.IsMade ? [] : tie, To = change.IsMade ? tie : [] };
+    }
+
     /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
     public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
     {

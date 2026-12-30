@@ -400,6 +400,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<SlackLink> SlackLinks => Set<SlackLink>();
 
+    public DbSet<SlackTie> SlackTies => Set<SlackTie>();
+
     public DbSet<DailyCheck> DailyChecks => Set<DailyCheck>();
 
     public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();

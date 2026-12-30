@@ -15,6 +15,9 @@ public static class SlackPermissions
     /// <summary>To see people's names, and which accounts are bots.</summary>
     public const string PEOPLE = "users:read";
 
+    /// <summary>To see people's emails, by which ties are suggested.</summary>
+    public const string EMAILS = "users:read.email";
+
     /// <summary>What Daily checks need besides <see cref="WRITE" />.</summary>
-    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE];
+    public static readonly IReadOnlyList<string> FOR_DAILY_CHECKS = [PUBLIC_CHANNELS, PRIVATE_CHANNELS, PEOPLE, EMAILS];
 }

@@ -382,6 +382,8 @@ internal static class DefaultServerAnswers
         server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([], hasSlack: false));
         server.Answer<INoticeChoiceService>(service => service.SetAsync(default!, default));
         server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), new DailyCheckSettings(false, true, []));
+        server.Answer<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.GetAsync(default), []);
+        server.Answer<ISlackTieService, UnrecognisedSlackAccounts>(service => service.FindUnrecognisedAsync(default), new UnrecognisedSlackAccounts([], []));
         server.Answer<ISlackLinkService, SlackLinkView>(service => service.GetAsync(default), SlackLinkView.NOT_CONNECTED);
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));

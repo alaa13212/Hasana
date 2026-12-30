@@ -52,7 +52,7 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
         Assert.True(Assert.Single(Server.Sent<IDailyCheckService, bool>(service => service.TurnAsync(default, default))));
         Assert.Contains("second", page.Find("#slack-manifest-json").TextContent, StringComparison.Ordinal);
         Assert.Equal(lacks, WordsOf(page.Find("#daily-check-permissions")));
-        Assert.Equal(["channels:read", "groups:read", "users:read"], page.FindAll("#daily-check-steps code").Select(WordsOf));
+        Assert.Equal(["channels:read", "groups:read", "users:read", "users:read.email"], page.FindAll("#daily-check-steps code").Select(WordsOf));
         Assert.Contains(replace, page.Find("#daily-check-steps").TextContent, StringComparison.Ordinal);
         Assert.Contains("/invite @Hasana", page.Find("#daily-checks-invite").TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
@@ -265,8 +265,8 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "It also deletes every daily check.", "Only daily checks post in channels.")]
-    [InlineData("ar", "ويحذف أيضًا كل متابعة يومية.", "ولا يُنشر في القنوات إلا المتابعة اليومية.")]
+    [InlineData("en", "It also deletes every daily check and every choice of who someone in Slack is.", "Only daily checks post in channels.")]
+    [InlineData("ar", "ويحذف أيضًا كل متابعة يومية وكل اختيار لمن يكون الأشخاص في Slack.", "ولا يُنشر في القنوات إلا المتابعة اليومية.")]
     public void The_page_says_what_disconnecting_deletes_and_what_is_posted_in_channels(string code, string deleted, string posted)
     {
         UseLanguage(code);
@@ -278,20 +278,21 @@ public sealed class DailyCheckScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Daily checks", "On", "Daily check in a channel", "design-daily: 13:00, in English")]
-    [InlineData("ar", "المتابعة اليومية", "قيد التشغيل", "متابعة يومية في قناة", "design-daily: 13:00، بلغة English")]
-    public void The_change_list_words_what_was_done_to_the_checks(string code, string turned, string on, string made, string check)
+    [InlineData("en", "Daily checks", "On", "Daily check in a channel", "design-daily: 13:00, in English", "Person in Slack for daily checks")]
+    [InlineData("ar", "المتابعة اليومية", "قيد التشغيل", "متابعة يومية في قناة", "design-daily: 13:00، بلغة English", "شخص في Slack للمتابعة اليومية")]
+    public void The_change_list_words_what_was_done_to_the_checks(string code, string turned, string on, string made, string check, string tied)
     {
         UseLanguage(code);
         SettingChange[] changes =
         [
             new() { Setting = OrganisationSetting.DailyChecks, From = [bool.FalseString], To = [bool.TrueString], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
             new() { Setting = OrganisationSetting.DailyCheck, From = [], To = ["design-daily", "13:00", "en"], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
+            new() { Setting = OrganisationSetting.SlackTie, From = [], To = ["Mona Al-Saud", "mona.s"], ChangedBy = "Huda", ChangedAt = DefaultServerAnswers.POSTED },
         ];
 
         string words = WordsOf(Render<SettingChangeList>(parameters => parameters.Add(list => list.Changes, changes)).Find("ol"));
 
-        Assert.All([turned, on, made, check], told => Assert.Contains(told, words, StringComparison.Ordinal));
+        Assert.All([turned, on, made, check, tied, "Mona Al-Saud: mona.s"], told => Assert.Contains(told, words, StringComparison.Ordinal));
     }
 
     private IRenderedComponent<DailyChecksSection> RenderSection() => Render<DailyChecksSection>(parameters => parameters.Add(section => section.CanReplaceKeys, true));

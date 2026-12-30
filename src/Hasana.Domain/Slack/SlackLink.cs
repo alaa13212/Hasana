@@ -9,7 +9,7 @@ namespace Hasana.Domain.Slack;
 [Index(nameof(SlackUserId), IsUnique = true)]
 public sealed class SlackLink
 {
-    private const int MAX_USER_ID_LENGTH = 50;
+    public const int MAX_USER_ID_LENGTH = 50;
 
     public long Id { get; set; }
 

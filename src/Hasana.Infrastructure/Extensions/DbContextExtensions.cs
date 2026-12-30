@@ -282,7 +282,7 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingTurnstileAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({TURNSTILE_LOCK_KEY})", change);
 
-    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the connection to Slack, a Slack link, a Daily check or the organisation's settings.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the connection to Slack, a Slack link, a tie, a Daily check or the organisation's settings.</summary>
     public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
 

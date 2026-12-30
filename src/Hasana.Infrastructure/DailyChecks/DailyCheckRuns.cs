@@ -183,16 +183,16 @@ internal sealed class DailyCheckRuns(HasanaDbContext db, ISlackTokens tokens, IS
     private async Task<IReadOnlyList<ReportedMember>> ReadMembersAsync(IReadOnlyList<SlackAccount> accounts, DateOnly today, CancellationToken cancellationToken)
     {
         string[] accountIds = accounts.Select(account => account.Id).ToArray();
-        var linked = await db.SlackLinks.Where(link => accountIds.Contains(link.SlackUserId)).Select(link => new { link.SlackUserId, link.PersonId, link.Person.Name })
-            .ToDictionaryAsync(link => link.SlackUserId, cancellationToken);
-        long[] personIds = linked.Values.Select(link => link.PersonId).ToArray();
+        Dictionary<string, RecognisedSlackAccount> recognised = await db.RecognisedSlackAccounts().Where(account => accountIds.Contains(account.SlackUserId))
+            .ToDictionaryAsync(account => account.SlackUserId, cancellationToken);
+        long[] personIds = recognised.Values.Select(account => account.PersonId).ToArray();
         Dictionary<long, MemberFigures> figures = (await db.Tasks.Where(task => task.ClosedAt == null && personIds.Contains(task.AssigneeId!.Value))
             .SelectTested(db.IsLateOn(today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate, IsFutureDue = task.DueDate >= today || db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) })
             .GroupBy(task => task.PersonId)
             .Select(tasks => new { PersonId = tasks.Key, Total = tasks.Count(), Overdue = tasks.Count(task => task.IsLate), HasFutureDue = tasks.Any(task => task.IsFutureDue) })
             .ToListAsync(cancellationToken)).ToDictionary(person => person.PersonId, person => new MemberFigures(person.Total, person.Overdue, person.HasFutureDue));
-        return accounts.Select(account => linked.TryGetValue(account.Id, out var link)
-            ? new ReportedMember(account.Id, link.Name, figures.GetValueOrDefault(link.PersonId, MemberFigures.NONE))
+        return accounts.Select(account => recognised.TryGetValue(account.Id, out RecognisedSlackAccount? known)
+            ? new ReportedMember(account.Id, known.PersonName, figures.GetValueOrDefault(known.PersonId, MemberFigures.NONE))
             : new ReportedMember(account.Id, account.ShownName, null)).ToList();
     }
 

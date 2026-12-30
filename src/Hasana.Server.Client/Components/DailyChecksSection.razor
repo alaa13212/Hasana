@@ -58,6 +58,10 @@
                 </ItemTemplate>
             </ItemList>
         }
+        @if (_settings.Read is { } read)
+        {
+            <SlackTiesSection @key="@string.Join(' ', read.Checks.Select(check => check.Id))" HasChannels="read is { IsOn: true, Checks.Count: > 0 }"/>
+        }
     }
 </PageSection>
 

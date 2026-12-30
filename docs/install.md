@@ -103,7 +103,7 @@ Push to a browser stops when its person has not opened Hasana there for 3 days, 
 
 ## Slack
 
-Hasana can send people the notices of their Inbox as messages in Slack, each to the person alone. It writes in a channel only when a workspace admin sets up [Daily checks](#daily-checks). A workspace admin connects one Slack workspace, and each person who wants the messages then links their own Slack account. Hasana matches nobody by email.
+Hasana can send people the notices of their Inbox as messages in Slack, each to the person alone. It writes in a channel only when a workspace admin sets up [Daily checks](#daily-checks). A workspace admin connects one Slack workspace, and each person who wants the messages then links their own Slack account. An email never links anybody: for Daily checks alone it [suggests whose an account is](#people-who-did-not-link-slack), and a workspace admin decides.
 
 It needs:
 
@@ -120,21 +120,27 @@ To connect it:
 
 If you move the install to another address, change the redirect URL of the app in Slack, under **OAuth & Permissions**, to the new address with `/notice-channels` after it.
 
-Hasana sends a person about one message a second, and waits as long as Slack asks it to. When Slack cannot be reached, it retries a message for up to an hour and then drops it; the notice stays in the Inbox. When Slack refuses the bot token, Hasana stops sending, tells workspace admins in the Activity of their Inbox and shows the reason on the **Slack** page. Paste a new token of the same Slack workspace there: every link stays, and nothing missed meanwhile is sent. A token of another Slack workspace deletes every link, as **Disconnect Slack** does, and every Daily check with them.
+Hasana sends a person about one message a second, and waits as long as Slack asks it to. When Slack cannot be reached, it retries a message for up to an hour and then drops it; the notice stays in the Inbox. When Slack refuses the bot token, Hasana stops sending, tells workspace admins in the Activity of their Inbox and shows the reason on the **Slack** page. Paste a new token of the same Slack workspace there: every link stays, and nothing missed meanwhile is sent. A token of another Slack workspace deletes every link, as **Disconnect Slack** does, and with them every Daily check and what admins said of whose an account is.
 
 ### Daily checks
 
 A Daily check posts a report in one Slack channel on every Working day, at a time and in a language you choose. It lists the members of the channel with how many open tasks each has, how many of those are overdue, and whether at least one is due today or later. Daily checks are off until a workspace admin turns them on, on the **Slack** page:
 
-1. Turn on **Post daily checks**. The page then lists the permissions the app needs besides writing messages: `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, and `users:read` for people's names and to tell bots from people.
+1. Turn on **Post daily checks**. The page then lists the permissions the app needs besides writing messages: `channels:read` to see public channels and their members, `groups:read` for the private channels it is invited to, `users:read` for people's names and to tell bots from people, and `users:read.email` to suggest whose an account is. Without the last one the reports work, but nothing is suggested.
 2. In Slack, open the app's page and add those under **OAuth & Permissions**, **Bot Token Scopes**. An app made from the manifest while Daily checks are on has them already.
 3. Install the app to the workspace again from the same page. If Slack gives you a new bot token, paste it on the **Slack** page in Hasana.
 4. In each channel, write `/invite @Hasana`. The app posts only where it is a member.
 5. Back in Hasana, choose **Check again**, which asks Slack whether a permission is still missing, then **New daily check**.
 
-The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account appears under their name in Hasana; anyone else under their name in Slack, or their Slack ID when Slack does not tell the name, with dashes for figures.
+The figures count every open task assigned to a person, **private tasks included**, and everyone in the channel sees them. The names of tasks, projects and teams never appear. Someone Hasana knows by their linked Slack account, or because a workspace admin said whose the account is, appears under their name in Hasana; anyone else under their name in Slack, or their Slack ID when Slack does not tell the name, with dashes for figures.
 
 A report goes out once a day. When Slack cannot be reached, Hasana tries again until the day ends and then drops the report. When Hasana is stopped while a message is on its way and cannot tell whether it arrived, it does not send that message again, and the **Slack** page shows that the report failed. When Slack refuses one channel, for example because the app was removed from it, the other channels and the messages to people go on, and the **Slack** page shows which report failed. Turning Slack messages off in **Organisation settings** stops the reports too.
+
+#### People who did not link Slack
+
+Under **People in Slack**, the **Slack** page lists the members of the channels whom Hasana does not recognise. A workspace admin chooses who each one is, and from the next report on their tasks are counted. When an account has the email of an active person in Hasana, the page suggests that person. An email only makes a suggestion: nothing changes until an admin accepts it, one at a time or all at once.
+
+This serves the reports only. It sends nobody a personal message, and the person's own settings still say that Slack is not linked. When people link Slack themselves, their own link takes its place. It ends too when the person is deactivated, when Slack is disconnected and when another Slack workspace is connected.
 
 ### What Slack keeps
 
@@ -144,7 +150,7 @@ So a task that not everyone in Hasana may read appears as "a private task" with 
 
 Slack also keeps every report of a Daily check, with its figures, for as long as it keeps the messages of that channel. Hasana does not change or delete a report once it is posted, and keeps no figures itself.
 
-When a person links their account, Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected. For Daily checks, Hasana also asks Slack for the channels, their members and the members' names; it keeps the id and name of each channel with a check, and the ids of accounts already listed only while a long report is being posted.
+When a person links their account, Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected. For Daily checks, Hasana also asks Slack for the channels, their members and the members' names and emails; it keeps the id and name of each channel with a check, the id and name of each account an admin chose a person for, and the ids of accounts already listed only while a long report is being posted. It neither stores nor logs the emails.
 
 ## Public forms
 

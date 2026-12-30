@@ -14014,7 +14014,7 @@
     <value>Disconnect Slack?</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept. It also deletes every daily check.</value>
+    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept. It also deletes every daily check and every choice of who someone in Slack is.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>Create the app</value>
@@ -14041,7 +14041,7 @@
     <value>Replace the keys</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>Keys of the same Slack workspace keep everyone’s links and the daily checks. Keys of another one delete them.</value>
+    <value>Keys of the same Slack workspace keep everyone’s links, the daily checks and the choices of who people in Slack are. Keys of another one delete them.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>Connect Slack</value>
@@ -14216,6 +14216,63 @@
   </data>
   <data name="OrganisationSettingDailyCheck" xml:space="preserve">
     <value>Daily check in a channel</value>
+  </data>
+  <data name="SlackTies" xml:space="preserve">
+    <value>People in Slack</value>
+  </data>
+  <data name="SlackTiesHint" xml:space="preserve">
+    <value>Say who a member of a channel is when they have not linked Slack themselves, so that the reports count their tasks. They get no messages from this. Hasana suggests the person whose email the Slack account has, if the app may read emails (users:read.email).</value>
+  </data>
+  <data name="SlackTieAccount" xml:space="preserve">
+    <value>{0} in Slack</value>
+  </data>
+  <data name="RemoveSlackTieOf" xml:space="preserve">
+    <value>Stop counting {0} as {1} in Slack</value>
+  </data>
+  <data name="UnrecognisedSlackMembers" xml:space="preserve">
+    <value>Members Hasana does not recognise</value>
+  </data>
+  <data name="NoUnrecognisedSlackMembers" xml:space="preserve">
+    <value>Hasana recognises every member of the channels.</value>
+  </data>
+  <data name="SuggestedSlackTie" xml:space="preserve">
+    <value>Has the email of {0}</value>
+  </data>
+  <data name="AcceptSlackTie" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="AcceptSlackTieOf" xml:space="preserve">
+    <value>Accept that {0} in Slack is {1}</value>
+  </data>
+  <data name="AcceptSlackTies" xml:space="preserve">
+    <value>Accept all suggestions</value>
+  </data>
+  <data name="ChoosePersonOfSlackAccount" xml:space="preserve">
+    <value>Choose who {0} in Slack is</value>
+  </data>
+  <data name="NobodyToTie" xml:space="preserve">
+    <value>Everyone has a Slack account already</value>
+  </data>
+  <data name="SlackTiesLeftOut" xml:space="preserve">
+    <value>These suggestions no longer held and were left out: {0}.</value>
+  </data>
+  <data name="ReadSlackMembersAgain" xml:space="preserve">
+    <value>Read the members again</value>
+  </data>
+  <data name="SlackChannelsUnread" xml:space="preserve">
+    <value>Slack did not show the members of {0}. The app may have to be invited there again, or lack a permission.</value>
+  </data>
+  <data name="OrganisationSettingSlackTie" xml:space="preserve">
+    <value>Person in Slack for daily checks</value>
+  </data>
+  <data name="RefusalUnknownSlackAccount" xml:space="preserve">
+    <value>Slack no longer has this account, or no person uses it.</value>
+  </data>
+  <data name="RefusalPersonHasSlackAccount" xml:space="preserve">
+    <value>This person already has a Slack account in Hasana.</value>
+  </data>
+  <data name="RefusalUnknownSlackTie" xml:space="preserve">
+    <value>Someone removed this already, or the person linked Slack themselves.</value>
   </data>
   <data name="RefusalDailyChecksOff" xml:space="preserve">
     <value>Daily checks are off. Turn them on first.</value>

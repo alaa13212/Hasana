@@ -14014,7 +14014,7 @@
     <value>قطع الاتصال مع Slack؟</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة. ويحذف أيضًا كل متابعة يومية.</value>
+    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة. ويحذف أيضًا كل متابعة يومية وكل اختيار لمن يكون الأشخاص في Slack.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>إنشاء التطبيق</value>
@@ -14041,7 +14041,7 @@
     <value>استبدال المفاتيح</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع والمتابعة اليومية، وتحذفهما مفاتيح مساحة أخرى.</value>
+    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع والمتابعة اليومية واختيارات من يكون الأشخاص في Slack، وتحذفها كلها مفاتيح مساحة أخرى.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>ربط Slack</value>
@@ -14216,6 +14216,63 @@
   </data>
   <data name="OrganisationSettingDailyCheck" xml:space="preserve">
     <value>متابعة يومية في قناة</value>
+  </data>
+  <data name="SlackTies" xml:space="preserve">
+    <value>الأشخاص في Slack</value>
+  </data>
+  <data name="SlackTiesHint" xml:space="preserve">
+    <value>حدّد من يكون عضو القناة إن لم يربط حسابه في Slack بنفسه، لتَعُدّ التقارير مهامه. ولا تصله بذلك أي رسائل. ويقترح Hasana الشخص الذي يحمل حساب Slack بريده الإلكتروني، إن كان للتطبيق أن يقرأ البريد (users:read.email).</value>
+  </data>
+  <data name="SlackTieAccount" xml:space="preserve">
+    <value>{0} في Slack</value>
+  </data>
+  <data name="RemoveSlackTieOf" xml:space="preserve">
+    <value>إلغاء اعتبار {0} هو {1} في Slack</value>
+  </data>
+  <data name="UnrecognisedSlackMembers" xml:space="preserve">
+    <value>أعضاء لا يتعرّف عليهم Hasana</value>
+  </data>
+  <data name="NoUnrecognisedSlackMembers" xml:space="preserve">
+    <value>يتعرّف Hasana على جميع أعضاء القنوات.</value>
+  </data>
+  <data name="SuggestedSlackTie" xml:space="preserve">
+    <value>يحمل البريد الإلكتروني لـ {0}</value>
+  </data>
+  <data name="AcceptSlackTie" xml:space="preserve">
+    <value>قبول</value>
+  </data>
+  <data name="AcceptSlackTieOf" xml:space="preserve">
+    <value>قبول أن {0} في Slack هو {1}</value>
+  </data>
+  <data name="AcceptSlackTies" xml:space="preserve">
+    <value>قبول كل الاقتراحات</value>
+  </data>
+  <data name="ChoosePersonOfSlackAccount" xml:space="preserve">
+    <value>اختر من يكون {0} في Slack</value>
+  </data>
+  <data name="NobodyToTie" xml:space="preserve">
+    <value>لكل شخص حساب في Slack بالفعل</value>
+  </data>
+  <data name="SlackTiesLeftOut" xml:space="preserve">
+    <value>لم تعد هذه الاقتراحات صحيحة فتُركت: {0}.</value>
+  </data>
+  <data name="ReadSlackMembersAgain" xml:space="preserve">
+    <value>قراءة الأعضاء من جديد</value>
+  </data>
+  <data name="SlackChannelsUnread" xml:space="preserve">
+    <value>لم يُظهر Slack أعضاء {0}. قد يلزم أن تدعو التطبيق إليها من جديد، أو قد تنقصه صلاحية.</value>
+  </data>
+  <data name="OrganisationSettingSlackTie" xml:space="preserve">
+    <value>شخص في Slack للمتابعة اليومية</value>
+  </data>
+  <data name="RefusalUnknownSlackAccount" xml:space="preserve">
+    <value>لم يعد هذا الحساب موجودًا في Slack، أو لا يستخدمه شخص.</value>
+  </data>
+  <data name="RefusalPersonHasSlackAccount" xml:space="preserve">
+    <value>لهذا الشخص حساب Slack في Hasana بالفعل.</value>
+  </data>
+  <data name="RefusalUnknownSlackTie" xml:space="preserve">
+    <value>أزال شخص ما هذا بالفعل، أو ربط الشخص حسابه في Slack بنفسه.</value>
   </data>
   <data name="RefusalDailyChecksOff" xml:space="preserve">
     <value>المتابعة اليومية متوقفة. شغّلها أولًا.</value>

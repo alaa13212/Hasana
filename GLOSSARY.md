@@ -457,7 +457,7 @@ A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
 _Avoid_: Integration, notification settings
 
 **Slack link**:
-The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there.
+The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there. What a workspace admin says of whose an account is, so that a **Daily check** recognises its person, is another thing and brings no messages.
 _Avoid_: Slack member, matched account
 
 **Daily check**:

@@ -13,12 +13,12 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyCheckTestsBase(postgres)
 {
     [Fact]
-    public async Task The_manifest_asks_for_three_more_permissions_only_while_Daily_checks_are_on()
+    public async Task The_manifest_asks_for_four_more_permissions_only_while_Daily_checks_are_on()
     {
         Assert.Equal(["chat:write"], await PermissionsAsync());
 
         Assert.True((await Checks.TurnAsync(true, Ct)).IsOn);
-        Assert.Equal(["chat:write", "channels:read", "groups:read", "users:read"], await PermissionsAsync());
+        Assert.Equal(["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"], await PermissionsAsync());
 
         Assert.False((await Checks.TurnAsync(false, Ct)).IsOn);
         Assert.Equal(["chat:write"], await PermissionsAsync());
@@ -30,11 +30,11 @@ public sealed class DailyCheckSettingsTests(PostgresContainer postgres) : DailyC
     {
         await Checks.TurnAsync(true, Ct);
         Slack.Permissions = ["chat:write", "users:read"];
-        Assert.Equal(["channels:read", "groups:read"], await Checks.FindMissingPermissionsAsync(Ct));
+        Assert.Equal(["channels:read", "groups:read", "users:read.email"], await Checks.FindMissingPermissionsAsync(Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackPermissionMissing, () => Checks.GetChannelsAsync(Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.SlackPermissionMissing, () => Checks.MakeAsync(New(), Ct));
 
-        Slack.Permissions = ["chat:write", "channels:read", "groups:read", "users:read"];
+        Slack.Permissions = ["chat:write", "channels:read", "groups:read", "users:read", "users:read.email"];
         Assert.Empty(await Checks.FindMissingPermissionsAsync(Ct));
     }
 

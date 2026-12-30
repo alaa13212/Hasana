@@ -619,6 +619,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISlackTokens, SlackTokens>();
         services.AddScoped<ISlackDirectory, SlackDirectory>();
         services.AddScoped<IDailyCheckService, DailyCheckService>();
+        services.AddScoped<IDailyCheckConnection, DailyCheckConnection>();
+        services.AddScoped<ISlackTieService, SlackTieService>();
         services.AddScoped<IDailyCheckDays, DailyCheckDays>();
         services.AddScoped<IDailyCheckRuns, DailyCheckRuns>();
         services.AddScoped<ISlackSender, SlackSender>();

@@ -1,0 +1,125 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@using Hasana.Application.People
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ISlackTieService Service
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_leftOut.Count > 0)
+{
+    <p id="slack-ties-left-out" class="alert alert-soft alert-warning" role="status"><span>@Localizer.WithUserText("SlackTiesLeftOut", new ListedText(_leftOut))</span></p>
+}
+@if (_found is { } found)
+{
+    @if (found.UnreadChannels.Count > 0)
+    {
+        <p id="slack-channels-unread" class="alert alert-soft alert-warning" role="status"><span>@Localizer.WithUserText("SlackChannelsUnread", new ListedText(found.UnreadChannels))</span></p>
+    }
+    IReadOnlyList<UnrecognisedSlackAccount> accounts = Accounts;
+    @if (accounts.Count > 0 || found.UnreadChannels.Count == 0)
+    {
+        <div class="section-head">
+            <h4 class="font-medium">@Localizer["UnrecognisedSlackMembers"]</h4>
+            @if (accounts.Count(account => account.Suggestion is not null) > 1)
+            {
+                <ActionButton Id="accept-slack-ties" Class="btn-sm" IsWaitShown="true" Text="@Localizer["AcceptSlackTies"]" OnClick="AcceptAllAsync"/>
+            }
+        </div>
+        <ItemList TItem="UnrecognisedSlackAccount" Id="unrecognised-slack-members" Label="@Localizer["UnrecognisedSlackMembers"]" IsPlain="true" Items="accounts" EmptyText="@Localizer["NoUnrecognisedSlackMembers"]"
+                  ItemId="@(account => $"slack-member-{account.AccountId}")" ItemKey="account => account.AccountId">
+            <ItemTemplate Context="account">
+                <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-2">
+                    <div class="flex min-w-0 grow basis-48 flex-col">
+                        <span class="font-medium"><UserText Text="@account.Name"/></span>
+                        @if (account.Suggestion is { } person)
+                        {
+                            <span class="text-muted text-sm">@Localizer.WithUserText("SuggestedSlackTie", person.Name)</span>
+                        }
+                    </div>
+                    @if (account.Suggestion is { } suggested)
+                    {
+                        <ActionButton Id="@($"accept-slack-tie-{account.AccountId}")" Class="btn-sm" IsWaitShown="true" Text="@Localizer["AcceptSlackTie"]"
+                                      AriaLabel="@Localizer["AcceptSlackTieOf", account.Name.Isolated(), suggested.Name.Isolated()]" OnClick="() => TieAsync(account, suggested)"/>
+                    }
+                    <PersonAdder Id="@($"tie-slack-{account.AccountId}")" Text="@Localizer["ChoosePerson"]" ButtonLabel="@Localizer["ChoosePersonOfSlackAccount", account.Name.Isolated()]" EmptyText="@Localizer["NobodyToTie"]"
+                                 AddedIds="[]" ReadPeople="Service.GetPeopleToTieAsync" OnAdd="chosen => TieAsync(account, chosen)"/>
+                </div>
+            </ItemTemplate>
+        </ItemList>
+    }
+}
+else if (Refusal is null)
+{
+    <Loading/>
+}
+@if (_found is null ? Refusal is not null : _found.UnreadChannels.Count > 0)
+{
+    <ActionButton Id="find-slack-members-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["ReadSlackMembersAgain"]" OnClick="LoadAsync"/>
+}
+
+@code {
+    private UnrecognisedSlackAccounts? _found;
+
+    /// <summary>The names of the accounts whose suggestion no longer held when all were last accepted.</summary>
+    private IReadOnlyList<string> _leftOut = [];
+
+    /// <summary>The ties there are, whose accounts are recognised.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SlackTieView> Ties { get; set; } = [];
+
+    /// <summary>Runs with every tie once some were made.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<IReadOnlyList<SlackTieView>> OnTied { get; set; }
+
+    /// <summary>The accounts Slack told of that still have no tie, each with the person suggested unless they have one.</summary>
+    private IReadOnlyList<UnrecognisedSlackAccount> Accounts
+    {
+        get
+        {
+            HashSet<string> tiedAccounts = Ties.Select(tie => tie.AccountId).ToHashSet();
+            HashSet<long> tiedPeople = Ties.Select(tie => tie.PersonId).ToHashSet();
+            return _found!.Accounts.Where(account => !tiedAccounts.Contains(account.AccountId))
+                .Select(account => account.Suggestion is { } suggested && tiedPeople.Contains(suggested.Id) ? account with { Suggestion = null } : account).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        UnrecognisedSlackAccounts found = await Service.FindUnrecognisedAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _found = found;
+    }
+
+    private Task TieAsync(UnrecognisedSlackAccount account, PersonSummary person) => ChangeAsync(async () =>
+    {
+        await OnTied.InvokeAsync(await Service.TieAsync(FormOf(account, person), CancellationToken.None));
+        return [];
+    });
+
+    /// <summary>Accepts the suggestions shown.</summary>
+    private Task AcceptAllAsync()
+    {
+        IReadOnlyList<UnrecognisedSlackAccount> shown = Accounts.Where(account => account.Suggestion is not null).ToList();
+        return ChangeAsync(async () =>
+        {
+            AcceptedSlackTies accepted = await Service.AcceptAsync(shown.Select(account => FormOf(account, account.Suggestion!)).ToList(), CancellationToken.None);
+            await OnTied.InvokeAsync(accepted.Ties);
+            return shown.Where(account => accepted.LeftOutAccountIds.Contains(account.AccountId)).Select(account => account.Name).ToList();
+        });
+    }
+
+    /// <summary>Runs <paramref name="tie" />, which gives the names of the accounts left out, and asks Slack again when it was refused or left some out.</summary>
+    private async Task ChangeAsync(Func<Task<IReadOnlyList<string>>> tie)
+    {
+        _leftOut = [];
+        await ActAsync(async () => _leftOut = await tie(), shouldReload: false);
+        if (Refusal is not null || _leftOut.Count > 0)
+            await ReloadAsync();
+    }
+
+    private static SlackTieForm FormOf(UnrecognisedSlackAccount account, PersonSummary person) => new() { AccountId = account.AccountId, PersonId = person.Id };
+}

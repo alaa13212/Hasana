@@ -1,0 +1,60 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ISlackTieService Ties
+@inject IStringLocalizer<Strings> Localizer
+
+@if (HasChannels || Refusal is not null || _ties.Shown is { Count: > 0 })
+{
+    <PageSection Id="slack-ties" Heading="@Localizer["SlackTies"]" HeadingLevel="3" Hint="@Localizer["SlackTiesHint"]">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_ties.Shown is { } ties)
+        {
+            @if (ties.Count > 0)
+            {
+                <ItemList TItem="SlackTieView" Id="slack-tie-list" Label="@Localizer["SlackTies"]" IsPlain="true" Items="ties" EmptyText="" ItemId="@(tie => $"slack-tie-{tie.Id}")" ItemKey="tie => tie.Id">
+                    <ItemTemplate Context="tie">
+                        <div class="list-col-grow flex min-w-0 flex-col">
+                            <PersonName PersonId="tie.PersonId" Name="@tie.PersonName"/>
+                            <span class="text-muted text-sm">@Localizer.WithUserText("SlackTieAccount", tie.AccountName)</span>
+                        </div>
+                        <ActionButton Id="@($"remove-slack-tie-{tie.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Remove"]"
+                                      AriaLabel="@Localizer["RemoveSlackTieOf", tie.PersonName.Isolated(), tie.AccountName.Isolated()]" OnClick="() => RemoveAsync(tie)"/>
+                    </ItemTemplate>
+                </ItemList>
+            }
+            @if (HasChannels)
+            {
+                <UnrecognisedSlackMembers @key="_removals" Ties="ties" OnTied="_ties.Take"/>
+            }
+        }
+        else if (Refusal is null)
+        {
+            <Loading/>
+        }
+    </PageSection>
+}
+
+@code {
+    private readonly ShownWithChanges<IReadOnlyList<SlackTieView>> _ties;
+
+    /// <summary>How many ties were removed on this page.</summary>
+    private int _removals;
+
+    /// <summary>Whether Daily checks are on and there is one, whose channel has members to recognise.</summary>
+    [Parameter, EditorRequired]
+    public bool HasChannels { get; set; }
+
+    public SlackTiesSection() => _ties = new ShownWithChanges<IReadOnlyList<SlackTieView>>(StateHasChanged);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _ties.ReadAsync(() => Ties.GetAsync(cancellationToken));
+
+    private async Task RemoveAsync(SlackTieView tie)
+    {
+        await ActAsync(() => _ties.ExchangeAsync(ties => ties.Where(other => other.Id != tie.Id).ToList(), () => Ties.RemoveAsync(tie.Id, CancellationToken.None)));
+        _removals++;
+    }
+}

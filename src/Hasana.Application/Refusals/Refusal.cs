@@ -1872,4 +1872,13 @@ public enum Refusal
 
     /// <summary>The Slack workspace does not let the app do what Hasana asked.</summary>
     SlackRequestRefused,
+
+    /// <summary>Slack has no such account, or no person uses it.</summary>
+    UnknownSlackAccount,
+
+    /// <summary>The person to tie to a Slack account has one already.</summary>
+    PersonHasSlackAccount,
+
+    /// <summary>The tie to a Slack account was removed.</summary>
+    UnknownSlackTie,
 }
