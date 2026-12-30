@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 /// <inheritdoc />
-internal partial class StallAudiences : Migration
+internal partial class StallToldPeople : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -18,30 +18,30 @@ internal partial class StallAudiences : Migration
             name: "is_stall_told",
             table: "decision_requests");
 
-        migrationBuilder.AddColumn<int>(
-            name: "stall_told_to",
+        migrationBuilder.AddColumn<long[]>(
+            name: "stall_told_ids",
             table: "deliverables",
-            type: "integer",
+            type: "bigint[]",
             nullable: false,
-            defaultValue: 0);
+            defaultValue: new long[0]);
 
-        migrationBuilder.AddColumn<int>(
-            name: "stall_told_to",
+        migrationBuilder.AddColumn<long[]>(
+            name: "stall_told_ids",
             table: "decision_requests",
-            type: "integer",
+            type: "bigint[]",
             nullable: false,
-            defaultValue: 0);
+            defaultValue: new long[0]);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(
-            name: "stall_told_to",
+            name: "stall_told_ids",
             table: "deliverables");
 
         migrationBuilder.DropColumn(
-            name: "stall_told_to",
+            name: "stall_told_ids",
             table: "decision_requests");
 
         migrationBuilder.AddColumn<bool>(

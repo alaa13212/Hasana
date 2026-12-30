@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Decisions;
+using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -81,13 +82,13 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
     public void A_stall_whose_Author_is_deactivated_names_the_leads_who_have_the_move(string code, string one, string several)
     {
         UseLanguage(code);
-        DeliverableView stalled = Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallAskers = [MONA] };
+        DeliverableView stalled = Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallLeads = [MONA] };
         Reviewed(ReviewOf(stalled) with { CanChange = true });
         IRenderedComponent<TaskPane> pane = Show();
         Assert.Equal(one, pane.Find($"#deliverable-stalled-{DELIVERABLE}").TextContent.Trim());
         AssertFitsAPhone(pane);
 
-        Decided(Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallAskers = [MONA, OMAR] });
+        Decided(Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallLeads = [MONA, OMAR] });
         Assert.Equal(several, Show().Find($"#decision-stalled-{DECISION}").TextContent.Trim());
     }
 
@@ -98,10 +99,44 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         Assert.Equal((true, false), (task.IsMoveOf(OMAR.Id), task.IsMoveOf(SARA.Id)));
         Assert.True((task with { Review = Of([]) }).IsMoveOf(SARA.Id));
 
-        TaskDetail deciding = task with { Review = null, Status = WorkStatus.AwaitingDecision, DecisionRequests = [Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallAskers = [OMAR] }] };
+        TaskDetail deciding = task with { Review = null, Status = WorkStatus.AwaitingDecision, DecisionRequests = [Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallLeads = [OMAR] }] };
         Assert.Equal((true, false), (deciding.IsMoveOf(OMAR.Id), deciding.IsMoveOf(SARA.Id)));
 
-        WorkReviewView Of(IReadOnlyList<PersonSummary> askers) => ReviewOf(Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallAskers = askers }) with { CanChange = true };
+        WorkReviewView Of(IReadOnlyList<PersonSummary> askers) => ReviewOf(Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallLeads = askers }) with { CanChange = true };
+    }
+
+    [Fact]
+    public void Changing_what_is_stalled_stands_out_only_for_those_who_have_the_move()
+    {
+        UseLanguage("en");
+        Offer(new ReviewRequestOptions([OMAR], [], [], [], []));
+        Assert.Equal((true, true), (IsReviewOutstanding(DefaultServerAnswers.ADMIN.Id), IsDecisionOutstanding(DefaultServerAnswers.ADMIN.Id)));
+        Assert.Equal((false, false), (IsReviewOutstanding(OMAR.Id), IsDecisionOutstanding(OMAR.Id)));
+
+        bool IsReviewOutstanding(long leadId)
+        {
+            Reviewed(ReviewOf(Stalled.Deliverables[0] with { IsAuthorDeactivated = true, StallLeads = [OMAR with { Id = leadId }] }) with { CanChange = true });
+            return ShowToAdmin().Find("#change-review-open").ClassList.Contains("btn-primary");
+        }
+
+        bool IsDecisionOutstanding(long leadId)
+        {
+            Decided(Open with { IsStalled = true, IsAuthorDeactivated = true, CanChange = true, StallLeads = [OMAR with { Id = leadId }] });
+            return ShowToAdmin().Find($"#change-decision-{DECISION}-open").ClassList.Contains("btn-primary");
+        }
+
+        IRenderedComponent<TaskPane> ShowToAdmin() => RenderSignedIn<TaskPane>(DefaultServerAnswers.ADMIN, parameters => parameters.Add(pane => pane.TaskId, TASK));
+    }
+
+    [Fact]
+    public void A_stall_somebody_else_takes_over_settles_no_decision_the_person_owes()
+    {
+        TaskDetail stalled = DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [Open with { IsStalled = true, CanChange = true }] };
+        TaskDetail owed = stalled with { DecisionRequests = [Open with { CanAnswer = true }] };
+        TaskDetail settled = stalled with { DecisionRequests = [Open] };
+
+        Assert.Empty(RowChange.From(new MadeChange<TaskDetail>(stalled, settled, Task.CompletedTask)).Settled);
+        Assert.Equal([OwedKind.Decision], RowChange.From(new MadeChange<TaskDetail>(owed, settled, Task.CompletedTask)).Settled);
     }
 
     [Theory]

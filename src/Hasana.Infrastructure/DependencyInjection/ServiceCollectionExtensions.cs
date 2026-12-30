@@ -168,7 +168,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
-                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor(), new MentionHoldInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
+                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new StallRecheckInterceptor(), new PictureShowingInterceptor(), new MentionHoldInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();

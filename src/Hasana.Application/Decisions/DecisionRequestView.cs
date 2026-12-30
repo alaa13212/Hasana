@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
@@ -33,7 +34,10 @@ public sealed record DecisionRequestView(
     public bool IsAuthorDeactivated { get; init; }
 
     /// <summary>The leads who have the move while it is stalled and its Author is deactivated, by name; none otherwise or when no team has one.</summary>
-    public IReadOnlyList<PersonSummary> StallAskers { get; init; } = [];
+    public IReadOnlyList<PersonSummary> StallLeads { get; init; } = [];
+
+    /// <summary>Whether asking somebody else is up to the person with <paramref name="personId" /> while it is stalled, provided they may change it: one of <see cref="StallLeads" />, or anybody when there are none.</summary>
+    public bool IsStallMoveOf(long? personId) => IsStalled && (StallLeads.Count == 0 || StallLeads.Any(lead => lead.Id == personId));
 
     /// <summary>The view of <paramref name="decision" /> read with the standing Recorded decisions that supersede it, as <paramref name="reading" /> reads it, which needs its rounds loaded as <see cref="DecisionRoundView.ListOf" /> says.</summary>
     public static DecisionRequestView From(DecisionRequest decision, DecisionReading reading)
@@ -54,7 +58,7 @@ public sealed record DecisionRequestView(
         {
             IsStalled = decision.IsStalled && !reading.Review.Viewer.IsTaskClosed,
             IsAuthorDeactivated = decision.CurrentRound.Author.IsDeactivated,
-            StallAskers = decision.IsStalled && decision.CurrentRound.Author.IsDeactivated ? reading.Review.StallAskers : [],
+            StallLeads = decision.IsLeftToLeads(reading.Review.Viewer.IsTaskClosed) ? reading.Review.StallLeads : [],
         };
     }
 

@@ -1,16 +1,15 @@
 @using Hasana.Application.People
-@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <p id="@Id" class="text-sm font-medium">
-    @if (CanChange && StallAskers.IsStallMoveOf(Me?.Id))
+    @if (IsOwnMove)
     {
         @Localizer["StalledUntilAsked"]
     }
-    else if (StallAskers.Count > 0)
+    else if (StallLeads.Count > 0)
     {
-        @Localizer.WithUserText(StallAskers.Count == 1 ? "StalledUntilPersonAsks" : "StalledUntilOneOfLeadsAsks", new ListedText(StallAskers.Select(person => person.Name)))
+        @Localizer.WithUserText(StallLeads.Count == 1 ? "StalledUntilPersonAsks" : "StalledUntilOneOfLeadsAsks", new ListedText(StallLeads.Select(person => person.Name)))
     }
     else if (IsAuthorDeactivated)
     {
@@ -27,9 +26,9 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Whether the signed-in person can ask somebody else.</summary>
+    /// <summary>Whether asking somebody else is up to the signed-in person.</summary>
     [Parameter]
-    public bool CanChange { get; set; }
+    public bool IsOwnMove { get; set; }
 
     /// <summary>Who asked.</summary>
     [Parameter, EditorRequired]
@@ -41,8 +40,5 @@
 
     /// <summary>The leads who have the move in place of a deactivated Author; none otherwise.</summary>
     [Parameter]
-    public IReadOnlyList<PersonSummary> StallAskers { get; set; } = [];
-
-    [CascadingParameter]
-    private SignedInPerson? Me { get; set; }
+    public IReadOnlyList<PersonSummary> StallLeads { get; set; } = [];
 }

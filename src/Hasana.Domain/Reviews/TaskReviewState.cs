@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Reviews;
@@ -9,7 +10,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
     /// <summary>Whether a deliverable or a Decision request cannot go on without a deactivated person, which gives the move to the Author, or to the lead in place of a deactivated one.</summary>
-    public bool IsStalled => (Work?.Deliverables.Any(deliverable => deliverable.IsStalled) ?? false) || DecisionRequests.Any(decision => decision.IsStalled);
+    public bool IsStalled => Stallables.Any(stallable => stallable.IsStalled);
 
     /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former, and nothing is stalled.</summary>
     public bool IsWithReviewers => !IsStalled && ((Work?.Deliverables.Any(deliverable => deliverable.IsAwaited) ?? false) || IsWaitingForDecision);
@@ -55,6 +56,8 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether the Work review stands approved.</summary>
     public bool IsWorkApproved => Work is { Outcome: ReviewOutcome.Approved, IsStanding: true };
 
+    private IEnumerable<IStallable> Stallables => (Work?.Deliverables ?? []).Concat<IStallable>(DecisionRequests);
+
     /// <summary>
     ///     The name of the one Review type that all a task in <paramref name="status" /> waits for was asked with, which shows in place of
     ///     In review or Awaiting decision; null otherwise.
@@ -93,11 +96,14 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
             request.NoteAsks(moment);
     }
 
-    /// <summary>What a deactivated person stalls on <paramref name="task" />, whose reviews these are, and whoever can ask somebody else was not told before; it is noted as told.</summary>
-    public IReadOnlyList<Stall> TakeStalls(TaskItem task) =>
-        (Work?.Deliverables ?? []).Select(deliverable => deliverable.TakeStall(task.IsClosed))
-        .Concat(DecisionRequests.Select(request => request.TakeStall(task.IsClosed)))
-        .ToList().OfType<Stall>().ToList();
+    /// <summary>Whether the leads have the move on something stalled of the task, which is closed when <paramref name="isTaskClosed" />, in place of a deactivated Author.</summary>
+    public bool IsLeftToLeads(bool isTaskClosed) => Stallables.Any(stallable => stallable.IsLeftToLeads(isTaskClosed));
+
+    /// <summary>
+    ///     What a deactivated person stalls on <paramref name="task" />, whose reviews these are, for each who has the move, <paramref name="leadIds" /> in place of a deactivated Author, and was not
+    ///     told before; it is noted as told.
+    /// </summary>
+    public IReadOnlyList<Stall> TakeStalls(TaskItem task, IReadOnlyList<long> leadIds) => Stallables.ToList().SelectMany(stallable => stallable.TakeStalls(task.IsClosed, leadIds)).ToList();
 
     /// <summary>Notes on every deliverable who is waited for.</summary>
     public void NoteAwaited()

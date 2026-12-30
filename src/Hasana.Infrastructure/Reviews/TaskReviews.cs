@@ -5,6 +5,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -70,11 +71,11 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         bool isBarred = decisions.Exists(decision => decision.IsWaiting && decision.CurrentRound.DeciderId == viewerId) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
         ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsBarredFromReview: isBarred);
         ReviewTexts texts = await ReadTextsAsync(decisions.SelectMany(decision => decision.Rounds).SelectMany(round => new[] { round.Context, round.Answer }), canChange, cancellationToken);
-        IReadOnlyList<PersonSummary> askers = decisions.Exists(decision => decision is { IsStalled: true, CurrentRound.Author.IsDeactivated: true }) ? await ReadStallAskersAsync(task, cancellationToken) : [];
+        IReadOnlyList<PersonSummary> stallLeads = decisions.Exists(decision => decision.IsLeftToLeads(task.IsClosed)) ? await ReadStallLeadsAsync(task, cancellationToken) : [];
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today, texts) { StallAskers = askers }, readableProjectIds));
+            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today, texts) { StallLeads = stallLeads }, readableProjectIds));
         }).ToList();
     }
 
@@ -106,14 +107,14 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         List<Person> askable = canChange ? review.Deliverables.Where(deliverable => deliverable is { IsPending: false, IsMirrored: false }).SelectMany(deliverable => deliverable.Reviewers).Select(reviewer => reviewer.Person).DistinctBy(person => person.Id).ToList() : [];
         IReadOnlyList<long> unable = await reviewers.ReadUnableAsync(task, askable, cancellationToken);
         ILookup<long, ReviewDeclineView> declines = await ReadDeclinesAsync(review, cancellationToken);
-        IReadOnlyList<PersonSummary> askers = review.Deliverables.Exists(deliverable => deliverable is { IsStalled: true, CurrentRound.Author.IsDeactivated: true }) ? await ReadStallAskersAsync(task, cancellationToken) : [];
+        IReadOnlyList<PersonSummary> stallLeads = review.Deliverables.Exists(deliverable => deliverable.IsLeftToLeads(task.IsClosed)) ? await ReadStallLeadsAsync(task, cancellationToken) : [];
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
             IReadOnlyList<long> unableRequired = requirement.MissingOn(deliverable, viewer);
             return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts)
             {
-                StallAskers = askers,
+                StallLeads = stallLeads,
                 HasDraft = drafted.Contains(deliverable.Id),
                 Required = required,
                 UnableRequired = required.Where(person => unableRequired.Contains(person.Id)).ToList(),
@@ -126,7 +127,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
     }
 
     /// <summary>The leads of the team <paramref name="task" /> is in, or of the nearest team above with one, by name.</summary>
-    private async Task<IReadOnlyList<PersonSummary>> ReadStallAskersAsync(TaskItem task, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<PersonSummary>> ReadStallLeadsAsync(TaskItem task, CancellationToken cancellationToken)
     {
         long[] leadIds = (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId];
         return PersonSummary.ByName(await db.People.AsNoTracking().Where(person => leadIds.Contains(person.Id)).ToListAsync(cancellationToken));

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>A review asking which way to go on a task, answered in numbered rounds; a task may have several.</summary>
 [Index(nameof(TaskId))]
-public sealed class DecisionRequest : ITaskScoped, ISupersedable
+public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
 {
     public long Id { get; set; }
 
@@ -19,8 +20,8 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>Who was told that it is stalled, as <see cref="TakeStall" /> last noted.</summary>
-    public StallAudience StallToldTo { get; set; }
+    /// <summary>The ids of those told that it is stalled, for as long as it is.</summary>
+    public long[] StallToldIds { get; set; } = [];
 
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
     [ConcurrencyCheck]
@@ -59,6 +60,12 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
 
     /// <summary>Whether a decision is recorded.</summary>
     public bool IsDecided => CurrentRound.Outcome is { } outcome && DecisionRound.DECIDING_OUTCOMES.Contains(outcome);
+
+    long IStallable.StalledById => CurrentRound.DeciderId!.Value;
+
+    long IStallable.AuthorId => CurrentRound.AuthorId;
+
+    Person? IStallable.Author => CurrentRound.Author;
 
     /// <summary>Starts the next round, asking <paramref name="terms" />.</summary>
     public void Ask(DecisionTerms terms, DecisionStart start)
@@ -127,14 +134,6 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
             : round.EndedAt is { } withdrawnAt ? new AskEnd(AskEnding.Cancelled, withdrawnAt)
             : new AskEnd(moment.Task.IsClosed || IsStalled ? AskEnding.Settled : AskEnding.TakenBack, moment.At);
         round.FollowAsks(new AskStanding(IsWaiting && !IsStalled && !moment.Task.IsClosed ? [new Askee(round.DeciderId, round.TeamId)] : [], moment, _ => end));
-    }
-
-    /// <summary>Who stalls the request and whom to tell, each once for as long as it is stalled and only while its task is not closed; null otherwise.</summary>
-    public Stall? TakeStall(bool isTaskClosed)
-    {
-        StallAudience before = StallToldTo;
-        StallToldTo = IsStalled && !isTaskClosed ? Stall.AudienceAfter(before, CurrentRound.Author) : StallAudience.Nobody;
-        return StallToldTo > before ? new Stall(CurrentRound.DeciderId!.Value, StallToldTo == StallAudience.Author ? CurrentRound.AuthorId : null) : null;
     }
 
     /// <summary>Whether the date the answer is wanted by passed while the decider is waited on.</summary>

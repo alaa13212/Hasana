@@ -456,11 +456,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        long[] leads = stalls.Any(stall => stall.AuthorId is null) ? await TeamLeadsForAsync(task.AssigningTeamId, cancellationToken) : [];
         List<Delivery> deliveries = stalls
-            .SelectMany(stall => stall.AuthorId is { } authorId ? [(stall.PersonId, RecipientId: authorId)] : leads.Select(leadId => (stall.PersonId, RecipientId: leadId)))
-            .DistinctBy(told => told.RecipientId)
-            .GroupBy(told => told.PersonId, told => told.RecipientId)
+            .DistinctBy(stall => stall.MoverId)
+            .GroupBy(stall => stall.PersonId, stall => stall.MoverId)
             .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.Key, TaskId = task.Id, At = now }, told.ToArray()))
             .ToList();
         await DeliverAsync(deliveries, cancellationToken);

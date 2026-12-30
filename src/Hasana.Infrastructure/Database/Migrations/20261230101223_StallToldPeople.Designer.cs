@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230093028_StallAudiences")]
-partial class StallAudiences
+[Migration("20261230101223_StallToldPeople")]
+partial class StallToldPeople
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -6107,9 +6107,10 @@ partial class StallAudiences
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
 
-                b.Property<int>("StallToldTo")
-                    .HasColumnType("integer")
-                    .HasColumnName("stall_told_to");
+                b.PrimitiveCollection<long[]>("StallToldIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("stall_told_ids");
 
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
@@ -6328,9 +6329,10 @@ partial class StallAudiences
                     .HasColumnType("text")
                     .HasColumnName("search_text");
 
-                b.Property<int>("StallToldTo")
-                    .HasColumnType("integer")
-                    .HasColumnName("stall_told_to");
+                b.PrimitiveCollection<long[]>("StallToldIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("stall_told_ids");
 
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")

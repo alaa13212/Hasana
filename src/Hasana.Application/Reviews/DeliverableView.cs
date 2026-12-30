@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.People;
 using Hasana.Application.Teams;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -48,7 +49,7 @@ public sealed record DeliverableView(
     public bool IsAuthorDeactivated { get; init; }
 
     /// <summary>The leads who have the move while it is stalled and its Author is deactivated, by name; none otherwise or when no team has one.</summary>
-    public IReadOnlyList<PersonSummary> StallAskers { get; init; } = [];
+    public IReadOnlyList<PersonSummary> StallLeads { get; init; } = [];
 
     /// <summary>The Required reviewers who can no longer review and whom nobody stands in for: those the round that waits goes without, or the next one would when the reader may ask for it.</summary>
     public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
@@ -70,6 +71,9 @@ public sealed record DeliverableView(
     /// <summary>The reviewers the next round asks again.</summary>
     [JsonIgnore]
     public IEnumerable<ReviewerView> AskedAgain => Reviewers.Where(reviewer => !reviewer.IsDeactivated && LeftOut.Concat(UnableRequired).All(person => person.Id != reviewer.Person.Id));
+
+    /// <summary>Whether asking somebody else is up to the person with <paramref name="personId" /> while it is stalled, provided they may change it: one of <see cref="StallLeads" />, or anybody when there are none.</summary>
+    public bool IsStallMoveOf(long? personId) => IsStalled && (StallLeads.Count == 0 || StallLeads.Any(lead => lead.Id == personId));
 
     /// <summary>
     ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
@@ -101,7 +105,7 @@ public sealed record DeliverableView(
             CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
-            StallAskers = deliverable.IsStalled && current.Author.IsDeactivated ? reading.StallAskers : [],
+            StallLeads = deliverable.IsLeftToLeads(reading.Viewer.IsTaskClosed) ? reading.StallLeads : [],
             UnableRequired = reading.UnableRequired,
             Declines = deliverable.IsPending ? reading.Declines.Where(decline => !deliverable.IsReviewer(decline.Person.Id)).ToList() : [],
             LeftOut = reviewers.Where(reviewer => reading.LeftOutIds.Contains(reviewer.PersonId) && reading.UnableRequired.All(person => person.Id != reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
