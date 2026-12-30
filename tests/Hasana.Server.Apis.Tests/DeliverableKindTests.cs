@@ -203,6 +203,31 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
     }
 
     [Fact]
+    public async Task A_review_type_form_opened_before_the_kind_was_given_up_still_saves_and_preselects_the_kind_that_counts()
+    {
+        long artLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = artLink, Name = "Art page" }, Ct);
+        await Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, artLink, Ct);
+
+        await Cast.Lina.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.ArtId, Name = "Art check", DeliverableKindId = artLink }, Ct);
+
+        TeamPolicies policies = await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct);
+        Assert.Equal((await LinkKindAsync(Cast.ArtId)).Id, Assert.Single(policies.ReviewTypes).DeliverableKindId);
+    }
+
+    [Fact]
+    public async Task Two_leads_giving_up_a_kind_at_once_leave_the_team_one_of_its_own()
+    {
+        long artLink = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await Cast.Lina.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = artLink, Name = "Art page" }, Ct);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Cast.Lina.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, artLink, Ct)));
+
+        await using HasanaDbContext db = Cast.Workspace.Server.OpenDatabase();
+        Assert.Equal(1, await db.DeliverableKinds.CountAsync(kind => kind.TeamId == Cast.ArtId && kind.IsBuiltIn && kind.Carries == DeliverableCarries.Link && !kind.IsReplaced, Ct));
+    }
+
+    [Fact]
     public async Task A_team_with_no_team_above_goes_back_to_Hasanas_own_kinds()
     {
         TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));

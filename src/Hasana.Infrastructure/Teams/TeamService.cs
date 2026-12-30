@@ -320,7 +320,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         type.DeliverableKindId = isWork ? form.DeliverableKindId : null;
     }
 
-    /// <summary>Refuses a preselected kind that the team and the teams above it do not have, or that carries a pull request.</summary>
+    /// <summary>Refuses a preselected kind that the team and the teams above it never had, or that carries a pull request. A replaced one stands for the kind that counts in its place.</summary>
     private async Task RequirePreselectableAsync(ReviewTypeForm form, CancellationToken cancellationToken)
     {
         if (form.DeliverableKindId is not { } kindId || form.Kind != ReviewKind.WorkReview)
@@ -328,7 +328,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] teamIds = tree.SelfAndAbove(form.TeamId);
-        DeliverableKind? kind = await db.DeliverableKinds.Current().AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == kindId && teamIds.Contains(candidate.TeamId), cancellationToken);
+        DeliverableKind? kind = await db.DeliverableKinds.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == kindId && teamIds.Contains(candidate.TeamId), cancellationToken);
         if (kind is null || kind.IsMirrored)
             throw new RefusedException(Refusal.UnknownDeliverableKind);
     }

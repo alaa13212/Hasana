@@ -96,7 +96,7 @@
                 <DeliverableKindsSection TeamId="TeamId" Kinds="_policies.Shown.DeliverableKinds" CanEdit="CanEdit" HasTeamAbove="_policies.Shown.HasTeamAbove"
                                          Save="SaveKindAsync" Follow="FollowKindAsync" OnChanged="LoadAsync"/>
 
-                <ReviewTypesSection @key="_follows" TeamId="TeamId" Types="_policies.Shown.ReviewTypes" Kinds="_policies.Shown.DeliverableKinds" CanEdit="CanEdit" Save="SaveTypeAsync" Remove="RemoveTypeAsync" OnChanged="LoadAsync"/>
+                <ReviewTypesSection TeamId="TeamId" Types="_policies.Shown.ReviewTypes" Kinds="_policies.Shown.DeliverableKinds" CanEdit="CanEdit" Save="SaveTypeAsync" Remove="RemoveTypeAsync" OnChanged="LoadAsync"/>
 
                 <PageSection Id="team-policy-changes" Heading="@Localizer["ChangeList"]">
                     <TeamPolicyChangeList Changes="_policies.Shown.Changes"/>
@@ -115,9 +115,6 @@
 
     /// <summary>The id of what was added last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
-
-    /// <summary>How often the team was made to follow the team above again in a kind; the forms of the Review types are filled anew each time.</summary>
-    private int _follows;
 
     /// <summary>The Triage target the preview tells, in working days.</summary>
     private int PreviewedTarget => Math.Max(1, _form.TriageTargetWorkingDays);
@@ -206,12 +203,8 @@
         return _policies.MakeAsync(policies => policies.With(kind), () => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None));
     }
 
-    private async Task FollowKindAsync(DeliverableKindView kind)
-    {
-        await ActAsync(() => _policies.MakeAsync(policies => policies, () => TeamService.FollowUpperDeliverableKindAsync(TeamId, kind.Id, CancellationToken.None)));
-        _follows++;
-        StateHasChanged();
-    }
+    private Task FollowKindAsync(DeliverableKindView kind) =>
+        ActAsync(() => _policies.MakeAsync(policies => policies, () => TeamService.FollowUpperDeliverableKindAsync(TeamId, kind.Id, CancellationToken.None)));
 
     private bool IsOutside(PersonSummary person) => _members.All(member => member.PersonId != person.Id);
 

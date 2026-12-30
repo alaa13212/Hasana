@@ -35,7 +35,7 @@ public sealed class DeliverableKind : ITeamPolicyRow
     /// <summary>Whether the team saved it itself; a built-in kind it never saved gives way to the one a team above saved.</summary>
     public bool IsSetByTeam { get; set; }
 
-    /// <summary>Whether its team follows the team above again; it then counts for nothing but the deliverables already of this kind.</summary>
+    /// <summary>Whether its team follows the team above again; it then shows only on the deliverables already of this kind, and a Review type that preselects it preselects the kind that counts instead.</summary>
     public bool IsReplaced { get; set; }
 
     public Team Team { get; set; } = null!;

@@ -106,12 +106,15 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         Assert.Contains("Web page", pane.Find("#follow-deliverable-kind-11-dialog p").TextContent);
         AssertFitsAPhone(pane);
 
+        await pane.Find("#new-review-type-fields-name").ChangeAsync("Draft");
+
         await pane.Find("#follow-deliverable-kind-11-confirm").ClickAsync();
 
         pane.WaitForAssertion(() => Assert.NotNull(pane.Find("#deliverable-kind-31")));
         Assert.Empty(pane.FindAll("[id^=follow-deliverable-kind]"));
         RecordedCall call = Assert.Single(Server.CallsTo<ITeamService>(service => service.FollowUpperDeliverableKindAsync(0, 0, default)));
         Assert.Equal((TEAM, 11L), (call.Argument<long>(), call.Argument<long>(1)));
+        Assert.Equal("Draft", pane.Find("#new-review-type-fields-name").GetAttribute("value"));
         await pane.Find("#edit-review-type-7-form").SubmitAsync();
         Assert.Equal(next.Id, Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveReviewTypeAsync(default!, default))).Argument<ReviewTypeForm>().DeliverableKindId);
     }
