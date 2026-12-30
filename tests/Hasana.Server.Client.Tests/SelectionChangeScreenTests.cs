@@ -317,6 +317,23 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Choose the project the task goes in.")]
+    [InlineData("ar", "اختر المشروع الذي توضع فيه المهمة.")]
+    public async Task Adding_to_no_project_asks_for_one_beside_the_choice(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await OpenAsync(page, "move");
+        await page.Find("#selection-add-to-project").ClickAsync();
+
+        await page.Find("#selection-form-project-form").SubmitAsync();
+
+        Assert.Equal(refusal, page.Find("#selection-project-refusal").TextContent);
+        Assert.Empty(Server.CallsTo<ISelectionService>(service => service.AddToProjectAsync(default!, default)));
+        Assert.DoesNotContain("selection-form-project", _elements.ClosedDialogs);
+    }
+
     [Fact]
     public async Task Only_the_projects_the_person_may_work_on_are_offered()
     {
@@ -367,7 +384,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         BlockingTask[] all = [new(21, "Set up the rig", Refusal.NotTheAssignee)];
-        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, all), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
+        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.HandOff, [new(21, "Set up the rig", Refusal.HandOffNotAllowed)]), new BlockedAction(SelectionAction.ReturnToIntake, all)], [], 0) { Links = [LinkOf(21)] });
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, 1));
         await _mouse.ToggleAsync("intake-task-21");
         await OpenAsync(page, "more");

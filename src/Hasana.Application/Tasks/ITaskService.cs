@@ -76,7 +76,7 @@ public interface ITaskService
 
     /// <summary>
     ///     Passes the caller's own open task to another team's Intake, adding them to its Request chain. Refuses
-    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />,
+    ///     with <see cref="Refusal.HandOffNotAllowed" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />,
     ///     <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.TeamRetired" />.
     /// </summary>
     Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken);

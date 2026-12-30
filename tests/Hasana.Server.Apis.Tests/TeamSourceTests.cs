@@ -325,7 +325,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await AssertRefusedAsync(Refusal.MissingGroupName, () => _source.MapGroupAsync(Map("  ", (_art, TeamRole.Lead)), Ct));
         await AssertRefusedAsync(Refusal.UnknownTeam, () => _source.MapGroupAsync(Map("art-staff", (TestWorkspace.UNKNOWN_ID, TeamRole.Lead)), Ct));
-        await AssertRefusedAsync(Refusal.UnknownTeam, () => _source.MapGroupAsync(new GroupMappingForm { Group = "art-staff" }, Ct));
+        await AssertRefusedAsync(Refusal.MissingTeam, () => _source.MapGroupAsync(new GroupMappingForm { Group = "art-staff" }, Ct));
         await AssertRefusedAsync(Refusal.UnknownRole, () => _source.MapGroupAsync(Map("art-staff", (_art, (TeamRole)42)), Ct));
         await AssertRefusedAsync(Refusal.UnknownGroupMapping, () => _source.UnmapGroupAsync(9999, Ct));
         Assert.Empty((await _source.GetAsync(Ct)).Mappings);

@@ -316,7 +316,7 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         await AssertRefusedAsync(Refusal.UnknownTeam, () => _admin.Teams.GetMembersAsync(TestWorkspace.UNKNOWN_ID, Ct));
         await AssertRefusedAsync(Refusal.UnknownPerson,
             () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = TestWorkspace.UNKNOWN_ID, Role = TeamRole.Member }, Ct));
-        await AssertRefusedAsync(Refusal.UnknownPerson, () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, Role = TeamRole.Member }, Ct));
+        await AssertRefusedAsync(Refusal.MissingPerson, () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, Role = TeamRole.Member }, Ct));
         await AssertRefusedAsync(Refusal.UnknownRole,
             () => _admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = _admin.Id, Role = (TeamRole)42 }, Ct));
     }

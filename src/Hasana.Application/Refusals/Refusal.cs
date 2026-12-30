@@ -144,8 +144,14 @@ public enum Refusal
     /// <summary>The team name is empty, longer than the limit or holds a control character.</summary>
     MissingTeamName,
 
+    /// <summary>No team was picked.</summary>
+    MissingTeam,
+
     /// <summary>No team has this id.</summary>
     UnknownTeam,
+
+    /// <summary>No person was picked.</summary>
+    MissingPerson,
 
     /// <summary>No person in the workspace has this id.</summary>
     UnknownPerson,
@@ -195,6 +201,9 @@ public enum Refusal
     /// <summary>The task a move names as its neighbour is not another task of the section it moves to.</summary>
     NeighbourNotInSection,
 
+    /// <summary>No task was picked.</summary>
+    MissingTask,
+
     /// <summary>No task has this id.</summary>
     UnknownTask,
 
@@ -240,8 +249,20 @@ public enum Refusal
     /// <summary>The field kind is not Text, Number or Dropdown.</summary>
     UnknownFieldKind,
 
-    /// <summary>A Dropdown has no options, an option is blank, too long or holds a control character, two options share a name, or another kind has options.</summary>
-    InvalidFieldOptions,
+    /// <summary>A field that is no Dropdown has options.</summary>
+    FieldOptionsOutsideDropdown,
+
+    /// <summary>A Dropdown has no options.</summary>
+    MissingFieldOptions,
+
+    /// <summary>An option of a Dropdown is blank, too long or holds a control character.</summary>
+    MissingFieldOptionName,
+
+    /// <summary>Two options of a Dropdown share a name, ignoring case.</summary>
+    DuplicateFieldOption,
+
+    /// <summary>No field was picked.</summary>
+    MissingField,
 
     /// <summary>No custom field has this id, or no Portfolio field of a portfolio the person may read.</summary>
     UnknownField,
@@ -341,6 +362,9 @@ public enum Refusal
 
     /// <summary>Only a task's assignee returns it to the team's Intake.</summary>
     NotTheAssignee,
+
+    /// <summary>Only a task's assignee hands it off to another team.</summary>
+    HandOffNotAllowed,
 
     /// <summary>A closed task does not go back to the Intake, which lists open tasks only.</summary>
     ClosedTaskNotReturned,
@@ -1546,8 +1570,11 @@ public enum Refusal
     /// <summary>The person has given the task no Appreciation to change.</summary>
     UnknownAppreciation,
 
-    /// <summary>No project was picked for a new task.</summary>
+    /// <summary>No project was picked for a task to go in.</summary>
     MissingProject,
+
+    /// <summary>No project was picked for the copy of a Task template.</summary>
+    MissingTemplateProject,
 
     /// <summary>The email invited is that of a person who joined through a sign-in provider and has no password, and the workspace admin has not confirmed that the invite is for them.</summary>
     InviteNotConfirmed,

@@ -129,6 +129,9 @@
     private async Task ReadAsync()
     {
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+        if (WorkedTeams is [null, { } only])
+            _blank.TeamId ??= only;
+
         await ReadTemplatesAsync();
         if (TemplateId is not null)
             await StartFromAsync(TemplateId);

@@ -238,7 +238,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal(blocking, (await RefusedAsync(() => Of(_cast.Omar).ReturnToIntakeAsync(returned, Ct))).Tasks);
         SelectionStanding standing = await Of(_cast.Omar).GetStandingAsync([_sketch, _ink], Ct);
         Assert.Equal(blocking, standing.BlockingOf(SelectionAction.ReturnToIntake));
-        Assert.Equal(blocking, standing.BlockingOf(SelectionAction.HandOff));
+        Assert.Equal([new BlockingTask(_ink, "Ink", Refusal.HandOffNotAllowed)], standing.BlockingOf(SelectionAction.HandOff));
 
         await Lina.AcceptAsync(_ink, _cast.Omar.Id);
         await Of(_cast.Omar).ReturnToIntakeAsync(returned, Ct);

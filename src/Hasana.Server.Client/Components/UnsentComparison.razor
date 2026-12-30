@@ -1,3 +1,4 @@
+@implements IDisposable
 @using Hasana.Application.Refusals
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Browser
@@ -5,9 +6,11 @@
 @inject IUnsentTexts Unsent
 @inject IWrittenTexts Texts
 @inject IBrowserElements Elements
+@inject IConnection Connection
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<Modal Id="@Id" Title="@Localizer["CompareTextsTitle"]" BoxClass="compare-box">
+<Modal Id="@Id" Title="@Localizer["CompareTextsTitle"]" BoxClass="compare-box" OnClosed="() => _isOpen = false">
     @if (_newer is not null)
     {
         <p>@Localizer["CompareTextsIntro"]</p>
@@ -39,14 +42,19 @@
     private string _mine = string.Empty;
     private string _theirs = string.Empty;
     private int _opening;
+    private bool _isOpen;
+    private ConnectionReturn _connectionReturn = null!;
 
     /// <summary>The dialog's element id, which the ids of what is in it start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
+    public void Dispose() => _connectionReturn.Dispose();
+
     /// <summary>Shows <paramref name="mine" /> beside what now stands at <paramref name="place" />.</summary>
     public async Task OpenAsync(UnsentPlace place, string mine)
     {
+        _isOpen = true;
         _place = place;
         _mine = mine;
         _refusal = null;
@@ -56,7 +64,27 @@
         await Elements.ShowDialogAsync(Id);
     }
 
-    protected override void OnInitialized() => _answers = new EditContext(this);
+    protected override void OnInitialized()
+    {
+        _answers = new EditContext(this);
+        _connectionReturn = new ConnectionReturn(Connection, Clock, InvokeAsync, ForgetRefusalAsync);
+    }
+
+    /// <summary>Takes the refusal away, and reads the newer text when the open dialog is still without it.</summary>
+    private async Task ForgetRefusalAsync()
+    {
+        _refusal = null;
+        if (_isOpen && _newer is null)
+            await ReadNewerAsync();
+
+        StateHasChanged();
+    }
+
+    private void Keep(RefusedException refused)
+    {
+        _refusal = refused.Reason;
+        _connectionReturn.AwaitAfter(refused);
+    }
 
     private async Task ReadNewerAsync()
     {
@@ -73,7 +101,7 @@
         }
         catch (RefusedException refused)
         {
-            _refusal = refused.Reason;
+            Keep(refused);
         }
     }
 
@@ -89,7 +117,9 @@
             if (refused.Reason == Refusal.DescriptionChangedMeanwhile)
                 await ReadNewerAsync();
 
-            _refusal ??= refused.Reason;
+            if (_refusal is null)
+                Keep(refused);
+
             return;
         }
 

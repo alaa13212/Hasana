@@ -72,7 +72,7 @@ public sealed class TaskHomeTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = TestWorkspace.UNKNOWN_ID, ProjectId = _delivery }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = TestWorkspace.UNKNOWN_ID }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingProject, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _huda.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = _delivery, SectionId = sectionOfBacklog }, Ct));
     }
 

@@ -43,6 +43,37 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Choose a team.")]
+    [InlineData("ar", "اختر فريقًا.")]
+    public void A_project_without_a_team_asks_for_one_and_keeps_the_name(string code, string refusal)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+
+        page.Find("#project-name").Change("Ideas");
+        page.Find("#project-name").Closest("form")!.Submit();
+
+        Assert.Equal(refusal, page.Find("#project-team-refusal").TextContent);
+        Assert.Equal("Ideas", page.Find("#project-name").GetAttribute("value"));
+        Assert.Empty(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2")]
+    public void The_only_team_a_person_works_in_is_picked_already(string? template)
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.ENGINEERING ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE));
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+
+        if (template is not null)
+            page.Find("#project-template").Change(template);
+
+        Assert.Contains("Engineering", page.Find("#project-team").TextContent);
+    }
+
     [Fact]
     public void A_retired_team_is_offered_no_new_project()
     {

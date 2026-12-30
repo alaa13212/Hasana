@@ -8,6 +8,6 @@ public sealed class GoalTeamChoice
 {
     public long GoalTeamId { get; set; }
 
-    [Chosen(Refusal.UnknownTeam)]
+    [Chosen(Refusal.MissingTeam, Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
 }

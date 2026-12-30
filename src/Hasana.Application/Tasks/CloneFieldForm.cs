@@ -9,6 +9,6 @@ public sealed class CloneFieldForm
     public long ProjectId { get; set; }
 
     /// <summary>The id of the field to copy; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownField)]
+    [Chosen(Refusal.MissingField, Refusal.UnknownField)]
     public long? FieldId { get; set; }
 }

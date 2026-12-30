@@ -185,7 +185,7 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _mona.Id }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetMembersAsync(secret, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = TestWorkspace.UNKNOWN_ID }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingPerson, () => _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret }, Ct));
     }
 
     [Fact]

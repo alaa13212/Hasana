@@ -9,7 +9,7 @@ public sealed class MergeDuplicateForm
     public long TaskId { get; set; }
 
     /// <summary>The id of the task that stays; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTask)]
+    [Chosen(Refusal.MissingTask, Refusal.UnknownTask)]
     public long? OriginalId { get; set; }
 
     /// <summary>Whether the notices wait until the person closes the offer to undo the merge.</summary>

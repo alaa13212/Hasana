@@ -11,6 +11,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -141,6 +142,23 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         list.Find("#edit-comment-2").Click();
         Assert.Empty(list.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public async Task A_delete_refused_for_no_connection_loses_its_refusal_once_there_is_one()
+    {
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        Server.Refuse<ICommentService>(service => service.DeleteCommentAsync(0, default), Refusal.NoConnection);
+        AnswerOwnComment();
+        IRenderedComponent<TaskFeed> list = ShowComments();
+        await list.InvokeAsync(connection.Lose);
+        list.Find("#delete-comment-2").Click();
+        Assert.NotEmpty(list.FindAll("#comment-2 [role=alert]"));
+
+        await list.InvokeAsync(connection.Answer);
+
+        list.WaitForAssertion(() => Assert.Empty(list.FindAll("#comment-2 [role=alert]")));
+        Assert.Single(Server.CallsTo<ICommentService>(service => service.DeleteCommentAsync(0, default)));
     }
 
     [Fact]

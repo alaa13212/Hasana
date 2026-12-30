@@ -10,7 +10,7 @@ public sealed class ProjectRoleForm
     public long ProjectId { get; set; }
 
     /// <summary>The id of the person; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownPerson)]
+    [Chosen(Refusal.MissingPerson, Refusal.UnknownPerson)]
     public long? PersonId { get; set; }
 
     [NotBlank(Refusal.MissingProjectRole)]

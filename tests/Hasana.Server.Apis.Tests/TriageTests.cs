@@ -166,7 +166,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.MergeIntoItself, () => MergeAsync(_cast.Lina, (_task, _task)));
         await TestWorkspace.AssertRefusedAsync(Refusal.MergeIntoRejected, () => MergeAsync(_cast.Lina, (_task, rejected)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => MergeAsync(_cast.Lina, (_task, hidden)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTask,
             () => Intake(_cast.Lina).MergeAsync(new MergeDuplicateForm { TaskId = _task }, Ct));
     }
 
@@ -274,7 +274,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.AlreadyInThatIntake, () => ForwardAsync(_cast.Lina, (_task, _cast.EngineeringId)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => ForwardAsync(_cast.Lina, (_task, TestWorkspace.UNKNOWN_ID)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Intake(_cast.Lina).ForwardAsync(new SendToTeamForm { TaskId = _task }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTeam, () => Intake(_cast.Lina).ForwardAsync(new SendToTeamForm { TaskId = _task }, Ct));
     }
 
     [Fact]

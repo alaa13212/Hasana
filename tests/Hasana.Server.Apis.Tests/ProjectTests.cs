@@ -374,7 +374,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
 
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingProjectName, () => mona.CreateProjectAsync("  ", art));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.CreateProjectAsync("Ideas", TestWorkspace.UNKNOWN_ID));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingTeam, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectKind, () => mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Ideas", TeamId = art, Kind = (ProjectKind)42 }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = TestWorkspace.UNKNOWN_ID }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingSectionName,

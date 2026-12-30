@@ -9,6 +9,6 @@ public sealed class RelateTaskForm
     public long TaskId { get; set; }
 
     /// <summary>The id of the task to relate; null until one is picked.</summary>
-    [Chosen(Refusal.UnknownTask)]
+    [Chosen(Refusal.MissingTask, Refusal.UnknownTask)]
     public long? RelatedId { get; set; }
 }

@@ -213,7 +213,7 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => ActAsync(_member, services => services.GetRequiredService<ITaskService>().AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _cast.Mona.Id }, Ct)));
         await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => ActAsync(_member, services => services.GetRequiredService<ITaskDateService>().ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, new DateOnly(2026, 12, 17)), Ct)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.NotTheAssignee, () => ActAsync(_member, services => services.GetRequiredService<ITaskService>().HandOffAsync(new SendToTeamForm { TaskId = _task, TeamId = _cast.StudioId }, Ct)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.HandOffNotAllowed, () => ActAsync(_member, services => services.GetRequiredService<ITaskService>().HandOffAsync(new SendToTeamForm { TaskId = _task, TeamId = _cast.StudioId }, Ct)));
     }
 
     [Fact]

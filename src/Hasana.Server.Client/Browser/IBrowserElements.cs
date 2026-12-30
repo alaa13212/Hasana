@@ -82,6 +82,15 @@ public interface IBrowserElements
     /// <summary>Scrolls the page until the element with <paramref name="elementId" /> is at its top and moves focus to it.</summary>
     Task GoToAsync(string elementId);
 
+    /// <summary>
+    ///     Moves focus to the first refused answer of the form with <paramref name="formId" />, or to the refusal of the whole form when none is refused, and scrolls it into sight;
+    ///     nothing while the person writes elsewhere, or once they have left a form that saves by itself.
+    /// </summary>
+    Task GoToRefusalAsync(string formId);
+
+    /// <summary>Moves focus from a refusal of the form with <paramref name="formId" /> to its submit button, or to its first answer when it shows none; nothing while focus is elsewhere.</summary>
+    Task LeaveRefusalAsync(string formId);
+
     /// <summary>Waits until any of the element with <paramref name="elementId" /> is in sight; false when the page shows none, or takes it away first.</summary>
     Task<bool> WaitUntilInSightAsync(string elementId);
 

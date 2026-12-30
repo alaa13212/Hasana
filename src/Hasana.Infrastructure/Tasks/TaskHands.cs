@@ -391,7 +391,7 @@ internal sealed class TaskHands(
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             if (!AssignmentRule.MayPassOn(task.AssigneeId, actor.PersonId))
-                throw new RefusedException(Refusal.NotTheAssignee);
+                throw new RefusedException(Refusal.HandOffNotAllowed);
 
             if (task.IsClosed)
                 throw new RefusedException(Refusal.ClosedTaskNotHandedOff);
