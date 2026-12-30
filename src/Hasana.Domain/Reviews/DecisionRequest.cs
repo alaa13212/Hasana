@@ -20,7 +20,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
     /// <summary>Whether the task cannot be completed while the request is open.</summary>
     public bool IsRequired { get; set; }
 
-    /// <summary>The ids of those told that it is stalled, for as long as it is.</summary>
+    /// <summary>The ids of those told that it is stalled, kept while its round is ended or its task closed; empty once it goes on.</summary>
     public long[] StallToldIds { get; set; } = [];
 
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
@@ -60,6 +60,8 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
 
     /// <summary>Whether a decision is recorded.</summary>
     public bool IsDecided => CurrentRound.Outcome is { } outcome && DecisionRound.DECIDING_OUTCOMES.Contains(outcome);
+
+    bool IStallable.IsOver => CurrentRound.EndedAt is not null;
 
     long IStallable.StalledById => CurrentRound.DeciderId!.Value;
 

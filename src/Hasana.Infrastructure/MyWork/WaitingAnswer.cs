@@ -25,11 +25,11 @@ internal sealed class WaitingAnswer
     /// <summary>The reviewers whose verdict is waited for.</summary>
     public IReadOnlyList<long> ReviewerIds { get; init; } = [];
 
-    /// <summary>The person whose decision or answers are waited for; null for none.</summary>
+    /// <summary>The person whose decision or answers are waited for, or the lead who has to ask somebody else; null for none.</summary>
     public long? AnswererId { get; init; }
 
-    /// <summary>The leads who have to ask somebody else for it; empty while it is not stalled.</summary>
-    public IReadOnlyList<long> LeadIds { get; init; } = [];
+    /// <summary>The lead a stalled one is left to, also one who may not ask somebody else; null while it is not stalled.</summary>
+    public long? StallLeadId { get; init; }
 
     /// <summary>Whether the person with <paramref name="personId" /> owes it, with <paramref name="routers" /> being the people asked to act for each team.</summary>
     public bool IsOwedBy(long personId, IReadOnlyDictionary<long, long[]> routers) => OwersIn(routers).Contains(personId);
@@ -38,7 +38,7 @@ internal sealed class WaitingAnswer
     public IEnumerable<long> OwersIn(IReadOnlyDictionary<long, long[]> routers)
     {
         IEnumerable<long> asked = AnswererId is { } answererId ? ReviewerIds.Append(answererId) : ReviewerIds;
-        return asked.Concat(LeadIds).Concat(RoutersIn(routers));
+        return asked.Concat(RoutersIn(routers));
     }
 
     /// <summary>The ids of the people who owe it only by being asked to act for its team, with <paramref name="routers" /> being those people for each team.</summary>

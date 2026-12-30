@@ -79,42 +79,19 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
     /// <summary>What the leads have to ask somebody else for on the open tasks among <paramref name="taskIds" /> and those of the teams with <paramref name="teamIds" />.</summary>
     private async Task<IReadOnlyList<WaitingAnswer>> ReadStalledAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken)
     {
-        List<StalledRound> stalled =
-        [
-            .. await db.StalledReviewRounds()
-                .Select(round => new StalledRound
-                {
-                    TaskId = round.Deliverable.Review.TaskId,
-                    TeamId = round.Deliverable.Review.Task.AssigneeTeamId ?? round.Deliverable.Review.Task.Project.TeamId,
-                    ItemId = round.DeliverableId,
-                    AuthorId = round.AuthorId,
-                    AskedAt = round.SubmittedAt,
-                    ToldIds = round.Deliverable.StallToldIds,
-                })
-                .Where(round => taskIds.Contains(round.TaskId) || teamIds.Contains(round.TeamId)).ToListAsync(cancellationToken),
-            .. await db.StalledDecisionRounds()
-                .Select(round => new StalledRound
-                {
-                    TaskId = round.Request.TaskId,
-                    TeamId = round.Request.Task.AssigneeTeamId ?? round.Request.Task.Project.TeamId,
-                    ItemId = round.RequestId,
-                    AuthorId = round.AuthorId,
-                    AskedAt = round.AskedAt,
-                    ToldIds = round.Request.StallToldIds,
-                })
-                .Where(round => taskIds.Contains(round.TaskId) || teamIds.Contains(round.TeamId)).ToListAsync(cancellationToken),
-        ];
-        Dictionary<long, long[]> leads = await db.ReadNearestLeadsAsync(stalled.Select(round => round.TeamId).Distinct().ToArray(), cancellationToken);
-        return stalled.Select(round => new WaitingAnswer
+        List<StalledAsk> stalled = await db.StalledAsks().Where(ask => taskIds.Contains(ask.TaskId) || teamIds.Contains(ask.TeamId)).ToListAsync(cancellationToken);
+        Dictionary<long, long[]> leads = await db.ReadNearestLeadsAsync(stalled.Select(ask => ask.TeamId).Distinct().ToArray(), cancellationToken);
+        return stalled.Where(ask => leads[ask.TeamId].Contains(ask.ToldId)).Select(ask => new WaitingAnswer
         {
-            TaskId = round.TaskId,
+            TaskId = ask.TaskId,
             Kind = OwedKind.StalledAsk,
-            ItemId = round.ItemId,
+            ItemId = ask.ItemId,
             DueDate = null,
-            AuthorId = round.AuthorId,
+            AuthorId = ask.AuthorId,
             TeamId = null,
-            AskedAt = round.AskedAt,
-            LeadIds = leads[round.TeamId].Intersect(round.ToldIds).ToList(),
+            AskedAt = ask.AskedAt,
+            AnswererId = ask.CanAsk ? ask.ToldId : null,
+            StallLeadId = ask.ToldId,
         }).ToList();
     }
 
@@ -136,28 +113,7 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
         if (led.Length == 0)
             return answers;
 
-        IQueryable<OwedAnswer> stalledReviews = db.StalledReviewRounds()
-            .Where(round => round.Deliverable.StallToldIds.Contains(personId) && led.Contains(round.Deliverable.Review.Task.AssigneeTeamId ?? round.Deliverable.Review.Task.Project.TeamId))
-            .Select(round => new OwedAnswer { TaskId = round.Deliverable.Review.TaskId, Kind = OwedKind.StalledAsk, DueDate = null, AskedAt = round.SubmittedAt });
-        IQueryable<OwedAnswer> stalledDecisions = db.StalledDecisionRounds()
-            .Where(round => round.Request.StallToldIds.Contains(personId) && led.Contains(round.Request.Task.AssigneeTeamId ?? round.Request.Task.Project.TeamId))
-            .Select(round => new OwedAnswer { TaskId = round.Request.TaskId, Kind = OwedKind.StalledAsk, DueDate = null, AskedAt = round.AskedAt });
-        return answers.Concat(stalledReviews).Concat(stalledDecisions);
-    }
-
-    /// <summary>A round the leads of the team with <see cref="TeamId" />, which its task is in, have the move on once they were told.</summary>
-    private sealed class StalledRound
-    {
-        public required long TaskId { get; init; }
-
-        public required long TeamId { get; init; }
-
-        public required long ItemId { get; init; }
-
-        public required long AuthorId { get; init; }
-
-        public required DateTimeOffset AskedAt { get; init; }
-
-        public required long[] ToldIds { get; init; }
+        return answers.Concat(db.StalledAsks().Where(ask => ask.ToldId == personId && ask.CanAsk && led.Contains(ask.TeamId))
+            .Select(ask => new OwedAnswer { TaskId = ask.TaskId, Kind = OwedKind.StalledAsk, DueDate = null, AskedAt = ask.AskedAt }));
     }
 }

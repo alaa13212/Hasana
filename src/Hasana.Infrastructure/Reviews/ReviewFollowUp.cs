@@ -97,7 +97,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         return nextCopy;
     }
 
-    /// <summary>Puts <paramref name="task" /> on top of the My Tasks of each of the leads with <paramref name="leadIds" />, apart from its assignee, who had it there.</summary>
+    /// <summary>Puts <paramref name="task" /> on top of the My Tasks of each of the leads with <paramref name="leadIds" />, apart from its assignee.</summary>
     private async Task PutOnTopForLeadsAsync(TaskItem task, long[] leadIds, CancellationToken cancellationToken)
     {
         long[] comingToIds = leadIds.Where(leadId => leadId != task.AssigneeId).ToArray();

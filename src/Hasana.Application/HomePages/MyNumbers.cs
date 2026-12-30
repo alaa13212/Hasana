@@ -4,7 +4,8 @@ namespace Hasana.Application.HomePages;
 
 /// <summary>
 ///     How much work a person has: their open tasks, those of them that are late or wait on others, the tasks they completed within
-///     <see cref="NumberFilters.COMPLETED_DAYS" /> days, and the reviews, decisions and Wizard round answers they owe.
+///     <see cref="NumberFilters.COMPLETED_DAYS" /> days, the reviews, decisions and Wizard round answers they owe, and the stalled ones
+///     they have to ask somebody else for.
 /// </summary>
 public sealed record MyNumbers(int OpenCount, int LateCount, int CompletedCount, int OwedCount, int WaitingCount)
 {

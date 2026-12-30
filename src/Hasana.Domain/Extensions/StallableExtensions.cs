@@ -14,16 +14,17 @@ public static class StallableExtensions
         leadIds.Count > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
 
     /// <summary>
-    ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told of it before; they are noted as told until it is
-    ///     no longer stalled or its task is closed.
+    ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told of it before; they are noted as told until it goes
+    ///     on without the deactivated person, also while its round is ended or its task closed.
     /// </summary>
     public static IReadOnlyList<Stall> TakeStalls(this IStallable stallable, bool isTaskClosed, IReadOnlyList<long> leadIds)
     {
-        if (!stallable.IsStalled || isTaskClosed)
-        {
-            stallable.StallToldIds = [];
+        if (isTaskClosed || stallable.IsOver)
             return [];
-        }
+
+        stallable.ForgetEndedStall();
+        if (!stallable.IsStalled)
+            return [];
 
         IReadOnlyList<long> moverIds = stallable.IsLeftToLeads(isTaskClosed) ? leadIds : [stallable.AuthorId];
         long[] untold = moverIds.Except(stallable.StallToldIds).ToArray();
@@ -33,5 +34,12 @@ public static class StallableExtensions
         stallable.StallToldIds = [.. stallable.StallToldIds, .. untold];
         long stalledById = stallable.StalledById;
         return untold.Select(moverId => new Stall(stalledById, moverId)).ToList();
+    }
+
+    /// <summary>Forgets who was told of a stall when it is no longer stalled.</summary>
+    public static void ForgetEndedStall(this IStallable stallable)
+    {
+        if (!stallable.IsStalled && stallable.StallToldIds.Length > 0)
+            stallable.StallToldIds = [];
     }
 }
