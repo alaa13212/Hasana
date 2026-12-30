@@ -11,7 +11,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class SlackTieScreenTests : LocalisedContextBase
 {
-    private static readonly DailyCheckSettings ON = new(true, true, [new DailyCheckView(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH), false)]);
+    private static readonly DailyCheckSettings ON = new(true, true, [new DailyCheckView(4, "design-daily", new DailyCheckValues(new TimeOnly(13, 0), Language.ENGLISH, DailyCheckValues.FIRST_REASONS), false)], false);
     private static readonly PersonSummary HUDA = PersonSummary.Named(7, "Huda Karim");
     private static readonly PersonSummary OMAR = PersonSummary.Named(8, "Omar Salem");
     private static readonly SlackTieView HUDAS = new(21, "U1", "huda.k", HUDA.Id, HUDA.Name);
