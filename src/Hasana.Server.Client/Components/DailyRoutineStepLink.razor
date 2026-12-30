@@ -1,0 +1,39 @@
+@using Hasana.Domain.DailyRoutines
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IDailyRoutineGuide Guide
+
+<a id="@Id" class="@Class" href="@Step.PageOf()" aria-current="@(IsCurrent ? "step" : null)" @onclick="OpenAsync">@ChildContent</a>
+
+@code {
+    /// <summary>The step whose page it opens.</summary>
+    [Parameter, EditorRequired]
+    public DailyRoutineStep Step { get; set; }
+
+    /// <summary>The link's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether it is marked as the step to do now.</summary>
+    [Parameter]
+    public bool IsCurrent { get; set; }
+
+    /// <summary>Runs when the link is pressed, also for a tab or window of its own.</summary>
+    [Parameter]
+    public EventCallback OnPress { get; set; }
+
+    /// <summary>The words of the link.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private Task OpenAsync(MouseEventArgs args)
+    {
+        if (args is { CtrlKey: false, MetaKey: false, ShiftKey: false, AltKey: false })
+            Guide.Choose(Step);
+
+        return OnPress.InvokeAsync();
+    }
+}

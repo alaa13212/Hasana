@@ -7,7 +7,9 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @inject IDailyRoutineService Routine
+@inject IDailyRoutineGuide Guide
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
@@ -49,7 +51,7 @@
                     @foreach (DailyRoutineStepView step in _routine.Steps)
                     {
                         <li @key="step.Step">
-                            <a class="@($"daily-routine-step {(step.IsDone ? "is-done" : null)}".TrimEnd())" href="@PlaceOf(step.Step)" aria-current="@(step == _routine.NextStep ? "step" : null)" @onclick="ClosePanel">
+                            <DailyRoutineStepLink Id="@($"daily-routine-step-{step.Step}")" Class="@($"daily-routine-step {(step.IsDone ? "is-done" : null)}".TrimEnd())" Step="step.Step" IsCurrent="step == _routine.NextStep" OnPress="ClosePanel">
                                 <span class="daily-routine-mark" aria-hidden="true">
                                     @if (step.IsDone)
                                     {
@@ -58,14 +60,14 @@
                                 </span>
                                 <span class="daily-routine-name">@Localizer.Name(step.Step)</span>
                                 <span class="daily-routine-left">@LeftWords(step)</span>
-                            </a>
+                            </DailyRoutineStepLink>
                         </li>
                     }
                 </ol>
                 <RefusalAlert Refusal="Refusal" IsSmall="true"/>
                 <div class="daily-routine-foot">
                     <ActionButton Id="daily-routine-skip" Class="btn-ghost btn-sm" Text="@Localizer["DailyRoutineSkip"]" OnClick="SkipAsync"/>
-                    <a id="daily-routine-next" class="btn btn-primary btn-sm" href="@PlaceOf(_routine.NextStep!.Step)" @onclick="ClosePanel">@Localizer[_routine.DoneCount == 0 ? "DailyRoutineStart" : "DailyRoutineNext"]</a>
+                    <DailyRoutineStepLink Id="daily-routine-next" Class="btn btn-primary btn-sm" Step="_routine.NextStep!.Step" OnPress="ClosePanel">@Localizer[_routine.DoneCount == 0 ? "DailyRoutineStart" : "DailyRoutineNext"]</DailyRoutineStepLink>
                 </div>
             }
         </ChildContent>
@@ -173,8 +175,6 @@
         }
     }
 
-    private static string PlaceOf(DailyRoutineStep step) => step == DailyRoutineStep.Inbox ? InboxPage.ROUTE : MyTasksPage.ROUTE;
-
     private string LeftWords(DailyRoutineStepView step) => step switch
     {
         { IsDone: true } => Localizer["DailyRoutineStepDone"],
@@ -185,6 +185,7 @@
     /// <summary>Shows <paramref name="routine" />, and says that every step is done when no screen has said so.</summary>
     private void Take(DailyRoutineView routine)
     {
+        Guide.Take(routine);
         _shouldNoteSaid = routine.Phase == DailyRoutinePhase.FinishedUnsaid;
         _isSayingDone &= routine.FinishedDay is not null;
         if (_shouldNoteSaid && _saidDay != routine.FinishedDay)
@@ -199,10 +200,10 @@
             : null;
     }
 
-    /// <summary>Says for a while that every step of <paramref name="day" /> is done.</summary>
+    /// <summary>Says for a while that every step of <paramref name="day" /> is done, unless the bar on the page says it.</summary>
     private void SayDone(DateOnly? day)
     {
-        _isSayingDone = true;
+        _isSayingDone = !Guide.IsRoutineDone;
         _saidDay = day;
         _saying?.Dispose();
         _saying = Clock.CreateTimer(_ => InvokeAsync(StopSaying), null, SAYING, Timeout.InfiniteTimeSpan);
