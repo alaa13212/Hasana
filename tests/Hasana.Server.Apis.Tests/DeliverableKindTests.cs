@@ -443,7 +443,7 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
     }
 
     [Fact]
-    public async Task A_Review_type_preselects_a_kind_of_its_team_that_carries_a_link_or_a_file()
+    public async Task A_Review_type_preselects_a_kind_of_its_team_and_a_pull_request_only_while_the_team_offers_it()
     {
         long figma = await DefineAsync(Form("Figma file"));
         long pull = await Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.PullRequest);
@@ -453,13 +453,17 @@ public sealed class DeliverableKindTests(PostgresContainer postgres) : StudioTes
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverableKind, () => Cast.Lina.Teams.SaveReviewTypeAsync(type, Ct));
         type.DeliverableKindId = figma;
         await Cast.Lina.Teams.SaveReviewTypeAsync(type, Ct);
+        await Cast.Workspace.TurnOnPullRequestKindAsync(Cast.ArtId);
+        await Cast.Lina.Teams.SaveReviewTypeAsync(new ReviewTypeForm { TeamId = Cast.ArtId, Name = "Code review", DeliverableKindId = pull }, Ct);
         await Cast.Lina.AssignAsync(Cast.TaskId, Cast.Mona.Id);
         await Cast.Mona.HandOffAsync(Cast.TaskId, Cast.EngineeringId);
         await Cast.Rami.AcceptAsync(Cast.TaskId, Cast.Omar.Id);
 
-        OfferedReviewType offered = Assert.Single((await Cast.Omar.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Types);
+        IReadOnlyList<OfferedReviewType> types = (await Cast.Omar.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).Types;
+        OfferedReviewType offered = types.Single(candidate => candidate.Name == "Art check");
 
         Assert.Equal(figma, offered.DeliverableKindId);
+        Assert.Null(types.Single(candidate => candidate.Name == "Code review").DeliverableKindId);
         await Cast.Omar.Reviews.RequestApprovalAsync(new RequestApprovalForm
         {
             TaskId = Cast.TaskId,

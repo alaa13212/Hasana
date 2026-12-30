@@ -43,9 +43,6 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
             }
 
             DeliverableKind kind = await RequireOfferedAsync(task, kindId, cancellationToken);
-            if (kind.IsMirrored && form.TypeId is not null)
-                throw new RefusedException(Refusal.DeliverableKindCarriesOther);
-
             Require(kind.Check(value));
             asked[form] = kind;
         }

@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
+@using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
@@ -133,6 +134,7 @@
     {
         DecisionRequestForm => "decision-question",
         _ when IsTaken(Picked) => NOTE_ID,
+        RequestApprovalForm { Deliverables: [{ IsPullRequestKind: true, PullRequestUrl.Length: 0 }] } => ReviewRequestFields.FIRST_PULL_REQUEST_ID,
         RequestApprovalForm { Deliverables: [{ ReviewerIds.Count: 0, TeamId: null }] } when _didOpen && !ReferenceEquals(_options, ReviewRequestOptions.None) && _options is { SuggestedId: null, Required.Count: 0 } =>
             ReviewRequestFields.FIRST_REVIEWER_ID,
         _ => null,
@@ -202,14 +204,17 @@
     private RequestApprovalForm ReviewOf(OfferedReviewType type)
     {
         DeliverableView? asked = AskedBefore(type.Id);
+        DeliverableKindView? kind = _options.Kinds.FirstOrDefault(offered => offered.Id == type.DeliverableKindId);
+        bool isPullRequest = kind is not null && kind.Carries.IsMirrored();
         DeliverableForm part = asked is null
             ? new DeliverableForm
             {
-                ReviewerIds = type.ReviewerId is { } reviewerId ? [reviewerId] : [],
-                TeamId = type.TeamId,
-                Rule = type.Rule,
+                ReviewerIds = type.ReviewerId is { } reviewerId && !isPullRequest ? [reviewerId] : [],
+                TeamId = isPullRequest ? null : type.TeamId,
+                Rule = isPullRequest ? default : type.Rule,
                 ApprovalsAsked = type.ApprovalsAsked,
-                KindId = _options.Kinds.Any(kind => kind.Id == type.DeliverableKindId) ? type.DeliverableKindId : null,
+                KindId = kind?.Id,
+                IsPullRequestKind = isPullRequest,
             }
             : new DeliverableForm
             {
@@ -220,6 +225,7 @@
                 Rule = asked.Rule,
                 ApprovalsAsked = ApprovalsAskedAgain(asked),
                 Link = asked.Link,
+                PullRequestUrl = asked.PullRequestLeftToGitHub?.Url ?? string.Empty,
             };
         part.TypeId = type.Id;
         part.DueDate = type.DueDate;

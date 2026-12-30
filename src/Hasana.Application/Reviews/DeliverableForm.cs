@@ -43,8 +43,13 @@ public sealed class DeliverableForm : DueFormBase
     /// <summary>
     ///     The address of the GitHub pull request the deliverable is, which GitHub then decides; empty for any other work.
     /// </summary>
+    [NotBlank(Refusal.InvalidPullRequestAddress, When = nameof(IsPullRequest))]
     [MaxTextLength(Refusal.InvalidPullRequestAddress, PullRequest.MAX_ADDRESS_LENGTH)]
     public string PullRequestUrl { get; set; } = string.Empty;
+
+    /// <summary>Whether the kind picked for the deliverable carries a pull request, whose address may still be missing.</summary>
+    [JsonIgnore]
+    public bool IsPullRequestKind { get; set; }
 
     /// <summary>The people named; those a project rule requires are added to them unless the deliverable is optional.</summary>
     [NotEmpty(Refusal.MissingReviewer, When = nameof(IsAskedOfReviewers))]
@@ -72,7 +77,7 @@ public sealed class DeliverableForm : DueFormBase
     public bool HasNoTeam => TeamId is null;
 
     /// <summary>Whether the deliverable is a pull request.</summary>
-    public bool IsPullRequest => TypeId is null && !string.IsNullOrWhiteSpace(PullRequestUrl);
+    public bool IsPullRequest => IsPullRequestKind || !string.IsNullOrWhiteSpace(PullRequestUrl);
 
     /// <summary>Whether people are to be named to review it.</summary>
     public bool IsAskedOfReviewers => HasNoTeam && !IsPullRequest;
