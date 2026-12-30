@@ -11,4 +11,10 @@ internal readonly record struct NoticeWording(NoticeKind Kind, ActorKind ActorKi
 {
     /// <summary>Whether it tells of a verdict given in place of an earlier one.</summary>
     public bool IsVerdictChange { get; init; }
+
+    /// <summary>The name of the person a task was given to; null for one sent to a team, and for a notice of any other kind.</summary>
+    public string? GivenTo { get; init; }
+
+    /// <summary>Whether whoever gave the task took it on themselves.</summary>
+    public bool IsGivenToActor { get; init; }
 }

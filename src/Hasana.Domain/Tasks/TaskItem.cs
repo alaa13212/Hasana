@@ -7,6 +7,7 @@ using System.Linq.Expressions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
@@ -50,6 +51,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     private static readonly Expression<Func<TaskItem, bool>> MILESTONE_LATE_UNTOLD = task => task.MilestoneLateToldFor != task.DueDate;
 
     private static readonly Func<TaskItem, bool> IS_MILESTONE_LATE_UNTOLD = MILESTONE_LATE_UNTOLD.Compile();
+
+    /// <summary>Whether nobody checked yet, for its assignee, that an open task that is no Milestone is due on the given day, late, or late no longer.</summary>
+    private static readonly Expression<Func<TaskItem, DateOnly, bool>> DUE_NEWS = (task, today) =>
+        task.AssigneeId != null && task.ClosedAt == null && !task.IsMilestone
+        && ((task.DueDate == today && (task.DueToldFor != task.DueDate || task.DueToldToId != task.AssigneeId))
+            || (task.DueDate < today && (!task.IsLateTold || task.DueToldToId != task.AssigneeId))
+            || (task.DueDate > today && task.IsLateTold));
+
+    private static readonly Func<TaskItem, DateOnly, bool> HAS_DUE_NEWS = DUE_NEWS.Compile();
 
     /// <summary>The words of the description; null while nobody has read them.</summary>
     private string? _descriptionWords;
@@ -121,6 +131,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
+
+    /// <summary>The Due date last checked for an assignee, on its day or once it passed; null for none.</summary>
+    public DateOnly? DueToldFor { get; private set; }
+
+    /// <summary>The id of the assignee <see cref="DueToldFor" /> was checked for; null for none.</summary>
+    public long? DueToldToId { get; private set; }
+
+    /// <summary>Whether the task was late when it was last checked, and its assignee needs no more news of that until its Due date is ahead again.</summary>
+    public bool IsLateTold { get; private set; }
 
     /// <summary>The id of the person the task is assigned to; null while it has no assignee.</summary>
     public long? AssigneeId { get; set; }
@@ -258,6 +277,35 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
     public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => LATE_MILESTONE.With(today).And(MILESTONE_LATE_UNTOLD);
+
+    /// <summary>The tasks still to be checked on <paramref name="today" /> for being due, late or late no longer, those whose Due date is paused among them.</summary>
+    public static Expression<Func<TaskItem, bool>> DueNewsOn(DateOnly today) => DUE_NEWS.With(today);
+
+    /// <summary>
+    ///     The kind of the notice that tells the assignee, today on <paramref name="calendar" />, that the task is due or late, noted as told; null when they need not be told, as
+    ///     somebody who got the task when it was already late.
+    /// </summary>
+    public NoticeKind? TakeDueNews(WorkingCalendar calendar)
+    {
+        DateOnly today = calendar.Today;
+        if (!HAS_DUE_NEWS(this, today))
+            return null;
+
+        if (DueDate > today)
+        {
+            IsLateTold = false;
+            return null;
+        }
+
+        bool isDue = DueDate == today;
+        bool isToldDue = DueToldToId == AssigneeId && !IsLateTold;
+        bool didHaveItInTime = AssignedAt is { } at && calendar.DayOf(at) <= DueDate;
+        (DueToldFor, DueToldToId, IsLateTold) = (DueDate, AssigneeId, !isDue);
+        if (isDue)
+            return NoticeKind.TaskDue;
+
+        return isToldDue || didHaveItInTime ? NoticeKind.TaskLate : null;
+    }
 
     /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
     public override void Restore()

@@ -59,11 +59,11 @@ public sealed class ReviewTextTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Whoever_a_Verdict_already_tells_is_not_told_again_of_a_Mention()
+    public async Task Whoever_a_Verdict_would_tell_is_told_only_of_its_Mention_of_them()
     {
         await AnswerReviewAsync(Verdict.RequestChanges, $"[@x](hasana:person/{_mona.Id}) darker please");
 
-        Assert.Equal("⁨Huda Nasser⁩ requested changes to ⁨Sketch the hero⁩", (await OnlyItemAsync(_mona)).Text);
+        Assert.Equal("⁨Huda Nasser⁩ mentioned you in a review of ⁨Sketch the hero⁩", (await OnlyItemAsync(_mona)).Text);
     }
 
     [Fact]

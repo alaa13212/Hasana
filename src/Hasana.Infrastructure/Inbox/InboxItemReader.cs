@@ -38,7 +38,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(InboxReading reading, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
         (ReadScope scope, PrivateNames hidden) = reading;
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal).Include(item => item.ProjectTemplate).Include(item => item.TaskTemplate)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.GivenTo).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal).Include(item => item.ProjectTemplate).Include(item => item.TaskTemplate)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).Include(item => item.DecisionRounds).Include(item => item.Verdict).AsNoTracking().ToListAsync(cancellationToken);
         long[] taskIds = read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray();
@@ -99,6 +99,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate, IsOfMyRule: item.Rule is { Holder.IsPerson: true }, Givers: placed.Givers)
             {
                 IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null, Kind: not NoticeKind.WorkRejected },
+                GivenTo = item.GivenTo?.Name,
+                IsGivenToActor = item.GivenToId is { } givenToId && givenToId == item.ActorId,
             }
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,

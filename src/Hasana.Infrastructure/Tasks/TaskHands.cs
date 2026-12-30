@@ -497,6 +497,8 @@ internal sealed class TaskHands(
                 trace.Record.HeldAssignedToPersonId = assigneeId;
             else
                 await notices.ProduceAssignedAsync(task, assigneeId, cancellationToken);
+
+            await TellGivenAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         }
         else if (!isHandOff && task.AssigneeTeamId is { } fromTeamId && fromTeamId != placement.TeamId)
         {
@@ -578,6 +580,7 @@ internal sealed class TaskHands(
         else
             await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
 
+        await TellGivenAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         task.Place(placement, clock.GetUtcNow());
         DateMove dropped = task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward);
         if (dropped.IsMoved && trace is not null)
@@ -586,6 +589,10 @@ internal sealed class TaskHands(
         if (activity.RecordStartMoved(task, dropped) is { } startEntry)
             trace?.Entries.Add(startEntry);
     }
+
+    /// <summary>Tells those concerned that <paramref name="task" /> goes where <paramref name="arrival" /> says, unless its notices are held.</summary>
+    private Task TellGivenAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken) =>
+        arrival.Trace is { Ticket.IsNoticeHeld: true } ? Task.CompletedTask : notices.ProduceGivenAsync(GivenTask.Of(task, arrival.Placement), cancellationToken);
 
     /// <summary>Makes whoever sends <paramref name="task" />, which has no Requester yet, to the team <paramref name="arrival" /> names its Requester and Follower: the Actor, else its creator; for an Outside request only a person who sends it to another team.</summary>
     private async Task NameRequesterAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)
@@ -610,6 +617,7 @@ internal sealed class TaskHands(
             arrival.Trace?.Entries.Add(entry);
         }
 
+        await TellGivenAsync(task, arrival, cancellationToken);
         task.Place(task.IsMilestone ? arrival.Placement with { SuggestedAssigneeId = null } : arrival.Placement, clock.GetUtcNow());
     }
 

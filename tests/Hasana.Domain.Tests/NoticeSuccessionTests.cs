@@ -22,6 +22,9 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.TeamDecisionDueSoon, NoticeKind.TeamDecisionLate)]
     [InlineData(NoticeKind.GoalStatusUpdateDue, NoticeKind.GoalPeriodEndingWithUpdateDue)]
     [InlineData(NoticeKind.GoalPeriodEnding, NoticeKind.GoalPeriodEndingWithUpdateDue)]
+    [InlineData(NoticeKind.TaskDue, NoticeKind.TaskLate)]
+    [InlineData(NoticeKind.TaskLate, NoticeKind.TaskDue)]
+    [InlineData(NoticeKind.TaskCommented, NoticeKind.TaskCommented)]
     public void A_later_word_about_the_same_thing_takes_the_place_of_the_earlier(NoticeKind earlier, NoticeKind later) =>
         Assert.True(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 
@@ -34,6 +37,7 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.GoalPeriodEnding, NoticeKind.GoalStatusUpdateDue)]
     [InlineData(NoticeKind.PastTargetFinish, NoticeKind.StatusLate)]
     [InlineData(NoticeKind.MentionedYou, NoticeKind.MentionedYou)]
+    [InlineData(NoticeKind.TaskCommented, NoticeKind.MentionedYou)]
     public void What_asks_for_something_else_or_more_stays(NoticeKind earlier, NoticeKind later) =>
         Assert.False(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 

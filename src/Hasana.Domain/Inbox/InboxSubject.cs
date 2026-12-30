@@ -32,4 +32,10 @@ public enum InboxSubject
 
     /// <summary>The Target finish of a project.</summary>
     TargetFinish,
+
+    /// <summary>The Due date of a task of the reader's.</summary>
+    DueDate,
+
+    /// <summary>A task the reader asked for, now with an assignee.</summary>
+    Request,
 }

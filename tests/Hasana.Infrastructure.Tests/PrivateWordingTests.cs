@@ -43,6 +43,8 @@ public sealed class PrivateWordingTests
         {
             NoticeKind.GoalClosed => new[] { GoalStatus.Achieved, GoalStatus.PartlyAchieved, GoalStatus.Missed, GoalStatus.Dropped }.Select(result => aboutTask with { GoalResult = result }),
             NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam => Enum.GetValues<MentionPlace>().Select(place => aboutTask with { MentionedIn = place }),
+            NoticeKind.TaskGivenAway or NoticeKind.RequestAssigned =>
+                [aboutTask, aboutTask with { Team = null, GivenTo = "Omar" }, aboutTask with { GivenTo = "Omar" }, aboutTask with { GivenTo = "Sara", IsGivenToActor = true }],
             _ => [aboutTask, aboutTask with { Task = null }],
         };
     }

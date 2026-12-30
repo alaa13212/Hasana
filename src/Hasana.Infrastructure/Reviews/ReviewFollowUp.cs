@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -77,6 +78,9 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
         }
 
+        if (new StatusStep(transition.PreviousStatus, task.Status, task.IsMilestone).IsCompletion && record is not { IsNoticeHeld: true })
+            await notices.ProduceToRequesterAsync(task, NoticeKind.TaskCompleted, cancellationToken);
+
         if (transition.PreviousStatus.IsClosed() || !task.IsClosed)
             return null;
 
@@ -101,6 +105,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId) { AssigneeTeamId = back.TeamId });
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
+            await notices.ProduceGivenAsync(GivenTask.Of(task, new AssignmentPlacement(back.TeamId)), cancellationToken);
             activity.RecordStartMoved(task, task.SendToIntake(back.TeamId, clock.GetUtcNow()));
             return;
         }
@@ -109,8 +114,10 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (back.PersonId != actor.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 
+        AssignmentPlacement placement = new(back.TeamId, back.PersonId);
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
-        task.Place(new AssignmentPlacement(back.TeamId, back.PersonId), clock.GetUtcNow());
+        await notices.ProduceGivenAsync(GivenTask.Of(task, placement), cancellationToken);
+        task.Place(placement, clock.GetUtcNow());
         task.LeaveIntake();
     }
 

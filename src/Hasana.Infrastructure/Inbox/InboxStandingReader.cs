@@ -28,12 +28,13 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         StandingContext context = new(
             personId,
             rounds.ToLookup(round => round.InboxItemId),
-            await ReadPausedAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Assignment).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
+            await ReadPausedAsync(facts.Where(entry => entry.Facts.Subject is InboxSubject.Assignment or InboxSubject.Request).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
             facts.Any(entry => entry.Facts.Answerer == InboxAnswerer.Team) ? await ReadDispatchedTeamsAsync(personId, cancellationToken) : [],
             await ReadOwingAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.StatusUpdate).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken),
             await ReadAskingGoalsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.GoalReminder).Select(entry => entry.Item).ToList(), cancellationToken),
             await ReadLateMilestonesAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Milestone).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
-            await ReadLateProjectsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.TargetFinish).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken));
+            await ReadLateProjectsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.TargetFinish).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken),
+            await ReadDueTasksAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.DueDate).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken));
         long[] declineIds = items.Where(item => item.Kind == NoticeKind.ReviewDeclined).Select(item => item.Id).ToArray();
         IReadOnlyDictionary<long, string?> reasons = await db.ReadReasonsAsync(declineIds, [ActivityKind.ReviewDeclined], cancellationToken);
         return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context) is { } standing && reasons.TryGetValue(entry.Item.Id, out string? reason) ? standing with { Note = reason } : standing);
@@ -51,6 +52,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.GoalReminder => new AskedStanding(null, IsGoalWaiting(entry.Item, context) ? default : InboxItemStanding.SETTLED),
         InboxSubject.Milestone => new AskedStanding(null, entry.Item.TaskId is { } taskId && context.LateMilestones.Contains(taskId) ? default : InboxItemStanding.SETTLED),
         InboxSubject.TargetFinish => new AskedStanding(null, entry.Item.ProjectId is { } projectId && context.LateProjects.Contains(projectId) ? default : InboxItemStanding.SETTLED),
+        InboxSubject.DueDate => new AskedStanding(null, entry.Item.Task is { } task && task.AssigneeId == context.PersonId && context.DueTasks.Contains(task.Id) ? InboxItemStanding.DueOn(task.DueDate, moreCount: 0) : InboxItemStanding.SETTLED),
+        InboxSubject.Request => new AskedStanding(null, entry.Item.Task is { IsClosed: false } request ? DueUnlessPaused(request, context) : default),
         _ => default,
     };
 
@@ -75,8 +78,11 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         if (task is null || task.IsClosed || task.AssigneeId != context.PersonId)
             return InboxItemStanding.SETTLED;
 
-        return InboxItemStanding.DueOn(context.PausedTasks.Contains(task.Id) ? null : task.DueDate, moreCount: 0);
+        return DueUnlessPaused(task, context);
     }
+
+    private static InboxItemStanding DueUnlessPaused(TaskItem task, StandingContext context) =>
+        InboxItemStanding.DueOn(context.PausedTasks.Contains(task.Id) ? null : task.DueDate, moreCount: 0);
 
     /// <summary>Whether the project still owes a Status update that, when the reader is asked for it, is not another owner's to post.</summary>
     private static bool IsStatusUpdateWaiting(ItemFacts entry, StandingContext context) =>
@@ -175,6 +181,12 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             .ToDictionary(item => item.Id, item => open[item.GoalId!.Value].OwnerId);
     }
 
+    /// <summary>Those of the tasks that are open and due today or late, with a Due date that is not paused.</summary>
+    private async Task<HashSet<long>> ReadDueTasksAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        taskIds.Length == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar
+            ? []
+            : await db.TasksLateOn(calendar.Today.AddDays(1)).Where(task => taskIds.Contains(task.Id)).Select(task => task.Id).ToHashSetAsync(cancellationToken);
+
     /// <summary>Those of the tasks that are open Milestones past their date.</summary>
     private async Task<HashSet<long>> ReadLateMilestonesAsync(long[] taskIds, CancellationToken cancellationToken) =>
         taskIds.Length == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar
@@ -206,7 +218,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     }
 
     private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, Dictionary<long, long?> OwingProjects, Dictionary<long, long?> AskingGoals,
-        HashSet<long> LateMilestones, HashSet<long> LateProjects)
+        HashSet<long> LateMilestones, HashSet<long> LateProjects, HashSet<long> DueTasks)
     {
         /// <summary>Whether <paramref name="round" /> still waits for <paramref name="answerer" />.</summary>
         public bool IsWaiting(LinkedRound round, InboxAnswerer answerer) => answerer switch

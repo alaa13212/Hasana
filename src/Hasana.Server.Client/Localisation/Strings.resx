@@ -11055,6 +11055,9 @@
   <data name="NoticeTopicMentions" xml:space="preserve">
     <value>Mentions of you, or of a team you lead or dispatch for</value>
   </data>
+  <data name="NoticeTopicComments" xml:space="preserve">
+    <value>Comments on tasks assigned to you, asked for by you or followed</value>
+  </data>
   <data name="NoticeTopicRestOfActivity" xml:space="preserve">
     <value>The rest of Activity</value>
   </data>

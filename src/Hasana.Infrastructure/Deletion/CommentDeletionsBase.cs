@@ -27,6 +27,7 @@ internal abstract class CommentDeletionsBase<TComment> where TComment : Deletabl
                 throw new RefusedException(Refusal.DeletedWithin);
 
             comment.Restore();
+            await TellRestoredAsync(comment, cancellationToken);
         }, cancellationToken);
     }
 
@@ -55,6 +56,9 @@ internal abstract class CommentDeletionsBase<TComment> where TComment : Deletabl
 
     /// <summary>Whether the place with <paramref name="placeId" /> still stands, so a comment on it can come back.</summary>
     protected abstract Task<bool> PlaceStandsAsync(long placeId, CancellationToken cancellationToken);
+
+    /// <summary>Has what told of <paramref name="comment" /> tell of it again, now that it is restored, while its place is held.</summary>
+    protected virtual Task TellRestoredAsync(TComment comment, CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>What watches the place with <paramref name="placeId" />.</summary>
     protected abstract LiveItem LiveItemOf(long placeId);

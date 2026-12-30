@@ -551,6 +551,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<GoalReminderWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
+        services.AddHostedService<DueTaskWorker>();
         services.AddHostedService<DailyGoalValueWorker>();
         services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<OldRuleRunWorker>();

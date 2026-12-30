@@ -35,6 +35,7 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);
         await TakeUpMentionsAsync(added, words.Mentions, cancellationToken);
+        await notices.ProduceCommentAsync(added, words.Mentions, cancellationToken);
         return added;
     }
 
@@ -48,16 +49,18 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
         comment.Edit(edited.Body, clock.GetUtcNow());
         comment.Mentions.RemoveAll(mention => !edited.Mentions.Contains(new MentionLink(mention.Kind, mention.TargetId)));
         comment.Mentions.AddRange(added.Select(link => link.ToMention()));
-        if (added.Count > 0)
-            await TakeUpMentionsAsync(comment, added, cancellationToken);
+        if (added.Count == 0)
+            return;
+
+        await TakeUpMentionsAsync(comment, added, cancellationToken);
+        await notices.ProduceMentionsAsync(comment, added, cancellationToken);
     }
 
-    /// <summary>Has the people <paramref name="links" /> name follow the task of <paramref name="comment" /> and hear of it, and relates the tasks they name.</summary>
+    /// <summary>Has the people <paramref name="links" /> name follow the task of <paramref name="comment" />, and relates the tasks they name.</summary>
     private async Task TakeUpMentionsAsync(Comment comment, IReadOnlyList<MentionLink> links, CancellationToken cancellationToken)
     {
         MentioningTask mentioning = new(comment.TaskId, links);
         await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-        await notices.ProduceMentionsAsync(comment, links, cancellationToken);
         await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
     }
 

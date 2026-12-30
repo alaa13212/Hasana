@@ -124,15 +124,16 @@ public sealed class StatusUpdateCommentTests(PostgresContainer postgres) : IAsyn
         await CommentAsync(_omar, On(_update, $"[Mona](hasana:person/{_mona.Id}), [Sami](hasana:person/{_sami.Id}) and [Art](hasana:team/{_art})."));
 
         InboxItemView toAuthor = Assert.Single(await ToldAsync(_mona));
-        Assert.Equal((NoticeKind.CommentedOnStatusUpdate, _project), (toAuthor.Kind, toAuthor.ProjectId));
+        Assert.Equal((NoticeKind.MentionedInStatusUpdateComment, _project), (toAuthor.Kind, toAuthor.ProjectId));
         Assert.Contains("Spring release", toAuthor.Text);
         Assert.Equal([NoticeKind.MentionedInStatusUpdateComment], (await ToldAsync(_sami)).Select(item => item.Kind));
         Assert.Empty(await ToldAsync(_lina));
         Assert.Empty(await ToldAsync(_omar));
 
+        await CommentAsync(_omar, On(_update, "Well done."));
         await CommentAsync(_mona, On(_update, $"Thanks [Art](hasana:team/{_art})."));
 
-        Assert.Single(await ToldAsync(_mona));
+        Assert.Equal([NoticeKind.CommentedOnStatusUpdate, NoticeKind.MentionedInStatusUpdateComment], (await ToldAsync(_mona)).Select(item => item.Kind));
         Assert.Equal([NoticeKind.MentionedYourTeamInStatusUpdateComment, NoticeKind.MentionedInStatusUpdateComment], (await ToldAsync(_sami)).Select(item => item.Kind));
     }
 

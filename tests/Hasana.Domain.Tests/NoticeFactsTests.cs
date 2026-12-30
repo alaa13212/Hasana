@@ -110,6 +110,12 @@ public sealed class NoticeFactsTests
         { NoticeKind.ProjectDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectOverview },
         { NoticeKind.GoalDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.TemplateDescriptionReplaced, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Template },
+        { NoticeKind.TaskCommented, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.TaskCompleted, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.TaskGivenAway, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.RequestAssigned, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.Request, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.TaskDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.TaskLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.DueDate, InboxAnswerer.Reader, InboxPlace.Nothing },
     };
 
     [Theory]
@@ -134,7 +140,8 @@ public sealed class NoticeFactsTests
         Assert.Equal(
             [
                 NoticeKind.Assigned, NoticeKind.LandedInIntake, NoticeKind.ReviewApproved, NoticeKind.Declined, NoticeKind.MergedAsDuplicate, NoticeKind.TriageTargetPassed,
-                NoticeKind.BlockingTaskAdded, NoticeKind.BlockingTaskCompleted, NoticeKind.FormTaskUnassigned,
+                NoticeKind.BlockingTaskAdded, NoticeKind.BlockingTaskCompleted, NoticeKind.FormTaskUnassigned, NoticeKind.TaskCompleted, NoticeKind.TaskGivenAway,
+                NoticeKind.RequestAssigned,
             ],
             Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).CanGroup));
 
@@ -154,11 +161,13 @@ public sealed class NoticeFactsTests
             [(NoticeKind.ReviewRequested, NoticeStake.None), (NoticeKind.DecisionLate, NoticeStake.Assignee), (NoticeKind.QuestionAsked, NoticeStake.Requester)],
             [(NoticeKind.Assigned, NoticeStake.Requester)],
             [(NoticeKind.LandedInIntake, NoticeStake.None), (NoticeKind.TeamReviewRequested, NoticeStake.None), (NoticeKind.TriageTargetPassed, NoticeStake.Requester)],
-            [(NoticeKind.DueDateChanged, NoticeStake.Requester), (NoticeKind.ReviewApproved, NoticeStake.Assignee), (NoticeKind.BlockingTaskCompleted, NoticeStake.Assignee)],
+            [(NoticeKind.WorkRejected, NoticeStake.Requester), (NoticeKind.ReviewApproved, NoticeStake.Assignee), (NoticeKind.BlockingTaskCompleted, NoticeStake.Assignee)],
+            [(NoticeKind.DueDateChanged, NoticeStake.Requester), (NoticeKind.DueDateChangeUndone, NoticeStake.Requester)],
             [(NoticeKind.MentionedYou, NoticeStake.Requester)],
             [(NoticeKind.MentionedYourTeam, NoticeStake.Assignee)],
-            [(NoticeKind.DueDatePassedRequested, NoticeStake.Requester), (NoticeKind.DueDateExtendedPastRequested, NoticeStake.None), (NoticeKind.DueDateChangeUndone, NoticeStake.None)],
             [(NoticeKind.MilestoneLate, NoticeStake.None), (NoticeKind.QuestionAnswered, NoticeStake.None), (NoticeKind.BlockingTaskAdded, NoticeStake.Assignee), (NoticeKind.LeftInConflict, NoticeStake.Assignee)],
+            [(NoticeKind.DueDatePassedRequested, NoticeStake.Requester), (NoticeKind.DueDateExtendedPastRequested, NoticeStake.None), (NoticeKind.DueDateChangeUndone, NoticeStake.None)],
+            [(NoticeKind.TaskCommented, NoticeStake.Requester)],
         ];
 
         Assert.Equal(Enum.GetValues<NoticeWeight>().Order(),

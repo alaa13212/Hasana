@@ -1,12 +1,17 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
+using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -52,6 +57,48 @@ public sealed class PushJoinedMessageTests(PostgresContainer postgres) : PushTes
         string[] body = Of(Assert.Single(Service.MessagesOf(Phone)), "body").Split('\n');
         Assert.Equal("and 1 more about this task", body[0]);
         Assert.StartsWith("the newer", body[1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, true, "Sara Nasser approved Sketch the hero")]
+    [InlineData(true, false, "Sara Nasser gave your task Sketch the hero to Mona Al-Saud")]
+    [InlineData(false, true, "Sara Nasser approved Sketch the hero")]
+    [InlineData(false, false, "Sara Nasser sent your task Sketch the hero to Art")]
+    public async Task An_approval_that_returns_the_task_tells_its_assignee_who_has_it_now_behind_the_verdict(bool isGiverThere, bool isVerdictWanted, string title)
+    {
+        await ChooseAsync(NoticeTopic.RestOfActivity, true);
+        await ChooseAsync(NoticeTopic.WaitingOnOthers, isVerdictWanted);
+        await HandToHudaAsync();
+        TestWorkspace.Member sara = await Workspace.AddPersonToAsync("Sara Nasser", (ArtId, TeamRole.Member));
+        await Huda.RequestApprovalAsync(TaskId, sara);
+        await PassAsync(MINUTE);
+        int before = Service.MessagesOf(Phone).Count;
+        if (!isGiverThere)
+        {
+            await using HasanaDbContext db = Workspace.OpenDatabase();
+            await db.TeamMemberships.Where(seat => seat.PersonId == Mona.Id).ExecuteDeleteAsync(Ct);
+        }
+
+        await sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = TaskId, DeliverableId = await sara.FirstDeliverableIdAsync(TaskId), Round = 1, Verdict = Verdict.Approve }, Ct);
+        await PassAsync(MINUTE);
+
+        JsonObject message = Assert.Single(Service.MessagesOf(Phone).Skip(before));
+        Assert.Equal(title, Plain(Of(message, "title")));
+    }
+
+    [Fact]
+    public async Task A_comment_deleted_before_it_was_sent_does_not_send_the_one_before_it_again()
+    {
+        await Workspace.Server.Api<IFollowerService>(Huda.Browser).FollowTaskAsync(TaskId, Ct);
+        await MonaComments.AddCommentAsync(new NewCommentForm { TaskId = TaskId, Body = "Please check" }, Ct);
+        await PassAsync(MINUTE);
+        long oops = await MonaComments.AddCommentAsync(new NewCommentForm { TaskId = TaskId, Body = "Oops" }, Ct);
+        await MonaComments.DeleteCommentAsync(oops, Ct);
+
+        await PassAsync(MINUTE);
+
+        Assert.StartsWith("Please check", Of(Assert.Single(Service.MessagesOf(Phone)), "body"), StringComparison.Ordinal);
+        Assert.True(Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).IsNew);
     }
 
     [Fact]
@@ -128,6 +175,22 @@ public sealed class PushJoinedMessageTests(PostgresContainer postgres) : PushTes
 
         Assert.All(await HudaInbox.GetItemsAsync(InboxQueue.Activity, Ct), item => Assert.False(item.IsNew));
         Assert.True(Assert.Single(await monaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).IsNew);
+    }
+
+    /// <summary>Has Mona hand their task off to Engineering, whose lead gives it to Huda.</summary>
+    private async Task HandToHudaAsync()
+    {
+        long engineering = await Workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member rami = await Workspace.AddPersonToAsync("Rami Saleh", (engineering, TeamRole.Lead));
+        await using (HasanaDbContext db = Workspace.OpenDatabase())
+        {
+            db.TeamMemberships.Add(new TeamMembership { TeamId = engineering, PersonId = Huda.Id, Role = TeamRole.Member });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Mona.AssignAsync(TaskId, Mona.Id);
+        await Mona.HandOffAsync(TaskId, engineering);
+        await rami.AcceptAsync(TaskId, Huda.Id);
     }
 
     private async Task<DecisionRequestView> AskedAsync() => Assert.Single((await Mona.Tasks.GetTaskAsync(TaskId, Ct)).DecisionRequests!);
