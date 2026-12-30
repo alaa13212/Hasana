@@ -69,8 +69,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
             activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
-            foreach (long memberId in memberIds)
-                await notices.ProduceAddedToProjectAsync(project.Id, memberId, cancellationToken);
+            if (memberIds.Count > 0)
+                await notices.ProduceAddedToProjectAsync(project.Id, memberIds, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
             id = project.Id;
@@ -187,7 +187,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             await db.HoldActivePeopleAsync([personId], cancellationToken);
-            await AddAsMemberAsync(form.ProjectId, personId, cancellationToken);
+            await AddAsMembersAsync(form.ProjectId, [personId], cancellationToken);
         }, cancellationToken);
     }
 
@@ -392,17 +392,22 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (losses.Count == 0 || answer is not { ShouldAddAsMembers: true })
             return;
 
-        foreach (StandingLoss loss in losses)
-            await AddAsMemberAsync(changed.Id, loss.Person.Id, cancellationToken);
-
+        await AddAsMembersAsync(changed.Id, losses.Select(loss => loss.Person.Id).ToList(), cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
     }
 
-    /// <summary>Makes the person a Project member, who is told, unless they are one.</summary>
-    private async Task AddAsMemberAsync(long projectId, long personId, CancellationToken cancellationToken)
+    /// <summary>Makes each person who is not one yet a Project member, and tells them.</summary>
+    private async Task AddAsMembersAsync(long projectId, IReadOnlyList<long> personIds, CancellationToken cancellationToken)
     {
-        if (await members.AddToProjectAsync(projectId, personId, cancellationToken))
-            await notices.ProduceAddedToProjectAsync(projectId, personId, cancellationToken);
+        List<long> added = [];
+        foreach (long personId in personIds)
+        {
+            if (await members.AddToProjectAsync(projectId, personId, cancellationToken))
+                added.Add(personId);
+        }
+
+        if (added.Count > 0)
+            await notices.ProduceAddedToProjectAsync(projectId, added, cancellationToken);
     }
 
     private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)

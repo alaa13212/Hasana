@@ -5,10 +5,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -19,9 +22,11 @@ public sealed class StandingLossScreenTests : LocalisedContextBase
     private static readonly StandingLoss SARA = new(DefaultServerAnswers.SARA, null, true);
 
     private readonly StubBrowserElements _elements = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
 
     public StandingLossScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IBrowserElements>(_elements);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -137,7 +142,7 @@ public sealed class StandingLossScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_move_can_not_be_confirmed_while_it_is_checked_who_loses_something()
+    public async Task The_move_waits_for_the_check_of_who_loses_something_until_the_limit()
     {
         UseLanguage("en");
         AnswerPrivate();
@@ -148,6 +153,26 @@ public sealed class StandingLossScreenTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.True(page.Find("#owned-by-confirm").HasAttribute("disabled")));
         Assert.Contains("Checking who loses", page.Find("#owned-by-dialog").TextContent);
+
+        await page.InvokeAsync(() => _clock.Advance(ProjectTeamField.CHECK_LIMIT));
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#owned-by-confirm").HasAttribute("disabled")));
+        Assert.Contains("could not check who loses", page.Find("#owned-by-dialog").TextContent);
+    }
+
+    [Fact]
+    public void A_check_that_fails_leaves_the_move_to_be_confirmed()
+    {
+        UseLanguage("en");
+        AnswerPrivate();
+        Server.Fault<IProjectService>(service => service.GetTeamChangeLossesAsync(0, 0, default), new RemoteServiceException("fault", 500));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+
+        page.Pick("owned-by", 1);
+
+        page.WaitForAssertion(() => Assert.Contains("could not check who loses", page.Find("#owned-by-dialog").TextContent));
+        page.Find("#owned-by-confirm").Click();
+        page.WaitForAssertion(() => Assert.Null(Assert.Single(SentTeams()).Losses));
     }
 
     [Fact]

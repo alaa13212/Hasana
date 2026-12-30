@@ -15315,4 +15315,7 @@
   <data name="StandingLossChecking" xml:space="preserve">
     <value>جارٍ التحقق ممن يفقد دورًا أو مراجعة إلزامية…</value>
   </data>
+  <data name="StandingLossUnknown" xml:space="preserve">
+    <value>تعذّر التحقق ممن يفقد دورًا أو مراجعة إلزامية. إن وُجد أحد فستُسأل مجددًا قبل أن يتغير شيء.</value>
+  </data>
 </root>

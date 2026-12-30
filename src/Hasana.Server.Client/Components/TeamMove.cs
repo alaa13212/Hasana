@@ -16,6 +16,9 @@ internal sealed class TeamMove(long teamId, string teamName)
     /// <summary>Why it can not be told who loses something; null when it can.</summary>
     public Refusal? Refusal { get; set; }
 
+    /// <summary>Whether looking for who loses something failed or took too long.</summary>
+    public bool IsUnchecked { get; set; }
+
     /// <summary>Whether those who would lose something become Project members instead.</summary>
     public bool ShouldKeep { get; set; } = true;
 }

@@ -5,8 +5,8 @@ using Hasana.Domain.Projects;
 namespace Hasana.Infrastructure.Projects;
 
 /// <summary>
-///     Drops a person's standing entries in a project they may no longer read: their Project role, and their places as Required reviewer and as Follower in its Task templates.
-///     The Project activity records a role and a Required reviewer that went. A deactivated person loses only the role.
+///     Finds and drops a person's standing entries in a project they may no longer read: their Project role, and their places as Required reviewer and as Follower in its Task templates.
+///     The Project activity records a role and a Required reviewer that went. A deactivated person loses only the role. A Follower is dropped without being found first.
 /// </summary>
 internal interface IStandingEntries
 {

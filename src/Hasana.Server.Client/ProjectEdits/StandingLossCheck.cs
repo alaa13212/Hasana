@@ -8,7 +8,7 @@ internal sealed class StandingLossCheck
     /// <summary>Everyone the change was refused over, ordered by name; empty when it was not.</summary>
     public IReadOnlyList<StandingLoss> Unconfirmed { get; private set; } = [];
 
-    /// <summary>Runs <paramref name="send" />; false when it changed nothing, as people have to be asked about first.</summary>
+    /// <summary>Runs <paramref name="send" />; false when it was refused over people who are not confirmed yet.</summary>
     public async Task<bool> TrySendAsync(Func<Task> send)
     {
         try

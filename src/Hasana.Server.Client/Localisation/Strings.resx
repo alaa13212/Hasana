@@ -15315,4 +15315,7 @@
   <data name="StandingLossChecking" xml:space="preserve">
     <value>Checking who loses a role or a required review…</value>
   </data>
+  <data name="StandingLossUnknown" xml:space="preserve">
+    <value>Hasana could not check who loses a role or a required review. If somebody does, you are asked again before anything changes.</value>
+  </data>
 </root>
