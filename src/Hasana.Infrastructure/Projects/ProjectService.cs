@@ -69,8 +69,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
             activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
-            foreach (long memberId in memberIds)
-                await notices.ProduceAddedToProjectAsync(project.Id, memberId, cancellationToken);
+            if (memberIds.Count > 0)
+                await notices.ProduceAddedToProjectAsync(project.Id, memberIds, cancellationToken);
 
             await changes.SaveSoFarAsync(cancellationToken);
             id = project.Id;
@@ -114,9 +114,19 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             foreach (Form ownIntake in await db.Forms.IgnoreQueryFilters().Where(item => item.ProjectId == project.Id && item.IntakeTeamId == form.TeamId).ToListAsync(cancellationToken))
                 ownIntake.SendTo(new FormTarget(form.TeamId), form.TeamId);
 
+            await SettleLossesAsync(project, form.Losses, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             await standing.DropUnreadableAsync(entry => entry.ProjectId == project.Id, cancellationToken);
         }, cancellationToken);
+
+    public async Task<IReadOnlyList<StandingLoss>> GetTeamChangeLossesAsync(long projectId, long teamId, CancellationToken cancellationToken)
+    {
+        await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
+        await access.RequireCreateAsync(teamId, cancellationToken);
+        Project moved = await db.Projects.AsNoTracking().SingleAsync(project => project.Id == projectId, cancellationToken);
+        moved.TeamId = teamId;
+        return await standing.ReadLossesAsync(moved, cancellationToken);
+    }
 
     public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(() => ReadProjectAsync(query, cancellationToken));
 
@@ -177,8 +187,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             await db.HoldActivePeopleAsync([personId], cancellationToken);
-            if (await members.AddToProjectAsync(form.ProjectId, personId, cancellationToken))
-                await notices.ProduceAddedToProjectAsync(form.ProjectId, personId, cancellationToken);
+            await AddAsMembersAsync(form.ProjectId, [personId], cancellationToken);
         }, cancellationToken);
     }
 
@@ -226,10 +235,13 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         RefusalRules.Enforce(form);
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
-            ItemVisibility previous = await db.Projects.Where(project => project.Id == form.ProjectId).Select(project => project.Visibility).SingleAsync(cancellationToken);
+            Project changed = await db.Projects.AsNoTracking().SingleAsync(project => project.Id == form.ProjectId, cancellationToken);
+            ItemVisibility previous = changed.Visibility;
             if (previous == form.Visibility)
                 return;
 
+            changed.Visibility = form.Visibility;
+            await SettleLossesAsync(changed, form.Losses, cancellationToken);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.VisibilityChanged, previous, form.Visibility));
             await changes.UpdateInBulkAsync(
                 new BulkUpdate<Project>(db.Projects.Where(project => project.Id == form.ProjectId),
@@ -365,6 +377,37 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             : await FoldedByCallerIn(form.ProjectId).Where(fold => fold.SectionId == form.SectionId).ExecuteDeleteAsync(cancellationToken);
         if (changed > 0)
             reach.Record(db, [new LiveItem(LiveItemKind.Project, form.ProjectId)]);
+    }
+
+    /// <summary>
+    ///     Within the open change that leaves <paramref name="changed" /> as given, makes those who would lose their Project role or required review Project members when
+    ///     <paramref name="answer" /> says so; refuses with an <see cref="UnconfirmedStandingLossException" /> when it does not list them all.
+    /// </summary>
+    private async Task SettleLossesAsync(Project changed, StandingLossAnswer? answer, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StandingLoss> losses = await standing.HoldLossesAsync(changed, cancellationToken);
+        if (losses.Any(loss => answer?.ListedPersonIds.Contains(loss.Person.Id) != true))
+            throw new UnconfirmedStandingLossException(losses);
+
+        if (losses.Count == 0 || answer is not { ShouldAddAsMembers: true })
+            return;
+
+        await AddAsMembersAsync(changed.Id, losses.Select(loss => loss.Person.Id).ToList(), cancellationToken);
+        await changes.SaveSoFarAsync(cancellationToken);
+    }
+
+    /// <summary>Makes each person who is not one yet a Project member, and tells them.</summary>
+    private async Task AddAsMembersAsync(long projectId, IReadOnlyList<long> personIds, CancellationToken cancellationToken)
+    {
+        List<long> added = [];
+        foreach (long personId in personIds)
+        {
+            if (await members.AddToProjectAsync(projectId, personId, cancellationToken))
+                added.Add(personId);
+        }
+
+        if (added.Count > 0)
+            await notices.ProduceAddedToProjectAsync(projectId, added, cancellationToken);
     }
 
     private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)

@@ -15498,6 +15498,51 @@
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>{0} added tasks are hidden by the filter.</value>
   </data>
+  <data name="RefusalStandingLossNotConfirmed" xml:space="preserve">
+    <value>This change takes the role or required review of people in the project. Confirm it first.</value>
+  </data>
+  <data name="HandProjectTitle" xml:space="preserve">
+    <value>Change the owning team?</value>
+  </data>
+  <data name="HandProjectIntro" xml:space="preserve">
+    <value>{0} will own this project. Members of {1} who do not work on {0}'s projects can no longer change it.</value>
+  </data>
+  <data name="HandPrivateProjectNote" xml:space="preserve">
+    <value>They can no longer read it either, unless they are Project members.</value>
+  </data>
+  <data name="HandProject" xml:space="preserve">
+    <value>Change team</value>
+  </data>
+  <data name="MakePrivateTitle" xml:space="preserve">
+    <value>Make this project private?</value>
+  </data>
+  <data name="MakePrivateIntro" xml:space="preserve">
+    <value>Only people who work on {0}'s projects and Project members will be able to read it.</value>
+  </data>
+  <data name="MakePrivate" xml:space="preserve">
+    <value>Make private</value>
+  </data>
+  <data name="StandingLossIntro" xml:space="preserve">
+    <value>These people will lose their role or required review in it:</value>
+  </data>
+  <data name="StandingLossRole" xml:space="preserve">
+    <value>Role: {0}</value>
+  </data>
+  <data name="StandingLossReview" xml:space="preserve">
+    <value>Required reviewer</value>
+  </data>
+  <data name="StandingLossBoth" xml:space="preserve">
+    <value>Role: {0}, and required reviewer</value>
+  </data>
+  <data name="StandingLossKeep" xml:space="preserve">
+    <value>Add them as Project members</value>
+  </data>
+  <data name="StandingLossChecking" xml:space="preserve">
+    <value>Checking who loses a role or a required review…</value>
+  </data>
+  <data name="StandingLossUnknown" xml:space="preserve">
+    <value>Hasana could not check who loses a role or a required review. If somebody does, you are asked again before anything changes.</value>
+  </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>File or link left off the task: Asana did not give it or Hasana did not download it</value>
   </data>

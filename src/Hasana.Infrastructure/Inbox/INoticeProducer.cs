@@ -224,8 +224,8 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they are the Project owner of the project with <paramref name="projectId" />.</summary>
     Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
-    Task ProduceAddedToProjectAsync(long projectId, long personId, CancellationToken cancellationToken);
+    /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Project member of the project with <paramref name="projectId" />.</summary>
+    Task ProduceAddedToProjectAsync(long projectId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
     Task ProduceAddedToPortfolioAsync(long portfolioId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);

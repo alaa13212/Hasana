@@ -57,7 +57,7 @@ else
                     <PinButton Subject="new PinSubject(PinKind.Project, ProjectId)" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                 </Beside>
                 <Facts>
-                    <ProjectTeamField Id="owned-by" Project="detail" OnEdit="EditAsync"/>
+                    <ProjectTeamField Id="owned-by" Project="detail" Hand="HandAsync"/>
                     <span aria-hidden="true">·</span>
                     <span>@Localizer.Name(detail.Kind)</span>
                     <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
@@ -332,6 +332,15 @@ else
     {
         Lazy<Task> sending = new(() => Editor.SendAsync(edit));
         return ActAsync(() => Task.WhenAll(_changes.MakeAsync(detail => detail.With(edit), () => sending.Value), _overview.MakeAsync(overview => overview.With(edit), () => sending.Value)));
+    }
+
+    /// <summary>Hands the project to another team; answers everyone who loses something when that has to be confirmed first, and nobody otherwise.</summary>
+    private async Task<IReadOnlyList<StandingLoss>> HandAsync(ProjectEditBase.ToTeam handed)
+    {
+        StandingLossCheck check = new();
+        Lazy<Task<bool>> sending = new(() => check.TrySendAsync(() => Editor.SendAsync(handed)));
+        await ActAsync(() => Task.WhenAll(_changes.TryMakeAsync(detail => detail.With(handed), () => sending.Value), _overview.TryMakeAsync(overview => overview.With(handed), () => sending.Value)));
+        return check.Unconfirmed;
     }
 
     public Task PinAsync(bool isPinned)

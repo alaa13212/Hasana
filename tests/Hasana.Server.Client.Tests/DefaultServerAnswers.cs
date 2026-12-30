@@ -584,6 +584,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
         server.Answer<IProjectService>(service => service.RenameAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetTeamAsync(default!, default));
+        server.Answer<IProjectService, IReadOnlyList<StandingLoss>>(service => service.GetTeamChangeLossesAsync(0, 0, default), Array.Empty<StandingLoss>());
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));

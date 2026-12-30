@@ -167,7 +167,9 @@ public sealed class StandingEntryTests(PostgresContainer postgres) : TaskTemplat
 
     private Task RemoveMemberAsync(TestWorkspace.Member person) => Mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = Cast.ProjectId, PersonId = person.Id }, Ct);
 
-    private Task SetVisibilityAsync(ItemVisibility visibility) => Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = Cast.ProjectId, Visibility = visibility }, Ct);
+    /// <summary>Changes the project's Visibility, confirming that Omar and Lina may lose their places.</summary>
+    private Task SetVisibilityAsync(ItemVisibility visibility) =>
+        Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = Cast.ProjectId, Visibility = visibility, Losses = new StandingLossAnswer { ListedPersonIds = [Cast.Omar.Id, Cast.Lina.Id] } }, Ct);
 
     /// <summary>Makes <paramref name="people" /> the project's Required reviewers and the Followers of every task of its template.</summary>
     private async Task NameAsync(params TestWorkspace.Member[] people)

@@ -7,4 +7,7 @@ public sealed class ProjectTeamForm
 
     /// <summary>The id of the team that owns the project from now on.</summary>
     public long TeamId { get; set; }
+
+    /// <summary>What the caller answered about those who lose their Project role or required review; null when they were not asked.</summary>
+    public StandingLossAnswer? Losses { get; set; }
 }

@@ -15498,6 +15498,51 @@
   <data name="TasksHiddenByFilterOther" xml:space="preserve">
     <value>يخفي عامل التصفية {0} مهمة مضافة.</value>
   </data>
+  <data name="RefusalStandingLossNotConfirmed" xml:space="preserve">
+    <value>يُفقد هذا التغيير أشخاصًا أدوارهم في المشروع أو مراجعاتهم الإلزامية. أكّده أولًا.</value>
+  </data>
+  <data name="HandProjectTitle" xml:space="preserve">
+    <value>تغيير الفريق المالك؟</value>
+  </data>
+  <data name="HandProjectIntro" xml:space="preserve">
+    <value>سيملك {0} هذا المشروع. ولن يستطيع أعضاء {1} الذين لا يعملون على مشاريع {0} تغييره بعد ذلك.</value>
+  </data>
+  <data name="HandPrivateProjectNote" xml:space="preserve">
+    <value>ولن يستطيعوا قراءته أيضًا، إلا من أُضيف منهم إلى المشروع.</value>
+  </data>
+  <data name="HandProject" xml:space="preserve">
+    <value>تغيير الفريق</value>
+  </data>
+  <data name="MakePrivateTitle" xml:space="preserve">
+    <value>جعل هذا المشروع خاصًا؟</value>
+  </data>
+  <data name="MakePrivateIntro" xml:space="preserve">
+    <value>لن يستطيع قراءته إلا العاملون على مشاريع {0} ومن أُضيف إلى المشروع.</value>
+  </data>
+  <data name="MakePrivate" xml:space="preserve">
+    <value>جعله خاصًا</value>
+  </data>
+  <data name="StandingLossIntro" xml:space="preserve">
+    <value>سيفقد هؤلاء أدوارهم أو مراجعاتهم الإلزامية فيه:</value>
+  </data>
+  <data name="StandingLossRole" xml:space="preserve">
+    <value>الدور: {0}</value>
+  </data>
+  <data name="StandingLossReview" xml:space="preserve">
+    <value>مراجع إلزامي</value>
+  </data>
+  <data name="StandingLossBoth" xml:space="preserve">
+    <value>الدور: {0}، ومراجع إلزامي</value>
+  </data>
+  <data name="StandingLossKeep" xml:space="preserve">
+    <value>إضافتهم إلى المشروع ليحتفظوا بها</value>
+  </data>
+  <data name="StandingLossChecking" xml:space="preserve">
+    <value>جارٍ التحقق ممن يفقد دورًا أو مراجعة إلزامية…</value>
+  </data>
+  <data name="StandingLossUnknown" xml:space="preserve">
+    <value>تعذّر التحقق ممن يفقد دورًا أو مراجعة إلزامية. إن وُجد أحد فستُسأل مجددًا قبل أن يتغير شيء.</value>
+  </data>
   <data name="ImportReportKindTaskFileDropped" xml:space="preserve">
     <value>ملف أو رابط لم يُرفق بالمهمة لأن Asana لم تعطه أو لم ينزّله Hasana</value>
   </data>

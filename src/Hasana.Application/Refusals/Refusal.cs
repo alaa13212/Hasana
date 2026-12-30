@@ -1734,4 +1734,7 @@ public enum Refusal
 
     /// <summary>The person invited is deactivated, and has to be reactivated instead.</summary>
     InvitedPersonDeactivated,
+
+    /// <summary>A change of a project takes the Project role or required review of people the caller did not confirm.</summary>
+    StandingLossNotConfirmed,
 }
