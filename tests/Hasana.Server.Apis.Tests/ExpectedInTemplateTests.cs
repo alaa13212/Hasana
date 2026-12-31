@@ -188,14 +188,16 @@ public sealed class ExpectedInTemplateTests(PostgresContainer postgres) : TaskTe
     }
 
     [Fact]
-    public async Task The_assignee_of_a_task_is_not_newly_named_to_approve_and_one_named_before_stays()
+    public async Task An_approver_the_task_is_then_given_to_stays_whether_saved_between_or_not()
     {
-        long id = await Templates.CreateOfAsync(Expecting(Named("Hero", ExpectedApprover.Person(Sami.Id))));
-        await Templates.SaveAsync((Mona, id), tasks => tasks[0].Assignee = TemplateAssignee.Person(Sami.Id, Cast.ArtId));
+        TemplateTaskForm launch = Expecting(Named("Hero", ExpectedApprover.Person(Sami.Id)));
+        launch.Assignee = TemplateAssignee.Person(Sami.Id, Cast.ArtId);
+        long together = await Templates.CreateOfAsync(launch);
+        long apart = await Templates.CreateOfAsync(Expecting(Named("Hero", ExpectedApprover.Person(Sami.Id))));
+        await Templates.SaveAsync((Mona, apart), tasks => tasks[0].Assignee = TemplateAssignee.Person(Sami.Id, Cast.ArtId));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewReviewerNotAllowed, () => Templates.SaveAsync((Mona, id), tasks => tasks[0].Expected.Add(Named("Copy", ExpectedApprover.Person(Sami.Id)))));
-
-        Assert.Equal(ExpectedApprover.Person(Sami.Id), Assert.Single(await ItemsAsync(id)).Approver?.Who);
+        foreach (long id in new[] { together, apart })
+            Assert.Equal(ExpectedApprover.Person(Sami.Id), Assert.Single(await ItemsAsync(id)).Approver?.Who);
     }
 
     [Fact]

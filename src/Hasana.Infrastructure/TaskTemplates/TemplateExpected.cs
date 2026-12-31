@@ -40,7 +40,7 @@ internal sealed class TemplateExpected(HasanaDbContext db, IDeliverableKinds kin
 
                 ExpectedDeliverableValues added = values with { KindId = values.KindId == item?.KindId ? null : values.KindId, Approver = values.Approver == item?.NamedApprover ? null : values.Approver };
                 if (added is not { KindId: null, Approver: null })
-                    Require(added, (options ??= await ReadOptionsAsync(template, cancellationToken)).Without(wanted.Assignee));
+                    Require(added, options ??= await ReadOptionsAsync(template, cancellationToken));
 
                 item ??= new TemplateExpectedDeliverable { TaskTemplateTask = task };
                 (item.KindId, item.Name, item.Note, item.NamedApprover) = (values.KindId, values.Name, values.Note, values.Approver);
@@ -52,7 +52,7 @@ internal sealed class TemplateExpected(HasanaDbContext db, IDeliverableKinds kin
         }
     }
 
-    /// <summary>Refuses unless <paramref name="options" /> offer the kind and the approver that <paramref name="added" /> names.</summary>
+    /// <summary>Refuses unless <paramref name="options" /> offer the kind and the approver that <paramref name="added" /> names. The assignee of the task is let through: it may be given to them after they were named.</summary>
     private static void Require(ExpectedDeliverableValues added, ExpectedDeliverableOptions options)
     {
         if (added.KindId is { } kindId && options.Kinds.All(kind => kind.Id != kindId))
