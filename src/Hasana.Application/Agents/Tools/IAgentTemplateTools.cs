@@ -15,6 +15,7 @@ public interface IAgentTemplateTools
     [AgentTool("get_task_template", "Get a Task template", Access = AgentAccess.ReadOnly)]
     [Description("A Task template of a project you may read, or of a project template you may use, with the task it makes and then its subtasks, each after the one it is under and depth steps deep. " +
                  "startAfter and dueAfter count Working days from the day the template is used. assigneeKind says who a task is given to: a Person, a Team, User (whoever uses the template), Role (whoever fills a Template role) or Nobody. " +
+                 "expected lists what each task is expected to hand over, empty for nothing: its name, kind, note and approver, null for none. The approver's kind is Person, Team, Asker (whoever asks for the work when it is handed over), Role or Somebody (whoever hands it over names one); isApproverGone says the person is deactivated or the team retired. No tool changes that list. " +
                  "Projects you may not read are only counted. " + AgentToolText.INLINE_FILES)]
     Task<AgentTaskTemplate> GetTaskTemplateAsync([Description("The template's id.")] long templateId, CancellationToken cancellationToken);
 

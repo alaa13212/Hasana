@@ -7,18 +7,8 @@ using Hasana.Domain.Reviews;
 namespace Hasana.Application.Agents;
 
 /// <summary>An Expected deliverable of a task as an agent reads it: what is asked for, where it stands and what the agent's person may do with it now.</summary>
-/// <param name="Name">What it goes by: its own name, or that of its kind.</param>
-/// <param name="Carries">What its kind carries; null for one without a kind, which is handed over with nothing.</param>
-public sealed record AgentExpectedDeliverable(long Id, string Name, ExpectedState State, string? Kind, DeliverableCarries? Carries, string? Note)
+public sealed record AgentExpectedDeliverable(long Id, string Name, ExpectedState State, string? Kind, DeliverableCarries? Carries, string? Note) : AgentExpectedBase(Id, Name, Kind, Carries, Note)
 {
-    public long? KindId { get; init; }
-
-    /// <summary>The host its link must be on; null for any.</summary>
-    public string? LinkHost { get; init; }
-
-    /// <summary>Who is named to approve it; null for nobody.</summary>
-    public AgentExpectedApprover? Approver { get; init; }
-
     /// <summary>The person or team who would approve it now, whom a request that names nobody asks unless they make it themselves; null for nobody, and for one who cannot be worked out.</summary>
     public AgentExpectedApprover? ApproverNow { get; init; }
 
