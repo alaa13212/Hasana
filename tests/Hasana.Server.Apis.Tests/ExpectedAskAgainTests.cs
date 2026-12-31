@@ -32,6 +32,23 @@ public sealed class ExpectedAskAgainTests(PostgresContainer postgres) : Expected
     }
 
     [Fact]
+    public async Task The_assignee_is_no_new_reviewer_of_an_approved_item_and_stays_one_they_were()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await ExpectLinkAsync("Logo");
+        await RequestAsync(Cast.Mona, Asked(hero, Cast.Lina.Id), new DeliverableForm { Name = "Notes", ReviewerIds = [Cast.Lina.Id] });
+        await AnswerAsync(hero, Verdict.Approve);
+        IReadOnlyList<DeliverableView> asked = (await DetailAsync()).Review!.Deliverables;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotApprover,
+            () => ChangeAsync(Cast.Mona, new DeliverableForm { Id = asked[0].Id, Link = HERO, ReviewerIds = [Cast.Lina.Id, Cast.Huda.Id] }, Part(asked[1], Cast.Lina.Id)));
+
+        await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Lina.Id);
+        await ChangeAsync(Cast.Mona, Part(asked[0], Cast.Lina.Id), Part(asked[1], Cast.Lina.Id));
+        Assert.Equal([Cast.Lina.Id], (await DetailAsync()).Review!.Deliverables[0].Reviewers.Select(reviewer => reviewer.Person.Id));
+    }
+
+    [Fact]
     public async Task A_round_that_asked_the_approver_is_asked_again_as_it_was()
     {
         long hero = await SentBackAsync();

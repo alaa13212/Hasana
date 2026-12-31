@@ -55,6 +55,14 @@ public sealed record WorkReviewView(
     public WorkReviewView Changing(long deliverableId, Func<DeliverableView, DeliverableView> change) =>
         With(Deliverables.Select(deliverable => deliverable.Id == deliverableId ? change(deliverable) : deliverable).ToList());
 
+    /// <summary>The review as Expected deliverables that stood as <paramref name="before" /> says and stand as <paramref name="after" /> says now leave it: without those they let go of, unless approved.</summary>
+    public WorkReviewView LetGo(ExpectedDeliverablesView before, ExpectedDeliverablesView after) => this with
+    {
+        Deliverables = Deliverables.Select(deliverable => deliverable.Outcome != ReviewOutcome.Approved && before.StandingAs(deliverable.Id) is not null && after.StandingAs(deliverable.Id) is null
+            ? deliverable.SetAside()
+            : deliverable).ToList(),
+    };
+
     /// <summary>The review once <paramref name="person" /> cancelled its request.</summary>
     public WorkReviewView Cancelled(PersonSummary person) => this with { IsWithdrawn = true, CancelledBy = person, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
 

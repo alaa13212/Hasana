@@ -12,10 +12,10 @@ public sealed record ExpectedRow(ExpectedDeliverableView? Item, DeliverableView?
     /// <summary>What tells it from the other rows.</summary>
     public object Key => (Item is not null, Item?.Id ?? Deliverable!.Id);
 
-    /// <summary>The rows of <paramref name="items" /> in the order they were added, then of those of <paramref name="deliverables" /> nobody expected.</summary>
+    /// <summary>The rows of <paramref name="items" /> in the order they were added, then of those of <paramref name="deliverables" /> nobody expected, without what was set aside.</summary>
     public static IEnumerable<ExpectedRow> ListOf(IReadOnlyList<ExpectedDeliverableView> items, IReadOnlyList<DeliverableView> deliverables) =>
     [
         .. items.Select(item => new ExpectedRow(item, deliverables.FirstOrDefault(deliverable => deliverable.Id == item.DeliverableId))),
-        .. deliverables.Where(deliverable => items.All(item => item.DeliverableId != deliverable.Id)).Select(deliverable => new ExpectedRow(null, deliverable)),
+        .. deliverables.Where(deliverable => !deliverable.IsSetAside && items.All(item => item.DeliverableId != deliverable.Id)).Select(deliverable => new ExpectedRow(null, deliverable)),
     ];
 }

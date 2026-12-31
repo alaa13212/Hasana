@@ -257,8 +257,8 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
 
     private bool IsAnySettling(WorkReviewView review) => review.CanCancel != LastRead.Review?.CanCancel || review.Deliverables.Any(deliverable => PartOf(deliverable).IsSettling);
 
-    /// <summary>The deliverables of <paramref name="review" /> the person may change the request for: all but those of Expected deliverables marked Not needed.</summary>
-    private IEnumerable<DeliverableView> ChangeableIn(WorkReviewView review) => review.Deliverables.Where(deliverable => !LastRead.Expected.IsNotNeeded(deliverable.Id));
+    /// <summary>The deliverables of <paramref name="review" /> the person may change the request for: all but those of Expected deliverables marked Not needed and, beside a list, those set aside.</summary>
+    private IEnumerable<DeliverableView> ChangeableIn(WorkReviewView review) => review.Deliverables.Where(deliverable => !LastRead.Expected.IsNotNeeded(deliverable.Id) && !(deliverable.IsSetAside && LastRead.Expected.HasItems));
 
     /// <summary>The ids of those asked to review <paramref name="deliverable" /> who still may be, without the person and, for an Expected deliverable not approved yet, its assignee.</summary>
     private List<long> AskedIn(DeliverableView deliverable)

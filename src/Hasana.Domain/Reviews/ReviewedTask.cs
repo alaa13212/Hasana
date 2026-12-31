@@ -81,17 +81,21 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     /// <summary>
     ///     Follows a change at <paramref name="now" /> to Expected deliverables that stood as <paramref name="before" /> says: the review does without the Deliverable of one that
-    ///     is Not needed, gone or stands otherwise now, and waits again for that of one put back.
+    ///     is Not needed, gone or stands otherwise now, and waits again for that of one put back. Letting go of one that somebody objected to never approves the review.
     /// </summary>
     public ReviewTransition ChangeExpected(IReadOnlyList<ExpectedStanding> before, DateTimeOffset now)
     {
         WorkStatus status = Reviews.Status;
         foreach ((ExpectedDeliverable item, ExpectedState stood, Deliverable? deliverable) in before)
         {
+            if (item.Deliverable is { } current)
+                current.IsLetGo = false;
+
             if (deliverable is null || Reviews.Work is not { } review || !review.Deliverables.Contains(deliverable))
                 continue;
 
-            if (item.State == ExpectedState.NotNeeded || Reviews.ExpectedAs(deliverable) is null)
+            deliverable.IsLetGo = Reviews.ExpectedAs(deliverable) is null;
+            if (item.State == ExpectedState.NotNeeded || deliverable.IsLetGo)
                 review.SetAside(deliverable, now);
             else if (stood == ExpectedState.NotNeeded)
                 review.TakeUp(deliverable);

@@ -47,6 +47,9 @@ public sealed record DeliverableView(
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
 
+    /// <summary>Whether the review does without it since an Expected deliverable let go of it, while it was not approved.</summary>
+    public bool IsSetAside { get; init; }
+
     /// <summary>Whether the reader may give another verdict in place of the one they gave on the current round.</summary>
     public bool CanChangeVerdict { get; init; }
 
@@ -118,6 +121,7 @@ public sealed record DeliverableView(
             deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
         {
             HasDraft = reading.HasDraft,
+            IsSetAside = deliverable.IsSetAside,
             CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
@@ -212,6 +216,9 @@ public sealed record DeliverableView(
 
     /// <summary>The deliverable once its review was taken back, which nobody answers.</summary>
     public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
+
+    /// <summary>The deliverable once an Expected deliverable let go of it, which the review does without.</summary>
+    public DeliverableView SetAside() => TakenBack() with { IsOptional = true, IsSetAside = true };
 
     private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [] };
 

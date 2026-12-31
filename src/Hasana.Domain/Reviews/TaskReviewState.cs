@@ -18,8 +18,8 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
 
-    /// <summary>Whether a Work review is standing and not approved.</summary>
-    public bool HasOpenWork => Work is { IsStanding: true, Outcome: not ReviewOutcome.Approved };
+    /// <summary>Whether a Work review is standing and not approved, for more than an objection that was set aside.</summary>
+    public bool HasOpenWork => Work is { IsStanding: true, IsHeldBack: false, Outcome: not ReviewOutcome.Approved };
 
     /// <summary>Whether any Decision request is open.</summary>
     public bool HasOpenDecision => DecisionRequests.Any(decision => decision.IsOpen);

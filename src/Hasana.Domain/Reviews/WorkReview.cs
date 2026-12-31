@@ -27,12 +27,21 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether an Approve on a current round went stale and does not count, as of its last change.</summary>
     public bool HasStaleApproval { get; private set; }
 
+    /// <summary>Whether a Deliverable somebody objected to was set aside and nobody has approved the review since, which it is not approved without.</summary>
+    public bool IsObjectionSetAside { get; private set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
 
+    /// <summary>What the deliverables that are not optional come to together, which is pending instead of approved while <see cref="IsHeldBack" />.</summary>
+    public ReviewOutcome Outcome => IsHeldBack ? ReviewOutcome.Pending : OutcomeOfDeliverables;
+
+    /// <summary>Whether every deliverable that is not optional is approved, and the review is not only for the objection that was set aside.</summary>
+    public bool IsHeldBack => IsObjectionSetAside && OutcomeOfDeliverables == ReviewOutcome.Approved;
+
     /// <summary>What the deliverables that are not optional come to together: a Reject outranks Request changes, and all of them must be approved; pending when there are none.</summary>
-    public ReviewOutcome Outcome
+    private ReviewOutcome OutcomeOfDeliverables
     {
         get
         {
@@ -53,7 +62,7 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether any deliverable waits on its reviewers.</summary>
     public bool IsPending => Deliverables.Any(deliverable => deliverable.IsPending);
 
-    /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended.</summary>
+    /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended or an objection was set aside.</summary>
     public bool IsWithdrawn => Outcome == ReviewOutcome.Pending && !IsWaiting;
 
     /// <summary>Whether any deliverable is a pull request.</summary>
@@ -113,14 +122,21 @@ public sealed class WorkReview : ITaskScoped
         if (start.Reading is { } reading)
             deliverable.Mirror(reading);
 
+        NoteApprovalOf(deliverable);
         NoteChange();
     }
 
     /// <summary>Takes over what GitHub says of a deliverable's pull request, counting a change when anything shown or decided moved.</summary>
     public void Mirror(Deliverable deliverable, PullRequestReading reading)
     {
-        if (deliverable.Mirror(reading))
-            NoteChange();
+        ReviewOutcome before = deliverable.Outcome;
+        if (!deliverable.Mirror(reading))
+            return;
+
+        if (deliverable.Outcome != before)
+            NoteApprovalOf(deliverable);
+
+        NoteChange();
     }
 
     /// <summary>Takes over what GitHub says of a deliverable's pull request and leaves its rounds as they are, counting a change when anything shown moved.</summary>
@@ -182,6 +198,9 @@ public sealed class WorkReview : ITaskScoped
         verdict.Round = deliverable.CurrentRound;
         verdict.Revision = verdict.Round.Revision;
         verdict.Round.Verdicts.Add(verdict);
+        if (verdict.Kind == Verdict.Approve)
+            NoteApprovalOf(deliverable);
+
         NoteChange();
     }
 
@@ -278,12 +297,16 @@ public sealed class WorkReview : ITaskScoped
         SetEnd(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
 
-    /// <summary>Notes that <paramref name="deliverable" /> is no longer needed: unless it is approved, its round ends at <paramref name="now" /> and the review does without it.</summary>
+    /// <summary>
+    ///     Notes that <paramref name="deliverable" /> is no longer needed: unless it is approved, its round ends at <paramref name="now" /> and the review does without it, which
+    ///     never approves the review when somebody objected to it.
+    /// </summary>
     public void SetAside(Deliverable deliverable, DateTimeOffset now)
     {
         if (deliverable.Outcome == ReviewOutcome.Approved)
             return;
 
+        IsObjectionSetAside |= deliverable is { IsOptional: false, HasOpenObjection: true };
         deliverable.IsOptional = true;
         if (deliverable.IsOver)
             NoteChange();
@@ -336,6 +359,13 @@ public sealed class WorkReview : ITaskScoped
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsPending ? ReviewActionDenial.ReviewRoundOver :
         null;
+
+    /// <summary>Notes that <paramref name="deliverable" /> was just answered or submitted, which approves the review when all of it is approved by that.</summary>
+    private void NoteApprovalOf(Deliverable deliverable)
+    {
+        if (deliverable is { IsOptional: false, Outcome: ReviewOutcome.Approved } && OutcomeOfDeliverables == ReviewOutcome.Approved)
+            IsObjectionSetAside = false;
+    }
 
     private void NoteChange()
     {

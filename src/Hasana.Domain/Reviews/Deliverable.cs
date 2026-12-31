@@ -29,6 +29,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>Whether the review can be approved without it.</summary>
     public bool IsOptional { get; set; }
 
+    /// <summary>Whether an Expected deliverable was handed over as it and stands as it no longer.</summary>
+    public bool IsLetGo { get; set; }
+
     public ApprovalRule Rule { get; set; }
 
     /// <summary>The number of Approves the Author named, for <see cref="ApprovalRule.AtLeast" />.</summary>
@@ -135,6 +138,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
 
     /// <summary>Whether the current round was ended by a cancelled request or a status set by hand.</summary>
     public bool IsOver => CurrentRound.EndedAt is not null;
+
+    /// <summary>Whether the review does without it since an Expected deliverable let go of it, while it was not approved.</summary>
+    public bool IsSetAside => IsLetGo && IsOptional && Outcome != ReviewOutcome.Approved;
 
     /// <summary>Whether the current round still waits for its outcome.</summary>
     public bool IsPending => !IsOver && Outcome == ReviewOutcome.Pending;

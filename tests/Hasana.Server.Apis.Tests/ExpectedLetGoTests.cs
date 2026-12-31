@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
@@ -77,6 +78,43 @@ public sealed class ExpectedLetGoTests(PostgresContainer postgres) : ExpectedRev
 
         TaskDetail detail = await DetailAsync();
         Assert.Equal((WorkStatus.InProgress, "Hero", true), (detail.Status, Assert.Single(detail.Review!.Deliverables).Name, detail.Review.Deliverables[0].IsOptional));
+        Assert.True(detail.Review.Deliverables[0].IsSetAside);
+        Assert.Equal(Verdict.RequestChanges, Assert.Single(detail.Review.Deliverables[0].Rounds[^1].Verdicts).Verdict);
+    }
+
+    [Fact]
+    public async Task Deliverables_let_go_of_leave_their_name_to_later_requests()
+    {
+        await Cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = false }, Ct);
+        await ExpectLinkAsync("Banner");
+        long hero = await ExpectLinkAsync("Hero");
+        for (int time = 0; time < 2; time++)
+        {
+            await AskAsync(Asked(hero));
+            await AnswerAsync(hero, Verdict.Approve);
+            await Expected(Cast.Huda).TakeBackAsync(KeyOf(hero), Ct);
+        }
+
+        for (int time = 0; time < 2; time++)
+        {
+            long logo = await ExpectLinkAsync("Logo");
+            await AskAsync(Asked(logo));
+            await AnswerAsync(logo, Verdict.RequestChanges);
+            await Expected(Cast.Mona).RemoveAsync(KeyOf(logo), Ct);
+        }
+
+        await AskAsync(new DeliverableForm { Name = "Hero" }, new DeliverableForm { Name = "Logo" });
+        await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateDeliverableName, () => AskAsync(new DeliverableForm { Name = "Logo" }));
+
+        IReadOnlyList<DeliverableView> before = (await DetailAsync()).Review!.Deliverables;
+        await Cast.Huda.Reviews.ChangeRequestAsync(new RequestApprovalForm
+        {
+            TaskId = Cast.TaskId,
+            Deliverables = before.Where(deliverable => !deliverable.IsSetAside)
+                .Select(deliverable => new DeliverableForm { Id = deliverable.Id, Name = deliverable.Name, Link = deliverable.Link, ReviewerIds = [Cast.Lina.Id] }).ToList(),
+        }, Ct);
+        Assert.Equal(before.Select(deliverable => deliverable.Id), (await DetailAsync()).Review!.Deliverables.Select(deliverable => deliverable.Id));
+        Assert.Equal(["Hero", "Hero", "Logo", "Logo", "Hero", "Logo"], before.Select(deliverable => deliverable.Name));
     }
 
     private Task DismissAsync(long id) => Expected(Cast.Huda).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(id), Reason = "Gone" }, Ct);

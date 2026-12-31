@@ -241,7 +241,7 @@ public sealed record TaskDetail(
     public TaskDetail Holding(IReadOnlyList<SectionView> sections) => this with { SubtaskSections = sections };
 
     /// <summary>The task with <paramref name="expected" /> as its Expected deliverables.</summary>
-    public TaskDetail Expecting(ExpectedDeliverablesView expected) => this with { Expected = expected };
+    public TaskDetail Expecting(ExpectedDeliverablesView expected) => this with { Expected = expected, Review = Review?.LetGo(Expected, expected) };
 
     /// <summary>The task with <paramref name="likes" />.</summary>
     public TaskDetail Liked(LikesView likes) => this with { Likes = likes };

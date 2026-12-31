@@ -399,6 +399,38 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
         Assert.Equal((22, LINA.Id), (sent.Id!.Value, Assert.Single(sent.ReviewerIds)));
     }
 
+    [Theory]
+    [InlineData("en", "Changes requested by Huda")]
+    [InlineData("ar", "Huda")]
+    public async Task What_was_set_aside_is_not_still_to_deliver_and_its_verdict_stays_in_the_activity(string code, string verdict)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser");
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(NOTES_ITEM) with { Review = ReviewOf(SentBack(HUDA).SetAside(), teaser) with { CanChange = true } });
+
+        Assert.Equal(["Release notes"], pane.FindAll("#expected-list .expected-name").Select(name => name.TextContent.Trim()));
+        Assert.Empty(pane.FindAll("#deliverable-21"));
+        Assert.Contains(verdict, Plain(pane.Find("#review-pinned-21").TextContent), StringComparison.Ordinal);
+
+        await pane.Find("#change-review-open").ClickAsync();
+        await pane.Find("#change-review-form").SubmitAsync();
+        Assert.Equal([22], Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables.Select(part => part.Id!.Value));
+    }
+
+    [Fact]
+    public async Task Removing_what_was_sent_back_takes_its_Deliverable_off_the_list_at_once()
+    {
+        TaskCompletionSource<object?> sending = Server.Hold<IExpectedDeliverableService>(service => service.RemoveAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = new ExpectedRights { CanChange = true }, DeliverableId = 21 }, NOTES_ITEM) with { Review = ReviewOf(SentBack(HUDA)) });
+
+        await pane.Find($"#expected-actions-{HERO}-button").ClickAsync();
+        await pane.WaitForElement($"#remove-expected-{HERO}").ClickAsync();
+
+        await pane.WaitForAssertionAsync(() => Assert.Equal(["Release notes"], pane.FindAll("#expected-list .expected-name").Select(name => name.TextContent.Trim())));
+        sending.SetResult(null);
+    }
+
     [Fact]
     public void A_request_about_nothing_that_is_needed_is_not_edited() =>
         Assert.Empty(OpenPane(Dismissed(SentBack(HUDA))).FindAll("#change-review-open"));

@@ -94,7 +94,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             HashSet<(long Deliverable, long Team)> beforeTeams = TeamSeatsOf(review);
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             DateTimeOffset now = clock.GetUtcNow();
-            bool isWithdrawn = review.IsWithdrawn;
+            bool isWithdrawn = review is { IsWithdrawn: true, IsHeldBack: false };
             Dictionary<DeliverableForm, RoundStart> linking = new();
             Dictionary<DeliverableForm, Deliverable> additions = new();
             foreach ((_, DeliverableTerms terms, DeliverableForm deliverableForm) in change.Asked.Where(pair => pair.Existing is null))
@@ -661,13 +661,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
                     ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))))
                     : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
-            if (existing is { Outcome: not ReviewOutcome.Approved })
-                new OwnWork(task, item).RequireOthers(deliverableForm.ReviewerIds);
+            new OwnWork(task, item).RequireOthers(existing is { Outcome: ReviewOutcome.Approved } ? deliverableForm.ReviewerIds.Where(id => !existing.IsReviewer(id)).ToList() : deliverableForm.ReviewerIds);
 
             if (item is not null)
                 terms = terms with { IsOptional = item.State == ExpectedState.NotNeeded && existing!.IsOptional };
 
-            return (existing, existing is { TypeName.Length: > 0 } || item is not null ? terms with { Name = existing!.Name, IsTyped = true } : terms, deliverableForm);
+            return (existing, existing is { TypeName.Length: > 0 } || item is not null ? terms with { Name = existing!.Name, IsTyped = true } : terms with { IsTyped = existing is { IsLetGo: true } }, deliverableForm);
         }).ToList();
         foreach ((Deliverable? existing, _, DeliverableForm deliverableForm) in asked.Where(pair => pair.Existing is not null))
             kinds.RequireLinkFits(existing!, deliverableForm.Link);
@@ -681,7 +680,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId)))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
-        List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id) && state.ExpectedAs(deliverable) is not { State: ExpectedState.NotNeeded }).ToList();
+        List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id) && !deliverable.IsSetAside && state.ExpectedAs(deliverable) is not { State: ExpectedState.NotNeeded }).ToList();
         if (removed.Any(deliverable => deliverable.HasVerdicts))
             throw new RefusedException(Refusal.DeliverableHasVerdicts);
 
@@ -767,11 +766,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(snapshot, cancellationToken));
     }
 
-    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type, an Expected deliverable or nobody names it.</summary>
+    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type, an Expected deliverable, also one that let go of it, or nobody names it.</summary>
     /// <param name="standing">A deliverable the review has.</param>
     /// <param name="item">The Expected deliverable that stands as it; null for none.</param>
     private static DeliverableTerms StandingTermsOf(Deliverable standing, ExpectedDeliverable? item) =>
-        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || item is not null);
+        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || standing.IsLetGo || item is not null);
 
     private static DeliverableTerms PullRequestTermsOf(AskedDeliverable asked, PullRequestDefaults defaults)
     {
