@@ -32,6 +32,12 @@ internal interface IExpectedMoves
     /// </summary>
     Task TakeBackAsync(Attachment deleted, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Makes missing again whatever was handed over on an open task as one of <paramref name="infected" />, attachments of tasks that malware was just found in, and tells each assignee; answers those whose
+    ///     uploader is the assignee it told.
+    /// </summary>
+    Task<IReadOnlyList<Attachment>> LoseInfectedAsync(IReadOnlyCollection<Attachment> infected, CancellationToken cancellationToken);
+
     /// <summary>Marks <paramref name="item" /> Not needed for <paramref name="reason" /> and tells the asking side.</summary>
     Task MarkNotNeededAsync(ExpectedDeliverable item, string reason, CancellationToken cancellationToken);
 

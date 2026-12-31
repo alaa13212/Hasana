@@ -67,7 +67,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.TaskGivenAway, GivenTo: null })
             key += TO_TEAM_SUFFIX;
 
-        if (wording.MissingExpected.Count > 0)
+        if (wording is { Kind: NoticeKind.TaskCompleted, MissingExpected.Count: > 0 })
             key += MISSING_SUFFIX;
 
         if (wording is { IsPrivate: true, AccessKind: null })
