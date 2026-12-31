@@ -35,7 +35,10 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Pull request deliverables against a GitHub faked at the edge, its webhooks delivered in recorded payloads.</summary>
 public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const string REQUEST_APPROVAL = "request_approval";
+
     private static readonly ActorSummary BY_GITHUB = new(null, "GitHub", ActorKind.GitHub);
+    private static readonly object[] POSTER = [new { name = "poster.txt", contentBase64 = "SGVsbG8=" }];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -223,33 +226,87 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_asks_GitHub_again_for_one_sent_back_while_others_change_the_task()
     {
-        await ConnectAsync();
-        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
-        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
-        FakePullRequest pull = GitHub.Pull(7);
-        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url });
-        pull.Review("octocat", "CHANGES_REQUESTED");
-        pull.Decision = "CHANGES_REQUESTED";
-        await DeliverAsync("pull_request_review.submitted", pull);
-        Assert.Equal(ExpectedState.SentBack, Assert.Single((await DetailAsync()).Expected.Items).State);
-        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
-        int asked = GitHub.Queries;
-        TaskCompletionSource answer = GitHub.Hold();
+        long item = await SentBackAsync(GitHub.Pull(7));
+        await using McpClient agent = await OpenAgentAsync();
+        Task asking = Task.CompletedTask;
 
-        Task asking = agent.CallOkAsync("request_approval", new { request = new { taskId = _task, items = new[] { new { expectedId = item } } } });
-        try
-        {
-            await CodeWaits.UntilAsync(() => Task.FromResult(GitHub.Queries > asked || asking.IsCompleted));
-            Assert.False(asking.IsCompleted);
-            await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Copy" }, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        }
-        finally
-        {
-            answer.TrySetResult();
-        }
+        await WhileGitHubAnswersAsync(() => asking = agent.CallOkAsync(REQUEST_APPROVAL, Approval(new { expectedId = item })), () => ExpectAsync("Copy"));
 
         await asking;
         Assert.Equal(2, (await OnlyAsync()).Rounds.Count);
+    }
+
+    [Fact]
+    public async Task An_agent_asks_GitHub_about_several_items_and_sends_a_file_while_others_change_the_task()
+    {
+        object request = await MixedApprovalAsync();
+        await using McpClient agent = await OpenAgentAsync();
+        Task asking = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(() => asking = agent.CallOkAsync(REQUEST_APPROVAL, request), () => ExpectAsync("Copy"), () => ExpectAsync("Logo"));
+
+        await asking;
+        IReadOnlyList<DeliverableView> asked = (await DetailAsync()).Review!.Deliverables;
+        Assert.Equal((2, 7), (asked[0].Rounds.Count, asked[0].PullRequest!.Number));
+        Assert.Equal(("Second page", 8), (asked[1].Name, asked[1].PullRequest!.Number));
+        Assert.Equal(("Poster", "poster.txt"), (asked[2].Name, Assert.Single(asked[2].Rounds[0].Attachments!).Name));
+        Assert.Equal([ExpectedState.InReview, ExpectedState.InReview, ExpectedState.InReview, ExpectedState.Missing, ExpectedState.Missing], await StatesAsync());
+    }
+
+    [Fact]
+    public async Task A_pull_request_GitHub_does_not_know_leaves_nothing_an_agent_sent_with_it_asked_or_stored()
+    {
+        object request = await MixedApprovalAsync();
+        GitHub.Pull(8).IsMissing = true;
+        await using McpClient agent = await OpenAgentAsync();
+
+        Task refused = agent.AssertRefusedAsync(Refusal.UnknownPullRequest, (REQUEST_APPROVAL, McpClientCalls.Args(request)));
+        await CodeWaits.UntilAsync(() =>
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            return Task.FromResult(refused.IsCompleted);
+        });
+
+        await refused;
+        await AssertNothingSentAsync();
+    }
+
+    [Fact]
+    public async Task An_item_no_longer_needed_once_GitHub_answers_leaves_nothing_an_agent_sent_with_it_asked_or_stored()
+    {
+        object request = await MixedApprovalAsync();
+        await using McpClient agent = await OpenAgentAsync();
+        long poster = (await DetailAsync()).Expected.Items[2].Id;
+        Task refused = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(
+            () => refused = agent.AssertRefusedAsync(Refusal.ExpectedDeliverableNotNeeded, (REQUEST_APPROVAL, McpClientCalls.Args(request))),
+            () => _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).MarkNotNeededAsync(new NotNeededForm { Expected = new ExpectedDeliverableKey(_task, poster), Reason = "Printed elsewhere" }, Ct));
+
+        await refused;
+        await AssertNothingSentAsync();
+    }
+
+    [Fact]
+    public async Task An_approver_set_while_GitHub_answers_is_who_an_agent_asks()
+    {
+        await ConnectAsync();
+        long page = await ExpectAsync("Page", _pullKind);
+        long poster = await ExpectAsync("Poster", await FileKindAsync());
+        await using McpClient agent = await OpenAgentAsync();
+        Task asking = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(
+            () => asking = agent.CallOkAsync(REQUEST_APPROVAL, Approval(new { expectedId = page, pullRequestUrl = GitHub.Pull(8).Url }, new { expectedId = poster, files = POSTER })),
+            async () =>
+            {
+                ExpectedDeliverableForm form = ExpectedDeliverableForm.From((await DetailAsync()).Expected.Items[1], _task);
+                form.Approver = ExpectedApprover.Person(_lead.Id);
+                await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(form, Ct);
+            });
+
+        await asking;
+        Assert.Equal(_lead.Id, Assert.Single((await DetailAsync()).Review!.Deliverables[1].Reviewers).Person.Id);
     }
 
     [Fact]
@@ -1492,6 +1549,81 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         ApprovalsAsked = approvals,
         DeliverableKindId = _pullKind,
     };
+
+    private async Task<McpClient> OpenAgentAsync() => await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+
+    private object Approval(params object[] items) => new { request = new { taskId = _task, items } };
+
+    /// <summary>Lists a page whose pull request 7 GitHub sent back, a second page and a poster, and gives the request for the approval of all three, with pull request 8 and a file.</summary>
+    private async Task<object> MixedApprovalAsync()
+    {
+        long sentBack = await SentBackAsync(GitHub.Pull(7));
+        long added = await ExpectAsync("Second page", _pullKind);
+        long poster = await ExpectAsync("Poster", await FileKindAsync());
+        return Approval(new { expectedId = sentBack }, new { expectedId = added, pullRequestUrl = GitHub.Pull(8).Url }, new { expectedId = poster, files = POSTER });
+    }
+
+    private async Task<long> FileKindAsync()
+    {
+        await _lead.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Name = "Print file", Carries = DeliverableCarries.File }, Ct);
+        return (await _lead.Teams.GetPoliciesAsync(_art, Ct)).DeliverableKinds.Single(kind => kind.Name == "Print file").Id;
+    }
+
+    /// <summary>Lists an Expected deliverable on the task that Sara is to approve, unless GitHub does.</summary>
+    private async Task<long> ExpectAsync(string name, long? kindId = null)
+    {
+        ExpectedApprover? approver = kindId is null || kindId == _pullKind ? null : ExpectedApprover.Person(_sara.Id);
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = name, KindId = kindId, Approver = approver }, Ct);
+        return (await DetailAsync()).Expected.Items[^1].Id;
+    }
+
+    /// <summary>Connects GitHub and lists an expected Pull request that GitHub sent <paramref name="pull" /> back for.</summary>
+    private async Task<long> SentBackAsync(FakePullRequest pull)
+    {
+        await ConnectAsync();
+        long item = await ExpectAsync("First page", _pullKind);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url });
+        pull.Decision = "CHANGES_REQUESTED";
+        await AskForChangesAsync(pull);
+        Assert.Equal([ExpectedState.SentBack], await StatesAsync());
+        return item;
+    }
+
+    private async Task<IReadOnlyList<ExpectedState>> StatesAsync() => (await DetailAsync()).Expected.Items.Select(item => item.State).ToList();
+
+    /// <summary>Makes each of <paramref name="changes" /> while GitHub keeps back another answer to what <paramref name="ask" /> starts.</summary>
+    private async Task WhileGitHubAnswersAsync(Func<Task> ask, params Func<Task>[] changes)
+    {
+        int asked = GitHub.Queries;
+        List<TaskCompletionSource> answers = changes.Select(_ => GitHub.Hold()).ToList();
+        try
+        {
+            Task asking = ask();
+            foreach ((Func<Task> change, TaskCompletionSource answer) in changes.Zip(answers))
+            {
+                asked++;
+                await CodeWaits.UntilAsync(() => Task.FromResult(GitHub.Queries >= asked || asking.IsCompleted));
+                Assert.False(asking.IsCompleted);
+                await change().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+                answer.SetResult();
+            }
+        }
+        finally
+        {
+            foreach (TaskCompletionSource answer in answers)
+                answer.TrySetResult();
+        }
+    }
+
+    /// <summary>Checks that nobody was asked anything since the first round and that no file was stored.</summary>
+    private async Task AssertNothingSentAsync()
+    {
+        Assert.Single((await OnlyAsync()).Rounds);
+        Assert.Equal(ExpectedState.SentBack, (await StatesAsync())[0]);
+        Assert.Empty(_workspace.Server.Files.Keys);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.Attachments.IgnoreQueryFilters().AnyAsync(Ct));
+    }
 
     /// <summary>Has GitHub send <paramref name="pull" /> back.</summary>
     private async Task AskForChangesAsync(FakePullRequest pull)
