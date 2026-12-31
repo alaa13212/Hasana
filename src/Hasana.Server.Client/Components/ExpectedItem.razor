@@ -4,13 +4,14 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="expected-mark @MarkClass" aria-hidden="true">
-    @if (Item.State != ExpectedState.Missing)
+<span class="expected-mark @Look.MarkClass" aria-hidden="true">
+    @if (Look.Icon is { } icon)
     {
-        <Icon Name="Item.State == ExpectedState.Delivered ? IconName.Check : IconName.Minus" Class="size-4"/>
+        <Icon Name="icon" Class="size-4"/>
     }
 </span>
 <div class="expected-body">
@@ -50,7 +51,7 @@
         }
         @if (Item.Rights.CanMarkNotNeeded)
         {
-            <MoreActionsItem Id="@(InlineForm<object>.OpenIdOf(NotNeededId))" MenuId="@MenuId" Text="@Localizer["NotNeeded"]" Icon="IconName.Minus" OnClick="() => _dismissing!.OpenAsync()"/>
+            <MoreActionsItem Id="@(InlineForm<object>.OpenIdOf(NotNeededId))" MenuId="@MenuId" Text="@Localizer.Name(ExpectedState.NotNeeded)" Icon="IconName.Minus" OnClick="() => _dismissing!.OpenAsync()"/>
         }
         @if (Item.Rights.CanChange)
         {
@@ -61,7 +62,13 @@
 @if (_open is ItemForm.HandOver || (_open is null && Item.Rights.CanHandOver))
 {
     <div class="expected-hand-over">
-        <ExpectedHandOver Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" Link="_link" Send="SendLinkAsync" OnHandOver="HandOverAsync" OnOpen="isOpen => Follow(isOpen ? ItemForm.HandOver : null)" OnChanged="OnSaved"/>
+        <ExpectedHandOver Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" Link="_link" Send="SendLinkAsync" OnHandOver="HandOverAsync" OnOpen="isOpen => Follow(isOpen ? ItemForm.HandOver : null)" OnUntaken="OnUntaken" OnChanged="OnSaved"/>
+    </div>
+}
+@if (Untaken is { } untaken)
+{
+    <div class="expected-hand-over">
+        <FailedFiles Files="untaken.Files" SizeLimit="untaken.SizeLimit"/>
     </div>
 }
 @if (_open is ItemForm.Change || (_open is null && Item.Rights.CanChange))
@@ -121,9 +128,17 @@
     [Parameter, EditorRequired]
     public Func<NewLinkForm, Task> SendLink { get; set; } = null!;
 
-    /// <summary>Runs with what the person picks to hand it over as, and how that shows.</summary>
+    /// <summary>The file sent for it that the server did not take; null for none.</summary>
     [Parameter]
-    public EventCallback<(HandOverForm Form, HandedOverView Shown)> OnHandOver { get; set; }
+    public UntakenFiles? Untaken { get; set; }
+
+    /// <summary>Runs with the file the server did not take, and with none as another sets off.</summary>
+    [Parameter]
+    public EventCallback<UntakenFiles> OnUntaken { get; set; }
+
+    /// <summary>Runs with what the person picks to hand it over as.</summary>
+    [Parameter]
+    public EventCallback<PickedHandOver> OnHandOver { get; set; }
 
     /// <summary>Runs when the person takes it back.</summary>
     [Parameter]
@@ -157,12 +172,7 @@
 
     private string NotNeededId => $"not-needed-expected-{Item.Id}";
 
-    private string? MarkClass => Item.State switch
-    {
-        ExpectedState.Delivered => "is-delivered",
-        ExpectedState.NotNeeded => "is-not-needed",
-        _ => null,
-    };
+    private ExpectedStateLook Look => ExpectedStateLook.Of(Item.State);
 
     /// <summary>The name of its kind when it goes by one of its own; null otherwise.</summary>
     private string? KindBeside => Item is { Name.Length: > 0, Kind: { } kind } ? Localizer.KindName(kind.Carries, kind.Name) : null;
@@ -218,7 +228,7 @@
     {
         _edit = ExpectedEdit.Of(Item, Detail.Id);
         _link = new NewLinkForm { Place = new AttachmentPlace { TaskId = Detail.Id, ExpectedDeliverableId = Item.Id } };
-        _notNeeded = new NotNeededForm { TaskId = Detail.Id, Id = Item.Id };
+        _notNeeded = new NotNeededForm { Expected = new ExpectedDeliverableKey(Detail.Id, Item.Id) };
     }
 
     private Task SendLinkAsync(NewLinkForm link) => SendAsync(() => SendLink(link));
@@ -247,7 +257,7 @@
         }
     }
 
-    private Task HandOverAsync((HandOverForm Form, HandedOverView Shown) picked)
+    private Task HandOverAsync(PickedHandOver picked)
     {
         Follow(null);
         return OnHandOver.InvokeAsync(picked);

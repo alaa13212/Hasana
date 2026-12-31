@@ -36,6 +36,14 @@ public sealed record DeliverableView(
     DeliverableKindSummary? Kind = null,
     string Link = "")
 {
+    /// <summary>The round that stands approved, which is the current one; null while it is not approved.</summary>
+    [JsonIgnore]
+    public ReviewRoundView? ApprovedRound => Outcome == ReviewOutcome.Approved ? Rounds[^1] : null;
+
+    /// <summary>What it has to hand over for an Expected deliverable; null while it is not approved.</summary>
+    [JsonIgnore]
+    public FinishedWork? Finished => ApprovedRound is { } round ? new FinishedWork(Link, round.Attachments is { Count: > 0 }) : null;
+
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
 

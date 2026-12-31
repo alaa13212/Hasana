@@ -17,6 +17,9 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor acto
             .Include(item => item.Kind).Include(item => item.Approver).Include(item => item.ApproverTeam)
             .Include(item => item.Attachment!.AddedBy)
             .Include(item => item.Deliverable!.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
+            .Include(item => item.Deliverable!.Rounds).ThenInclude(round => round.Verdicts)
+            .Include(item => item.Deliverable!.Reviewers)
+            .AsSplitQuery()
             .Where(item => item.TaskId == task.Id)
             .OrderBy(item => item.Id)
             .ToListAsync(cancellationToken);
@@ -28,6 +31,11 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor acto
 
     public async Task<ExpectedViewer> ReadViewerAsync(TaskItem task, bool canChangeTask, CancellationToken cancellationToken) =>
         new(actor.PersonId, await MayWriteAsync(task, cancellationToken), canChangeTask, task.IsClosed);
+
+    public async Task<IReadOnlySet<long>> ReadFixedAttachmentIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
+        ExpectedDeliverable.CheckLoseWork(task) is null
+            ? new HashSet<long>()
+            : await db.ExpectedDeliverables.Where(item => item.TaskId == task.Id && item.AttachmentId != null).Select(item => item.AttachmentId!.Value).ToHashSetAsync(cancellationToken);
 
     public async Task<IReadOnlySet<long>> ReadAskingPersonIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
         task.AskingPersonIds(await db.ReadHandOffsAsync(task.Id, cancellationToken), await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken));

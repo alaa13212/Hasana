@@ -129,7 +129,7 @@ internal sealed class TaskService(
             HasReviewTypeLeft = canChange && !task.IsClosed && review is not null && await reviewTypes.HasWorkTypeLeftAsync(task, review.WaitingTypeIds, cancellationToken),
             Triage = new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
             DecisionRequests = decisions,
-            Attachments = await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
+            Attachments = await ReadAttachmentsAsync(task, canChange, cancellationToken),
             IsToReassign = await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
             IsLate = pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
             CanDelete = await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
@@ -272,7 +272,7 @@ internal sealed class TaskService(
                 return;
 
             ReviewedTask reviewed = new(task, state);
-            (actor.Kind == ActorKind.Rule ? reviewed.CheckRuleStatus(form.Status) : reviewed.CheckManualStatus(form.Status)).ThrowIfDenied();
+            (actor.Kind == ActorKind.Rule ? reviewed.CheckRuleStatus(form.Status) : reviewed.CheckManualStatus(form.Status))?.ToRefusal().Throw();
             result = await statuses.SetByHandAsync(new StatusByHand(task, state, form.Status) { IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
                 await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);
@@ -549,16 +549,17 @@ internal sealed class TaskService(
     }
 
     /// <summary>The attachments on a task the caller may read and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
-    private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
         List<Attachment> attachments = await db.Attachments.OnStandingTasks(db).AsNoTracking()
             .Include(attachment => attachment.AddedBy).Include(attachment => attachment.Comment).Include(attachment => attachment.Answers)
-            .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
+            .Where(attachment => attachment.TaskId == task.Id && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
             .ToListAsync(cancellationToken);
         long me = session.RequirePersonId();
         bool isAdmin = attachments.Any(attachment => attachment.Answers is not null) && (await db.ReadStandingAsync(me, cancellationToken)).IsWorkspaceAdmin;
-        return AttachmentView.ListOf(attachments, attachment => attachment.Comment is { } comment ? comment.AuthorId == me
-            : attachment.Answers is null ? canChange : attachment.AddedById == me || isAdmin);
+        IReadOnlySet<long> fixedIds = await expected.ReadFixedAttachmentIdsAsync(task, cancellationToken);
+        return AttachmentView.ListOf(attachments, attachment => !fixedIds.Contains(attachment.Id) && (attachment.Comment is { } comment ? comment.AuthorId == me
+            : attachment.Answers is null ? canChange : attachment.AddedById == me || isAdmin));
     }
 
     private void StopRepeat(TaskItem task)

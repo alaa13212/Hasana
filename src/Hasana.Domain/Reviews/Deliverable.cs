@@ -114,6 +114,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         }
     }
 
+    /// <summary>The round that stands approved, which is the current one; null while the deliverable is not approved.</summary>
+    public ReviewRound? ApprovedRound => Outcome == ReviewOutcome.Approved ? CurrentRound : null;
+
     /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated; needs each reviewer's person loaded.</summary>
     public IEnumerable<long> WaitingOn => Unanswered.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.PersonId);
 

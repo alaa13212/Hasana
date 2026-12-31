@@ -8095,7 +8095,7 @@
 
     /* With a mouse and room to spare, the menu of a row or card waits for it to be pointed at. */
     @media (hover: hover) and (width >= 40rem) {
-        :is(.list-row, .board-card):not(:hover, :focus-within) .sheet-menu-button {
+        :is(.list-row:not(.expected-item), .board-card):not(:hover, :focus-within) .sheet-menu-button {
             opacity: 0;
         }
     }

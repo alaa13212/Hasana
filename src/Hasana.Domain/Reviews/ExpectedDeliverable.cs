@@ -21,6 +21,9 @@ public sealed class ExpectedDeliverable : ITaskScoped
     /// <summary>The most one task lists.</summary>
     public const int MAX_PER_TASK = 20;
 
+    /// <summary>How the malware scanner may stand to a file that is handed over.</summary>
+    public static readonly ScanState[] TAKEN_SCANS = [ScanState.Ready, ScanState.Scanning];
+
     public long Id { get; set; }
 
     public long TaskId { get; set; }
@@ -96,7 +99,12 @@ public sealed class ExpectedDeliverable : ITaskScoped
         State == ExpectedState.NotNeeded && CheckPutBack(viewer) is null);
 
     /// <summary>Why <paramref name="viewer" /> may not change or remove it; null when they may.</summary>
-    public ExpectedDenial? CheckChange(ExpectedViewer viewer) => viewer.CheckAdd() ?? (State == ExpectedState.Delivered ? ExpectedDenial.HandedOver : null);
+    public ExpectedDenial? CheckChange(ExpectedViewer viewer) => viewer.CheckAdd() ?? State switch
+    {
+        ExpectedState.Missing or ExpectedState.NotNeeded => null,
+        ExpectedState.Delivered => ExpectedDenial.HandedOver,
+        _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} may be changed."),
+    };
 
     /// <summary>Why <paramref name="viewer" /> may not hand it over; null when they may. Needs its kind loaded.</summary>
     public ExpectedDenial? CheckHandOver(ExpectedViewer viewer) => CheckMarkNotNeeded(viewer) ?? (IsReviewed ? ExpectedDenial.NeedsReview : null);
@@ -104,12 +112,16 @@ public sealed class ExpectedDeliverable : ITaskScoped
     /// <summary>Why <paramref name="viewer" /> may not take it back; null when they may.</summary>
     public ExpectedDenial? CheckTakeBack(ExpectedViewer viewer) => viewer.CheckDeliver();
 
+    /// <summary>Why nobody may take off <paramref name="task" /> what one of its Expected deliverables was handed over as; null when that may be.</summary>
+    public static ExpectedDenial? CheckLoseWork(TaskItem task) => task.IsClosed ? ExpectedDenial.TaskClosed : null;
+
     /// <summary>Why <paramref name="viewer" /> may not mark it Not needed; null when they may.</summary>
     public ExpectedDenial? CheckMarkNotNeeded(ExpectedViewer viewer) => viewer.CheckDeliver() ?? State switch
     {
+        ExpectedState.Missing => null,
         ExpectedState.Delivered => ExpectedDenial.HandedOver,
         ExpectedState.NotNeeded => ExpectedDenial.NotNeeded,
-        _ => null,
+        _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} may be marked Not needed."),
     };
 
     /// <summary>Why <paramref name="viewer" /> may not put it back among what is needed; null when they may.</summary>

@@ -10,6 +10,19 @@ internal partial class HandOverExpectedDeliverables : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<int>(
+            name: "expected_carries",
+            table: "inbox_items",
+            type: "integer",
+            nullable: true);
+
+        migrationBuilder.AddColumn<string>(
+            name: "expected_name",
+            table: "inbox_items",
+            type: "character varying(100)",
+            maxLength: 100,
+            nullable: true);
+
         migrationBuilder.AddColumn<long>(
             name: "attachment_id",
             table: "expected_deliverables",
@@ -107,6 +120,14 @@ internal partial class HandOverExpectedDeliverables : Migration
         migrationBuilder.DropIndex(
             name: "ix_expected_deliverables_not_needed_by_id",
             table: "expected_deliverables");
+
+        migrationBuilder.DropColumn(
+            name: "expected_carries",
+            table: "inbox_items");
+
+        migrationBuilder.DropColumn(
+            name: "expected_name",
+            table: "inbox_items");
 
         migrationBuilder.DropColumn(
             name: "attachment_id",

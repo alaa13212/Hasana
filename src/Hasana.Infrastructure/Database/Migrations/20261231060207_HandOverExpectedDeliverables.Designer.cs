@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261231053212_HandOverExpectedDeliverables")]
+[Migration("20261231060207_HandOverExpectedDeliverables")]
 partial class HandOverExpectedDeliverables
 {
     /// <inheritdoc />
@@ -3632,6 +3632,15 @@ partial class HandOverExpectedDeliverables
                 b.Property<long?>("DailyCheckId")
                     .HasColumnType("bigint")
                     .HasColumnName("daily_check_id");
+
+                b.Property<int?>("ExpectedCarries")
+                    .HasColumnType("integer")
+                    .HasColumnName("expected_carries");
+
+                b.Property<string>("ExpectedName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("expected_name");
 
                 b.Property<string>("FileName")
                     .HasMaxLength(255)

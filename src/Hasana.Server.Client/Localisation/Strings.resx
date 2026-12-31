@@ -17370,7 +17370,7 @@
   <data name="DeliveredCount" xml:space="preserve">
     <value>{0} of {1} delivered</value>
   </data>
-  <data name="StillToDeliver" xml:space="preserve">
+  <data name="ExpectedStateMissing" xml:space="preserve">
     <value>Still to deliver</value>
   </data>
   <data name="ApprovesIt" xml:space="preserve">
@@ -17442,10 +17442,10 @@
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
     <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
   </data>
-  <data name="Delivered" xml:space="preserve">
+  <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>Delivered</value>
   </data>
-  <data name="NotNeeded" xml:space="preserve">
+  <data name="ExpectedStateNotNeeded" xml:space="preserve">
     <value>Not needed</value>
   </data>
   <data name="MarkDelivered" xml:space="preserve">
@@ -17474,6 +17474,9 @@
   </data>
   <data name="PutBackNamed" xml:space="preserve">
     <value>Put back {0}</value>
+  </data>
+  <data name="CloseMessageAbout" xml:space="preserve">
+    <value>Close the message about {0}</value>
   </data>
   <data name="ExpectedPutBackMeanwhile" xml:space="preserve">
     <value>This was put back meanwhile.</value>

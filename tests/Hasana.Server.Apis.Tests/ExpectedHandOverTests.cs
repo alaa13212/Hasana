@@ -1,14 +1,22 @@
+using System.Text;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
+using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Teams;
+using Hasana.Application.WizardRounds;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.WizardRounds;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -144,7 +152,7 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         Assert.Equal((ExpectedState.NotNeeded, "The page is gone"), (marked.State, marked.NotNeededReason));
         Assert.Equal((0, 1), await CountAsync());
         InboxItemView told = Assert.Single(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverableNotNeeded));
-        Assert.Contains("Omar Salem", told.Text);
+        Assert.Equal("\u2068Omar Salem\u2069 marked “\u2068Hero\u2069” on \u2068Sketch the hero\u2069 as not needed", told.Text);
         Assert.Equal("The page is gone", (await HistoryAsync())[0].Reason);
         await TestWorkspace.AssertRefusedAsync(Refusal.ExpectedDeliverableNotNeeded, () => Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(hero)), Ct));
     }
@@ -186,6 +194,143 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         Assert.Empty(await ToldAsync(Cast.Omar, NoticeKind.ExpectedDeliverablesHandedOver));
     }
 
+    [Theory]
+    [InlineData("en", "marked “\u2068Link\u2069” on", "marked “\u2068Logo\u2069” on")]
+    [InlineData("ar", "«\u2068رابط\u2069»", "«\u2068Logo\u2069»")]
+    public async Task Each_Not_needed_notice_names_its_item_and_gives_its_reason_also_after_a_later_one(string language, string named, string later)
+    {
+        await Cast.Workspace.Server.Api<IPersonLanguageService>(Cast.Mona.Browser).SaveAsync(Language.Find(language), Ct);
+        long link = (await Cast.Lina.Teams.GetPoliciesAsync(Cast.ArtId, Ct)).DeliverableKinds.Single(kind => kind is { Carries: DeliverableCarries.Link, IsBuiltIn: true }).Id;
+        await Expected(Cast.Mona).SaveAsync(new ExpectedDeliverableForm { TaskId = Cast.TaskId, KindId = link }, Ct);
+        await Expected(Cast.Mona).SaveAsync(new ExpectedDeliverableForm { TaskId = Cast.TaskId, Name = "Logo" }, Ct);
+        IReadOnlyList<ExpectedDeliverableView> items = await ItemsAsync();
+        await SendToEngineeringAsync();
+
+        await MarkAsync(items[0].Id, "The page is gone");
+        await MarkAsync(items[1].Id, "Brand has one");
+        await using (HasanaDbContext db = Cast.Workspace.Server.OpenDatabase())
+            await db.InboxItems.Where(item => item.Kind == NoticeKind.ExpectedDeliverableNotNeeded).ExecuteUpdateAsync(update => update.SetProperty(item => item.CreatedAt, item => item.CreatedAt.AddDays(1)), Ct);
+
+        IReadOnlyList<InboxItemView> told = (await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverableNotNeeded)).OrderBy(item => item.Id).ToList();
+        Assert.Equal(["The page is gone", "Brand has one"], told.Select(item => item.Note));
+        Assert.Contains(named, told[0].Text);
+        Assert.Contains(later, told[1].Text);
+    }
+
+    [Fact]
+    public async Task Somebody_of_the_asking_side_who_hands_the_last_item_over_or_marks_it_is_not_told()
+    {
+        long first = await ExpectAsync(null);
+        long last = await ExpectAsync(null);
+
+        await Expected(Cast.Mona).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(first), Reason = "Gone" }, Ct);
+        await Expected(Cast.Mona).HandOverAsync(new HandOverForm(KeyOf(last)), Ct);
+
+        Assert.Equal((1, 1), await CountAsync());
+        Assert.Empty(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverablesHandedOver));
+        Assert.Empty(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverableNotNeeded));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Marking_or_removing_the_last_missing_item_does_not_say_that_it_was_handed_over(bool isRemoved)
+    {
+        long first = await ExpectAsync(null);
+        long last = await ExpectAsync(null);
+        await SendToEngineeringAsync();
+        await Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(first)), Ct);
+
+        await (isRemoved ? Expected(Cast.Mona).RemoveAsync(KeyOf(last), Ct) : MarkAsync(last, "The page is gone"));
+
+        Assert.Equal((1, 1), await CountAsync());
+        Assert.Empty(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverablesHandedOver));
+    }
+
+    [Fact]
+    public async Task One_file_hands_two_items_over_and_restoring_it_leaves_both_missing()
+    {
+        long kind = await KindAsync(DeliverableCarries.File);
+        long first = await ExpectAsync(kind);
+        long second = await ExpectAsync(kind);
+        await SendToEngineeringAsync();
+        long file = await Files(Cast.Omar).UploadAsync(PlaceOf(first), "hero.png");
+        await Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(second), AttachmentId: file), Ct);
+        Assert.Equal((2, 2), await CountAsync());
+
+        await Files(Cast.Omar).Service.RemoveAsync(file, Ct);
+        Assert.Equal((0, 2), await CountAsync());
+        await RestoreAsync(file);
+
+        Assert.Equal((0, 2), await CountAsync());
+        Assert.All(await ItemsAsync(), item => Assert.Empty(item.HandedOver.Attachments));
+        Assert.Contains((await Cast.Omar.Tasks.GetTaskAsync(Cast.TaskId, Ct)).Attachments!, attachment => attachment.Id == file);
+    }
+
+    [Fact]
+    public async Task An_item_handed_over_as_Wizard_answers_is_missing_once_their_file_goes()
+    {
+        long item = await ExpectAsync(await KindAsync(DeliverableCarries.File));
+        await SendToEngineeringAsync();
+        long round = await Files(Cast.Omar).UploadAsync(new AttachmentPlace { TaskId = Cast.TaskId }, ("checkout.json", new ByteArrayContent(Encoding.UTF8.GetBytes(WizardFiles.ROUND))));
+        long first = await AnswerAsync(round, 4);
+        await Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(item), AttachmentId: first), Ct);
+
+        long second = await AnswerAsync(round, 5);
+        Assert.Equal((0, 1), await CountAsync());
+
+        await Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(item), AttachmentId: second), Ct);
+        await RestoreAsync(first);
+        Assert.Equal((0, 1), await CountAsync());
+
+        await Expected(Cast.Omar).HandOverAsync(new HandOverForm(KeyOf(item), AttachmentId: first), Ct);
+        await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.Done);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskExpectedNotChanged, () => Files(Cast.Omar).Service.RemoveAsync(first, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskExpectedNotChanged, () => RestoreAsync(second));
+        Assert.Equal((1, 1), await CountAsync());
+
+        await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.InProgress);
+        await Files(Cast.Omar).Service.RemoveAsync(first, Ct);
+        Assert.Equal((0, 1), await CountAsync());
+    }
+
+    [Fact]
+    public async Task An_item_filled_by_an_approved_Deliverable_is_missing_once_its_round_loses_the_file()
+    {
+        await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        long kind = await KindAsync(DeliverableCarries.File);
+        long file = await Files(Cast.Huda).UploadAsync(new AttachmentPlace { TaskId = Cast.TaskId, IsForReviewRequest = true }, "hero.png");
+        await Cast.Huda.Reviews.RequestApprovalAsync(new RequestApprovalForm
+        {
+            TaskId = Cast.TaskId,
+            Deliverables = [new DeliverableForm { KindId = kind, Name = "Hero", Files = [new DeliverableFile(file, "hero.png")], ReviewerIds = [Cast.Lina.Id] }, new DeliverableForm { Name = "Copy", ReviewerIds = [Cast.Lina.Id] }],
+        }, Ct);
+        long deliverable = (await Cast.Lina.Tasks.GetTaskAsync(Cast.TaskId, Ct)).Review!.Deliverables[0].Id;
+        await Cast.Lina.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Cast.TaskId, DeliverableId = deliverable, Round = 1, Verdict = Verdict.Approve }, Ct);
+        long item = await ExpectAsync(kind);
+        await Expected(Cast.Huda).HandOverAsync(new HandOverForm(KeyOf(item), DeliverableId: deliverable), Ct);
+        Assert.Equal("hero.png", Assert.Single(Assert.Single(await ItemsAsync()).HandedOver.Attachments).Name);
+
+        await Files(Cast.Huda).Service.RemoveAsync(file, Ct);
+
+        Assert.Equal((0, 1), await CountAsync());
+        Assert.Contains(await HistoryAsync(), entry => entry.Kind == ActivityKind.ExpectedDeliverableTakenBack);
+    }
+
+    [Fact]
+    public async Task On_a_closed_task_only_what_hands_nothing_over_offers_to_be_taken_off()
+    {
+        long id = await ExpectAsync(await KindAsync(DeliverableCarries.File));
+        long handed = await Files(Cast.Mona).UploadAsync(PlaceOf(id), "hero.png");
+        long other = await Files(Cast.Mona).UploadAsync(new AttachmentPlace { TaskId = Cast.TaskId }, "notes.txt");
+        Assert.Equal([handed, other], await RemovableAsync());
+
+        await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.Done);
+
+        Assert.Equal([other], await RemovableAsync());
+        await Files(Cast.Mona).Service.RemoveAsync(other, Ct);
+    }
+
     [Fact]
     public async Task Of_two_last_items_handed_over_at_once_one_tells_the_asking_side()
     {
@@ -218,7 +363,7 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         long id = await ExpectAsync(await KindAsync(DeliverableCarries.File));
         await SendToEngineeringAsync();
         TestWorkspace.Member reader = await Cast.Workspace.AddPersonToAsync("Dana Omar", (await Cast.Workspace.CreateTeamAsync("Sound"), TeamRole.Member));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Expected(reader).MarkNotNeededAsync(new NotNeededForm { TaskId = Cast.TaskId, Id = id, Reason = "Gone" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Expected(reader).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(id), Reason = "Gone" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Files(reader).UploadAsync(PlaceOf(id), "hero.png"));
         long file = await Files(Cast.Omar).UploadAsync(PlaceOf(id), "hero.png");
         await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.Done);
@@ -255,8 +400,23 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         return (await ItemsAsync())[^1].Id;
     }
 
+    /// <summary>Has Omar answer the Wizard round with <paramref name="round" /> and finish it, and gives the id of the file of answers.</summary>
+    private async Task<long> AnswerAsync(long round, int size)
+    {
+        IWizardRoundService rounds = Cast.Workspace.Server.Api<IWizardRoundService>(Cast.Omar.Browser);
+        await rounds.AnswerAsync(WizardAnswerForm.Of(round, new WizardReply("size") { Number = size }), Ct);
+        return await rounds.FinishAsync(round, Ct);
+    }
+
+    private Task RestoreAsync(long attachment) =>
+        Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachment }, Ct);
+
+    /// <summary>The ids of the attachments of the task that Mona is offered to take off.</summary>
+    private async Task<IEnumerable<long>> RemovableAsync() =>
+        (await Cast.Mona.Tasks.GetTaskAsync(Cast.TaskId, Ct)).Attachments!.Where(attachment => attachment.CanRemove).Select(attachment => attachment.Id);
+
     private Task MarkAsync(long id, string reason) =>
-        Expected(Cast.Omar).MarkNotNeededAsync(new NotNeededForm { TaskId = Cast.TaskId, Id = id, Reason = reason }, Ct);
+        Expected(Cast.Omar).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(id), Reason = reason }, Ct);
 
     private async Task<IReadOnlyList<ExpectedDeliverableView>> ItemsAsync() => (await Cast.Mona.Tasks.GetTaskAsync(Cast.TaskId, Ct)).Expected.Items;
 

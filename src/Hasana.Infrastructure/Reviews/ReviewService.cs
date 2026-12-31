@@ -151,7 +151,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
-        review.CheckCancel(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed)).ThrowIfDenied();
+        review.CheckCancel(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed))?.ToRefusal().Throw();
 
         ReviewTransition transition = new ReviewedTask(task, state).CancelWork(clock.GetUtcNow());
         await followUp.ApplyAsync(task, transition, cancellationToken);
@@ -248,7 +248,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             long callerId = session.RequirePersonId();
             long targetId = form.TargetId!.Value;
             bool canRoute = deliverable.TeamId is { } teamId && (await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.Dispatch);
-            deliverable.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId).ThrowIfDenied();
+            deliverable.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId)?.ToRefusal().Throw();
 
             string teamName = await reviewers.PrepareRoutingAsync(task,
                 new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
@@ -461,7 +461,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
         if (existing is not null)
-            state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed, IsClosedByReview: new ReviewedTask(task, state).IsClosedByReview)).ThrowIfDenied();
+            state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed, IsClosedByReview: new ReviewedTask(task, state).IsClosedByReview))?.ToRefusal().Throw();
 
         IReadOnlyList<DeliverableForm> added = existing is null ? [asked] : [];
         PullRequestLink? link = (await RequireLinksAsync(added, cancellationToken)).GetValueOrDefault(asked);
@@ -596,7 +596,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         (TaskItem task, TaskReviewState state, RequestApprovalForm form) = asking;
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
         long personId = session.RequirePersonId();
-        review.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+        review.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed))?.ToRefusal().Throw();
         if (NamedIn(form).Contains(personId))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
@@ -653,7 +653,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private Deliverable RequireResubmittable(ReviewedTask reviewed, ResubmitForm form)
     {
         Deliverable deliverable = RequireDeliverable(reviewed.Reviews.Work ?? throw new RefusedException(Refusal.NoReview), form.DeliverableId);
-        deliverable.CheckResubmit(new ReviewViewer(session.RequirePersonId(), CanChange: true, reviewed.Task.IsClosed, IsClosedByReview: reviewed.IsClosedByReview)).ThrowIfDenied();
+        deliverable.CheckResubmit(new ReviewViewer(session.RequirePersonId(), CanChange: true, reviewed.Task.IsClosed, IsClosedByReview: reviewed.IsClosedByReview))?.ToRefusal().Throw();
         if (form.Link is not null)
             kinds.RequireLinkFits(deliverable, form.Link);
 

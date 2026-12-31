@@ -1,5 +1,4 @@
 using Hasana.Application.Attachments;
-using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -41,10 +40,10 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
 
     /// <summary>Whether <paramref name="attachment" /> of the task may be handed over as it: it is on the task itself, not held back, and what the kind carries.</summary>
     public bool Takes(AttachmentView attachment) =>
-        attachment is { CommentId: null, Scan: ScanState.Ready or ScanState.Scanning } && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;
+        attachment.CommentId is null && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan) && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;
 
     /// <summary>Whether <paramref name="deliverable" /> of the task may be handed over as it.</summary>
-    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(new FinishedWork(deliverable.Outcome, deliverable.Link, deliverable.Rounds[^1].Attachments is { Count: > 0 }));
+    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(deliverable.Finished);
 
     /// <summary>The view once it is handed over as <paramref name="handedOver" />, before the server answers.</summary>
     public ExpectedDeliverableView Delivered(HandedOverView handedOver) => this with { State = ExpectedState.Delivered, Rights = default, HandedOver = handedOver };

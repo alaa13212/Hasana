@@ -178,8 +178,8 @@ internal interface INoticeProducer
     /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that the last missing Expected deliverable of <paramref name="task" /> was handed over.</summary>
     Task ProduceExpectedHandedOverAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that an Expected deliverable of <paramref name="task" /> was marked Not needed.</summary>
-    Task ProduceExpectedNotNeededAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
+    /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that <paramref name="expected" />, with its task and kind loaded, was marked Not needed.</summary>
+    Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told

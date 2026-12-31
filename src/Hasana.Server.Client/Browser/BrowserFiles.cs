@@ -15,15 +15,19 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 {
     private const string SEND = "send";
     private const string SEND_OFFERED = "sendOffered";
+    private const string STOP = "stop";
     private const string IMPORT = "import";
     private const string MODULE = "./js/files.js";
 
-    public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination)
+    public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            Response[]? responses = await module.InvokeAsync<Response[]?>(SEND, source, RequestTo(destination));
+            string key = Guid.NewGuid().ToString("N");
+            Task<Response[]?> sending = module.InvokeAsync<Response[]?>(SEND, source, RequestTo(destination), key).AsTask();
+            await using CancellationTokenRegistration stopping = cancellationToken.Register(() => _ = StopAsync(module, key));
+            Response[]? responses = await sending;
             return (responses ?? []).Select(Read).ToList();
         }
         catch (JSException)
@@ -43,6 +47,18 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         catch (JSException)
         {
             return new SentFile(file.File.Name, file.File.Size);
+        }
+    }
+
+    /// <summary>Stops the sending with <paramref name="key" /> in <paramref name="module" />, if it lasts still.</summary>
+    private static async Task StopAsync(IJSObjectReference module, string key)
+    {
+        try
+        {
+            await module.InvokeVoidAsync(STOP, key);
+        }
+        catch (JSException)
+        {
         }
     }
 

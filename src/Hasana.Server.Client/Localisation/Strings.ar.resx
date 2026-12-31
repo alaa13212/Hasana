@@ -17370,7 +17370,7 @@
   <data name="DeliveredCount" xml:space="preserve">
     <value>سُلِّم {0} من {1}</value>
   </data>
-  <data name="StillToDeliver" xml:space="preserve">
+  <data name="ExpectedStateMissing" xml:space="preserve">
     <value>لم يُسلَّم بعد</value>
   </data>
   <data name="ApprovesIt" xml:space="preserve">
@@ -17442,10 +17442,10 @@
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
     <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
   </data>
-  <data name="Delivered" xml:space="preserve">
+  <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>سُلِّم</value>
   </data>
-  <data name="NotNeeded" xml:space="preserve">
+  <data name="ExpectedStateNotNeeded" xml:space="preserve">
     <value>غير لازم</value>
   </data>
   <data name="MarkDelivered" xml:space="preserve">
@@ -17474,6 +17474,9 @@
   </data>
   <data name="PutBackNamed" xml:space="preserve">
     <value>إعادة {0}</value>
+  </data>
+  <data name="CloseMessageAbout" xml:space="preserve">
+    <value>إغلاق الرسالة عن {0}</value>
   </data>
   <data name="ExpectedPutBackMeanwhile" xml:space="preserve">
     <value>أُعيد هذا المُخرَج في هذه الأثناء.</value>

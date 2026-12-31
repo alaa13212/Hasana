@@ -3,6 +3,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 
 namespace Hasana.Infrastructure.Inbox;
 
@@ -11,6 +12,9 @@ internal readonly record struct NoticeWording(NoticeKind Kind, ActorKind ActorKi
 {
     /// <summary>Whether it tells of a verdict given in place of an earlier one.</summary>
     public bool IsVerdictChange { get; init; }
+
+    /// <summary>What the Expected deliverable marked Not needed goes by; null for a notice of any other kind.</summary>
+    public ExpectedDeliverableName? Expected { get; init; }
 
     /// <summary>The name of the person a task was given to; null for one sent to a team, and for a notice of any other kind.</summary>
     public string? GivenTo { get; init; }

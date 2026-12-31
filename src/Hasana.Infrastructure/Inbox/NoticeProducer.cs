@@ -214,8 +214,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceExpectedHandedOverAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
         ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesHandedOver, personId)), cancellationToken);
 
-    public Task ProduceExpectedNotNeededAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
-        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(task, NoticeKind.ExpectedDeliverableNotNeeded, personId)), cancellationToken);
+    public Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(expected.Task, NoticeKind.ExpectedDeliverableNotNeeded, personId) { Expected = expected.GoesBy }), cancellationToken);
 
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
@@ -799,7 +799,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         foreach (OnePersonNotice told in notices)
         {
             if (told.PersonId is { } personId)
-                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, At = clock.GetUtcNow() }, [personId]));
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, Expected = told.Expected, At = clock.GetUtcNow() }, [personId]));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -859,7 +859,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     /// <summary>What a notice tells of mentioning, and the ids of the people told of it otherwise.</summary>
     private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions, long[] AlreadyTold);
 
-    private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
+    private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId)
+    {
+        /// <summary>What the Expected deliverable it tells of goes by; null for none.</summary>
+        public ExpectedDeliverableName? Expected { get; init; }
+    }
 
     private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);
 

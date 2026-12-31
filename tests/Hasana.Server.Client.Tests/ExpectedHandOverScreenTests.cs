@@ -154,6 +154,8 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
 
         await pane.WaitForAssertionAsync(() => Assert.NotEmpty(pane.FindAll($"#hand-over-expected-{LAYOUT} [role=alert]")));
         Assert.Equal("https://example.com/hero", pane.Find($"#hand-over-expected-{LAYOUT}-url").GetAttribute("value"));
+        Assert.Equal("true", pane.Find($"#hand-over-expected-{LAYOUT}-url").GetAttribute("aria-invalid"));
+        await pane.WaitForAssertionAsync(() => Assert.Equal([$"hand-over-expected-{LAYOUT}-form"], _elements.RefusalsGoneTo));
         NewLinkForm sent = Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default)));
         Assert.Equal((TASK, LAYOUT), (sent.Place.TaskId, sent.Place.ExpectedDeliverableId));
     }
@@ -184,6 +186,8 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
         await pane.Find($"#hand-over-expected-{LAYOUT}-form").SubmitAsync();
 
         await pane.WaitForAssertionAsync(() => Assert.Equal("https://figma.com/hero", pane.Find($"#expected-left-{LAYOUT} .unsent-text").TextContent));
+        await pane.WaitForAssertionAsync(() => Assert.Contains($"expected-left-{LAYOUT}-ending", _elements.FocusedIfLost));
+        Assert.Equal("-1", pane.Find($"#expected-left-{LAYOUT}-ending").GetAttribute("tabindex"));
     }
 
     [Theory]
@@ -210,7 +214,7 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
 
         await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll("#expected-not-needed > li").Count));
         NotNeededForm sent = Assert.Single(Server.Sent<IExpectedDeliverableService, NotNeededForm>(service => service.MarkNotNeededAsync(default!, default)));
-        Assert.Equal((TASK, VIDEO, "The page is gone"), (sent.TaskId, sent.Id, sent.Reason));
+        Assert.Equal((TASK, VIDEO, "The page is gone"), (sent.Expected.TaskId, sent.Expected.Id, sent.Reason));
         Assert.Empty(pane.FindAll(".unsent-text"));
         Assert.Contains(ExpectedItem.NameIdOf(VIDEO), _elements.FocusedIfLost);
     }
@@ -226,6 +230,94 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
 
         Assert.Equal($"expected-actions-{VIDEO}-button", _elements.Focused[^1]);
         Assert.NotNull(pane.Find($"#hand-over-expected-{VIDEO}"));
+    }
+
+    [Theory]
+    [InlineData("en", "cut.mp4 was not attached: This is handed over already. It has to be taken back first.", "Close the message about Video")]
+    [InlineData("ar", "لم يُرفق cut.mp4: سُلِّم هذا المُخرَج بالفعل، ولا بد من استرجاعه أولًا.", "إغلاق الرسالة عن Video")]
+    public async Task A_file_refused_after_somebody_else_moved_the_item_is_told_of_until_that_is_closed(string code, string told, string close)
+    {
+        UseLanguage(code);
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Answer.Add(new SentFile("cut.mp4", 3, Refusal: Refusal.ExpectedDeliverableHandedOver));
+        IRenderedComponent<TaskPane> pane = OpenPane(LISTED);
+        Task sending = pane.Find($"#hand-over-expected-{VIDEO}-file").ChangeAsync("cut.mp4");
+        Answer(LISTED.With(VIDEO, item => item.Delivered(HandedOverView.NOTHING)));
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll("#expected-delivered > li").Count));
+
+        gate.SetResult();
+        await sending;
+
+        await pane.WaitForAssertionAsync(() => Assert.Equal(told, Plain(pane.Find($"#expected-untaken-{VIDEO} [role=alert]").TextContent)));
+        Assert.Equal(close, Plain(pane.Find($"#expected-untaken-{VIDEO}-close").GetAttribute("aria-label")!));
+        AssertFitsAPhone(pane);
+        await pane.Find($"#expected-untaken-{VIDEO}-close").ClickAsync();
+        Assert.Empty(pane.FindAll($"#expected-untaken-{VIDEO}"));
+    }
+
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("not needed")]
+    [InlineData("approver")]
+    [InlineData("missing")]
+    public async Task A_file_that_was_not_sent_is_told_of_once_whatever_became_of_the_item(string became)
+    {
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Answer.Add(new SentFile("cut.mp4", 3));
+        IRenderedComponent<TaskPane> pane = OpenPane(LISTED);
+        Task sending = pane.Find($"#hand-over-expected-{VIDEO}-file").ChangeAsync("cut.mp4");
+        Answer(became switch
+        {
+            "removed" => LISTED.Without(VIDEO),
+            "not needed" => LISTED.With(VIDEO, item => item.NotNeeded("The page is gone")),
+            "approver" => LISTED.With(VIDEO, item => item with { Approver = ExpectedApproverView.From(HUDA), Rights = DOING with { CanHandOver = false } }),
+            _ => LISTED,
+        });
+
+        gate.SetResult();
+        await sending;
+
+        await pane.WaitForAssertionAsync(() => Assert.Equal(became == "missing" ? 1 : 0, pane.FindAll($"li:has(#expected-name-{VIDEO}) [role=alert]").Count));
+        await pane.WaitForAssertionAsync(() => Assert.Contains("cut.mp4", Assert.Single(pane.FindAll("[role=alert]")).TextContent));
+    }
+
+    [Fact]
+    public async Task Cancelling_the_form_stops_the_file_on_its_way_without_calling_it_failed()
+    {
+        _files.Gate = new TaskCompletionSource().Task;
+        _files.Answer.Add(new SentFile("other.mp4", 3, 55));
+        IRenderedComponent<TaskPane> pane = OpenPane(LISTED, CUT);
+        await pane.Find($"#hand-over-expected-{VIDEO}-open").ClickAsync();
+        Task sending = pane.Find($"#hand-over-expected-{VIDEO}-upload-file").ChangeAsync("other.mp4");
+
+        await pane.Find($"#hand-over-expected-{VIDEO}-cancel").ClickAsync();
+
+        await sending.WaitAsync(TimeSpan.FromSeconds(30), Xunit.TestContext.Current.CancellationToken);
+        Assert.Empty(pane.FindAll("[role=alert]"));
+        Assert.NotNull(pane.Find($"#hand-over-expected-{VIDEO}-open"));
+    }
+
+    [Fact]
+    public void Only_the_approved_round_of_a_Deliverable_shows_as_handed_over()
+    {
+        ReviewRoundView first = ReviewRoundView.Started(HUDA, default) with { Attachments = [CUT] };
+        DeliverableView deliverable = DeliverableView.Asked(new DeliverableForm { Link = "https://figma.com/hero" }, new DeliverableAsking(5, HUDA, default)) with { Outcome = ReviewOutcome.Approved, Rounds = [first] };
+
+        Assert.Equal([CUT], HandedOverView.From(deliverable).Attachments);
+        Assert.Empty(HandedOverView.From(deliverable with { Rounds = [first, first with { Number = 2, Attachments = [] }] }).Attachments);
+        Assert.Equal(HandedOverView.NOTHING, HandedOverView.From(deliverable with { Outcome = ReviewOutcome.Pending }));
+    }
+
+    [Fact]
+    public void Every_state_has_a_look_of_its_own_and_an_unknown_one_none()
+    {
+        ExpectedStateLook[] looks = Enum.GetValues<ExpectedState>().Select(ExpectedStateLook.Of).ToArray();
+
+        Assert.Equal(looks.Length, looks.Select(look => look.ListId).Distinct().Count());
+        Assert.Throws<ArgumentOutOfRangeException>(() => ExpectedStateLook.Of((ExpectedState)looks.Length));
     }
 
     [Fact]

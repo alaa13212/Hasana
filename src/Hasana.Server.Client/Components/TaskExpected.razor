@@ -3,6 +3,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -38,13 +39,13 @@ else
             <ChildContent>
                 @foreach (IGrouping<ExpectedState, ExpectedDeliverableView> group in Expected.Items.GroupBy(item => item.State).OrderBy(group => group.Key))
                 {
-                    <h4 @key="@($"heading-{group.Key}")" class="expected-group">@HeadingOf(group.Key)</h4>
-                    <ItemList @key="group.Key" TItem="ExpectedDeliverableView" Id="@ListIdOf(group.Key)" Items="group.ToList()" Label="@HeadingOf(group.Key)" IsPlain="true" EmptyText="@string.Empty" ItemKey="item => item.Id" ItemClass="@(_ => "expected-item")">
+                    <h4 @key="@($"heading-{group.Key}")" class="expected-group">@Localizer.Name(group.Key)</h4>
+                    <ItemList @key="group.Key" TItem="ExpectedDeliverableView" Id="@ExpectedStateLook.Of(group.Key).ListId" Items="group.ToList()" Label="@Localizer.Name(group.Key)" IsPlain="true" EmptyText="@string.Empty" ItemKey="item => item.Id" ItemClass="@(_ => "expected-item")">
                         <ItemTemplate Context="item">
-                            <ExpectedItem Item="item" Detail="LastRead" Options="_options" Words="_words" Save="SaveAsync" MarkNotNeeded="form => SendAsync(() => ExpectedService.MarkNotNeededAsync(form, CancellationToken.None))"
-                                          SendLink="link => SendAsync(() => Attachments.AddLinkAsync(link, CancellationToken.None))" OnHandOver="picked => MoveAsync(item, own => own.Delivered(picked.Shown), () => ExpectedService.HandOverAsync(picked.Form, CancellationToken.None))"
+                            <ExpectedItem Item="item" Detail="LastRead" Options="_options" Words="_words" Save="SaveAsync" MarkNotNeeded="form => SendAsync(item.Id, () => ExpectedService.MarkNotNeededAsync(form, CancellationToken.None))"
+                                          SendLink="link => SendAsync(item.Id, () => Attachments.AddLinkAsync(link, CancellationToken.None))" OnHandOver="picked => MoveAsync(item, own => own.Delivered(picked.Shown), () => ExpectedService.HandOverAsync(picked.Form, CancellationToken.None))"
                                           OnTakeBack="() => MoveAsync(item, own => own.Missing(), () => ExpectedService.TakeBackAsync(KeyOf(item), CancellationToken.None))" OnPutBack="() => MoveAsync(item, own => own.Missing(), () => ExpectedService.PutBackAsync(KeyOf(item), CancellationToken.None))"
-                                          OnOpening="ReadOptionsAsync" OnSaved="() => ShowSavedAsync(item)" OnRefused="StateHasChanged" OnRemove="() => Remove(item)"/>
+                                          Untaken="UntakenOf(item)" OnUntaken="untaken => Note(item, untaken)" OnOpening="ReadOptionsAsync" OnSaved="() => ShowSavedAsync(item)" OnRefused="() => _refusedId = item.Id" OnRemove="() => Remove(item)"/>
                         </ItemTemplate>
                     </ItemList>
                 }
@@ -53,7 +54,18 @@ else
     }
     @foreach (ExpectedWords left in Left)
     {
-        <LeftWords @key="left" Id="@($"expected-left-{left.Item.Id}")" Name="@Localizer.ExpectedName(left.Item.GoesBy)" Text="@left.Text" Ending="@EndingOf(left.Item.Id)" OnDiscard="() => _words.Remove(left)"/>
+        <LeftWords @key="left" Id="@LeftIdOf(left.Item)" Name="@Localizer.ExpectedName(left.Item.GoesBy)" Text="@left.Text" Ending="@EndingOf(left.Item.Id)" OnDiscard="() => _words.Remove(left)"/>
+    }
+    @foreach (FailedHandOver failed in _failed.Where(failed => Expected.Items.All(item => item.Id != failed.Item.Id || !item.Rights.CanHandOver)))
+    {
+        string name = Localizer.ExpectedName(failed.Item.GoesBy);
+        <div @key="failed" id="@($"expected-untaken-{failed.Item.Id}")" class="deliverable">
+            <p class="font-semibold"><UserText Text="@name"/></p>
+            <FailedFiles Files="failed.Untaken.Files" SizeLimit="failed.Untaken.SizeLimit"/>
+            <div class="unsent-actions">
+                <ActionButton Id="@($"expected-untaken-{failed.Item.Id}-close")" Class="btn-ghost btn-sm" Text="@Localizer["Close"]" AriaLabel="@Localizer["CloseMessageAbout", name.Isolated()]" OnClick="() => Forget(failed.Item.Id)"/>
+            </div>
+        </div>
     }
     <RefusalAlert Refusal="Refusal"/>
     <InlineForm @ref="_adding" Id="@ADD_ID" IsOpenedElsewhere="true" Title="@Localizer["AddExpectedDeliverable"]" SubmitText="@Localizer["Add"]" Model="_added.Form" Send="_ => SaveAsync(_added)" FocusId="@ExpectedDeliverableFields.PickedIdOf(ADD_ID, _added.Form)"
@@ -72,6 +84,12 @@ else
 
     /// <summary>What is typed in the forms about Expected deliverables that are open, or were as somebody else removed or moved on the one they are about.</summary>
     private readonly List<ExpectedWords> _words = new();
+
+    /// <summary>The files sent to hand something over that the server did not take, the latest for each.</summary>
+    private readonly List<FailedHandOver> _failed = new();
+
+    /// <summary>The Expected deliverable that what a form sent was last refused for, whose left words take the focus once they show in place of the form; null for none.</summary>
+    private long? _refusedId;
 
     private InlineForm<ExpectedDeliverableForm>? _adding;
     private ExpectedEdit _added = null!;
@@ -98,19 +116,14 @@ else
 
     protected override void OnInitialized() => StartAnew();
 
-    private static string ListIdOf(ExpectedState state) => state switch
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        ExpectedState.Missing => "expected-list",
-        ExpectedState.Delivered => "expected-delivered",
-        _ => "expected-not-needed",
-    };
+        if (Left.FirstOrDefault(words => words.Item.Id == _refusedId) is not { } left)
+            return;
 
-    private string HeadingOf(ExpectedState state) => Localizer[state switch
-    {
-        ExpectedState.Missing => "StillToDeliver",
-        ExpectedState.Delivered => "Delivered",
-        _ => "NotNeeded",
-    }];
+        _refusedId = null;
+        await Elements.FocusIfLostAsync(LeftWords.EndingIdOf(LeftIdOf(left.Item)));
+    }
 
     /// <summary>Why words typed about the Expected deliverable with <paramref name="id" /> can no longer be sent.</summary>
     private string EndingOf(long id) => Expected.Items.FirstOrDefault(item => item.Id == id)?.State switch
@@ -118,8 +131,25 @@ else
         ExpectedState.Missing => Localizer["ExpectedPutBackMeanwhile"],
         ExpectedState.Delivered => Localizer.Name(Application.Refusals.Refusal.ExpectedDeliverableHandedOver),
         ExpectedState.NotNeeded => Localizer.Name(Application.Refusals.Refusal.ExpectedDeliverableNotNeeded),
-        _ => Localizer.Name(Application.Refusals.Refusal.UnknownExpectedDeliverable),
+        null => Localizer.Name(Application.Refusals.Refusal.UnknownExpectedDeliverable),
+        { } state => throw new InvalidOperationException($"No words say why nothing typed can be sent for an Expected deliverable that is {state}."),
     };
+
+    /// <summary>The file for <paramref name="item" /> that the server did not take; null for none, and while the item can no longer be handed over.</summary>
+    private UntakenFiles? UntakenOf(ExpectedDeliverableView item) => item.Rights.CanHandOver ? _failed.Find(failed => failed.Item.Id == item.Id)?.Untaken : null;
+
+    /// <summary>Keeps that the server did not take <paramref name="untaken" /> for <paramref name="item" />, in place of what it did not take before.</summary>
+    private void Note(ExpectedDeliverableView item, UntakenFiles untaken)
+    {
+        Forget(item.Id);
+        if (untaken.Files.Count > 0)
+            _failed.Add(new FailedHandOver(item, untaken));
+    }
+
+    private void Forget(long id) => _failed.RemoveAll(failed => failed.Item.Id == id);
+
+    /// <summary>The element id of the words typed about <paramref name="item" /> that can no longer be sent.</summary>
+    private static string LeftIdOf(ExpectedDeliverableView item) => $"expected-left-{item.Id}";
 
     private ExpectedDeliverableKey KeyOf(ExpectedDeliverableView item) => new(Detail.Id, item.Id);
 
@@ -131,7 +161,7 @@ else
         ExpectedDeliverableView saved = edit.Item.Changed(edit.Form, _options);
         try
         {
-            await SendAsync(() => Changes.MakeAsync(task => task.Expecting(task.Expected.With(saved)), () => ExpectedService.SaveAsync(edit.Form, CancellationToken.None)));
+            await SendAsync(edit.Item.Id, () => Changes.MakeAsync(task => task.Expecting(task.Expected.With(saved)), () => ExpectedService.SaveAsync(edit.Form, CancellationToken.None)));
         }
         catch (RefusedException)
         {
@@ -142,9 +172,11 @@ else
         }
     }
 
-    /// <summary>Runs <paramref name="send" />, reading the task again when it is refused for what somebody else did meanwhile.</summary>
-    private async Task SendAsync(Func<Task> send)
+    /// <summary>Runs <paramref name="send" /> about the Expected deliverable with <paramref name="id" />, reading the task again when it is refused for what somebody else did meanwhile.</summary>
+    private async Task SendAsync(long id, Func<Task> send)
     {
+        _refusedId = null;
+        Forget(id);
         try
         {
             await send();
@@ -159,6 +191,7 @@ else
     /// <summary>Shows <paramref name="item" /> in its other group at once, keeping the focus on it, and runs <paramref name="send" />.</summary>
     private async Task MoveAsync(ExpectedDeliverableView item, Func<ExpectedDeliverableView, ExpectedDeliverableView> move, Func<Task> send)
     {
+        Forget(item.Id);
         Task moving = ChangeAsync(task => task.Expecting(task.Expected.With(item.Id, move)), send);
         await Elements.FocusIfLostAsync(ExpectedItem.NameIdOf(item.Id));
         await moving;
@@ -171,8 +204,11 @@ else
         await Elements.FocusIfLostAsync(ExpectedItem.NameIdOf(item.Id));
     }
 
-    private void Remove(ExpectedDeliverableView item) =>
+    private void Remove(ExpectedDeliverableView item)
+    {
+        Forget(item.Id);
         Change(task => task.Expecting(task.Expected.Without(item.Id)), () => ExpectedService.RemoveAsync(KeyOf(item), CancellationToken.None));
+    }
 
     private Task AddedAsync()
     {

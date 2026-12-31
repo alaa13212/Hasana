@@ -17,11 +17,14 @@ internal sealed class StubBrowserFiles : IBrowserFiles
     /// <summary>How many percent of an offered file are sent while it waits.</summary>
     public int Percent { get; set; }
 
-    public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination)
+    public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {
         Sent.Add(destination);
         if (Gate is not null)
-            await Gate;
+            await Gate.WaitAsync(cancellationToken).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        if (cancellationToken.IsCancellationRequested)
+            return Answer.Select(file => new SentFile(file.Name, file.Size)).ToList();
 
         return Answer.ToList();
     }

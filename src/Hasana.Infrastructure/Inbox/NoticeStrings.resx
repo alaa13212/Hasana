@@ -1090,7 +1090,19 @@
     <value>{0} handed over the last thing you expect on a private task</value>
   </data>
   <data name="ExpectedDeliverableNotNeeded" xml:space="preserve">
-    <value>{0} marked something you expect on {1} as not needed</value>
+    <value>{0} marked “{10}” on {1} as not needed</value>
+  </data>
+  <data name="Expected" xml:space="preserve">
+    <value>Expected deliverable</value>
+  </data>
+  <data name="ExpectedLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="ExpectedFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="ExpectedPullRequest" xml:space="preserve">
+    <value>GitHub pull request</value>
   </data>
   <data name="ExpectedDeliverableNotNeededHidden" xml:space="preserve">
     <value>{0} marked something you expect on a private task as not needed</value>

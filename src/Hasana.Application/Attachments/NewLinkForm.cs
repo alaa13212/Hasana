@@ -14,6 +14,7 @@ public sealed class NewLinkForm
     [NotBlank(Refusal.MissingLink)]
     [MaxTextLength(Refusal.LinkTooLong, Attachment.MAX_URL_LENGTH)]
     [WebAddress(Refusal.InvalidLink)]
+    [LeftToService(Refusal.DeliverableLinkWrongHost)]
     public string Url { get; set => field = value.AsWebAddress() ?? value; } = string.Empty;
 
     /// <summary>The title; empty to show the address.</summary>

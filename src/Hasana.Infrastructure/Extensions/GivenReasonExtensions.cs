@@ -14,14 +14,15 @@ internal static class GivenReasonExtensions
     /// <summary>Whether a notice of <paramref name="kind" /> tells of one of <see cref="REASONED" />.</summary>
     public static bool HasReason(this NoticeKind kind) => NoticeFacts.Of(kind).Reason is not null;
 
-    /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each item had when the item was made, by the id of the item.</summary>
+    /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each item had when the item was made, for an Expected deliverable marked Not needed the one of its name, by the id of the item.</summary>
     public static async Task<IReadOnlyDictionary<long, string?>> ReadReasonsAsync(this HasanaDbContext db, long[] itemIds, ActivityKind[] kinds, CancellationToken cancellationToken) =>
         itemIds.Length == 0
             ? new Dictionary<long, string?>()
             : await db.InboxItems.Where(item => itemIds.Contains(item.Id)).Select(item => new
             {
                 item.Id,
-                Reason = db.TaskActivities.Where(entry => entry.TaskId == item.TaskId && kinds.Contains(entry.Kind) && entry.At <= item.CreatedAt).OrderByDescending(entry => entry.Id)
+                Reason = db.TaskActivities.Where(entry => entry.TaskId == item.TaskId && kinds.Contains(entry.Kind) && entry.At <= item.CreatedAt
+                                                                    && (entry.Kind != ActivityKind.ExpectedDeliverableNotNeeded || entry.To == item.ExpectedName)).OrderByDescending(entry => entry.Id)
                     .Select(entry => REASONED.Contains(entry.Kind) ? entry.Reason ?? entry.To : entry.Kind == ActivityKind.DueDateChanged ? entry.Reason : null).FirstOrDefault(),
             }).ToDictionaryAsync(item => item.Id, item => item.Reason, cancellationToken);
 }

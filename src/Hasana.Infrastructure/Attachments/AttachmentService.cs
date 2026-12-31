@@ -30,7 +30,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, ITextPictures textPictures, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IUploadIntake intake, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, IExpectedHandOver handOver, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService, IAttachmentAdding
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, ITextPictures textPictures, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IUploadIntake intake, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, IExpectedMoves moves, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService, IAttachmentAdding
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string SMALL_COPY_EXTENSION = ".webp";
@@ -122,6 +122,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await RemoveHeldAsync(attachment, cancellationToken);
+            await moves.TakeBackAsync(attachment, cancellationToken);
             if (IsRemovedForGood(attachment) && attachment.StorageKey is { } key)
                 await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
         };
@@ -192,7 +193,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = state.Work!.Deliverables.Single(item => item.Rounds.Any(round => round.Id == roundId));
-            deliverable.CheckAttach(ViewerOf(task), deliverable.Rounds.Single(round => round.Id == roundId).Number).ThrowIfDenied();
+            deliverable.CheckAttach(ViewerOf(task), deliverable.Rounds.Single(round => round.Id == roundId).Number)?.ToRefusal().Throw();
             attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
             await ChangeReviewRoundAsync(new RoundChange(new ReviewedTask(task, state), deliverable, onReview), cancellationToken);
             return;
@@ -202,7 +203,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest decision = state.DecisionRequests.Single(item => item.Rounds.Any(round => round.Id == decisionRoundId));
-            decision.CheckAttach(ViewerOf(task), decision.Rounds.Single(round => round.Id == decisionRoundId).Number).ThrowIfDenied();
+            decision.CheckAttach(ViewerOf(task), decision.Rounds.Single(round => round.Id == decisionRoundId).Number)?.ToRefusal().Throw();
             attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
             decision.ChangeAttachments();
             activity.Record(task, onReview);
@@ -211,7 +212,6 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
         activity.Record(task, onTask);
-        await handOver.TakeBackAsync(task, attachment, cancellationToken);
     }
 
     private static Upload UploadOf(StoredFile file) => new(file.Attachment, RoundTitleOf(file.Whole));
@@ -313,7 +313,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         {
             activity.Record(task, upload.RoundTitle is { } title ? new ActivityChange(ActivityKind.WizardRoundAdded, To: title) : new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
             if (spot.Expected is { } expected)
-                await handOver.HandOverAsync(expected, added, cancellationToken);
+                await moves.HandOverAsync(expected, new HandedWork(added), cancellationToken);
         }
     }
 
@@ -365,7 +365,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         TaskItem task = await tasks.FindForChangeAsync(place.TaskId, cancellationToken);
         if (place.ExpectedDeliverableId is { } expectedId)
-            return new Spot(task, Expected: await handOver.RequireMissingAsync(task, expectedId, cancellationToken));
+            return new Spot(task, Expected: await moves.RequireMissingAsync(task, expectedId, cancellationToken));
 
         if (place.IsForReviewRequest || place.DeliverableId is null && place.DecisionRequestId is null)
             return new Spot(task);
@@ -375,12 +375,12 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         {
             WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
             Deliverable deliverable = review.Deliverables.SingleOrDefault(item => item.Id == deliverableId) ?? throw new RefusedException(Refusal.UnknownDeliverable);
-            deliverable.CheckAttach(ViewerOf(task), place.Round).ThrowIfDenied();
+            deliverable.CheckAttach(ViewerOf(task), place.Round)?.ToRefusal().Throw();
             return new Spot(task, state, deliverable);
         }
 
         DecisionRequest decision = state.DecisionRequests.SingleOrDefault(item => item.Id == place.DecisionRequestId) ?? throw new RefusedException(Refusal.UnknownDecision);
-        decision.CheckAttach(ViewerOf(task), place.Round).ThrowIfDenied();
+        decision.CheckAttach(ViewerOf(task), place.Round)?.ToRefusal().Throw();
         return new Spot(task, state, Decision: decision);
     }
 

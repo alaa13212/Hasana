@@ -33,6 +33,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string OUTSIDE_KEY = "Outside";
     private const string OUTSIDE_REQUESTS_KEY = "GroupOutsideRequests";
     private const string GIVERS_KEY = "Givers";
+    private const string EXPECTED_KEY = "Expected";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
     private const string ROUTINE_KEY = "DailyRoutineLeft";
@@ -70,7 +71,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null, IsOfMyRule: false })
             key += INTAKE_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated(), wording.GivenTo.Isolated());
+        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated(), wording.GivenTo.Isolated(), ExpectedOf(wording, culture).Isolated());
     }
 
     public string WriteGroup(GroupWording wording, Language language)
@@ -138,6 +139,10 @@ internal sealed class NoticeWriter : INoticeWriter
         };
         return string.Format(culture, TemplateOf(kind + suffix, culture), (wording.Project ?? wording.Team).Isolated());
     }
+
+    /// <summary>What the Expected deliverable of a notice goes by, in words when it has no name of its own; null for a notice about none.</summary>
+    private static string? ExpectedOf(NoticeWording wording, CultureInfo culture) =>
+        wording.Expected is { } expected ? expected.Name ?? TemplateOf(EXPECTED_KEY + expected.Carries, culture) : null;
 
     private static string TemplateOf(string key, CultureInfo culture) => STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
 }

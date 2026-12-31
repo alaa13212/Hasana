@@ -3,7 +3,7 @@
 <div id="@Id" class="deliverable">
     <UnsentWords Id="@Id" Name="@Name" Text="@Text" OnDiscard="OnDiscard">
         <p class="font-semibold"><UserText Text="@Name"/></p>
-        <p id="@($"{Id}-ending")" class="text-warning text-sm" role="status">@Ending</p>
+        <p id="@EndingIdOf(Id)" class="text-warning text-sm" role="status" tabindex="-1">@Ending</p>
     </UnsentWords>
 </div>
 <LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !string.IsNullOrWhiteSpace(Text)"/>
@@ -28,4 +28,7 @@
     /// <summary>Runs when the person has no more use for them.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnDiscard { get; set; }
+
+    /// <summary>The element id of what says why the words with <paramref name="id" /> can no longer be sent.</summary>
+    public static string EndingIdOf(string id) => $"{id}-ending";
 }

@@ -76,7 +76,9 @@ public sealed class ExpectedDeliverableStateTests
 
         Assert.Equal((1, 2, false), (mixed.Delivered, mixed.Needed, mixed.IsComplete));
         Assert.Equal((1, 1, true), (done.Delivered, done.Needed, done.IsComplete));
-        Assert.Equal((0, false), (ExpectedProgress.Of([ExpectedState.NotNeeded]).Needed, ExpectedProgress.Of([ExpectedState.NotNeeded]).IsComplete));
+        ExpectedProgress none = ExpectedProgress.Of([ExpectedState.NotNeeded]);
+        Assert.Equal((0, false), (none.Needed, none.IsComplete));
+        Assert.Equal((false, true, true), (mixed.HasNothingMissing, done.HasNothingMissing, none.HasNothingMissing));
     }
 
     [Theory]
