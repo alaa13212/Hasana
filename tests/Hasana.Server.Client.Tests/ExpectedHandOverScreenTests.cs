@@ -301,11 +301,13 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
         await pane.WaitForAssertionAsync(() => Assert.Contains("cut.mp4", Assert.Single(pane.FindAll("[role=alert]")).TextContent));
     }
 
-    [Fact]
-    public async Task Cancelling_the_form_stops_the_file_on_its_way_without_calling_it_failed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelling_the_form_stops_the_file_on_its_way_without_calling_it_failed(bool isScriptMissing)
     {
         _files.Gate = new TaskCompletionSource().Task;
-        _files.Answer.Add(new SentFile("other.mp4", 3, 55));
+        _files.Answer.Add(isScriptMissing ? SentFile.UNNAMED : new SentFile("other.mp4", 3, 55));
         IRenderedComponent<TaskPane> pane = OpenPane(LISTED, CUT);
         await pane.Find($"#hand-over-expected-{VIDEO}-open").ClickAsync();
         Task sending = pane.Find($"#hand-over-expected-{VIDEO}-upload-file").ChangeAsync("other.mp4");

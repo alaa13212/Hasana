@@ -48,6 +48,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>What a file input beside the text holds, offered to the text whose editor started first.</summary>
     public List<OfferedFile> Picked { get; } = new();
 
+    /// <summary>Whether the editor's script did not load, which leaves picked files to the page.</summary>
+    public bool IsScriptMissing { get; set; }
+
     /// <summary>The settings of each editor started, in order.</summary>
     public List<EditorSettings> Started { get; } = new();
 
@@ -154,13 +157,20 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return Task.CompletedTask;
     }
 
-    public Task OfferFilesAsync(ElementReference textArea, ElementReference source) => Started[0].FilesOffered(Picked);
+    public async Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source)
+    {
+        if (IsScriptMissing)
+            return false;
+
+        await Started[0].FilesOffered(Picked);
+        return true;
+    }
 
     public async Task<string?> PutFileAsync(ElementReference textArea, FileInText file)
     {
         Files.Add(file);
         await Putting;
-        if (IsGone)
+        if (IsGone || IsScriptMissing)
             return null;
 
         return Answer ?? (file.Markdown is null ? null : string.Concat(Files.Select(put => put.Markdown)));

@@ -6,11 +6,13 @@ const STALL_MS = 120000;
 const offered = new Map();
 /** What stops each sending of picked files, by key. */
 const sendings = new Map();
+/** What sets the keys of this copy of the module apart from those of one loaded at another address. */
+const COPY = new URL(import.meta.url).search;
 let offeredCount = 0;
 
 /** Keeps file until sendOffered sends it, and answers its key. */
 export function offer(file) {
-    const key = `file-${++offeredCount}`;
+    const key = `file${COPY}-${++offeredCount}`;
     offered.set(key, file);
     return key;
 }
@@ -23,6 +25,13 @@ export function describe(key) {
 
 export function forget(key) {
     offered.delete(key);
+}
+
+/** Takes the files picked in source, a file input, off it, and describes each as it is kept for sendOffered. */
+export function take(source) {
+    const keys = [...source.files].map(offer);
+    source.value = "";
+    return keys.map(describe);
 }
 
 /** Sends the file kept under key as send does, and forgets it. listener hears how many percent of it were sent. */

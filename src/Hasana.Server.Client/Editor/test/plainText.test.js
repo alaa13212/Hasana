@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { format, setLink } from "../../wwwroot/js/textarea.js";
+import { format, offerFiles, setLink } from "../../wwwroot/js/textarea.js";
 
 /** A plain text box whose browser can take back what its commands typed, and nothing typed another way. */
 class FakeTextArea {
@@ -51,6 +51,14 @@ test("each format is typed as the browser's own command, with the same words sel
         assert.equal(textArea.selected, selected);
         assert.deepEqual(textArea.commands, ["insertText"]);
     }
+});
+
+test("a text box whose editing was never started leaves the picked files where they are", async () => {
+    const source = { files: [{ name: "hero.png" }], value: "hero.png" };
+
+    assert.equal(await offerFiles(write("", 0, 0), source), false);
+
+    assert.equal(source.value, "hero.png");
 });
 
 test("taking the only mark off an empty line deletes it", async () => {

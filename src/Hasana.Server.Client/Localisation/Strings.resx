@@ -3015,6 +3015,9 @@
   <data name="FileTooLarge" xml:space="preserve">
     <value>{0} is {1}, over the limit of {2}.</value>
   </data>
+  <data name="PickedNotSent" xml:space="preserve">
+    <value>What you picked was not sent. Check your connection and try again.</value>
+  </data>
   <data name="FileNotSent" xml:space="preserve">
     <value>{0} was not attached: {1}</value>
   </data>

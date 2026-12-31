@@ -192,6 +192,38 @@ public sealed class TextFilesTests : LocalisedContextBase
         IEnumerable<string> Refused() => pane.FindAll($"{COMMENT}-field [role=alert]").Where(alert => alert.TextContent.Contains(words, StringComparison.Ordinal)).Select(alert => alert.QuerySelector("bdi, [dir=auto]")!.TextContent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Files_picked_while_the_editors_script_is_missing_take_the_room_there_is_once_they_are_read(bool isFilledMeanwhile)
+    {
+        _textArea.IsScriptMissing = true;
+        TaskCompletionSource<IReadOnlyList<OfferedFile>?> taken = new();
+        _files.Taken = taken.Task;
+        KeepDraftWithLinks(99);
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesLeftOut();
+        Assert.Single(pane.FindAll($"{COMMENT}-uploads-unreadable"));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync(HERO.Name);
+        await pane.WaitForAssertionAsync(() => Assert.True(pane.Find("#comment-attach-file").HasAttribute("disabled")));
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-unreadable"));
+        if (isFilledMeanwhile)
+        {
+            await pane.Find("#comment-attach-link-url").ChangeAsync("https://example.com/100");
+            await pane.Find("#comment-attach-link-form").SubmitAsync();
+            await pane.WaitForAssertionAsync(() => Assert.Single(pane.FindAll("#comment-files-full")));
+            Assert.Single(pane.FindAll("#comment-attach-file"));
+        }
+
+        taken.SetResult([HERO, PLAN]);
+        await picking;
+
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#comment-attach")));
+        await pane.WaitForAssertionAsync(() => Assert.Equal(isFilledMeanwhile ? 0 : 1, pane.FindAll("#comment-file-31").Count));
+        Assert.Equal(isFilledMeanwhile ? [HERO.Name, PLAN.Name] : [PLAN.Name], pane.FindAll($"{COMMENT}-field [role=alert]").Select(alert => alert.QuerySelector("bdi, [dir=auto]")!.TextContent));
+    }
+
     [Fact]
     public void A_file_that_stands_with_a_comment_takes_the_room_of_one_while_its_scan_is_read()
     {
