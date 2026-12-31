@@ -126,6 +126,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         DeletedTeamId = original.DeletedTeamId,
         Repeat = TemplateRepeat.Of(original.Repeat?.Pattern),
         Followers = original.Followers.Select(follower => new TemplateTaskFollower { PersonId = follower.PersonId }).ToList(),
+        Expected = original.Expected.OrderBy(expected => expected.Id).Select(expected => new TemplateExpectedDeliverable { Values = expected.Values }).ToList(),
     };
 
     /// <summary>Where copies go, and what the caller may use of what they name.</summary>

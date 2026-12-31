@@ -23,6 +23,10 @@ internal static class TemplateTaskExtensions
         .Include(task => task.Projects).ThenInclude(listing => listing.Project)
         .Include(task => task.Attachments.OrderBy(file => file.Id)).ThenInclude(file => file.AddedBy)
         .Include(task => task.BlockedBy)
+        .Include(task => task.Expected).ThenInclude(expected => expected.Kind)
+        .Include(task => task.Expected).ThenInclude(expected => expected.Approver)
+        .Include(task => task.Expected).ThenInclude(expected => expected.ApproverTeam)
+        .Include(task => task.Expected).ThenInclude(expected => expected.ApproverRole)
         .AsSplitQuery();
 
     /// <summary>The Task templates of <paramref name="templates" />, by name, their project, their Text pictures and their tasks with their parts, not tracked.</summary>

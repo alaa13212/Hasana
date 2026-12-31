@@ -34,9 +34,9 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
 
     private static readonly ExpectedDeliverablesView LISTED = new(
     [
-        new ExpectedDeliverableView(11, "Hero layout", "Desktop and phone", new DeliverableKindSummary(FIGMA, "Figma file", DeliverableCarries.Link, DeliverableIcon.Design), ExpectedApproverView.From(HUDA)) { Rights = WRITING },
+        new ExpectedDeliverableView(11, "Hero layout", "Desktop and phone", new DeliverableKindSummary(FIGMA, "Figma file", DeliverableCarries.Link, DeliverableIcon.Design), ExpectedApproverView.From(HUDA)) { ApproverNow = ExpectedApproverView.From(HUDA), Rights = WRITING },
         new ExpectedDeliverableView(12, string.Empty, "Print size", new DeliverableKindSummary(FILE, string.Empty, DeliverableCarries.File, DeliverableIcon.File), null) { Rights = WRITING },
-        new ExpectedDeliverableView(13, "Release notes", string.Empty, null, ExpectedApproverView.From(BRAND)) { Rights = WRITING },
+        new ExpectedDeliverableView(13, "Release notes", string.Empty, null, ExpectedApproverView.From(BRAND)) { ApproverNow = ExpectedApproverView.From(BRAND), Rights = WRITING },
     ], CanAdd: true);
 
     private readonly StubChangeFeed _changes = new();
@@ -84,6 +84,28 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
 
         Assert.Equal(3, pane.FindAll(".expected-item").Count);
         Assert.Empty(pane.FindAll("#task-expected button, #add-expected-open"));
+    }
+
+    [Theory]
+    [InlineData("en", "Huda, who asked for the task, approves it", "Whoever hands it over picks who approves it", "Whoever asks for the task", "Whoever hands it over picks")]
+    [InlineData("ar", "بموافقة Huda، طالب المهمة", "يختار من يسلّمه من يوافق عليه", "من يطلب المهمة", "يختاره من يسلّمه")]
+    public async Task Whoever_asks_shows_by_name_and_an_approver_who_cannot_be_worked_out_as_still_to_be_picked(string code, string asker, string unknown, string askerChoice, string pickedLater)
+    {
+        UseLanguage(code);
+        ExpectedDeliverableView hero = LISTED.Items[0] with { Approver = ExpectedApproverView.ASKER, ApproverNow = ExpectedApproverView.From(HUDA) };
+        ExpectedDeliverableView skipped = LISTED.Items[2] with { Approver = new ExpectedApproverView(ExpectedApprover.SOMEBODY, string.Empty, null), ApproverNow = null };
+        IRenderedComponent<TaskPane> pane = OpenPane(LISTED with { Items = [hero, hero with { Id = 12, ApproverNow = null }, skipped] });
+
+        Assert.Equal([asker, unknown, unknown], pane.FindAll(".expected-approver").Select(line => Plain(line.TextContent)));
+
+        await OpenMenuAsync(pane, 11);
+        await pane.Find("#change-expected-11-open").ClickAsync();
+        Assert.Contains(askerChoice, (await pane.WaitForElementAsync("#change-expected-11-approver")).TextContent);
+        Assert.True(pane.Find("#change-expected-11-approver-asker").HasAttribute("checked"));
+        await OpenMenuAsync(pane, 13);
+        await pane.Find("#change-expected-13-open").ClickAsync();
+        Assert.Contains(pickedLater, (await pane.WaitForElementAsync("#change-expected-13-approver")).TextContent);
+        Assert.Empty(pane.FindAll("#change-expected-13-approver-asker"));
     }
 
     [Theory]

@@ -271,7 +271,7 @@
     <value>Tasks waiting for its decision</value>
   </data>
   <data name="TeamUseAssigning" xml:space="preserve">
-    <value>These assign to nobody until someone changes them:</value>
+    <value>In these, nobody takes the team’s place until someone changes them:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
     <value>Task template in {0}</value>
@@ -17513,5 +17513,26 @@
   </data>
   <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
     <value>The reason is too long.</value>
+  </data>
+  <data name="WhoeverAsks" xml:space="preserve">
+    <value>Whoever asks for the task</value>
+  </data>
+  <data name="PickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks</value>
+  </data>
+  <data name="AskerApprovesIt" xml:space="preserve">
+    <value>Whoever asks for the task approves it</value>
+  </data>
+  <data name="RequesterApprovesIt" xml:space="preserve">
+    <value>{0}, who asked for the task, approves it</value>
+  </data>
+  <data name="RoleApprovesIt" xml:space="preserve">
+    <value>Whoever has the role {0} approves it</value>
+  </data>
+  <data name="ApproverPickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks who approves it</value>
+  </data>
+  <data name="ExpectedDone" xml:space="preserve">
+    <value>Done</value>
   </data>
 </root>

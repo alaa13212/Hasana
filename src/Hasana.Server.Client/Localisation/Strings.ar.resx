@@ -271,7 +271,7 @@
     <value>المهام التي تنتظر قراره</value>
   </data>
   <data name="TeamUseAssigning" xml:space="preserve">
-    <value>لا يُسند ما يلي المهام إلى أحد حتى يغيّره شخص ما:</value>
+    <value>لا يحل أحد محل الفريق فيما يلي حتى يغيّره شخص ما:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
     <value>قالب مهمة في {0}</value>
@@ -17513,5 +17513,26 @@
   </data>
   <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
     <value>السبب طويل جدًا.</value>
+  </data>
+  <data name="WhoeverAsks" xml:space="preserve">
+    <value>من يطلب المهمة</value>
+  </data>
+  <data name="PickedAtHandOver" xml:space="preserve">
+    <value>يختاره من يسلّمه</value>
+  </data>
+  <data name="AskerApprovesIt" xml:space="preserve">
+    <value>بموافقة من يطلب المهمة</value>
+  </data>
+  <data name="RequesterApprovesIt" xml:space="preserve">
+    <value>بموافقة {0}، طالب المهمة</value>
+  </data>
+  <data name="RoleApprovesIt" xml:space="preserve">
+    <value>بموافقة صاحب دور {0}</value>
+  </data>
+  <data name="ApproverPickedAtHandOver" xml:space="preserve">
+    <value>يختار من يسلّمه من يوافق عليه</value>
+  </data>
+  <data name="ExpectedDone" xml:space="preserve">
+    <value>تم</value>
   </data>
 </root>

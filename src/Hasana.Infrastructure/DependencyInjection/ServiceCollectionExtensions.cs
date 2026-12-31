@@ -335,6 +335,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITemplateOffers, TemplateOffers>();
         services.AddScoped<ITemplateReading, TemplateReading>();
         services.AddScoped<ITemplateSaving, TemplateSaving>();
+        services.AddScoped<ITemplateExpected, TemplateExpected>();
         services.AddScoped<ITemplateTasks, TemplateTasks>();
         services.AddScoped<ITemplateCopies, TemplateCopies>();
         services.AddScoped<ITasksAsTemplates, TasksAsTemplates>();

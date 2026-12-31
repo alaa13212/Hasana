@@ -17,18 +17,18 @@
 <div class="mt-3 flex flex-col gap-1.5">
     <span class="label" aria-hidden="true">@Localizer["WhoApprovesIt"]</span>
     <div class="expected-approvers flex flex-wrap items-center gap-1.5">
-        <ChoiceChips TValue="long?" Id="@($"{Id}-approver")" Class="with-icons" Label="@Localizer["WhoApprovesIt"]" Items="@(Own is null ? [null] : [null, Own.Id])" ItemText="ApproverText" ItemKey="@(personId => personId is null ? NONE : "me")"
-                     IsPicked="personId => Form.Approver == PersonOf(personId)" ValueChanged="personId => Form.Approver = PersonOf(personId)">
-            <ItemIcon Context="personId">
-                @if (personId is not null)
+        <ChoiceChips TValue="ExpectedApprover?" Id="@($"{Id}-approver")" Class="with-icons" Label="@Localizer["WhoApprovesIt"]" Items="Approvers" ItemText="ApproverText" ItemKey="ApproverKeyOf"
+                     IsPicked="approver => Form.Approver == approver" ValueChanged="approver => Form.Approver = approver">
+            <ItemIcon Context="approver">
+                @if (approver is { PersonId: { } personId })
                 {
-                    <PersonAvatar PersonId="Own!.Id" Name="@Own.Name" IsSmall="true"/>
+                    <PersonAvatar PersonId="personId" Name="@Own!.Name" IsSmall="true"/>
                 }
             </ItemIcon>
         </ChoiceChips>
         @if (Others.Count > 0)
         {
-            <AskedPicker Id="@($"{Id}-other")" Label="@Localizer["SomeoneElseApproves"]" ButtonClass="@($"btn btn-sm other-approver {(OtherApprover is null ? null : "is-picked")}")" Parties="Others" Value="OtherApprover" Face="OtherFace" OnPick="party => Form.Approver = new ExpectedApprover(party.Id, party.IsTeam)"/>
+            <AskedPicker Id="@($"{Id}-other")" Label="@Localizer["SomeoneElseApproves"]" ButtonClass="@($"btn btn-sm other-approver {(OtherApprover is null ? null : "is-picked")}")" Parties="Others" Value="OtherApprover" Face="OtherFace" OnPick="party => Form.Approver = party.Approver"/>
         }
     </div>
 </div>
@@ -42,7 +42,7 @@
 
     /// <summary>The answers.</summary>
     [Parameter, EditorRequired]
-    public ExpectedDeliverableForm Form { get; set; } = null!;
+    public ExpectedDeliverableFormBase Form { get; set; } = null!;
 
     /// <summary>What the person picks from.</summary>
     [Parameter, EditorRequired]
@@ -68,28 +68,53 @@
     /// <summary>The person who answers, when they may approve it; null otherwise.</summary>
     private PersonSummary? Own => Options.Approvers.FirstOrDefault(IsMe);
 
-    /// <summary>The other people who may approve it, then the teams.</summary>
+    /// <summary>The approvers that show at once: nobody, those that are worked out as it is handed over, and the person who answers.</summary>
+    private IReadOnlyList<ExpectedApprover?> Approvers
+    {
+        get
+        {
+            List<ExpectedApprover?> shown = [null];
+            if (Options.CanNameAsker || Changed?.Approver?.Who == ExpectedApprover.ASKER)
+                shown.Add(ExpectedApprover.ASKER);
+
+            if (Changed?.Approver?.Who == ExpectedApprover.SOMEBODY)
+                shown.Add(ExpectedApprover.SOMEBODY);
+
+            if (Own is { } own)
+                shown.Add(ExpectedApprover.Person(own.Id));
+
+            return shown;
+        }
+    }
+
+    /// <summary>The other people who may approve it, then the teams and the Template roles.</summary>
     private IReadOnlyList<AskedParty> Others
     {
         get
         {
-            List<AskedParty> offered = [.. Options.Approvers.Where(person => !IsMe(person)).Select(AskedParty.From), .. Options.Teams.Select(AskedParty.From)];
-            return Changed?.Approver is { } own && Options.Find(own.Who) is null ? [AskedParty.From(own), .. offered] : offered;
+            List<AskedParty> offered = [.. Options.Approvers.Where(person => !IsMe(person)).Select(AskedParty.From), .. Options.Teams.Select(AskedParty.From), .. Options.Roles.Select(AskedParty.FromRole)];
+            return Changed?.Approver is { } own && Options.Find(own.Who) is null && AskedParty.From(own) is { } kept ? [kept, .. offered] : offered;
         }
     }
 
-    private AskedParty? OtherApprover => Others.FirstOrDefault(party => Form.Approver == new ExpectedApprover(party.Id, party.IsTeam));
+    private AskedParty? OtherApprover => Others.FirstOrDefault(party => Form.Approver == party.Approver);
 
     private RenderFragment OtherFace => OtherApprover is { } other ? @<UserText Text="@other.Name"/> : @<text>@Localizer["SomeoneElse"]</text>;
 
     /// <summary>The element id of the kind that <paramref name="form" /> picks in the fields with <paramref name="id" />.</summary>
-    public static string PickedIdOf(string id, ExpectedDeliverableForm form) => $"{KindIdOf(id)}-{KeyOf(form.KindId)}";
+    public static string PickedIdOf(string id, ExpectedDeliverableFormBase form) => $"{KindIdOf(id)}-{KeyOf(form.KindId)}";
 
     private static string KindIdOf(string id) => $"{id}-kind";
 
     private static string KeyOf(long? kindId) => kindId?.ToInvariantString() ?? NONE;
 
-    private static ExpectedApprover? PersonOf(long? personId) => personId is { } id ? ExpectedApprover.Person(id) : null;
+    private static string ApproverKeyOf(ExpectedApprover? approver) => approver?.Kind switch
+    {
+        null => NONE,
+        ExpectedApproverKind.Asker => "asker",
+        ExpectedApproverKind.Somebody => "somebody",
+        _ => "me",
+    };
 
     private bool IsMe(PersonSummary person) => person.Id == Me?.Id;
 
@@ -97,5 +122,11 @@
 
     private string KindText(long? kindId) => KindOf(kindId) is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : Localizer["SomethingElse"];
 
-    private string ApproverText(long? personId) => personId is null ? Localizer["NobodyApproves"] : Localizer["PersonYou", Own!.Name.Isolated()];
+    private string ApproverText(ExpectedApprover? approver) => approver?.Kind switch
+    {
+        null => Localizer["NobodyApproves"],
+        ExpectedApproverKind.Asker => Localizer["WhoeverAsks"],
+        ExpectedApproverKind.Somebody => Localizer["PickedAtHandOver"],
+        _ => Localizer["PersonYou", Own!.Name.Isolated()],
+    };
 }

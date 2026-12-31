@@ -15,6 +15,9 @@ internal interface IDeliverableKinds
     /// </summary>
     Task<KindOffering> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>The kinds turned on in the team with <paramref name="teamId" /> and the teams above it, in the order and under the condition of <see cref="ReadOfferedAsync(TaskItem, CancellationToken)" />.</summary>
+    Task<IReadOnlyList<DeliverableKind>> ReadOfferedAsync(long teamId, CancellationToken cancellationToken);
+
     /// <summary>The kind <paramref name="kindId" /> when the task offers it, refused when it offers none such.</summary>
     Task<DeliverableKind> RequireOfferedAsync(TaskItem task, long kindId, CancellationToken cancellationToken);
 

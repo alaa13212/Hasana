@@ -5,6 +5,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
@@ -86,6 +87,9 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
 
         foreach (TaskFollower follower in await db.TaskFollowers.AsNoTracking().Where(follower => ids.Contains(follower.TaskId)).ToListAsync(cancellationToken))
             byId[follower.TaskId].Followers.Add(new TemplateTaskFollower { PersonId = follower.PersonId });
+
+        foreach (ExpectedDeliverable expected in await db.ExpectedDeliverables.AsNoTracking().Where(expected => ids.Contains(expected.TaskId)).OrderBy(expected => expected.Id).ToListAsync(cancellationToken))
+            byId[expected.TaskId].Expected.Add(new TemplateExpectedDeliverable { Values = expected.Values });
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<Project> readable = db.Projects.Where(scope.Projects);

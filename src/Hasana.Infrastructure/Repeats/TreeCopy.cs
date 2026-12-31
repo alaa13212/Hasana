@@ -2,6 +2,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
@@ -38,6 +39,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         await CarryAsync(db.TaskFieldValues.Where(value => treeIds.Contains(value.TaskId)), CopyOf);
         await CarryAsync(db.TaskTags.Where(tag => treeIds.Contains(tag.TaskId)), CopyOf);
         await CarryAsync(db.TaskFollowers.Where(follower => treeIds.Contains(follower.TaskId)), CopyOf);
+        await CarryAsync(db.ExpectedDeliverables.Where(expected => treeIds.Contains(expected.TaskId)).OrderBy(expected => expected.Id), CopyOf);
         await CopyAttachmentsAsync(treeIds, cancellationToken);
         await RecordCreationsAsync(originals, cancellationToken);
         return _copies[plan.Task.Id];
@@ -100,6 +102,8 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     private static TaskTag CopyOf(TaskTag tag, TaskItem copy) => new() { Task = copy, TagId = tag.TagId };
 
     private static TaskFollower CopyOf(TaskFollower follower, TaskItem copy) => new() { Task = copy, PersonId = follower.PersonId };
+
+    private static ExpectedDeliverable CopyOf(ExpectedDeliverable expected, TaskItem copy) => new() { Task = copy, Values = expected.Values };
 
     private static Attachment CopyOf(Attachment attachment, TaskItem copy)
     {

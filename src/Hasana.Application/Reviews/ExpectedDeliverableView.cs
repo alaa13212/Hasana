@@ -3,7 +3,7 @@ using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
-/// <summary>An Expected deliverable as its task shows it, with who is to approve it, null for nobody.</summary>
+/// <summary>An Expected deliverable as its task or template shows it, with who is to approve it, null for nobody.</summary>
 /// <param name="Name">Empty when it goes by the name of its kind.</param>
 public sealed record ExpectedDeliverableView(long Id, string Name, string Note, DeliverableKindSummary? Kind, ExpectedApproverView? Approver)
 {
@@ -11,6 +11,9 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     public static ExpectedDeliverableView NEW { get; } = new(0, string.Empty, string.Empty, null, null);
 
     public ExpectedState State { get; init; }
+
+    /// <summary>The person or team that would approve it were it handed over now; null for nobody, and when whoever hands it over has to name somebody.</summary>
+    public ExpectedApproverView? ApproverNow { get; init; }
 
     /// <summary>What the reader may do with it now.</summary>
     public ExpectedRights Rights { get; init; }
@@ -27,13 +30,17 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     /// <summary>What the asking side set on it.</summary>
     public ExpectedDeliverableValues Values => new(Kind?.Id, Name, Note, Approver?.Who);
 
-    /// <summary>The view of <paramref name="expected" /> for <paramref name="viewer" />; its kind, its approver and what it was handed over as are loaded.</summary>
-    public static ExpectedDeliverableView From(ExpectedDeliverable expected, ExpectedViewer viewer) => new(expected.Id, expected.Name, expected.Note,
+    /// <summary>The view of what is asked of <paramref name="expected" />, whose kind and approver are loaded.</summary>
+    public static ExpectedDeliverableView From(ExpectedDeliverableBase expected) => new(expected.Id, expected.Name, expected.Note,
         expected.Kind is null ? null : DeliverableKindSummary.From(expected.Kind),
-        ExpectedApproverView.Of(expected))
+        ExpectedApproverView.Of(expected));
+
+    /// <summary>The view of <paramref name="expected" />; its kind, its approver and what it was handed over as are loaded.</summary>
+    public static ExpectedDeliverableView From(ExpectedDeliverable expected, ExpectedReadout readout) => From(expected) with
     {
+        ApproverNow = readout.ApproverNowOf(expected),
         State = expected.State,
-        Rights = expected.RightsFor(viewer),
+        Rights = expected.RightsFor(readout.Viewer),
         HandedOver = HandedOverView.Of(expected),
         NotNeededReason = expected.NotNeededReason ?? string.Empty,
     };
@@ -55,11 +62,12 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     public ExpectedDeliverableView Missing() => this with { State = ExpectedState.Missing, Rights = default, HandedOver = HandedOverView.NOTHING, NotNeededReason = string.Empty };
 
     /// <summary>The view as <paramref name="form" />, answered from <paramref name="options" />, makes it before the server answers.</summary>
-    public ExpectedDeliverableView Changed(ExpectedDeliverableForm form, ExpectedDeliverableOptions options) => this with
+    public ExpectedDeliverableView Changed(ExpectedDeliverableFormBase form, ExpectedDeliverableOptions options) => this with
     {
         Name = form.Name.Trim(),
         Note = form.Note.Trim(),
         Kind = form.KindId == Kind?.Id ? Kind : options.Kinds.Where(kind => kind.Id == form.KindId).Select(DeliverableKindSummary.From).FirstOrDefault(),
         Approver = form.Approver == Approver?.Who ? Approver : options.Find(form.Approver),
+        ApproverNow = form.Approver == Approver?.Who ? ApproverNow : options.Find(form.Approver),
     };
 }

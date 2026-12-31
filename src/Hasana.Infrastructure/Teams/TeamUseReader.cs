@@ -8,6 +8,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Visibility;
@@ -34,7 +35,7 @@ internal sealed class TeamUseReader(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<Project> projects = db.Projects.Where(scope.Projects);
-        IQueryable<TaskTemplate> assigning = db.TaskTemplates.Where(template => template.Tasks.Any(task => task.AssigneeTeamId == teamId));
+        IQueryable<TaskTemplate> assigning = db.TaskTemplates.Where(template => template.Tasks.Any(task => task.AssigneeTeamId == teamId || task.Expected.Any(expected => expected.ApproverTeamId == teamId)));
         IQueryable<Form> forms = db.Forms.Where(form => form.IntakeTeamId == teamId);
         IQueryable<ProjectTemplate> templates = db.ProjectTemplates.Where(scope.ProjectTemplates);
         IQueryable<ProjectTemplatePart> templateForms = db.TemplateFormsSendingTo(teamId).Where(part => db.ProjectTemplates.Any(template => template.Id == part.ProjectTemplateId));
@@ -65,6 +66,9 @@ internal sealed class TeamUseReader(
             .SetProperty(task => task.AssigneeId, (long?)null)
             .SetProperty(task => task.AssigneeTeamId, (long?)null)
             .SetProperty(task => task.DeletedTeamId, teamId), projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)).ToList()), cancellationToken);
+        await changes.UpdateInBulkAsync(new BulkUpdate<TemplateExpectedDeliverable>(db.TemplateExpectedDeliverables.IgnoreQueryFilters().Where(expected => expected.ApproverTeamId == teamId), set => set
+            .SetProperty(expected => expected.ApproverKind, ExpectedApproverKind.Somebody)
+            .SetProperty(expected => expected.ApproverTeamId, (long?)null), []), cancellationToken);
         foreach (Form form in await db.Forms.IgnoreQueryFilters().Include(form => form.Project).Where(form => form.IntakeTeamId == teamId).ToListAsync(cancellationToken))
         {
             form.SendTo(FormTarget.InPlaceOf(teamId), form.Project.TeamId);

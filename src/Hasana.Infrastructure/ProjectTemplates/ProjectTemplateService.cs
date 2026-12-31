@@ -16,6 +16,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Templates;
@@ -329,7 +330,7 @@ internal sealed class ProjectTemplateService(
         return named.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
     }
 
-    /// <summary>Makes the template's roles those of <paramref name="form" />; a task of its Task templates given to one that goes is given to nobody.</summary>
+    /// <summary>Makes the template's roles those of <paramref name="form" />; a task of its Task templates given to one that goes is given to nobody, and whoever hands over what one that goes was to approve names somebody.</summary>
     private async Task ReplaceRolesAsync(ProjectTemplateForm form, CancellationToken cancellationToken)
     {
         List<ProjectTemplateRole> current = await db.ProjectTemplateRoles.Where(role => role.ProjectTemplateId == form.TemplateId).ToListAsync(cancellationToken);
@@ -348,6 +349,9 @@ internal sealed class ProjectTemplateService(
         long[] removedIds = removed.Select(role => role.Id).ToArray();
         foreach (TaskTemplateTask task in await db.TaskTemplateTasks.Where(task => removedIds.Contains(task.AssigneeRoleId ?? 0)).ToListAsync(cancellationToken))
             task.GiveTo(TemplateAssignee.NOBODY);
+
+        foreach (TemplateExpectedDeliverable expected in await db.TemplateExpectedDeliverables.Where(expected => removedIds.Contains(expected.ApproverRoleId ?? 0)).ToListAsync(cancellationToken))
+            expected.NamedApprover = ExpectedApprover.SOMEBODY;
 
         db.ProjectTemplateRoles.RemoveRange(removed);
     }

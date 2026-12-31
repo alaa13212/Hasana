@@ -2,12 +2,12 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PropertyPicker TValue="AskedParty" Id="@Id" Class="asked-picker" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button asked-button" : null))"
-                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" ItemNote="@(party => party.IsOutsider ? Localizer["WillSeeTask"].Value : null)" GroupText="@(party => HasTeams ? Localizer[party.IsTeam ? "Teams" : "People"].Value : null)"
+                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" ItemNote="@(party => party.IsOutsider ? Localizer["WillSeeTask"].Value : null)" GroupText="GroupOf"
                 SearchLabel="@Localizer[HasTeams ? "FindPersonOrTeam" : "FindPerson"]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="OnPick" Face="Face">
     <Leading Context="party">
-        @if (party.IsTeam)
+        @if (party.IsTeam || party.IsRole)
         {
-            <Icon Name="IconName.Teams" Class="property-icon size-4"/>
+            <Icon Name="@(party.IsTeam ? IconName.Teams : IconName.Person)" Class="property-icon size-4"/>
         }
         else
         {
@@ -25,7 +25,7 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The people and teams to pick from, the people first.</summary>
+    /// <summary>The people, teams and Template roles to pick from, in this order.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<AskedParty> Parties { get; set; } = [];
 
@@ -48,4 +48,7 @@
     private string ButtonLabel => Value is { } named ? Localizer["SettingValue", Label.Isolated(), named.Name.Isolated()] : Label;
 
     private bool HasTeams => Parties.Any(party => party.IsTeam);
+
+    /// <summary>The words over the kind <paramref name="party" /> is of; null while there are only people.</summary>
+    private string? GroupOf(AskedParty party) => Parties.Any(other => other.IsTeam || other.IsRole) ? Localizer[party.IsRole ? "TemplateRoles" : party.IsTeam ? "Teams" : "People"].Value : null;
 }

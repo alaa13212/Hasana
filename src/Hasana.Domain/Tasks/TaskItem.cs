@@ -385,15 +385,17 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return AssigneeId is not null && chain.Count >= 2 ? chain[^2] : null;
     }
 
+    /// <summary>The id of the person who asks for the task's work: its Requester or, while it has none, whoever last assigned it to somebody else and otherwise its creator with <paramref name="creatorId" />; null for nobody.</summary>
+    public long? AskerId(long? creatorId) => RequesterId ?? (AssigneeId is null ? null : LastAssignedById) ?? creatorId;
+
     /// <summary>
-    ///     The ids of the people who ask for the task's work: its Requester or, while it has none, whoever last assigned it to somebody else and otherwise its creator with <paramref name="creatorId" />,
+    ///     The ids of the people who ask for the task's work: the one <see cref="AskerId" /> gives for its creator with <paramref name="creatorId" />,
     ///     and the one just before the assignee in the Request chain of <paramref name="handOffs" />, or the last one in it while nobody is assigned.
     /// </summary>
     public IReadOnlySet<long> AskingPersonIds(IReadOnlyCollection<HandOff> handOffs, long? creatorId)
     {
-        long? askerId = RequesterId ?? (AssigneeId is null ? null : LastAssignedById) ?? creatorId;
         long? beforeId = AssigneeId is null ? handOffs.MaxBy(handOff => handOff.Id)?.PersonId : PersonIdBeforeAssignee(handOffs);
-        return new[] { askerId, beforeId }.OfType<long>().ToHashSet();
+        return new[] { AskerId(creatorId), beforeId }.OfType<long>().ToHashSet();
     }
 
     /// <summary>The hand-off among <paramref name="handOffs" /> of the one just before the assignee; null when they handed nothing off.</summary>

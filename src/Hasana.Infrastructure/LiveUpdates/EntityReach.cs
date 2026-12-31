@@ -199,6 +199,7 @@ internal static class EntityReach
         typeof(TeamPolicyChange),
         typeof(TemplateDependency),
         typeof(TemplateDescriptionChange),
+        typeof(TemplateExpectedDeliverable),
         typeof(TemplateTaskField),
         typeof(TemplateTaskFollower),
         typeof(TemplateTaskOwnField),

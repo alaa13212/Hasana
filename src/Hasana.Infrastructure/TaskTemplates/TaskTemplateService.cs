@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -29,6 +30,7 @@ internal sealed class TaskTemplateService(
     IProjectTemplateAccess projectTemplates,
     ITemplateReading reading,
     ITemplateSaving saving,
+    ITemplateExpected expected,
     ITemplateTasks templateTasks,
     ITemplateCopies copies,
     ITasksAsTemplates tasksAsTemplates,
@@ -203,6 +205,14 @@ internal sealed class TaskTemplateService(
     }
 
     public Task<IReadOnlyList<TeamChoice>> GetAssigneeChoicesAsync(CancellationToken cancellationToken) => hands.ListDestinationsAsync(cancellationToken);
+
+    public async Task<ExpectedDeliverableOptions> GetExpectedOptionsAsync(long templateId, CancellationToken cancellationToken)
+    {
+        await access.RequireChangeAsync(templateId, cancellationToken);
+        TaskTemplate template = await db.TaskTemplates.AsNoTracking().Include(item => item.Project).Include(item => item.ProjectTemplate!.Roles).SingleOrDefaultAsync(item => item.Id == templateId, cancellationToken)
+                                ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
+        return await expected.ReadOptionsAsync(template, cancellationToken);
+    }
 
     /// <summary>Refuses unless the tasks of <paramref name="form" /> are one task followed by its subtasks, each with a whole assignee, that can be made as they say.</summary>
     private static void RequireMakesTasks(TaskTemplateForm form)

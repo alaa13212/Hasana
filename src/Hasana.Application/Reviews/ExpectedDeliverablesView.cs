@@ -11,9 +11,9 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     /// <summary>How many are delivered.</summary>
     public ExpectedProgress Progress => ExpectedProgress.Of(Items.Select(item => item.State));
 
-    /// <summary>The view of <paramref name="items" /> for <paramref name="viewer" />; their kinds, approvers and what they were handed over as are loaded.</summary>
-    public static ExpectedDeliverablesView From(IEnumerable<ExpectedDeliverable> items, ExpectedViewer viewer) =>
-        new(items.Select(item => ExpectedDeliverableView.From(item, viewer)).ToList(), viewer.CheckAdd() is null);
+    /// <summary>The view of <paramref name="items" />; their kinds, approvers and what they were handed over as are loaded.</summary>
+    public static ExpectedDeliverablesView From(IEnumerable<ExpectedDeliverable> items, ExpectedReadout readout) =>
+        new(items.Select(item => ExpectedDeliverableView.From(item, readout)).ToList(), readout.Viewer.CheckAdd() is null);
 
     /// <summary>The list with <paramref name="item" /> in the place of the one with its id, or at the end when it has none.</summary>
     public ExpectedDeliverablesView With(ExpectedDeliverableView item) =>
