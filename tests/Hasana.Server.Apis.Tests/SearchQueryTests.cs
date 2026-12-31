@@ -5,7 +5,7 @@ using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>How often a search looks through the texts of tasks how it checks Custom fields, and how it counts what is expected.</summary>
+/// <summary>How often a search looks through the texts of tasks, how it checks Custom fields, and how it counts what is expected.</summary>
 public sealed class SearchQueryTests(PostgresContainer postgres) : QueryCountTestsBase(postgres)
 {
     [Fact]
