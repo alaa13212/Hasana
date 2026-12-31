@@ -235,7 +235,7 @@
     <value>Tasks assigned to it, open or closed</value>
   </data>
   <data name="TeamHindranceKindReviews" xml:space="preserve">
-    <value>Tasks it was asked to review</value>
+    <value>Tasks it was asked to review or is to approve</value>
   </data>
   <data name="TeamHindranceKindDecisions" xml:space="preserve">
     <value>Tasks it was asked to decide on</value>
@@ -3955,7 +3955,7 @@
     <value>Icon</value>
   </data>
   <data name="DeliverableKindOffered" xml:space="preserve">
-    <value>Offer it when asking for a review</value>
+    <value>Offer it for reviews and expected deliverables</value>
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>From {0}</value>
@@ -17363,5 +17363,86 @@
   </data>
   <data name="DailyRoutineRingWarningOther" xml:space="preserve">
     <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="ExpectedDeliverable" xml:space="preserve">
+    <value>Expected deliverable</value>
+  </data>
+  <data name="Deliverables" xml:space="preserve">
+    <value>Deliverables</value>
+  </data>
+  <data name="DeliveredCount" xml:space="preserve">
+    <value>{0} of {1} delivered</value>
+  </data>
+  <data name="StillToDeliver" xml:space="preserve">
+    <value>Still to deliver</value>
+  </data>
+  <data name="ApprovesIt" xml:space="preserve">
+    <value>{0} approves it</value>
+  </data>
+  <data name="AddExpectedDeliverable" xml:space="preserve">
+    <value>Add an expected deliverable</value>
+  </data>
+  <data name="ChangeExpectedDeliverable" xml:space="preserve">
+    <value>Change the expected deliverable</value>
+  </data>
+  <data name="RemoveNamed" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="ExpectedKind" xml:space="preserve">
+    <value>What is expected</value>
+  </data>
+  <data name="SomethingElse" xml:space="preserve">
+    <value>Something else</value>
+  </data>
+  <data name="NameOptional" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="NoteOptional" xml:space="preserve">
+    <value>Note (optional)</value>
+  </data>
+  <data name="WhoApprovesIt" xml:space="preserve">
+    <value>Who approves it</value>
+  </data>
+  <data name="NobodyApproves" xml:space="preserve">
+    <value>Nobody, handing it over is enough</value>
+  </data>
+  <data name="SomeoneElse" xml:space="preserve">
+    <value>Someone else…</value>
+  </data>
+  <data name="SomeoneElseApproves" xml:space="preserve">
+    <value>Someone else approves it</value>
+  </data>
+  <data name="ActivityExpectedDeliverableAdded" xml:space="preserve">
+    <value>added “{0}” to the expected deliverables</value>
+  </data>
+  <data name="ActivityExpectedDeliverableChanged" xml:space="preserve">
+    <value>changed “{0}” in the expected deliverables</value>
+  </data>
+  <data name="ActivityExpectedDeliverableRemoved" xml:space="preserve">
+    <value>removed “{0}” from the expected deliverables</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangeNotAllowed" xml:space="preserve">
+    <value>Only the side that asks for this task, and those who lead or dispatch for its team, change its expected deliverables.</value>
+  </data>
+  <data name="RefusalClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>Reopen the task before changing its expected deliverables.</value>
+  </data>
+  <data name="RefusalUnknownExpectedDeliverable" xml:space="preserve">
+    <value>This expected deliverable was removed.</value>
+  </data>
+  <data name="RefusalMissingExpectedDeliverableName" xml:space="preserve">
+    <value>Give it a name, or pick what kind it is.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNoteTooLong" xml:space="preserve">
+    <value>That note is too long.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableLimitReached" xml:space="preserve">
+    <value>A task can have at most 20 expected deliverables.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this meanwhile. What you left as it was now shows what they set. Save again to keep your changes.</value>
+  </data>
+  <data name="RefusalAssigneeNotApprover" xml:space="preserve">
+    <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
   </data>
 </root>

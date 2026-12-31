@@ -226,5 +226,5 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
     }
 
     private async Task<long?> PersonBeforeInChainAsync(TaskItem task, long authorId, CancellationToken cancellationToken) =>
-        task.PersonIdBefore(authorId, await db.HandOffs.AsNoTracking().Where(handOff => handOff.TaskId == task.Id).ToListAsync(cancellationToken));
+        task.PersonIdBefore(authorId, await db.ReadHandOffsAsync(task.Id, cancellationToken));
 }

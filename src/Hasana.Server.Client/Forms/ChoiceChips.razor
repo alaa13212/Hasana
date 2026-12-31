@@ -4,6 +4,15 @@
 <div id="@Id" class="@($"choice-chips {Class}".TrimEnd())" role="radiogroup" aria-label="@Label">
     @foreach (TValue item in Items)
     {
+        @if (ItemIcon is not null)
+        {
+            <label @key="item" class="btn btn-sm">
+                <input id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="sr-only" data-choice="@ItemKey(item)" checked="@IsPicked(item)" @onchange="() => ValueChanged.InvokeAsync(item)"/>
+                @ItemIcon(item)
+                <span class="truncate">@ItemText(item)</span>
+            </label>
+            continue;
+        }
         <input @key="item" id="@($"{Id}-{ItemKey(item)}")" type="radio" name="@Id" class="btn btn-sm" data-choice="@ItemKey(item)" aria-label="@ItemText(item)"
                checked="@IsPicked(item)" @onchange="() => ValueChanged.InvokeAsync(item)"/>
     }
@@ -17,6 +26,10 @@
     /// <summary>Classes added to the group, such as <c>is-segmented</c>; null for none.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>What stands before the words of a choice; null for nothing before any.</summary>
+    [Parameter]
+    public RenderFragment<TValue>? ItemIcon { get; set; }
 
     /// <summary>What a choice's element id ends with.</summary>
     [Parameter]

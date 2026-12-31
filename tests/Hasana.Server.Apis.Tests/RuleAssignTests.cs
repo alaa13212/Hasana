@@ -8,6 +8,8 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -26,6 +28,20 @@ public sealed class RuleAssignTests(PostgresContainer postgres) : RuleActionTest
         await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
         await Rules.RunAsync();
         Assert.Equal((null, "Studio", "Lina Farouk"), await PlaceAsync(task));
+    }
+
+    [Fact]
+    public async Task Whoever_assigned_the_task_last_still_did_after_a_Rule_assigns_it()
+    {
+        await Rules.MakeAsync(("To Dina", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.AssignTo(Cast.Dina));
+        long task = await AddAsync("Sketch");
+        await Cast.Dina.AssignAsync(task, Cast.Mona.Id);
+
+        await Rules.StartAsync(task);
+
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        TaskItem moved = await db.Tasks.SingleAsync(item => item.Id == task, Ct);
+        Assert.Equal((Cast.Dina.Id, Cast.Dina.Id), (moved.AssigneeId, moved.LastAssignedById));
     }
 
     [Fact]

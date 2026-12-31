@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>Which earlier Inbox items a notice takes the place of: those in which Hasana reminded the same person of the same thing, that asked them to review the same round before its files changed, that told them of the same broken Rule, or that told them of an earlier comment on the same task.</summary>
+/// <summary>Which earlier Inbox items a notice takes the place of: those in which Hasana reminded the same person of the same thing, that asked them to review the same round before its files changed, that told them of the same broken Rule, that told them of a change to the same Expected deliverables and is unread, or that told them of an earlier comment on the same task.</summary>
 public static class NoticeSuccession
 {
     private static readonly NoticeKind[] STATUS_UPDATE = [NoticeKind.StatusUpdateDue, NoticeKind.StatusLate, NoticeKind.OwedStatusLate];
@@ -36,17 +36,22 @@ public static class NoticeSuccession
         { NoticeKind.RuleSkipsAction, BROKEN_RULE },
         { NoticeKind.RuleStopped, BROKEN_RULE },
         { NoticeKind.TaskCommented, [NoticeKind.TaskCommented] },
+        { NoticeKind.ExpectedDeliverablesChanged, [NoticeKind.ExpectedDeliverablesChanged] },
         { NoticeKind.GoalStatusUpdateDue, [NoticeKind.GoalStatusUpdateDue] },
         { NoticeKind.GoalPeriodEnding, [NoticeKind.GoalPeriodEnding] },
         { NoticeKind.GoalPeriodEndingWithUpdateDue, [NoticeKind.GoalStatusUpdateDue, NoticeKind.GoalPeriodEnding, NoticeKind.GoalPeriodEndingWithUpdateDue] },
     }.ToFrozenDictionary();
 
+    /// <summary>The kinds of notice that take the place only of items the recipient has not read.</summary>
+    private static readonly FrozenSet<NoticeKind> REPLACING_ONLY_UNREAD = new[] { NoticeKind.ExpectedDeliverablesChanged }.ToFrozenSet();
+
     /// <summary>The kinds of the items a notice of <paramref name="kind" /> takes the place of; none for a kind that always stands beside the others.</summary>
     public static IReadOnlyList<NoticeKind> KindsReplacedBy(NoticeKind kind) => REPLACED.GetValueOrDefault(kind, []);
 
-    /// <summary>Whether <paramref name="later" /> tells the recipient of <paramref name="earlier" /> of all that one is about: the same task, or else project or goal, the same broken Rule, and every round it names.</summary>
+    /// <summary>Whether <paramref name="later" /> tells the recipient of <paramref name="earlier" /> of all that one is about: the same task, or else project or goal, the same broken Rule, and every round it names. An item that was read stays beside a kind that replaces only unread ones.</summary>
     public static bool IsReplacedBy(InboxItem earlier, InboxItem later) =>
         IsOfReplacedKind(earlier, later)
+        && (earlier.IsNew || !REPLACING_ONLY_UNREAD.Contains(later.Kind))
         && (later.TaskId is not null || (earlier.ProjectId == later.ProjectId && earlier.GoalId == later.GoalId))
         && (NoticeFacts.Of(later.Kind).Subject != InboxSubject.Rule || earlier.RuleId == later.RuleId)
         && earlier.ReviewRounds.All(round => later.ReviewRounds.Any(other => other.ReviewRoundId == round.ReviewRoundId))

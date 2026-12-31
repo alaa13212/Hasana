@@ -78,7 +78,7 @@ internal sealed class TaskHands(
 
     public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken)
     {
-        List<Team> teams = await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        List<Team> teams = await db.ReadTeamsInUseAsync(cancellationToken);
         List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Assignable().Include(membership => membership.Person)
             .OrderBy(membership => membership.Person.Name).ThenBy(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
@@ -212,7 +212,7 @@ internal sealed class TaskHands(
             activity.Record(task, placement.AssigneeId is { } assigneeId
                 ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId }
                 : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId) { AssigneeTeamId = placement.TeamId });
-            task.Place(placement, now);
+            task.Place(new AssignedPlacement(placement, actor.PersonId, now));
             if (!task.IsInIntake)
                 continue;
 
@@ -321,6 +321,7 @@ internal sealed class TaskHands(
             AssigneeIdBefore = task.AssigneeId,
             AssigneeTeamIdBefore = task.AssigneeTeamId,
             SuggestedAssigneeIdBefore = task.SuggestedAssigneeId,
+            LastAssignedByIdBefore = task.LastAssignedById,
             AssignedAtBefore = task.AssignedAt,
             IntakeEnteredAtBefore = task.IntakeEnteredAt,
             TriageTargetRemindedAtBefore = task.TriageTargetRemindedAt,
@@ -419,7 +420,7 @@ internal sealed class TaskHands(
             activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId) { AssigneeTeamId = teamId });
             if (task.IsMilestone)
             {
-                task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
+                task.Place(new AssignedPlacement(new AssignmentPlacement(teamId), actor.PersonId, clock.GetUtcNow()));
                 return;
             }
 
@@ -509,7 +510,7 @@ internal sealed class TaskHands(
         }
 
         await RequireDateChangeAllowedAsync(task, assignment, cancellationToken);
-        task.Place(placement, clock.GetUtcNow());
+        task.Place(new AssignedPlacement(placement, actor.PersonId, clock.GetUtcNow()));
         task.LeaveIntake();
         return await ApplyDatesOnAssignAsync(task, assignment, cancellationToken);
     }
@@ -555,7 +556,7 @@ internal sealed class TaskHands(
         if (!task.WouldLandIn(placement.TeamId))
         {
             if (task.SuggestedAssigneeId != placement.SuggestedAssigneeId)
-                task.Place(placement, clock.GetUtcNow());
+                task.Place(new AssignedPlacement(placement, actor.PersonId, clock.GetUtcNow()));
 
             return;
         }
@@ -581,7 +582,7 @@ internal sealed class TaskHands(
             await notices.ProduceLandedAsync(task, placement.TeamId, cancellationToken);
 
         await TellGivenAsync(task, new IntakeArrival(placement, trace), cancellationToken);
-        task.Place(placement, clock.GetUtcNow());
+        task.Place(new AssignedPlacement(placement, actor.PersonId, clock.GetUtcNow()));
         DateMove dropped = task.EnterIntake(clock.GetUtcNow(), shouldKeepAge: isForward);
         if (dropped.IsMoved && trace is not null)
             trace.Record.DidDropStartDate = true;
@@ -618,7 +619,7 @@ internal sealed class TaskHands(
         }
 
         await TellGivenAsync(task, arrival, cancellationToken);
-        task.Place(task.IsMilestone ? arrival.Placement with { SuggestedAssigneeId = null } : arrival.Placement, clock.GetUtcNow());
+        task.Place(new AssignedPlacement(task.IsMilestone ? arrival.Placement with { SuggestedAssigneeId = null } : arrival.Placement, actor.PersonId, clock.GetUtcNow()));
     }
 
     private async Task<AssignmentPlacement> PlaceInTeamAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)

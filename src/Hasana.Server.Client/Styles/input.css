@@ -9111,7 +9111,8 @@
         gap: 0.4rem;
     }
 
-    .choice-chips .btn {
+    .choice-chips .btn,
+    .other-approver {
         block-size: 1.9rem;
         border-color: var(--color-base-300);
         border-radius: 9999px;
@@ -9125,10 +9126,27 @@
         border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
-    .choice-chips .btn:checked {
+    /* A choice with an icon before its words hides its radio and takes its look. */
+    .choice-chips .btn:checked,
+    .choice-chips .btn:has(> :checked),
+    .other-approver.is-picked {
         border-color: var(--color-primary);
         background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
         font-weight: 600;
+    }
+
+    .choice-chips .btn:has(> :focus-visible) {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .expected-approvers .choice-chips {
+        display: contents;
+    }
+
+    .choice-chips.with-icons .btn {
+        max-inline-size: 100%;
+        gap: 0.4rem;
     }
 
     /* The same choice as one small control, the picked part raised from its track. */
@@ -17235,6 +17253,60 @@
         padding-block-start: 0.75rem;
         border-block-start: 1px solid var(--color-base-300);
         border-radius: 0;
+    }
+
+    /* What the asking side wants handed over, each with a circle that stays empty until it is. */
+    .expected-group {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .list-plain .list-row.expected-item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0 0.5rem;
+        padding-block: 0.625rem;
+        border-radius: 0;
+    }
+
+    .expected-item + .expected-item {
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .expected-item > .btn {
+        margin-block: -0.3rem;
+    }
+
+    .expected-item > .btn + .btn {
+        margin-inline-start: -0.5rem;
+    }
+
+    .expected-mark {
+        flex: none;
+        inline-size: 1.375rem;
+        block-size: 1.375rem;
+        margin-block-start: 0.05rem;
+        border: 1.5px dashed color-mix(in oklab, var(--color-base-content) 40%, transparent);
+        border-radius: 9999px;
+    }
+
+    .expected-body {
+        flex: 1 1 0;
+        min-inline-size: 0;
+    }
+
+    .expected-name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .expected-detail,
+    .expected-approver {
+        display: block;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
     }
 
     :is(.pane-attention, .pane-waiting) > .section-head,

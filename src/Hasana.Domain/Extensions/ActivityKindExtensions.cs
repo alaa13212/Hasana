@@ -92,6 +92,7 @@ public static class ActivityKindExtensions
         ActivityKind.ReviewAttachmentRestored => ActivityTarget.Task,
         ActivityKind.DueDateExtended => ActivityTarget.Task,
         ActivityKind.DueDatePutBack => ActivityTarget.Task,
+        ActivityKind.ExpectedDeliverableAdded or ActivityKind.ExpectedDeliverableChanged or ActivityKind.ExpectedDeliverableRemoved => ActivityTarget.Task,
         ActivityKind.ReturnedOnApproval => ActivityTarget.Person,
         ActivityKind.ReturnedOnApprovalToIntake => ActivityTarget.Team,
         ActivityKind.ImportedFromAsana => ActivityTarget.Task,

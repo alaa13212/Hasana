@@ -235,7 +235,7 @@
     <value>المهام المسندة إليه، مفتوحة أو مغلقة</value>
   </data>
   <data name="TeamHindranceKindReviews" xml:space="preserve">
-    <value>المهام التي طُلبت منه مراجعتها</value>
+    <value>المهام التي طُلبت منه مراجعتها أو ستُطلب منه الموافقة على مُخرَجاتها</value>
   </data>
   <data name="TeamHindranceKindDecisions" xml:space="preserve">
     <value>المهام التي طُلب منه قرار فيها</value>
@@ -3955,7 +3955,7 @@
     <value>الأيقونة</value>
   </data>
   <data name="DeliverableKindOffered" xml:space="preserve">
-    <value>اعرضه عند طلب المراجعة</value>
+    <value>اعرضه في المراجعات والمُخرَجات المطلوبة</value>
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>من {0}</value>
@@ -17363,5 +17363,86 @@
   </data>
   <data name="DailyRoutineRingWarningOther" xml:space="preserve">
     <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقيقة</value>
+  </data>
+  <data name="ExpectedDeliverable" xml:space="preserve">
+    <value>مُخرَج مطلوب</value>
+  </data>
+  <data name="Deliverables" xml:space="preserve">
+    <value>المُخرَجات</value>
+  </data>
+  <data name="DeliveredCount" xml:space="preserve">
+    <value>سُلِّم {0} من {1}</value>
+  </data>
+  <data name="StillToDeliver" xml:space="preserve">
+    <value>لم يُسلَّم بعد</value>
+  </data>
+  <data name="ApprovesIt" xml:space="preserve">
+    <value>بموافقة {0}</value>
+  </data>
+  <data name="AddExpectedDeliverable" xml:space="preserve">
+    <value>إضافة مُخرَج مطلوب</value>
+  </data>
+  <data name="ChangeExpectedDeliverable" xml:space="preserve">
+    <value>تعديل المُخرَج المطلوب</value>
+  </data>
+  <data name="RemoveNamed" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
+  <data name="ExpectedKind" xml:space="preserve">
+    <value>المطلوب</value>
+  </data>
+  <data name="SomethingElse" xml:space="preserve">
+    <value>شيء آخر</value>
+  </data>
+  <data name="NameOptional" xml:space="preserve">
+    <value>الاسم (اختياري)</value>
+  </data>
+  <data name="NoteOptional" xml:space="preserve">
+    <value>ملاحظة (اختيارية)</value>
+  </data>
+  <data name="WhoApprovesIt" xml:space="preserve">
+    <value>من يوافق عليه؟</value>
+  </data>
+  <data name="NobodyApproves" xml:space="preserve">
+    <value>لا أحد، يكفي تسليمه</value>
+  </data>
+  <data name="SomeoneElse" xml:space="preserve">
+    <value>شخص آخر…</value>
+  </data>
+  <data name="SomeoneElseApproves" xml:space="preserve">
+    <value>شخص آخر يوافق عليه</value>
+  </data>
+  <data name="ActivityExpectedDeliverableAdded" xml:space="preserve">
+    <value>أضاف «{0}» إلى المُخرَجات المطلوبة</value>
+  </data>
+  <data name="ActivityExpectedDeliverableChanged" xml:space="preserve">
+    <value>عدّل «{0}» في المُخرَجات المطلوبة</value>
+  </data>
+  <data name="ActivityExpectedDeliverableRemoved" xml:space="preserve">
+    <value>أزال «{0}» من المُخرَجات المطلوبة</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangeNotAllowed" xml:space="preserve">
+    <value>لا يغيّر المُخرَجات المطلوبة إلا من طلب المهمة ومن يقود فريقها أو يوزّع مهامه.</value>
+  </data>
+  <data name="RefusalClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>أعد فتح المهمة قبل تغيير مُخرَجاتها المطلوبة.</value>
+  </data>
+  <data name="RefusalUnknownExpectedDeliverable" xml:space="preserve">
+    <value>أُزيل هذا المُخرَج المطلوب.</value>
+  </data>
+  <data name="RefusalMissingExpectedDeliverableName" xml:space="preserve">
+    <value>أعطه اسمًا أو اختر نوعه.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNoteTooLong" xml:space="preserve">
+    <value>الملاحظة طويلة جدًا.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableLimitReached" xml:space="preserve">
+    <value>لا يمكن أن يزيد عدد المُخرَجات المطلوبة في المهمة على 20.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangedMeanwhile" xml:space="preserve">
+    <value>عدّل شخص آخر هذا المُخرَج في هذه الأثناء. ويظهر الآن ما ضبطه في كل ما لم تغيّره، فاحفظ من جديد لتبقى تعديلاتك.</value>
+  </data>
+  <data name="RefusalAssigneeNotApprover" xml:space="preserve">
+    <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
   </data>
 </root>

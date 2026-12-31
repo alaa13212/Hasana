@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
 using Hasana.Application.Teams;
 
 namespace Hasana.Server.Client.Components;
@@ -17,4 +18,6 @@ public sealed record AskedParty(long Id, string Name, string? Detail, bool IsTea
         people.Select(person => From(person) with { IsOutsider = outsiderIds.Contains(person.Id) });
 
     public static AskedParty From(TeamSummary team) => new(team.Id, team.Name, null, IsTeam: true);
+
+    public static AskedParty From(ExpectedApproverView approver) => new(approver.Who.Id, approver.Name, approver.Email, approver.Who.IsTeam);
 }

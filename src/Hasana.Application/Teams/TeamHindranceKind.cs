@@ -12,7 +12,7 @@ public enum TeamHindranceKind
     /// <summary>Tasks assigned to the team, open or closed.</summary>
     Tasks,
 
-    /// <summary>Tasks with a review the team was ever asked for.</summary>
+    /// <summary>Tasks with a review the team was ever asked for, or an Expected deliverable it is to approve.</summary>
     Reviews,
 
     /// <summary>Tasks with a decision the team was ever asked for.</summary>

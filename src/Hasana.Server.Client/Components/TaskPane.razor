@@ -368,6 +368,7 @@
                                 <TaskDates Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRelated Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskExpected Detail="task" Changes="_changes" IsAdding="true" OnAdding="() => _expected!.OpenAsync()"/>
                                 <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" IsAdding="true" OnAdding="() => _recordedDecisions!.OpenAsync()"/>
                             </OverflowRow>
                         </div>
@@ -375,6 +376,7 @@
                     <TaskProjects @ref="_projects" Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                 </div>
 
+                <TaskExpected @ref="_expected" Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                 @if (!IsReviewAwaited(task) && !IsReviewLeading(task))
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
@@ -474,6 +476,7 @@
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
+    private TaskExpected? _expected;
 
     /// <summary>How many new entries of the activity the person has not come to.</summary>
     private int _newCount;
@@ -669,7 +672,8 @@
         task.CanEdit
         || task is { CanEditRepeat: true, Repeat: null }
         || task is { CanEditRequestedDate: true, RequestedDate: null }
-        || task.Homes.Any(home => home.CanEdit);
+        || task.Homes.Any(home => home.CanEdit)
+        || TaskExpected.IsAddable(task);
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private bool HasMenu(TaskStanding standing) =>

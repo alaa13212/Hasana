@@ -68,6 +68,7 @@ internal sealed class TaskService(
     ITriageGate triage,
     ITaskReviews reviews,
     IReviewTypes reviewTypes,
+    IExpectedDeliverables expected,
     IPullRequests pullRequests,
     IRichText richText,
     ISelfSavedTexts texts,
@@ -139,6 +140,7 @@ internal sealed class TaskService(
             CanFollow = isReadThroughProject || !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             CanDuplicate = (await rights.GetAsync(callerId, task.Project.TeamId, cancellationToken)).Has(TeamRight.WorkOnProjects),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+            Expected = await expected.ReadAsync(task, cancellationToken),
             CompletionRefusal = await FindCompletionRefusalAsync(task, review is not null || decisions.Count > 0, cancellationToken),
             Appreciations = await appreciations.ReadViewAsync(task, callerId, cancellationToken),
         });

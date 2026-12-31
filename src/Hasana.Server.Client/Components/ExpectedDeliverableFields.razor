@@ -1,0 +1,101 @@
+@using Hasana.Application.People
+@using Hasana.Application.Reviews
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ChoiceChips TValue="long?" Id="@KindIdOf(Id)" Class="with-icons" Label="@Localizer["ExpectedKind"]" Items="@([.. Kinds.Select(kind => (long?)kind.Id), null])" ItemText="KindText" ItemKey="KeyOf"
+             IsPicked="kindId => kindId == Form.KindId" ValueChanged="kindId => Form.KindId = kindId">
+    <ItemIcon Context="kindId">
+        <Icon Name="@(KindOf(kindId)?.Icon.ToIconName() ?? IconName.Checks)" Class="size-4"/>
+    </ItemIcon>
+</ChoiceChips>
+<TextField Id="@($"{Id}-name")" Label="@Localizer[Form.HasNoKind ? "Name" : "NameOptional"]" Placeholder="@(Form.HasNoKind ? null : KindText(Form.KindId))" MaxLength="ExpectedDeliverable.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
+<TextField Id="@($"{Id}-note")" Label="@Localizer["NoteOptional"]" IsMultiline="true" MaxLength="ExpectedDeliverable.MAX_NOTE_LENGTH" @bind-Value="Form.Note"/>
+<div class="mt-3 flex flex-col gap-1.5">
+    <span class="label" aria-hidden="true">@Localizer["WhoApprovesIt"]</span>
+    <div class="expected-approvers flex flex-wrap items-center gap-1.5">
+        <ChoiceChips TValue="long?" Id="@($"{Id}-approver")" Class="with-icons" Label="@Localizer["WhoApprovesIt"]" Items="@(Own is null ? [null] : [null, Own.Id])" ItemText="ApproverText" ItemKey="@(personId => personId is null ? NONE : "me")"
+                     IsPicked="personId => Form.Approver == PersonOf(personId)" ValueChanged="personId => Form.Approver = PersonOf(personId)">
+            <ItemIcon Context="personId">
+                @if (personId is not null)
+                {
+                    <PersonAvatar PersonId="Own!.Id" Name="@Own.Name" IsSmall="true"/>
+                }
+            </ItemIcon>
+        </ChoiceChips>
+        @if (Others.Count > 0)
+        {
+            <AskedPicker Id="@($"{Id}-other")" Label="@Localizer["SomeoneElseApproves"]" ButtonClass="@($"btn btn-sm other-approver {(OtherApprover is null ? null : "is-picked")}")" Parties="Others" Value="OtherApprover" Face="OtherFace" OnPick="party => Form.Approver = new ExpectedApprover(party.Id, party.IsTeam)"/>
+        }
+    </div>
+</div>
+
+@code {
+    private const string NONE = "none";
+
+    /// <summary>The element id the ids of the fields start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answers.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableForm Form { get; set; } = null!;
+
+    /// <summary>What the person picks from.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableOptions Options { get; set; } = ExpectedDeliverableOptions.NONE;
+
+    /// <summary>The Expected deliverable changed, whose kind and approver stay on offer; null for a new one.</summary>
+    [Parameter]
+    public ExpectedDeliverableView? Changed { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The kinds to pick from.</summary>
+    private IReadOnlyList<DeliverableKindSummary> Kinds
+    {
+        get
+        {
+            IEnumerable<DeliverableKindSummary> offered = Options.Kinds.Select(DeliverableKindSummary.From);
+            return [.. Changed?.Kind is { } own && Options.Kinds.All(kind => kind.Id != own.Id) ? offered.Prepend(own) : offered];
+        }
+    }
+
+    /// <summary>The person who answers, when they may approve it; null otherwise.</summary>
+    private PersonSummary? Own => Options.Approvers.FirstOrDefault(IsMe);
+
+    /// <summary>The other people who may approve it, then the teams.</summary>
+    private IReadOnlyList<AskedParty> Others
+    {
+        get
+        {
+            List<AskedParty> offered = [.. Options.Approvers.Where(person => !IsMe(person)).Select(AskedParty.From), .. Options.Teams.Select(AskedParty.From)];
+            return Changed?.Approver is { } own && Options.Find(own.Who) is null ? [AskedParty.From(own), .. offered] : offered;
+        }
+    }
+
+    private AskedParty? OtherApprover => Others.FirstOrDefault(party => Form.Approver == new ExpectedApprover(party.Id, party.IsTeam));
+
+    private RenderFragment OtherFace => OtherApprover is { } other ? @<UserText Text="@other.Name"/> : @<text>@Localizer["SomeoneElse"]</text>;
+
+    /// <summary>The element id of the kind that <paramref name="form" /> picks in the fields with <paramref name="id" />.</summary>
+    public static string PickedIdOf(string id, ExpectedDeliverableForm form) => $"{KindIdOf(id)}-{KeyOf(form.KindId)}";
+
+    private static string KindIdOf(string id) => $"{id}-kind";
+
+    private static string KeyOf(long? kindId) => kindId?.ToInvariantString() ?? NONE;
+
+    private static ExpectedApprover? PersonOf(long? personId) => personId is { } id ? ExpectedApprover.Person(id) : null;
+
+    private bool IsMe(PersonSummary person) => person.Id == Me?.Id;
+
+    private DeliverableKindSummary? KindOf(long? kindId) => Kinds.FirstOrDefault(kind => kind.Id == kindId);
+
+    private string KindText(long? kindId) => KindOf(kindId) is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : Localizer["SomethingElse"];
+
+    private string ApproverText(long? personId) => personId is null ? Localizer["NobodyApproves"] : Localizer["PersonYou", Own!.Name.Isolated()];
+}

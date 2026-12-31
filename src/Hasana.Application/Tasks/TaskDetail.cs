@@ -86,6 +86,9 @@ public sealed record TaskDetail(
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
+    /// <summary>The Expected deliverables of the task.</summary>
+    public ExpectedDeliverablesView Expected { get; init; } = ExpectedDeliverablesView.NONE;
+
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
@@ -161,6 +164,7 @@ public sealed record TaskDetail(
             readout.CanFollow)
         {
             Likes = readout.Likes,
+            Expected = readout.Expected,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
             IsWaitingOnRequester = task.IsWaitingOnRequester,
@@ -235,6 +239,9 @@ public sealed record TaskDetail(
 
     /// <summary>The task with <paramref name="sections" /> of subtasks.</summary>
     public TaskDetail Holding(IReadOnlyList<SectionView> sections) => this with { SubtaskSections = sections };
+
+    /// <summary>The task with <paramref name="expected" /> as its Expected deliverables.</summary>
+    public TaskDetail Expecting(ExpectedDeliverablesView expected) => this with { Expected = expected };
 
     /// <summary>The task with <paramref name="likes" />.</summary>
     public TaskDetail Liked(LikesView likes) => this with { Likes = likes };
