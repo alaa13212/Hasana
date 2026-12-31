@@ -65,17 +65,63 @@ public sealed class ExpectedDeliverableStateTests
         ExpectedDeliverable approved = new() { Name = "Hero", NamedApprover = ExpectedApprover.Person(1) };
         ExpectedDeliverable pullRequest = new() { Kind = new DeliverableKind { Carries = DeliverableCarries.PullRequest } };
 
-        Assert.All(new[] { approved, pullRequest }, item => Assert.Equal((ExpectedDenial.NeedsReview, true), (item.CheckHandOver(DOING), item.RightsFor(DOING).CanMarkNotNeeded)));
+        Assert.All(new[] { approved, pullRequest }, item => Assert.Equal((ExpectedDenial.NeedsReview, new ExpectedRights(false, false, false, true, false) { CanAsk = true }), (item.CheckHandOver(DOING), item.RightsFor(DOING))));
+        Assert.All(new[] { approved, pullRequest }, item => Assert.False(item.RightsFor(ASKING).CanAsk));
+    }
+
+    [Theory]
+    [InlineData(ReviewOutcome.Pending, false, ExpectedState.InReview)]
+    [InlineData(ReviewOutcome.Pending, true, ExpectedState.Missing)]
+    [InlineData(ReviewOutcome.Approved, false, ExpectedState.Delivered)]
+    [InlineData(ReviewOutcome.ChangesRequested, false, ExpectedState.SentBack)]
+    [InlineData(ReviewOutcome.Rejected, false, ExpectedState.Missing)]
+    public void An_item_stands_as_the_review_of_its_Deliverable_says(ReviewOutcome outcome, bool isOver, ExpectedState state) =>
+        Assert.Equal(state, VerdictRule.ExpectedStateOf(outcome, isOver));
+
+    [Fact]
+    public void An_item_in_review_is_fixed_and_one_whose_Deliverable_is_gone_is_missing()
+    {
+        ExpectedDeliverable item = InReview();
+
+        Assert.Equal((ExpectedState.InReview, true), (item.State, item.IsFollowing));
+        Assert.All(new[] { ASKING, DOING }, viewer => Assert.Equal(default, item.RightsFor(viewer)));
+        Assert.Equal((ExpectedDenial.InReview, ExpectedDenial.InReview), (item.CheckChange(ASKING), item.CheckAsk(DOING)));
+
+        item.Miss();
+        item.Follow();
+        Assert.Equal((ExpectedState.Missing, false), (item.State, item.IsFollowing));
+    }
+
+    [Fact]
+    public void An_item_whose_kind_the_Deliverable_no_longer_suits_is_missing()
+    {
+        ExpectedDeliverable item = InReview();
+        item.Kind = new DeliverableKind { Id = 9, Carries = DeliverableCarries.Link, LinkHost = "figma.com" };
+
+        item.Follow();
+
+        Assert.Equal(ExpectedState.Missing, item.State);
+    }
+
+    [Fact]
+    public void A_task_its_review_closed_still_lets_a_missing_item_be_asked_about()
+    {
+        ExpectedDeliverable item = new() { Name = "Hero", NamedApprover = ExpectedApprover.Person(1) };
+        ExpectedViewer closed = DOING with { IsTaskClosed = true };
+
+        Assert.Equal((ExpectedDenial.TaskClosed, null), (item.CheckAsk(closed), item.CheckAsk(closed with { IsClosedByReview = true })));
+        Assert.Equal(new ExpectedRights { CanAsk = true }, item.RightsFor(closed with { IsClosedByReview = true }));
     }
 
     [Fact]
     public void Not_needed_items_leave_the_count_and_a_list_of_them_alone_is_not_complete()
     {
-        ExpectedProgress mixed = ExpectedProgress.Of([ExpectedState.Delivered, ExpectedState.Missing, ExpectedState.NotNeeded]);
+        ExpectedProgress mixed = ExpectedProgress.Of([ExpectedState.Delivered, ExpectedState.InReview, ExpectedState.NotNeeded]);
         ExpectedProgress done = ExpectedProgress.Of([ExpectedState.Delivered, ExpectedState.NotNeeded]);
 
         Assert.Equal((1, 2, false), (mixed.Delivered, mixed.Needed, mixed.IsComplete));
         Assert.Equal((1, 1, true), (done.Delivered, done.Needed, done.IsComplete));
+        Assert.False(ExpectedProgress.Of([ExpectedState.SentBack]).HasNothingMissing);
         ExpectedProgress none = ExpectedProgress.Of([ExpectedState.NotNeeded]);
         Assert.Equal((0, false), (none.Needed, none.IsComplete));
         Assert.Equal((false, true, true), (mixed.HasNothingMissing, done.HasNothingMissing, none.HasNothingMissing));
@@ -87,4 +133,27 @@ public sealed class ExpectedDeliverableStateTests
     [InlineData(null, KindDenial.MissingLink)]
     public void A_link_is_handed_over_only_on_the_host_of_its_kind(string? url, KindDenial? denial) =>
         Assert.Equal(denial, new CarriedKind(DeliverableCarries.Link, "figma.com").CheckHandedOver(url));
+
+    [Fact]
+    public void Work_that_is_offered_fills_only_an_item_of_a_kind_that_carries_it()
+    {
+        OfferedWork link = new("https://figma.com/hero", HasFiles: false, IsPullRequest: false);
+        OfferedWork pullRequest = new(string.Empty, HasFiles: false, IsPullRequest: true);
+
+        Assert.True(new CarriedKind(DeliverableCarries.Link, "figma.com").Takes(link));
+        Assert.True(new CarriedKind(DeliverableCarries.PullRequest, string.Empty).Takes(pullRequest));
+        Assert.False(new CarriedKind(DeliverableCarries.File, string.Empty).Takes(link));
+        Assert.False(new CarriedKind(DeliverableCarries.Link, "figma.com").Takes(null));
+    }
+
+    /// <summary>An item whose Deliverable waits for its review.</summary>
+    private static ExpectedDeliverable InReview()
+    {
+        Deliverable deliverable = new();
+        deliverable.Rounds.Add(new ReviewRound());
+        ExpectedDeliverable item = new() { Name = "Hero", NamedApprover = ExpectedApprover.Person(1) };
+        item.Become(deliverable);
+        item.Follow();
+        return item;
+    }
 }

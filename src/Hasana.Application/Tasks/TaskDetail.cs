@@ -100,7 +100,7 @@ public sealed record TaskDetail(
 
     /// <summary>Whether a decision is all that is left to ask for, and no approval.</summary>
     [JsonIgnore]
-    public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft;
+    public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft && Expected.Items.Count == 0;
 
     /// <summary>Whether the task is known to have a review of which nothing more is read.</summary>
     [JsonIgnore]
@@ -249,7 +249,7 @@ public sealed record TaskDetail(
     /// <summary>The task with <paramref name="review" /> as its Work review, in the status its outcome gives when that changed.</summary>
     public TaskDetail Reviewed(WorkReviewView review)
     {
-        TaskDetail reviewed = this with { Review = review, Pause = IsWaitedOnAlike(Review, review) ? Pause : null };
+        TaskDetail reviewed = this with { Review = review, Expected = Expected.Following(Review, review), Pause = IsWaitedOnAlike(Review, review) ? Pause : null };
         if (review.IsWithdrawn)
             return reviewed.MovedTo(WorkStatus.InProgress);
 
@@ -259,8 +259,19 @@ public sealed record TaskDetail(
     /// <summary>The task with what <paramref name="change" /> makes of its deliverable with <paramref name="deliverableId" />.</summary>
     public TaskDetail Reviewed(long deliverableId, Func<DeliverableView, DeliverableView> change) => Review is { } review ? Reviewed(review.Changing(deliverableId, change)) : this;
 
-    /// <summary>The task waiting for the review of <paramref name="asked" />.</summary>
-    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked) => Reviewed((Review ?? WorkReviewView.Empty).Asking(asked));
+    /// <summary>The task waiting for the review of <paramref name="asked" />, which joins the review it has when it lists Expected deliverables.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked)
+    {
+        WorkReviewView review = Review ?? WorkReviewView.Empty;
+        return Reviewed(Expected.Items.Count == 0 ? review.Asking(asked) : review.Joining(asked));
+    }
+
+    /// <summary>The task waiting for the review of <paramref name="asked" />, with the ids of the Expected deliverables that some of them are asked for; those that wait already are left as they are.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<(DeliverableView Asked, long? ExpectedId)> asked)
+    {
+        List<(DeliverableView Asked, long? ExpectedId)> left = asked.Where(part => part.ExpectedId is not { } id || Expected.Items.Any(item => item.Id == id && item.IsLeftToDeliver)).ToList();
+        return left.Count == 0 ? this : Expecting(left.Aggregate(Expected, (list, part) => part.ExpectedId is { } id ? list.With(id, item => item.Asked(part.Asked.Id)) : list)).AskedToReview(left.Select(part => part.Asked).ToList());
+    }
 
     /// <summary>The task waiting for the answer to <paramref name="asked" />.</summary>
     public TaskDetail AskedToDecide(DecisionRequestView asked) => (DecisionRequests ?? []).Any(own => own.IsOpen && own.Rounds[^1].Question == asked.Rounds[^1].Question) ? this : (this with { DecisionRequests = [.. DecisionRequests ?? [], asked] }).MovedTo(WorkStatus.AwaitingDecision);

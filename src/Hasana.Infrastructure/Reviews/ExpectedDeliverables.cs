@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor actor) : IExpectedDeliverables
+internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews reviews, IChangeActor actor) : IExpectedDeliverables
 {
     public async Task<ExpectedDeliverablesView> ReadAsync(TaskItem task, bool canChangeTask, CancellationToken cancellationToken)
     {
@@ -30,7 +30,10 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor acto
         db.ExpectedDeliverables.Include(item => item.Kind).SingleOrDefaultAsync(item => item.Id == id && item.TaskId == taskId, cancellationToken);
 
     public async Task<ExpectedViewer> ReadViewerAsync(TaskItem task, bool canChangeTask, CancellationToken cancellationToken) =>
-        new(actor.PersonId, await MayWriteAsync(task, cancellationToken), canChangeTask, task.IsClosed);
+        new(actor.PersonId, await MayWriteAsync(task, cancellationToken), canChangeTask, task.IsClosed)
+        {
+            IsClosedByReview = task.IsClosed && (await reviews.FindAsync(task.Id, cancellationToken))?.IsClosing(task.Status) == true,
+        };
 
     public async Task<IReadOnlySet<long>> ReadFixedAttachmentIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
         ExpectedDeliverable.CheckLoseWork(task) is null

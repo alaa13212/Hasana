@@ -15,6 +15,7 @@ internal static class ExpectedDenialExtensions
         ExpectedDenial.HandedOver => Refusal.ExpectedDeliverableHandedOver,
         ExpectedDenial.NotNeeded => Refusal.ExpectedDeliverableNotNeeded,
         ExpectedDenial.NeedsReview => Refusal.ExpectedDeliverableNeedsReview,
+        ExpectedDenial.InReview => Refusal.ExpectedDeliverableInReview,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
 }

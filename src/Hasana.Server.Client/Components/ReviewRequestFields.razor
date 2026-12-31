@@ -2,8 +2,9 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
-@using Hasana.Application.Teams
+@using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Browser
@@ -15,7 +16,15 @@
 {
     <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
                RemoveText="@Localizer["RemoveDeliverable"]" OnRemove="() => Remove(index)">
-        @if (part.TypeId is null)
+        @if (ItemOf(part) is { } item)
+        {
+            <ExpectedDetail Item="item"/>
+            @if (part.Id is null && (!item.IsLeftToDeliver || Detail.Expected.Items.All(own => own.Id != item.Id)))
+            {
+                <p id="@($"review-item-{index}-ending")" class="text-warning text-sm" role="status">@EndingOf(item)</p>
+            }
+        }
+        else if (part.TypeId is null)
         {
             @NameField(index, part)
         }
@@ -80,7 +89,7 @@
             <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@(part is { Id: null, TypeId: not null } ? null : Localizer["GitHubApprovalsAskedHint"].Value)"
                          @bind-Value="part.ApprovalsAsked"/>
         }
-        @if (IsOneOfSeveral || part.IsOptional)
+        @if (ItemOf(part) is null && (IsOneOfSeveral || part.IsOptional))
         {
             <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
@@ -97,7 +106,24 @@
     {
         <p id="deliverables-hint" class="field-hint text-muted">@Localizer["SeveralDeliverablesHint"]</p>
     }
-    @AddButton
+    @if (LeftOut.Any())
+    {
+        <div class="asked-items">
+            @foreach (ExpectedDeliverableView item in LeftOut)
+            {
+                string name = Localizer.ExpectedName(item.GoesBy);
+                <ActionButton @key="item.Id" Id="@($"ask-item-{item.Id}")" Class="btn-outline btn-sm" LeadingIcon="IconName.Plus" Text="@name" AriaLabel="@Localizer["AddNamedToRequest", name.Isolated()]" OnClick="() => AddItem(item)">
+                    <Icon Name="IconName.Plus" Class="size-4"/>
+                    <span><UserText Text="@name"/></span>
+                </ActionButton>
+            }
+            @AddButton
+        </div>
+    }
+    else
+    {
+        @AddButton
+    }
 }
 
 @code {
@@ -107,10 +133,19 @@
     /// <summary>The element id of the address of the first pull request.</summary>
     public const string FIRST_PULL_REQUEST_ID = PULL_REQUEST_ID + "-0";
 
+    /// <summary>The element id of the first deliverable's link.</summary>
+    public const string FIRST_LINK_ID = "review-link-0";
+
     private const string PULL_REQUEST_ID = "review-pull-request";
     private const string ADD_ID = "add-deliverable";
 
     private readonly PendingFocus _focus = new();
+
+    /// <summary>The deliverables whose reviewers were named after the approver of the Expected deliverable each is asked for.</summary>
+    private readonly HashSet<DeliverableForm> _named = [];
+
+    /// <summary>The Expected deliverables of the task as they last stood, those that are gone too.</summary>
+    private readonly Dictionary<long, ExpectedDeliverableView> _items = [];
 
     /// <summary>The deliverable whose reviewer Hasana suggested and the person left; null for none.</summary>
     private DeliverableForm? _suggested;
@@ -149,9 +184,20 @@
     [Parameter]
     public EventCallback OnUploaded { get; set; }
 
-    /// <summary>The id of the task the review is of, which files are uploaded for.</summary>
+    /// <summary>Runs once a deliverable was added or removed.</summary>
+    [Parameter]
+    public EventCallback OnPartsChanged { get; set; }
+
+    /// <summary>The task the review is of, which files are uploaded for.</summary>
     [Parameter, EditorRequired]
-    public long TaskId { get; set; }
+    public TaskDetail Detail { get; set; } = null!;
+
+    private long TaskId => Detail.Id;
+
+    /// <summary>The Expected deliverables that approval may be asked of and that the request leaves out; none when it changes the one the task has.</summary>
+    private IEnumerable<ExpectedDeliverableView> LeftOut => Request.Deliverables.Any(part => part.Id is not null)
+        ? []
+        : Detail.Expected.Items.Where(item => item is { State: ExpectedState.Missing, Rights.CanAsk: true } && Request.Deliverables.All(part => part.ExpectedId != item.Id));
 
     /// <summary>Whether the request asks about more than one deliverable.</summary>
     private bool IsOneOfSeveral => Request.Deliverables.Count > 1;
@@ -164,7 +210,7 @@
     private RenderFragment AddButton =>
         @<button id="@ADD_ID" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
             <Icon Name="IconName.Plus" Class="size-4"/>
-            @Localizer["AddDeliverable"]
+            @Localizer[Detail.Expected.Items.Count > 0 ? "AnotherDeliverable" : "AddDeliverable"]
         </button>;
 
     /// <summary>What the deliverable is called, marked optional while it may be left empty.</summary>
@@ -200,7 +246,16 @@
 
     protected override void OnParametersSet()
     {
-        if (Review is null && !IsTyped && _suggested is null && Request.Deliverables is [{ TypeId: null, TeamId: null, ReviewerIds.Count: 0, IsPullRequest: false } plain] && Options is { Required.Count: 0, SuggestedId: { } suggestedId })
+        foreach (ExpectedDeliverableView item in Detail.Expected.Items)
+            _items[item.Id] = item;
+
+        if (!ReferenceEquals(Options, ReviewRequestOptions.None))
+        {
+            foreach (DeliverableForm part in Request.Deliverables.Where(part => part.ExpectedId is not null && _named.Add(part)))
+                Prefill(() => NameApprover(part));
+        }
+
+        if ((Review is null || Detail.Expected.Items.Count > 0) && !IsTyped && _suggested is null && Request.Deliverables is [{ Id: null, ExpectedId: null, TypeId: null, TeamId: null, ReviewerIds.Count: 0, IsPullRequest: false } plain] && Options is { Required.Count: 0, SuggestedId: { } suggestedId })
         {
             _suggested = plain;
             Prefill(() => plain.ReviewerIds = [suggestedId]);
@@ -216,12 +271,54 @@
 
     private static string PartIdOf(int index) => $"deliverable-fields-{index}";
 
-    /// <summary>What heads a deliverable: its Review type, or its place in the request.</summary>
+    /// <summary>What heads a deliverable: the name of the Expected deliverable it is asked for, its Review type, or its place in the request.</summary>
     private string TitleOf(int index, DeliverableForm part) =>
-        part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
+        ItemOf(part) is { } item ? Localizer.ExpectedName(item.GoesBy) : part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
+
+    /// <summary>The Expected deliverable that a deliverable is asked for or that follows it; null for none.</summary>
+    private ExpectedDeliverableView? ItemOf(DeliverableForm part) =>
+        part.ExpectedId is { } id ? _items.GetValueOrDefault(id) : part.Id is { } deliverableId ? Detail.Expected.Items.FirstOrDefault(item => item.DeliverableId == deliverableId) : null;
+
+    /// <summary>Why approval of <paramref name="item" /> can no longer be asked.</summary>
+    private string EndingOf(ExpectedDeliverableView item) => Localizer.ExpectedEnding(Detail.Expected.Items.FirstOrDefault(own => own.Id == item.Id)?.State);
+
+    /// <summary>Asks whoever is to approve the Expected deliverable of <paramref name="part" />, unless they cannot be asked or GitHub decides.</summary>
+    private void NameApprover(DeliverableForm part)
+    {
+        if (part.IsPullRequest || ItemOf(part)?.Approver is not { Who: var approver })
+            return;
+
+        AskedParty? party = PartiesFor(part).FirstOrDefault(party => party.IsTeam == approver.IsTeam && party.Id == approver.Id);
+        if (party is { IsTeam: true })
+            part.TeamId = party.Id;
+        else if (party is not null)
+            part.ReviewerIds = [party.Id];
+    }
+
+    /// <summary>Asks approval of <paramref name="item" /> too, or moves the focus to where it is asked.</summary>
+    public void AddItem(ExpectedDeliverableView item)
+    {
+        int index = Request.Deliverables.FindIndex(part => part.ExpectedId == item.Id);
+        if (index < 0)
+        {
+            DeliverableForm added = DeliverableForm.For(item, Review);
+            added.DueDate = DefaultDue;
+            _items[item.Id] = item;
+            _named.Add(added);
+            NameApprover(added);
+            Seat(added);
+            index = Request.Deliverables.Count;
+            Request.Deliverables.Add(added);
+            Form.NotifyFieldChanged(RequiredField);
+        }
+
+        _focus.Ask(PartIdOf(index));
+        StateHasChanged();
+        OnPartsChanged.InvokeAsync();
+    }
 
     /// <summary>Whether the request is refused while the deliverable has no name.</summary>
-    private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null) > 1;
+    private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null && ItemOf(asked) is null) > 1;
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()
@@ -246,7 +343,7 @@
         if (part.IsOptional || part.IsPullRequest)
             return [];
 
-        return Options.RequiredOn(AskedOf(part)?.Id, AuthorIdOf(part)).Where(id => id != Me?.Id).ToList();
+        return Options.RequiredOn(StandingIdOf(part), AuthorIdOf(part)).Where(id => id != Me?.Id).ToList();
     }
 
     /// <summary>The id of whoever submitted the current round of a deliverable being changed; the signed-in person's for one asked now.</summary>
@@ -254,7 +351,10 @@
 
     /// <summary>The Required reviewers who can no longer review and so are not asked about a deliverable that takes them.</summary>
     private IReadOnlyList<PersonSummary> UnableOn(DeliverableForm part) =>
-        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(AskedOf(part)?.Id, AuthorIdOf(part)).Where(person => person.Id != Me?.Id).ToList();
+        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(StandingIdOf(part), AuthorIdOf(part)).Where(person => person.Id != Me?.Id).ToList();
+
+    /// <summary>The id of the Deliverable whose next round <paramref name="part" /> asks for or that it changes; null for a new one.</summary>
+    private long? StandingIdOf(DeliverableForm part) => AskedOf(part)?.Id ?? (part.ExpectedId is null ? null : ItemOf(part)?.DeliverableId);
 
     private void Seat(DeliverableForm part) => part.ReviewerIds = part.ReviewerIds.Union(RequiredOn(part)).ToList();
 
@@ -265,7 +365,9 @@
     private string TypeText(DeliverableForm part) =>
         Options.Types.FirstOrDefault(type => type.Id == part.TypeId) is not { } found ? part.Name : found.TeamName is null ? found.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", found.Name), found.TeamName);
 
-    private DeliverableKindView? KindOf(DeliverableForm part) => Options.Kinds.FirstOrDefault(kind => kind.Id == part.KindId);
+    /// <summary>The kind of a new deliverable: that of its Expected deliverable, or the one picked; null for none.</summary>
+    private DeliverableKindSummary? KindOf(DeliverableForm part) =>
+        ItemOf(part) is { } item ? item.Kind : Options.Kinds.FirstOrDefault(kind => kind.Id == part.KindId) is { } picked ? DeliverableKindSummary.From(picked) : null;
 
     /// <summary>What the deliverable carries: its kind's choice while new, else what its kind carries.</summary>
     private DeliverableCarries? CarriesOf(DeliverableForm part) => AskedOf(part) is { } asked ? asked.Kind?.Carries : KindOf(part)?.Carries;
@@ -331,6 +433,7 @@
         Request.Deliverables.Add(added);
         Form.NotifyFieldChanged(RequiredField);
         _focus.Ask($"review-name-{Request.Deliverables.Count - 1}");
+        OnPartsChanged.InvokeAsync();
     }
 
     /// <summary>Takes a deliverable off the request; one left alone is required.</summary>
@@ -343,12 +446,13 @@
             Form.NotifyFieldChanged(RequiredField);
 
         _focus.Ask(index < Request.Deliverables.Count ? PartIdOf(index) : ADD_ID);
+        OnPartsChanged.InvokeAsync();
     }
 
     /// <summary>Whether Hasana's reviewers answer for the deliverable, not GitHub.</summary>
     private bool IsAskedInHasana(DeliverableForm part) => !part.IsPullRequest || IsUnreadable(part);
 
-    private bool HasKinds(DeliverableForm part) => part.Id is null && AskedOf(part) is null && KindIds.Count > 1;
+    private bool HasKinds(DeliverableForm part) => part.Id is null && ItemOf(part) is null && AskedOf(part) is null && KindIds.Count > 1;
 
     private IReadOnlyList<AskedParty> PartiesFor(DeliverableForm part) => [.. AskedParty.From(PeopleFor(part), Options.OutsiderIds), .. Options.Teams.Select(AskedParty.From)];
 
@@ -369,6 +473,14 @@
     {
         DeliverableView? asked = AskedOf(part);
         IEnumerable<ReviewerView> askable = (part.Id is null ? asked?.AskedAgain : asked?.Reviewers.Where(reviewer => !reviewer.IsGone)) ?? [];
+        if (ItemOf(part) is { } item)
+        {
+            return Options.Candidates.Concat(Options.Approvers.Where(person => item.Approver?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
+                .Where(person => person.Id != Me?.Id && person.Id != Detail.Assignee?.Id)
+                .DistinctBy(person => person.Id)
+                .ToList();
+        }
+
         List<PersonSummary> existing = askable.Select(reviewer => reviewer.Person).Where(person => person.Id != Me?.Id).ToList();
         return existing.Count == 0 ? Options.Candidates : Options.Candidates.Concat(existing).DistinctBy(person => person.Id).ToList();
     }

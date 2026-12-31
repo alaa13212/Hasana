@@ -260,4 +260,13 @@ public enum ActivityKind
 
     /// <summary>An Expected deliverable marked Not needed was put back, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
     ExpectedDeliverablePutBack,
+
+    /// <summary>The review of an Expected deliverable approved it, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableApproved,
+
+    /// <summary>An Expected deliverable whose review had it in review or delivered is missing again, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableMissing,
+
+    /// <summary>Somebody else than named was asked to approve an Expected deliverable, with the values of <see cref="ExpectedDeliverableAdded" /> and the name of whoever was named as the reason.</summary>
+    ExpectedApproverReplaced,
 }

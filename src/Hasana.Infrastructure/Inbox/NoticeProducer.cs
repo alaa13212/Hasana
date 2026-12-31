@@ -211,8 +211,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesChanged, task.AssigneeId), cancellationToken);
 
-    public Task ProduceExpectedHandedOverAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
-        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesHandedOver, personId)), cancellationToken);
+    public Task ProduceExpectedHandedOverAsync(LastHandedOver last, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(last.ToldIds.Select(personId => new OnePersonNotice(last.Task, NoticeKind.ExpectedDeliverablesHandedOver, personId) { ActorId = last.ById }), cancellationToken);
 
     public Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
         ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(expected.Task, NoticeKind.ExpectedDeliverableNotNeeded, personId) { Expected = expected.GoesBy }), cancellationToken);
@@ -799,7 +799,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         foreach (OnePersonNotice told in notices)
         {
             if (told.PersonId is { } personId)
-                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, Expected = told.Expected, At = clock.GetUtcNow() }, [personId]));
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.ActorId ?? MakerId(), TaskId = told.Task.Id, Expected = told.Expected, At = clock.GetUtcNow() }, [personId]));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -863,6 +863,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         /// <summary>What the Expected deliverable it tells of goes by; null for none.</summary>
         public ExpectedDeliverableName? Expected { get; init; }
+
+        /// <summary>The id of who did what it tells of; null for whoever makes the change.</summary>
+        public long? ActorId { get; init; }
     }
 
     private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);

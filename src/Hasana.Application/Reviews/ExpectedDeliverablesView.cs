@@ -22,6 +22,15 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     /// <summary>The list with <paramref name="change" /> made of the one with <paramref name="id" />.</summary>
     public ExpectedDeliverablesView With(long id, Func<ExpectedDeliverableView, ExpectedDeliverableView> change) => this with { Items = Items.Select(own => own.Id == id ? change(own) : own).ToList() };
 
+    /// <summary>The list as <paramref name="review" /> leaves it where a Deliverable stands otherwise than in <paramref name="before" />, null for no review.</summary>
+    public ExpectedDeliverablesView Following(WorkReviewView? before, WorkReviewView review) => this with
+    {
+        Items = Items.Select(item => StateOf(review, item) is { } state && StateOf(before, item) is { } old && state != old ? item.Following(state) : item).ToList(),
+    };
+
     /// <summary>The list without the one with <paramref name="id" />.</summary>
     public ExpectedDeliverablesView Without(long id) => this with { Items = Items.Where(own => own.Id != id).ToList() };
+
+    /// <summary>Where <paramref name="review" /> has the Deliverable of <paramref name="item" />; null for none.</summary>
+    private static ExpectedState? StateOf(WorkReviewView? review, ExpectedDeliverableView item) => review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == item.DeliverableId)?.ExpectedState;
 }

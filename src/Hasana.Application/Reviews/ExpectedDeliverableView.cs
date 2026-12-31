@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Attachments;
 using Hasana.Domain.Reviews;
 
@@ -18,8 +19,15 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     /// <summary>What it was handed over as; nothing while it is not, or when it was only marked delivered.</summary>
     public HandedOverView HandedOver { get; init; } = HandedOverView.NOTHING;
 
+    /// <summary>The id of the Deliverable whose review says where it stands; null for none.</summary>
+    public long? DeliverableId { get; init; }
+
     /// <summary>Why it is Not needed; empty while it is needed.</summary>
     public string NotNeededReason { get; init; } = string.Empty;
+
+    /// <summary>Whether something is still to be done to deliver it, before any review waits.</summary>
+    [JsonIgnore]
+    public bool IsLeftToDeliver => State is ExpectedState.Missing or ExpectedState.SentBack;
 
     /// <summary>What it goes by.</summary>
     public ExpectedDeliverableName GoesBy => ExpectedDeliverableName.Of(Name, Kind is null ? null : (Kind.Name, Kind.Carries));
@@ -35,6 +43,7 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
         State = expected.State,
         Rights = expected.RightsFor(viewer),
         HandedOver = HandedOverView.Of(expected),
+        DeliverableId = expected.DeliverableId,
         NotNeededReason = expected.NotNeededReason ?? string.Empty,
     };
 
@@ -43,10 +52,19 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
         attachment.CommentId is null && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan) && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;
 
     /// <summary>Whether <paramref name="deliverable" /> of the task may be handed over as it.</summary>
-    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(deliverable.Finished);
+    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(deliverable.Offered);
 
     /// <summary>The view once it is handed over as <paramref name="handedOver" />, before the server answers.</summary>
     public ExpectedDeliverableView Delivered(HandedOverView handedOver) => this with { State = ExpectedState.Delivered, Rights = default, HandedOver = handedOver };
+
+    /// <summary>The view once the review of the Deliverable with <paramref name="deliverableId" /> is asked for it, before the server answers.</summary>
+    public ExpectedDeliverableView Asked(long deliverableId) => Following(ExpectedState.InReview) with { DeliverableId = deliverableId };
+
+    /// <summary>The view once it is handed over as <paramref name="deliverable" />, as whose review it stands, before the server answers.</summary>
+    public ExpectedDeliverableView Filled(DeliverableView deliverable) => Following(deliverable.ExpectedState) with { DeliverableId = deliverable.Id, HandedOver = HandedOverView.From(deliverable) };
+
+    /// <summary>The view once the review of its Deliverable has it stand as <paramref name="state" />, before the server answers.</summary>
+    public ExpectedDeliverableView Following(ExpectedState state) => State == ExpectedState.NotNeeded ? this : this with { State = state, Rights = default };
 
     /// <summary>The view once it is marked Not needed for <paramref name="reason" />, before the server answers.</summary>
     public ExpectedDeliverableView NotNeeded(string reason) => this with { State = ExpectedState.NotNeeded, Rights = default, NotNeededReason = reason };

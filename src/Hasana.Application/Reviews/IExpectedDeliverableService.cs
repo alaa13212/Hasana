@@ -13,20 +13,20 @@ public interface IExpectedDeliverableService
 
     /// <summary>Adds an Expected deliverable at the end of the task's, or changes the one the form names, and tells the assignee.</summary>
     /// <remarks>
-    ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableChangedMeanwhile" />, <see cref="Refusal.ExpectedDeliverableHandedOver" />,
+    ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableChangedMeanwhile" />, <see cref="Refusal.ExpectedDeliverableHandedOver" />, <see cref="Refusal.ExpectedDeliverableInReview" />,
     ///     <see cref="Refusal.ExpectedDeliverableLimitReached" />, <see cref="Refusal.UnknownDeliverableKind" />, <see cref="Refusal.AssigneeNotApprover" /> or <see cref="Refusal.ReviewReviewerNotAllowed" />.
     /// </remarks>
     Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Takes an Expected deliverable off its task and tells the assignee; one that is gone changes nothing. Refuses with <see cref="Refusal.UnknownTask" />,
-    ///     <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" /> or <see cref="Refusal.ExpectedDeliverableHandedOver" />.
+    ///     <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.ExpectedDeliverableHandedOver" /> or <see cref="Refusal.ExpectedDeliverableInReview" />.
     /// </summary>
     Task RemoveAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken);
 
-    /// <summary>Hands an Expected deliverable over, and tells the asking side when it was the last one missing. A link or file not on the task yet goes there with <see cref="AttachmentPlace.ExpectedDeliverableId" /> instead.</summary>
+    /// <summary>Hands an Expected deliverable over, and tells the asking side when it was the last one missing. One handed over as a Deliverable stands as its review does from then on. A link or file not on the task yet goes there with <see cref="AttachmentPlace.ExpectedDeliverableId" /> instead.</summary>
     /// <remarks>
-    ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableHandedOver" />,
+    ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableHandedOver" />, <see cref="Refusal.ExpectedDeliverableInReview" />,
     ///     <see cref="Refusal.ExpectedDeliverableNotNeeded" />, <see cref="Refusal.ExpectedDeliverableNeedsReview" />, <see cref="Refusal.UnknownAttachment" />, <see cref="Refusal.UnknownDeliverable" />, or for what does not suit its kind.
     /// </remarks>
     Task HandOverAsync(HandOverForm form, CancellationToken cancellationToken);
@@ -38,13 +38,13 @@ public interface IExpectedDeliverableService
     Task TakeBackAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Marks a missing Expected deliverable Not needed and tells the asking side. Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />,
-    ///     <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableHandedOver" /> or <see cref="Refusal.ExpectedDeliverableNotNeeded" />.
+    ///     Marks an Expected deliverable that is missing or sent back Not needed and tells the asking side. Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ProjectChangeNotAllowed" />,
+    ///     <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableHandedOver" />, <see cref="Refusal.ExpectedDeliverableInReview" /> or <see cref="Refusal.ExpectedDeliverableNotNeeded" />.
     /// </summary>
     Task MarkNotNeededAsync(NotNeededForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes an Expected deliverable marked Not needed missing again and tells the assignee, for the asking side, the lead and Dispatchers, and whoever marked it; one that is needed stays as it is.
+    ///     Makes an Expected deliverable marked Not needed stand as before that again and tells the assignee, for the asking side, the lead and Dispatchers, and whoever marked it; one that is needed stays as it is.
     ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ExpectedDeliverablePutBackNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" /> or <see cref="Refusal.UnknownExpectedDeliverable" />.
     /// </summary>
     Task PutBackAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken);

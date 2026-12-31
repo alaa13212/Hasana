@@ -1,3 +1,6 @@
+using Hasana.Application.Activity;
+using Hasana.Application.Inbox;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 
@@ -66,6 +69,20 @@ internal sealed class StudioCast : IAsyncDisposable
             ProjectId = project,
             TaskId = task,
         };
+    }
+
+    /// <summary>What the task's Activity history shows Mona, the last first.</summary>
+    public async Task<IReadOnlyList<ActivityView>> HistoryAsync(CancellationToken cancellationToken) =>
+        (await Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(new TaskActivityQuery { ItemId = TaskId, Mode = FeedMode.All }, cancellationToken)).Items;
+
+    /// <summary>What <paramref name="member" /> is told of <paramref name="kind" /> across every Inbox queue.</summary>
+    public async Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member, NoticeKind kind, CancellationToken cancellationToken)
+    {
+        List<InboxItemView> told = [];
+        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
+            told.AddRange((await Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, cancellationToken)).Where(item => item.Kind == kind));
+
+        return told;
     }
 
     public ValueTask DisposeAsync() => Workspace.DisposeAsync();

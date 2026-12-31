@@ -31,6 +31,7 @@ internal sealed class StatusChangeUndoPart(
     IMilestoneNews milestones,
     IQuestionAnswers answers,
     IJobQueue jobs,
+    IExpectedMoves expected,
     TimeProvider clock) : ITaskUndoPart
 {
 
@@ -69,6 +70,7 @@ internal sealed class StatusChangeUndoPart(
         if (!task.IsClosed && !change.IsOpenThroughout)
             await ReopenAroundAsync(task, state, cancellationToken);
 
+        await expected.FollowAsync(task, new ReviewTransition(task.Status, task.Status, [], [], state), cancellationToken);
         if (!task.IsClosed && state.IsStalled)
             await jobs.EnqueueAsync(new RecheckReviews { TaskIds = [task.Id] }, cancellationToken);
 

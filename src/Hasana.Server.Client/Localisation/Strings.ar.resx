@@ -17514,4 +17514,40 @@
   <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
     <value>السبب طويل جدًا.</value>
   </data>
+  <data name="ActivityExpectedDeliverableApproved" xml:space="preserve">
+    <value>وافق على «{0}»</value>
+  </data>
+  <data name="ActivityExpectedDeliverableMissing" xml:space="preserve">
+    <value>أعاد «{0}» إلى ما لم يُسلَّم بعد</value>
+  </data>
+  <data name="ActivityExpectedApproverReplaced" xml:space="preserve">
+    <value>طلب الموافقة على «{0}» من شخص آخر غير {1}</value>
+  </data>
+  <data name="RefusalExpectedDeliverableInReview" xml:space="preserve">
+    <value>هذا المُخرَج بانتظار مراجعته. ألغِ الطلب لتتمكن من تغييره.</value>
+  </data>
+  <data name="ExpectedStateInReview" xml:space="preserve">
+    <value>قيد المراجعة</value>
+  </data>
+  <data name="ExpectedStateSentBack" xml:space="preserve">
+    <value>أُعيد للتعديل</value>
+  </data>
+  <data name="InRequestAbove" xml:space="preserve">
+    <value>ضمن الطلب أعلاه</value>
+  </data>
+  <data name="RequestApprovalOf" xml:space="preserve">
+    <value>طلب الموافقة على {0}</value>
+  </data>
+  <data name="LinkPullRequest" xml:space="preserve">
+    <value>ربط طلب الدمج</value>
+  </data>
+  <data name="PullRequestDetails" xml:space="preserve">
+    <value>تفاصيل طلب الدمج</value>
+  </data>
+  <data name="AnotherDeliverable" xml:space="preserve">
+    <value>مُخرَج آخر</value>
+  </data>
+  <data name="AddNamedToRequest" xml:space="preserve">
+    <value>إضافة {0} إلى الطلب</value>
+  </data>
 </root>

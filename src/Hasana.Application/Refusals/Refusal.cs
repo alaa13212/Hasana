@@ -1971,4 +1971,7 @@ public enum Refusal
 
     /// <summary>The reason an Expected deliverable is Not needed is longer than the limit.</summary>
     NotNeededReasonTooLong,
+
+    /// <summary>An Expected deliverable in review is not changed, asked about or marked until its review is answered or taken back.</summary>
+    ExpectedDeliverableInReview,
 }

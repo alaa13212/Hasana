@@ -255,6 +255,23 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
         AssertFitsAPhone(pane);
         await pane.Find($"#expected-untaken-{VIDEO}-close").ClickAsync();
         Assert.Empty(pane.FindAll($"#expected-untaken-{VIDEO}"));
+        await pane.WaitForAssertionAsync(() => Assert.Equal(ExpectedItem.NameIdOf(VIDEO), _elements.FocusedIfLost[^1]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Discarding_words_about_an_item_that_is_gone_leaves_the_focus_in_the_list(bool canAdd)
+    {
+        IRenderedComponent<TaskPane> pane = await OpenLinkAsync("https://figma.com/hero");
+        Answer(LISTED.Without(LAYOUT) with { CanAdd = canAdd });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await pane.WaitForAssertionAsync(() => Assert.NotEmpty(pane.FindAll($"#expected-left-{LAYOUT}")));
+
+        await pane.Find($"#expected-left-{LAYOUT}-discard").ClickAsync();
+
+        await pane.WaitForAssertionAsync(() => Assert.Equal(canAdd ? "add-expected-open" : ExpectedItem.NameIdOf(VIDEO), _elements.FocusedIfLost[^1]));
+        Assert.Empty(pane.FindAll($"#expected-left-{LAYOUT}"));
     }
 
     [Theory]
@@ -316,7 +333,8 @@ public sealed class ExpectedHandOverScreenTests : LocalisedContextBase
     {
         ExpectedStateLook[] looks = Enum.GetValues<ExpectedState>().Select(ExpectedStateLook.Of).ToArray();
 
-        Assert.Equal(looks.Length, looks.Select(look => look.ListId).Distinct().Count());
+        Assert.Equal(looks.Length, looks.Select(look => look.MarkClass).Distinct().Count());
+        Assert.Equal(ExpectedStateLook.Groups.Order(), looks.Select(look => look.Group).Distinct().Order());
         Assert.Throws<ArgumentOutOfRangeException>(() => ExpectedStateLook.Of((ExpectedState)looks.Length));
     }
 

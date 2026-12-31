@@ -4,6 +4,12 @@ namespace Hasana.Domain.Reviews;
 /// <param name="CanWrite">Whether they are of the asking side or dispatch the work of the task's team.</param>
 public readonly record struct ExpectedViewer(long? PersonId, bool CanWrite, bool CanChangeTask, bool IsTaskClosed)
 {
+    /// <summary>Whether the review of the task closed it, so that asking for the next round reopens it.</summary>
+    public bool IsClosedByReview { get; init; }
+
+    /// <summary>Why they may not ask for the review of an Expected deliverable; null when they may.</summary>
+    public ExpectedDenial? CheckAsk() => (this with { IsTaskClosed = IsTaskClosed && !IsClosedByReview }).CheckDeliver();
+
     /// <summary>Why they may not add an Expected deliverable; null when they may.</summary>
     public ExpectedDenial? CheckAdd() => !CanWrite ? ExpectedDenial.ListChangeNotAllowed : CheckOpen();
 

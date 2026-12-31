@@ -32,6 +32,32 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return deliverable.IsOptional ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
     }
 
+    /// <summary>
+    ///     Asks for what <paramref name="asked" /> names on the task's Work review at <paramref name="now" />, new deliverables and next rounds of those it has, and moves the
+    ///     task to the status the reviews come to unless all of it is optional.
+    /// </summary>
+    public ReviewTransition AskWork(IReadOnlyList<Resubmission> asked, DateTimeOffset now)
+    {
+        WorkReview review = Reviews.Work!;
+        bool isAnyAdded = false;
+        foreach (Resubmission asking in asked)
+        {
+            if (review.Deliverables.Contains(asking.Deliverable))
+            {
+                review.Change(asking.Deliverable, asking.Terms);
+                review.Submit(asking.Deliverable, asking.Start);
+                continue;
+            }
+
+            isAnyAdded = true;
+            asking.Deliverable.Apply(asking.Terms);
+            review.Add(asking.Deliverable, asking.Start);
+        }
+
+        TransitionLog log = new(Task, now, isAnyAdded ? [new(ActivityKind.ReviewChanged)] : []) { IsNewRound = true };
+        return asked.All(asking => asking.Deliverable.IsOptional) ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
+    }
+
     /// <summary>Applies <paramref name="change" /> to the task's Work review and follows the resulting review status when any round stands.</summary>
     public ReviewTransition ChangeWork(Action change, DateTimeOffset now)
     {

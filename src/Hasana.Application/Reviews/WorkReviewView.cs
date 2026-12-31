@@ -58,6 +58,13 @@ public sealed record WorkReviewView(
     /// <summary>The review once <paramref name="person" /> cancelled its request.</summary>
     public WorkReviewView Cancelled(PersonSummary person) => this with { IsWithdrawn = true, CancelledBy = person, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
 
+    /// <summary>The review with those of <paramref name="asked" /> it does not hold under their name yet beside those it has, save one with the same id.</summary>
+    public WorkReviewView Joining(IReadOnlyList<DeliverableView> asked)
+    {
+        List<DeliverableView> added = asked.Where(part => !Deliverables.Any(own => own.IsPending && own.Id != part.Id && own.TypeId is null && own.Name == part.Name && own.Rounds[^1].Author.Id == part.Rounds[^1].Author.Id)).ToList();
+        return (this with { IsWithdrawn = false, CancelledBy = null }).With([.. Deliverables.Where(own => added.All(part => part.Id != own.Id)), .. added]);
+    }
+
     /// <summary>The review with those of <paramref name="asked" /> it does not wait for yet, each in place of the one of the same Review type.</summary>
     public WorkReviewView Asking(IReadOnlyList<DeliverableView> asked)
     {

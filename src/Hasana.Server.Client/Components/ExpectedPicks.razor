@@ -1,0 +1,43 @@
+@inherits HandOverPartBase
+@using Hasana.Application.Attachments
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsAnyFor(Item, Detail))
+{
+    <div class="expected-picks" role="group" aria-labelledby="@($"{Id}-picks")">
+        <span id="@($"{Id}-picks")" class="label">@Localizer["AlreadyOnTask"]</span>
+        @foreach (AttachmentView attachment in AttachmentsFor(Item, Detail))
+        {
+            <ActionButton @key="attachment.Id" Id="@($"{Id}-attachment-{attachment.Id}")" Class="btn-ghost btn-sm" Text="@attachment.Name" OnClick="() => OnHandOver.InvokeAsync(new PickedHandOver(new HandOverForm(Key, AttachmentId: attachment.Id), HandedOverView.From(attachment)))">
+                <Icon Name="attachment.ToIconName()" Class="size-4 shrink-0"/>
+                <span class="truncate"><UserText Text="@attachment.Name"/></span>
+            </ActionButton>
+        }
+        @foreach (DeliverableView deliverable in DeliverablesFor(Item, Detail))
+        {
+            <ActionButton @key="deliverable" Id="@($"{Id}-deliverable-{deliverable.Id}")" Class="btn-ghost btn-sm" Text="@NameOf(deliverable)" OnClick="() => OnHandOver.InvokeAsync(new PickedHandOver(new HandOverForm(Key, DeliverableId: deliverable.Id), HandedOverView.From(deliverable)))">
+                <Icon Name="IconName.Checks" Class="size-4 shrink-0"/>
+                <span class="truncate"><UserText Text="@NameOf(deliverable)"/></span>
+            </ActionButton>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Whether anything on <paramref name="task" /> may be picked for <paramref name="item" />.</summary>
+    public static bool IsAnyFor(ExpectedDeliverableView item, TaskDetail task) => AttachmentsFor(item, task).Any() || DeliverablesFor(item, task).Any();
+
+    /// <summary>The attachments that may be handed over as <paramref name="item" />; none when a review decides it.</summary>
+    private static IEnumerable<AttachmentView> AttachmentsFor(ExpectedDeliverableView item, TaskDetail task) => item.Rights.CanHandOver ? (task.Attachments ?? []).Where(item.Takes) : [];
+
+    /// <summary>The Deliverables that may be handed over as <paramref name="item" />, which no other Expected deliverable became.</summary>
+    private static IEnumerable<DeliverableView> DeliverablesFor(ExpectedDeliverableView item, TaskDetail task) =>
+        (task.Review?.Deliverables ?? []).Where(deliverable => item.Takes(deliverable) && task.Expected.Items.All(other => other.DeliverableId != deliverable.Id));
+
+    /// <summary>What <paramref name="deliverable" /> is told from others by.</summary>
+    private static string NameOf(DeliverableView deliverable) =>
+        deliverable.Name.Length > 0 ? deliverable.Name : deliverable.Link.Length > 0 ? deliverable.Link : deliverable.PullRequest?.Title ?? (deliverable.Rounds[^1].Attachments is [var first, ..] ? first.Name : string.Empty);
+}

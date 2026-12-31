@@ -40,9 +40,9 @@ public sealed record DeliverableView(
     [JsonIgnore]
     public ReviewRoundView? ApprovedRound => Outcome == ReviewOutcome.Approved ? Rounds[^1] : null;
 
-    /// <summary>What it has to hand over for an Expected deliverable; null while it is not approved.</summary>
+    /// <summary>What it has to hand over for an Expected deliverable; null when it is sent back or its review is over.</summary>
     [JsonIgnore]
-    public FinishedWork? Finished => ApprovedRound is { } round ? new FinishedWork(Link, round.Attachments is { Count: > 0 }) : null;
+    public OfferedWork? Offered => OfferedWork.IsOffered(Outcome, IsOver) ? new OfferedWork(Link, Rounds[^1].Attachments is { Count: > 0 }, PullRequest is not null) : null;
 
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
@@ -67,6 +67,10 @@ public sealed record DeliverableView(
 
     /// <summary>Who declined to review the round that waits and was not asked again.</summary>
     public IReadOnlyList<ReviewDeclineView> Declines { get; init; } = [];
+
+    /// <summary>Where an Expected deliverable stands that follows its review.</summary>
+    [JsonIgnore]
+    public ExpectedState ExpectedState => VerdictRule.ExpectedStateOf(Outcome, IsOver);
 
     /// <summary>Whether GitHub gives the verdict on the round that waits.</summary>
     [JsonIgnore]

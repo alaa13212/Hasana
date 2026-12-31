@@ -401,6 +401,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeliverableKinds, DeliverableKinds>();
         services.AddScoped<IExpectedDeliverables, ExpectedDeliverables>();
         services.AddScoped<IExpectedMoves, ExpectedMoves>();
+        services.AddScoped<IExpectedAsks, ExpectedAsks>();
         services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();

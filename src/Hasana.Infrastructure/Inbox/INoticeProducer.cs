@@ -175,8 +175,8 @@ internal interface INoticeProducer
     /// <summary>Tells the assignee of <paramref name="task" />, unless that is the caller, that its Expected deliverables changed.</summary>
     Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that the last missing Expected deliverable of <paramref name="task" /> was handed over.</summary>
-    Task ProduceExpectedHandedOverAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
+    /// <summary>Tells the people <paramref name="last" /> names that nothing they expect on its task is missing any more, as whoever handed the last one over.</summary>
+    Task ProduceExpectedHandedOverAsync(LastHandedOver last, CancellationToken cancellationToken);
 
     /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that <paramref name="expected" />, with its task and kind loaded, was marked Not needed.</summary>
     Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);

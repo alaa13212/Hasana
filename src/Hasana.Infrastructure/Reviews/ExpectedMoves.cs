@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables expected, IActivityLog activity, INoticeProducer notices, IChangeActor actor) : IExpectedMoves
+internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables expected, ITaskReviews reviews, IActivityLog activity, INoticeProducer notices, IChangeActor actor) : IExpectedMoves
 {
     public async Task<ExpectedDeliverable> RequireMissingAsync(TaskItem task, long id, CancellationToken cancellationToken)
     {
@@ -24,15 +24,58 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     public Task HandOverAsync(ExpectedDeliverable item, HandedWork work, CancellationToken cancellationToken)
     {
         RequireCarried(item, work);
-        return MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableHandedOver, moved =>
+        ActivityKind? kind = work.Deliverable is { ApprovedRound: null } ? null : ActivityKind.ExpectedDeliverableHandedOver;
+        return MoveAsync([item], new Move(kind, moved =>
         {
             if (work.Attachment is { } attachment)
                 moved.HandOver(attachment);
             else if (work.Deliverable is { } deliverable)
-                moved.HandOver(deliverable);
+            {
+                moved.Become(deliverable);
+                moved.Follow();
+            }
             else
                 moved.HandOver();
         }), cancellationToken);
+    }
+
+    public async Task FollowAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
+    {
+        if (transition.Reviews.Work is not { } review)
+            return;
+
+        List<ExpectedDeliverable> list = await db.ExpectedDeliverables.Include(item => item.Kind).Where(item => item.TaskId == task.Id).ToListAsync(cancellationToken);
+        ExpectedProgress before = ProgressOf(list);
+        Deliverable? approved = null;
+        foreach (ExpectedDeliverable item in list.Where(item => item.IsFollowing))
+        {
+            ExpectedState stood = item.State;
+            if (item.Deliverable is { } deliverable && review.Deliverables.Contains(deliverable))
+                item.Follow();
+            else
+                item.Miss();
+
+            if (item.State == stood)
+                continue;
+
+            if (item.State == ExpectedState.Delivered)
+            {
+                approved = item.Deliverable;
+                activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableApproved, item.GoesBy));
+            }
+            else if (stood == ExpectedState.Delivered || item.State == ExpectedState.Missing)
+                activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableMissing, item.GoesBy));
+        }
+
+        if (approved is null || before.HasNothingMissing || !ProgressOf(list).HasNothingMissing)
+            return;
+
+        HashSet<long> toldIds = [.. await expected.ReadAskingPersonIdsAsync(task, cancellationToken)];
+        toldIds.RemoveWhere(personId => personId == actor.PersonId);
+        if (new StatusStep(transition.PreviousStatus, task.Status, task.IsMilestone).IsCompletion && task.RequesterId is { } requesterId)
+            toldIds.Remove(requesterId);
+
+        await notices.ProduceExpectedHandedOverAsync(new LastHandedOver(task, toldIds, approved.CurrentRound.AuthorId), cancellationToken);
     }
 
     public Task TakeBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken) => TakeBackAsync([item], cancellationToken);
@@ -42,8 +85,10 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         long? roundId = deleted.ReviewRoundId;
         List<ExpectedDeliverable> items = await db.ExpectedDeliverables.Include(item => item.Kind).Include(item => item.Task)
             .Where(item => item.AttachmentId == deleted.Id
-                           || (roundId != null && item.Kind!.Carries == DeliverableCarries.File && item.Deliverable!.Rounds.Any(round => round.Id == roundId)))
+                           || (roundId != null && item.Kind!.Carries == DeliverableCarries.File
+                                               && item.Deliverable!.Rounds.Any(round => round.Id == roundId && round.Attachments.All(attachment => attachment.Id == deleted.Id))))
             .ToListAsync(cancellationToken);
+        items.RemoveAll(item => item.State != ExpectedState.Delivered);
         if (items.Count == 0)
             return;
 
@@ -60,7 +105,10 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
 
     public async Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken)
     {
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverablePutBack, moved => moved.Miss()), cancellationToken);
+        if (item.DeliverableId is not null)
+            await reviews.FindAsync(item.TaskId, cancellationToken);
+
+        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverablePutBack, moved => moved.Follow()), cancellationToken);
         await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
     }
 
@@ -82,7 +130,7 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         }
         else if (work.Deliverable is { } deliverable)
         {
-            if (item.Kind is not { } kind || !kind.Carried.Takes(FinishedWork.Of(deliverable)))
+            if (OfferedWork.Of(deliverable) is not { } offered || (item.Kind is { } kind ? !kind.Carried.Takes(offered) : !item.IsReviewed))
                 throw new RefusedException(Refusal.UnknownDeliverable);
         }
         else if (item.Kind is not null)
@@ -101,18 +149,19 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         foreach (ExpectedDeliverable item in items)
         {
             move.Make(item);
-            activity.Record(task, ActivityChange.OfExpected(move.Kind, item.GoesBy) with { Reason = move.Reason });
+            if (move.Kind is { } kind)
+                activity.Record(task, ActivityChange.OfExpected(kind, item.GoesBy) with { Reason = move.Reason });
         }
 
         bool hasStoppedMissing = !before.HasNothingMissing && ProgressOf(list).HasNothingMissing;
         if (hasStoppedMissing && move.Kind == ActivityKind.ExpectedDeliverableHandedOver)
-            await notices.ProduceExpectedHandedOverAsync(task, await expected.ReadAskingPersonIdsAsync(task, cancellationToken), cancellationToken);
+            await notices.ProduceExpectedHandedOverAsync(new LastHandedOver(task, await expected.ReadAskingPersonIdsAsync(task, cancellationToken), actor.RequireMaker().PersonId), cancellationToken);
     }
 
     /// <summary>The progress of <paramref name="list" />, those taken off it aside.</summary>
     private ExpectedProgress ProgressOf(IEnumerable<ExpectedDeliverable> list) =>
         ExpectedProgress.Of(list.Where(item => db.Entry(item).State != EntityState.Deleted).Select(item => item.State));
 
-    /// <summary>A change to where an Expected deliverable stands: the entry that records it, what makes it, and the reason given, null for none.</summary>
-    private readonly record struct Move(ActivityKind Kind, Action<ExpectedDeliverable> Make, string? Reason = null);
+    /// <summary>A change to where an Expected deliverable stands: the entry that records it, null for none, what makes it, and the reason given, null for none.</summary>
+    private readonly record struct Move(ActivityKind? Kind, Action<ExpectedDeliverable> Make, string? Reason = null);
 }

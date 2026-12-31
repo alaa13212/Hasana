@@ -9,6 +9,9 @@ public sealed record HandedOverView(string Link, IReadOnlyList<AttachmentView> A
     /// <summary>Nothing to show.</summary>
     public static HandedOverView NOTHING { get; } = new(string.Empty, []);
 
+    /// <summary>The view of <paramref name="link" /> alone, empty for none.</summary>
+    public static HandedOverView From(string link) => new(link, []);
+
     /// <summary>The view of <paramref name="attachment" />.</summary>
     public static HandedOverView From(AttachmentView attachment) => new(string.Empty, [attachment]);
 

@@ -54,7 +54,6 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         long deliverable = (await Cast.Lina.Tasks.GetTaskAsync(Cast.TaskId, Ct)).Review!.Deliverables[0].Id;
         long item = await ExpectAsync(link);
         HandOverForm form = new(KeyOf(item), DeliverableId: deliverable);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverable, () => Expected(Cast.Huda).HandOverAsync(form, Ct));
 
         await Cast.Lina.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Cast.TaskId, DeliverableId = deliverable, Round = 1, Verdict = Verdict.Approve }, Ct);
         await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.InProgress);
@@ -295,7 +294,7 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
     }
 
     [Fact]
-    public async Task An_item_filled_by_an_approved_Deliverable_is_missing_once_its_round_loses_the_file()
+    public async Task An_item_filled_by_an_approved_Deliverable_waits_for_its_review_again_once_its_round_loses_the_file()
     {
         await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
         long kind = await KindAsync(DeliverableCarries.File);
@@ -314,7 +313,8 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         await Files(Cast.Huda).Service.RemoveAsync(file, Ct);
 
         Assert.Equal((0, 1), await CountAsync());
-        Assert.Contains(await HistoryAsync(), entry => entry.Kind == ActivityKind.ExpectedDeliverableTakenBack);
+        Assert.Equal(ExpectedState.InReview, Assert.Single(await ItemsAsync()).State);
+        Assert.Contains(await HistoryAsync(), entry => entry.Kind == ActivityKind.ExpectedDeliverableMissing);
     }
 
     [Fact]
@@ -426,18 +426,9 @@ public sealed class ExpectedHandOverTests(PostgresContainer postgres) : StudioTe
         return (progress.Delivered, progress.Needed);
     }
 
-    private async Task<IReadOnlyList<ActivityView>> HistoryAsync() =>
-        (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Mona.Browser).GetActivityAsync(new TaskActivityQuery { ItemId = Cast.TaskId, Mode = FeedMode.All }, Ct)).Items;
+    private Task<IReadOnlyList<ActivityView>> HistoryAsync() => Cast.HistoryAsync(Ct);
 
-    /// <summary>What <paramref name="member" /> is told of <paramref name="kind" /> across every Inbox queue.</summary>
-    private async Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member, NoticeKind kind)
-    {
-        List<InboxItemView> told = [];
-        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
-            told.AddRange((await Cast.Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct)).Where(item => item.Kind == kind));
-
-        return told;
-    }
+    private Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member, NoticeKind kind) => Cast.ToldAsync(member, kind, Ct);
 
     /// <summary>Has Mona ask Engineering for the task and Rami give it to Omar.</summary>
     private async Task SendToEngineeringAsync()

@@ -207,6 +207,33 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_expected_Pull_request_is_in_review_once_linked_and_delivered_once_GitHub_approves_the_one_that_took_its_place()
+    {
+        await ConnectAsync();
+        IExpectedDeliverableService expected = _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser);
+        await expected.SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind, Name = "Hero page" }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        FakePullRequest first = GitHub.Pull(7);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = first.Url });
+        Assert.Equal((ExpectedState.InReview, "Hero page"), (await StateAsync(), (await OnlyAsync()).Name));
+
+        first.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", first);
+        Assert.Equal(ExpectedState.Missing, await StateAsync());
+
+        FakePullRequest second = GitHub.Pull(8);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = second.Url });
+        Assert.Equal((ExpectedState.InReview, 8, 2), (await StateAsync(), (await OnlyAsync()).PullRequest!.Number, (await OnlyAsync()).Rounds.Count));
+
+        second.Review("octocat", "APPROVED");
+        second.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", second);
+        Assert.Equal(ExpectedState.Delivered, await StateAsync());
+
+        async Task<ExpectedState> StateAsync() => Assert.Single((await DetailAsync()).Expected.Items).State;
+    }
+
+    [Fact]
     public async Task The_Author_whom_GitHub_s_approval_returns_the_task_to_is_told_and_follows_it_again()
     {
         await HandOffToDesignAsync();

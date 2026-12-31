@@ -20,4 +20,7 @@ public enum ExpectedDenial
 
     /// <summary>It is handed over by a review.</summary>
     NeedsReview,
+
+    /// <summary>Its Deliverable waits for its review.</summary>
+    InReview,
 }

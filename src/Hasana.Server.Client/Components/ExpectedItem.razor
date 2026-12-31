@@ -3,36 +3,36 @@
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="expected-mark @Look.MarkClass" aria-hidden="true">
-    @if (Look.Icon is { } icon)
-    {
-        <Icon Name="icon" Class="size-4"/>
-    }
-</span>
+<ExpectedMark State="Item.State"/>
 <div class="expected-body">
     <span id="@NameIdOf(Item.Id)" class="expected-name @(Item.State == ExpectedState.NotNeeded ? "line-through" : null)" tabindex="-1"><UserText Text="@Name"/></span>
+    @if (Item.State == ExpectedState.SentBack)
+    {
+        <span class="sr-only">@Localizer.Name(ExpectedState.SentBack)</span>
+    }
     @if (Item.State == ExpectedState.NotNeeded)
     {
         <span class="expected-detail text-muted text-sm"><UserText Text="@Item.NotNeededReason"/></span>
     }
-    else if (KindBeside is { } kind)
+    else
     {
-        <span class="expected-detail text-muted text-sm"><UserText Text="@kind"/>@if (Item.Note.Length > 0) {<text> · </text><UserText Text="@Item.Note"/>}</span>
+        <ExpectedDetail Item="Item"/>
     }
-    else if (Item.Note.Length > 0)
+    @if (IsAsked)
     {
-        <span class="expected-detail text-muted text-sm"><UserText Text="@Item.Note"/></span>
+        <span id="@($"expected-asked-{Item.Id}")" class="expected-detail text-muted text-sm">@Localizer["InRequestAbove"]</span>
     }
-    @if (Item is { State: ExpectedState.Missing, Approver: { } approver })
+    else if (Item is { State: ExpectedState.Missing, Approver: { } approver })
     {
         <span class="expected-approver text-muted text-sm">@Localizer.WithUserText("ApprovesIt", approver.Name)</span>
     }
-    <HandedOverLinks HandedOver="Item.HandedOver"/>
+    <HandedOverLinks HandedOver="@(Review is null || Deliverable is null ? Item.HandedOver : HandedOverView.From(Deliverable.Link))"/>
 </div>
 @if (_open is null && Item.Rights.CanTakeBack)
 {
@@ -65,6 +65,23 @@
         <ExpectedHandOver Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" Link="_link" Send="SendLinkAsync" OnHandOver="HandOverAsync" OnOpen="isOpen => Follow(isOpen ? ItemForm.HandOver : null)" OnUntaken="OnUntaken" OnChanged="OnSaved"/>
     </div>
 }
+@if (IsAskable && Item.Kind is not { Carries: DeliverableCarries.PullRequest })
+{
+    <div class="expected-hand-over">
+        <ActionButton Id="@AskIdOf(Item.Id)" Class="btn-outline btn-sm" Text="@Localizer["RequestApproval"]" AriaLabel="@Localizer["RequestApprovalOf", Name.Isolated()]" OnClick="OnAsk"/>
+        <ExpectedPicks Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" OnHandOver="HandOverAsync"/>
+    </div>
+}
+else if (_open is ItemForm.Link || IsAskable)
+{
+    <div class="expected-hand-over">
+        <InlineForm Id="@($"link-expected-{Item.Id}")" Title="@Localizer["LinkPullRequest"]" ButtonClass="btn-outline btn-sm" Model="_pull" Send="form => SendAsync(() => Link(form))" ButtonContent="LinkFace"
+                    FocusId="@($"link-expected-{Item.Id}-url")" IsUnsaved="() => _pull.PullRequestUrl != CancelledUrl" OnOpening="() => Follow(ItemForm.Link)" OnClosed="() => Follow(null)" OnAccepted="FinishAsync">
+            <TextField Id="@($"link-expected-{Item.Id}-url")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr" Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH" @bind-Value="_pull.PullRequestUrl"/>
+        </InlineForm>
+        <ExpectedPicks Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" OnHandOver="HandOverAsync"/>
+    </div>
+}
 @if (Untaken is { } untaken)
 {
     <div class="expected-hand-over">
@@ -85,11 +102,16 @@
         <TextField Id="@($"{NotNeededId}-reason")" Label="@Localizer["WhyNotNeeded"]" IsWrapping="true" MaxLength="ExpectedDeliverable.MAX_REASON_LENGTH" @bind-Value="_notNeeded.Reason"/>
     </InlineForm>
 }
+@if (Review is not null && Deliverable is { } reviewed)
+{
+    <div id="deliverable-@reviewed.Id" class="expected-review">@Review</div>
+}
 
 @code {
     private ExpectedEdit _edit = null!;
     private NewLinkForm _link = new();
     private NotNeededForm _notNeeded = new();
+    private DeliverableForm _pull = new();
     private InlineForm<ExpectedDeliverableForm>? _changing;
     private InlineForm<NotNeededForm>? _dismissing;
     private bool _isMenuOpen;
@@ -107,6 +129,26 @@
     /// <summary>Its task as it was last read.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The Deliverable whose review says where it stands, or did; null for none.</summary>
+    [Parameter]
+    public DeliverableView? Deliverable { get; set; }
+
+    /// <summary>That review; null when it has none to show, or that shows elsewhere.</summary>
+    [Parameter]
+    public RenderFragment? Review { get; set; }
+
+    /// <summary>Whether it is in the request the person is writing.</summary>
+    [Parameter]
+    public bool IsAsked { get; set; }
+
+    /// <summary>Runs when the person asks for its approval.</summary>
+    [Parameter]
+    public EventCallback OnAsk { get; set; }
+
+    /// <summary>Sends the pull request it is to the server, failing with the reason that is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<DeliverableForm, Task> Link { get; set; } = null!;
 
     /// <summary>What the person picks from to change it.</summary>
     [Parameter, EditorRequired]
@@ -172,13 +214,27 @@
 
     private string NotNeededId => $"not-needed-expected-{Item.Id}";
 
-    private ExpectedStateLook Look => ExpectedStateLook.Of(Item.State);
+    /// <summary>Whether a button asks for its review.</summary>
+    private bool IsAskable => _open is null && !IsAsked && Item is { State: ExpectedState.Missing, Rights.CanAsk: true };
 
-    /// <summary>The name of its kind when it goes by one of its own; null otherwise.</summary>
-    private string? KindBeside => Item is { Name.Length: > 0, Kind: { } kind } ? Localizer.KindName(kind.Carries, kind.Name) : null;
+    /// <summary>The address of the pull request whose review was cancelled; empty for none.</summary>
+    private string CancelledUrl => DeliverableForm.For(Item, Detail.Review).PullRequestUrl;
+
+    /// <summary>The words that link its pull request, with its own name for a screen reader.</summary>
+    private RenderFragment LinkFace => __builder =>
+    {
+        <span>@Localizer["LinkPullRequest"]</span>
+        @if (Item.Name.Length > 0)
+        {
+            <span class="sr-only">@(" ")@Localizer.WithUserText("ForNamed", Item.Name)</span>
+        }
+    };
 
     /// <summary>The element id of the name of the Expected deliverable with <paramref name="id" />.</summary>
     public static string NameIdOf(long id) => $"expected-name-{id}";
+
+    /// <summary>The element id of the button that asks approval of the Expected deliverable with <paramref name="id" />.</summary>
+    public static string AskIdOf(long id) => $"ask-expected-{id}";
 
     protected override void OnParametersSet()
     {
@@ -206,11 +262,12 @@
             return;
         }
 
-        (ExpectedEdit edit, NewLinkForm link, NotNeededForm notNeeded) = (_edit, _link, _notNeeded);
+        (ExpectedEdit edit, NewLinkForm link, NotNeededForm notNeeded, DeliverableForm pull) = (_edit, _link, _notNeeded, _pull);
         _words = new ExpectedWords(Item, form switch
         {
             ItemForm.Change => () => edit.IsChanged ? WordsOf(edit) : string.Empty,
             ItemForm.HandOver => () => string.Join('\n', new[] { link.Name, link.Url }.Where(text => text.Length > 0)),
+            ItemForm.Link => () => pull.PullRequestUrl,
             _ => () => notNeeded.Reason,
         });
         Words.Add(_words);
@@ -228,6 +285,7 @@
     {
         _edit = ExpectedEdit.Of(Item, Detail.Id);
         _link = new NewLinkForm { Place = new AttachmentPlace { TaskId = Detail.Id, ExpectedDeliverableId = Item.Id } };
+        _pull = DeliverableForm.For(Item, Detail.Review);
         _notNeeded = new NotNeededForm { Expected = new ExpectedDeliverableKey(Detail.Id, Item.Id) };
     }
 
@@ -274,6 +332,7 @@
     {
         Change,
         HandOver,
+        Link,
         NotNeeded,
     }
 }

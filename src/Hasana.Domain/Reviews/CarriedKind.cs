@@ -12,11 +12,12 @@ public readonly record struct CarriedKind(DeliverableCarries Carries, string Lin
         _ => KindDenial.MissingPullRequest,
     };
 
-    /// <summary>Whether <paramref name="work" /> may be handed over as this kind: it holds what the kind carries. Null, for a Deliverable that is not approved, may not.</summary>
-    public bool Takes(FinishedWork? work) => work is { } finished && Carries switch
+    /// <summary>Whether <paramref name="work" /> may be handed over as this kind: it holds what the kind carries. Null, for a Deliverable that has nothing to offer, may not.</summary>
+    public bool Takes(OfferedWork? work) => work is { } offered && Carries switch
     {
-        DeliverableCarries.Link => CheckLink(finished.Link) is null,
-        DeliverableCarries.File => finished.HasFiles,
+        DeliverableCarries.Link => CheckLink(offered.Link) is null,
+        DeliverableCarries.File => offered.HasFiles,
+        DeliverableCarries.PullRequest => offered.IsPullRequest,
         _ => false,
     };
 

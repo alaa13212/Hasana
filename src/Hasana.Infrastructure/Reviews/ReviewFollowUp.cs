@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, IExpectedMoves expected, TimeProvider clock) : IReviewFollowUp
 {
     public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
         ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);
@@ -29,6 +29,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     {
         (TaskItem task, ReviewTransition transition, StatusChange? record) = traced;
         activity.Record(task, transition.Activity);
+        await expected.FollowAsync(task, transition, cancellationToken);
         bool didAwait = task.IsWithReviewers;
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
         long[] leadIds = transition.Reviews.IsLeftToLeads(task.IsClosed) ? (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId] : [];

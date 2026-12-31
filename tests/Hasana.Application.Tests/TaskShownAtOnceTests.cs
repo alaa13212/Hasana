@@ -1,7 +1,9 @@
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Application.WizardRounds;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tests;
 
@@ -69,6 +71,42 @@ public sealed class TaskShownAtOnceTests
         Assert.Equal(["Lina", "Omar"], round.People.Select(progress => progress.Person.Name));
         Assert.Equal(["Omar"], round.Asking(LINA, false).People.Select(progress => progress.Person.Name));
     }
+
+    [Fact]
+    public void Expected_deliverables_asked_about_join_the_review_and_follow_it_at_once()
+    {
+        ExpectedDeliverableView hero = new(3, "Hero", string.Empty, null, null) { Rights = new ExpectedRights { CanAsk = true } };
+        DeliverableView standing = Named("Copy", 5);
+        TaskDetail task = Bare() with { Review = WorkReviewView.Empty.Asking([standing]), Expected = new ExpectedDeliverablesView([hero, hero with { Id = 4, Name = "Logo" }], CanAdd: false) };
+        (DeliverableView, long?)[] asked = [(Named("Hero", -1), 3), (Named("Notes", -2), null)];
+
+        TaskDetail once = task.AskedToReview(asked);
+
+        Assert.Equal([5, -1, -2], once.Review!.Deliverables.Select(deliverable => deliverable.Id));
+        Assert.Equal([ExpectedState.InReview, ExpectedState.Missing], once.Expected.Items.Select(item => item.State));
+        Assert.Equal((-1, false), (once.Expected.Items[0].DeliverableId!.Value, once.Expected.Items[0].Rights.CanAsk));
+        Assert.Equal(3, once.AskedToReview(asked).Review!.Deliverables.Count);
+
+        TaskDetail sentBack = once.Reviewed(-1, deliverable => deliverable with { Outcome = ReviewOutcome.ChangesRequested });
+        Assert.Equal(ExpectedState.SentBack, sentBack.Expected.Items[0].State);
+        Assert.Equal(ExpectedState.Missing, once.Reviewed(once.Review.Cancelled(OMAR)).Expected.Items[0].State);
+    }
+
+    [Fact]
+    public void An_item_asked_about_anew_takes_the_place_of_its_rejected_Deliverable()
+    {
+        DeliverableView rejected = Named("Hero", 5) with { Outcome = ReviewOutcome.Rejected, IsPending = false };
+        TaskDetail task = Bare() with { Review = WorkReviewView.Empty.With([rejected]), Expected = new ExpectedDeliverablesView([new ExpectedDeliverableView(3, "Hero", string.Empty, null, null) { DeliverableId = 5 }], CanAdd: false) };
+
+        TaskDetail asked = task.AskedToReview([(Named("Hero", 5), 3)]);
+
+        Assert.Equal(ReviewOutcome.Pending, Assert.Single(asked.Review!.Deliverables).Outcome);
+        Assert.Equal(ExpectedState.InReview, asked.Expected.Items[0].State);
+    }
+
+    private static TaskDetail Bare() => new(1, 1, null, null, "Task", string.Empty, string.Empty, WorkStatus.InProgress, CanEdit: true, [], null, CanAssign: true, [], [], [], [], IsFollowing: false, CanAddToProject: true, TaskDependencies.None);
+
+    private static DeliverableView Named(string name, long id) => DeliverableView.Asked(new DeliverableForm(), new DeliverableAsking(id, YUSUF, NOW) { Reviewers = [OMAR], Name = name });
 
     private static VerdictView Given(Verdict verdict) => VerdictView.Given(new VerdictForm { Verdict = verdict, Comment = "Darker" }, new VerdictGiving(OMAR, NOW));
 

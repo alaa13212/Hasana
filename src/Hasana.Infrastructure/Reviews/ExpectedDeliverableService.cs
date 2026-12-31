@@ -58,6 +58,12 @@ internal sealed class ExpectedDeliverableService(
 
             Writing writing = new(task, item, form);
             await SetKindAsync(writing, cancellationToken);
+            if (item.State == ExpectedState.SentBack)
+            {
+                await reviews.FindAsync(task.Id, cancellationToken);
+                item.Follow();
+            }
+
             await SetApproverAsync(writing, cancellationToken);
             item.Name = form.Name.Trim();
             item.Note = form.Note.Trim();
@@ -81,7 +87,7 @@ internal sealed class ExpectedDeliverableService(
 
     public Task HandOverAsync(HandOverForm form, CancellationToken cancellationToken) => ChangeAsync(form.Expected, async (item, viewer) =>
     {
-        item.CheckHandOver(viewer)?.ToRefusal().Throw();
+        (form.DeliverableId is null ? item.CheckHandOver(viewer) : item.CheckMarkNotNeeded(viewer))?.ToRefusal().Throw();
         HandedWork work = form.DeliverableId is { } deliverableId ? new HandedWork(Deliverable: await RequireDeliverableAsync(item.Task, deliverableId, cancellationToken))
             : form.AttachmentId is { } attachmentId ? new HandedWork(Attachment: await RequireAttachmentAsync(item.TaskId, attachmentId, cancellationToken))
             : default;
@@ -133,9 +139,9 @@ internal sealed class ExpectedDeliverableService(
             .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.TaskId == taskId && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan), cancellationToken)
         ?? throw new RefusedException(Refusal.UnknownAttachment);
 
-    /// <summary>The Deliverable of <paramref name="task" /> with <paramref name="deliverableId" />.</summary>
+    /// <summary>The Deliverable of <paramref name="task" /> with <paramref name="deliverableId" />, unless another Expected deliverable stands as it.</summary>
     private async Task<Deliverable> RequireDeliverableAsync(TaskItem task, long deliverableId, CancellationToken cancellationToken) =>
-        (await reviews.FindStateAsync(task, cancellationToken)).Work?.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableId)
+        await db.ExpectedDeliverables.AnyAsync(item => item.DeliverableId == deliverableId, cancellationToken) ? throw new RefusedException(Refusal.UnknownDeliverable) : (await reviews.FindStateAsync(task, cancellationToken)).Work?.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableId)
         ?? throw new RefusedException(Refusal.UnknownDeliverable);
 
     private async Task<ExpectedDeliverable> AddAsync(TaskItem task, CancellationToken cancellationToken)

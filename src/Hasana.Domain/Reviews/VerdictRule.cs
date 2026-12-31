@@ -37,6 +37,16 @@ public static class VerdictRule
         _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
     };
 
+    /// <summary>Where an Expected deliverable stands whose Deliverable came to <paramref name="outcome" /> on a round that is over or not, as <paramref name="isOver" /> says.</summary>
+    public static ExpectedState ExpectedStateOf(ReviewOutcome outcome, bool isOver) => outcome switch
+    {
+        ReviewOutcome.Pending => isOver ? ExpectedState.Missing : ExpectedState.InReview,
+        ReviewOutcome.Approved => ExpectedState.Delivered,
+        ReviewOutcome.ChangesRequested => ExpectedState.SentBack,
+        ReviewOutcome.Rejected => ExpectedState.Missing,
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
+    };
+
     /// <summary>Why the request cannot be made, or null when it can.</summary>
     public static ReviewRequestDenial? Check(ReviewRequest request)
     {

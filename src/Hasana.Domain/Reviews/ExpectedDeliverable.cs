@@ -55,7 +55,7 @@ public sealed class ExpectedDeliverable : ITaskScoped
     /// <summary>The id of the attachment of the task it was handed over as; null for none.</summary>
     public long? AttachmentId { get; private set; }
 
-    /// <summary>The id of the approved Deliverable it was handed over as; null for none.</summary>
+    /// <summary>The id of the Deliverable whose review says where it stands; null for none.</summary>
     public long? DeliverableId { get; private set; }
 
     /// <summary>Why it is Not needed; null while it is needed.</summary>
@@ -64,9 +64,13 @@ public sealed class ExpectedDeliverable : ITaskScoped
     /// <summary>The id of the person who marked it Not needed; null while it is needed.</summary>
     public long? NotNeededById { get; private set; }
 
-    /// <summary>Whether only a review hands it over: somebody is to approve it, or it is a Pull request. Needs its kind loaded.</summary>
+    /// <summary>Whether it takes a review to hand it over: somebody is to approve it, or it is a Pull request. Needs its kind loaded.</summary>
     [NotMapped]
     public bool IsReviewed => NamedApprover is not null || Kind is { IsMirrored: true };
+
+    /// <summary>Whether a review says where it stands; its Deliverable may be gone.</summary>
+    [NotMapped]
+    public bool IsFollowing => State != ExpectedState.NotNeeded && (Deliverable is not null || DeliverableId is not null || State is ExpectedState.InReview or ExpectedState.SentBack);
 
     /// <summary>What it goes by; needs its kind loaded.</summary>
     [NotMapped]
@@ -90,19 +94,27 @@ public sealed class ExpectedDeliverable : ITaskScoped
 
     public Person? NotNeededBy { get; private set; }
 
+    /// <summary>Whether whoever is to approve it, if anybody, is asked to on <paramref name="deliverable" />.</summary>
+    public bool IsApproverAsked(Deliverable deliverable) =>
+        NamedApprover is not { } approver || (approver.IsTeam ? deliverable.TeamId == approver.Id : deliverable.IsReviewer(approver.Id));
+
     /// <summary>What <paramref name="viewer" /> may do with it now; needs its kind loaded.</summary>
     public ExpectedRights RightsFor(ExpectedViewer viewer) => new(
         CheckChange(viewer) is null,
         CheckHandOver(viewer) is null,
         State == ExpectedState.Delivered && CheckTakeBack(viewer) is null,
         CheckMarkNotNeeded(viewer) is null,
-        State == ExpectedState.NotNeeded && CheckPutBack(viewer) is null);
+        State == ExpectedState.NotNeeded && CheckPutBack(viewer) is null)
+    {
+        CanAsk = IsReviewed && CheckAsk(viewer) is null,
+    };
 
     /// <summary>Why <paramref name="viewer" /> may not change or remove it; null when they may.</summary>
     public ExpectedDenial? CheckChange(ExpectedViewer viewer) => viewer.CheckAdd() ?? State switch
     {
-        ExpectedState.Missing or ExpectedState.NotNeeded => null,
+        ExpectedState.Missing or ExpectedState.NotNeeded or ExpectedState.SentBack => null,
         ExpectedState.Delivered => ExpectedDenial.HandedOver,
+        ExpectedState.InReview => ExpectedDenial.InReview,
         _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} may be changed."),
     };
 
@@ -116,20 +128,21 @@ public sealed class ExpectedDeliverable : ITaskScoped
     public static ExpectedDenial? CheckLoseWork(TaskItem task) => task.IsClosed ? ExpectedDenial.TaskClosed : null;
 
     /// <summary>Why <paramref name="viewer" /> may not mark it Not needed; null when they may.</summary>
-    public ExpectedDenial? CheckMarkNotNeeded(ExpectedViewer viewer) => viewer.CheckDeliver() ?? State switch
-    {
-        ExpectedState.Missing => null,
-        ExpectedState.Delivered => ExpectedDenial.HandedOver,
-        ExpectedState.NotNeeded => ExpectedDenial.NotNeeded,
-        _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} may be marked Not needed."),
-    };
+    public ExpectedDenial? CheckMarkNotNeeded(ExpectedViewer viewer) => viewer.CheckDeliver() ?? CheckLeftToDeliver();
+
+    /// <summary>Why <paramref name="viewer" /> may not ask for its review; null when they may.</summary>
+    public ExpectedDenial? CheckAsk(ExpectedViewer viewer) => viewer.CheckAsk() ?? CheckLeftToDeliver();
 
     /// <summary>Why <paramref name="viewer" /> may not put it back among what is needed; null when they may.</summary>
     public ExpectedDenial? CheckPutBack(ExpectedViewer viewer) =>
         viewer.CanWrite || (viewer.PersonId is { } personId && personId == NotNeededById) ? viewer.CheckOpen() : ExpectedDenial.PutBackNotAllowed;
 
     /// <summary>Hands it over with nothing to show for it.</summary>
-    public void HandOver() => State = ExpectedState.Delivered;
+    public void HandOver()
+    {
+        State = ExpectedState.Delivered;
+        (DeliverableId, Deliverable) = (null, null);
+    }
 
     /// <summary>Hands it over as <paramref name="attachment" />.</summary>
     public void HandOver(Attachment attachment)
@@ -138,11 +151,21 @@ public sealed class ExpectedDeliverable : ITaskScoped
         Attachment = attachment;
     }
 
-    /// <summary>Hands it over as <paramref name="deliverable" />.</summary>
-    public void HandOver(Deliverable deliverable)
+    /// <summary>Has the review of <paramref name="deliverable" /> say where it stands from now on, once <see cref="Follow" /> is called.</summary>
+    public void Become(Deliverable deliverable) => Deliverable = deliverable;
+
+    /// <summary>
+    ///     Stands as the review of its Deliverable, whose reviewers and rounds with their verdicts and attachments are loaded, says, and missing without one or when the
+    ///     Deliverable is not what it expects any more. Needs its kind loaded.
+    /// </summary>
+    public void Follow()
     {
-        HandOver();
-        Deliverable = deliverable;
+        if (Deliverable is { } deliverable && IsSuitedBy(deliverable))
+            State = VerdictRule.ExpectedStateOf(deliverable.Outcome, deliverable.IsOver);
+        else
+            State = ExpectedState.Missing;
+
+        (NotNeededReason, NotNeededById, NotNeededBy) = (null, null, null);
     }
 
     /// <summary>Marks it Not needed for <paramref name="reason" />, as the person with <paramref name="personId" />.</summary>
@@ -155,4 +178,17 @@ public sealed class ExpectedDeliverable : ITaskScoped
         (AttachmentId, Attachment, DeliverableId, Deliverable) = (null, null, null, null);
         (NotNeededReason, NotNeededById, NotNeededBy) = (null, null, null);
     }
+
+    /// <summary>Why nothing more is to be done to deliver it; null while it is missing or sent back.</summary>
+    private ExpectedDenial? CheckLeftToDeliver() => State switch
+    {
+        ExpectedState.Missing or ExpectedState.SentBack => null,
+        ExpectedState.Delivered => ExpectedDenial.HandedOver,
+        ExpectedState.NotNeeded => ExpectedDenial.NotNeeded,
+        ExpectedState.InReview => ExpectedDenial.InReview,
+        _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} is left to deliver."),
+    };
+
+    /// <summary>Whether <paramref name="deliverable" /> was asked as its kind or carries what its kind does.</summary>
+    private bool IsSuitedBy(Deliverable deliverable) => Kind is not { } kind || deliverable.KindId == kind.Id || kind.Carried.Takes(OfferedWork.HeldBy(deliverable));
 }

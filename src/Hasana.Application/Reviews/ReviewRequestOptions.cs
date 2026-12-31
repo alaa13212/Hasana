@@ -17,8 +17,11 @@ public sealed record ReviewRequestOptions(
     /// <summary>The id of the one among <see cref="Candidates" /> the caller most likely asks; null when nobody stands out.</summary>
     public long? SuggestedId { get; init; }
 
-    /// <summary>The ids of those among <see cref="Candidates" /> and <see cref="Required" /> who may not read the task until they are asked.</summary>
+    /// <summary>The ids of those among <see cref="Candidates" />, <see cref="Approvers" /> and <see cref="Required" /> who may not read the task until they are asked.</summary>
     public IReadOnlyList<long> OutsiderIds { get; init; } = [];
+
+    /// <summary>The approvers named on Expected deliverables of the task who may be asked now, each only about the ones that name them.</summary>
+    public IReadOnlyList<PersonSummary> Approvers { get; init; } = [];
 
     /// <summary>The Required reviewers who can no longer review.</summary>
     public IReadOnlyList<PersonSummary> UnableRequired { get; init; } = [];
@@ -32,6 +35,7 @@ public sealed record ReviewRequestOptions(
         {
             SuggestedId = askable.SuggestedId,
             OutsiderIds = askable.OutsiderIds,
+            Approvers = askable.Approvers,
             UnableRequired = askable.UnableRequired,
             StandIns = askable.StandIns,
         };
@@ -53,7 +57,7 @@ public sealed record ReviewRequestOptions(
     /// <summary><paramref name="asking" /> with everyone and everything the ids of <paramref name="form" /> stand for among the options.</summary>
     public DeliverableAsking Naming(DeliverableForm form, DeliverableAsking asking) => asking with
     {
-        Reviewers = Candidates.Concat(Required).Concat(StandIns.Select(standIn => standIn.Person)).DistinctBy(person => person.Id).Where(person => form.ReviewerIds.Contains(person.Id)).ToList(),
+        Reviewers = Candidates.Concat(Approvers).Concat(Required).Concat(StandIns.Select(standIn => standIn.Person)).DistinctBy(person => person.Id).Where(person => form.ReviewerIds.Contains(person.Id)).ToList(),
         Team = Teams.FirstOrDefault(team => team.Id == form.TeamId),
         Name = Types.FirstOrDefault(type => type.Id == form.TypeId)?.Name ?? form.Name,
         Kind = Kinds.FirstOrDefault(kind => kind.Id == form.KindId) is { } kind ? DeliverableKindSummary.From(kind) : null,
@@ -70,6 +74,8 @@ public readonly record struct AskableReviewers(IReadOnlyList<PersonSummary> Cand
     public long? SuggestedId { get; init; }
 
     public required IReadOnlyList<long> OutsiderIds { get; init; }
+
+    public required IReadOnlyList<PersonSummary> Approvers { get; init; }
 
     public required IReadOnlyList<PersonSummary> UnableRequired { get; init; }
 
