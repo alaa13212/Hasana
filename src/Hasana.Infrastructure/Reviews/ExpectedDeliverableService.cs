@@ -56,7 +56,7 @@ internal sealed class ExpectedDeliverableService(
             item.Name = form.Name.Trim();
             item.Note = form.Note.Trim();
             if (form.Id is null)
-                await moves.AddAsync(item, cancellationToken);
+                await moves.AddAsync([item], cancellationToken);
             else if (db.Entry(item).State != EntityState.Unchanged)
                 await moves.ChangeAsync(item, cancellationToken);
         }, cancellationToken);

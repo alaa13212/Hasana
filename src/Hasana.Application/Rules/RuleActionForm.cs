@@ -50,6 +50,9 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>The subtasks to add, or the one task to make.</summary>
     public List<RuleNewTaskForm> NewTasks { get; set; } = new();
 
+    /// <summary>The Expected deliverables to add.</summary>
+    public List<RuleExpectedForm> Expected { get; set; } = new();
+
     /// <summary>Whether nothing is left to choose.</summary>
     [Complete(Refusal.IncompleteRule)]
     public bool IsComplete => ToEffect() is { IsComplete: true };
@@ -72,6 +75,7 @@ public sealed class RuleActionForm : RuleStepFormBase
         Day = Day,
         ProjectId = ProjectId,
         NewTasks = RuleNewTasks.Of(NewTasks.Select(task => task.ToTask())),
+        Expected = RuleExpected.Of(Expected.Select(item => item.ToValues())),
     };
 
     /// <summary>
@@ -104,6 +108,7 @@ public sealed class RuleActionForm : RuleStepFormBase
         RuleActionForm copy = (RuleActionForm)MemberwiseClone();
         (copy.FollowerIds, copy.FollowerRoleIds) = ([.. FollowerIds], [.. FollowerRoleIds]);
         copy.NewTasks = NewTasks.Select(task => task.Copy()).ToList();
+        copy.Expected = Expected.Select(item => item.Copy()).ToList();
         return copy;
     }
 
@@ -117,5 +122,6 @@ public sealed class RuleActionForm : RuleStepFormBase
         (TagId, ProjectId) = (effect.TagId, effect.ProjectId);
         (Date, CountedFrom, Day) = (effect.Date, effect.CountedFrom, effect.Day);
         NewTasks = effect.NewTasks?.Tasks.Select(RuleNewTaskForm.From).ToList() ?? [];
+        Expected = effect.Expected?.Items.Select(RuleExpectedForm.From).ToList() ?? [];
     }
 }

@@ -8,7 +8,7 @@ public sealed class RuleTrialForm
 {
     public long TaskId { get; set; }
 
-    /// <summary>The Rule, of which only what narrows its tasks counts; its trigger and actions may be unfinished.</summary>
+    /// <summary>The Rule, of which only what narrows its tasks and the Expected deliverables it adds count; its trigger and actions may be unfinished.</summary>
     public RuleForm Rule { get; set; } = new();
 
     /// <inheritdoc cref="RuleForm.HasRoomForBranches" />

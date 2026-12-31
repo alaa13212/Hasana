@@ -2,6 +2,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Application.Search;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Agents;
@@ -63,6 +64,7 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
             RuleThing.Project => choices.Projects.NameOf(id),
             RuleThing.Role => choices.Roles.NameOf(id),
             RuleThing.Form => choices.Forms.NameOf(id),
+            RuleThing.DeliverableKind => choices.Kinds.FirstOrDefault(kind => kind.Id == id) is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null,
             _ => null,
         };
         return new AgentRuleName(thing, id, name, name is null && IsOutOfSight(named, choices));
@@ -77,7 +79,7 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
         _ => choices.IsOfIntake && !IsKnownToAll(named.Thing),
     };
 
-    private static bool IsKnownToAll(RuleThing thing) => thing is RuleThing.Person or RuleThing.Team or RuleThing.Role;
+    private static bool IsKnownToAll(RuleThing thing) => thing is RuleThing.Person or RuleThing.Team or RuleThing.Role or RuleThing.DeliverableKind;
 
     private static IEnumerable<NamedThing> ThingsIn(RuleTrigger trigger) =>
     [
@@ -94,6 +96,7 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
     private static IEnumerable<NamedThing> ThingsIn(RuleEffect effect)
     {
         IReadOnlyList<RuleNewTask> tasks = effect.NewTasks?.Tasks ?? [];
+        IReadOnlyList<ExpectedDeliverableValues> expected = effect.Expected?.Items ?? [];
         return
         [
             .. NamedThing.Each(RuleThing.Project, effect.ProjectId),
@@ -101,9 +104,10 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
             .. NamedThing.Each(RuleThing.Field, effect.FieldId),
             .. NamedThing.Each(RuleThing.Option, effect.Value?.OptionId).Select(option => option with { WithinId = effect.FieldId }),
             .. NamedThing.Each(RuleThing.Tag, effect.TagId),
-            .. NamedThing.Each(RuleThing.Person, [effect.PersonId, .. effect.People?.Ids ?? [], .. tasks.Select(task => task.PersonId)]),
-            .. NamedThing.Each(RuleThing.Team, [effect.TeamId, .. tasks.Select(task => task.TeamId)]),
+            .. NamedThing.Each(RuleThing.Person, [effect.PersonId, .. effect.People?.Ids ?? [], .. tasks.Select(task => task.PersonId), .. expected.Select(item => item.Approver?.PersonId)]),
+            .. NamedThing.Each(RuleThing.Team, [effect.TeamId, .. tasks.Select(task => task.TeamId), .. expected.Select(item => item.Approver?.TeamId)]),
             .. NamedThing.Each(RuleThing.Role, [.. effect.RoleIds]),
+            .. NamedThing.Each(RuleThing.DeliverableKind, [.. expected.Select(item => item.KindId)]),
         ];
     }
 

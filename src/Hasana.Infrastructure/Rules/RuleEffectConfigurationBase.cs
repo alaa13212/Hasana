@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Rules;
 
-/// <summary>Stores what an action does by name and the tasks it makes as JSON.</summary>
+/// <summary>Stores what an action does by name and the tasks and Expected deliverables it adds as JSON.</summary>
 internal abstract class RuleEffectConfigurationBase<TEffect> : IEntityTypeConfiguration<TEffect> where TEffect : RuleEffectBase
 {
     public virtual void Configure(EntityTypeBuilder<TEffect> builder)
@@ -16,5 +16,6 @@ internal abstract class RuleEffectConfigurationBase<TEffect> : IEntityTypeConfig
         builder.Property(action => action.CountedFrom).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
         builder.Property(action => action.DayUnit).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
         builder.Property(action => action.NewTasks).IsStoredAsJson();
+        builder.Property(action => action.Expected).IsStoredAsJson();
     }
 }

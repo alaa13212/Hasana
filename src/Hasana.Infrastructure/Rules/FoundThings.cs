@@ -47,6 +47,9 @@ internal sealed record FoundThings
     /// <summary>The ids of the sections there are on people's own My Tasks.</summary>
     public required HashSet<long> MyTaskSectionIds { get; init; }
 
+    /// <summary>The ids of the deliverable kinds there are, whether or not they are offered.</summary>
+    public required HashSet<long> KindIds { get; init; }
+
     /// <summary>What filled each Template role that the Rules of the project made then still name.</summary>
     public required Dictionary<(long ProjectId, long RoleId), RoleFilling> RoleFillings { get; init; }
 
@@ -77,6 +80,7 @@ internal sealed record FoundThings
             },
             RuleThing.Form => RemovedUnless(FormIds.Contains(id)),
             RuleThing.MyTaskSection => RemovedUnless(MyTaskSectionIds.Contains(id)),
+            RuleThing.DeliverableKind => RemovedUnless(KindIds.Contains(id)),
             RuleThing.Task => RemovedUnless(Tasks.TryGetValue(id, out long ownerId) && (!use.Holder.IsProject || ownerId == use.Holder.ProjectId)),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };

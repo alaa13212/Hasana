@@ -5343,6 +5343,11 @@
         margin-inline-start: 0.35rem;
     }
 
+    .rule-step-outcome {
+        font-size: 0.8125rem;
+        overflow-wrap: anywhere;
+    }
+
     .rule-reach {
         max-inline-size: 36rem;
     }
@@ -6241,24 +6246,24 @@
         font-size: 0.875rem;
     }
 
-    .template-expected {
+    .expected-brief-list {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
     }
 
-    .template-expected-item {
+    .expected-brief-item {
         display: flex;
         align-items: flex-start;
         gap: 0.5rem;
     }
 
-    .template-expected-item > .property-icon {
+    .expected-brief-item > .property-icon {
         flex: none;
         margin-block-start: 0.2rem;
     }
 
-    .template-expected-item > .btn {
+    .expected-brief-item > .btn {
         margin-block: -0.3rem;
     }
 

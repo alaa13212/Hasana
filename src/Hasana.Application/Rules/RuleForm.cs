@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
@@ -71,7 +72,7 @@ public sealed class RuleForm : RuleHolderFormBase, IRuleTaskBounds, ICompositeFo
 
     IReadOnlyList<RuleBranchForm> IRuleSteps<RuleActionForm, RuleBranchForm>.Branches => Branches;
 
-    IEnumerable<object> ICompositeForm.Parts => [Trigger, .. AllActions, .. AllActions.SelectMany(action => action.NewTasks), .. this.BranchesInside()];
+    IEnumerable<object> ICompositeForm.Parts => [Trigger, .. AllActions, .. AllActions.SelectMany(action => action.NewTasks), .. AllActions.SelectMany(action => action.Expected), .. this.BranchesInside()];
 
     /// <summary>The Rule itself and each of its Branches.</summary>
     private IEnumerable<IRuleSteps<RuleActionForm, RuleBranchForm>> Lists => this.BranchesInside().Prepend<IRuleSteps<RuleActionForm, RuleBranchForm>>(this);
@@ -131,8 +132,21 @@ public sealed class RuleForm : RuleHolderFormBase, IRuleTaskBounds, ICompositeFo
     /// <summary>The Rule itself and each of its Branches.</summary>
     public IEnumerable<IConditionedForm> ConditionedParts() => this.BranchesInside().Prepend<IConditionedForm>(this);
 
-    /// <summary>What two states of the Rule have the same of when they are about the same tasks and send each the same way: all but the name, the trigger and the actions.</summary>
-    public string RouteKey() => string.Join('\n', ConditionedParts().Select(KeyOf).Prepend($"{CanRunOnSubtasks} {CanBeSetOffByRules}"));
+    /// <summary>What two states of the Rule have the same of when they are about the same tasks, send each the same way and expect the same of it: all but the name, the trigger and the other actions.</summary>
+    public string RouteKey() => string.Join('\n',
+    [
+        $"{CanRunOnSubtasks} {CanBeSetOffByRules}",
+        .. ConditionedParts().Select(KeyOf),
+        .. AllActions.Index().Where(action => action.Item.Expected.Count > 0).Select(action => $"{action.Index} {JsonSerializer.Serialize(action.Item.Expected.Select(item => item.ToValues()))}"),
+    ]);
+
+    /// <summary>The Expected deliverables each complete action on the way through the Branches with <paramref name="takenIds" /> adds, with its place in the whole Rule, counting from 1.</summary>
+    public IReadOnlyList<(int Position, RuleExpected Expected)> ExpectedOnRoute(IReadOnlySet<Guid> takenIds)
+    {
+        HashSet<RuleActionForm> run = [.. Actions, .. this.BranchesInside().Where(branch => takenIds.Contains(branch.Id)).SelectMany(branch => branch.Actions)];
+        return AllActions.Index().Where(action => run.Contains(action.Item)).SelectMany(action =>
+            action.Item.ToEffect() is { IsComplete: true, Expected: { } expected } ? new[] { (action.Index + 1, expected) } : []).ToList();
+    }
 
     /// <summary>The ids of the people chosen, since the Rule was read, to be assigned tasks.</summary>
     public IReadOnlyCollection<long> ChosenPersonIds() =>
@@ -143,7 +157,8 @@ public sealed class RuleForm : RuleHolderFormBase, IRuleTaskBounds, ICompositeFo
     public long[] NamedPersonIds() =>
     [
         .. AllActions.SelectMany(action => action.NewTasks.Select(task => task.PersonId).Prepend(action.PersonId)).Prepend(Trigger.PersonId).OfType<long>()
-            .Concat(AllActions.SelectMany(action => action.FollowerIds)).Concat(AllConditions().SelectMany(conditions => conditions.NamedIds(FilterValueType.Person))).Distinct(),
+            .Concat(AllActions.SelectMany(action => action.FollowerIds)).Concat(AllActions.SelectMany(action => action.Expected).Select(item => item.Approver?.PersonId).OfType<long>())
+            .Concat(AllConditions().SelectMany(conditions => conditions.NamedIds(FilterValueType.Person))).Distinct(),
     ];
 
     /// <summary>Whether <paramref name="rule" /> does what the form says already, under its name.</summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using Hasana.Application.Extensions;
 using Hasana.Application.Rules;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
@@ -44,6 +45,7 @@ public static class RuleActionText
         { Kind: RuleActionKind.Assign, RoleId: { } roleId } when choices.Roles.NameOf(roleId) is not null => new RulePhrase("RuleRoleHint"),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
+        { Kind: RuleActionKind.AddExpected } => new RulePhrase("RuleExpectedHint", ExpectedDeliverable.MAX_PER_TASK),
         { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } when date == RuleDate.Requested || !choices.IsOfIntake => new RulePhrase(DateHintKeyOf(action.Value.Kind, date)),
         { Kind: RuleActionKind.SetDate, Date: RuleDate.Start } => new RulePhrase("RuleIntakeStartDateHint"),
         { Kind: RuleActionKind.RemoveFromProject } => new RulePhrase("RuleRemoveHint"),
@@ -77,7 +79,7 @@ public static class RuleActionText
 
     private static string NamePlace(this IStringLocalizer<Strings> localizer) => $"{{{localizer["RuleTaskNamePlace"]}}}";
 
-    /// <summary>The sentence of an action about a field, Tag, date, project or new task; null for another.</summary>
+    /// <summary>The sentence of an action about a field, Tag, date, project, new task or Expected deliverable; null for another.</summary>
     private static RulePhrase? Told(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) => action switch
     {
         { Kind: RuleActionKind.SetField } => new RulePhrase("RuleActionSetField", RuleText.FieldName(action.FieldId, choices), localizer.ValueWords(action, choices)),
@@ -88,6 +90,7 @@ public static class RuleActionText
         { Kind: RuleActionKind.ClearDate, Date: { } date } => new RulePhrase("RuleActionDateClear", RuleText.InPhrase(date)),
         { Kind: RuleActionKind.AddToProject or RuleActionKind.CreateTask } => localizer.PlacePhrase(action, choices),
         { Kind: RuleActionKind.AddSubtasks, NewTasks: { } made } => new RulePhrase("RuleActionSubtasks", Joined(made.Tasks.Select(task => localizer.NewTaskPhrase(task, choices)))),
+        { Kind: RuleActionKind.AddExpected, Expected: { } expected } => new RulePhrase("RuleActionExpect", Joined(expected.Items.Select(item => localizer.ExpectedPhrase(item, choices)))),
         _ => null,
     };
 
@@ -189,5 +192,6 @@ public static class RuleActionText
 
     private static IEnumerable<object> RoleWords(RuleRoles roles) => ROLES.Where(role => roles.HasFlag(role)).Select(role => new RulePhrase(EnumStringExtensions.KeyOf(role) + "InPhrase"));
 
-    private static object Joined(IEnumerable<object> parts) => parts.Aggregate((before, next) => new RulePhrase("RuleListed", before, next));
+    /// <summary>The <paramref name="parts" /> as one list within a sentence.</summary>
+    internal static object Joined(IEnumerable<object> parts) => parts.Aggregate((before, next) => new RulePhrase("RuleListed", before, next));
 }

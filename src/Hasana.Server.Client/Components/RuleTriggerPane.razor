@@ -32,6 +32,7 @@
         Of(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen),
         Of(RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.ExpectedDelivered, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.DateChanged, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.DateComing, RuleTriggerChoice.Any),
     ];
@@ -126,6 +127,7 @@
         RuleTriggerKind.AssignedToPerson or RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake => "RuleGroupPeople",
         RuleTriggerKind.FieldChanged or RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved => "RuleGroupFields",
         RuleTriggerKind.FormFilledIn => "RuleGroupForms",
+        RuleTriggerKind.ExpectedDelivered => "Deliverables",
         RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing => "RuleGroupDates",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };

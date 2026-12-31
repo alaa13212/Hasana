@@ -18,7 +18,7 @@ public readonly record struct RuleHolder(long? ProjectId, long? TeamId, long? Pe
     public static readonly IReadOnlyList<RuleActionKind> INTAKE_ACTIONS =
     [
         RuleActionKind.Assign, RuleActionKind.Forward, RuleActionKind.AddFollowers, RuleActionKind.AskRequester, RuleActionKind.AddComment, RuleActionKind.SetField, RuleActionKind.ClearField,
-        RuleActionKind.AddTag, RuleActionKind.RemoveTag, RuleActionKind.SetDate, RuleActionKind.ClearDate, RuleActionKind.AddToProject,
+        RuleActionKind.AddTag, RuleActionKind.RemoveTag, RuleActionKind.SetDate, RuleActionKind.ClearDate, RuleActionKind.AddToProject, RuleActionKind.AddExpected,
     ];
 
     /// <summary>What a Rule of a person can do, one of them.</summary>

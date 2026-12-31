@@ -35,7 +35,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
     {
         List<TaskTemplateTask> tasks = templates.SelectMany(template => template.Tasks).ToList();
         TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(tasks), destination.Setup, cancellationToken);
-        CopyRoom room = new(destination, offer, await db.ReadCountingKindIdsAsync(tasks.SelectMany(task => task.Expected), destination.TeamId, cancellationToken));
+        CopyRoom room = new(destination, offer, await db.ReadCountingKindIdsAsync(tasks.SelectMany(task => task.Expected).Select(expected => expected.KindId), destination.TeamId, cancellationToken));
         List<MadeCopy> copies = templates.Select(template => Copy(template, room)).ToList();
         await changes.SaveSoFarAsync(cancellationToken);
         foreach ((TaskTemplate original, MadeCopy copy) in templates.Zip(copies))

@@ -59,4 +59,7 @@ public enum RuleActionKind
 
     /// <summary>Moves the task to Recently assigned on the My Tasks of the Rule's person.</summary>
     MoveToRecent,
+
+    /// <summary>Adds Expected deliverables to the task.</summary>
+    AddExpected,
 }

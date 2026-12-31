@@ -1,3 +1,4 @@
+@using Hasana.Application.Rules
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -8,6 +9,9 @@
                 GroupOf="@(kind => Localizer[GroupKeyOf(kind!.Value)])" OnPicked="PickAsync" OnClose="OnClose" Details="Details"/>
 
 @code {
+    /// <summary>The section outlet outside the form of the Rule that the dialog for an Expected deliverable stands in.</summary>
+    public const string EXPECTED_SECTION = "rule-expected-dialog";
+
     private static readonly IReadOnlyList<RuleActionKind?> CHOICES = [.. RuleHolder.PROJECT_ACTIONS];
     private static readonly IReadOnlyList<RuleActionKind?> INTAKE_CHOICES = [.. RuleHolder.INTAKE_ACTIONS];
 
@@ -30,6 +34,8 @@
                                                                              EmptyText="@Localizer[Holder.IsIntake ? "RuleNoTagsAnywhere" : "RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Action.TagId)) ?? Localizer[Holder.IsIntake ? "RulePrivateChoice" : "RuleTagOffListChoice"])" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
         RuleActionKind.SetDate or RuleActionKind.ClearDate => @<RuleSetDateDetails Action="Action" OnChanged="TellAsync"/>,
         RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" GoneText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Project, Action.ProjectId))" Projects="Offered.Projects.Where(project => project.Id != Holder.ProjectId).ToList()" OnChanged="TellAsync"/>,
+        RuleActionKind.AddExpected => @<ExpectedListField TForm="RuleExpectedForm" Id="rule-action" Items="Action.Expected" Options="Offered.Expected" ViewOf="item => Localizer.ViewOf(item, Offered)" FormOf="item => RuleExpectedForm.From(item.Values)"
+                                                        DialogSection="@EXPECTED_SECTION" ApproverGoneKey="RuleApproverGone" OnChanged="TellAsync"/>,
         RuleActionKind.AddSubtasks => @<RuleSubtasksDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
         RuleActionKind.CreateTask when Action.NewTasks is [{ } task, ..] =>
             @<text>
@@ -49,6 +55,7 @@
         RuleActionKind.SetDate or RuleActionKind.ClearDate => "RuleGroupDates",
         RuleActionKind.AddToProject or RuleActionKind.RemoveFromProject => "RuleGroupProject",
         RuleActionKind.AddSubtasks or RuleActionKind.CreateTask => "RuleGroupTasks",
+        RuleActionKind.AddExpected => "Deliverables",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

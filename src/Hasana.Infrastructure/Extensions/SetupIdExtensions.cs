@@ -159,6 +159,9 @@ internal static class SetupIdExtensions
                 (task.PersonId, task.TeamId, task.RoleId) = (assignee.PersonId, assignee.TeamId, null);
         }
 
+        foreach (RuleExpectedForm item in action.Expected)
+            item.Approver = item.Approver?.RoleId is { } approverRoleId ? ids.FillOf(approverRoleId).ToApprover() : item.Approver;
+
         List<TemplateRoleFill> followers = action.FollowerRoleIds.Select(ids.FillOf).Where(follower => follower.PersonId is not null).ToList();
         action.FollowerRoleIds = action.FollowerRoleIds.Except(followers.Select(follower => follower.RoleId)).ToList();
         action.FollowerIds = action.FollowerIds.Union(followers.Select(follower => follower.PersonId!.Value)).ToList();

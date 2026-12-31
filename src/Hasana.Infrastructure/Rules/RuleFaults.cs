@@ -61,7 +61,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         long[] assignedIds = uses.Where(use => use.IsAssigned).Select(use => use.Part.Id).Distinct().ToArray();
         (long[] projectIds, long[] sectionIds, long[] personIds, long[] teamIds) = (IdsOf(uses, RuleThing.Project), IdsOf(uses, RuleThing.Section), IdsOf(uses, RuleThing.Person), IdsOf(uses, RuleThing.Team));
         (long[] fieldIds, long[] optionIds, long[] tagIds, long[] taskIds) = (IdsOf(uses, RuleThing.Field), IdsOf(uses, RuleThing.Option), IdsOf(uses, RuleThing.Tag), IdsOf(uses, RuleThing.Task));
-        (long[] roleIds, long[] formIds, long[] mySectionIds) = (IdsOf(uses, RuleThing.Role), IdsOf(uses, RuleThing.Form), IdsOf(uses, RuleThing.MyTaskSection));
+        (long[] roleIds, long[] formIds, long[] mySectionIds, long[] kindIds) = (IdsOf(uses, RuleThing.Role), IdsOf(uses, RuleThing.Form), IdsOf(uses, RuleThing.MyTaskSection), IdsOf(uses, RuleThing.DeliverableKind));
         return new FoundThings
         {
             ProjectIds = (await ListAsync(projectIds, db.Projects.Where(project => projectIds.Contains(project.Id)).Select(project => project.Id))).ToHashSet(),
@@ -86,6 +86,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             FormIds = (await ListAsync(formIds, db.Forms.Where(form => formIds.Contains(form.Id)).Select(form => form.Id))).ToHashSet(),
             MyTaskSectionIds = (await ListAsync(mySectionIds,
                 db.MyTaskSections.Where(section => mySectionIds.Contains(section.Id) && (shouldCountRestorable || section.RemovedAt == null)).Select(section => section.Id))).ToHashSet(),
+            KindIds = (await ListAsync(kindIds, db.DeliverableKinds.Where(kind => kindIds.Contains(kind.Id)).Select(kind => kind.Id))).ToHashSet(),
             RoleFillings = (await ListAsync(roleIds, db.RuleGoneNames.AsNoTracking().Where(name => name.Thing == RuleThing.Role && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))))
                 .ToDictionary(name => (name.ProjectId, name.ThingId), name => name.RoleFilling),
         };
@@ -110,7 +111,8 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         await AddAsync(RuleThing.Task, db.Tasks.IgnoreQueryFilters().Where(reader.Tasks).Select(task => new GoneThing { Id = task.Id, Name = task.Name }));
         await AddAsync(RuleThing.Form, db.Forms.IgnoreQueryFilters().Where(form => projects.Any(project => project.Id == form.ProjectId)).Select(form => new GoneThing { Id = form.Id, Name = form.Name }));
         await AddAsync(RuleThing.MyTaskSection, db.MyTaskSections.Select(section => new GoneThing { Id = section.Id, Name = section.Name })
-            .Concat(db.RuleGoneNames.Where(name => name.Thing == RuleThing.MyTaskSection).Select(name => new GoneThing { Id = name.ThingId, Name = name.Name })));
+            .Concat(NamesOf(RuleThing.MyTaskSection)));
+        await AddAsync(RuleThing.DeliverableKind, NamesOf(RuleThing.DeliverableKind));
         await AddKeptAsync(RuleThing.Field);
         await AddKeptAsync(RuleThing.Form);
         await AddKeptAsync(RuleThing.Project);
@@ -122,6 +124,8 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             : await kept.Where(name => name.Thing == RuleThing.Role && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))
                 .ToDictionaryAsync(name => (name.ProjectId, name.ThingId), name => name.Name, cancellationToken);
         return GoneNames.NONE with { Things = names, Roles = roles };
+
+        IQueryable<GoneThing> NamesOf(RuleThing thing) => db.RuleGoneNames.Where(name => name.Thing == thing).Select(name => new GoneThing { Id = name.ThingId, Name = name.Name });
 
         Task AddKeptAsync(RuleThing thing) => AddAsync(thing, kept.Where(name => name.Thing == thing).Select(name => new GoneThing { Id = name.ThingId, Name = name.Name }));
 

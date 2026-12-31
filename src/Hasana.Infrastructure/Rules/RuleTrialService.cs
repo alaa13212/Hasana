@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, IRuleConditions conditions, IVisibility visibility) : IRuleTrialService
+internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, IRuleConditions conditions, IRuleExpectedItems expected, IVisibility visibility) : IRuleTrialService
 {
     public async Task<IReadOnlyList<SearchSuggestion>> FindTasksAsync(RuleTaskQuery query, CancellationToken cancellationToken)
     {
@@ -59,7 +59,7 @@ internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, I
         RouteReading reading = new(taskId, await ReadScopeOfRuleAsync(form, cancellationToken) ?? scope) { TriedBy = scope };
         return await conditions.FindRouteAsync(rule.ToRuleWithoutActions(), reading, cancellationToken) switch
         {
-            FoundRouteBase.Chosen { Route: var route } => RuleTrial.Of(route.Taken, route.Route),
+            FoundRouteBase.Chosen { Route: var route } => RuleTrial.Of((route.Taken, route.Route), await expected.TryAsync(form, route.Taken.Select(branch => branch.Id).ToHashSet(), cancellationToken)),
             FoundRouteBase.Gone => RuleTrial.Without(RuleTrialOutcome.Gone),
             _ => RuleTrial.Without(RuleTrialOutcome.NotPassed),
         };

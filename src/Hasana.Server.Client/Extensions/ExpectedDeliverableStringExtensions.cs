@@ -14,7 +14,7 @@ public static class ExpectedDeliverableStringExtensions
     public static string ExpectedName(this IStringLocalizer<Strings> localizer, ExpectedDeliverableName name) =>
         name.Name ?? (name.Carries is { } carries ? localizer.KindName(carries, string.Empty) : localizer["ExpectedDeliverable"]);
 
-    /// <summary>Who approves an Expected deliverable of a template, <paramref name="approver" />.</summary>
+    /// <summary>Who approves an Expected deliverable of a template or Rule, <paramref name="approver" />.</summary>
     public static RenderFragment ApproverInTemplate(this IStringLocalizer<Strings> localizer, ExpectedApproverView approver) => approver.Who.Kind switch
     {
         ExpectedApproverKind.Asker => localizer.WithUserText("AskerApprovesIt"),

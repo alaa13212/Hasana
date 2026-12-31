@@ -33,11 +33,14 @@
     </div>
     @if (Changed?.Approver is { IsGone: true } gone && Form.Approver == gone.Who)
     {
-        <p id="@($"{Id}-approver-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText("ApproverGone", gone.Name)</p>
+        <p id="@($"{Id}-approver-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText(ApproverGoneKey, gone.Name)</p>
     }
 </div>
 
 @code {
+    /// <summary>The key of the words for an approver who is gone where whoever hands it over then picks one.</summary>
+    public const string APPROVER_GONE = "ApproverGone";
+
     private const string NONE = "none";
 
     /// <summary>The element id the ids of the fields start with.</summary>
@@ -55,6 +58,10 @@
     /// <summary>The Expected deliverable changed, whose kind and approver stay on offer; null for a new one.</summary>
     [Parameter]
     public ExpectedDeliverableView? Changed { get; set; }
+
+    /// <summary>The key of the words for what comes of an approver who is gone.</summary>
+    [Parameter]
+    public string ApproverGoneKey { get; set; } = APPROVER_GONE;
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }

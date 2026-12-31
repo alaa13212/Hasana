@@ -11,8 +11,8 @@ internal interface IExpectedMoves
     /// <summary>The Expected deliverable of <paramref name="task" /> with <paramref name="id" />, refused unless it may be handed over now; also refuses with <see cref="Refusal.UnknownExpectedDeliverable" />.</summary>
     Task<ExpectedDeliverable> RequireMissingAsync(TaskItem task, long id, CancellationToken cancellationToken);
 
-    /// <summary>Puts <paramref name="item" />, just added to the database context, on the list and tells the assignee.</summary>
-    Task AddAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
+    /// <summary>Puts <paramref name="items" />, all of one task and just added to the database context, on the list and tells the assignee once; nothing for none.</summary>
+    Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken);
 
     /// <summary>Takes over what the asking side changed on <paramref name="item" />, which stands as its Deliverable no longer when that does not suit it any more, and tells the assignee.</summary>
     Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken);

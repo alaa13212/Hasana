@@ -221,6 +221,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleEffects, RuleEffects>();
         services.AddScoped<IRuleDateSetter, RuleDateSetter>();
         services.AddScoped<IRuleTaskMaker, RuleTaskMaker>();
+        services.AddScoped<IRuleExpectedItems, RuleExpectedItems>();
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
         services.AddScoped<IRuleFaults, RuleFaults>();
@@ -402,6 +403,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeliverableKinds, DeliverableKinds>();
         services.AddScoped<IExpectedDeliverables, ExpectedDeliverables>();
         services.AddScoped<IExpectedFollowUp, ExpectedFollowUp>();
+        services.AddScoped<IExpectedOffers, ExpectedOffers>();
         services.AddScoped<IExpectedMoves, ExpectedMoves>();
         services.AddScoped<IExpectedAsks, ExpectedAsks>();
         services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();

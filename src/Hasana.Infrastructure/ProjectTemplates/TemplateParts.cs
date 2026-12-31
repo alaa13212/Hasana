@@ -212,7 +212,7 @@ internal sealed class TemplateParts(
         {
             taskTemplate.ProjectTemplate = template;
             foreach (TemplateExpectedDeliverable expected in taskTemplate.Tasks.SelectMany(task => task.Expected).Where(expected => expected.ApproverKind == ExpectedApproverKind.Role))
-                expected.NamedApprover = ApproverOf(expected.ApproverRoleId is { } roleId ? ids.FillOf(roleId) : default);
+                expected.NamedApprover = (expected.ApproverRoleId is { } roleId ? ids.FillOf(roleId) : default).ToApprover();
 
             foreach (TaskTemplateTask task in taskTemplate.Tasks.Where(task => task.AssigneeKind == TemplateAssigneeKind.Role))
             {
@@ -227,10 +227,6 @@ internal sealed class TemplateParts(
         IReadOnlyList<SavedTaskTemplate> copied = await copies.CopyAsync(held, project, cancellationToken);
         return held.Zip(copied).Where(pair => !pair.Second.LeftOut.IsNothing || unassigned.Contains(pair.First)).Select(pair => pair.First.Name).ToList();
     }
-
-    /// <summary>The person or team that fills a role; somebody still to be named for a skipped one.</summary>
-    private static ExpectedApprover ApproverOf(TemplateRoleFill fill) =>
-        fill.PersonId is { } personId ? ExpectedApprover.Person(personId) : fill.TeamId is { } teamId ? ExpectedApprover.Team(teamId) : ExpectedApprover.SOMEBODY;
 
     /// <summary>The team that fills a role, or the person in the first team of theirs among <paramref name="seats" />; nobody for a person in none and for a skipped role.</summary>
     private static TemplateAssignee AssigneeOf(TemplateRoleFill fill, List<TeamMembership> seats)

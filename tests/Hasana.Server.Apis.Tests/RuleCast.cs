@@ -90,6 +90,8 @@ internal sealed class RuleCast(ArtTeamCast cast)
 
     public static RuleActionForm CreateIn(long projectId, RuleNewTaskForm task) => new() { Kind = RuleActionKind.CreateTask, ProjectId = projectId, NewTasks = [task] };
 
+    public static RuleActionForm Expect(params RuleExpectedForm[] items) => new() { Kind = RuleActionKind.AddExpected, Expected = [.. items] };
+
     /// <summary>Starts a cast on a server that runs every background worker.</summary>
     public static async Task<(ArtTeamCast Cast, RuleCast Rules)> StartWithWorkersAsync(PostgresContainer postgres)
     {

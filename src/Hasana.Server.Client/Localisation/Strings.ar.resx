@@ -10389,6 +10389,9 @@
   <data name="RuleFollowersHint" xml:space="preserve">
     <value>يمكنهم قراءة المهمة، ولا يصلهم إشعار بإضافتهم. ولا يُضاف من أوقف متابعتها.</value>
   </data>
+  <data name="RuleExpectedHint" xml:space="preserve">
+    <value>لا يُضاف مجددًا ما هو موجود في المهمة بالاسم والنوع نفسيهما. ولا يمكن أن يزيد العدد في المهمة على {0}.</value>
+  </data>
   <data name="RuleAssignTo" xml:space="preserve">
     <value>الإسناد إلى</value>
   </data>
@@ -10938,6 +10941,9 @@
   <data name="RuleMissingTag" xml:space="preserve">
     <value>الوسم {0}</value>
   </data>
+  <data name="RuleMissingDeliverableKind" xml:space="preserve">
+    <value>نوع المُخرَج {0}</value>
+  </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>المشروع {0}</value>
   </data>
@@ -11096,6 +11102,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
     <value>تُنشأ مهمة بأي نموذج أو يُعبَّأ عليها</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredAny" xml:space="preserve">
+    <value>تُسلَّم كل المُخرَجات المطلوبة في مهمة</value>
   </data>
   <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
     <value>تُنشأ مهمة بنموذج تختاره أو يُعبَّأ عليها</value>
@@ -12186,6 +12195,9 @@
   <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
     <value>أُضيف دون إشارة إلى أحد: لم يكن في المهمة من يُشار إليه.</value>
   </data>
+  <data name="RuleRunNoteExpectedLimitReached" xml:space="preserve">
+    <value>لم تُضف كلها: لا يمكن أن يزيد عدد المُخرَجات المطلوبة في المهمة على 20.</value>
+  </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>أُزيل القسم.</value>
   </data>
@@ -12263,6 +12275,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
     <value>عُبّئ نموذج</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredCause" xml:space="preserve">
+    <value>سُلِّمت كل المُخرَجات المطلوبة</value>
   </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>تغيّر تاريخ</value>
@@ -12555,6 +12570,9 @@
   <data name="RuleActionKindAddSubtasks" xml:space="preserve">
     <value>أضف مهام فرعية تسمّيها</value>
   </data>
+  <data name="RuleActionKindAddExpected" xml:space="preserve">
+    <value>أضف مُخرَجات مطلوبة</value>
+  </data>
   <data name="RuleActionKindCreateTask" xml:space="preserve">
     <value>أنشئ مهمة مستقلة تسمّيها</value>
   </data>
@@ -12599,6 +12617,15 @@
   </data>
   <data name="RuleActionSubtasks" xml:space="preserve">
     <value>أضف مهام فرعية: {0}</value>
+  </data>
+  <data name="RuleActionExpect" xml:space="preserve">
+    <value>أضف مُخرَجات مطلوبة: {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedBy" xml:space="preserve">
+    <value>بموافقة {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedByAsker" xml:space="preserve">
+    <value>بموافقة من يطلب المهمة</value>
   </data>
   <data name="RuleActionCreate" xml:space="preserve">
     <value>أنشئ المهمة {0} في {1}</value>
@@ -12714,6 +12741,9 @@
   <data name="RuleSkippedUnknownTag" xml:space="preserve">
     <value>أُزيل الوسم.</value>
   </data>
+  <data name="RuleSkippedUnknownDeliverableKind" xml:space="preserve">
+    <value>أُزيل نوع المُخرَج.</value>
+  </data>
   <data name="RuleSkippedUnknownProject" xml:space="preserve">
     <value>أُزيل المشروع.</value>
   </data>
@@ -12731,6 +12761,9 @@
   </data>
   <data name="RuleSkippedClosedTaskDatesNotChanged" xml:space="preserve">
     <value>المهمة مغلقة، فبقيت تواريخها كما هي.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>المهمة مغلقة، فتبقى مُخرَجاتها المطلوبة كما هي.</value>
   </data>
   <data name="RuleSkippedRequestedDateNotAllowed" xml:space="preserve">
     <value>للمهمة طالب، وهو وحده من يغيّر هذا التاريخ.</value>
@@ -17017,7 +17050,22 @@
     <value>خارج مسار المهمة</value>
   </data>
   <data name="RuleTryLimits" xml:space="preserve">
-    <value>يوضح هذا المسار الذي تسلكه المهمة فقط. لا ينتظر ما يشغّل القاعدة، وقد لا يُسمح بإجراء ما عند تشغيلها.</value>
+    <value>يوضح هذا المسار الذي تسلكه المهمة والمُخرَجات المطلوبة التي ستُضاف إليها. لا ينتظر ما يشغّل القاعدة، وقد لا يُسمح بإجراء ما عند تشغيلها.</value>
+  </data>
+  <data name="RuleTryAdds" xml:space="preserve">
+    <value>ستُضاف: {0}</value>
+  </data>
+  <data name="RuleTryAddsSome" xml:space="preserve">
+    <value>ستُضاف: {0}. ولا مكان للباقي: لا يمكن أن يزيد العدد في المهمة على {1}.</value>
+  </data>
+  <data name="RuleTryAddsNone" xml:space="preserve">
+    <value>لن يُضاف شيء: كلها موجودة في المهمة.</value>
+  </data>
+  <data name="RuleTryAddsNoneFull" xml:space="preserve">
+    <value>لن يُضاف شيء: لا يمكن أن يزيد عدد المُخرَجات المطلوبة في المهمة على {0}.</value>
+  </data>
+  <data name="RuleTrySkips" xml:space="preserve">
+    <value>سيُتخطى الإجراء: {0}</value>
   </data>
   <data name="RuleTryRuns" xml:space="preserve">
     <value>ستعمل الخطوات المعلَّمة بكلمة «تعمل».</value>
@@ -17594,5 +17642,8 @@
   </data>
   <data name="ApproverGone" xml:space="preserve">
     <value>لم يعد بإمكان {0} الموافقة عليه، لذا يختار من يسلّمه من يوافق عليه.</value>
+  </data>
+  <data name="RuleApproverGone" xml:space="preserve">
+    <value>لم يعد بإمكان {0} الموافقة عليه، لذا تتخطى القاعدة هذا الإجراء حتى تختار غيره.</value>
   </data>
 </root>

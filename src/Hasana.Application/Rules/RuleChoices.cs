@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Tasks;
 using Hasana.Domain.People;
@@ -32,6 +33,12 @@ public sealed record RuleChoices(
 
     /// <summary>The Forms of the project, by name, those that take no answers now among them.</summary>
     public IReadOnlyList<FilterChoice> Forms { get; init; } = [];
+
+    /// <summary>The kinds of the Expected deliverables that Rules add.</summary>
+    public IReadOnlyList<DeliverableKindSummary> Kinds { get; init; } = [];
+
+    /// <summary>What an Expected deliverable that a Rule adds is picked from; nothing while nothing is offered.</summary>
+    public ExpectedDeliverableOptions Expected { get; init; } = ExpectedDeliverableOptions.NONE;
 
     /// <summary>The Template roles of the project template the Rule belongs to, in their order; empty for a Rule of a project.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
@@ -70,6 +77,7 @@ public sealed record RuleChoices(
             Forms = FilterChoice.FormsOf(template),
             Projects = [RuleProject.From(template, sections)],
             Assignees = readout.Assignees,
+            Expected = readout.Expected,
         };
     }
 
@@ -80,6 +88,7 @@ public sealed record RuleChoices(
             Forms = readout.Forms,
             Projects = readout.Projects,
             Assignees = readout.Assignees,
+            Expected = readout.Expected,
             IsOfIntake = readout.Holder.IsIntake,
             IsOfPerson = readout.Holder.IsPerson,
             FieldProjects = readout.FieldProjects,
@@ -93,6 +102,7 @@ public sealed record RuleChoices(
         Fields = readout.Fields,
         Tags = readout.Tags,
         Projects = readout.Projects,
+        Kinds = readout.Kinds,
         Comments = readout.Comments,
     };
 
@@ -108,7 +118,7 @@ public sealed record RuleChoices(
     /// <summary>The fault the Rule has with the <paramref name="thing" /> with <paramref name="id" />; null for none.</summary>
     public RuleFault? FaultWith(RuleThing thing, long? id) => Faults.FirstOrDefault(fault => fault.Part.Thing == thing && fault.Part.Id == id);
 
-    /// <summary>These with everything <paramref name="other" /> names but its sections and assignees.</summary>
+    /// <summary>These with everything <paramref name="other" /> names but its sections, its assignees and what it offers for Expected deliverables.</summary>
     public RuleChoices With(RuleChoices other) => this with
     {
         People = People.UnionBy(other.People, person => person.Id).ToList(),
@@ -116,6 +126,7 @@ public sealed record RuleChoices(
         Fields = Fields.UnionBy(other.Fields, field => field.Id).ToList(),
         Tags = Tags.UnionBy(other.Tags, tag => tag.Id).ToList(),
         Projects = Projects.UnionBy(other.Projects, project => project.Id).ToList(),
+        Kinds = Kinds.UnionBy(other.Kinds, kind => kind.Id).ToList(),
         Comments = Comments.UnionBy(other.Comments, comment => comment.Comment).ToList(),
     };
 
@@ -164,10 +175,18 @@ public readonly record struct RuleChoicesReadout(
     IReadOnlyList<RuleProject> Projects,
     IReadOnlyList<RuleAssignee> Assignees,
     RuleHolder Holder,
-    IReadOnlyDictionary<long, string> FieldProjects);
+    IReadOnlyDictionary<long, string> FieldProjects)
+{
+    /// <summary>What an Expected deliverable is picked from; nothing while nothing is offered.</summary>
+    public ExpectedDeliverableOptions Expected { get; init; } = ExpectedDeliverableOptions.NONE;
+}
 
 /// <summary>The Custom fields of a project template, and whom its Rules can assign tasks to.</summary>
-public readonly record struct TemplateRuleChoicesReadout(IReadOnlyList<CustomField> Fields, IReadOnlyList<RuleAssignee> Assignees);
+public readonly record struct TemplateRuleChoicesReadout(IReadOnlyList<CustomField> Fields, IReadOnlyList<RuleAssignee> Assignees)
+{
+    /// <summary>What an Expected deliverable is picked from; nothing while nothing is offered.</summary>
+    public ExpectedDeliverableOptions Expected { get; init; } = ExpectedDeliverableOptions.NONE;
+}
 
 /// <summary>What the actions of Rules name, as far as the reader may see it, and the start of the comments they add.</summary>
 public readonly record struct RuleNamesReadout(
@@ -176,4 +195,5 @@ public readonly record struct RuleNamesReadout(
     IReadOnlyList<CustomFieldSummary> Fields,
     IReadOnlyList<TagSummary> Tags,
     IReadOnlyList<RuleProject> Projects,
+    IReadOnlyList<DeliverableKindSummary> Kinds,
     IReadOnlyList<RuleCommentExcerpt> Comments);

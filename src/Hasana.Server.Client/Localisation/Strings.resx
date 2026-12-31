@@ -10389,6 +10389,9 @@
   <data name="RuleFollowersHint" xml:space="preserve">
     <value>They can read the task and are not told that they were added. Anyone who stopped following it is left out.</value>
   </data>
+  <data name="RuleExpectedHint" xml:space="preserve">
+    <value>What the task has already, by the same name and kind, is not added again. A task can have at most {0}.</value>
+  </data>
   <data name="RuleAssignTo" xml:space="preserve">
     <value>Assign to</value>
   </data>
@@ -10938,6 +10941,9 @@
   <data name="RuleMissingTag" xml:space="preserve">
     <value>The tag {0}</value>
   </data>
+  <data name="RuleMissingDeliverableKind" xml:space="preserve">
+    <value>The kind of deliverable {0}</value>
+  </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>The project {0}</value>
   </data>
@@ -11096,6 +11102,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
     <value>A task is made by any form, or one is filled in on it</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredAny" xml:space="preserve">
+    <value>Everything expected of a task is delivered</value>
   </data>
   <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
     <value>A task is made by a form you choose, or it is filled in on it</value>
@@ -12186,6 +12195,9 @@
   <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
     <value>Added without a mention: the task had nobody to mention.</value>
   </data>
+  <data name="RuleRunNoteExpectedLimitReached" xml:space="preserve">
+    <value>Not all were added: a task can have at most 20 expected deliverables.</value>
+  </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>The section was removed.</value>
   </data>
@@ -12263,6 +12275,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
     <value>Form filled in</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredCause" xml:space="preserve">
+    <value>Everything expected delivered</value>
   </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>Date changed</value>
@@ -12555,6 +12570,9 @@
   <data name="RuleActionKindAddSubtasks" xml:space="preserve">
     <value>Add subtasks you name</value>
   </data>
+  <data name="RuleActionKindAddExpected" xml:space="preserve">
+    <value>Add expected deliverables</value>
+  </data>
   <data name="RuleActionKindCreateTask" xml:space="preserve">
     <value>Create a separate task you name</value>
   </data>
@@ -12599,6 +12617,15 @@
   </data>
   <data name="RuleActionSubtasks" xml:space="preserve">
     <value>Add subtasks: {0}</value>
+  </data>
+  <data name="RuleActionExpect" xml:space="preserve">
+    <value>Add expected deliverables: {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedBy" xml:space="preserve">
+    <value>approved by {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedByAsker" xml:space="preserve">
+    <value>approved by whoever asks for the task</value>
   </data>
   <data name="RuleActionCreate" xml:space="preserve">
     <value>Create the task {0} in {1}</value>
@@ -12714,6 +12741,9 @@
   <data name="RuleSkippedUnknownTag" xml:space="preserve">
     <value>The tag was removed.</value>
   </data>
+  <data name="RuleSkippedUnknownDeliverableKind" xml:space="preserve">
+    <value>The kind of deliverable was removed.</value>
+  </data>
   <data name="RuleSkippedUnknownProject" xml:space="preserve">
     <value>The project was removed.</value>
   </data>
@@ -12731,6 +12761,9 @@
   </data>
   <data name="RuleSkippedClosedTaskDatesNotChanged" xml:space="preserve">
     <value>The task is closed, so its dates stay as they are.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>The task is closed, so its expected deliverables stay as they are.</value>
   </data>
   <data name="RuleSkippedRequestedDateNotAllowed" xml:space="preserve">
     <value>The task has a Requester, who alone changes this date.</value>
@@ -17017,7 +17050,22 @@
     <value>Does not apply</value>
   </data>
   <data name="RuleTryLimits" xml:space="preserve">
-    <value>This shows only which way the task goes. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
+    <value>This shows which way the task goes and which expected deliverables it would get. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
+  </data>
+  <data name="RuleTryAdds" xml:space="preserve">
+    <value>Would add: {0}</value>
+  </data>
+  <data name="RuleTryAddsSome" xml:space="preserve">
+    <value>Would add: {0}. There is no room for the rest: a task can have at most {1}.</value>
+  </data>
+  <data name="RuleTryAddsNone" xml:space="preserve">
+    <value>Would add nothing: the task has them all already.</value>
+  </data>
+  <data name="RuleTryAddsNoneFull" xml:space="preserve">
+    <value>Would add nothing: a task can have at most {0} expected deliverables.</value>
+  </data>
+  <data name="RuleTrySkips" xml:space="preserve">
+    <value>Would be skipped: {0}</value>
   </data>
   <data name="RuleTryRuns" xml:space="preserve">
     <value>The steps marked “Runs” would run.</value>
@@ -17594,5 +17642,8 @@
   </data>
   <data name="ApproverGone" xml:space="preserve">
     <value>{0} can no longer approve it, so whoever hands it over picks who does.</value>
+  </data>
+  <data name="RuleApproverGone" xml:space="preserve">
+    <value>{0} can no longer approve it, so the rule skips this action until you pick someone else.</value>
   </data>
 </root>
