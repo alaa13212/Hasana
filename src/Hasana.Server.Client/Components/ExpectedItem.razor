@@ -20,17 +20,13 @@
     {
         <span class="expected-detail text-muted text-sm"><UserText Text="@Item.NotNeededReason"/></span>
     }
-    else if (KindBeside is { } kind)
+    else
     {
-        <span class="expected-detail text-muted text-sm"><UserText Text="@kind"/>@if (Item.Note.Length > 0) {<text> · </text><UserText Text="@Item.Note"/>}</span>
-    }
-    else if (Item.Note.Length > 0)
-    {
-        <span class="expected-detail text-muted text-sm"><UserText Text="@Item.Note"/></span>
+        <ExpectedDetail Item="Item"/>
     }
     @if (Item is { State: ExpectedState.Missing, Approver: { } approver })
     {
-        <span class="expected-approver text-muted text-sm">@Localizer.WithUserText("ApprovesIt", approver.Name)</span>
+        <span class="expected-approver text-muted text-sm">@Localizer.ApproverNow(approver, Item.ApproverNow)</span>
     }
     <HandedOverLinks HandedOver="Item.HandedOver"/>
 </div>
@@ -173,9 +169,6 @@
     private string NotNeededId => $"not-needed-expected-{Item.Id}";
 
     private ExpectedStateLook Look => ExpectedStateLook.Of(Item.State);
-
-    /// <summary>The name of its kind when it goes by one of its own; null otherwise.</summary>
-    private string? KindBeside => Item is { Name.Length: > 0, Kind: { } kind } ? Localizer.KindName(kind.Carries, kind.Name) : null;
 
     /// <summary>The element id of the name of the Expected deliverable with <paramref name="id" />.</summary>
     public static string NameIdOf(long id) => $"expected-name-{id}";

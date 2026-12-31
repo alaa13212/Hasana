@@ -51,8 +51,8 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         Assert.Equal(
             [Refusal.MissingExpectedDeliverableName, Refusal.DeliverableNameTooLong, Refusal.ExpectedDeliverableNoteTooLong, Refusal.UnknownDeliverableKind],
             [
-                await OutcomeAsync(Form(" ")), await OutcomeAsync(Form(new string('a', ExpectedDeliverable.MAX_NAME_LENGTH + 1))),
-                await OutcomeAsync(Form(new ExpectedDeliverableForm { Name = "Hero", Note = new string('a', ExpectedDeliverable.MAX_NOTE_LENGTH + 1) })), await OutcomeAsync(Form(new ExpectedDeliverableForm { KindId = unoffered })),
+                await OutcomeAsync(Form(" ")), await OutcomeAsync(Form(new string('a', ExpectedDeliverableBase.MAX_NAME_LENGTH + 1))),
+                await OutcomeAsync(Form(new ExpectedDeliverableForm { Name = "Hero", Note = new string('a', ExpectedDeliverableBase.MAX_NOTE_LENGTH + 1) })), await OutcomeAsync(Form(new ExpectedDeliverableForm { KindId = unoffered })),
             ]);
         Assert.Empty((await ReadAsync(Cast.Mona)).Items);
     }

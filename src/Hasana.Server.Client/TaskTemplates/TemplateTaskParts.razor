@@ -65,6 +65,7 @@
 {
     <p id="@($"{Id}-private-projects")" class="field-hint">@Localizer["TemplatePrivateProjects".PluralKey(privateCount), privateCount]</p>
 }
+<TemplateExpectedField Id="@Id" Task="Task" Choices="Choices"/>
 <TemplateFilesField Id="@Id" Task="Task" Template="Choices.Template"/>
 
 @code {

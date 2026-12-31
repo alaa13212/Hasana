@@ -209,6 +209,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TemplateTaskOwnField> TemplateTaskOwnFields => Set<TemplateTaskOwnField>();
 
+    public DbSet<TemplateExpectedDeliverable> TemplateExpectedDeliverables => Set<TemplateExpectedDeliverable>();
+
     public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
 
     public DbSet<TemplateTaskProject> TemplateTaskProjects => Set<TemplateTaskProject>();

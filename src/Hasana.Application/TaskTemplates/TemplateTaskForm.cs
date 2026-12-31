@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 
@@ -64,9 +65,13 @@ public sealed class TemplateTaskForm
     /// <summary>The subtasks of the template the task waits on; none for the task the template makes.</summary>
     public List<TemplateTaskDependency> BlockedBy { get; set; } = new();
 
+    /// <summary>What is expected on the task, in the order it was added.</summary>
+    [MaxCount(Refusal.ExpectedDeliverableLimitReached, ExpectedDeliverable.MAX_PER_TASK)]
+    public List<TemplateExpectedForm> Expected { get; set; } = new();
+
     /// <summary>The task and those of its answers that carry rules of their own.</summary>
     [JsonIgnore]
-    public IEnumerable<object> Parts => [this, Repeat, .. Fields];
+    public IEnumerable<object> Parts => [this, Repeat, .. Fields, .. Expected];
 
     /// <summary>The answers that keep <paramref name="task" /> as it is.</summary>
     public static TemplateTaskForm From(TemplateTaskView task) => new()
@@ -86,6 +91,7 @@ public sealed class TemplateTaskForm
         ProjectIds = task.Projects.Select(project => project.Id).ToList(),
         Files = task.Files.Select(file => new TemplateFile(file.Name, file.Id, file.Url)).ToList(),
         BlockedBy = task.BlockedBy.ToList(),
+        Expected = task.Expected.Select(TemplateExpectedForm.From).ToList(),
     };
 
     /// <summary>

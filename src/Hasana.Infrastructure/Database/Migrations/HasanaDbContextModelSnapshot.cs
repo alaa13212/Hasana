@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231060207_HandOverExpectedDeliverables";
+    public override string LastMigrationId => "20261231064041_CarryExpectedDeliverablesInTemplates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6742,6 +6742,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("approver_id");
 
+                b.Property<int?>("ApproverKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("approver_kind");
+
                 b.Property<long?>("ApproverTeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("approver_team_id");
@@ -8624,6 +8628,72 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_template_dependencies_blocked_task_id");
 
                 b.ToTable("template_dependencies");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateExpectedDeliverable", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("ApproverId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_id");
+
+                b.Property<int?>("ApproverKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("approver_kind");
+
+                b.Property<long?>("ApproverRoleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_role_id");
+
+                b.Property<long?>("ApproverTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_team_id");
+
+                b.Property<long?>("KindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("kind_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_template_expected_deliverables");
+
+                b.HasIndex("ApproverId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_id");
+
+                b.HasIndex("ApproverRoleId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_role_id");
+
+                b.HasIndex("ApproverTeamId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_team_id");
+
+                b.HasIndex("KindId")
+                    .HasDatabaseName("ix_template_expected_deliverables_kind_id");
+
+                b.HasIndex("TaskTemplateTaskId")
+                    .HasDatabaseName("ix_template_expected_deliverables_task_template_task_id");
+
+                b.ToTable("template_expected_deliverables");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
@@ -14160,6 +14230,49 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("BlockingTask");
             });
 
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateExpectedDeliverable", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Approver")
+                    .WithMany()
+                    .HasForeignKey("ApproverId")
+                    .HasConstraintName("fk_template_expected_deliverables_people_approver_id");
+
+                b.HasOne("Hasana.Domain.ProjectTemplates.ProjectTemplateRole", "ApproverRole")
+                    .WithMany()
+                    .HasForeignKey("ApproverRoleId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_template_expected_deliverables_project_template_roles_appro");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "ApproverTeam")
+                    .WithMany()
+                    .HasForeignKey("ApproverTeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_template_expected_deliverables_teams_approver_team_id");
+
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "Kind")
+                    .WithMany()
+                    .HasForeignKey("KindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_template_expected_deliverables_deliverable_kinds_kind_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Expected")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_expected_deliverables_task_template_tasks_task_tem");
+
+                b.Navigation("Approver");
+
+                b.Navigation("ApproverRole");
+
+                b.Navigation("ApproverTeam");
+
+                b.Navigation("Kind");
+
+                b.Navigation("TaskTemplateTask");
+            });
+
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.CustomField", "CustomField")
@@ -15521,6 +15634,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
 
                 b.Navigation("BlockedBy");
+
+                b.Navigation("Expected");
 
                 b.Navigation("Fields");
 

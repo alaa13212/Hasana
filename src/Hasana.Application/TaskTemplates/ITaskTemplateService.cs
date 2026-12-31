@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
@@ -66,4 +67,7 @@ public interface ITaskTemplateService
 
     /// <summary>Every team, with its people, that a Task template may give a task to, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> GetAssigneeChoicesAsync(CancellationToken cancellationToken);
+
+    /// <summary>What the caller picks from for an Expected deliverable of the template's tasks; refuses as <see cref="DeleteTemplateAsync" /> does.</summary>
+    Task<ExpectedDeliverableOptions> GetExpectedOptionsAsync(long templateId, CancellationToken cancellationToken);
 }

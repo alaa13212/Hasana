@@ -25,15 +25,17 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
 
         List<CustomField> listed = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
             .Where(field => field.ProjectId == project.Id && !field.IsOffList).ToListAsync(cancellationToken);
-        return await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectId = project.Id }, project.Kind, listed) { Setup = templates[0].ProjectTemplate }, cancellationToken);
+        return await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectId = project.Id }, project.Kind, listed) { TeamId = project.TeamId, Setup = templates[0].ProjectTemplate }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, ProjectTemplate target, CancellationToken cancellationToken) =>
-        templates.Count == 0 ? [] : await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectTemplateId = target.Id }, target.Kind, target.OwnFields()) { Setup = target }, cancellationToken);
+        templates.Count == 0 ? [] : await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectTemplateId = target.Id }, target.Kind, target.OwnFields()) { TeamId = target.TeamId, Setup = target }, cancellationToken);
 
     private async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, Destination destination, CancellationToken cancellationToken)
     {
-        CopyRoom room = new(destination, await offers.ReadAsync(TemplatePartIds.Of(templates.SelectMany(template => template.Tasks).ToList()), destination.Setup, cancellationToken));
+        List<TaskTemplateTask> tasks = templates.SelectMany(template => template.Tasks).ToList();
+        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(tasks), destination.Setup, cancellationToken);
+        CopyRoom room = new(destination, offer, await db.ReadCountingKindIdsAsync(tasks.SelectMany(task => task.Expected), destination.TeamId, cancellationToken));
         List<MadeCopy> copies = templates.Select(template => Copy(template, room)).ToList();
         await changes.SaveSoFarAsync(cancellationToken);
         foreach ((TaskTemplate original, MadeCopy copy) in templates.Zip(copies))
@@ -58,7 +60,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
     /// <summary>Adds a copy of <paramref name="template" />, its descriptions and their pictures still to come.</summary>
     private MadeCopy Copy(TaskTemplate template, CopyRoom room)
     {
-        (Destination destination, TemplateOffer offer) = room;
+        (Destination destination, TemplateOffer offer, IReadOnlyDictionary<long, long> countingIds) = room;
         TaskTemplate made = destination.NewTemplate();
         List<TaskTemplateTask> originals = template.Tasks.OrderBy(task => task.Position).ToList();
         LeftOutParts leftOut = new(offer);
@@ -69,7 +71,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         Dictionary<long, TaskTemplateTask> copies = new();
         foreach ((TaskTemplateTask original, (IReadOnlySet<long> projectIds, IReadOnlySet<long> skippedIds)) in originals.Zip(originals.HomesAlong(made.HomeId, offer.ReadableProjects.Keys.ToHashSet())))
         {
-            TaskTemplateTask copy = copies[original.Id] = CopyOf(original);
+            TaskTemplateTask copy = copies[original.Id] = CopyOf(original, countingIds);
             made.Tasks.Add(copy);
             copy.IsMilestone = original.IsMilestone && destination.Kind == ProjectKind.Delivery;
             if (original.IsMilestone && !copy.IsMilestone)
@@ -112,8 +114,8 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         return new MadeCopy(made, originals.Select(original => (original, copies[original.Id])).ToList(), files, leftOut);
     }
 
-    /// <summary>A copy of what <paramref name="original" /> holds itself, whatever project it is in.</summary>
-    private static TaskTemplateTask CopyOf(TaskTemplateTask original) => new()
+    /// <summary>A copy of what <paramref name="original" /> holds itself, whatever project it is in, with the kinds that <paramref name="countingIds" /> give in place of those it expects.</summary>
+    private static TaskTemplateTask CopyOf(TaskTemplateTask original, IReadOnlyDictionary<long, long> countingIds) => new()
     {
         Position = original.Position,
         Depth = original.Depth,
@@ -126,14 +128,18 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         DeletedTeamId = original.DeletedTeamId,
         Repeat = TemplateRepeat.Of(original.Repeat?.Pattern),
         Followers = original.Followers.Select(follower => new TemplateTaskFollower { PersonId = follower.PersonId }).ToList(),
+        Expected = original.Expected.OrderBy(expected => expected.Id).Select(expected => new TemplateExpectedDeliverable { Values = expected.Values.Renewed(countingIds) }).ToList(),
     };
 
-    /// <summary>Where copies go, and what the caller may use of what they name.</summary>
-    private readonly record struct CopyRoom(Destination Destination, TemplateOffer Offer);
+    /// <summary>Where copies go, what the caller may use of what they name, and the kinds that count there, by the ids of those they expect.</summary>
+    private readonly record struct CopyRoom(Destination Destination, TemplateOffer Offer, IReadOnlyDictionary<long, long> CountingIds);
 
     /// <summary>Where copies go: a new template that knows what it belongs to, the kind of the project it makes tasks in, and the fields that project lists.</summary>
     private readonly record struct Destination(Func<TaskTemplate> NewTemplate, ProjectKind Kind, IReadOnlyList<CustomField> Listed)
     {
+        /// <summary>The id of the team whose project or project template the copies belong to.</summary>
+        public required long TeamId { get; init; }
+
         /// <summary>The project template the copies or the originals belong to, with its setup; null for neither.</summary>
         public required ProjectTemplate? Setup { get; init; }
     }

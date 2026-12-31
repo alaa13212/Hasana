@@ -5,7 +5,7 @@ using Hasana.Domain.TaskTemplates;
 
 namespace Hasana.Application.Teams;
 
-/// <summary>A Task template or Form that assigns tasks to a team, and the project or project template it belongs to.</summary>
+/// <summary>A Task template or Form that assigns tasks to a team, or a Task template that has it approve an Expected deliverable, and the project or project template it belongs to.</summary>
 public sealed record TeamUse(TeamUseKind Kind, string Name, string HolderName)
 {
     /// <summary>A Task template, as the database reads it.</summary>

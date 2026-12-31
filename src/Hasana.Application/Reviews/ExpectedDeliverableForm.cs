@@ -1,11 +1,9 @@
-using Hasana.Application.Refusals;
-using Hasana.Application.Validation;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
 /// <summary>What the asking side of a task sets to add or change an Expected deliverable.</summary>
-public sealed class ExpectedDeliverableForm
+public sealed class ExpectedDeliverableForm : ExpectedDeliverableFormBase
 {
     public long TaskId { get; set; }
 
@@ -15,37 +13,13 @@ public sealed class ExpectedDeliverableForm
     /// <summary>What the Expected deliverable changed held as the person read it; null for a new one.</summary>
     public ExpectedDeliverableValues? Before { get; set; }
 
-    /// <summary>The kind expected, among those a review request offers on the task or the one it has; null for none.</summary>
-    public long? KindId { get; set; }
-
-    /// <summary>Its name; empty only with a kind, whose name it then goes by.</summary>
-    [NotBlank(Refusal.MissingExpectedDeliverableName, When = nameof(HasNoKind))]
-    [MaxTextLength(Refusal.DeliverableNameTooLong, ExpectedDeliverable.MAX_NAME_LENGTH)]
-    public string Name { get; set; } = string.Empty;
-
-    [MaxTextLength(Refusal.ExpectedDeliverableNoteTooLong, ExpectedDeliverable.MAX_NOTE_LENGTH)]
-    public string Note { get; set; } = string.Empty;
-
-    /// <summary>Who is to approve it; null for nobody.</summary>
-    public ExpectedApprover? Approver { get; set; }
-
-    /// <summary>Whether no kind is picked.</summary>
-    public bool HasNoKind => KindId is null;
-
     /// <summary>The form that changes <paramref name="expected" /> of the task with <paramref name="taskId" />.</summary>
-    public static ExpectedDeliverableForm From(ExpectedDeliverableView expected, long taskId) => new()
+    public static ExpectedDeliverableForm From(ExpectedDeliverableView expected, long taskId)
     {
-        TaskId = taskId,
-        Id = expected.Id,
-        Before = expected.Values,
-        KindId = expected.Kind?.Id,
-        Name = expected.Name,
-        Note = expected.Note,
-        Approver = expected.Approver?.Who,
-    };
-
-    /// <summary>What the form sets.</summary>
-    public ExpectedDeliverableValues ToValues() => new(KindId, Name.Trim(), Note.Trim(), Approver);
+        ExpectedDeliverableForm form = new() { TaskId = taskId, Id = expected.Id, Before = expected.Values };
+        form.Fill(expected.Values);
+        return form;
+    }
 
     /// <summary>Goes on from <paramref name="latest" />, which somebody else made of what the form changes: each answer the person left as it was becomes theirs.</summary>
     public void Take(ExpectedDeliverableValues latest)

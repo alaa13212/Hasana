@@ -23,11 +23,11 @@
 {
     <p id="@($"{Id}-hidden-template-rules")" class="mt-3">@Localizer["TemplateRuleUseHidden".PluralKey(Uses.HiddenTemplateRuleCount), Uses.HiddenTemplateRuleCount]</p>
 }
-@if (Uses.Assigning.Count > 0 || Uses.HiddenCount > 0)
+@if (Uses.TemplatesAndForms.Count > 0 || Uses.HiddenCount > 0)
 {
-    <p class="mt-3">@Localizer["TeamUseAssigning"]</p>
-    <ul id="@($"{Id}-assigning")" class="rule-uses rule-uses-list">
-        @foreach (TeamUse use in Uses.Assigning)
+    <p class="mt-3">@Localizer["TeamUseTemplatesAndForms"]</p>
+    <ul id="@($"{Id}-templates-and-forms")" class="rule-uses rule-uses-list">
+        @foreach (TeamUse use in Uses.TemplatesAndForms)
         {
             <li class="rule-use">
                 <span class="font-medium"><UserText Text="@use.Name"/></span>

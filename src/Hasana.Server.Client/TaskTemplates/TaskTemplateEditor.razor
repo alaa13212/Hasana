@@ -2,6 +2,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Application.Reviews
 @using Hasana.Application.RichText
 @using Hasana.Application.Tasks
 @using Hasana.Application.TaskTemplates
@@ -39,6 +40,7 @@
 {
     string rowId = row == 0 ? TASK_ID : TemplateSubtaskRow.IdOf(row);
     <SectionOutlet @key="rowId" SectionName="@TemplateFilesField.SectionOf(rowId)"/>
+    <SectionOutlet @key="@TemplateExpectedField.SectionOf(rowId)" SectionName="@TemplateExpectedField.SectionOf(rowId)"/>
 }
 
 <TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTaskTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="StartAgainAsync"/>
@@ -52,6 +54,7 @@
     private IReadOnlyList<TeamChoice>? _teams;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TemplateProject> _projects = [];
+    private ExpectedDeliverableOptions _expected = ExpectedDeliverableOptions.NONE;
     private TemplateSubtaskList _subtasks = null!;
 
     /// <summary>Runs each time a description was saved, without the rest of the template.</summary>
@@ -69,6 +72,7 @@
         IsReading = _teams is null,
         People = _people,
         Projects = _projects,
+        Expected = _expected,
         Lists = _lists,
         Described = _described,
         OnDescribed = KeepAsync,
@@ -77,7 +81,7 @@
 
     protected override Refusal SavedMeanwhile => Refusal.TaskTemplateSavedMeanwhile;
 
-    protected override async Task OnInitializedAsync() => await Task.WhenAll(ReadTeamsAsync(), ReadPeopleAsync(), ReadProjectsAsync());
+    protected override async Task OnInitializedAsync() => await Task.WhenAll(ReadTeamsAsync(), ReadPeopleAsync(), ReadProjectsAsync(), ReadExpectedAsync());
 
     protected override Task OnParametersSetAsync() => ReadListsAsync();
 
@@ -99,6 +103,8 @@
     private async Task ReadTeamsAsync() => _teams = await Templates.GetAssigneeChoicesAsync(CancellationToken.None);
 
     private async Task ReadPeopleAsync() => _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+
+    private async Task ReadExpectedAsync() => _expected = await Templates.GetExpectedOptionsAsync(Template.Id, CancellationToken.None);
 
     private async Task ReadProjectsAsync() =>
         _projects = (await ProjectService.GetWorkedProjectsAsync(CancellationToken.None)).Select(TemplateProject.From).ToList();

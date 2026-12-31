@@ -15,7 +15,7 @@ public interface ITeamRemovalService
 
     /// <summary>
     ///     Deletes the team for good with its members' places in it, policies, Intake Rules, Named views and group mappings; Task templates and Forms that assign to it assign to nobody
-    ///     from then on. Refuses with a <see cref="TeamRemovalRefusedException" /> of <see cref="Refusal.TeamNotEmpty" /> while it has anything else.
+    ///     from then on, and whoever hands over an Expected deliverable of a Task template that the team was to approve names somebody. Refuses with a <see cref="TeamRemovalRefusedException" /> of <see cref="Refusal.TeamNotEmpty" /> while it has anything else.
     /// </summary>
     Task DeleteAsync(long teamId, CancellationToken cancellationToken);
 

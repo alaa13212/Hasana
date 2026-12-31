@@ -2,7 +2,6 @@ using Hasana.Application.Extensions;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
-using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
@@ -42,7 +41,7 @@ internal sealed class ExpectedDeliverableService(
 
         IReadOnlyList<DeliverableKind> offered = (await kinds.ReadOfferedAsync(task, cancellationToken)).Offered;
         List<Team> teams = await db.ReadTeamsInUseAsync(cancellationToken);
-        return new ExpectedDeliverableOptions(offered.Select(DeliverableKindView.From).ToList(), await ReadApproversAsync(task, cancellationToken), teams.Select(TeamSummary.From).ToList());
+        return ExpectedDeliverableOptions.OnTask(new ExpectedOfferReadout(offered, await ReadApproversAsync(task, cancellationToken), teams));
     });
 
     public async Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken)
@@ -167,10 +166,12 @@ internal sealed class ExpectedDeliverableService(
         if (form.Approver == item.NamedApprover)
             return;
 
-        if (form.Approver is { IsTeam: true } team)
-            await db.RequireTeamInUseAsync(team.Id, cancellationToken);
-        else if (form.Approver is { } person)
-            await RequireMayNameAsync(task, person.Id, cancellationToken);
+        if (form.Approver?.TeamId is { } teamId)
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
+        else if (form.Approver?.PersonId is { } personId)
+            await RequireMayNameAsync(task, personId, cancellationToken);
+        else if (form.Approver is not null)
+            throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
         item.NamedApprover = form.Approver;
     }
