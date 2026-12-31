@@ -67,13 +67,14 @@ internal sealed class ExpectedFollowUp(HasanaDbContext db, IExpectedDeliverables
     }
 
     public Task TellCompletedAsync(TaskItem task, TaskReviewState reviews, CancellationToken cancellationToken) =>
-        TellCompletedAsync([task], reviews.Missing.ToLookup(item => item.TaskId, item => item.GoesBy), cancellationToken);
+        TellCompletedAsync([new TaskCompletion(task, task.IsMilestone)], reviews.Missing.ToLookup(item => item.TaskId, item => item.GoesBy), cancellationToken);
 
-    public async Task TellCompletedAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
-        await TellCompletedAsync(tasks, await expected.ReadMissingAsync(tasks.Select(task => task.Id).ToArray(), cancellationToken), cancellationToken);
+    public async Task TellCompletedAsync(IReadOnlyCollection<TaskCompletion> completions, CancellationToken cancellationToken) =>
+        await TellCompletedAsync(completions, await expected.ReadMissingAsync(completions.Select(completion => completion.Task.Id).ToArray(), cancellationToken), cancellationToken);
 
-    private async Task TellCompletedAsync(IReadOnlyCollection<TaskItem> tasks, ILookup<long, ExpectedDeliverableName> missing, CancellationToken cancellationToken)
+    private async Task TellCompletedAsync(IReadOnlyCollection<TaskCompletion> completions, ILookup<long, ExpectedDeliverableName> missing, CancellationToken cancellationToken)
     {
+        List<TaskItem> tasks = completions.Where(completion => !completion.IsMilestone || missing.Contains(completion.Task.Id)).Select(completion => completion.Task).ToList();
         IReadOnlyDictionary<long, IReadOnlySet<long>> askingIds = await expected.ReadAskingPersonIdsAsync(tasks.Where(task => missing.Contains(task.Id)).ToList(), cancellationToken);
         await notices.ProduceCompletedAsync(tasks.Select(task => new CompletedTask(task, missing[task.Id].ToList(), askingIds.GetValueOrDefault(task.Id, new HashSet<long>()))).ToList(), cancellationToken);
     }

@@ -12,9 +12,9 @@ internal interface IExpectedFollowUp
     /// <summary>Settles <paramref name="step" />, the end of every change to where Expected deliverables stand: tells the asking side when what arrived left nothing missing, and sets off the Rules that wait for that once something is delivered.</summary>
     Task SettleAsync(ExpectedStep step, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Requester of <paramref name="task" />, whose reviews stand as <paramref name="reviews" /> says, that it was completed, and the rest of the asking side when Expected deliverables were missing.</summary>
+    /// <summary>Tells the Requester of <paramref name="task" />, whose reviews stand as <paramref name="reviews" /> says, that it was completed, and the rest of the asking side when Expected deliverables were missing; of a Milestone with none missing, nobody.</summary>
     Task TellCompletedAsync(TaskItem task, TaskReviewState reviews, CancellationToken cancellationToken);
 
-    /// <summary>Does as <see cref="TellCompletedAsync(TaskItem, TaskReviewState, CancellationToken)" /> for each of <paramref name="tasks" />, as saved, in the same queries however many there are.</summary>
-    Task TellCompletedAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
+    /// <summary>Does as <see cref="TellCompletedAsync(TaskItem, TaskReviewState, CancellationToken)" /> for the task of each of <paramref name="completions" />, as saved, in the same queries however many there are.</summary>
+    Task TellCompletedAsync(IReadOnlyCollection<TaskCompletion> completions, CancellationToken cancellationToken);
 }

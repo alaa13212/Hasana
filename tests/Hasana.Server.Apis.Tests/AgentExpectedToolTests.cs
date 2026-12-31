@@ -1,6 +1,7 @@
 using System.Text;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -247,6 +248,21 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
             Assert.Equal(Cast.TaskId, missing.TaskId);
             Assert.Equal(["Hero", "Link"], missing.Missing);
         });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_agent_that_completes_a_Milestone_has_the_asking_side_told_what_is_missing(bool isForSeveral)
+    {
+        await ExpectLinkAsync("Hero");
+        await Cast.Lina.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = Cast.TaskId, IsMilestone = true }, Ct);
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+
+        await CompleteAsync(agent, isForSeveral ? new { isCompleted = true, taskIds = new[] { Cast.TaskId } } : new { isCompleted = true, taskId = Cast.TaskId });
+
+        InboxItemView told = Assert.Single(await ToldAsync(Cast.Mona, NoticeKind.TaskCompleted));
+        Assert.EndsWith("with \u2068Hero\u2069 missing", told.Text, StringComparison.Ordinal);
     }
 
     [Theory]

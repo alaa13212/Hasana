@@ -324,7 +324,7 @@ public enum NoticeKind
     /// <summary>Someone other than a Rule commented on a task the recipient is assigned, asked for or follows, without mentioning them.</summary>
     TaskCommented,
 
-    /// <summary>A task, no Milestone, was completed, by hand or by its review: the recipient asked for it, or is otherwise of its asking side and items they expect were missing.</summary>
+    /// <summary>A task was completed, by hand or by its review: the recipient asked for it and it is no Milestone, or they are of its asking side and items they expect were missing.</summary>
     TaskCompleted,
 
     /// <summary>The recipient's task was given to another person or sent to a team.</summary>
