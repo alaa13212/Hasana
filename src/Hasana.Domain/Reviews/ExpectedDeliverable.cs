@@ -11,10 +11,6 @@ namespace Hasana.Domain.Reviews;
 [Index(nameof(TaskId))]
 public sealed class ExpectedDeliverable : ExpectedDeliverableBase, ITaskScoped
 {
-    public const int MAX_NAME_LENGTH = Deliverable.MAX_NAME_LENGTH;
-
-    public const int MAX_NOTE_LENGTH = 500;
-
     public const int MAX_REASON_LENGTH = 500;
 
     /// <summary>The most one task lists.</summary>

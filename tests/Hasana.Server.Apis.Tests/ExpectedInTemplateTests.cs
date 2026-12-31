@@ -1,3 +1,4 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -48,8 +49,8 @@ public sealed class ExpectedInTemplateTests(PostgresContainer postgres) : TaskTe
         (Refusal Expected, TemplateExpectedForm[] Items)[] cases =
         [
             (Refusal.MissingExpectedDeliverableName, [Named(" ", null)]),
-            (Refusal.DeliverableNameTooLong, [Named(new string('a', ExpectedDeliverable.MAX_NAME_LENGTH + 1), null)]),
-            (Refusal.ExpectedDeliverableNoteTooLong, [new TemplateExpectedForm { Name = "Hero", Note = new string('a', ExpectedDeliverable.MAX_NOTE_LENGTH + 1) }]),
+            (Refusal.DeliverableNameTooLong, [Named(new string('a', ExpectedDeliverableBase.MAX_NAME_LENGTH + 1), null)]),
+            (Refusal.ExpectedDeliverableNoteTooLong, [new TemplateExpectedForm { Name = "Hero", Note = new string('a', ExpectedDeliverableBase.MAX_NOTE_LENGTH + 1) }]),
             (Refusal.UnknownDeliverableKind, [new TemplateExpectedForm { KindId = unoffered }]),
             (Refusal.ReviewReviewerNotAllowed, [Named("Hero", ExpectedApprover.Person(TestWorkspace.UNKNOWN_ID))]),
             (Refusal.ReviewReviewerNotAllowed, [Named("Hero", ExpectedApprover.SOMEBODY)]),
@@ -114,7 +115,7 @@ public sealed class ExpectedInTemplateTests(PostgresContainer postgres) : TaskTe
         long print = await Workspace.CreateTeamAsync("Print");
         long id = await Templates.CreateOfAsync(Expecting(Named("Hero", ExpectedApprover.Person(rami.Id)), Named("Copy", ExpectedApprover.Team(design)), Named("Poster", ExpectedApprover.Team(print))));
         ITeamRemovalService removals = Workspace.Server.Api<ITeamRemovalService>(Workspace.Admin.Browser);
-        Assert.Equal("Launch", Assert.Single((await removals.CheckAsync(design, TeamRemoval.Delete, Ct)).Uses.Assigning).Name);
+        Assert.Equal("Launch", Assert.Single((await removals.CheckAsync(design, TeamRemoval.Delete, Ct)).Uses.TemplatesAndForms).Name);
 
         await Workspace.Server.Api<IPersonService>(Workspace.Admin.Browser).DeactivateAsync(rami.Id, Ct);
         await removals.DeleteAsync(design, Ct);
@@ -122,6 +123,7 @@ public sealed class ExpectedInTemplateTests(PostgresContainer postgres) : TaskTe
         await Templates.SaveAsync((Mona, id), tasks => tasks[0].Expected[0].Note = "Three sizes");
 
         Assert.Equal([ExpectedApprover.Person(rami.Id), ExpectedApprover.SOMEBODY, ExpectedApprover.Team(print)], (await ItemsAsync(id)).Select(item => item.Approver?.Who));
+        Assert.Equal([true, false, true], (await ItemsAsync(id)).Select(item => item.Approver?.IsGone));
         TaskDetail task = await ReadAsync(await Templates.UseAsync(Mona, id));
         Assert.Equal(3, task.Expected.Items.Count);
         Assert.All(task.Expected.Items, item => Assert.Equal((true, true), (item.Approver is not null, item.ApproverNow is null)));
@@ -147,6 +149,69 @@ public sealed class ExpectedInTemplateTests(PostgresContainer postgres) : TaskTe
             ExpectedDeliverableView item = Assert.Single((await ReadAsync(await Templates.UseAsync(Mona, templateId))).Expected.Items);
             return (item.Note, item.Kind?.Id);
         }
+    }
+
+    [Fact]
+    public async Task What_is_made_anew_has_the_kind_that_counts_and_what_is_on_a_task_keeps_its_own()
+    {
+        long own = await Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
+        await Sami.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = Cast.ArtId, Id = own, Name = "Art page" }, Ct);
+        TemplateTaskForm launch = Expecting(new TemplateExpectedForm { KindId = own });
+        (launch.DueAfter, launch.Repeat) = (2, RepeatPatternForm.Of(new RepeatPattern(RepeatKind.Weekly, RepeatUnit.Day, 1, [DayOfWeek.Monday])));
+        long id = await Templates.CreateOfAsync(launch);
+        long task = await Templates.UseAsync(Mona, id);
+        long other = await Mona.CreateProjectAsync("Second", Cast.ArtId);
+
+        await Sami.Teams.FollowUpperDeliverableKindAsync(Cast.ArtId, own, Ct);
+
+        long counting = (await Sami.Teams.GetPoliciesAsync(Cast.ArtId, Ct)).DeliverableKinds.Single(kind => kind is { IsBuiltIn: true, Carries: DeliverableCarries.Link }).Id;
+        Assert.NotEqual(own, counting);
+        long copied = (await Templates.Of(Mona).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = id, ProjectId = other }, Ct)).TemplateId;
+        long kept = (await Templates.Of(Mona).SaveTaskAsTemplateAsync(new TaskAsTemplateForm { TaskId = task, ProjectId = Cast.ProjectId, Name = "Kept" }, Ct)).TemplateId;
+        Assert.Equal([counting, counting], new[] { await ItemsAsync(copied), await ItemsAsync(kept) }.Select(items => Assert.Single(items).Kind?.Id));
+        long used = await Templates.UseAsync(Mona, id);
+        long duplicate = await Workspace.Server.Api<ITaskCopyService>(Mona.Browser).DuplicateAsync(new DuplicateTaskForm { TaskId = task, Name = "Second" }, Ct);
+        await Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        foreach ((long taskId, long expected) in new[] { (used, counting), (duplicate, counting), (await RepeatedAsync(task), counting), (task, own) })
+            Assert.Equal(expected, Assert.Single((await ReadAsync(taskId)).Expected.Items).Kind?.Id);
+    }
+
+    [Fact]
+    public async Task An_item_goes_without_a_name_and_a_kind_only_when_it_had_neither()
+    {
+        long id = await Templates.CreateOfAsync(Expecting(Named("Hero", null)));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingExpectedDeliverableName, () => Templates.SaveAsync((Mona, id), tasks => (tasks[0].Expected[0].Name, tasks[0].Expected[0].HasSavedName) = ("", false)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingExpectedDeliverableName, () => Templates.SaveAsync((Mona, id), tasks => tasks[0].Expected.Add(new TemplateExpectedForm { Id = TestWorkspace.UNKNOWN_ID })));
+
+        Assert.Equal("Hero", Assert.Single(await ItemsAsync(id)).Name);
+    }
+
+    [Fact]
+    public async Task The_assignee_of_a_task_is_not_newly_named_to_approve_and_one_named_before_stays()
+    {
+        long id = await Templates.CreateOfAsync(Expecting(Named("Hero", ExpectedApprover.Person(Sami.Id))));
+        await Templates.SaveAsync((Mona, id), tasks => tasks[0].Assignee = TemplateAssignee.Person(Sami.Id, Cast.ArtId));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReviewReviewerNotAllowed, () => Templates.SaveAsync((Mona, id), tasks => tasks[0].Expected.Add(Named("Copy", ExpectedApprover.Person(Sami.Id)))));
+
+        Assert.Equal(ExpectedApprover.Person(Sami.Id), Assert.Single(await ItemsAsync(id)).Approver?.Who);
+    }
+
+    [Fact]
+    public async Task Deleting_a_team_that_only_approves_reaches_the_open_pages_and_an_open_editor_is_told_of_the_change()
+    {
+        long design = await Workspace.CreateTeamAsync("Design");
+        long id = await Templates.CreateOfAsync(Expecting(Named("Hero", ExpectedApprover.Team(design))));
+        TaskTemplateForm open = TaskTemplateForm.From(await Templates.Of(Mona).GetTemplateAsync(id, Ct));
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await Workspace.Server.ChangeFeed(Mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, Cast.ProjectId), signal.SignalAsync);
+
+        await Workspace.Server.Api<ITeamRemovalService>(Workspace.Admin.Browser).DeleteAsync(design, Ct);
+
+        await signal.WaitAsync();
+        await TestWorkspace.AssertRefusedAsync(Refusal.TaskTemplateSavedMeanwhile, () => Templates.Of(Mona).ChangeTemplateAsync(open, Ct));
+        Assert.False((await Templates.Of(Mona).GetTemplateAsync(id, Ct)).LastChange?.IsCreation);
     }
 
     [Fact]

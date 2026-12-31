@@ -136,9 +136,9 @@ public sealed class ExpectedInTemplateScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Teams|Roles", "Whoever has the role Designer approves it")]
-    [InlineData("ar", "الفرق|الأدوار", "بموافقة صاحب دور Designer")]
-    public void A_project_template_offers_its_roles_to_approve(string code, string groups, string approver)
+    [InlineData("en", "Teams|Roles", "Another person, team or role…", "Another person, team or role approves it", "Find a person, team or role", "Whoever has the role Designer approves it")]
+    [InlineData("ar", "الفرق|الأدوار", "شخص أو فريق أو دور آخر…", "شخص أو فريق أو دور آخر يوافق عليه", "ابحث عن شخص أو فريق أو دور", "بموافقة صاحب دور Designer")]
+    public void A_project_template_offers_its_roles_to_approve(string code, string groups, string face, string label, string find, string approver)
     {
         UseLanguage(code);
         _template = Expecting() with { Project = TaskTemplateAnswers.PROJECT with { Id = 0 }, Own = new TemplateOwnLists(TemplateAnswers.RELEASE, TemplateAnswers.CHOICES.Roles, [], []) };
@@ -148,7 +148,9 @@ public sealed class ExpectedInTemplateScreenTests : LocalisedContextBase
 
         page.Find($"{LIST}-add").Click();
         page.Find($"{DIALOG}-name").Change("Hero");
+        Assert.Equal((face, label), (page.Find($"{DIALOG}-other").TextContent.Trim(), page.Find($"{DIALOG}-other").GetAttribute("aria-label")));
         page.Find($"{DIALOG}-other").Click();
+        Assert.Contains(find, page.Find($"{DIALOG}-form").InnerHtml, StringComparison.Ordinal);
         Assert.All(groups.Split('|'), group => Assert.Contains(group, page.Find($"{DIALOG}-form").TextContent, StringComparison.Ordinal));
         page.Find($"{DIALOG}-other-option-2").Click();
         page.Find($"{DIALOG}-form").Submit();
@@ -156,6 +158,44 @@ public sealed class ExpectedInTemplateScreenTests : LocalisedContextBase
         page.Find("#task-template-form").Submit();
 
         Assert.Equal(ExpectedApprover.Role(TemplateAnswers.DESIGNER), Assert.Single(Sent().Tasks[0].Expected).Approver);
+    }
+
+    [Theory]
+    [InlineData("en", "Someone else…", "Omar Haddad can no longer approve it, so whoever hands it over picks who does.")]
+    [InlineData("ar", "شخص آخر…", "لم يعد بإمكان Omar Haddad الموافقة عليه، لذا يختار من يسلّمه من يوافق عليه.")]
+    public void An_approver_who_is_gone_is_marked_until_another_is_picked(string code, string face, string gone)
+    {
+        UseLanguage(code);
+        _template = Expecting(HERO, NOTES with { Approver = new ExpectedApproverView(ExpectedApprover.Person(99), "Omar Haddad", "omar@example.com") { IsGone = true } });
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Contains("Omar Haddad", Assert.Single(page.FindAll($"{LIST} .is-gone")).TextContent, StringComparison.Ordinal);
+
+        page.Find($"{LIST}-1-edit").Click();
+        Assert.Equal(gone, Plain(page.Find($"{DIALOG}-approver-gone").TextContent));
+        page.Find($"{DIALOG}-approver-asker").Change(true);
+        Assert.Empty(page.FindAll($"{DIALOG}-approver-gone"));
+        Assert.Equal(face, page.Find($"{DIALOG}-other").TextContent.Trim());
+        page.Find($"{DIALOG}-form").Submit();
+
+        Assert.Empty(page.FindAll($"{LIST} .is-gone"));
+    }
+
+    [Fact]
+    public void Only_one_that_lost_its_kind_may_stay_without_a_name()
+    {
+        _template = Expecting(new ExpectedDeliverableView(11, string.Empty, string.Empty, null, null), NOTES);
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        page.Find($"{LIST}-1-edit").Click();
+        page.Find($"{DIALOG}-name").Change(string.Empty);
+        page.Find($"{DIALOG}-form").Submit();
+        Assert.NotEmpty(page.FindAll($"{DIALOG}-name-refusal"));
+
+        page.Find($"{LIST}-0-edit").Click();
+        page.Find($"{DIALOG}-note").Change("Three sizes");
+        page.Find($"{DIALOG}-form").Submit();
+        page.Find("#task-template-form").Submit();
+
+        Assert.Equal([("", "Three sizes"), ("Release notes", "")], Sent().Tasks[0].Expected.Select(item => (item.Name, item.Note)));
     }
 
     [Fact]

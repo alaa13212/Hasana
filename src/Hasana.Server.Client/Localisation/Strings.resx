@@ -270,7 +270,7 @@
   <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
     <value>Tasks waiting for its decision</value>
   </data>
-  <data name="TeamUseAssigning" xml:space="preserve">
+  <data name="TeamUseTemplatesAndForms" xml:space="preserve">
     <value>In these, nobody takes the team’s place until someone changes them:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
@@ -17523,8 +17523,8 @@
   <data name="AskerApprovesIt" xml:space="preserve">
     <value>Whoever asks for the task approves it</value>
   </data>
-  <data name="RequesterApprovesIt" xml:space="preserve">
-    <value>{0}, who asked for the task, approves it</value>
+  <data name="AskerNowApprovesIt" xml:space="preserve">
+    <value>{0}, who gave the task, approves it</value>
   </data>
   <data name="RoleApprovesIt" xml:space="preserve">
     <value>Whoever has the role {0} approves it</value>
@@ -17534,5 +17534,20 @@
   </data>
   <data name="ExpectedDone" xml:space="preserve">
     <value>Done</value>
+  </data>
+  <data name="PickPersonTeamOrRole" xml:space="preserve">
+    <value>Pick a person, team or role</value>
+  </data>
+  <data name="FindPersonTeamOrRole" xml:space="preserve">
+    <value>Find a person, team or role</value>
+  </data>
+  <data name="AnotherApprover" xml:space="preserve">
+    <value>Another person, team or role…</value>
+  </data>
+  <data name="AnotherApproverApproves" xml:space="preserve">
+    <value>Another person, team or role approves it</value>
+  </data>
+  <data name="ApproverGone" xml:space="preserve">
+    <value>{0} can no longer approve it, so whoever hands it over picks who does.</value>
   </data>
 </root>

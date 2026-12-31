@@ -270,7 +270,7 @@
   <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
     <value>المهام التي تنتظر قراره</value>
   </data>
-  <data name="TeamUseAssigning" xml:space="preserve">
+  <data name="TeamUseTemplatesAndForms" xml:space="preserve">
     <value>لا يحل أحد محل الفريق فيما يلي حتى يغيّره شخص ما:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
@@ -17523,8 +17523,8 @@
   <data name="AskerApprovesIt" xml:space="preserve">
     <value>بموافقة من يطلب المهمة</value>
   </data>
-  <data name="RequesterApprovesIt" xml:space="preserve">
-    <value>بموافقة {0}، طالب المهمة</value>
+  <data name="AskerNowApprovesIt" xml:space="preserve">
+    <value>بموافقة {0}، من كلّف بالمهمة</value>
   </data>
   <data name="RoleApprovesIt" xml:space="preserve">
     <value>بموافقة صاحب دور {0}</value>
@@ -17534,5 +17534,20 @@
   </data>
   <data name="ExpectedDone" xml:space="preserve">
     <value>تم</value>
+  </data>
+  <data name="PickPersonTeamOrRole" xml:space="preserve">
+    <value>اختر شخصًا أو فريقًا أو دورًا</value>
+  </data>
+  <data name="FindPersonTeamOrRole" xml:space="preserve">
+    <value>ابحث عن شخص أو فريق أو دور</value>
+  </data>
+  <data name="AnotherApprover" xml:space="preserve">
+    <value>شخص أو فريق أو دور آخر…</value>
+  </data>
+  <data name="AnotherApproverApproves" xml:space="preserve">
+    <value>شخص أو فريق أو دور آخر يوافق عليه</value>
+  </data>
+  <data name="ApproverGone" xml:space="preserve">
+    <value>لم يعد بإمكان {0} الموافقة عليه، لذا يختار من يسلّمه من يوافق عليه.</value>
   </data>
 </root>

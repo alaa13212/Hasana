@@ -25,5 +25,5 @@ public static class ExpectedDeliverableStringExtensions
     /// <summary>Who approves an Expected deliverable of a task that names <paramref name="approver" />: the person or team <paramref name="now" />, or whom the one who hands it over picks when that is null.</summary>
     public static RenderFragment ApproverNow(this IStringLocalizer<Strings> localizer, ExpectedApproverView approver, ExpectedApproverView? now) => now is null
         ? localizer.WithUserText("ApproverPickedAtHandOver")
-        : localizer.WithUserText(approver.Who == ExpectedApprover.ASKER ? "RequesterApprovesIt" : "ApprovesIt", now.Name);
+        : localizer.WithUserText(approver.Who == ExpectedApprover.ASKER ? "AskerNowApprovesIt" : "ApprovesIt", now.Name);
 }

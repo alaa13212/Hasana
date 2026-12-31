@@ -56,7 +56,8 @@ internal sealed class TemplateTasks(
         AddFieldsAndTags(made, listing);
         AddDependencies(made);
         FileCopies files = new(leftOut, session.RequirePersonId(), clock.GetUtcNow());
-        db.ExpectedDeliverables.AddRange(made.SelectMany(pair => pair.Plan.Expected.OrderBy(expected => expected.Id).Select(expected => new ExpectedDeliverable { Task = pair.Task, Values = expected.Values })));
+        IReadOnlyDictionary<long, long> countingIds = await db.ReadCountingKindIdsAsync(planned.SelectMany(plan => plan.Expected), project.TeamId, cancellationToken);
+        db.ExpectedDeliverables.AddRange(made.SelectMany(pair => pair.Plan.Expected.OrderBy(expected => expected.Id).Select(expected => new ExpectedDeliverable { Task = pair.Task, Values = expected.Values.Renewed(countingIds) })));
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
             foreach (Attachment file in files.Copy(plan).Concat(files.CopyPictures(template, [plan], cancellationToken)))

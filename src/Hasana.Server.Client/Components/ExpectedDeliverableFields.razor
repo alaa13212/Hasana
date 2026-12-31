@@ -12,8 +12,8 @@
         <Icon Name="@(KindOf(kindId)?.Icon.ToIconName() ?? IconName.Checks)" Class="size-4"/>
     </ItemIcon>
 </ChoiceChips>
-<TextField Id="@($"{Id}-name")" Label="@Localizer[Form.HasNoKind ? "Name" : "NameOptional"]" Placeholder="@(Form.HasNoKind ? null : KindText(Form.KindId))" MaxLength="ExpectedDeliverable.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
-<TextField Id="@($"{Id}-note")" Label="@Localizer["NoteOptional"]" IsMultiline="true" MaxLength="ExpectedDeliverable.MAX_NOTE_LENGTH" @bind-Value="Form.Note"/>
+<TextField Id="@($"{Id}-name")" Label="@Localizer[Form.HasNoKind ? "Name" : "NameOptional"]" Placeholder="@(Form.HasNoKind ? null : KindText(Form.KindId))" MaxLength="ExpectedDeliverableBase.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
+<TextField Id="@($"{Id}-note")" Label="@Localizer["NoteOptional"]" IsMultiline="true" MaxLength="ExpectedDeliverableBase.MAX_NOTE_LENGTH" @bind-Value="Form.Note"/>
 <div class="mt-3 flex flex-col gap-1.5">
     <span class="label" aria-hidden="true">@Localizer["WhoApprovesIt"]</span>
     <div class="expected-approvers flex flex-wrap items-center gap-1.5">
@@ -28,9 +28,13 @@
         </ChoiceChips>
         @if (Others.Count > 0)
         {
-            <AskedPicker Id="@($"{Id}-other")" Label="@Localizer["SomeoneElseApproves"]" ButtonClass="@($"btn btn-sm other-approver {(OtherApprover is null ? null : "is-picked")}")" Parties="Others" Value="OtherApprover" Face="OtherFace" OnPick="party => Form.Approver = party.Approver"/>
+            <AskedPicker Id="@($"{Id}-other")" Label="@Localizer[HasRoles ? "AnotherApproverApproves" : "SomeoneElseApproves"]" ButtonClass="@($"btn btn-sm other-approver {(OtherApprover is null ? null : "is-picked")}")" Parties="Others" Value="OtherApprover" Face="OtherFace" OnPick="party => Form.Approver = party.Approver"/>
         }
     </div>
+    @if (Changed?.Approver is { IsGone: true } gone && Form.Approver == gone.Who)
+    {
+        <p id="@($"{Id}-approver-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText("ApproverGone", gone.Name)</p>
+    }
 </div>
 
 @code {
@@ -97,9 +101,11 @@
         }
     }
 
+    private bool HasRoles => Options.Roles.Count > 0;
+
     private AskedParty? OtherApprover => Others.FirstOrDefault(party => Form.Approver == party.Approver);
 
-    private RenderFragment OtherFace => OtherApprover is { } other ? @<UserText Text="@other.Name"/> : @<text>@Localizer["SomeoneElse"]</text>;
+    private RenderFragment OtherFace => OtherApprover is { } other ? @<UserText Text="@other.Name"/> : @<text>@Localizer[HasRoles ? "AnotherApprover" : "SomeoneElse"]</text>;
 
     /// <summary>The element id of the kind that <paramref name="form" /> picks in the fields with <paramref name="id" />.</summary>
     public static string PickedIdOf(string id, ExpectedDeliverableFormBase form) => $"{KindIdOf(id)}-{KeyOf(form.KindId)}";

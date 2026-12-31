@@ -87,8 +87,8 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Huda, who asked for the task, approves it", "Whoever hands it over picks who approves it", "Whoever asks for the task", "Whoever hands it over picks")]
-    [InlineData("ar", "بموافقة Huda، طالب المهمة", "يختار من يسلّمه من يوافق عليه", "من يطلب المهمة", "يختاره من يسلّمه")]
+    [InlineData("en", "Huda, who gave the task, approves it", "Whoever hands it over picks who approves it", "Whoever asks for the task", "Whoever hands it over picks")]
+    [InlineData("ar", "بموافقة Huda، من كلّف بالمهمة", "يختار من يسلّمه من يوافق عليه", "من يطلب المهمة", "يختاره من يسلّمه")]
     public async Task Whoever_asks_shows_by_name_and_an_approver_who_cannot_be_worked_out_as_still_to_be_picked(string code, string asker, string unknown, string askerChoice, string pickedLater)
     {
         UseLanguage(code);

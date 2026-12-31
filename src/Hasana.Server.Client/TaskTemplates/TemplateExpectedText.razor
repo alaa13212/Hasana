@@ -8,7 +8,7 @@
     <ExpectedDetail Item="Item"/>
     @if (Item.Approver is { } approver)
     {
-        <span class="expected-approver text-muted text-sm">@Localizer.ApproverInTemplate(approver)</span>
+        <span class="expected-approver text-muted text-sm @(approver.IsGone ? "is-gone" : null)">@Localizer.ApproverInTemplate(approver)</span>
     }
 </div>
 

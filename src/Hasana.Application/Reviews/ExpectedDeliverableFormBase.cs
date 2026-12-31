@@ -12,10 +12,10 @@ public abstract class ExpectedDeliverableFormBase
 
     /// <summary>Its name; empty only with a kind, whose name it then goes by.</summary>
     [NotBlank(Refusal.MissingExpectedDeliverableName, When = nameof(IsNameNeeded))]
-    [MaxTextLength(Refusal.DeliverableNameTooLong, ExpectedDeliverable.MAX_NAME_LENGTH)]
+    [MaxTextLength(Refusal.DeliverableNameTooLong, ExpectedDeliverableBase.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;
 
-    [MaxTextLength(Refusal.ExpectedDeliverableNoteTooLong, ExpectedDeliverable.MAX_NOTE_LENGTH)]
+    [MaxTextLength(Refusal.ExpectedDeliverableNoteTooLong, ExpectedDeliverableBase.MAX_NOTE_LENGTH)]
     public string Note { get; set; } = string.Empty;
 
     /// <summary>Who is to approve it; null for nobody.</summary>

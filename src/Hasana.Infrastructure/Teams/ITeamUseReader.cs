@@ -10,7 +10,7 @@ internal interface ITeamUseReader
 
     /// <summary>
     ///     Has every Task template and Form that assigns to the team with <paramref name="teamId" />, those of deleted projects included, assign to nobody in its place, once it is among the gone teams. Call it from the decision of a
-    ///     change that holds the team. Whoever hands over an Expected deliverable of a Task template that the team was to approve then names somebody.
+    ///     change that holds the team. Whoever hands over an Expected deliverable of a Task template that the team was to approve then names somebody, and the template counts as changed by the caller.
     /// </summary>
-    Task AssignToNobodyAsync(long teamId, CancellationToken cancellationToken);
+    Task ForgetAsync(long teamId, CancellationToken cancellationToken);
 }

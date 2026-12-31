@@ -14,6 +14,9 @@ public sealed record ExpectedApproverView(ExpectedApprover Who, string Name, str
     /// <summary>The view of whoever asks for the work.</summary>
     public static ExpectedApproverView ASKER { get; } = new(ExpectedApprover.ASKER, string.Empty, null);
 
+    /// <summary>Whether it is a person who is deactivated or a team that is retired.</summary>
+    public bool IsGone { get; init; }
+
     /// <summary>The view of <paramref name="person" />.</summary>
     public static ExpectedApproverView From(PersonSummary person) => new(ExpectedApprover.Person(person.Id), person.Name, person.Email);
 
@@ -26,8 +29,8 @@ public sealed record ExpectedApproverView(ExpectedApprover Who, string Name, str
     /// <summary>The view of who is to approve <paramref name="expected" />, whose approver is loaded; null for nobody.</summary>
     public static ExpectedApproverView? Of(ExpectedDeliverableBase expected) => expected switch
     {
-        { Approver: { } person } => From(PersonSummary.From(person)),
-        { ApproverTeam: { } team } => From(TeamSummary.From(team)),
+        { Approver: { } person } => From(PersonSummary.From(person)) with { IsGone = person.IsDeactivated },
+        { ApproverTeam: { } team } => From(TeamSummary.From(team)) with { IsGone = team.IsRetired },
         TemplateExpectedDeliverable { ApproverRole: { } role } => FromRole(role),
         { NamedApprover: { } approver } => new ExpectedApproverView(approver, string.Empty, null),
         _ => null,

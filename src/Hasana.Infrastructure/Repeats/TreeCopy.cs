@@ -39,7 +39,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         await CarryAsync(db.TaskFieldValues.Where(value => treeIds.Contains(value.TaskId)), CopyOf);
         await CarryAsync(db.TaskTags.Where(tag => treeIds.Contains(tag.TaskId)), CopyOf);
         await CarryAsync(db.TaskFollowers.Where(follower => treeIds.Contains(follower.TaskId)), CopyOf);
-        await CarryAsync(db.ExpectedDeliverables.Where(expected => treeIds.Contains(expected.TaskId)).OrderBy(expected => expected.Id), CopyOf);
+        await CopyExpectedAsync(treeIds, cancellationToken);
         await CopyAttachmentsAsync(treeIds, cancellationToken);
         await RecordCreationsAsync(originals, cancellationToken);
         return _copies[plan.Task.Id];
@@ -51,11 +51,25 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         }
     }
 
+    /// <summary>Gives each copy what is expected on its original, nothing of it delivered.</summary>
+    private async Task CopyExpectedAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
+    {
+        List<ExpectedDeliverable> originals = await db.ExpectedDeliverables.AsNoTracking().Where(expected => treeIds.Contains(expected.TaskId)).OrderBy(expected => expected.Id).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, long> countingIds = await db.ReadCountingKindIdsAsync(originals, await ReadOwningTeamIdAsync(cancellationToken), cancellationToken);
+        db.ExpectedDeliverables.AddRange(originals.Select(expected => new ExpectedDeliverable { Task = _copies[expected.TaskId], Values = expected.Values.Renewed(countingIds) }));
+    }
+
+    /// <summary>The id of the team that owns the project of the task copied.</summary>
+    private Task<long> ReadOwningTeamIdAsync(CancellationToken cancellationToken)
+    {
+        long projectId = plan.Task.ProjectId;
+        return db.Projects.IgnoreQueryFilters().Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+    }
+
     /// <summary>Gives to nobody the copies of a team that is retired, or to the Intake of the first copy's team where nobody's tasks would be that team's.</summary>
     private async Task LeaveRetiredTeamsAsync(CancellationToken cancellationToken)
     {
-        long projectId = plan.Task.ProjectId;
-        long owningId = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        long owningId = await ReadOwningTeamIdAsync(cancellationToken);
         long[] teamIds = _copies.Values.Select(copy => copy.AssigneeTeamId ?? owningId).Distinct().ToArray();
         HashSet<long> retiredIds = await db.ReadRetiredTeamsAsync(teamIds, cancellationToken);
         foreach (TaskItem copy in _copies.Values.Where(copy => retiredIds.Contains(copy.AssigneeTeamId ?? owningId)))
@@ -102,8 +116,6 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     private static TaskTag CopyOf(TaskTag tag, TaskItem copy) => new() { Task = copy, TagId = tag.TagId };
 
     private static TaskFollower CopyOf(TaskFollower follower, TaskItem copy) => new() { Task = copy, PersonId = follower.PersonId };
-
-    private static ExpectedDeliverable CopyOf(ExpectedDeliverable expected, TaskItem copy) => new() { Task = copy, Values = expected.Values };
 
     private static Attachment CopyOf(Attachment attachment, TaskItem copy)
     {

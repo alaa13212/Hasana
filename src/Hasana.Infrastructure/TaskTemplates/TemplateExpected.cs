@@ -35,9 +35,12 @@ internal sealed class TemplateExpected(HasanaDbContext db, IDeliverableKinds kin
             {
                 TemplateExpectedDeliverable? item = form.Id is { } id && held.Remove(id, out TemplateExpectedDeliverable? own) ? own : null;
                 ExpectedDeliverableValues values = form.ToValues();
+                if (values is { KindId: null, Name.Length: 0 } && item is not { IsNameless: true })
+                    throw new RefusedException(Refusal.MissingExpectedDeliverableName);
+
                 ExpectedDeliverableValues added = values with { KindId = values.KindId == item?.KindId ? null : values.KindId, Approver = values.Approver == item?.NamedApprover ? null : values.Approver };
                 if (added is not { KindId: null, Approver: null })
-                    Require(added, options ??= await ReadOptionsAsync(template, cancellationToken));
+                    Require(added, (options ??= await ReadOptionsAsync(template, cancellationToken)).Without(wanted.Assignee));
 
                 item ??= new TemplateExpectedDeliverable { TaskTemplateTask = task };
                 (item.KindId, item.Name, item.Note, item.NamedApprover) = (values.KindId, values.Name, values.Note, values.Approver);

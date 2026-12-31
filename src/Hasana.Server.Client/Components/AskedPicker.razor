@@ -1,17 +1,22 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
 @inject IStringLocalizer<Strings> Localizer
 
 <PropertyPicker TValue="AskedParty" Id="@Id" Class="asked-picker" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button asked-button" : null))"
-                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" ItemNote="@(party => party.IsOutsider ? Localizer["WillSeeTask"].Value : null)" GroupText="GroupOf"
-                SearchLabel="@Localizer[HasTeams ? "FindPersonOrTeam" : "FindPerson"]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="OnPick" Face="Face">
+                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[Words.Pick].Value)" ItemDetail="@(party => party.Detail)" ItemNote="@(party => party.IsOutsider ? Localizer["WillSeeTask"].Value : null)" GroupText="GroupOf"
+                SearchLabel="@Localizer[Words.Find]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="OnPick" Face="Face">
     <Leading Context="party">
-        @if (party.IsTeam || party.IsRole)
+        @switch (party.Kind)
         {
-            <Icon Name="@(party.IsTeam ? IconName.Teams : IconName.Person)" Class="property-icon size-4"/>
-        }
-        else
-        {
-            <PersonAvatar PersonId="party.Id" Name="@party.Name" IsSmall="true"/>
+            case ExpectedApproverKind.Team:
+                <Icon Name="IconName.Teams" Class="property-icon size-4"/>
+                break;
+            case ExpectedApproverKind.Role:
+                <Icon Name="IconName.Person" Class="property-icon size-4"/>
+                break;
+            default:
+                <PersonAvatar PersonId="party.Id" Name="@party.Name" IsSmall="true"/>
+                break;
         }
     </Leading>
 </PropertyPicker>
@@ -21,7 +26,7 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The words that name what the person or team is picked for.</summary>
+    /// <summary>The words that name what the person, team or Template role is picked for.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
@@ -47,8 +52,18 @@
 
     private string ButtonLabel => Value is { } named ? Localizer["SettingValue", Label.Isolated(), named.Name.Isolated()] : Label;
 
-    private bool HasTeams => Parties.Any(party => party.IsTeam);
+    /// <summary>The keys of the words that ask to pick and to find one of the kinds on offer.</summary>
+    private (string Pick, string Find) Words => Has(ExpectedApproverKind.Role) ? ("PickPersonTeamOrRole", "FindPersonTeamOrRole") : Has(ExpectedApproverKind.Team) ? ("PickPersonOrTeam", "FindPersonOrTeam") : ("AddPerson", "FindPerson");
 
     /// <summary>The words over the kind <paramref name="party" /> is of; null while there are only people.</summary>
-    private string? GroupOf(AskedParty party) => Parties.Any(other => other.IsTeam || other.IsRole) ? Localizer[party.IsRole ? "TemplateRoles" : party.IsTeam ? "Teams" : "People"].Value : null;
+    private string? GroupOf(AskedParty party) => Parties.All(other => other.Kind == ExpectedApproverKind.Person)
+        ? null
+        : Localizer[party.Kind switch
+        {
+            ExpectedApproverKind.Team => "Teams",
+            ExpectedApproverKind.Role => "TemplateRoles",
+            _ => "People",
+        }].Value;
+
+    private bool Has(ExpectedApproverKind kind) => Parties.Any(party => party.Kind == kind);
 }
