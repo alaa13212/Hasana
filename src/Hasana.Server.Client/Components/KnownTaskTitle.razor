@@ -7,7 +7,7 @@
 <div class="task-status-line">
     @if (Row is { } row)
     {
-        <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
+        <TaskLifecycleStepper Lifecycle="TaskLifecycle.From(row)"/>
         @if (row.IsMilestone)
         {
             <MilestoneBadge Id="known-task-milestone" IsReached="row.Status.IsReached()" IsLate="row.IsLate"/>

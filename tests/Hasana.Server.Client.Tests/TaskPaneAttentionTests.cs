@@ -78,7 +78,10 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Empty(pane.FindAll("#pane-complete"));
-        Assert.Equal(reason, pane.Find(".task-pane-actions #pane-complete-reason").TextContent.Trim());
+        IElement completeReason = pane.Find(".task-pane-actions #pane-complete-reason");
+        Assert.Equal(reason, completeReason.TextContent.Trim());
+        Assert.Contains("pane-complete-reason", completeReason.ClassList);
+        Assert.Single(pane.FindAll(".task-pane-actions > #pane-complete-reason + .request-approval"));
         AssertFitsAPhone(pane);
     }
 
