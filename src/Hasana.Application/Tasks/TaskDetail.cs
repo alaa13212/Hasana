@@ -86,6 +86,9 @@ public sealed record TaskDetail(
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
+    /// <summary>The Expected deliverables of the task.</summary>
+    public ExpectedDeliverablesView Expected { get; init; } = ExpectedDeliverablesView.NONE;
+
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
@@ -97,15 +100,22 @@ public sealed record TaskDetail(
 
     /// <summary>Whether a decision is all that is left to ask for, and no approval.</summary>
     [JsonIgnore]
-    public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft;
+    public bool IsOnlyDecisionLeft => Review is not null && !HasReviewTypeLeft && !Expected.HasItems;
 
     /// <summary>Whether the task is known to have a review of which nothing more is read.</summary>
     [JsonIgnore]
     public bool IsReviewUnread => Review is { Deliverables.Count: 0 };
 
+    /// <summary>How many Expected deliverables are missing, also while only the row of the task is known.</summary>
+    [JsonIgnore]
+    public int MissingExpectedCount => (ToldExpected ?? Expected.Progress).Missing;
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
+
+    /// <summary>What the row of the task tells of its Expected deliverables; null once the task is read.</summary>
+    private ExpectedProgress? ToldExpected { get; init; }
 
     /// <summary>The Appreciations of the task.</summary>
     public AppreciationsView Appreciations { get; init; } = AppreciationsView.NONE;
@@ -127,6 +137,7 @@ public sealed record TaskDetail(
             StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
         {
             Likes = row.Likes,
+            ToldExpected = row.Expected,
             CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
             CanDuplicate = rights?.Allows(TaskActs.Duplicate) == true,
         };
@@ -161,6 +172,7 @@ public sealed record TaskDetail(
             readout.CanFollow)
         {
             Likes = readout.Likes,
+            Expected = readout.Expected,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
             IsWaitingOnRequester = task.IsWaitingOnRequester,
@@ -236,13 +248,16 @@ public sealed record TaskDetail(
     /// <summary>The task with <paramref name="sections" /> of subtasks.</summary>
     public TaskDetail Holding(IReadOnlyList<SectionView> sections) => this with { SubtaskSections = sections };
 
+    /// <summary>The task with <paramref name="expected" /> as its Expected deliverables.</summary>
+    public TaskDetail Expecting(ExpectedDeliverablesView expected) => this with { Expected = expected, Review = Review?.LetGo(Expected, expected) };
+
     /// <summary>The task with <paramref name="likes" />.</summary>
     public TaskDetail Liked(LikesView likes) => this with { Likes = likes };
 
     /// <summary>The task with <paramref name="review" /> as its Work review, in the status its outcome gives when that changed.</summary>
     public TaskDetail Reviewed(WorkReviewView review)
     {
-        TaskDetail reviewed = this with { Review = review, Pause = IsWaitedOnAlike(Review, review) ? Pause : null };
+        TaskDetail reviewed = this with { Review = review, Expected = Expected.Following(Review, review), Pause = IsWaitedOnAlike(Review, review) ? Pause : null };
         if (review.IsWithdrawn)
             return reviewed.MovedTo(WorkStatus.InProgress);
 
@@ -252,8 +267,22 @@ public sealed record TaskDetail(
     /// <summary>The task with what <paramref name="change" /> makes of its deliverable with <paramref name="deliverableId" />.</summary>
     public TaskDetail Reviewed(long deliverableId, Func<DeliverableView, DeliverableView> change) => Review is { } review ? Reviewed(review.Changing(deliverableId, change)) : this;
 
-    /// <summary>The task waiting for the review of <paramref name="asked" />.</summary>
-    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked) => Reviewed((Review ?? WorkReviewView.Empty).Asking(asked));
+    /// <summary>The ids of those whose own work a Deliverable is that <paramref name="authorId" /> asks about: them, and the assignee when it is <paramref name="item" />, an Expected deliverable; null for none.</summary>
+    public IReadOnlyList<long> OwnersOf(ExpectedDeliverableView? item, long? authorId) => new[] { authorId, item is null ? null : Assignee?.Id }.OfType<long>().ToList();
+
+    /// <summary>The task waiting for the review of <paramref name="asked" />, which joins the review it has when it lists Expected deliverables.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked)
+    {
+        WorkReviewView review = Review ?? WorkReviewView.Empty;
+        return Reviewed(Expected.HasItems ? review.Joining(asked) : review.Asking(asked));
+    }
+
+    /// <summary>The task waiting for the review of <paramref name="asked" />, with the ids of the Expected deliverables that some of them are asked for; those that wait already are left as they are.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<(DeliverableView Asked, long? ExpectedId)> asked)
+    {
+        List<(DeliverableView Asked, long? ExpectedId)> left = asked.Where(part => part.ExpectedId is not { } id || Expected.Items.Any(item => item.Id == id && item.IsLeftToDeliver)).ToList();
+        return left.Count == 0 ? this : Expecting(left.Aggregate(Expected, (list, part) => part.ExpectedId is { } id ? list.With(id, item => item.Asked(part.Asked.Id)) : list)).AskedToReview(left.Select(part => part.Asked).ToList());
+    }
 
     /// <summary>The task waiting for the answer to <paramref name="asked" />.</summary>
     public TaskDetail AskedToDecide(DecisionRequestView asked) => (DecisionRequests ?? []).Any(own => own.IsOpen && own.Rounds[^1].Question == asked.Rounds[^1].Question) ? this : (this with { DecisionRequests = [.. DecisionRequests ?? [], asked] }).MovedTo(WorkStatus.AwaitingDecision);

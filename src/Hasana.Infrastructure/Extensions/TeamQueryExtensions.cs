@@ -14,6 +14,10 @@ internal static class TeamQueryExtensions
     /// <summary>The teams that take work.</summary>
     public static IQueryable<Team> InUse(this IQueryable<Team> teams) => teams.Where(team => team.RetiredAt == null);
 
+    /// <summary>The teams that take work, by name.</summary>
+    public static Task<List<Team>> ReadTeamsInUseAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
+        db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+
     /// <summary>The tasks assigned through the teams with <paramref name="teamIds" /> or, through none, in their projects; subtasks with their parent's assignee are left out unless they are Milestones.</summary>
     public static IQueryable<TaskItem> WorkOf(this HasanaDbContext db, long[] teamIds)
     {

@@ -150,6 +150,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The id of the person who asked a team for the task's work; null while nobody did.</summary>
     public long? RequesterId { get; set; }
 
+    /// <summary>The id of the person who last assigned the task to somebody other than themselves, handing it off aside; null while nobody did.</summary>
+    public long? LastAssignedById { get; set; }
+
     /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
     public long? SuggestedAssigneeId { get; set; }
 
@@ -201,6 +204,8 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public Team? AssigneeTeam { get; set; }
 
     public Person? Requester { get; set; }
+
+    public Person? LastAssignedBy { get; set; }
 
     public Person? SuggestedAssignee { get; set; }
 
@@ -380,6 +385,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return AssigneeId is not null && chain.Count >= 2 ? chain[^2] : null;
     }
 
+    /// <summary>The id of the person who asks for the task's work: its Requester or, while it has none, whoever last assigned it to somebody else and otherwise its creator with <paramref name="creatorId" />; null for nobody.</summary>
+    public long? AskerId(long? creatorId) => RequesterId ?? (AssigneeId is null ? null : LastAssignedById) ?? creatorId;
+
+    /// <summary>
+    ///     The ids of the people who ask for the task's work: the one <see cref="AskerId" /> gives for its creator with <paramref name="creatorId" />,
+    ///     and the one just before the assignee in the Request chain of <paramref name="handOffs" />, or the last one in it while nobody is assigned.
+    /// </summary>
+    public IReadOnlySet<long> AskingPersonIds(IReadOnlyCollection<HandOff> handOffs, long? creatorId)
+    {
+        long? beforeId = AssigneeId is null ? handOffs.MaxBy(handOff => handOff.Id)?.PersonId : PersonIdBeforeAssignee(handOffs);
+        return new[] { AskerId(creatorId), beforeId }.OfType<long>().ToHashSet();
+    }
+
     /// <summary>The hand-off among <paramref name="handOffs" /> of the one just before the assignee; null when they handed nothing off.</summary>
     public HandOff? HandOffBeforeAssignee(IReadOnlyList<HandOff> handOffs) =>
         PersonIdBeforeAssignee(handOffs) is { } beforeId ? handOffs.Where(handOff => handOff.PersonId == beforeId).MaxBy(handOff => handOff.Id) : null;
@@ -470,11 +488,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return true;
     }
 
-    /// <summary>Puts the task where <paramref name="placement" /> says; a person who gets it ends an unanswered question.</summary>
-    public void Place(AssignmentPlacement placement, DateTimeOffset now)
+    /// <summary>
+    ///     Puts the task where <paramref name="assignment" /> says; a person who gets it ends an unanswered question. Whoever gives it to somebody else is then the last to have
+    ///     assigned it, unless they hand it off.
+    /// </summary>
+    public void Place(AssignedPlacement assignment)
     {
+        (AssignmentPlacement placement, long? assignerId, DateTimeOffset at) = assignment;
         if (AssigneeId != placement.AssigneeId)
-            AssignedAt = placement.AssigneeId is null ? null : now;
+        {
+            AssignedAt = placement.AssigneeId is null ? null : at;
+            if (assignerId is { } personId && placement.AssigneeId is { } assigneeId && assigneeId != personId && !IsHandOff(personId, placement))
+                LastAssignedById = personId;
+        }
 
         if (placement.AssigneeId is not null)
             QuestionAsker = default;
@@ -491,6 +517,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         AssigneeTeamId = null;
         AssigneeId = null;
         SuggestedAssigneeId = null;
+        LastAssignedById = null;
         LeaveIntake();
     }
 
@@ -504,7 +531,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
     public DateMove SendToIntake(long teamId, DateTimeOffset now)
     {
-        Place(new AssignmentPlacement(teamId), now);
+        Place(new AssignedPlacement(new AssignmentPlacement(teamId), null, now));
         return EnterIntake(now);
     }
 
@@ -576,12 +603,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return fault;
     }
 
-    /// <summary>Puts back the assignee, team, Intake place and waiting time, Requester, unanswered question and dropped Start date that <paramref name="change" /> replaced.</summary>
+    /// <summary>Puts back the assignee, team, who last assigned it, Intake place and waiting time, Requester, unanswered question and dropped Start date that <paramref name="change" /> replaced.</summary>
     public void UndoAssignmentChange(AssignmentChange change)
     {
         AssigneeId = change.AssigneeIdBefore;
         AssigneeTeamId = change.AssigneeTeamIdBefore;
         SuggestedAssigneeId = change.SuggestedAssigneeIdBefore;
+        LastAssignedById = change.LastAssignedByIdBefore;
         AssignedAt = change.AssignedAtBefore;
         IntakeEnteredAt = change.IntakeEnteredAtBefore;
         TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
@@ -674,7 +702,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>
     ///     A new open task as the task's next copy, its dates <paramref name="days" /> later and made at <paramref name="now" />: it keeps the name,
-    ///     description, Requester, assignee and project, and nothing of the task's comments, Reviews, Decisions, subtasks or Suggested assignee.
+    ///     description, Requester, assignee, who last assigned it and project, and nothing of the task's comments, Reviews, Decisions, subtasks or Suggested assignee.
     ///     The copy of an Outside request is none itself and has no Requester.
     /// </summary>
     public TaskItem CopyShiftedBy(int days, DateTimeOffset now)
@@ -692,6 +720,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             RequesterId = IsOutside ? null : RequesterId,
             AssigneeId = AssigneeId,
             AssigneeTeamId = AssigneeTeamId,
+            LastAssignedById = LastAssignedById,
             AssignedAt = AssigneeId is null ? null : now,
             SearchText = SearchText,
             NameSearchText = NameSearchText,

@@ -1,0 +1,34 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="deliverable">
+    <UnsentWords Id="@Id" Name="@Name" Text="@Text" OnDiscard="OnDiscard">
+        <p class="font-semibold"><UserText Text="@Name"/></p>
+        <p id="@EndingIdOf(Id)" class="text-warning text-sm" role="status" tabindex="-1">@Ending</p>
+    </UnsentWords>
+</div>
+<LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !string.IsNullOrWhiteSpace(Text)"/>
+
+@code {
+    /// <summary>The element id, which the ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What heads the words.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The words that were not sent.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Why they can no longer be sent.</summary>
+    [Parameter, EditorRequired]
+    public string Ending { get; set; } = string.Empty;
+
+    /// <summary>Runs when the person has no more use for them.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+
+    /// <summary>The element id of what says why the words with <paramref name="id" /> can no longer be sent.</summary>
+    public static string EndingIdOf(string id) => $"{id}-ending";
+}

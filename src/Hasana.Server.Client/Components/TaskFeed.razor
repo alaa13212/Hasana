@@ -90,7 +90,7 @@
                     }
                     else if (entry.Step is { } step)
                     {
-                        PersonSummary person = step.Verdict?.GivenBy ?? step.Round.Author;
+                        PersonSummary person = step.Verdict?.GivenBy ?? step.Round.AskedBy;
                         bool isFromGitHub = step is { Verdict: null, Round.IsStartedByGitHub: true };
 
                         if (isFromGitHub)

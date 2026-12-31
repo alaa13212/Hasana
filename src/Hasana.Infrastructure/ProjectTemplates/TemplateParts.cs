@@ -11,6 +11,7 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
@@ -199,7 +200,7 @@ internal sealed class TemplateParts(
         return ids with { NameableFormIds = nameable.ToHashSet() };
     }
 
-    /// <summary>Copies the Task templates, each role they assign to being whoever fills it, and answers the names of those that lost something or have a task that nobody gets although its role is filled.</summary>
+    /// <summary>Copies the Task templates, each role they assign to or have approve being whoever fills it, and answers the names of those that lost something or have a task that nobody gets although its role is filled.</summary>
     private async Task<IReadOnlyList<string>> MakeTaskTemplatesAsync(SetupCarry carry, CancellationToken cancellationToken)
     {
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
@@ -210,6 +211,9 @@ internal sealed class TemplateParts(
         foreach (TaskTemplate taskTemplate in held)
         {
             taskTemplate.ProjectTemplate = template;
+            foreach (TemplateExpectedDeliverable expected in taskTemplate.Tasks.SelectMany(task => task.Expected).Where(expected => expected.ApproverKind == ExpectedApproverKind.Role))
+                expected.NamedApprover = (expected.ApproverRoleId is { } roleId ? ids.FillOf(roleId) : default).ToApprover();
+
             foreach (TaskTemplateTask task in taskTemplate.Tasks.Where(task => task.AssigneeKind == TemplateAssigneeKind.Role))
             {
                 TemplateRoleFill fill = task.AssigneeRoleId is { } roleId ? ids.FillOf(roleId) : default;

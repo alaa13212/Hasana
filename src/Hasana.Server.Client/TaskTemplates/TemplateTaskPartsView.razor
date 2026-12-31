@@ -1,3 +1,4 @@
+@using Hasana.Application.Reviews
 @using Hasana.Application.TaskTemplates
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
@@ -57,6 +58,20 @@
                 </dd>
             </div>
         }
+        @if (Task.Expected.Count > 0)
+        {
+            <div>
+                <dt>@Localizer["Deliverables"]</dt>
+                <dd>
+                    <ul id="@($"template-expected-{Task.Id}")" class="expected-brief-list">
+                        @foreach (ExpectedDeliverableView item in Task.Expected)
+                        {
+                            <li @key="item.Id" class="expected-brief-item"><ExpectedBrief Item="item"/></li>
+                        }
+                    </ul>
+                </dd>
+            </div>
+        }
     </dl>
 }
 <AttachmentList Id="@($"template-files-{Task.Id}")" Items="Task.Files" IsReadOnly="true"/>
@@ -66,9 +81,9 @@
     [Parameter, EditorRequired]
     public TaskTemplateDetail Template { get; set; } = null!;
 
-    /// <summary>The task whose fields, tags, Followers, other projects, dependencies and attachments are shown.</summary>
+    /// <summary>The task whose fields, tags, Followers, other projects, dependencies, Expected deliverables and attachments are shown.</summary>
     [Parameter, EditorRequired]
     public TemplateTaskView Task { get; set; } = null!;
 
-    private bool HasAny => Task.Fields.Count + Task.Tags.Count + Task.Followers.Count + Task.Projects.Count + Task.PrivateProjectCount + Task.BlockedBy.Count > 0;
+    private bool HasAny => Task.Fields.Count + Task.Tags.Count + Task.Followers.Count + Task.Projects.Count + Task.PrivateProjectCount + Task.BlockedBy.Count + Task.Expected.Count > 0;
 }

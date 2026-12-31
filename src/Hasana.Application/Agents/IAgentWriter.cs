@@ -59,8 +59,8 @@ public interface IAgentWriter
     /// </summary>
     Task<Tasks.DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
 
-    /// <summary>Marks a task Done or To do as <see cref="Tasks.ITaskService.SetStatusAsync" /> does, or several as <see cref="ISelectionService.SetStatusAsync" /> does.</summary>
-    Task SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken);
+    /// <summary>Marks a task Done or To do as <see cref="Tasks.ITaskService.SetStatusAsync" /> does, or several as <see cref="ISelectionService.SetStatusAsync" /> does, and answers which Expected deliverables the completed ones went without.</summary>
+    Task<AgentCompletionResult> SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken);
 
     /// <summary>Adds a comment with its files and links, and answers its id.</summary>
     Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken);

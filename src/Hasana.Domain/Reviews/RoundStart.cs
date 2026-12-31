@@ -8,6 +8,9 @@ namespace Hasana.Domain.Reviews;
 /// </summary>
 public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool ShouldKeepApprovals, bool IsEnded = false, ReviewDue Due = default)
 {
+    /// <summary>Whether the agent of who asks started it for them.</summary>
+    public bool IsByAgent { get; init; }
+
     /// <summary>Whether GitHub decides the round.</summary>
     public bool IsMirrored { get; init; }
 

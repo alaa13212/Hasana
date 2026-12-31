@@ -28,6 +28,8 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.TaskCommented, NoticeKind.TaskCommented)]
     [InlineData(NoticeKind.ReviewRequested, NoticeKind.ReviewFilesChanged)]
     [InlineData(NoticeKind.ReviewFilesChanged, NoticeKind.ReviewFilesChanged)]
+    [InlineData(NoticeKind.ExpectedDeliverablesChanged, NoticeKind.ExpectedDeliverablesChanged)]
+    [InlineData(NoticeKind.ExpectedDeliverablesHandedOver, NoticeKind.ExpectedDeliverablesHandedOver)]
     [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleSkipsAction)]
     [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleStopped)]
     [InlineData(NoticeKind.RuleStopped, NoticeKind.RuleSkipsAction)]
@@ -45,6 +47,7 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.PastTargetFinish, NoticeKind.StatusLate)]
     [InlineData(NoticeKind.MentionedYou, NoticeKind.MentionedYou)]
     [InlineData(NoticeKind.TaskCommented, NoticeKind.MentionedYou)]
+    [InlineData(NoticeKind.ExpectedDeliverableNotNeeded, NoticeKind.ExpectedDeliverableNotNeeded)]
     public void What_asks_for_something_else_or_more_stays(NoticeKind earlier, NoticeKind later) =>
         Assert.False(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 
@@ -75,6 +78,15 @@ public sealed class NoticeSuccessionTests
 
         Assert.True(NoticeSuccession.IsReplacedBy(one, both));
         Assert.False(NoticeSuccession.IsReplacedBy(both, one));
+    }
+
+    [Fact]
+    public void A_read_item_about_Expected_deliverables_stays()
+    {
+        InboxItem read = ItemOf(NoticeKind.ExpectedDeliverablesChanged);
+        read.MarkSeen(DateTimeOffset.UnixEpoch);
+
+        Assert.False(NoticeSuccession.IsReplacedBy(read, ItemOf(NoticeKind.ExpectedDeliverablesChanged)));
     }
 
     private static InboxItem ItemOf(NoticeKind kind)

@@ -239,4 +239,34 @@ public enum ActivityKind
 
     /// <summary>The Due date moved back to where it was before a pause ended, or nearer to it, by a change of the verdict that ended it, from and to ISO dates.</summary>
     DueDatePutBack,
+
+    /// <summary>An Expected deliverable was added, with its name as the to value, or what its built-in kind carries as the from value when neither it nor the kind has a name.</summary>
+    ExpectedDeliverableAdded,
+
+    /// <summary>An Expected deliverable was changed, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableChanged,
+
+    /// <summary>An Expected deliverable was removed, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableRemoved,
+
+    /// <summary>An Expected deliverable was handed over, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableHandedOver,
+
+    /// <summary>An Expected deliverable that was handed over was taken back, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableTakenBack,
+
+    /// <summary>An Expected deliverable was marked Not needed, with the values of <see cref="ExpectedDeliverableAdded" /> and the reason given.</summary>
+    ExpectedDeliverableNotNeeded,
+
+    /// <summary>An Expected deliverable marked Not needed was put back, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverablePutBack,
+
+    /// <summary>The review of an Expected deliverable approved it, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableApproved,
+
+    /// <summary>An Expected deliverable whose review had it in review or delivered is missing again, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableMissing,
+
+    /// <summary>Somebody else than named was asked to approve an Expected deliverable, with the values of <see cref="ExpectedDeliverableAdded" /> and the name of whoever was named as the reason.</summary>
+    ExpectedApproverReplaced,
 }

@@ -37,6 +37,9 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         .OrderBy(decision => decision.Id)
         .AsSplitQuery();
 
+    /// <summary>The Expected deliverables with their kinds.</summary>
+    private IQueryable<ExpectedDeliverable> WholeExpected => db.ExpectedDeliverables.Include(item => item.Kind).OrderBy(item => item.Id);
+
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         WholeReviews.SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
 
@@ -44,10 +47,10 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         (await FindStatesAsync([task], cancellationToken))[task.Id] with { Return = await types.ReadReturnAsync(task, cancellationToken) };
 
     public Task<IReadOnlyDictionary<long, TaskReviewState>> FindStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
-        StatesOfAsync(tasks, new ReviewSource(WholeReviews, WholeDecisions), cancellationToken);
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews, WholeDecisions, WholeExpected), cancellationToken);
 
     public Task<IReadOnlyDictionary<long, TaskReviewState>> ReadStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
-        StatesOfAsync(tasks, new ReviewSource(WholeReviews.AsNoTrackingWithIdentityResolution(), WholeDecisions.AsNoTrackingWithIdentityResolution()), cancellationToken);
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews.AsNoTrackingWithIdentityResolution(), WholeDecisions.AsNoTrackingWithIdentityResolution(), WholeExpected.AsNoTracking()), cancellationToken);
 
     public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
@@ -138,7 +141,8 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         long[] ids = tasks.Select(task => task.Id).ToArray();
         Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
         ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
-        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
+        ILookup<long, ExpectedDeliverable> expected = (await source.Expected.Where(item => ids.Contains(item.TaskId)).ToListAsync(cancellationToken)).ToLookup(item => item.TaskId);
+        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval) { Expected = expected[task.Id].ToList() });
     }
 
     /// <summary>Each of <paramref name="stored" /> as the reader sees it and, when <paramref name="canEdit" />, edits it.</summary>
@@ -200,6 +204,6 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
     }
 
-    /// <summary>The Work reviews and the Decision requests to read tasks' states from.</summary>
-    private readonly record struct ReviewSource(IQueryable<WorkReview> Reviews, IQueryable<DecisionRequest> Decisions);
+    /// <summary>The Work reviews, the Decision requests and the Expected deliverables to read tasks' states from.</summary>
+    private readonly record struct ReviewSource(IQueryable<WorkReview> Reviews, IQueryable<DecisionRequest> Decisions, IQueryable<ExpectedDeliverable> Expected);
 }

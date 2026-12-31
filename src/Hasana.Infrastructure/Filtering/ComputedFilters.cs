@@ -32,6 +32,17 @@ internal sealed class ComputedFilters(HasanaDbContext db, IOwedAnswers owedAnswe
         return task => (isUnaskedWanted && task.Review == null) || (task.Review != null && states.Contains(task.Review.State));
     }
 
+    public Expression<Func<TaskItem, bool>> ExpectedOutcomes(FilterCondition condition)
+    {
+        List<ExpectedOutcome> outcomes = condition.Named<ExpectedOutcome>();
+        bool isMissingWanted = outcomes.Contains(ExpectedOutcome.SomeMissing);
+        bool isDeliveredWanted = outcomes.Contains(ExpectedOutcome.AllDelivered);
+        IQueryable<ExpectedDeliverable> missing = db.ExpectedDeliverables.Where(ExpectedProgress.IS_MISSING);
+        IQueryable<ExpectedDeliverable> delivered = db.ExpectedDeliverables.Where(ExpectedProgress.IS_DELIVERED);
+        return task => (isMissingWanted && missing.Any(item => item.TaskId == task.Id))
+                       || (isDeliveredWanted && delivered.Any(item => item.TaskId == task.Id) && !missing.Any(item => item.TaskId == task.Id));
+    }
+
     public Expression<Func<TaskItem, bool>> StaleApprovals() => task => task.ClosedAt == null && task.Review != null && task.Review.HasStaleApproval;
 
     public Expression<Func<TaskItem, int>> LatestRound()

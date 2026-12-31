@@ -20,6 +20,9 @@ public enum FilterValueType
 
     DueVersusRequested,
 
+    /// <summary>What became of a task's Expected deliverables, by name.</summary>
+    ExpectedOutcome,
+
     /// <summary>A person, or the reader.</summary>
     Person,
 

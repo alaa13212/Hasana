@@ -3,7 +3,6 @@ using Hasana.Application.Jobs;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -20,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, IExpectedFollowUp expected, TimeProvider clock) : IReviewFollowUp
 {
     public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
         ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);
@@ -29,6 +28,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     {
         (TaskItem task, ReviewTransition transition, StatusChange? record) = traced;
         activity.Record(task, transition.Activity);
+        await expected.FollowAsync(task, transition, cancellationToken);
         bool didAwait = task.IsWithReviewers;
         transition.Reviews.NoteAwaitedOn(task, clock.GetUtcNow());
         long[] leadIds = transition.Reviews.IsLeftToLeads(task.IsClosed) ? (await db.ReadNearestLeadsAsync([task.AssigningTeamId], cancellationToken))[task.AssigningTeamId] : [];
@@ -83,8 +83,8 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
         }
 
-        if (new StatusStep(transition.PreviousStatus, task.Status, task.IsMilestone).IsCompletion && record is not { IsNoticeHeld: true })
-            await notices.ProduceToRequesterAsync(task, NoticeKind.TaskCompleted, cancellationToken);
+        if (transition.IsCompletionOf(task) && record is not { IsNoticeHeld: true })
+            await expected.TellCompletedAsync(task, transition.Reviews, cancellationToken);
 
         if (transition.PreviousStatus.IsClosed() || !task.IsClosed)
             return null;
@@ -134,7 +134,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         AssignmentPlacement placement = new(back.TeamId, back.PersonId);
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
         await notices.ProduceGivenAsync(GivenTask.Of(task, placement), cancellationToken);
-        task.Place(placement, clock.GetUtcNow());
+        task.Place(new AssignedPlacement(placement, null, clock.GetUtcNow()));
         task.LeaveIntake();
     }
 

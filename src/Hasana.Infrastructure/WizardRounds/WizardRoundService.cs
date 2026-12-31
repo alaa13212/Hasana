@@ -16,12 +16,13 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IWizardAsks wizardAsks, IWizardProgressReader progress, IActivityLog activity, INoticeProducer notices, IUploadIntake intake, ICurrentSession session, TimeProvider clock) : IWizardRoundService, IWizardAnswering
+internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IWizardAsks wizardAsks, IWizardProgressReader progress, IActivityLog activity, INoticeProducer notices, IUploadIntake intake, IExpectedMoves moves, ICurrentSession session, TimeProvider clock) : IWizardRoundService, IWizardAnswering
 {
     private const string EXTENSION_PATTERN = "%.json";
 
@@ -122,7 +123,12 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
                 if (kept is not null && isSameSet && set.FinishedRevision >= read.Revision)
                     return;
 
-                kept?.Delete(me, now);
+                if (kept is not null)
+                {
+                    kept.Delete(me, now);
+                    await moves.TakeBackAsync(kept, cancellationToken);
+                }
+
                 WizardAnswersFile record = WizardAnswersFile.Of(replies, replies.CountIn(answered.File.Round!));
                 record.RoundId = attachmentId;
                 record.IsByAgent = session.IsAgent;

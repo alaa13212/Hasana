@@ -235,7 +235,7 @@
     <value>Tasks assigned to it, open or closed</value>
   </data>
   <data name="TeamHindranceKindReviews" xml:space="preserve">
-    <value>Tasks it was asked to review</value>
+    <value>Tasks it was asked to review or is to approve</value>
   </data>
   <data name="TeamHindranceKindDecisions" xml:space="preserve">
     <value>Tasks it was asked to decide on</value>
@@ -270,8 +270,8 @@
   <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
     <value>Tasks waiting for its decision</value>
   </data>
-  <data name="TeamUseAssigning" xml:space="preserve">
-    <value>These assign to nobody until someone changes them:</value>
+  <data name="TeamUseTemplatesAndForms" xml:space="preserve">
+    <value>In these, nobody takes the team’s place until someone changes them:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
     <value>Task template in {0}</value>
@@ -2664,6 +2664,9 @@
   <data name="FeedModeReviews" xml:space="preserve">
     <value>Reviews</value>
   </data>
+  <data name="ReviewOfSubmitted" xml:space="preserve">
+    <value>asked for review of “{0}”</value>
+  </data>
   <data name="ReviewSubmitted" xml:space="preserve">
     <value>asked for review</value>
   </data>
@@ -2672,6 +2675,9 @@
   </data>
   <data name="DeliverableName" xml:space="preserve">
     <value>Deliverable name</value>
+  </data>
+  <data name="DeliverableNameOptional" xml:space="preserve">
+    <value>Deliverable name (optional)</value>
   </data>
   <data name="OptionalDeliverable" xml:space="preserve">
     <value>Optional</value>
@@ -3190,10 +3196,10 @@
     <value>Agent activity</value>
   </data>
   <data name="AgentActivityNote" xml:space="preserve">
-    <value>Hasana records that an agent acted, not which one. These are the changes to tasks and projects, status updates, comments, verdicts and answers to decision requests made by any of this person’s agents, where you can open the task or project. Some things are not recorded here, such as changes to portfolios and sections, comments on status updates, likes and tidying the Inbox.</value>
+    <value>Hasana records that an agent acted, not which one. These are the changes to tasks and projects, status updates, comments, requests for review, verdicts and answers to decision requests made by any of this person’s agents, where you can open the task or project. Some things are not recorded here, such as changes to portfolios and sections, comments on status updates, likes and tidying the Inbox.</value>
   </data>
   <data name="NoAgentActivity" xml:space="preserve">
-    <value>Nothing to show. No agent has changed, commented on or reviewed a task, or changed a project, that you can open since then.</value>
+    <value>Nothing to show. No agent has changed, commented on, reviewed or asked for a review of a task, or changed a project, that you can open since then.</value>
   </data>
   <data name="AgentCommented" xml:space="preserve">
     <value>commented</value>
@@ -3952,7 +3958,7 @@
     <value>Icon</value>
   </data>
   <data name="DeliverableKindOffered" xml:space="preserve">
-    <value>Offer it when asking for a review</value>
+    <value>Offer it for reviews and expected deliverables</value>
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>From {0}</value>
@@ -4908,6 +4914,9 @@
   <data name="FilterFieldLate" xml:space="preserve">
     <value>Late (excluding review wait)</value>
   </data>
+  <data name="FilterFieldExpectedDeliverables" xml:space="preserve">
+    <value>Expected deliverables</value>
+  </data>
   <data name="FilterFieldStaleApprovals" xml:space="preserve">
     <value>Stale approvals</value>
   </data>
@@ -5045,6 +5054,12 @@
   </data>
   <data name="ReviewStateWithdrawn" xml:space="preserve">
     <value>Request ended</value>
+  </data>
+  <data name="ExpectedOutcomeSomeMissing" xml:space="preserve">
+    <value>Some missing</value>
+  </data>
+  <data name="ExpectedOutcomeAllDelivered" xml:space="preserve">
+    <value>All delivered</value>
   </data>
   <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
     <value>Due after Requested</value>
@@ -10377,6 +10392,9 @@
   <data name="RuleFollowersHint" xml:space="preserve">
     <value>They can read the task and are not told that they were added. Anyone who stopped following it is left out.</value>
   </data>
+  <data name="RuleExpectedHint" xml:space="preserve">
+    <value>What the task has already, by the same name and kind, is not added again. A task can have at most {0}.</value>
+  </data>
   <data name="RuleAssignTo" xml:space="preserve">
     <value>Assign to</value>
   </data>
@@ -10926,6 +10944,9 @@
   <data name="RuleMissingTag" xml:space="preserve">
     <value>The tag {0}</value>
   </data>
+  <data name="RuleMissingDeliverableKind" xml:space="preserve">
+    <value>The kind of deliverable {0}</value>
+  </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>The project {0}</value>
   </data>
@@ -11084,6 +11105,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
     <value>A task is made by any form, or one is filled in on it</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredAny" xml:space="preserve">
+    <value>Everything expected of a task is delivered</value>
   </data>
   <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
     <value>A task is made by a form you choose, or it is filled in on it</value>
@@ -12174,6 +12198,9 @@
   <data name="RuleRunNoteNobodyMentioned" xml:space="preserve">
     <value>Added without a mention: the task had nobody to mention.</value>
   </data>
+  <data name="RuleRunNoteExpectedLimitReached" xml:space="preserve">
+    <value>Not all were added: a task can have at most 20 expected deliverables.</value>
+  </data>
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>The section was removed.</value>
   </data>
@@ -12251,6 +12278,9 @@
   </data>
   <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
     <value>Form filled in</value>
+  </data>
+  <data name="RuleTriggerKindExpectedDeliveredCause" xml:space="preserve">
+    <value>Everything expected delivered</value>
   </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>Date changed</value>
@@ -12543,6 +12573,9 @@
   <data name="RuleActionKindAddSubtasks" xml:space="preserve">
     <value>Add subtasks you name</value>
   </data>
+  <data name="RuleActionKindAddExpected" xml:space="preserve">
+    <value>Add expected deliverables</value>
+  </data>
   <data name="RuleActionKindCreateTask" xml:space="preserve">
     <value>Create a separate task you name</value>
   </data>
@@ -12587,6 +12620,15 @@
   </data>
   <data name="RuleActionSubtasks" xml:space="preserve">
     <value>Add subtasks: {0}</value>
+  </data>
+  <data name="RuleActionExpect" xml:space="preserve">
+    <value>Add expected deliverables: {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedBy" xml:space="preserve">
+    <value>approved by {0}</value>
+  </data>
+  <data name="RuleExpectedApprovedByAsker" xml:space="preserve">
+    <value>approved by whoever asks for the task</value>
   </data>
   <data name="RuleActionCreate" xml:space="preserve">
     <value>Create the task {0} in {1}</value>
@@ -12702,6 +12744,9 @@
   <data name="RuleSkippedUnknownTag" xml:space="preserve">
     <value>The tag was removed.</value>
   </data>
+  <data name="RuleSkippedUnknownDeliverableKind" xml:space="preserve">
+    <value>The kind of deliverable was removed.</value>
+  </data>
   <data name="RuleSkippedUnknownProject" xml:space="preserve">
     <value>The project was removed.</value>
   </data>
@@ -12719,6 +12764,9 @@
   </data>
   <data name="RuleSkippedClosedTaskDatesNotChanged" xml:space="preserve">
     <value>The task is closed, so its dates stay as they are.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>The task is closed, so its expected deliverables stay as they are.</value>
   </data>
   <data name="RuleSkippedRequestedDateNotAllowed" xml:space="preserve">
     <value>The task has a Requester, who alone changes this date.</value>
@@ -16362,6 +16410,9 @@
   <data name="RefusalAgentDueDateOnlyFromIntake" xml:space="preserve">
     <value>An agent can set a Due date this way only while it assigns a task from an Intake.</value>
   </data>
+  <data name="RefusalAgentHandOverUnclear" xml:space="preserve">
+    <value>An agent hands an expected deliverable over as one thing: a link, a file, an attachment or a deliverable.</value>
+  </data>
   <data name="RefusalInboxItemWaitsForAnswer" xml:space="preserve">
     <value>This item waits for your answer, so an agent cannot archive it. It can snooze it instead.</value>
   </data>
@@ -17005,7 +17056,22 @@
     <value>Does not apply</value>
   </data>
   <data name="RuleTryLimits" xml:space="preserve">
-    <value>This shows only which way the task goes. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
+    <value>This shows which way the task goes and which expected deliverables it would get. It does not wait for what starts the rule, and an action may still not be allowed when the rule runs.</value>
+  </data>
+  <data name="RuleTryAdds" xml:space="preserve">
+    <value>Would add: {0}</value>
+  </data>
+  <data name="RuleTryAddsSome" xml:space="preserve">
+    <value>Would add: {0}. There is no room for the rest: a task can have at most {1}.</value>
+  </data>
+  <data name="RuleTryAddsNone" xml:space="preserve">
+    <value>Would add nothing: the task has them all already.</value>
+  </data>
+  <data name="RuleTryAddsNoneFull" xml:space="preserve">
+    <value>Would add nothing: a task can have at most {0} expected deliverables.</value>
+  </data>
+  <data name="RuleTrySkips" xml:space="preserve">
+    <value>Would be skipped: {0}</value>
   </data>
   <data name="RuleTryRuns" xml:space="preserve">
     <value>The steps marked “Runs” would run.</value>
@@ -17360,5 +17426,278 @@
   </data>
   <data name="DailyRoutineRingWarningOther" xml:space="preserve">
     <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="ExpectedDeliverable" xml:space="preserve">
+    <value>Expected deliverable</value>
+  </data>
+  <data name="Deliverables" xml:space="preserve">
+    <value>Deliverables</value>
+  </data>
+  <data name="DeliveredCount" xml:space="preserve">
+    <value>{0} of {1} delivered</value>
+  </data>
+  <data name="ExpectedStateMissing" xml:space="preserve">
+    <value>Still to deliver</value>
+  </data>
+  <data name="ApprovesIt" xml:space="preserve">
+    <value>{0} approves it</value>
+  </data>
+  <data name="AddExpectedDeliverable" xml:space="preserve">
+    <value>Add an expected deliverable</value>
+  </data>
+  <data name="ChangeExpectedDeliverable" xml:space="preserve">
+    <value>Change the expected deliverable</value>
+  </data>
+  <data name="RemoveNamed" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="ExpectedKind" xml:space="preserve">
+    <value>What is expected</value>
+  </data>
+  <data name="SomethingElse" xml:space="preserve">
+    <value>Something else</value>
+  </data>
+  <data name="NameOptional" xml:space="preserve">
+    <value>Name (optional)</value>
+  </data>
+  <data name="NoteOptional" xml:space="preserve">
+    <value>Note (optional)</value>
+  </data>
+  <data name="WhoApprovesIt" xml:space="preserve">
+    <value>Who approves it</value>
+  </data>
+  <data name="NobodyApproves" xml:space="preserve">
+    <value>Nobody, handing it over is enough</value>
+  </data>
+  <data name="SomeoneElse" xml:space="preserve">
+    <value>Someone else…</value>
+  </data>
+  <data name="SomeoneElseApproves" xml:space="preserve">
+    <value>Someone else approves it</value>
+  </data>
+  <data name="ActivityExpectedDeliverableAdded" xml:space="preserve">
+    <value>added “{0}” to the expected deliverables</value>
+  </data>
+  <data name="ActivityExpectedDeliverableChanged" xml:space="preserve">
+    <value>changed “{0}” in the expected deliverables</value>
+  </data>
+  <data name="ActivityExpectedDeliverableRemoved" xml:space="preserve">
+    <value>removed “{0}” from the expected deliverables</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangeNotAllowed" xml:space="preserve">
+    <value>Only the side that asks for this task, and those who lead or dispatch for its team, change its expected deliverables.</value>
+  </data>
+  <data name="RefusalClosedTaskExpectedNotChanged" xml:space="preserve">
+    <value>Reopen the task before changing its expected deliverables.</value>
+  </data>
+  <data name="RefusalUnknownExpectedDeliverable" xml:space="preserve">
+    <value>This expected deliverable was removed.</value>
+  </data>
+  <data name="RefusalMissingExpectedDeliverableName" xml:space="preserve">
+    <value>Give it a name, or pick what kind it is.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNoteTooLong" xml:space="preserve">
+    <value>That note is too long.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableLimitReached" xml:space="preserve">
+    <value>A task can have at most 20 expected deliverables.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this meanwhile. What you left as it was now shows what they set. Save again to keep your changes.</value>
+  </data>
+  <data name="RefusalAssigneeNotApprover" xml:space="preserve">
+    <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
+  </data>
+  <data name="ExpectedStateDelivered" xml:space="preserve">
+    <value>Delivered</value>
+  </data>
+  <data name="ExpectedStateNotNeeded" xml:space="preserve">
+    <value>Not needed</value>
+  </data>
+  <data name="MarkDelivered" xml:space="preserve">
+    <value>Mark delivered</value>
+  </data>
+  <data name="MarkNamedDelivered" xml:space="preserve">
+    <value>Mark {0} delivered</value>
+  </data>
+  <data name="MarkNotNeeded" xml:space="preserve">
+    <value>Mark not needed</value>
+  </data>
+  <data name="WhyNotNeeded" xml:space="preserve">
+    <value>Why is it not needed?</value>
+  </data>
+  <data name="ForNamed" xml:space="preserve">
+    <value>for {0}</value>
+  </data>
+  <data name="AlreadyOnTask" xml:space="preserve">
+    <value>Already on the task</value>
+  </data>
+  <data name="TakeBack" xml:space="preserve">
+    <value>Take back</value>
+  </data>
+  <data name="TakeBackNamed" xml:space="preserve">
+    <value>Take back {0}</value>
+  </data>
+  <data name="PutBackNamed" xml:space="preserve">
+    <value>Put back {0}</value>
+  </data>
+  <data name="CloseMessageAbout" xml:space="preserve">
+    <value>Close the message about {0}</value>
+  </data>
+  <data name="ExpectedPutBackMeanwhile" xml:space="preserve">
+    <value>This was put back meanwhile.</value>
+  </data>
+  <data name="ActivityExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>handed over “{0}”</value>
+  </data>
+  <data name="ActivityExpectedDeliverableTakenBack" xml:space="preserve">
+    <value>took back “{0}”</value>
+  </data>
+  <data name="ActivityExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>marked “{0}” as not needed: {1}</value>
+  </data>
+  <data name="ActivityExpectedDeliverablePutBack" xml:space="preserve">
+    <value>put “{0}” back among the expected deliverables</value>
+  </data>
+  <data name="RefusalExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>This is handed over already. It has to be taken back first.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>This is marked as not needed. It has to be put back first.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNeedsReview" xml:space="preserve">
+    <value>This is handed over only with an approval.</value>
+  </data>
+  <data name="RefusalExpectedDeliverablePutBackNotAllowed" xml:space="preserve">
+    <value>Only the side that asks for this task, those who lead or dispatch for its team, and whoever marked this as not needed can put it back.</value>
+  </data>
+  <data name="RefusalMissingNotNeededReason" xml:space="preserve">
+    <value>Say why it is not needed.</value>
+  </data>
+  <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
+    <value>The reason is too long.</value>
+  </data>
+  <data name="ActivityExpectedDeliverableApproved" xml:space="preserve">
+    <value>approved “{0}”</value>
+  </data>
+  <data name="ActivityExpectedDeliverableMissing" xml:space="preserve">
+    <value>made “{0}” missing again</value>
+  </data>
+  <data name="ActivityExpectedApproverReplaced" xml:space="preserve">
+    <value>asked someone other than {1} to approve “{0}”</value>
+  </data>
+  <data name="RefusalExpectedDeliverableInReview" xml:space="preserve">
+    <value>This waits for its review. Cancel the request to change it.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNotHandedOver" xml:space="preserve">
+    <value>This is not handed over, so there is nothing to take back.</value>
+  </data>
+  <data name="ExpectedStateInReview" xml:space="preserve">
+    <value>In review</value>
+  </data>
+  <data name="ExpectedStateSentBack" xml:space="preserve">
+    <value>Sent back</value>
+  </data>
+  <data name="InRequestAbove" xml:space="preserve">
+    <value>In the request above</value>
+  </data>
+  <data name="RequestApprovalOf" xml:space="preserve">
+    <value>Request approval of {0}</value>
+  </data>
+  <data name="LinkPullRequest" xml:space="preserve">
+    <value>Link pull request</value>
+  </data>
+  <data name="PullRequestDetails" xml:space="preserve">
+    <value>Pull request details</value>
+  </data>
+  <data name="AnotherDeliverable" xml:space="preserve">
+    <value>Another deliverable</value>
+  </data>
+  <data name="AddNamedToRequest" xml:space="preserve">
+    <value>Add {0} to the request</value>
+  </data>
+  <data name="WhoeverAsks" xml:space="preserve">
+    <value>Whoever asks for the task</value>
+  </data>
+  <data name="PickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks</value>
+  </data>
+  <data name="AskerApprovesIt" xml:space="preserve">
+    <value>Whoever asks for the task approves it</value>
+  </data>
+  <data name="AskerNowApprovesIt" xml:space="preserve">
+    <value>{0}, who gave the task, approves it</value>
+  </data>
+  <data name="RoleApprovesIt" xml:space="preserve">
+    <value>Whoever has the role {0} approves it</value>
+  </data>
+  <data name="ApproverPickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks who approves it</value>
+  </data>
+  <data name="ExpectedDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="PickPersonTeamOrRole" xml:space="preserve">
+    <value>Pick a person, team or role</value>
+  </data>
+  <data name="FindPersonTeamOrRole" xml:space="preserve">
+    <value>Find a person, team or role</value>
+  </data>
+  <data name="AnotherApprover" xml:space="preserve">
+    <value>Another person, team or role…</value>
+  </data>
+  <data name="AnotherApproverApproves" xml:space="preserve">
+    <value>Another person, team or role approves it</value>
+  </data>
+  <data name="ApproverGone" xml:space="preserve">
+    <value>{0} can no longer approve it, so whoever hands it over picks who does.</value>
+  </data>
+  <data name="RuleApproverGone" xml:space="preserve">
+    <value>{0} can no longer approve it, so the rule skips this action until you pick someone else.</value>
+  </data>
+  <data name="ExpectedMissingOne" xml:space="preserve">
+    <value>{0} expected deliverable is missing: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedOne" xml:space="preserve">
+    <value>{0} expected deliverable is missing.</value>
+  </data>
+  <data name="SelectionMissingExpectedOne" xml:space="preserve">
+    <value>{0} selected task has expected deliverables missing.</value>
+  </data>
+  <data name="ExpectedMissingTwo" xml:space="preserve">
+    <value>{0} expected deliverables are missing: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedTwo" xml:space="preserve">
+    <value>{0} expected deliverables are missing.</value>
+  </data>
+  <data name="SelectionMissingExpectedTwo" xml:space="preserve">
+    <value>{0} selected tasks have expected deliverables missing.</value>
+  </data>
+  <data name="ExpectedMissingFew" xml:space="preserve">
+    <value>{0} expected deliverables are missing: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedFew" xml:space="preserve">
+    <value>{0} expected deliverables are missing.</value>
+  </data>
+  <data name="SelectionMissingExpectedFew" xml:space="preserve">
+    <value>{0} selected tasks have expected deliverables missing.</value>
+  </data>
+  <data name="ExpectedMissingMany" xml:space="preserve">
+    <value>{0} expected deliverables are missing: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedMany" xml:space="preserve">
+    <value>{0} expected deliverables are missing.</value>
+  </data>
+  <data name="SelectionMissingExpectedMany" xml:space="preserve">
+    <value>{0} selected tasks have expected deliverables missing.</value>
+  </data>
+  <data name="ExpectedMissingOther" xml:space="preserve">
+    <value>{0} expected deliverables are missing: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedOther" xml:space="preserve">
+    <value>{0} expected deliverables are missing.</value>
+  </data>
+  <data name="SelectionMissingExpectedOther" xml:space="preserve">
+    <value>{0} selected tasks have expected deliverables missing.</value>
   </data>
 </root>

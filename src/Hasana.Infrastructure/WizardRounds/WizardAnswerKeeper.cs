@@ -5,11 +5,12 @@ using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson person, ICurrentSession session, IWizardAsks asks, TimeProvider clock) : IWizardAnswerKeeper
+internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson person, ICurrentSession session, IWizardAsks asks, IExpectedMoves moves, TimeProvider clock) : IWizardAnswerKeeper
 {
     public async Task TakeOffAsync(Attachment file, CancellationToken cancellationToken)
     {
@@ -33,7 +34,10 @@ internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson pers
 
         IQueryable<Attachment> others = db.Attachments.Where(other => other.Answers!.RoundId == roundId && other.AddedById == file.AddedById && other.Id != file.Id);
         foreach (Attachment other in await others.ToListAsync(cancellationToken))
+        {
             other.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            await moves.TakeBackAsync(other, cancellationToken);
+        }
 
         WizardAnswerSet? set = await FindSetAsync(file, cancellationToken);
         if (set is null)

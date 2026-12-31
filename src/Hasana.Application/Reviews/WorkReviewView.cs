@@ -46,7 +46,7 @@ public sealed record WorkReviewView(
         List<ReviewOutcome> outcomes = deliverables.Where(deliverable => !deliverable.IsOptional).Select(deliverable => deliverable.Outcome).ToList();
         ReviewOutcome outcome = outcomes.Contains(ReviewOutcome.Rejected) ? ReviewOutcome.Rejected
             : outcomes.Contains(ReviewOutcome.ChangesRequested) ? ReviewOutcome.ChangesRequested
-            : outcomes.All(own => own == ReviewOutcome.Approved) ? ReviewOutcome.Approved
+            : outcomes.Count > 0 && outcomes.All(own => own == ReviewOutcome.Approved) ? ReviewOutcome.Approved
             : ReviewOutcome.Pending;
         return this with { Deliverables = deliverables, Outcome = outcome };
     }
@@ -55,8 +55,23 @@ public sealed record WorkReviewView(
     public WorkReviewView Changing(long deliverableId, Func<DeliverableView, DeliverableView> change) =>
         With(Deliverables.Select(deliverable => deliverable.Id == deliverableId ? change(deliverable) : deliverable).ToList());
 
+    /// <summary>The review as Expected deliverables that stood as <paramref name="before" /> says and stand as <paramref name="after" /> says now leave it: without those they let go of, unless approved.</summary>
+    public WorkReviewView LetGo(ExpectedDeliverablesView before, ExpectedDeliverablesView after) => this with
+    {
+        Deliverables = Deliverables.Select(deliverable => deliverable.Outcome != ReviewOutcome.Approved && before.StandingAs(deliverable.Id) is not null && after.StandingAs(deliverable.Id) is null
+            ? deliverable.SetAside()
+            : deliverable).ToList(),
+    };
+
     /// <summary>The review once <paramref name="person" /> cancelled its request.</summary>
     public WorkReviewView Cancelled(PersonSummary person) => this with { IsWithdrawn = true, CancelledBy = person, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
+
+    /// <summary>The review with those of <paramref name="asked" /> it does not hold under their name yet beside those it has, save one with the same id.</summary>
+    public WorkReviewView Joining(IReadOnlyList<DeliverableView> asked)
+    {
+        List<DeliverableView> added = asked.Where(part => !Deliverables.Any(own => own.IsPending && own.Id != part.Id && own.TypeId is null && own.Name == part.Name && own.Rounds[^1].Author.Id == part.Rounds[^1].Author.Id)).ToList();
+        return (this with { IsWithdrawn = false, CancelledBy = null }).With([.. Deliverables.Where(own => added.All(part => part.Id != own.Id)), .. added]);
+    }
 
     /// <summary>The review with those of <paramref name="asked" /> it does not wait for yet, each in place of the one of the same Review type.</summary>
     public WorkReviewView Asking(IReadOnlyList<DeliverableView> asked)

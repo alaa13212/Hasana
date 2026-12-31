@@ -324,7 +324,7 @@ public enum NoticeKind
     /// <summary>Someone other than a Rule commented on a task the recipient is assigned, asked for or follows, without mentioning them.</summary>
     TaskCommented,
 
-    /// <summary>The task the recipient asked for, no Milestone, was completed, by hand or by its review.</summary>
+    /// <summary>A task, no Milestone, was completed, by hand or by its review: the recipient asked for it, or is otherwise of its asking side and items they expect were missing.</summary>
     TaskCompleted,
 
     /// <summary>The recipient's task was given to another person or sent to a team.</summary>
@@ -347,4 +347,13 @@ public enum NoticeKind
 
     /// <summary>A Daily check came to be unable to run, which the recipient, a workspace admin, can repair.</summary>
     DailyCheckBroken,
+
+    /// <summary>Somebody changed the Expected deliverables of a task assigned to the recipient.</summary>
+    ExpectedDeliverablesChanged,
+
+    /// <summary>Somebody handed over the last missing Expected deliverable of a task the recipient asks for.</summary>
+    ExpectedDeliverablesHandedOver,
+
+    /// <summary>Somebody marked an Expected deliverable of a task the recipient asks for Not needed.</summary>
+    ExpectedDeliverableNotNeeded,
 }

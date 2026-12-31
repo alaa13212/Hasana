@@ -1,0 +1,16 @@
+@using Hasana.Domain.Reviews
+
+<span class="expected-mark @Look.MarkClass" aria-hidden="true">
+    @if (Look.Icon is { } icon)
+    {
+        <Icon Name="icon" Class="size-4"/>
+    }
+</span>
+
+@code {
+    /// <summary>Where what stands behind the circle stands.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedState State { get; set; }
+
+    private ExpectedStateLook Look => ExpectedStateLook.Of(State);
+}

@@ -23,6 +23,7 @@ public readonly record struct FilterFieldLook(FilterFieldGroup Group, IconName I
         FilterField.PushCount or FilterField.ShiftPushCount => new(FilterFieldGroup.Dates, IconName.Repeat),
         FilterField.ProjectStartDate or FilterField.TargetFinish => new(FilterFieldGroup.Dates, IconName.Calendar),
         FilterField.ReviewState or FilterField.Reviewer or FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.StaleApprovals => new(FilterFieldGroup.Reviews, IconName.Checks),
+        FilterField.ExpectedDeliverables => new(FilterFieldGroup.Reviews, IconName.Box),
         FilterField.CustomField => new(FilterFieldGroup.Custom, IconOf(option.CustomKind)),
         FilterField.Name or FilterField.Description => new(FilterFieldGroup.Details, IconName.LetterCase),
         FilterField.Milestone => new(FilterFieldGroup.Details, IconName.Milestone),

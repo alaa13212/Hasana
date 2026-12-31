@@ -1,0 +1,9 @@
+@inherits TemplateTaskFieldsBase
+@using Hasana.Application.TaskTemplates
+
+<ExpectedListField TForm="TemplateExpectedForm" Id="@Id" Items="Task.Expected" Options="Choices.ExpectedFor(Task)" ViewOf="Choices.ViewOf" FormOf="TemplateExpectedForm.From" DialogSection="@SectionOf(Id)"/>
+
+@code {
+    /// <summary>The section outlet outside the form that the dialog stands in, for the task whose fields have <paramref name="id" />.</summary>
+    public static string SectionOf(string id) => $"{id}-expected-dialog";
+}

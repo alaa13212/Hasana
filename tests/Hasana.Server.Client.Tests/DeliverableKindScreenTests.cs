@@ -599,15 +599,14 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_kind_that_carries_a_file_shows_no_link(string code)
+    public void A_kind_that_carries_a_file_is_said_once_and_shows_no_link(string code)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(DECK, string.Empty)));
-        review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
+        review.WaitForAssertion(() => Assert.Equal("Brand deck", review.Find("#deliverable-5 h4").TextContent));
 
-        Assert.Equal("Brand deck", review.Find("#deliverable-kind-5").TextContent.Trim());
-        Assert.Empty(review.FindAll("#deliverable-kind-5-link"));
+        Assert.Empty(review.FindAll("#deliverable-kind-5, #deliverable-kind-5-link"));
     }
 
     [Theory]

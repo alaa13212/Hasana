@@ -208,6 +208,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceBlockingTaskCompletedAsync(IReadOnlyCollection<TaskItem> blocked, CancellationToken cancellationToken) =>
         ProduceToOneEachAsync(blocked.Select(task => new OnePersonNotice(task, NoticeKind.BlockingTaskCompleted, task.AssigneeId)), cancellationToken);
 
+    public Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken) =>
+        ProduceToOneAsync(new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesChanged, task.AssigneeId), cancellationToken);
+
+    public Task ProduceExpectedHandedOverAsync(LastHandedOver last, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(last.ToldIds.Select(personId => new OnePersonNotice(last.Task, NoticeKind.ExpectedDeliverablesHandedOver, personId) { By = last.By }), cancellationToken);
+
+    public Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(expected.Task, NoticeKind.ExpectedDeliverableNotNeeded, personId) { Expected = expected.GoesBy }), cancellationToken);
+
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
         foreach (TaskItem task in await conflicts.AssignedInConflictAsync(taskIds, cancellationToken))
@@ -260,6 +269,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         Notice notice = new() { Kind = kind, ActorId = null, IsReminder = true, ShouldWaitForReminderHour = true, TaskId = task.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, [task.AssigneeId!.Value], ShouldIncludeActor: true)], cancellationToken);
     }
+
+    public Task ProduceCompletedAsync(IReadOnlyCollection<CompletedTask> completed, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(completed.SelectMany(done => done.AskingIds.Cast<long?>().Append(done.Task.RequesterId).Distinct(), (done, personId) => new OnePersonNotice(done.Task, NoticeKind.TaskCompleted, personId) { MissingExpected = done.Missing }), cancellationToken);
 
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
         ProduceToRequestersAsync([task], kind, cancellationToken);
@@ -790,7 +802,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         foreach (OnePersonNotice told in notices)
         {
             if (told.PersonId is { } personId)
-                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, At = clock.GetUtcNow() }, [personId]));
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.By is { } maker ? maker.PersonId : MakerId(), TaskId = told.Task.Id, Expected = told.Expected, MissingExpected = told.MissingExpected ?? [], At = clock.GetUtcNow() }, [personId]) { MakerKind = told.By?.Kind });
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -850,7 +862,17 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     /// <summary>What a notice tells of mentioning, and the ids of the people told of it otherwise.</summary>
     private readonly record struct Mentioning(Notice Notice, IReadOnlyList<MentionLink> Mentions, long[] AlreadyTold);
 
-    private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId);
+    private readonly record struct OnePersonNotice(TaskItem Task, NoticeKind Kind, long? PersonId)
+    {
+        /// <summary>What the Expected deliverable it tells of goes by; null for none.</summary>
+        public ExpectedDeliverableName? Expected { get; init; }
+
+        /// <summary>What the missing Expected deliverables of a completed task go by; null for none.</summary>
+        public IReadOnlyList<ExpectedDeliverableName>? MissingExpected { get; init; }
+
+        /// <summary>Who did what it tells of; null for whoever makes the change.</summary>
+        public Maker? By { get; init; }
+    }
 
     private readonly record struct ProjectNotice(Project Project, NoticeKind Kind, long[] PersonIds);
 

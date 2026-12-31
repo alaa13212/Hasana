@@ -36,7 +36,8 @@ internal sealed class TeamHindrances(HasanaDbContext db, IVisibility visibility)
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters();
         IQueryable<TaskItem> reviewed = tasks.Where(task => db.Deliverables.IgnoreQueryFilters().Any(deliverable => deliverable.Review.TaskId == task.Id
                                                                                                                   && (deliverable.TeamId == teamId || deliverable.Reviewers.Any(reviewer => reviewer.TeamId == teamId)))
-                                                            || db.RoundAsks.IgnoreQueryFilters().Any(ask => ask.TaskId == task.Id && ask.TeamId == teamId && ask.DecisionRoundId == null));
+                                                            || db.RoundAsks.IgnoreQueryFilters().Any(ask => ask.TaskId == task.Id && ask.TeamId == teamId && ask.DecisionRoundId == null)
+                                                            || db.ExpectedDeliverables.IgnoreQueryFilters().Any(expected => expected.TaskId == task.Id && expected.ApproverTeamId == teamId));
         IQueryable<TaskItem> decided = tasks.Where(task => db.DecisionRounds.IgnoreQueryFilters().Any(round => round.Request.TaskId == task.Id && round.TeamId == teamId)
                                                            || db.RoundAsks.IgnoreQueryFilters().Any(ask => ask.TaskId == task.Id && ask.TeamId == teamId && ask.DecisionRoundId != null));
         IQueryable<TaskItem> deleted = tasks.Where(task => task.DeletedAt != null && (task.AssigneeTeamId == teamId || reviewed.Any(other => other.Id == task.Id) || decided.Any(other => other.Id == task.Id)));

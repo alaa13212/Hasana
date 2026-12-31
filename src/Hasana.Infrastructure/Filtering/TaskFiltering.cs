@@ -43,6 +43,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.Status => Statuses(condition),
             FilterField.DueVersusRequested => Against(condition),
             FilterField.ReviewState => computed.ReviewStates(condition),
+            FilterField.ExpectedDeliverables => computed.ExpectedOutcomes(condition),
             FilterField.WhoMustAct => await computed.WhoMustActAsync(run.PeopleOf(condition), cancellationToken),
             FilterField.Late => ConditionExpressions.Flag(condition, db.IsLateOn(run.Calendar.Today)),
             FilterField.StaleApprovals => ConditionExpressions.Flag(condition, computed.StaleApprovals()),

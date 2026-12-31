@@ -1,0 +1,346 @@
+@using Hasana.Application.Attachments
+@using Hasana.Application.Refusals
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.GitHub
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ExpectedMark State="Item.State"/>
+<div class="expected-body">
+    <span id="@NameIdOf(Item.Id)" class="expected-name @(Item.State == ExpectedState.NotNeeded ? "line-through" : null)" tabindex="-1"><UserText Text="@Name"/></span>
+    @if (Item.State == ExpectedState.SentBack)
+    {
+        <span class="sr-only">@Localizer.Name(ExpectedState.SentBack)</span>
+    }
+    @if (Item.State == ExpectedState.NotNeeded)
+    {
+        <span class="expected-detail text-muted text-sm"><UserText Text="@Item.NotNeededReason"/></span>
+    }
+    else
+    {
+        <ExpectedDetail Item="Item"/>
+    }
+    @if (IsAsked)
+    {
+        <span id="@($"expected-asked-{Item.Id}")" class="expected-detail text-muted text-sm">@Localizer["InRequestAbove"]</span>
+    }
+    else if (Item.Approver is { } approver && IsApproverShown)
+    {
+        <span class="expected-approver text-muted text-sm">@Localizer.ApproverNow(approver, Item.ApproverNow)</span>
+    }
+    <HandedOverLinks HandedOver="@(Review is null || Deliverable is null ? Item.HandedOver : HandedOverView.From(Deliverable.Link))"/>
+</div>
+@if (_open is null && Item.Rights.CanTakeBack)
+{
+    <ActionButton Id="@($"take-back-expected-{Item.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["TakeBack"]" AriaLabel="@Localizer["TakeBackNamed", Name.Isolated()]" OnClick="OnTakeBack"/>
+}
+@if (_open is null && Item.Rights.CanPutBack)
+{
+    <ActionButton Id="@($"put-back-expected-{Item.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["PutBack"]" AriaLabel="@Localizer["PutBackNamed", Name.Isolated()]" OnClick="OnPutBack"/>
+}
+@if (_open is null && (Item.Rights.CanChange || Item.Rights.CanMarkNotNeeded))
+{
+    <MoreActionsMenu Id="@MenuId" Name="@Name" @bind-IsOpen="_isMenuOpen">
+        @if (Item.Rights.CanChange)
+        {
+            <MoreActionsItem Id="@(InlineForm<object>.OpenIdOf(ChangeId))" MenuId="@MenuId" Text="@Localizer["Edit"]" Icon="IconName.Pencil" OnClick="() => _changing!.OpenAsync()"/>
+        }
+        @if (Item.Rights.CanMarkNotNeeded)
+        {
+            <MoreActionsItem Id="@(InlineForm<object>.OpenIdOf(NotNeededId))" MenuId="@MenuId" Text="@Localizer.Name(ExpectedState.NotNeeded)" Icon="IconName.Minus" OnClick="() => _dismissing!.OpenAsync()"/>
+        }
+        @if (Item.Rights.CanChange)
+        {
+            <MoreActionsItem Id="@($"remove-expected-{Item.Id}")" MenuId="@MenuId" Text="@Localizer["Remove"]" Icon="IconName.Close" Class="menu-danger" OnClick="OnRemove"/>
+        }
+    </MoreActionsMenu>
+}
+@if (_open is ItemForm.HandOver || (_open is null && Item.Rights.CanHandOver))
+{
+    <div class="expected-hand-over">
+        <ExpectedHandOver Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" Link="_link" Send="SendLinkAsync" OnHandOver="HandOverAsync" OnOpen="isOpen => Follow(isOpen ? ItemForm.HandOver : null)" OnUntaken="OnUntaken" OnChanged="OnSaved"/>
+    </div>
+}
+@if (IsAskable && Item.Kind is not { Carries: DeliverableCarries.PullRequest })
+{
+    <div class="expected-hand-over">
+        <ActionButton Id="@AskIdOf(Item.Id)" Class="btn-outline btn-sm" Text="@Localizer["RequestApproval"]" AriaLabel="@Localizer["RequestApprovalOf", Name.Isolated()]" OnClick="OnAsk"/>
+        <ExpectedPicks Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" OnHandOver="HandOverAsync"/>
+    </div>
+}
+else if (_open is ItemForm.Link || IsAskable)
+{
+    <div class="expected-hand-over">
+        <InlineForm Id="@($"link-expected-{Item.Id}")" Title="@Localizer["LinkPullRequest"]" ButtonClass="btn-outline btn-sm" Model="_pull" Send="form => SendAsync(() => Link(form))" ButtonContent="LinkFace"
+                    FocusId="@($"link-expected-{Item.Id}-url")" IsUnsaved="() => _pull.PullRequestUrl != CancelledUrl" OnOpening="() => Follow(ItemForm.Link)" OnClosed="() => Follow(null)" OnAccepted="FinishAsync">
+            <TextField Id="@($"link-expected-{Item.Id}-url")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr" Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH" @bind-Value="_pull.PullRequestUrl"/>
+        </InlineForm>
+        <ExpectedPicks Id="@($"hand-over-expected-{Item.Id}")" Item="Item" Detail="Detail" OnHandOver="HandOverAsync"/>
+    </div>
+}
+@if (Untaken is { } untaken)
+{
+    <div class="expected-hand-over">
+        <FailedFiles Files="untaken.Files" SizeLimit="untaken.SizeLimit"/>
+    </div>
+}
+@if (_open is ItemForm.Change || (_open is null && Item.Rights.CanChange))
+{
+    <InlineForm @ref="_changing" Id="@ChangeId" IsOpenedElsewhere="true" OpenerId="@MoreActionsMenu.ButtonIdOf(MenuId)" Title="@Localizer["ChangeExpectedDeliverable"]" SubmitText="@Localizer["SaveChanges"]" Model="_edit.Form" Send="_ => SendAsync(() => Save(_edit))"
+                FocusId="@ExpectedDeliverableFields.PickedIdOf(ChangeId, _edit.Form)" IsUnsaved="() => _edit.IsChanged" OnOpening="OpenedAsync" OnClosed="() => Follow(null)" OnAccepted="FinishAsync">
+        <ExpectedDeliverableFields Id="@ChangeId" Form="_edit.Form" Options="Options" Changed="_edit.Item"/>
+    </InlineForm>
+}
+@if (_open is ItemForm.NotNeeded || (_open is null && Item.Rights.CanMarkNotNeeded))
+{
+    <InlineForm @ref="_dismissing" Id="@NotNeededId" IsOpenedElsewhere="true" OpenerId="@MoreActionsMenu.ButtonIdOf(MenuId)" Title="@Localizer["MarkNotNeeded"]" Model="_notNeeded" Send="form => SendAsync(() => MarkNotNeeded(form))"
+                FocusId="@($"{NotNeededId}-reason")" IsUnsaved="() => _notNeeded.Reason.Length > 0" OnOpening="() => Follow(ItemForm.NotNeeded)" OnClosed="() => Follow(null)" OnAccepted="FinishAsync">
+        <TextField Id="@($"{NotNeededId}-reason")" Label="@Localizer["WhyNotNeeded"]" IsWrapping="true" MaxLength="ExpectedDeliverable.MAX_REASON_LENGTH" @bind-Value="_notNeeded.Reason"/>
+    </InlineForm>
+}
+@if (Review is not null && Deliverable is { } reviewed)
+{
+    <div id="deliverable-@reviewed.Id" class="expected-review">@Review</div>
+}
+
+@code {
+    private ExpectedEdit _edit = null!;
+    private NewLinkForm _link = new();
+    private NotNeededForm _notNeeded = new();
+    private DeliverableForm _pull = new();
+    private InlineForm<ExpectedDeliverableForm>? _changing;
+    private InlineForm<NotNeededForm>? _dismissing;
+    private bool _isMenuOpen;
+
+    /// <summary>The form that is open; null for none.</summary>
+    private ItemForm? _open;
+
+    /// <summary>What is typed in the open form; null while none is open.</summary>
+    private ExpectedWords? _words;
+
+    /// <summary>The Expected deliverable, as the task shows it.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableView Item { get; set; } = null!;
+
+    /// <summary>Its task as it was last read.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The Deliverable whose review says where it stands, or did; null for none.</summary>
+    [Parameter]
+    public DeliverableView? Deliverable { get; set; }
+
+    /// <summary>That review; null when it has none to show, or that shows elsewhere.</summary>
+    [Parameter]
+    public RenderFragment? Review { get; set; }
+
+    /// <summary>Whether it is in the request the person is writing.</summary>
+    [Parameter]
+    public bool IsAsked { get; set; }
+
+    /// <summary>Runs when the person asks for its approval.</summary>
+    [Parameter]
+    public EventCallback OnAsk { get; set; }
+
+    /// <summary>Sends the pull request it is to the server, failing with the reason that is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<DeliverableForm, Task> Link { get; set; } = null!;
+
+    /// <summary>What the person picks from to change it.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableOptions Options { get; set; } = ExpectedDeliverableOptions.NONE;
+
+    /// <summary>What is typed in the forms open in the list, which holds that of the form open here.</summary>
+    [Parameter, EditorRequired]
+    public ICollection<ExpectedWords> Words { get; set; } = [];
+
+    /// <summary>Sends an edit to the server, failing with the reason it is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<ExpectedEdit, Task> Save { get; set; } = null!;
+
+    /// <summary>Sends the reason it is Not needed to the server, failing with the reason that is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<NotNeededForm, Task> MarkNotNeeded { get; set; } = null!;
+
+    /// <summary>Sends a link to hand it over as to the server, failing with the reason it is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<NewLinkForm, Task> SendLink { get; set; } = null!;
+
+    /// <summary>The file sent for it that the server did not take; null for none.</summary>
+    [Parameter]
+    public UntakenFiles? Untaken { get; set; }
+
+    /// <summary>Runs with the file the server did not take, and with none as another sets off.</summary>
+    [Parameter]
+    public EventCallback<UntakenFiles> OnUntaken { get; set; }
+
+    /// <summary>Runs with what the person picks to hand it over as.</summary>
+    [Parameter]
+    public EventCallback<PickedHandOver> OnHandOver { get; set; }
+
+    /// <summary>Runs when the person takes it back.</summary>
+    [Parameter]
+    public EventCallback OnTakeBack { get; set; }
+
+    /// <summary>Runs when the person puts it back among what is needed.</summary>
+    [Parameter]
+    public EventCallback OnPutBack { get; set; }
+
+    /// <summary>Runs as the form that changes it opens.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+
+    /// <summary>Runs once the server took what a form sent, or refused a file.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    /// <summary>Runs once what a form sent is refused, whose words are then to be kept.</summary>
+    [Parameter]
+    public EventCallback OnRefused { get; set; }
+
+    /// <summary>Runs when the person takes it off the list.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    private string Name => Localizer.ExpectedName(Item.GoesBy);
+
+    private string MenuId => $"expected-actions-{Item.Id}";
+
+    private string ChangeId => $"change-expected-{Item.Id}";
+
+    private string NotNeededId => $"not-needed-expected-{Item.Id}";
+
+    /// <summary>Whether a button asks for its review.</summary>
+    private bool IsAskable => _open is null && !IsAsked && Item.IsAskable;
+
+    /// <summary>Whether it says who is to approve it: while it is left to deliver, unless its review names them already.</summary>
+    private bool IsApproverShown => Item.IsLeftToDeliver && (Item.State == ExpectedState.Missing || !IsNamedInReview);
+
+    /// <summary>Whether the review names whoever is to approve it among those asked, or whoever hands it over names somebody and did.</summary>
+    private bool IsNamedInReview => Item.ApproverNow is { Who: var approver }
+        ? approver.TeamId is { } teamId ? Deliverable?.Team?.Id == teamId : Deliverable?.Reviewers.Any(reviewer => reviewer.Person.Id == approver.PersonId) == true
+        : !Item.IsAskable;
+
+    /// <summary>The address of the pull request whose review was cancelled; empty for none.</summary>
+    private string CancelledUrl => DeliverableForm.For(Item, Detail.Review).PullRequestUrl;
+
+    /// <summary>The words that link its pull request, with its own name for a screen reader.</summary>
+    private RenderFragment LinkFace => __builder =>
+    {
+        <span>@Localizer["LinkPullRequest"]</span>
+        @if (Item.Name.Length > 0)
+        {
+            <span class="sr-only">@(" ")@Localizer.WithUserText("ForNamed", Item.Name)</span>
+        }
+    };
+
+    /// <summary>The element id of the name of the Expected deliverable with <paramref name="id" />.</summary>
+    public static string NameIdOf(long id) => $"expected-name-{id}";
+
+    /// <summary>The element id of the button that asks approval of the Expected deliverable with <paramref name="id" />.</summary>
+    public static string AskIdOf(long id) => $"ask-expected-{id}";
+
+    protected override void OnParametersSet()
+    {
+        if (_open is null && _edit?.Item != Item)
+            StartAnew();
+    }
+
+    private Task OpenedAsync()
+    {
+        Follow(ItemForm.Change);
+        return OnOpening.InvokeAsync();
+    }
+
+    /// <summary>Notes that <paramref name="open" /> is the form that is open now, null once it closed, and keeps what is typed in it.</summary>
+    private void Follow(ItemForm? open)
+    {
+        _open = open;
+        if (_words is not null)
+            Words.Remove(_words);
+
+        _words = null;
+        if (open is not { } form)
+        {
+            StartAnew();
+            return;
+        }
+
+        (ExpectedEdit edit, NewLinkForm link, NotNeededForm notNeeded, DeliverableForm pull) = (_edit, _link, _notNeeded, _pull);
+        _words = new ExpectedWords(Item, form switch
+        {
+            ItemForm.Change => () => edit.IsChanged ? WordsOf(edit) : string.Empty,
+            ItemForm.HandOver => () => string.Join('\n', new[] { link.Name, link.Url }.Where(text => text.Length > 0)),
+            ItemForm.Link => () => pull.PullRequestUrl,
+            _ => () => notNeeded.Reason,
+        });
+        Words.Add(_words);
+    }
+
+    /// <summary>The name and note that <paramref name="edit" /> holds, the kind's name for one without its own.</summary>
+    private string WordsOf(ExpectedEdit edit)
+    {
+        ExpectedDeliverableView typed = edit.Item.Changed(edit.Form, Options);
+        string name = Localizer.ExpectedName(typed.GoesBy);
+        return typed.Note.Length > 0 ? $"{name}\n{typed.Note}" : name;
+    }
+
+    private void StartAnew()
+    {
+        _edit = ExpectedEdit.Of(Item, Detail.Id);
+        _link = new NewLinkForm { Place = new AttachmentPlace { TaskId = Detail.Id, ExpectedDeliverableId = Item.Id } };
+        _pull = DeliverableForm.For(Item, Detail.Review);
+        _notNeeded = new NotNeededForm { Expected = new ExpectedDeliverableKey(Detail.Id, Item.Id) };
+    }
+
+    private Task SendLinkAsync(NewLinkForm link) => SendAsync(() => SendLink(link));
+
+    /// <summary>Runs <paramref name="send" /> with what is typed in the open form, which is kept only when that is refused.</summary>
+    private async Task SendAsync(Func<Task> send)
+    {
+        ExpectedWords? words = _words;
+        if (words is null)
+        {
+            await send();
+            return;
+        }
+
+        words.IsSending = true;
+        try
+        {
+            await send();
+            Words.Remove(words);
+        }
+        catch (RefusedException)
+        {
+            words.IsSending = false;
+            await OnRefused.InvokeAsync();
+            throw;
+        }
+    }
+
+    private Task HandOverAsync(PickedHandOver picked)
+    {
+        Follow(null);
+        return OnHandOver.InvokeAsync(picked);
+    }
+
+    private Task FinishAsync()
+    {
+        Follow(null);
+        return OnSaved.InvokeAsync();
+    }
+
+    /// <summary>A form about the item, one of which is open at a time.</summary>
+    private enum ItemForm
+    {
+        Change,
+        HandOver,
+        Link,
+        NotNeeded,
+    }
+}

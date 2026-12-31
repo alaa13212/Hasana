@@ -363,11 +363,11 @@ _Avoid_: Review requester (that is the review's Author)
 The date the Requester needs a task delivered.
 
 **Due date**:
-The date a team commits to deliver a task, against which lateness is measured. It is paused while the task waits on reviewers or a decider and nothing is back with the assignee (see Due date pause).
+The date a team commits to deliver a task, against which lateness is measured. It is paused while the task waits on reviewers or a decider and nothing is back or left with the assignee (see Due date pause).
 _Avoid_: Committed date (in screens; the requirements use it as a synonym)
 
 **Due date pause**:
-The time a task waits on the reviewers of a Work review or the decider of a Decision request, while its Due date stands still and it is not late. When it ends, the Due date and Original due date normally move out by the paused Working days, at least one unless such waiting already moved the Due date that day; optional Deliverables never affect it.
+The time a task waits on the reviewers of a Work review or the decider of a Decision request, with nothing left for the assignee to deliver, while its Due date stands still and it is not late. When it ends, the Due date and Original due date normally move out by the paused Working days, at least one unless such waiting already moved the Due date that day; optional Deliverables never affect it.
 _Avoid_: Freeze, hold
 
 **Working day**:
@@ -416,7 +416,7 @@ A saved task of one project or Project template, with its subtasks, that new tas
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review; with nobody assigned, the Requester decides, else the person asking.
+The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and gets it back once they or their team approved its Work review and no Expected deliverable is missing; with nobody assigned, the Requester decides, else the person asking.
 
 **Follower**:
 A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
@@ -506,7 +506,7 @@ _Avoid_: New (that is an unseen Inbox item), Inbox
 What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, stalled ones left to them as lead, and open tasks of theirs not waiting on others. A quick filter, not a group. One no longer waiting is marked **Back to you** unless a lead has the move. An open task says it to who it waits for: a triager, its Requester, a review's Author or a lead.
 
 **Waiting on others** (tasks):
-The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
+The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers and nothing left to deliver.
 
 **Home page**:
 The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, on a row of its own when its neighbour has something to show, and a member without work first sees what they can begin with.
@@ -523,7 +523,7 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, one Intake or their own My Tasks, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, which have in common their kind, their day and the person they come from, or the Rules of one project, one Intake or their own My Tasks; outside requests group by their Form. Not every item groups, and one that asks the member for an answer never does.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
@@ -550,13 +550,16 @@ A Review asking whether the task's output is good to use or merge, in one or mor
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. An optional one is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Deliverable kind**:
-A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work named by its Author.
+A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name.
+
+**Expected deliverable**:
+One thing wanted from a task at the least, listed on it by its asking side or a Rule, or on the task a Task template makes; not a Deliverable, which is work under review.
 
 **Reviewer**:
 A person named to give a verdict on a Deliverable, never its Author. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer, **Decline to review**.
 
 **Required reviewer**:
-A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own submission, nor on a Pull request.
+A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own work, nor on a Pull request.
 
 **Stand-in**:
 A teammate who took a Required reviewer's review over, and whose Approve counts as theirs on that Deliverable, in its later rounds too.

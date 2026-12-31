@@ -36,7 +36,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             long authorId = session.RequirePersonId();
             DecisionRequest? sentBack = form.DecisionRequestId is { } id ? Require(state, id) : null;
             if (sentBack is not null)
-                sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+                sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed))?.ToRefusal().Throw();
 
             TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.DecisionRequest), cancellationToken) : null;
             List<MentionLink> mentioned = context.Value.Mentions(cancellationToken).Except(sentBack?.CurrentRound.Context.Mentions(cancellationToken) ?? []).ToList();
@@ -70,7 +70,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId ?? 0);
             long personId = session.RequirePersonId();
-            request.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed)).ThrowIfDenied();
+            request.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed))?.ToRefusal().Throw();
 
             DecisionRound round = request.CurrentRound;
             long? previousDeciderId = round.DeciderId;
@@ -119,7 +119,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
     {
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         DecisionRequest request = Require(state, form.DecisionRequestId);
-        request.CheckWithdraw(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed)).ThrowIfDenied();
+        request.CheckWithdraw(new ReviewViewer(session.RequirePersonId(), CanChange: true, task.IsClosed))?.ToRefusal().Throw();
 
         ReviewTransition transition = new ReviewedTask(task, state).WithdrawDecisionRequest(request, clock.GetUtcNow());
         await followUp.ApplyAsync(task, transition, cancellationToken);
@@ -135,7 +135,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             long callerId = session.RequirePersonId();
             long targetId = form.TargetId!.Value;
             bool canRoute = request.CurrentRound.TeamId is { } teamId && (await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.Dispatch);
-            request.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId).ThrowIfDenied();
+            request.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId)?.ToRefusal().Throw();
 
             string teamName = await reviewers.PrepareRoutingAsync(task,
                 new RoutingValidation(request.CurrentRound.TeamId!.Value, request.CurrentRound.AuthorId, targetId, []),

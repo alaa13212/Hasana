@@ -8,6 +8,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
@@ -62,6 +63,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         [nameof(TaskRow.AssigneeTeamName)] = task => task with { AssigneeTeamName = "Art" },
         [nameof(TaskRow.CreatedAt)] = task => task with { CreatedAt = IN_JUNE },
         [nameof(TaskRow.ClosedAt)] = task => task with { ClosedAt = IN_JUNE },
+        [nameof(TaskRow.Expected)] = task => task with { Expected = new ExpectedProgress(1, 3) },
         [nameof(TaskRow.Likes)] = task => task with { Likes = new LikesView(["Huda Karim", "Mona Al-Saud"], true) },
         [nameof(TaskRow.Facets)] = task => task.Showing(new TaskRowFacets([new TagSummary(1, "Bug", TagColour.Red)], [])),
     };

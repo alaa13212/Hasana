@@ -1,0 +1,21 @@
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (KindBeside is { } kind)
+{
+    <span class="expected-detail text-muted text-sm"><UserText Text="@kind"/>@if (Item.Note.Length > 0) {<text> · </text><UserText Text="@Item.Note"/>}</span>
+}
+else if (Item.Note.Length > 0)
+{
+    <span class="expected-detail text-muted text-sm"><UserText Text="@Item.Note"/></span>
+}
+
+@code {
+    /// <summary>The Expected deliverable whose kind and note are shown.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableView Item { get; set; } = null!;
+
+    /// <summary>The name of its kind when it goes by one of its own; null otherwise.</summary>
+    private string? KindBeside => Item is { Name.Length: > 0, Kind: { } kind } ? Localizer.KindName(kind.Carries, kind.Name) : null;
+}

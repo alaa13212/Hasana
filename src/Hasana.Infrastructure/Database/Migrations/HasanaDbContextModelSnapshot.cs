@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231032655_DailyChecksAndRoutine";
+    public override string LastMigrationId => "20261231100118_MarkReviewsAskedByAgents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3635,6 +3635,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("daily_check_id");
 
+                b.Property<int?>("ExpectedCarries")
+                    .HasColumnType("integer")
+                    .HasColumnName("expected_carries");
+
+                b.Property<string>("ExpectedName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("expected_name");
+
                 b.Property<string>("FileName")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3692,6 +3701,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("MappingRows")
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
+
+                b.Property<string>("MissingExpected")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("missing_expected");
 
                 b.PrimitiveCollection<long[]>("OtherCommentIds")
                     .IsRequired()
@@ -6562,6 +6575,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_awaited");
 
+                b.Property<bool>("IsLetGo")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_let_go");
+
                 b.Property<bool>("IsOptional")
                     .HasColumnType("boolean")
                     .HasColumnName("is_optional");
@@ -6720,6 +6737,95 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("deliverable_kinds");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.ExpectedDeliverable", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("ApproverId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_id");
+
+                b.Property<int?>("ApproverKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("approver_kind");
+
+                b.Property<long?>("ApproverTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_team_id");
+
+                b.Property<long?>("AttachmentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("attachment_id");
+
+                b.Property<long?>("DeliverableId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deliverable_id");
+
+                b.Property<long?>("KindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("kind_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<long?>("NotNeededById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("not_needed_by_id");
+
+                b.Property<string>("NotNeededReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("not_needed_reason");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_expected_deliverables");
+
+                b.HasIndex("ApproverId")
+                    .HasDatabaseName("ix_expected_deliverables_approver_id");
+
+                b.HasIndex("ApproverTeamId")
+                    .HasDatabaseName("ix_expected_deliverables_approver_team_id");
+
+                b.HasIndex("AttachmentId")
+                    .HasDatabaseName("ix_expected_deliverables_attachment_id");
+
+                b.HasIndex("DeliverableId")
+                    .HasDatabaseName("ix_expected_deliverables_deliverable_id");
+
+                b.HasIndex("KindId")
+                    .HasDatabaseName("ix_expected_deliverables_kind_id");
+
+                b.HasIndex("NotNeededById")
+                    .HasDatabaseName("ix_expected_deliverables_not_needed_by_id");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_expected_deliverables_task_id");
+
+                b.ToTable("expected_deliverables");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
             {
                 b.Property<long>("DeliverableId")
@@ -6807,6 +6913,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsApprovedByMerge")
                     .HasColumnType("boolean")
                     .HasColumnName("is_approved_by_merge");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
 
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")
@@ -7157,6 +7267,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("has_stale_approval");
 
+                b.Property<bool>("IsObjectionSetAside")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_objection_set_aside");
+
+                b.Property<bool>("IsReturnHeld")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_return_held");
+
+                b.Property<long?>("PassedHandOffId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("passed_hand_off_id");
+
                 b.Property<DateTimeOffset?>("ReturnedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("returned_at");
@@ -7381,6 +7503,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
+
+                b.Property<string>("Expected")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("expected");
 
                 b.Property<DateOnly?>("FieldDate")
                     .HasColumnType("date")
@@ -7833,6 +7959,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("day_unit");
+
+                b.Property<string>("Expected")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("expected");
 
                 b.Property<DateOnly?>("FieldDate")
                     .HasColumnType("date")
@@ -8532,6 +8662,72 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("template_dependencies");
             });
 
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateExpectedDeliverable", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("ApproverId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_id");
+
+                b.Property<int?>("ApproverKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("approver_kind");
+
+                b.Property<long?>("ApproverRoleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_role_id");
+
+                b.Property<long?>("ApproverTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("approver_team_id");
+
+                b.Property<long?>("KindId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("kind_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_template_expected_deliverables");
+
+                b.HasIndex("ApproverId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_id");
+
+                b.HasIndex("ApproverRoleId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_role_id");
+
+                b.HasIndex("ApproverTeamId")
+                    .HasDatabaseName("ix_template_expected_deliverables_approver_team_id");
+
+                b.HasIndex("KindId")
+                    .HasDatabaseName("ix_template_expected_deliverables_kind_id");
+
+                b.HasIndex("TaskTemplateTaskId")
+                    .HasDatabaseName("ix_template_expected_deliverables_task_template_task_id");
+
+                b.ToTable("template_expected_deliverables");
+            });
+
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
             {
                 b.Property<long>("TaskTemplateTaskId")
@@ -8825,6 +9021,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsNoticeHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_notice_held");
+
+                b.Property<long?>("LastAssignedByIdBefore")
+                    .HasColumnType("bigint")
+                    .HasColumnName("last_assigned_by_id_before");
 
                 b.Property<long?>("RequesterIdAfter")
                     .HasColumnType("bigint")
@@ -9977,6 +10177,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
 
+                b.Property<long?>("LastAssignedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("last_assigned_by_id");
+
                 b.Property<DateOnly?>("MilestoneLateToldFor")
                     .HasColumnType("date")
                     .HasColumnName("milestone_late_told_for");
@@ -10108,6 +10312,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("DeletedById")
                     .HasDatabaseName("ix_tasks_deleted_by_id");
+
+                b.HasIndex("LastAssignedById")
+                    .HasDatabaseName("ix_tasks_last_assigned_by_id");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_tasks_project_id");
@@ -13457,6 +13664,64 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Team");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Reviews.ExpectedDeliverable", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Approver")
+                    .WithMany()
+                    .HasForeignKey("ApproverId")
+                    .HasConstraintName("fk_expected_deliverables_people_approver_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "ApproverTeam")
+                    .WithMany()
+                    .HasForeignKey("ApproverTeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_expected_deliverables_teams_approver_team_id");
+
+                b.HasOne("Hasana.Domain.Attachments.Attachment", "Attachment")
+                    .WithMany()
+                    .HasForeignKey("AttachmentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_expected_deliverables_attachments_attachment_id");
+
+                b.HasOne("Hasana.Domain.Reviews.Deliverable", "Deliverable")
+                    .WithMany()
+                    .HasForeignKey("DeliverableId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_expected_deliverables_deliverables_deliverable_id");
+
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "Kind")
+                    .WithMany()
+                    .HasForeignKey("KindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_expected_deliverables_deliverable_kinds_kind_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "NotNeededBy")
+                    .WithMany()
+                    .HasForeignKey("NotNeededById")
+                    .HasConstraintName("fk_expected_deliverables_people_not_needed_by_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_expected_deliverables_tasks_task_id");
+
+                b.Navigation("Approver");
+
+                b.Navigation("ApproverTeam");
+
+                b.Navigation("Attachment");
+
+                b.Navigation("Deliverable");
+
+                b.Navigation("Kind");
+
+                b.Navigation("NotNeededBy");
+
+                b.Navigation("Task");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Reviews.ReviewReviewer", b =>
             {
                 b.HasOne("Hasana.Domain.Reviews.Deliverable", "Deliverable")
@@ -13995,6 +14260,49 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("BlockedTask");
 
                 b.Navigation("BlockingTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateExpectedDeliverable", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Approver")
+                    .WithMany()
+                    .HasForeignKey("ApproverId")
+                    .HasConstraintName("fk_template_expected_deliverables_people_approver_id");
+
+                b.HasOne("Hasana.Domain.ProjectTemplates.ProjectTemplateRole", "ApproverRole")
+                    .WithMany()
+                    .HasForeignKey("ApproverRoleId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_template_expected_deliverables_project_template_roles_appro");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "ApproverTeam")
+                    .WithMany()
+                    .HasForeignKey("ApproverTeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_template_expected_deliverables_teams_approver_team_id");
+
+                b.HasOne("Hasana.Domain.Reviews.DeliverableKind", "Kind")
+                    .WithMany()
+                    .HasForeignKey("KindId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_template_expected_deliverables_deliverable_kinds_kind_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Expected")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_expected_deliverables_task_template_tasks_task_tem");
+
+                b.Navigation("Approver");
+
+                b.Navigation("ApproverRole");
+
+                b.Navigation("ApproverTeam");
+
+                b.Navigation("Kind");
+
+                b.Navigation("TaskTemplateTask");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
@@ -14735,6 +15043,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ImportLoadId")
                     .HasConstraintName("fk_tasks_import_loads_import_load_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "LastAssignedBy")
+                    .WithMany()
+                    .HasForeignKey("LastAssignedById")
+                    .HasConstraintName("fk_tasks_people_last_assigned_by_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
@@ -14769,6 +15082,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DeletedBy");
 
                 b.Navigation("ImportLoad");
+
+                b.Navigation("LastAssignedBy");
 
                 b.Navigation("Parent");
 
@@ -15351,6 +15666,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
 
                 b.Navigation("BlockedBy");
+
+                b.Navigation("Expected");
 
                 b.Navigation("Fields");
 

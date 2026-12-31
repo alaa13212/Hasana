@@ -13,6 +13,9 @@ internal interface IRuleTriggers
     /// <summary>Notes that a save asked <paramref name="asked" /> for answers, to be queued for with the next save.</summary>
     void NoteAsked(IReadOnlyCollection<NewlyAsked> asked);
 
+    /// <summary>Notes that nothing expected of the task with <paramref name="taskId" /> is missing any more, to be queued for with the next save.</summary>
+    void NoteDelivered(long taskId);
+
     /// <summary>Queues a <see cref="RunRules" /> for each noted task whose projects, whose Intake while it waits there, or whose people on their My Tasks have Rules it starts, once the save ran; for a change a Rule made, only Rules that others may set off, and none that led to it.</summary>
     Task QueueAsync(CancellationToken cancellationToken);
 

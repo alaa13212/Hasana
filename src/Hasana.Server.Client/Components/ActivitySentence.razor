@@ -5,6 +5,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.People
+@using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -121,8 +122,21 @@
         ActivityKind.WizardRoundClosed => Localizer.WithUserText("ActivityWizardRoundClosed", Entry.To!),
         ActivityKind.WizardRoundReopened => Localizer.WithUserText("ActivityWizardRoundReopened", Entry.To!),
         ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
+        ActivityKind.ExpectedDeliverableAdded => Localizer.WithUserText("ActivityExpectedDeliverableAdded", ExpectedName),
+        ActivityKind.ExpectedDeliverableChanged => Localizer.WithUserText("ActivityExpectedDeliverableChanged", ExpectedName),
+        ActivityKind.ExpectedDeliverableHandedOver => Localizer.WithUserText("ActivityExpectedDeliverableHandedOver", ExpectedName),
+        ActivityKind.ExpectedDeliverableTakenBack => Localizer.WithUserText("ActivityExpectedDeliverableTakenBack", ExpectedName),
+        ActivityKind.ExpectedDeliverableNotNeeded => Localizer.WithUserText("ActivityExpectedDeliverableNotNeeded", ExpectedName, Entry.Reason!),
+        ActivityKind.ExpectedDeliverablePutBack => Localizer.WithUserText("ActivityExpectedDeliverablePutBack", ExpectedName),
+        ActivityKind.ExpectedDeliverableApproved => Localizer.WithUserText("ActivityExpectedDeliverableApproved", ExpectedName),
+        ActivityKind.ExpectedDeliverableMissing => Localizer.WithUserText("ActivityExpectedDeliverableMissing", ExpectedName),
+        ActivityKind.ExpectedApproverReplaced => Localizer.WithUserText("ActivityExpectedApproverReplaced", ExpectedName, Entry.Reason!),
+        ActivityKind.ExpectedDeliverableRemoved => Localizer.WithUserText("ActivityExpectedDeliverableRemoved", ExpectedName),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
+
+    /// <summary>The name of the Expected deliverable the entry is about, or of the built-in kind it goes by.</summary>
+    private string ExpectedName => Localizer.ExpectedName(new ExpectedDeliverableName(Entry.To, Entry.From is { } carries ? Enum.Parse<DeliverableCarries>(carries) : null));
 
     /// <summary>A Custom field's value as the activity holds <paramref name="value" />, a date or a duration in the reader's language.</summary>
     private string ValueText(string value) => Entry.ValueKind switch

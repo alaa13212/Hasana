@@ -27,6 +27,7 @@ using Hasana.Server.Apis.Extensions;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
 namespace Hasana.Server.Apis.Tests;
@@ -204,6 +205,109 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(BY_GITHUB, Assert.Single(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved).Actor);
         ActivityGridView grid = await _workspace.Server.Api<IActivityGridService>(_sara.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Project, _project) }, Ct);
         Assert.Equal((FinishedWorkKind.TaskClosed, 1), Assert.Single(grid.Days).Counts.Select(count => (count.Kind, count.Count)).Single());
+    }
+
+    [Fact]
+    public async Task An_agent_asks_GitHub_for_the_approval_of_an_expected_Pull_request_naming_nobody()
+    {
+        await ConnectAsync();
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_sara.Browser)).AccessToken);
+
+        await agent.CallOkAsync("request_approval", new { request = new { taskId = _task, items = new[] { new { expectedId = item, pullRequestUrl = GitHub.Pull(7).Url } } } });
+
+        Assert.Equal((ExpectedState.InReview, GitHub.Pull(7).Url), (Assert.Single((await DetailAsync()).Expected.Items).State, (await OnlyAsync()).PullRequest!.Url));
+    }
+
+    [Fact]
+    public async Task An_agent_asks_GitHub_again_for_one_sent_back_while_others_change_the_task()
+    {
+        await ConnectAsync();
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url });
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ExpectedState.SentBack, Assert.Single((await DetailAsync()).Expected.Items).State);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+        int asked = GitHub.Queries;
+        TaskCompletionSource answer = GitHub.Hold();
+
+        Task asking = agent.CallOkAsync("request_approval", new { request = new { taskId = _task, items = new[] { new { expectedId = item } } } });
+        try
+        {
+            await CodeWaits.UntilAsync(() => Task.FromResult(GitHub.Queries > asked || asking.IsCompleted));
+            Assert.False(asking.IsCompleted);
+            await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Copy" }, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await asking;
+        Assert.Equal(2, (await OnlyAsync()).Rounds.Count);
+    }
+
+    [Fact]
+    public async Task An_expected_Pull_request_is_in_review_once_linked_and_delivered_once_GitHub_approves_the_one_that_took_its_place()
+    {
+        await ConnectAsync();
+        IExpectedDeliverableService expected = _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser);
+        await expected.SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind, Name = "Hero page" }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        FakePullRequest first = GitHub.Pull(7);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = first.Url });
+        Assert.Equal((ExpectedState.InReview, "Hero page"), (await StateAsync(), (await OnlyAsync()).Name));
+
+        first.State = "CLOSED";
+        await DeliverAsync("pull_request.closed", first);
+        Assert.Equal(ExpectedState.Missing, await StateAsync());
+
+        FakePullRequest second = GitHub.Pull(8);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = second.Url });
+        Assert.Equal((ExpectedState.InReview, 8, 2), (await StateAsync(), (await OnlyAsync()).PullRequest!.Number, (await OnlyAsync()).Rounds.Count));
+
+        second.Review("octocat", "APPROVED");
+        second.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", second);
+        Assert.Equal(ExpectedState.Delivered, await StateAsync());
+
+        async Task<ExpectedState> StateAsync() => Assert.Single((await DetailAsync()).Expected.Items).State;
+    }
+
+    [Theory]
+    [InlineData("OPEN", false, false)]
+    [InlineData("MERGED", false, false)]
+    [InlineData("OPEN", true, false)]
+    [InlineData("OPEN", true, true)]
+    public async Task Linking_an_approved_pull_request_as_the_last_missing_item_completes_or_returns_the_task_at_once(string state, bool isAskedBefore, bool isHandedOff)
+    {
+        await ConnectAsync();
+        TestWorkspace.Member author = isHandedOff ? _lead : _mona;
+        if (isHandedOff)
+            await HandOffToDesignAsync();
+
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind, Name = "Hero page" }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        if (isAskedBefore)
+        {
+            await author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] }] }, Ct);
+            await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, Round = 1, Verdict = Verdict.Approve }, Ct);
+            Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+        }
+
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.State = state;
+        pull.Decision = "APPROVED";
+        await author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url }] }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((isHandedOff ? WorkStatus.InProgress : WorkStatus.Approved, _mona.Id), (detail.Status, detail.Assignee!.Id));
+        Assert.Equal(ExpectedState.Delivered, Assert.Single(detail.Expected.Items).State);
     }
 
     [Fact]

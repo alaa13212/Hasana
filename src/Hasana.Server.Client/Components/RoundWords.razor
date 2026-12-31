@@ -6,7 +6,7 @@
     <div id="@Id" class="round-words">
         @if (!Deliverable.CanAnswer)
         {
-            <PersonName PersonId="Current.Author.Id" Name="@Current.Author.Name"/>
+            <PersonName PersonId="Current.Author.Id" Name="@Current.AskedBy.Name"/>
         }
         <p class="round-note"><UserText Text="@Current.Note"/></p>
     </div>

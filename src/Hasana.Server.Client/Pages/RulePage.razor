@@ -20,6 +20,7 @@
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Homes
+@using Microsoft.AspNetCore.Components.Sections
 @inject IRuleService RuleService
 @inject IProjectTemplatePartService Parts
 @inject ITaskFilterService Filters
@@ -105,6 +106,10 @@ else if (_content is { } content)
             </PaneLayout>
         </Frame>
     </RefusalForm>
+    @if (_selected is RuleActionForm { Kind: RuleActionKind.AddExpected })
+    {
+        <SectionOutlet SectionName="@RuleActionPane.EXPECTED_SECTION"/>
+    }
 }
 else if (Saved is { } rule)
 {

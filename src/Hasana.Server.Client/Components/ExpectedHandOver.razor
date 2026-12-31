@@ -1,0 +1,98 @@
+@inherits HandOverPartBase
+@using Hasana.Application.Attachments
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Item.Kind is not { } kind)
+{
+    <ActionButton Id="@Id" Class="btn-outline btn-sm" Text="@Localizer["MarkDelivered"]" AriaLabel="@Localizer["MarkNamedDelivered", Localizer.ExpectedName(Item.GoesBy).Isolated()]"
+                  OnClick="() => OnHandOver.InvokeAsync(new PickedHandOver(new HandOverForm(Key), HandedOverView.NOTHING))"/>
+}
+else if (kind.Carries == DeliverableCarries.File && !IsInForm)
+{
+    @Adder
+}
+else
+{
+    <InlineForm Id="@Id" Title="@Localizer["AddNamed", KindName.Isolated()]" ButtonClass="btn-outline btn-sm" ButtonContent="Face" SubmitText="@Localizer["Add"]" IsSubmitShown="kind.Carries == DeliverableCarries.Link" Model="Link" Send="Send"
+                FocusId="@(kind.Carries == DeliverableCarries.Link ? $"{Id}-url" : $"{Id}-upload-file")" IsUnsaved="() => Link.Url.Length + Link.Name.Length > 0" OnOpening="() => OnOpen.InvokeAsync(true)" OnClosed="CloseAsync" OnAccepted="AcceptedAsync">
+        @if (kind.Carries == DeliverableCarries.Link)
+        {
+            <TextField Id="@($"{Id}-url")" Label="@Localizer["LinkAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr" MaxLength="Attachment.MAX_URL_LENGTH"
+                       HintWords="@(kind.LinkHost.Length > 0 ? Localizer.WithUserText("DeliverableLinkOnHost", kind.LinkHost) : null)" @bind-Value="Link.Url"/>
+            <TextField Id="@($"{Id}-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="Link.Name"/>
+        }
+        else
+        {
+            @Adder
+        }
+        <ExpectedPicks Id="@Id" Item="Item" Detail="Detail" OnHandOver="OnHandOver"/>
+    </InlineForm>
+}
+
+@code {
+    private AttachmentAdder? _adder;
+
+    /// <summary>Whether the file on its way was picked in the form that also lists what is on the task; null while none is on its way.</summary>
+    private bool? _isUploadingInForm;
+
+    /// <summary>The link being typed for it.</summary>
+    [Parameter, EditorRequired]
+    public NewLinkForm Link { get; set; } = null!;
+
+    /// <summary>Sends the link to the server, failing with the reason it is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<NewLinkForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs with whether its form is open, as it opens and closes.</summary>
+    [Parameter]
+    public EventCallback<bool> OnOpen { get; set; }
+
+    /// <summary>Runs with the file the server did not take, and with none as another sets off.</summary>
+    [Parameter]
+    public EventCallback<UntakenFiles> OnUntaken { get; set; }
+
+    /// <summary>Runs once the server took a file or a link, or refused a file.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string KindName => Item.Kind is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : string.Empty;
+
+    /// <summary>Whether a file is picked in the form that also lists what is on the task.</summary>
+    private bool IsInForm => _isUploadingInForm ?? ExpectedPicks.IsAnyFor(Item, Detail);
+
+    /// <summary>The words that say what to add, with the item's own name for a screen reader.</summary>
+    private RenderFragment Face => __builder =>
+    {
+        <span>@Localizer.WithUserText("AddNamed", KindName)</span>
+        @if (Item.Name.Length > 0)
+        {
+            <span class="sr-only">@(" ")@Localizer.WithUserText("ForNamed", Item.Name)</span>
+        }
+    };
+
+    private RenderFragment Adder => __builder =>
+    {
+        <AttachmentAdder @ref="_adder" Id="@(IsInForm ? $"{Id}-upload" : Id)" Offer="AttachmentOffer.Files" IsSingle="true" FileFace="@(IsInForm ? null : Face)" FileClass="btn-outline btn-sm" Place="@(new AttachmentPlace { TaskId = Detail.Id, ExpectedDeliverableId = Item.Id })"
+                         OnSending="isSending => _isUploadingInForm = isSending ? IsInForm : null" OnUntaken="OnUntaken" OnChanged="OnChanged"/>
+    };
+
+    /// <summary>Stops the file on its way as the person closes the form.</summary>
+    private Task CloseAsync()
+    {
+        _adder?.Stop();
+        return OnOpen.InvokeAsync(false);
+    }
+
+    private async Task AcceptedAsync()
+    {
+        await OnOpen.InvokeAsync(false);
+        await OnChanged.InvokeAsync();
+    }
+}

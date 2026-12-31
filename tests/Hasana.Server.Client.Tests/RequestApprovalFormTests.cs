@@ -76,11 +76,69 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
 
         pane.Find("#remove-deliverable-0").Click();
 
+        Assert.Equal("Deliverable 1", pane.Find("#deliverable-fields-0 > .asked-part-band").TextContent.Trim());
         Assert.Equal("deliverable-fields-0", _elements.Focused[^1]);
         Assert.Equal("poster", pane.Find("#review-name-0").GetAttribute("value"));
-        Assert.Empty(pane.FindAll("#review-optional-0, .asked-part"));
+        Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0, #deliverables-hint"));
         pane.Find("#request-approval-form").Submit();
         Assert.False(Assert.Single(Assert.Single(Requested).Deliverables).IsOptional);
+    }
+
+    [Theory]
+    [InlineData("en", "Deliverable 1", "Deliverable name (optional)", "Deliverable name")]
+    [InlineData("ar", "المُخرَج 1", "اسم المُخرَج (اختياري)", "اسم المُخرَج")]
+    public void A_deliverable_keeps_its_card_and_words_as_a_second_comes_and_goes(string code, string title, string optionalName, string name)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Open();
+        AssertAlone();
+        pane.Find("#review-name-0").Change("video");
+
+        pane.Find("#add-deliverable").Click();
+        Assert.Equal(title, pane.Find("#deliverable-fields-0-title").TextContent);
+        Assert.Equal("video", pane.Find("#review-name-0").GetAttribute("value"));
+        Assert.Equal(name, pane.Find("label[for=review-name-0]").TextContent);
+        Assert.NotEmpty(pane.FindAll("#remove-deliverable-0"));
+        Assert.NotEmpty(pane.FindAll("#review-optional-0"));
+
+        pane.Find("#remove-deliverable-1").Click();
+        AssertAlone();
+        Assert.Equal("video", pane.Find("#review-name-0").GetAttribute("value"));
+        AssertFitsAPhone(pane);
+
+        void AssertAlone()
+        {
+            Assert.Equal(title, pane.Find("#deliverable-fields-0 > .asked-part-band > h4").TextContent);
+            Assert.Equal("deliverable-fields-0-title", pane.Find("#deliverable-fields-0").GetAttribute("aria-labelledby"));
+            Assert.Equal(optionalName, pane.Find("label[for=review-name-0]").TextContent);
+            Assert.Empty(pane.FindAll("#remove-deliverable-0, #review-optional-0"));
+        }
+    }
+
+    [Fact]
+    public void One_deliverable_is_sent_without_a_name()
+    {
+        IRenderedComponent<TaskPane> pane = Open();
+        pane.Pick("review-reviewers-0", 1);
+
+        pane.Find("#request-approval-form").Submit();
+
+        Assert.Empty(Assert.Single(Assert.Single(Requested).Deliverables).Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_deliverable_asked_with_a_Review_type_is_on_a_card_named_after_it(string code)
+    {
+        UseLanguage(code);
+        OfferTypes(ART_CHECK);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#ask-type-8").Click();
+
+        Assert.Equal("Art check", pane.Find("#deliverable-fields-0 > .asked-part-band").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#review-name-0, #remove-deliverable-0, #review-optional-0, #add-deliverable"));
+        AssertFitsAPhone(pane);
     }
 
     [Fact]

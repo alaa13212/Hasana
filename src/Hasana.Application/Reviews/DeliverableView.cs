@@ -36,8 +36,19 @@ public sealed record DeliverableView(
     DeliverableKindSummary? Kind = null,
     string Link = "")
 {
+    /// <summary>The round that stands approved, which is the current one; null while it is not approved.</summary>
+    [JsonIgnore]
+    public ReviewRoundView? ApprovedRound => Outcome == ReviewOutcome.Approved ? Rounds[^1] : null;
+
+    /// <summary>What it has to hand over for an Expected deliverable; null when it is sent back or its review is over.</summary>
+    [JsonIgnore]
+    public OfferedWork? Offered => OfferedWork.IsOffered(Outcome, IsOver) ? new OfferedWork(Link, Rounds[^1].Attachments is { Count: > 0 }, PullRequest is not null) : null;
+
     /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
     public bool HasDraft { get; init; }
+
+    /// <summary>Whether the review does without it since an Expected deliverable let go of it, while it was not approved.</summary>
+    public bool IsSetAside { get; init; }
 
     /// <summary>Whether the reader may give another verdict in place of the one they gave on the current round.</summary>
     public bool CanChangeVerdict { get; init; }
@@ -59,6 +70,10 @@ public sealed record DeliverableView(
 
     /// <summary>Who declined to review the round that waits and was not asked again.</summary>
     public IReadOnlyList<ReviewDeclineView> Declines { get; init; } = [];
+
+    /// <summary>Where an Expected deliverable stands that follows its review.</summary>
+    [JsonIgnore]
+    public ExpectedState ExpectedState => VerdictRule.ExpectedStateOf(Outcome, IsOver);
 
     /// <summary>Whether GitHub gives the verdict on the round that waits.</summary>
     [JsonIgnore]
@@ -106,6 +121,7 @@ public sealed record DeliverableView(
             deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
         {
             HasDraft = reading.HasDraft,
+            IsSetAside = deliverable.IsSetAside,
             CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
             IsAuthorDeactivated = current.Author.IsDeactivated,
@@ -200,6 +216,9 @@ public sealed record DeliverableView(
 
     /// <summary>The deliverable once its review was taken back, which nobody answers.</summary>
     public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
+
+    /// <summary>The deliverable once an Expected deliverable let go of it, which the review does without.</summary>
+    public DeliverableView SetAside() => TakenBack() with { IsOptional = true, IsSetAside = true };
 
     private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsStalled = false, IsLate = false, WaitingOn = [] };
 

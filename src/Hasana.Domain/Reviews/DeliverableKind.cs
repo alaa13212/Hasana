@@ -26,7 +26,7 @@ public sealed class DeliverableKind : ITeamPolicyRow
 
     public DeliverableIcon Icon { get; set; }
 
-    /// <summary>Whether a request offers it; turning it off keeps the deliverables already of this kind showing it.</summary>
+    /// <summary>Whether a review request and an Expected deliverable offer it; turning it off keeps the deliverables and Expected deliverables already of this kind showing it.</summary>
     public bool IsOffered { get; set; } = true;
 
     /// <summary>Whether every team starts with it.</summary>
@@ -35,13 +35,16 @@ public sealed class DeliverableKind : ITeamPolicyRow
     /// <summary>Whether the team saved it itself; a built-in kind it never saved gives way to the one a team above saved.</summary>
     public bool IsSetByTeam { get; set; }
 
-    /// <summary>Whether its team follows the team above again; it then shows only on the deliverables already of this kind, and a Review type that preselects it preselects the kind that counts instead.</summary>
+    /// <summary>Whether its team follows the team above again; it then shows only on the deliverables and Expected deliverables already of this kind, and a Review type that preselects it, or an Expected deliverable copied from one of it, has the kind that counts instead.</summary>
     public bool IsReplaced { get; set; }
 
     public Team Team { get; set; } = null!;
 
     /// <summary>Whether a deliverable of this kind mirrors a GitHub pull request.</summary>
     public bool IsMirrored => Carries.IsMirrored();
+
+    /// <summary>What it carries and on which host.</summary>
+    public CarriedKind Carried => new(Carries, LinkHost);
 
     /// <summary>Why a deliverable with no kind may not carry <paramref name="value" />; null when it may.</summary>
     public static KindDenial? CheckPlain(CarriedValue value)
@@ -82,7 +85,7 @@ public sealed class DeliverableKind : ITeamPolicyRow
         if (value.HasPullRequest)
             return KindDenial.PullRequestNotCarried;
 
-        return value.HasLink ? DenialOfLink(value.Link) : KindDenial.MissingLink;
+        return value.HasLink ? Carried.CheckLink(value.Link) : KindDenial.MissingLink;
     }
 
     private static KindDenial? CheckPullRequestKind(CarriedValue value)
@@ -92,11 +95,4 @@ public sealed class DeliverableKind : ITeamPolicyRow
 
         return value.HasPullRequest ? null : KindDenial.MissingPullRequest;
     }
-
-    private KindDenial? DenialOfLink(string link) => DeliverableLink.Check(link, LinkHost) switch
-    {
-        LinkCheck.NotAWebAddress => KindDenial.NotAWebAddress,
-        LinkCheck.OtherHost => KindDenial.OtherHost,
-        _ => null,
-    };
 }

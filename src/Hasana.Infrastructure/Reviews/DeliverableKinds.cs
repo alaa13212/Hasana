@@ -15,16 +15,13 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
     public async Task<KindOffering> ReadOfferedAsync(TaskItem task, CancellationToken cancellationToken)
     {
         TypeOffering offering = await types.ReadOfferingAsync(task, cancellationToken);
-        long[] teamIds = offering.SourceOf.Keys.ToArray();
-        bool isGitHubConnected = await db.GitHubConnections.AnyAsync(cancellationToken);
-        List<DeliverableKind> own = await db.DeliverableKinds.Current().AsNoTracking()
-            .Include(kind => kind.Team)
-            .Where(kind => teamIds.Contains(kind.TeamId))
-            .OrderBy(kind => kind.Team.Name).ThenBy(kind => kind.Name).ThenBy(kind => kind.Id)
-            .ToListAsync(cancellationToken);
+        return await ReadOfferedAsync(offering.SourceOf.Keys.ToArray(), await db.ReadTeamTreeAsync(cancellationToken), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DeliverableKind>> ReadOfferedAsync(long teamId, CancellationToken cancellationToken)
+    {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        List<DeliverableKind> offered = own.WithoutShadowed(tree).Where(kind => kind.IsOffered && (isGitHubConnected || !kind.IsMirrored)).ToList();
-        return new KindOffering(offered, own, tree);
+        return (await ReadOfferedAsync(tree.SelfAndAbove(teamId), tree, cancellationToken)).Offered;
     }
 
     public async Task<DeliverableKind> RequireOfferedAsync(TaskItem task, long kindId, CancellationToken cancellationToken) =>
@@ -38,33 +35,30 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
             CarriedValue value = new(form.Link, form.PullRequestUrl);
             if (form.KindId is not { } kindId)
             {
-                Require(DeliverableKind.CheckPlain(value));
+                DeliverableKind.CheckPlain(value)?.ToRefusal().Throw();
                 continue;
             }
 
             DeliverableKind kind = await RequireOfferedAsync(task, kindId, cancellationToken);
-            Require(kind.Check(value));
+            kind.Check(value)?.ToRefusal().Throw();
             asked[form] = kind;
         }
 
         return asked;
     }
 
-    public void RequireLinkFits(Deliverable deliverable, string link) => Require(deliverable.CheckLink(link));
+    public void RequireLinkFits(Deliverable deliverable, string link) => deliverable.CheckLink(link)?.ToRefusal().Throw();
 
-    private static void Require(KindDenial? denial)
+    /// <summary>What the teams of <paramref name="tree" /> with <paramref name="teamIds" /> offer.</summary>
+    private async Task<KindOffering> ReadOfferedAsync(long[] teamIds, TeamTree tree, CancellationToken cancellationToken)
     {
-        if (denial is { } refused)
-            throw new RefusedException(RefusalOf(refused));
+        bool isGitHubConnected = await db.GitHubConnections.AnyAsync(cancellationToken);
+        List<DeliverableKind> own = await db.DeliverableKinds.Current().AsNoTracking()
+            .Include(kind => kind.Team)
+            .Where(kind => teamIds.Contains(kind.TeamId))
+            .OrderBy(kind => kind.Team.Name).ThenBy(kind => kind.Name).ThenBy(kind => kind.Id)
+            .ToListAsync(cancellationToken);
+        List<DeliverableKind> offered = own.WithoutShadowed(tree).Where(kind => kind.IsOffered && (isGitHubConnected || !kind.IsMirrored)).ToList();
+        return new KindOffering(offered, own, tree);
     }
-
-    private static Refusal RefusalOf(KindDenial denial) => denial switch
-    {
-        KindDenial.MissingLink => Refusal.MissingDeliverableLink,
-        KindDenial.NotAWebAddress => Refusal.InvalidDeliverableLink,
-        KindDenial.OtherHost => Refusal.DeliverableLinkWrongHost,
-        KindDenial.MissingPullRequest => Refusal.InvalidPullRequestAddress,
-        KindDenial.LinkNotCarried or KindDenial.PullRequestNotCarried => Refusal.DeliverableKindCarriesOther,
-        _ => throw new ArgumentOutOfRangeException(nameof(denial)),
-    };
 }

@@ -78,6 +78,8 @@ public sealed record TaskDetailReadout
 
     public required LikesView Likes { get; init; }
 
+    public required ExpectedDeliverablesView Expected { get; init; }
+
     /// <summary>Why the task is not completed by hand, or taken back to To do once it is closed; null when it is.</summary>
     public required Refusal? CompletionRefusal { get; init; }
 

@@ -13,7 +13,7 @@ internal sealed class ReviewTypes(HasanaDbContext db, ICurrentSession session) :
 {
     public async Task<TypeOffering> ReadOfferingAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        List<HandOff> handOffs = await ReadHandOffsAsync(task.Id, cancellationToken);
+        List<HandOff> handOffs = await db.ReadHandOffsAsync(task.Id, cancellationToken);
         long? beforeId = task.PersonIdBeforeAssignee(handOffs);
         long personId = beforeId ?? task.RequesterId ?? task.AssigneeId ?? session.RequirePersonId();
         List<long> sources = task.HandOffBeforeAssignee(handOffs) is { TeamId: { } linkTeamId } ? [linkTeamId] : await ReadTeamIdsOfAsync(personId, cancellationToken);
@@ -53,7 +53,7 @@ internal sealed class ReviewTypes(HasanaDbContext db, ICurrentSession session) :
         if (task.IsClosed || task.AssigneeId is null)
             return null;
 
-        if (task.HandOffBeforeAssignee(await ReadHandOffsAsync(task.Id, cancellationToken)) is not { TeamId: { } teamId } link)
+        if (task.HandOffBeforeAssignee(await db.ReadHandOffsAsync(task.Id, cancellationToken)) is not { TeamId: { } teamId } link)
             return null;
 
         if (!await db.Teams.InUse().AnyAsync(team => team.Id == teamId, cancellationToken))
@@ -85,7 +85,4 @@ internal sealed class ReviewTypes(HasanaDbContext db, ICurrentSession session) :
 
         return new TypeOffering(sourceOf, beforeId);
     }
-
-    private Task<List<HandOff>> ReadHandOffsAsync(long taskId, CancellationToken cancellationToken) =>
-        db.HandOffs.AsNoTracking().Where(handOff => handOff.TaskId == taskId).ToListAsync(cancellationToken);
 }

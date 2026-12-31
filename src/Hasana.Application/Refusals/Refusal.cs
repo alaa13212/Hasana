@@ -1792,6 +1792,9 @@ public enum Refusal
     /// <summary>An agent names a Due date for a task it does not assign out of an Intake.</summary>
     AgentDueDateOnlyFromIntake,
 
+    /// <summary>An agent hands an Expected deliverable over as more than one thing.</summary>
+    AgentHandOverUnclear,
+
     /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
     InboxItemWaitsForAnswer,
 
@@ -1929,4 +1932,52 @@ public enum Refusal
 
     /// <summary>The reminder of the Daily routine is not one Hasana has.</summary>
     UnknownDailyRoutineReminder,
+
+    /// <summary>Only the asking side of a task, and the lead and Dispatchers of its team or a team above it, change its Expected deliverables.</summary>
+    ExpectedDeliverableChangeNotAllowed,
+
+    /// <summary>A closed task is reopened before its Expected deliverables change.</summary>
+    ClosedTaskExpectedNotChanged,
+
+    /// <summary>The Expected deliverable was removed.</summary>
+    UnknownExpectedDeliverable,
+
+    /// <summary>An Expected deliverable without a kind has a name.</summary>
+    MissingExpectedDeliverableName,
+
+    /// <summary>The note of an Expected deliverable is longer than the limit.</summary>
+    ExpectedDeliverableNoteTooLong,
+
+    /// <summary>The task lists as many Expected deliverables as it can.</summary>
+    ExpectedDeliverableLimitReached,
+
+    /// <summary>Someone else changed the Expected deliverable after the person who changes it too had read it.</summary>
+    ExpectedDeliverableChangedMeanwhile,
+
+    /// <summary>The assignee of a task does not approve what they hand over on it.</summary>
+    AssigneeNotApprover,
+
+    /// <summary>An Expected deliverable that is handed over is taken back before anything else is done with it.</summary>
+    ExpectedDeliverableHandedOver,
+
+    /// <summary>An Expected deliverable marked Not needed is put back before it is handed over.</summary>
+    ExpectedDeliverableNotNeeded,
+
+    /// <summary>An Expected deliverable that somebody approves, or a Pull request, is not handed over without a review.</summary>
+    ExpectedDeliverableNeedsReview,
+
+    /// <summary>Only the asking side of a task, the lead and Dispatchers of its team or a team above it, and whoever marked an Expected deliverable Not needed, put it back.</summary>
+    ExpectedDeliverablePutBackNotAllowed,
+
+    /// <summary>An Expected deliverable is marked Not needed with a reason.</summary>
+    MissingNotNeededReason,
+
+    /// <summary>The reason an Expected deliverable is Not needed is longer than the limit.</summary>
+    NotNeededReasonTooLong,
+
+    /// <summary>An Expected deliverable in review is not changed, asked about or marked until its review is answered or taken back.</summary>
+    ExpectedDeliverableInReview,
+
+    /// <summary>An Expected deliverable that is missing or sent back is not taken back by an agent.</summary>
+    ExpectedDeliverableNotHandedOver,
 }

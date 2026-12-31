@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.TaskTemplates;
 
-internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers, IMarkdownText markdownText, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : ITemplateSaving
+internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers, ITemplateExpected expected, IMarkdownText markdownText, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : ITemplateSaving
 {
     public WrittenTemplate Read(TaskTemplateForm form, CancellationToken cancellationToken) =>
         new(form, form.Tasks.Select(task => TextLimit.OF_DESCRIPTION.Store(task.Description, markdownText, cancellationToken)).ToList());
@@ -52,6 +52,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         }
 
         SaveDependencies(form.Tasks, saved);
+        await expected.SaveAsync(template, form.Tasks.Zip(saved).ToList(), cancellationToken);
         List<TaskTemplateTask> removed = held.Values.Except(saved).ToList();
         await ReleaseAsync(removed.SelectMany(task => task.Attachments), cancellationToken);
         db.TaskTemplateTasks.RemoveRange(removed);

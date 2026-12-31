@@ -1,0 +1,43 @@
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<ExpectedMark State="Deliverable.ExpectedState"/>
+<div class="expected-body">
+    <span id="@NameIdOf(Deliverable.Id)" class="expected-name" tabindex="-1"><UserText Text="@Title"/></span>
+    @if (Deliverable.IsOptional)
+    {
+        <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
+    }
+    @if (Deliverable.ExpectedState == ExpectedState.SentBack)
+    {
+        <span class="sr-only">@Localizer.Name(ExpectedState.SentBack)</span>
+    }
+    @if (Deliverable is { Kind: { } kind, Name.Length: > 0 })
+    {
+        <span class="expected-detail text-muted text-sm"><UserText Text="@Localizer.KindName(kind.Carries, kind.Name)"/></span>
+    }
+    <HandedOverLinks HandedOver="HandedOverView.From(Deliverable.Link)"/>
+</div>
+@if (Review is not null)
+{
+    <div id="deliverable-@Deliverable.Id" class="expected-review">@Review</div>
+}
+
+@code {
+    /// <summary>A Deliverable that nobody expected.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    /// <summary>What heads it.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Its review; null when that shows elsewhere.</summary>
+    [Parameter]
+    public RenderFragment? Review { get; set; }
+
+    /// <summary>The element id of the name of the Deliverable with <paramref name="id" />.</summary>
+    public static string NameIdOf(long id) => $"listed-name-{id}";
+}

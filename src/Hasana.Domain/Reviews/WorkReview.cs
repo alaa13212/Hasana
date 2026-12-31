@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Tasks;
@@ -21,18 +22,33 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>When the task returned along its Request chain on this approval, which then completes nothing; null otherwise.</summary>
     public DateTimeOffset? ReturnedAt { get; set; }
 
+    /// <summary>Whether its last approval waits for missing Expected deliverables before it may return the task along its Request chain.</summary>
+    public bool IsReturnHeld { get; private set; }
+
+    /// <summary>The id of the hand-off before the assignee when its approval began to wait, while nobody who approved could return the task along that one; null for none.</summary>
+    public long? PassedHandOffId { get; private set; }
+
     /// <summary>Where the review stands, as of its last change.</summary>
     public ReviewState State { get; private set; }
 
     /// <summary>Whether an Approve on a current round went stale and does not count, as of its last change.</summary>
     public bool HasStaleApproval { get; private set; }
 
+    /// <summary>Whether a Deliverable somebody objected to was set aside and nobody has approved the review since, which it is not approved without.</summary>
+    public bool IsObjectionSetAside { get; private set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
 
-    /// <summary>What the deliverables that are not optional come to together: a Reject outranks Request changes, and all of them must be approved.</summary>
-    public ReviewOutcome Outcome
+    /// <summary>What the deliverables that are not optional come to together, which is pending instead of approved while <see cref="IsHeldBack" />.</summary>
+    public ReviewOutcome Outcome => IsHeldBack ? ReviewOutcome.Pending : OutcomeOfDeliverables;
+
+    /// <summary>Whether every deliverable that is not optional is approved, and the review is not only for the objection that was set aside.</summary>
+    public bool IsHeldBack => IsObjectionSetAside && OutcomeOfDeliverables == ReviewOutcome.Approved;
+
+    /// <summary>What the deliverables that are not optional come to together: a Reject outranks Request changes, and all of them must be approved; pending when there are none.</summary>
+    private ReviewOutcome OutcomeOfDeliverables
     {
         get
         {
@@ -43,7 +59,7 @@ public sealed class WorkReview : ITaskScoped
             if (outcomes.Contains(ReviewOutcome.ChangesRequested))
                 return ReviewOutcome.ChangesRequested;
 
-            return outcomes.All(outcome => outcome == ReviewOutcome.Approved) ? ReviewOutcome.Approved : ReviewOutcome.Pending;
+            return outcomes.Count > 0 && outcomes.All(outcome => outcome == ReviewOutcome.Approved) ? ReviewOutcome.Approved : ReviewOutcome.Pending;
         }
     }
 
@@ -53,7 +69,7 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether any deliverable waits on its reviewers.</summary>
     public bool IsPending => Deliverables.Any(deliverable => deliverable.IsPending);
 
-    /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended.</summary>
+    /// <summary>Whether the review is neither decided nor waited on, after its pending rounds were ended or an objection was set aside.</summary>
     public bool IsWithdrawn => Outcome == ReviewOutcome.Pending && !IsWaiting;
 
     /// <summary>Whether any deliverable is a pull request.</summary>
@@ -69,6 +85,10 @@ public sealed class WorkReview : ITaskScoped
 
     /// <summary>Whether a deliverable that is not optional was rejected and not approved since.</summary>
     public bool HasOpenRejection => Required.Any(deliverable => deliverable.HasOpenRejection);
+
+    /// <summary>The deliverables that are not optional and are approved.</summary>
+    [NotMapped]
+    public IReadOnlyList<Deliverable> Approved => Required.Where(deliverable => deliverable.Outcome == ReviewOutcome.Approved).ToList();
 
     private IEnumerable<Deliverable> Required => Deliverables.Where(deliverable => !deliverable.IsOptional);
 
@@ -95,10 +115,12 @@ public sealed class WorkReview : ITaskScoped
         if (!deliverable.IsOptional)
             ReturnedAt = null;
 
+        deliverable.IsLetGo = false;
         deliverable.Rounds.Add(new ReviewRound
         {
             Number = deliverable.Rounds.Count + 1,
             AuthorId = start.AuthorId,
+            IsByAgent = start.IsByAgent,
             SubmittedAt = start.At,
             Note = start.Note ?? string.Empty,
             EndedAt = start.IsEnded ? start.At : null,
@@ -113,14 +135,21 @@ public sealed class WorkReview : ITaskScoped
         if (start.Reading is { } reading)
             deliverable.Mirror(reading);
 
+        NoteApprovalOf(deliverable);
         NoteChange();
     }
 
     /// <summary>Takes over what GitHub says of a deliverable's pull request, counting a change when anything shown or decided moved.</summary>
     public void Mirror(Deliverable deliverable, PullRequestReading reading)
     {
-        if (deliverable.Mirror(reading))
-            NoteChange();
+        ReviewOutcome before = deliverable.Outcome;
+        if (!deliverable.Mirror(reading))
+            return;
+
+        if (deliverable.Outcome != before)
+            NoteApprovalOf(deliverable);
+
+        NoteChange();
     }
 
     /// <summary>Takes over what GitHub says of a deliverable's pull request and leaves its rounds as they are, counting a change when anything shown moved.</summary>
@@ -161,12 +190,35 @@ public sealed class WorkReview : ITaskScoped
     }
 
     /// <summary>
-    ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
-    ///     the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
+    ///     Notes that the review has just been approved while Expected deliverables are missing and <paramref name="chainReturn" /> is the hand-off before the assignee, which returns the task only
+    ///     through a later <see cref="Approve" />.
+    /// </summary>
+    public void HoldReturn(ChainReturn? chainReturn)
+    {
+        ReturnedAt = null;
+        if (IsReturnHeld)
+            return;
+
+        IsReturnHeld = true;
+        PassedHandOffId = IsApprovedAlong(chainReturn) ? null : chainReturn?.HandOffId;
+    }
+
+    /// <summary>Notes that the approval which waits is over when the review is not approved any more for want of one of the deliverables in <paramref name="approvedBefore" />.</summary>
+    public void EndHoldWithout(IReadOnlyList<Deliverable> approvedBefore)
+    {
+        if (Outcome != ReviewOutcome.Approved && approvedBefore.Except(Approved).Any())
+            (IsReturnHeld, PassedHandOffId) = (false, null);
+    }
+
+    /// <summary>
+    ///     Notes that the review has just been approved, or that nothing its approval waited for is missing any more: when someone <paramref name="chainReturn" /> names is among those who approved,
+    ///     or the approval waited and that is a later hand-off than the one it passed over, the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
     /// </summary>
     public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
     {
-        ReturnedAt = chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains)) ? now : null;
+        bool isReturning = IsApprovedAlong(chainReturn) || (IsReturnHeld && chainReturn is not null && !(chainReturn.HandOffId <= PassedHandOffId));
+        (IsReturnHeld, PassedHandOffId) = (false, null);
+        ReturnedAt = isReturning ? now : null;
         if (ReturnedAt is null)
             return;
 
@@ -182,6 +234,9 @@ public sealed class WorkReview : ITaskScoped
         verdict.Round = deliverable.CurrentRound;
         verdict.Revision = verdict.Round.Revision;
         verdict.Round.Verdicts.Add(verdict);
+        if (verdict.Kind == Verdict.Approve)
+            NoteApprovalOf(deliverable);
+
         NoteChange();
     }
 
@@ -278,6 +333,37 @@ public sealed class WorkReview : ITaskScoped
         SetEnd(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
     }
 
+    /// <summary>
+    ///     Notes that <paramref name="deliverable" /> is no longer needed: unless it is approved, its round ends at <paramref name="now" /> and the review does without it, which
+    ///     never approves the review when somebody objected to it.
+    /// </summary>
+    public void SetAside(Deliverable deliverable, DateTimeOffset now)
+    {
+        if (deliverable.Outcome == ReviewOutcome.Approved)
+            return;
+
+        IsObjectionSetAside |= deliverable is { IsOptional: false, HasOpenObjection: true };
+        deliverable.IsOptional = true;
+        if (deliverable.IsOver)
+            NoteChange();
+        else
+            SetEnd([deliverable], now);
+    }
+
+    /// <summary>
+    ///     Notes that <paramref name="deliverable" />, set aside before, is needed again: the review waits for it, a round that sent it back stands open again, and the review is
+    ///     no longer held back unless another one that somebody objected to is left aside.
+    /// </summary>
+    public void TakeUp(Deliverable deliverable)
+    {
+        deliverable.IsOptional = false;
+        IsObjectionSetAside &= Deliverables.Any(other => other is { IsOptional: true, HasOpenObjection: true });
+        if (deliverable.IsSentBack)
+            SetEnd([deliverable], null);
+        else
+            NoteChange();
+    }
+
     /// <summary>Opens the ended current rounds of <paramref name="deliverables" /> again as they stood.</summary>
     public void UndoEnd(IReadOnlyList<Deliverable> deliverables) => SetEnd(deliverables, null);
 
@@ -313,6 +399,16 @@ public sealed class WorkReview : ITaskScoped
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
         !IsPending ? ReviewActionDenial.ReviewRoundOver :
         null;
+
+    /// <summary>Whether someone whose Approve returns the task along <paramref name="chainReturn" /> is among those who approved.</summary>
+    private bool IsApprovedAlong(ChainReturn? chainReturn) => chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains));
+
+    /// <summary>Notes that <paramref name="deliverable" /> was just answered or submitted, which approves the review when all of it is approved by that.</summary>
+    private void NoteApprovalOf(Deliverable deliverable)
+    {
+        if (deliverable is { IsOptional: false, Outcome: ReviewOutcome.Approved } && OutcomeOfDeliverables == ReviewOutcome.Approved)
+            IsObjectionSetAside = false;
+    }
 
     private void NoteChange()
     {

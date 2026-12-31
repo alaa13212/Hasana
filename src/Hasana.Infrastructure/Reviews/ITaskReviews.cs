@@ -11,7 +11,7 @@ internal interface ITaskReviews
     /// <summary>The task's review with its deliverables, their reviewers, rounds and verdicts, tracked; null when it has none.</summary>
     Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>The review and the Decision requests of <paramref name="task" />, which needs its project loaded, with their rounds, tracked.</summary>
+    /// <summary>The review and the Decision requests of <paramref name="task" />, which needs its project loaded, with their rounds, and its Expected deliverables, tracked.</summary>
     Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="FindStateAsync" /> for each of <paramref name="tasks" />, by task id, without the hand-off an approval returns along, in the same queries however many there are.</summary>

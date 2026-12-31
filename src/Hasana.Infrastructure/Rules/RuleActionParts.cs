@@ -1,11 +1,13 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -72,6 +74,8 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         List<TagSummary> tags = await db.Tags.Where(tag => tagIds.Contains(tag.Id) && tag.Listings.Any(listing => readable.Any(project => project.Id == listing.ProjectId)))
             .Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         IReadOnlyList<RuleProject> projects = await WithSectionsAsync(readable.Where(project => projectIds.Contains(project.Id)), cancellationToken);
+        long[] kindIds = KindsIn(effects);
+        List<DeliverableKind> kinds = kindIds.Length == 0 ? [] : await db.DeliverableKinds.AsNoTracking().Where(kind => kindIds.Contains(kind.Id)).ToListAsync(cancellationToken);
         IReadOnlyList<string> excerpts = await richText.ExcerptAsync(comments, RuleCommentExcerpt.MAX_LENGTH, cancellationToken);
         return RuleChoices.From(new RuleNamesReadout(
             PersonSummary.ByName(people),
@@ -79,6 +83,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             fields.Select(CustomFieldSummary.From).ToList(),
             tags,
             projects,
+            kinds.Select(DeliverableKindSummary.From).ToList(),
             comments.Zip(excerpts, (comment, excerpt) => new RuleCommentExcerpt(comment, excerpt)).ToList()));
     }
 
@@ -121,10 +126,11 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         effects.SelectMany(effect => TasksIn(effect).Select(task => task.PersonId).Prepend(effect.PersonId)).OfType<long>().Distinct().ToArray();
 
     private static long[] PeopleIn(IEnumerable<RuleEffect> effects) =>
-        effects.SelectMany(effect => (effect.People?.Ids ?? []).Append(effect.PersonId ?? 0).Concat(TasksIn(effect).Select(task => task.PersonId ?? 0))).Where(id => id != 0).Distinct().ToArray();
+        effects.SelectMany(effect => (effect.People?.Ids ?? []).Append(effect.PersonId ?? 0).Concat(TasksIn(effect).Select(task => task.PersonId ?? 0))
+            .Concat(ApproversIn(effect).Select(approver => approver.PersonId ?? 0))).Where(id => id != 0).Distinct().ToArray();
 
     private static long[] TeamsIn(IEnumerable<RuleEffect> effects) =>
-        effects.SelectMany(effect => TasksIn(effect).Select(task => task.TeamId).Append(effect.TeamId)).OfType<long>().Distinct().ToArray();
+        effects.SelectMany(effect => TasksIn(effect).Select(task => task.TeamId).Concat(ApproversIn(effect).Select(approver => approver.TeamId)).Append(effect.TeamId)).OfType<long>().Distinct().ToArray();
 
     private static long[] FieldsIn(IEnumerable<RuleEffect> effects) => effects.Select(effect => effect.FieldId).OfType<long>().Distinct().ToArray();
 
@@ -133,6 +139,11 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     private static long[] ProjectsIn(IEnumerable<RuleEffect> effects) => effects.Select(effect => effect.ProjectId).OfType<long>().Distinct().ToArray();
 
     private static string[] CommentsIn(IEnumerable<RuleEffect> effects) => effects.Select(effect => effect.Comment).OfType<string>().Distinct().ToArray();
+
+    private static long[] KindsIn(IEnumerable<RuleEffect> effects) => effects.SelectMany(effect => effect.Expected?.Items ?? []).Select(item => item.KindId).OfType<long>().Distinct().ToArray();
+
+    /// <summary>Who <paramref name="effect" /> names to approve Expected deliverables.</summary>
+    private static IEnumerable<ExpectedApprover> ApproversIn(RuleEffect effect) => (effect.Expected?.Items ?? []).Select(item => item.Approver).OfType<ExpectedApprover>();
 
     private static IReadOnlyList<RuleNewTask> TasksIn(RuleEffect effect) => effect.NewTasks?.Tasks ?? [];
 

@@ -1,0 +1,131 @@
+@typeparam TForm where TForm : ExpectedDeliverableFormBase
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@($"{Id}-expected")" class="flex flex-col gap-1" role="group" aria-label="@Localizer["Deliverables"]">
+    <span class="label" aria-hidden="true">@Localizer["Deliverables"]</span>
+    <div class="flex flex-col gap-2">
+        @if (Items.Count > 0)
+        {
+            <ul class="expected-brief-list">
+                @for (int place = 0; place < Items.Count; place++)
+                {
+                    TForm expected = Items[place];
+                    ExpectedDeliverableView item = ViewOf(expected);
+                    int row = place;
+                    string name = Localizer.ExpectedName(item.GoesBy);
+                    <li @key="expected" class="expected-brief-item">
+                        <ExpectedBrief Item="item"/>
+                        <ActionButton Id="@EditIdOf(row)" Class="btn-square btn-ghost btn-sm" Text="" Icon="IconName.Pencil" AriaLabel="@Localizer["EditNamed", name.Isolated()]" OnClick="() => OpenAsync(expected, EditIdOf(row))"/>
+                        <ActionButton Id="@($"{Id}-expected-{row.ToInvariantString()}-remove")" Class="btn-square btn-ghost btn-sm" Text="" Icon="IconName.Close" AriaLabel="@Localizer["RemoveNamed", name.Isolated()]" OnClick="() => RemoveAsync(expected)"/>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Items.Count < ExpectedDeliverable.MAX_PER_TASK)
+        {
+            <ActionButton Id="@AddId" Class="btn-ghost btn-sm self-start" LeadingIcon="IconName.Plus" Text="@Localizer["AddExpectedDeliverable"]" OnClick="() => OpenAsync(null, AddId)"/>
+        }
+        else
+        {
+            <p id="@($"{Id}-expected-full")" class="field-hint">@Localizer["RefusalExpectedDeliverableLimitReached"]</p>
+        }
+    </div>
+</div>
+<FormDialog Id="@DialogId" IsOpenedElsewhere="true" DialogSection="@DialogSection" Title="@Localizer[_changed is null ? "AddExpectedDeliverable" : "ChangeExpectedDeliverable"]" SubmitText="@Localizer[_changed is null ? "Add" : "ExpectedDone"]"
+            Model="_answers" Send="KeepAsync" IsUnsaved="() => _answers.ToValues() != _item.Values" OnClosed="EndAsync" OnAccepted="EndAsync">
+    <ExpectedDeliverableFields Id="@DialogId" Form="_answers" Options="Options" Changed="_item" ApproverGoneKey="@ApproverGoneKey"/>
+</FormDialog>
+
+@code {
+    /// <summary>The Expected deliverable the dialog changes; null while it adds one.</summary>
+    private TForm? _changed;
+
+    /// <summary>What the dialog started from.</summary>
+    private ExpectedDeliverableView _item = ExpectedDeliverableView.NEW;
+
+    /// <summary>The answers in the dialog, which the list takes once they are sent.</summary>
+    private TForm _answers = null!;
+
+    /// <summary>The element id of the button that opened the dialog, which takes the focus back.</summary>
+    private string? _openerId;
+
+    /// <summary>The element id the ids of the list and its dialog start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Expected deliverables, which are added, changed and removed here.</summary>
+    [Parameter, EditorRequired]
+    public List<TForm> Items { get; set; } = null!;
+
+    /// <summary>What a person picks one from.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableOptions Options { get; set; } = ExpectedDeliverableOptions.NONE;
+
+    /// <summary>How one shows.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, ExpectedDeliverableView> ViewOf { get; set; } = null!;
+
+    /// <summary>The answers that keep one as it shows.</summary>
+    [Parameter, EditorRequired]
+    public Func<ExpectedDeliverableView, TForm> FormOf { get; set; } = null!;
+
+    /// <summary>The section outlet outside the form around the list that the dialog stands in.</summary>
+    [Parameter, EditorRequired]
+    public string DialogSection { get; set; } = string.Empty;
+
+    /// <summary>The key of the words for what comes of an approver who is gone.</summary>
+    [Parameter]
+    public string ApproverGoneKey { get; set; } = ExpectedDeliverableFields.APPROVER_GONE;
+
+    /// <summary>Runs once the list is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string DialogId => $"{Id}-expected-item";
+
+    private string AddId => $"{Id}-expected-add";
+
+    protected override void OnInitialized() => _answers = FormOf(_item);
+
+    private async Task OpenAsync(TForm? expected, string openerId)
+    {
+        _openerId = openerId;
+        _changed = expected;
+        _item = expected is null ? ExpectedDeliverableView.NEW : ViewOf(expected);
+        _answers = FormOf(_item);
+        await Elements.ShowDialogAsync(DialogId);
+    }
+
+    private Task KeepAsync(TForm answers)
+    {
+        if (_changed is null)
+            Items.Add(answers);
+        else
+            Items[Items.IndexOf(_changed)] = answers;
+
+        return OnChanged.InvokeAsync();
+    }
+
+    private async Task RemoveAsync(TForm expected)
+    {
+        Items.Remove(expected);
+        await OnChanged.InvokeAsync();
+        await Elements.FocusAsync(AddId);
+    }
+
+    /// <summary>Empties the dialog that closed and gives the focus back to its button, or to the last one listed once the list is full.</summary>
+    private Task EndAsync()
+    {
+        (_changed, _item) = (null, ExpectedDeliverableView.NEW);
+        _answers = FormOf(_item);
+        return Elements.FocusIfLostAsync(_openerId == AddId && Items.Count == ExpectedDeliverable.MAX_PER_TASK ? EditIdOf(Items.Count - 1) : _openerId!);
+    }
+
+    private string EditIdOf(int row) => $"{Id}-expected-{row.ToInvariantString()}-edit";
+}

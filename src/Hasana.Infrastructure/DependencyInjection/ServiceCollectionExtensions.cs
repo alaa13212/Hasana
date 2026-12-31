@@ -221,6 +221,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleEffects, RuleEffects>();
         services.AddScoped<IRuleDateSetter, RuleDateSetter>();
         services.AddScoped<IRuleTaskMaker, RuleTaskMaker>();
+        services.AddScoped<IRuleExpectedItems, RuleExpectedItems>();
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
         services.AddScoped<IRuleFaults, RuleFaults>();
@@ -335,6 +336,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITemplateOffers, TemplateOffers>();
         services.AddScoped<ITemplateReading, TemplateReading>();
         services.AddScoped<ITemplateSaving, TemplateSaving>();
+        services.AddScoped<ITemplateExpected, TemplateExpected>();
         services.AddScoped<ITemplateTasks, TemplateTasks>();
         services.AddScoped<ITemplateCopies, TemplateCopies>();
         services.AddScoped<ITasksAsTemplates, TasksAsTemplates>();
@@ -399,6 +401,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewTypes, ReviewTypes>();
         services.AddScoped<IDeliverableKinds, DeliverableKinds>();
+        services.AddScoped<IExpectedDeliverables, ExpectedDeliverables>();
+        services.AddScoped<IExpectedFollowUp, ExpectedFollowUp>();
+        services.AddScoped<IExpectedOffers, ExpectedOffers>();
+        services.AddScoped<IExpectedMoves, ExpectedMoves>();
+        services.AddScoped<IExpectedAsks, ExpectedAsks>();
+        services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();
+        services.AddScoped<IExpectedListEdits, ExpectedDeliverableService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
@@ -711,6 +720,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentReader, AgentReader>();
         services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
         services.AddScoped<IAgentWriter, AgentWriter>();
+        services.AddScoped<IAgentExpectedDeliverableActs, AgentExpectedDeliverableActs>();
         services.AddScoped<IAgentProjectWriter, AgentProjectWriter>();
         services.AddScoped<IAgentTemplateReader, AgentTemplateReader>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();

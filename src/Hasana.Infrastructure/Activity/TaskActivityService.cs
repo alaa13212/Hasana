@@ -91,13 +91,16 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         IQueryable<AgentAction> verdicts = db.ReviewVerdicts
             .Where(verdict => verdict.ReviewerId == personId && verdict.IsByAgent && tasksRead.Contains(verdict.Round.Deliverable.Review.TaskId))
             .Select(verdict => new AgentAction { Kind = AgentActionKind.Verdict, EntryId = verdict.Id, At = verdict.At });
+        IQueryable<AgentAction> asked = db.ReviewRounds
+            .Where(round => round.AuthorId == personId && round.IsByAgent && tasksRead.Contains(round.Deliverable.Review.TaskId))
+            .Select(round => new AgentAction { Kind = AgentActionKind.ReviewRequest, EntryId = round.Id, At = round.SubmittedAt });
         IQueryable<AgentAction> decisions = db.DecisionRounds
             .Where(round => round.DeciderId == personId && round.IsAnsweredByAgent && round.DecidedAt != null && tasksRead.Contains(round.Request.TaskId))
             .Select(round => new AgentAction { Kind = AgentActionKind.DecisionAnswer, EntryId = round.Id, At = round.DecidedAt!.Value });
         IQueryable<AgentAction> projectChanges = db.ProjectActivities
             .Where(entry => entry.ActorId == personId && entry.ActorKind == ActorKind.Agent && projectsRead.Contains(entry.ProjectId))
             .Select(entry => new AgentAction { Kind = AgentActionKind.ProjectChange, EntryId = entry.Id, At = entry.At });
-        return taskChanges.Concat(comments).Concat(verdicts).Concat(decisions).Concat(projectChanges);
+        return taskChanges.Concat(comments).Concat(verdicts).Concat(asked).Concat(decisions).Concat(projectChanges);
     }
 
     /// <summary>What <paramref name="actions" /> show, in their order, without those gone since they were read.</summary>
@@ -106,6 +109,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         long[] entryIds = IdsOf(AgentActionKind.TaskChange);
         long[] commentIds = IdsOf(AgentActionKind.Comment);
         long[] verdictIds = IdsOf(AgentActionKind.Verdict);
+        long[] askedIds = IdsOf(AgentActionKind.ReviewRequest);
         long[] roundIds = IdsOf(AgentActionKind.DecisionAnswer);
         long[] changeIds = IdsOf(AgentActionKind.ProjectChange);
         List<TaskActivity> entries = entryIds.Length == 0 ? [] : await db.TaskActivities.AsNoTracking().Include(entry => entry.Actor).Where(entry => entryIds.Contains(entry.Id)).ToListAsync(cancellationToken);
@@ -115,6 +119,9 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         List<ReviewVerdict> verdicts = verdictIds.Length == 0
             ? []
             : await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review).Where(verdict => verdictIds.Contains(verdict.Id)).ToListAsync(cancellationToken);
+        List<ReviewRound> asked = askedIds.Length == 0
+            ? []
+            : await db.ReviewRounds.AsNoTracking().Include(round => round.Author).Include(round => round.Deliverable.Review).Include(round => round.Deliverable.Kind).Where(round => askedIds.Contains(round.Id)).ToListAsync(cancellationToken);
         List<DecisionRound> rounds = roundIds.Length == 0
             ? []
             : await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request).Where(round => roundIds.Contains(round.Id)).ToListAsync(cancellationToken);
@@ -122,7 +129,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             ? []
             : await db.ProjectActivities.AsNoTracking().IncludeNamed().Include(entry => entry.Project).Where(entry => changeIds.Contains(entry.Id)).ToListAsync(cancellationToken);
         long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId))
-            .Concat(verdicts.Select(verdict => verdict.Round.Deliverable.Review.TaskId)).Concat(rounds.Select(round => round.Request.TaskId)).Distinct().ToArray();
+            .Concat(verdicts.Select(verdict => verdict.Round.Deliverable.Review.TaskId)).Concat(asked.Select(round => round.Deliverable.Review.TaskId)).Concat(rounds.Select(round => round.Request.TaskId)).Distinct().ToArray();
         Dictionary<long, AgentActionPlace> places = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
             .ToDictionary(page => page.Id, page => new AgentActionPlace(page.Id, page.Name, page.PageProjectId, page.PageProjectName));
         IReadOnlyList<string> starts = await richText.ExcerptAsync(comments.Select(comment => new ExcerptSource(comment.Body, comment.Attachments.Select(file => file.Id).ToList())).ToList(), COMMENT_START_LENGTH, cancellationToken);
@@ -134,6 +141,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .. entries.Where(entry => places.ContainsKey(entry.TaskId)).Select(entry => AgentActionView.From(places[entry.TaskId], taskViews[entry.Id])),
             .. comments.Zip(starts).Where(written => places.ContainsKey(written.First.TaskId)).Select(written => AgentActionView.From(written.First, new AgentCommentReadout(places[written.First.TaskId], written.Second))),
             .. verdicts.Where(verdict => places.ContainsKey(verdict.Round.Deliverable.Review.TaskId)).Select(verdict => AgentActionView.From(places[verdict.Round.Deliverable.Review.TaskId], verdict)),
+            .. asked.Where(round => places.ContainsKey(round.Deliverable.Review.TaskId)).Select(round => AgentActionView.From(places[round.Deliverable.Review.TaskId], round)),
             .. rounds.Where(round => places.ContainsKey(round.Request.TaskId)).Select(round => AgentActionView.From(places[round.Request.TaskId], round)),
             .. changes.Select(entry => AgentActionView.From(entry.Project, projectViews[entry.Id])),
         ];

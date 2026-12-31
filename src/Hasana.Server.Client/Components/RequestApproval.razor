@@ -9,9 +9,11 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IDecisionRequestService DecisionRequestService
+@inject IBrowserElements Elements
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -54,7 +56,7 @@
             }
             else
             {
-                <ReviewRequestFields @key="Model" TaskId="Detail.Id" Prefill="write => Prefill(Model, write)" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null" OnUploaded="StateHasChanged"/>
+                <ReviewRequestFields @ref="_fields" @key="Model" Detail="Detail" OnPartsChanged="StateHasChanged" Prefill="write => Prefill(Model, write)" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null" OnUploaded="StateHasChanged"/>
                 @if (AskedBefore(Picked.TypeId) is { IsPending: false } before)
                 {
                     <NextRoundHints Id="next-round-typed" Deliverable="before" ShouldCount="Detail.Review is { ShouldCountEarlierApprovals: true }" IsRequiredNamed="false"/>
@@ -73,7 +75,14 @@
     private const string DECIDE_KEY = "AskForDecision";
     private const string NOTE_ID = "review-note";
 
+    /// <summary>Asking for an approval without a Review type.</summary>
+    private static readonly Choice APPROVAL = new(ReviewKind.WorkReview);
+
     private InlineForm<object> _form = null!;
+    private ReviewRequestFields? _fields;
+
+    /// <summary>The ids of the Expected deliverables that <see cref="OnAsked" /> was last told of.</summary>
+    private IReadOnlyList<long> _told = [];
     private RequestApprovalForm _review = null!;
     private DecisionRequestForm _decision = null!;
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
@@ -105,6 +114,10 @@
     [Parameter]
     public long? ProjectId { get; set; }
 
+    /// <summary>Runs with the ids of the Expected deliverables in the request that is open, whenever others are.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<long>> OnAsked { get; set; }
+
     protected override ReadSource? LoadsFor => IsButtonElsewhere && !_didOpen ? null : new ReadSource(LastRead);
 
     /// <summary>The element id of the button that opens the form.</summary>
@@ -120,7 +133,7 @@
 
     /// <summary>The kinds, then the Review types the task offers, those already asked among them.</summary>
     private IEnumerable<Choice> Everything =>
-        [.. Enum.GetValues<ReviewKind>().Select(kind => new Choice(kind)), .. _options.Types.Select(type => new Choice(type.Kind, type.Id))];
+        Detail.Status.IsClosed() ? [APPROVAL] : [.. Enum.GetValues<ReviewKind>().Select(kind => new Choice(kind)), .. _options.Types.Select(type => new Choice(type.Kind, type.Id))];
 
     private Choice Picked => _choice ?? Choices[0];
 
@@ -129,27 +142,71 @@
 
     private object Model => ModelOf(Picked);
 
+    /// <summary>The Expected deliverables the person may ask approval of.</summary>
+    private IEnumerable<ExpectedDeliverableView> Askable => Detail.Expected.Items.Where(item => item.IsAskable);
+
     /// <summary>What is left to answer first, or the note of a review that can no longer be asked; null when the request can be sent as it is, or while what it offers is not read.</summary>
     private string? FocusId => Model switch
     {
         DecisionRequestForm => "decision-question",
         _ when IsTaken(Picked) => NOTE_ID,
-        RequestApprovalForm { Deliverables: [{ IsPullRequestKind: true, PullRequestUrl.Length: 0 }] } => ReviewRequestFields.FIRST_PULL_REQUEST_ID,
+        RequestApprovalForm { Deliverables: [{ IsPullRequestKind: true, PullRequestUrl.Length: 0 }, ..] } => ReviewRequestFields.FIRST_PULL_REQUEST_ID,
+        RequestApprovalForm { Deliverables: [{ ExpectedId: not null, Link.Length: 0 } linked, ..] } when Detail.Expected.Items.Any(item => item.Id == linked.ExpectedId && item.Kind is { Carries: DeliverableCarries.Link }) => ReviewRequestFields.FIRST_LINK_ID,
         RequestApprovalForm { Deliverables: [{ ReviewerIds.Count: 0, TeamId: null }] } when _didOpen && !ReferenceEquals(_options, ReviewRequestOptions.None) && _options is { SuggestedId: null, Required.Count: 0 } =>
             ReviewRequestFields.FIRST_REVIEWER_ID,
         _ => null,
     };
 
-    /// <summary>Whether the person may ask for a review on <paramref name="task" />; false while its review is known but not read.</summary>
-    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed() && !task.IsReviewUnread;
+    /// <summary>Whether the person may ask for a review on <paramref name="task" />, which on one its review closed takes an Expected deliverable still to ask about; false while its review is known but not read.</summary>
+    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.IsReviewUnread && (!task.Status.IsClosed() || task.Expected.Items.Any(item => item.IsAskable));
 
     /// <summary>The key of the words that open the form for <paramref name="task" />, and head it: for a decision when only that is left to ask for.</summary>
     public static string NameKeyOf(TaskDetail task) => task.IsOnlyDecisionLeft ? DECIDE_KEY : ASK_KEY;
 
-    /// <summary>Opens the form, or moves focus to it when it is open.</summary>
-    public Task OpenAsync() => _form.OpenAsync();
+    /// <summary>Opens the form, with every Expected deliverable to ask approval of that has an approver, or moves focus to it when it is open.</summary>
+    public Task OpenAsync()
+    {
+        Begin(Askable.Where(item => item.Approver is not null));
+        return _form.OpenAsync();
+    }
+
+    /// <summary>Opens the form about the Expected deliverable with <paramref name="itemId" />, or adds that to it when it is open.</summary>
+    public Task AskAsync(long itemId)
+    {
+        if (Askable.FirstOrDefault(item => item.Id == itemId) is not { } item)
+            return Task.CompletedTask;
+
+        if (_choice is null)
+        {
+            Begin([item]);
+            return _form.OpenAsync();
+        }
+
+        bool isShown = Picked == APPROVAL && _fields is not null;
+        _choice = APPROVAL;
+        if (!IsChanged(_review) && _review.Deliverables is [{ ExpectedId: null }])
+            _review = NewReview([item]);
+        else if (isShown)
+            _fields!.AddItem(item);
+        else if (_review.Deliverables.All(part => part.ExpectedId != itemId))
+            _review.Deliverables.Add(DeliverableForm.For(item, Detail.Review));
+
+        StateHasChanged();
+        return isShown ? Task.CompletedTask : _form.OpenAsync();
+    }
 
     protected override void OnInitialized() => StartOver();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        List<long> asked = _choice is null ? [] : _review.Deliverables.Select(part => part.ExpectedId).OfType<long>().ToList();
+        if (asked.SequenceEqual(_told))
+            return;
+
+        _told = asked;
+        await OnAsked.InvokeAsync(asked);
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -160,7 +217,7 @@
     }
 
     /// <summary>Whether a review was requested that leaves no room for <paramref name="choice" />.</summary>
-    private bool IsTaken(Choice choice) => choice.TypeId is { } typeId ? _options.Types.Any(type => type.Id == typeId && type.IsPending) : choice.Kind == ReviewKind.WorkReview && Detail.Review is not null;
+    private bool IsTaken(Choice choice) => choice.TypeId is { } typeId ? _options.Types.Any(type => type.Id == typeId && type.IsPending) : choice.Kind == ReviewKind.WorkReview && Detail.Review is not null && !Detail.Expected.HasItems;
 
     private object ModelOf(Choice choice) => _typed.TryGetValue(choice, out object? typed) ? typed : choice.Kind == ReviewKind.DecisionRequest ? _decision : _review;
 
@@ -172,6 +229,16 @@
         _didOpen = true;
         _choice ??= Picked;
         return OnParametersSetAsync();
+    }
+
+    /// <summary>Has a form that is closed start from <paramref name="items" />.</summary>
+    private void Begin(IEnumerable<ExpectedDeliverableView> items)
+    {
+        if (_choice is not null || items.ToList() is not { Count: > 0 } asked)
+            return;
+
+        _review = NewReview(asked);
+        _choice = APPROVAL;
     }
 
     private Task OpenAsync(Choice choice)
@@ -216,7 +283,7 @@
             {
                 Name = asked.Name,
                 IsOptional = asked.IsOptional,
-                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Except(OwnersOf(asked)).ToList(),
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
                 ApprovalsAsked = ApprovalsAskedAgain(asked),
@@ -234,10 +301,13 @@
     /// <summary>How many approvals the next round of <paramref name="asked" /> asks for: as many as before, or as many as there are still people and a team to ask in Hasana.</summary>
     private int? ApprovalsAskedAgain(DeliverableView asked)
     {
-        IReadOnlyList<long> required = asked.IsOptional || asked.PullRequest is not null ? [] : _options.RequiredOn(asked.Id, Me?.Id);
-        int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Count(id => id != Me?.Id) + (asked.Team is null ? 0 : 1);
+        IReadOnlyList<long> required = asked.IsOptional || asked.PullRequest is not null ? [] : _options.RequiredOn(asked.Id, OwnersOf(asked));
+        int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Except(OwnersOf(asked)).Count() + (asked.Team is null ? 0 : 1);
         return asked.ApprovalsAsked is { } count && askedCount > 0 ? Math.Min(count, askedCount) : asked.ApprovalsAsked;
     }
+
+    /// <summary>The ids of those whose own work the next round of <paramref name="asked" /> is about when the person asks for it.</summary>
+    private IReadOnlyList<long> OwnersOf(DeliverableView asked) => Detail.OwnersOf(Detail.Expected.StandingAs(asked.Id), Me?.Id);
 
     private string TextOf(Choice choice)
     {
@@ -281,6 +351,12 @@
 
     private RequestApprovalForm NewReview() => Guarded(new RequestApprovalForm { Deliverables = [new DeliverableForm()] });
 
+    private RequestApprovalForm NewReview(IReadOnlyList<ExpectedDeliverableView> items)
+    {
+        _guards.Remove(_review);
+        return Guarded(new RequestApprovalForm { Deliverables = items.Select(item => DeliverableForm.For(item, Detail.Review)).ToList() });
+    }
+
     /// <summary>Starts over the request for <paramref name="sent" />, leaving the others.</summary>
     private void StartOver(Choice sent)
     {
@@ -310,7 +386,7 @@
 
         RequestApprovalForm review = (RequestApprovalForm)request;
         review.TaskId = Detail.Id;
-        List<DeliverableView> deliverables = review.Deliverables.Select((form, place) => ViewOf(form, place).Noting(review.Note.Trim())).ToList();
+        List<(DeliverableView, long?)> deliverables = review.Deliverables.Select((form, place) => (ViewOf(form, place).Noting(review.Note.Trim()), form.ExpectedId)).ToList();
         return Changes.MakeAsync(task => task.AskedToReview(deliverables), () => Reviews.RequestApprovalAsync(review, CancellationToken.None));
     }
 
@@ -322,14 +398,20 @@
     });
 
     /// <summary>The deliverable at <paramref name="place" /> of a request that <paramref name="form" /> asks, as it shows until the server answers.</summary>
-    private DeliverableView ViewOf(DeliverableForm form, int place) => DeliverableView.Asked(form, _options.Naming(form, new DeliverableAsking(-1 - place, Asker, Clock.GetUtcNow())));
+    private DeliverableView ViewOf(DeliverableForm form, int place)
+    {
+        ExpectedDeliverableView? item = Detail.Expected.Items.FirstOrDefault(own => own.Id == form.ExpectedId);
+        DeliverableAsking asking = _options.Naming(form, new DeliverableAsking(item?.DeliverableId ?? -1 - place, Asker, Clock.GetUtcNow()));
+        return DeliverableView.Asked(form, item is null ? asking : asking with { Kind = item.Kind });
+    }
 
-    /// <summary>Starts over what was sent, and opens the form again on another request that holds answers of the person.</summary>
+    /// <summary>Starts over what was sent, and opens the form again on another request that holds answers of the person, or gives the focus to the first Expected deliverable asked about.</summary>
     private async Task AcceptedAsync()
     {
         if (_sent is { } sent)
             StartOver(sent);
 
+        long? leadingId = _told.Count > 0 ? _told[0] : null;
         if (Offered.FirstOrDefault(HoldsAnswers) is { } left)
         {
             _choice = left;
@@ -339,6 +421,8 @@
             StartOver();
 
         await OnChanged.InvokeAsync();
+        if (leadingId is { } id && _choice is null)
+            await Elements.FocusIfLostAsync(ExpectedItem.NameIdOf(id));
     }
 
     /// <summary>One thing the form asks: a kind of review, or a Review type of that kind.</summary>

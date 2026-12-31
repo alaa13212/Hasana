@@ -88,6 +88,15 @@ public sealed class InboxItem
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
 
+    /// <summary>The name of the Expected deliverable marked Not needed; null for one that goes by its built-in kind and for any other kind of item.</summary>
+    [StringLength(ExpectedDeliverableBase.MAX_NAME_LENGTH)] public string? ExpectedName { get; set; }
+
+    /// <summary>What the Expected deliverable marked Not needed carries when it goes by its built-in kind; null for any other.</summary>
+    public DeliverableCarries? ExpectedCarries { get; set; }
+
+    /// <summary>What the Expected deliverables that were missing when the task was completed go by; null for none and for any other kind.</summary>
+    public IReadOnlyList<ExpectedDeliverableName>? MissingExpected { get; set; }
+
     /// <summary>How many items Asana did not share with a finished crawl or Hasana did not download; null when there are none and for any other kind.</summary>
     public int? RefusedItems { get; set; }
 
@@ -329,6 +338,9 @@ public sealed class InboxItem
         GivenToId = other.GivenToId;
         DueDateMove = other.DueDateMove;
         FileName = other.FileName;
+        ExpectedName = other.ExpectedName;
+        ExpectedCarries = other.ExpectedCarries;
+        MissingExpected = other.MissingExpected;
         ProjectId = other.ProjectId;
         FormId = other.FormId;
         ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
@@ -452,6 +464,9 @@ public sealed class InboxItem
         GivenToId = notice.GivenToId;
         DueDateMove = notice.DueDateMove;
         FileName = notice.FileName;
+        ExpectedName = notice.Expected?.Name;
+        ExpectedCarries = notice.Expected?.Carries;
+        MissingExpected = notice.MissingExpected.Count > 0 ? notice.MissingExpected : null;
         RefusedItems = notice.RefusedItems;
         MappingRows = notice.MappingRows;
         AsanaProjectId = notice.AsanaProjectId;

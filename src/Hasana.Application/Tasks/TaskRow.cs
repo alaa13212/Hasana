@@ -4,6 +4,7 @@ using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Search;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -42,6 +43,9 @@ public sealed record TaskRow(
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
+    /// <summary>How many of the Expected deliverables of the task are delivered; none needed without a list and in a list of tasks that does not say.</summary>
+    public ExpectedProgress Expected { get; init; }
+
     /// <summary>The Tags and Custom field values of the task; none in a list that shows neither.</summary>
     public TaskRowFacets Facets { get; init; } = TaskRowFacets.NONE;
 
@@ -61,6 +65,8 @@ public sealed record TaskRow(
         IQueryable<TaskItem> toReassign = queries.ToReassign;
         IQueryable<DueDatePause> openPauses = queries.OpenPauses;
         IQueryable<Dependency> holding = queries.Holding;
+        IQueryable<ExpectedDeliverable> needed = queries.Expected.Where(ExpectedProgress.IS_NEEDED);
+        IQueryable<ExpectedDeliverable> delivered = queries.Expected.Where(ExpectedProgress.IS_DELIVERED);
         Expression<Func<TaskItem, PersonSummary?, bool, bool, TaskRow>> rowOf = (task, assignee, isLate, isInIntake) => new TaskRow(task.Id, task.Name, task.Status, tasks.Count(subtask => subtask.ParentId == task.Id),
             assignee, task.Review != null,
             toReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
@@ -69,6 +75,7 @@ public sealed record TaskRow(
         {
             CreatedAt = task.CreatedAt,
             ClosedAt = task.ClosedAt,
+            Expected = new ExpectedProgress(delivered.Count(item => item.TaskId == task.Id), needed.Count(item => item.TaskId == task.Id)),
         };
         ParameterExpression row = Expression.Parameter(typeof(TaskItem), "row");
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
@@ -117,6 +124,7 @@ public sealed record TaskRow(
         IsMilestone = After((before.IsMilestone, after.IsMilestone), IsMilestone),
         IsInIntake = After((before.Triage != default, after.Triage != default), IsInIntake),
         Likes = After((before.Likes, after.Likes), Likes),
+        Expected = After((before.Expected.Progress, after.Expected.Progress), Expected),
         Facets = Facets.Following(before, after),
     };
 

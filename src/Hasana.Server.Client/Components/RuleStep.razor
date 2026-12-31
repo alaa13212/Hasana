@@ -38,6 +38,10 @@
     [Parameter]
     public RenderFragment? Hint { get; set; }
 
+    /// <summary>What a tried task would get from the step; null for a step that says nothing of it and while no task is tried.</summary>
+    [Parameter]
+    public RenderFragment? Outcome { get; set; }
+
     /// <summary>Whether the step is a Branch, which holds others.</summary>
     [Parameter]
     public bool IsBranch { get; set; }
@@ -93,6 +97,10 @@
                 @if (Hint is not null)
                 {
                     <span id="@($"{Id}-hint")" class="rule-step-hint">@Hint</span>
+                }
+                @if (Outcome is not null)
+                {
+                    <span id="@($"{Id}-outcome")" class="rule-step-outcome">@Outcome</span>
                 }
             </span>
         </text>;

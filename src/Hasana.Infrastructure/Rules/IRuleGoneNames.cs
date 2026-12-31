@@ -13,6 +13,9 @@ internal interface IRuleGoneNames
     /// <summary>As <see cref="KeepSectionsAsync" />, for sections people made on their own My Tasks.</summary>
     Task KeepMySectionsAsync(IReadOnlyCollection<MyTaskSection> sections, CancellationToken cancellationToken);
 
+    /// <summary>Keeps the names of the deliverable kinds of the team with <paramref name="teamId" /> that a Rule names; a built-in kind without a name of its own has none to keep.</summary>
+    Task KeepKindsAsync(long teamId, CancellationToken cancellationToken);
+
     /// <summary>Keeps the names of those of the tasks with <paramref name="taskIds" /> that a Rule names.</summary>
     Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken);
 

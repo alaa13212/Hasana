@@ -17,19 +17,36 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     private bool IsApprovedBefore { get; } = Reviews.IsWorkApproved;
 
+    private IReadOnlyList<Deliverable> ApprovedBefore { get; } = Reviews.Work?.Approved ?? [];
+
     /// <summary>Applies a newly requested Work review and moves the task to the status the reviews come to.</summary>
     public ReviewTransition RequestWork(WorkReview added, DateTimeOffset now) =>
         FollowReviews(Reviews with { Work = added }, new TransitionLog(Task, now));
 
     /// <summary>
-    ///     Adds a deliverable asked with a Review type to the task's Work review, starting its first round, and moves the task
-    ///     to the status the reviews come to when the deliverable is not optional.
+    ///     Asks for what <paramref name="asked" /> names on the task's Work review at <paramref name="now" />, new deliverables and next rounds of those it has, and moves the
+    ///     task to the status the reviews come to unless all of it is optional.
     /// </summary>
-    public ReviewTransition AddWork(Deliverable deliverable, RoundStart start)
+    public ReviewTransition AskWork(IReadOnlyList<Resubmission> asked, DateTimeOffset now)
     {
-        Reviews.Work!.Add(deliverable, start);
-        TransitionLog log = new(Task, start.At, [new(ActivityKind.ReviewChanged)]);
-        return deliverable.IsOptional ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
+        WorkReview review = Reviews.Work!;
+        bool isAnyAdded = false;
+        foreach (Resubmission asking in asked)
+        {
+            if (review.Deliverables.Contains(asking.Deliverable))
+            {
+                review.Change(asking.Deliverable, asking.Terms);
+                review.Submit(asking.Deliverable, asking.Start);
+                continue;
+            }
+
+            isAnyAdded = true;
+            asking.Deliverable.Apply(asking.Terms);
+            review.Add(asking.Deliverable, asking.Start);
+        }
+
+        TransitionLog log = new(Task, now, isAnyAdded ? [new(ActivityKind.ReviewChanged)] : []) { IsNewRound = true };
+        return asked.All(asking => asking.Deliverable.IsOptional) ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
     }
 
     /// <summary>Applies <paramref name="change" /> to the task's Work review and follows the resulting review status when any round stands.</summary>
@@ -62,15 +79,31 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     }
 
     /// <summary>Submits the next round of a deliverable and updates the task's status when it is not optional.</summary>
-    public ReviewTransition Resubmit(Resubmission resubmission)
-    {
-        WorkReview review = Reviews.Work!;
-        review.Change(resubmission.Deliverable, resubmission.Terms);
-        review.Submit(resubmission.Deliverable, resubmission.Start);
-        if (!resubmission.Deliverable.IsOptional)
-            return FollowReviews(Reviews, new TransitionLog(Task, resubmission.Start.At) { IsNewRound = true });
+    public ReviewTransition Resubmit(Resubmission resubmission) => AskWork([resubmission], resubmission.Start.At);
 
-        return Unchanged(Reviews, []);
+    /// <summary>
+    ///     Follows <paramref name="change" />, made at <paramref name="now" /> to Expected deliverables: the review does without the Deliverable of one that is Not needed, gone or stands otherwise now, and
+    ///     waits again for that of one put back. Letting go of one that somebody objected to never approves the review. An approved task that waited only for what was missing
+    ///     completes or returns once nothing is.
+    /// </summary>
+    public ReviewTransition ChangeExpected(ExpectedChange change, DateTimeOffset now)
+    {
+        foreach ((ExpectedDeliverable item, ExpectedState stood, Deliverable? deliverable) in change.Before)
+        {
+            if (item.Deliverable is { } current)
+                current.IsLetGo = false;
+
+            if (deliverable is null || Reviews.Work is not { } review || !review.Deliverables.Contains(deliverable))
+                continue;
+
+            deliverable.IsLetGo = Reviews.ExpectedAs(deliverable) is null;
+            if (item.State == ExpectedState.NotNeeded || deliverable.IsLetGo)
+                review.SetAside(deliverable, now);
+            else if (stood == ExpectedState.NotNeeded)
+                review.TakeUp(deliverable);
+        }
+
+        return FollowReviewsFrom(change.Status, new TransitionLog(Task, now)) with { IsCalledOff = true };
     }
 
     /// <summary>
@@ -326,17 +359,31 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     /// <summary>
     ///     Notes a Work review this change approved, or whose new round is approved as it is submitted, which may return the task along its
-    ///     Request chain.
+    ///     Request chain; while Expected deliverables are missing, that waits for them.
     /// </summary>
     private void NoteApproval(TaskReviewState state, TransitionLog log)
     {
-        if ((log.IsNewRound || !IsApprovedBefore) && state.IsWorkApproved)
+        state.Work?.EndHoldWithout(ApprovedBefore);
+        if (!state.IsWorkApproved)
+            return;
+
+        bool isJustApproved = log.IsNewRound || !IsApprovedBefore;
+        bool isMissing = state.Missing.Any();
+        if (isJustApproved && isMissing)
+            state.Work!.HoldReturn(state.Return);
+        else if (!isMissing && (isJustApproved || state.Work!.IsReturnHeld))
             state.Work!.Approve(state.Return, log.At);
     }
 
     private ReviewTransition FollowReviews(TaskReviewState state, TransitionLog log)
     {
         NoteApproval(state, log);
+        return MoveToReviews(state, log);
+    }
+
+    /// <summary>Moves the task to the status <paramref name="state" /> gives it, withdrawing the open Decision requests when that closes it.</summary>
+    private ReviewTransition MoveToReviews(TaskReviewState state, TransitionLog log)
+    {
         log.MoveStatus(state.Status);
         if (Task.IsClosed)
             log.Withdraw(state.DecisionRequests.Where(decision => decision.IsOpen).ToList());
@@ -348,7 +395,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     {
         NoteApproval(Reviews, log);
         if (Reviews.Status != before)
-            return FollowReviews(Reviews, log);
+            return MoveToReviews(Reviews, log);
 
         if (Task.Status == WorkStatus.AwaitingDecision && !Reviews.IsWaitingForDecision)
             log.MoveStatus(Reviews.Status.IsClosed() ? WorkStatus.InProgress : Reviews.Status);

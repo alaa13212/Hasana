@@ -19,12 +19,12 @@ public interface IAttachmentService
 
     /// <summary>
     ///     Attaches a link to a task or a waiting round of one of its reviews, for whoever may change it, or to a project as a Key resource,
-    ///     for whoever works on the owning team's projects; the id of the attachment.
+    ///     for whoever works on the owning team's projects; the id of the attachment. One for an Expected deliverable hands that over.
     /// </summary>
     /// <exception cref="RefusedException">The address is not http or https, or the place does not take it from the caller.</exception>
     Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken);
 
-    /// <summary>Takes an attachment off, for whoever may add one to the same place, for a comment's its author, or for a Wizard round's answers file whoever finished it and workspace admins; a workspace admin restores it within 30 days, but nobody a file of a Private note.</summary>
-    /// <exception cref="RefusedException">The caller reads no such attachment, or may not take it off.</exception>
+    /// <summary>Takes an attachment off, which makes an Expected deliverable handed over as it missing again, for whoever may add one to the same place, for a comment's its author, or for a Wizard round's answers file whoever finished it and workspace admins; a workspace admin restores it within 30 days, but nobody a file of a Private note.</summary>
+    /// <exception cref="RefusedException">The caller reads no such attachment, or may not take it off, or it is handed over on a closed task.</exception>
     Task RemoveAsync(long attachmentId, CancellationToken cancellationToken);
 }

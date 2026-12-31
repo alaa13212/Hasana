@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
@@ -13,6 +14,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>The conditions of Rules, the subtasks they run on and the Rules they set off.</summary>
 public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishedTestsBase(postgres)
 {
+    private IExpectedDeliverableService Expected => Cast.Workspace.Server.Api<IExpectedDeliverableService>(Cast.Mona.Browser);
+
     [Fact]
     public async Task A_rule_runs_only_on_tasks_that_pass_its_conditions_groups_included_and_a_miss_is_no_run()
     {
@@ -46,6 +49,24 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         Assert.Equal((WorkStatus.Done, "Finished"), await Rules.OutcomeAsync(task));
         Assert.Equal([false, false], Assert.Single(await RunsAsync(second)).Actions.Select(action => action.IsSkipped));
         Assert.Empty(await RunsAsync(third));
+    }
+
+    [Fact]
+    public async Task A_rule_runs_on_a_completed_task_only_when_something_expected_is_missing()
+    {
+        FilterGroup missing = Of(new FilterCondition { Field = FilterField.ExpectedDeliverables, Operator = FilterOperator.Is, Values = [nameof(ExpectedOutcome.SomeMissing)] });
+        await MakeAsync(("Fell short", RuleCast.Completed), form => form.Conditions = missing);
+        long lacking = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Lacking");
+        long whole = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Whole");
+        foreach (long task in new[] { lacking, whole })
+            await Expected.SaveAsync(new ExpectedDeliverableForm { TaskId = task, Name = "Hero" }, Ct);
+
+        await Expected.HandOverAsync(new HandOverForm(new ExpectedDeliverableKey(whole, (await Cast.Mona.Tasks.GetTaskAsync(whole, Ct)).Expected.Items[0].Id)), Ct);
+        await SetAsync(lacking, WorkStatus.Done);
+        await SetAsync(whole, WorkStatus.Done);
+
+        Assert.Equal((WorkStatus.Done, "Finished"), await Rules.OutcomeAsync(lacking));
+        Assert.Equal((WorkStatus.Done, null), await Rules.OutcomeAsync(whole));
     }
 
     [Fact]

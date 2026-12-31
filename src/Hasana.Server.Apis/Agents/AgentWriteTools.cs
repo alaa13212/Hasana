@@ -32,7 +32,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer) : IAgentWriteTools
 
     public Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
 
-    public Task SetCompletedAsync(bool isCompleted, CancellationToken cancellationToken, long? taskId, IReadOnlyList<long>? taskIds) =>
+    public Task<AgentCompletionResult> SetCompletedAsync(bool isCompleted, CancellationToken cancellationToken, long? taskId, IReadOnlyList<long>? taskIds) =>
         writer.SetCompletedAsync(new AgentCompletion(isCompleted, taskId, taskIds), cancellationToken);
 
     public async Task<CreatedItem> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken) => new(await writer.AddCommentAsync(comment, cancellationToken));

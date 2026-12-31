@@ -94,7 +94,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         (RuleTriggerKind.DateChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Date,
         (RuleTriggerKind.DateComing, RuleTriggerChoice.Any) => TriggerParts.Date | TriggerParts.Day,
         (RuleTriggerKind.NewlyMine, RuleTriggerChoice.Any or RuleTriggerChoice.Assigned or RuleTriggerChoice.Asked) => TriggerParts.None,
-        (RuleTriggerKind.BackToMe, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.BackToMe or RuleTriggerKind.ExpectedDelivered, RuleTriggerChoice.Any) => TriggerParts.None,
         _ => null,
     };
 

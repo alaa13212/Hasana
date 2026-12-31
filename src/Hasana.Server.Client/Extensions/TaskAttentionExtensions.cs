@@ -62,7 +62,10 @@ public static class TaskAttentionExtensions
             || (task is { Status: WorkStatus.ReviewRejected, CanEdit: true } && review.Deliverables.Any(deliverable => deliverable.IsSentBack() && task.ReworkerOf(deliverable).Id == personId)));
 
     /// <summary>Whether the person may give a verdict on the task's review or route it.</summary>
-    public static bool IsVerdictOffered(this TaskDetail task) => task.Review is { } review && review.Deliverables.Any(deliverable => deliverable.CanAnswer || deliverable.CanRoute);
+    public static bool IsVerdictOffered(this TaskDetail task) => task.Review is { } review && review.Deliverables.Any(IsAnswerOffered);
+
+    /// <summary>Whether the person may give a verdict on <paramref name="deliverable" /> or route it.</summary>
+    public static bool IsAnswerOffered(this DeliverableView deliverable) => deliverable.CanAnswer || deliverable.CanRoute;
 
     /// <summary>Whether a Decision request of the task waits for the person <paramref name="personId" /> to decide, route, ask again or ask somebody else.</summary>
     public static bool IsDecisionAwaited(this TaskDetail task, long? personId) =>

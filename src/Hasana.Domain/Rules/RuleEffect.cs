@@ -62,6 +62,9 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     /// <summary>The subtasks to add, or the one task to make; null for another kind.</summary>
     public RuleNewTasks? NewTasks { get; init; }
 
+    /// <summary>The Expected deliverables to add; null for another kind.</summary>
+    public RuleExpected? Expected { get; init; }
+
     /// <summary>Whether the effect names what its kind needs and nothing else.</summary>
     public bool IsComplete => Kind switch
     {
@@ -79,6 +82,7 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
         RuleActionKind.AddToProject => ProjectId is not null && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId },
         RuleActionKind.RemoveFromProject or RuleActionKind.MoveToRecent => this == Of(Kind),
         RuleActionKind.AddSubtasks => NewTasks is { IsComplete: true } && this == Of(Kind) with { NewTasks = NewTasks },
+        RuleActionKind.AddExpected => Expected is { IsComplete: true } && this == Of(Kind) with { Expected = Expected },
         RuleActionKind.Forward => TeamId is not null && this == Of(Kind) with { TeamId = TeamId },
         RuleActionKind.AskRequester => !string.IsNullOrWhiteSpace(Comment) && this == Of(Kind) with { Comment = Comment },
         RuleActionKind.CreateTask => ProjectId is not null && NewTasks is { IsComplete: true, Tasks.Count: 1 }
@@ -88,7 +92,8 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
 
     /// <summary>The ids of the Template roles the effect names, each once.</summary>
     public IReadOnlyList<long> RoleIds =>
-        (RolePeople?.Ids ?? []).Select(id => (long?)id).Concat(NewTasks?.Tasks.Select(task => task.RoleId) ?? []).Prepend(RoleId).OfType<long>().Distinct().ToList();
+        (RolePeople?.Ids ?? []).Select(id => (long?)id).Concat(NewTasks?.Tasks.Select(task => task.RoleId) ?? [])
+            .Concat(Expected?.Items.Select(item => item.Approver?.RoleId) ?? []).Prepend(RoleId).OfType<long>().Distinct().ToList();
 
     /// <summary>Whether a date and a day for it are named, and that day is not the date itself.</summary>
     private bool HasDayToSet => Date is { } date && RuleDateExtensions.OF_TASK.Contains(date) && (CountedFrom is not { } from || RuleDateExtensions.OF_TASK.Contains(from))

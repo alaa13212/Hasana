@@ -7,7 +7,7 @@ namespace Hasana.Application.Reviews;
 [RemoteService]
 public interface IReviewService
 {
-    /// <summary>Asks for a Work review of a task, for whoever may change it, who becomes its Author; the project's required reviewers are added. With a Review type, asks its deliverable instead, adding it to the review the task has.</summary>
+    /// <summary>Asks for a Work review of a task, for whoever may change it, who becomes its Author; the project's required reviewers are added. On a task with Expected deliverables the request joins the review the task has, and each deliverable that names one takes its name and kind. With a Review type, asks its deliverable instead, adding it to the review the task has.</summary>
     /// <exception cref="RefusedException">The task, the deliverables, the reviewers or an approval rule do not allow a review, or GitHub or a limit on reading it does not allow a pull request.</exception>
     Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken);
 
@@ -36,7 +36,7 @@ public interface IReviewService
     /// <summary>Declines to review a deliverable with a reason, removing the caller and telling the Author.</summary>
     Task DeclineAsync(DeclineReviewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Who the caller may name to review or decide on a task, by name, who its project requires, whom they most likely ask, and the teams they may route through.</summary>
+    /// <summary>Who the caller may name to review or decide on a task, by name, who its project requires, which approvers of its Expected deliverables may be asked, whom they most likely ask, and the teams they may route through.</summary>
     Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Teammates a lead or Dispatcher may route an unrouted team deliverable to.</summary>

@@ -16,6 +16,9 @@ public sealed class DeliverableForm : DueFormBase
     /// <summary>The id of the deliverable changed; null for a new one.</summary>
     public long? Id { get; set; }
 
+    /// <summary>The Expected deliverable a new round is asked for, whose name and kind it takes; null for none.</summary>
+    public long? ExpectedId { get; set; }
+
     /// <summary>The Review type the request is asked with; null for none.</summary>
     public long? TypeId { get; set; }
 
@@ -111,6 +114,21 @@ public sealed class DeliverableForm : DueFormBase
         }
         else if (_beforePullRequest is { } before)
             (ReviewerIds, TeamId, Rule, ApprovalsAsked) = before;
+    }
+
+    /// <summary>What is asked about <paramref name="item" />, whose reviewers are still to be named, with the link it had when its review in <paramref name="review" />, null for none, was cancelled or sent it back.</summary>
+    public static DeliverableForm For(ExpectedDeliverableView item, WorkReviewView? review)
+    {
+        DeliverableView? before = review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == item.DeliverableId && deliverable is { IsOver: true, Outcome: ReviewOutcome.Pending } or { Outcome: ReviewOutcome.ChangesRequested });
+        return new DeliverableForm
+        {
+            ExpectedId = item.Id,
+            KindId = item.Kind?.Id,
+            Name = item.GoesBy.Name ?? string.Empty,
+            IsPullRequestKind = item.Kind is { Carries: DeliverableCarries.PullRequest },
+            Link = before?.Link ?? string.Empty,
+            PullRequestUrl = before?.PullRequest?.Url ?? string.Empty,
+        };
     }
 
     /// <summary>Whom a deliverable asks in Hasana, and how many of them must approve.</summary>

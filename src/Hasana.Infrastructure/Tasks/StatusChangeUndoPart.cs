@@ -31,6 +31,7 @@ internal sealed class StatusChangeUndoPart(
     IMilestoneNews milestones,
     IQuestionAnswers answers,
     IJobQueue jobs,
+    IExpectedFollowUp expected,
     TimeProvider clock) : ITaskUndoPart
 {
 
@@ -69,6 +70,7 @@ internal sealed class StatusChangeUndoPart(
         if (!task.IsClosed && !change.IsOpenThroughout)
             await ReopenAroundAsync(task, state, cancellationToken);
 
+        await expected.FollowAsync(task, new ReviewTransition(task.Status, task.Status, [], [], state), cancellationToken);
         if (!task.IsClosed && state.IsStalled)
             await jobs.EnqueueAsync(new RecheckReviews { TaskIds = [task.Id] }, cancellationToken);
 
@@ -120,7 +122,7 @@ internal sealed class StatusChangeUndoPart(
 
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsDecline), NoticeKind.Declined, cancellationToken);
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsMerge), NoticeKind.MergedAsDuplicate, cancellationToken);
-        await notices.ProduceToRequestersAsync(TasksOf(change => change.DidComplete).Where(task => task.Status.IsReached()).ToList(), NoticeKind.TaskCompleted, cancellationToken);
+        await expected.TellCompletedAsync(TasksOf(change => change.DidComplete).Where(task => task.Status.IsReached()).ToList(), cancellationToken);
         await dependencies.TellReleasedAsync(standing, cancellationToken);
         return;
 

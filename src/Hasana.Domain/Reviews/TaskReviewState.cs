@@ -18,18 +18,25 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether an open required Decision request keeps the task from being completed.</summary>
     public bool IsHeldByDecision => DecisionRequests.Any(decision => decision.IsRequired && decision.IsOpen);
 
-    /// <summary>Whether a Work review is standing and not approved.</summary>
-    public bool HasOpenWork => Work is { IsStanding: true, Outcome: not ReviewOutcome.Approved };
+    /// <summary>Whether a Work review is standing and not approved, for more than an objection that was set aside.</summary>
+    public bool HasOpenWork => Work is { IsStanding: true, IsHeldBack: false, Outcome: not ReviewOutcome.Approved };
 
     /// <summary>Whether any Decision request is open.</summary>
     public bool HasOpenDecision => DecisionRequests.Any(decision => decision.IsOpen);
 
-    /// <summary>Whether the task waits on reviewers or a decider and nothing is back with the assignee, which pauses its Due date.</summary>
-    public bool IsAwaited => !IsStalled && Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
+    /// <summary>The Expected deliverables of the task, with their kinds.</summary>
+    public IReadOnlyList<ExpectedDeliverable> Expected { get; init; } = [];
+
+    /// <summary>The Expected deliverables that are needed and not delivered now; one whose Deliverable was taken off the Work review is among them.</summary>
+    public IEnumerable<ExpectedDeliverable> Missing =>
+        Expected.Where(item => item.IsMissing || (item is { State: not ExpectedState.NotNeeded, Deliverable: { } deliverable } && Work?.Deliverables.Contains(deliverable) != true));
+
+    /// <summary>Whether the task waits on reviewers or a decider and nothing is back or left with the assignee, which pauses its Due date.</summary>
+    public bool IsAwaited => !IsStalled && !Expected.Any(item => item.IsLeftToDeliver) && Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
 
     /// <summary>
-    ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves (unless that approval returned the task along its Request chain) and
-    ///     no required decision is open, else Awaiting decision while a decider is waited on, else that of the Work review, else In progress.
+    ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves (unless that approval returned the task along its Request chain),
+    ///     no required decision is open and no Expected deliverable is missing, else Awaiting decision while a decider is waited on, else that of the Work review, else In progress.
     /// </summary>
     public WorkStatus Status
     {
@@ -40,7 +47,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
                 return work.Value;
 
             bool isApproved = work == WorkStatus.Approved && Work!.IsStanding;
-            if (isApproved && !IsHeldByDecision)
+            if (isApproved && !IsHeldByDecision && !Missing.Any())
                 return WorkStatus.Approved;
 
             if (IsWaitingForDecision)
@@ -50,13 +57,16 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         }
     }
 
-    /// <summary>The hand-off the task returns along if the Work review is approved now; null when nobody handed it off.</summary>
+    /// <summary>The hand-off the task returns along if the Work review is approved now and nothing expected is missing; null when nobody handed it off.</summary>
     public ChainReturn? Return { get; init; }
 
     /// <summary>Whether the Work review stands approved.</summary>
     public bool IsWorkApproved => Work is { Outcome: ReviewOutcome.Approved, IsStanding: true };
 
     private IEnumerable<IStallable> Stallables => (Work?.Deliverables ?? []).Concat<IStallable>(DecisionRequests);
+
+    /// <summary>The Expected deliverable that stands as <paramref name="deliverable" />, also one marked Not needed since; null for none.</summary>
+    public ExpectedDeliverable? ExpectedAs(Deliverable? deliverable) => deliverable is null ? null : Expected.FirstOrDefault(item => item.Deliverable == deliverable);
 
     /// <summary>
     ///     The name of the one Review type that all a task in <paramref name="status" /> waits for was asked with, which shows in place of

@@ -39,6 +39,9 @@ internal interface ITaskReviewers
     /// <summary>The eligible people <paramref name="authorId" /> may name directly on <paramref name="task" /> without routing through a team.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the people the one with <paramref name="authorId" /> may name on any task: those of the teams they are in or dispatch, no Guests, and the leads and Dispatchers of the teams above.</summary>
+    Task<IReadOnlySet<long>> ReadNearIdsAsync(long authorId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     The first of the candidates of <paramref name="asking" /> among whoever requested <paramref name="task" />, those its Author last asked for a
     ///     review in its project, the project's owner and the owning team's Leads; null when none of them is a candidate. The task needs its project loaded.

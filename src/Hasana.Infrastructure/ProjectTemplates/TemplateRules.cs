@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Visibility;
 using Hasana.Domain.People;
@@ -10,12 +11,13 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.ProjectTemplates;
 
-internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRuleConditions conditions, IRuleActionParts parts, IVisibility visibility, TimeProvider clock) : ITemplateRules
+internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRuleConditions conditions, IRuleActionParts parts, IExpectedOffers offers, IVisibility visibility, TimeProvider clock) : ITemplateRules
 {
     public async Task<ProjectRules> ReadAsync(ProjectTemplate template, bool canChange, CancellationToken cancellationToken)
     {
@@ -40,8 +42,8 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         List<ProjectTemplatePart> named = await RulesOf(template).AsNoTracking().Where(part => part.Id == partId).ToListAsync(cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => person.DeactivatedAt == null).ToListAsync(cancellationToken);
         List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
-        RuleChoices offered = RuleChoices.From(new RuleNamesReadout(PersonSummary.ByName(people), teams, [], [], await parts.ReadProjectsAsync(template.TeamId, cancellationToken), []));
-        TemplateRuleChoicesReadout own = new(template.OwnFields(), await parts.ReadAssigneesAsync(template.TeamId, personIds: null, cancellationToken));
+        RuleChoices offered = RuleChoices.From(new RuleNamesReadout(PersonSummary.ByName(people), teams, [], [], await parts.ReadProjectsAsync(template.TeamId, cancellationToken), [], []));
+        TemplateRuleChoicesReadout own = new(template.OwnFields(), await parts.ReadAssigneesAsync(template.TeamId, personIds: null, cancellationToken)) { Expected = await ReadExpectedAsync(template, cancellationToken) };
         return RuleChoices.In(template, own).With(await ReadNamesAsync(named.Select(part => RuleOf(ContentOf(part))).ToList(), cancellationToken)).With(offered);
     }
 
@@ -71,8 +73,15 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
             field.RequireFit(effect.Value!.Value);
         }
 
+        if (added.ExpectedBut(held) is { Count: > 0 } expected)
+            (await ReadExpectedAsync(template, cancellationToken)).CheckOffered(expected)?.Throw();
+
         await RequireProjectsAsync(template, added, cancellationToken);
     }
+
+    /// <summary>What the caller picks from for an Expected deliverable that a Rule of <paramref name="template" /> adds.</summary>
+    private async Task<ExpectedDeliverableOptions> ReadExpectedAsync(ProjectTemplate template, CancellationToken cancellationToken) =>
+        ExpectedDeliverableOptions.InTemplate(await offers.ReadAsync(new ExpectedOfferPlace(template.TeamId) { ProjectTemplateId = template.Id }, cancellationToken), template.Roles);
 
     private IQueryable<ProjectTemplatePart> RulesOf(ProjectTemplate template) =>
         db.ProjectTemplateParts.Where(part => part.ProjectTemplateId == template.Id && part.Kind == ProjectTemplatePartKind.Rule);

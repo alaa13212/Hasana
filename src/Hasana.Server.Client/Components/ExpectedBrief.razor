@@ -1,0 +1,19 @@
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<Icon Name="@(Item.Kind?.Icon.ToIconName() ?? IconName.Checks)" Class="property-icon size-4"/>
+<div class="expected-body">
+    <span class="expected-name"><UserText Text="@Localizer.ExpectedName(Item.GoesBy)"/></span>
+    <ExpectedDetail Item="Item"/>
+    @if (Item.Approver is { } approver)
+    {
+        <span class="expected-approver text-muted text-sm @(approver.IsGone ? "is-gone" : null)">@Localizer.ApproverInTemplate(approver)</span>
+    }
+</div>
+
+@code {
+    /// <summary>The Expected deliverable of a Task template or a Rule that is shown.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableView Item { get; set; } = null!;
+}

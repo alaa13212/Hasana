@@ -17,7 +17,8 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
     {
         { Comment.Author: { Kind: ActorKind.Person } author } => author.Id,
         { Change.Actor: { Kind: ActorKind.Person } actor } => actor.Id,
-        { Step: { GitHubReview: null } step } => (step.Verdict?.Reviewer ?? step.Round.Author).Id,
+        { Step.Verdict: { } verdict } => verdict.Reviewer.Id,
+        { Step: { GitHubReview: null, Round: { IsByAgent: false } round } } => round.Author.Id,
         { Decision: { } decision } => (decision.IsAnswer ? decision.Round.Decider! : decision.Round.Author).Id,
         _ => null,
     };

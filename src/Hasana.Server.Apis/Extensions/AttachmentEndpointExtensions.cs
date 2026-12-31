@@ -165,6 +165,7 @@ public static class AttachmentEndpointExtensions
             IsForReviewRequest = bool.TryParse(query[AttachmentRoutes.REVIEW_REQUEST_PARAMETER], out bool isForReviewRequest) && isForReviewRequest,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,
+            ExpectedDeliverableId = long.TryParse(query[AttachmentRoutes.EXPECTED_PARAMETER], out long expectedId) ? expectedId : null,
             Round = int.TryParse(query[AttachmentRoutes.ROUND_PARAMETER], out int round) ? round : null,
         };
     }

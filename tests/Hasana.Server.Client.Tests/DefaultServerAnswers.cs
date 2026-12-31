@@ -53,6 +53,7 @@ using Hasana.Application.DailyChecks;
 using Hasana.Application.Slack;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Turnstile;
@@ -365,6 +366,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
         server.Answer<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default), []);
         server.Answer<IMentionService, FoundMention>(service => service.FindAsync(default!, default), new FoundMention(null));
+        server.Answer<ITaskTemplateService, ExpectedDeliverableOptions>(service => service.GetExpectedOptionsAsync(0, default), ExpectedDeliverableOptions.NONE);
         server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("1.2.3", "Initial"));
 
         server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(false));

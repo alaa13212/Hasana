@@ -172,6 +172,15 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of <paramref name="task" />, unless that is the caller, that its Expected deliverables changed.</summary>
+    Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people <paramref name="last" /> names that nothing they expect on its task is missing any more, as whoever handed the last one over.</summary>
+    Task ProduceExpectedHandedOverAsync(LastHandedOver last, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that <paramref name="expected" />, with its task and kind loaded, was marked Not needed.</summary>
+    Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
     ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by
@@ -196,6 +205,9 @@ internal interface INoticeProducer
 
     /// <summary>Does as <see cref="ProduceToRequesterAsync" /> for each of <paramref name="tasks" />, in the same queries however many there are.</summary>
     Task ProduceToRequestersAsync(IReadOnlyCollection<TaskItem> tasks, NoticeKind kind, CancellationToken cancellationToken);
+
+    /// <summary>Tells the Requester of each of <paramref name="completed" /> and those of its asking side it names, all but the caller, that it was completed and what was missing, in the same queries however many there are.</summary>
+    Task ProduceCompletedAsync(IReadOnlyCollection<CompletedTask> completed, CancellationToken cancellationToken);
 
     /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);

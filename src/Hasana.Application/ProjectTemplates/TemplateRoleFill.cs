@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Application.ProjectTemplates;
@@ -18,4 +19,7 @@ public readonly record struct TemplateRoleFill(long RoleId, long? PersonId = nul
         { TeamId: not null } => RoleFilling.Team,
         _ => RoleFilling.Nobody,
     };
+
+    /// <summary>Who approves an Expected deliverable in place of the role: the person or team that fills it, or somebody still to be named.</summary>
+    public ExpectedApprover ToApprover() => PersonId is { } personId ? ExpectedApprover.Person(personId) : TeamId is { } teamId ? ExpectedApprover.Team(teamId) : ExpectedApprover.SOMEBODY;
 }

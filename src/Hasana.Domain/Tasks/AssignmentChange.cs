@@ -13,6 +13,8 @@ public sealed class AssignmentChange : UndoableChangeBase
 
     public long? SuggestedAssigneeIdBefore { get; set; }
 
+    public long? LastAssignedByIdBefore { get; set; }
+
     public DateTimeOffset? AssignedAtBefore { get; set; }
 
     public DateTimeOffset? IntakeEnteredAtBefore { get; set; }

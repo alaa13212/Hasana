@@ -14,6 +14,8 @@ internal sealed class AgentToolSets(IServiceProvider services) : IAgentToolSets
 
     public IAgentDecisionTools Decisions => Create<AgentDecisionTools>();
 
+    public IAgentExpectedTools Expected => Create<AgentExpectedTools>();
+
     public IAgentFormTools Forms => Create<AgentFormTools>();
 
     public IAgentGoalTools Goals => Create<AgentGoalTools>();

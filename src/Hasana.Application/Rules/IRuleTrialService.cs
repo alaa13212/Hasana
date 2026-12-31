@@ -12,7 +12,8 @@ public interface IRuleTrialService
     Task<IReadOnlyList<SearchSuggestion>> FindTasksAsync(RuleTaskQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Which Branches of the Rule the task would take now, whatever starts the Rule and whether or not its actions would be allowed. Only what both the caller and the Rule may read counts.
+    ///     Which Branches of the Rule the task would take now, whatever starts the Rule, and which Expected deliverables its actions would add there or why one of those would be skipped;
+    ///     whether another action would be allowed is not told. Only what both the caller and the Rule may read counts.
     ///     Refuses a task the caller may not read with <see cref="Refusal.UnknownTask" />.
     /// </summary>
     Task<RuleTrial> FindRouteAsync(RuleTrialForm form, CancellationToken cancellationToken);

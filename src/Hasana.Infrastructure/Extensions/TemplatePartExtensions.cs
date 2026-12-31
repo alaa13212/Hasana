@@ -34,6 +34,7 @@ internal static class TemplatePartExtensions
                 WHERE jsonb_path_exists(content, {idPath}::jsonpath, jsonb_build_object('id', {named.Id}))
                     OR jsonb_path_exists(content, '$.**.actions[*].followerIds[*] ? (@ == $id)', jsonb_build_object('id', {named.Id}))
                     OR jsonb_path_exists(content, '$.**.conditions.**.values[*] ? (@ == $id)', jsonb_build_object('id', {named.Id}::text))
+                    OR jsonb_path_exists(content, '$.**.actions[*].expected[*].approver ? (@.id == $id)', jsonb_build_object('id', {named.Id}))
                     OR strpos(lower(content ->> 'actions'), {named.ToAddress()}) > 0
                     OR strpos(lower(content ->> 'branches'), {named.ToAddress()}) > 0
                 """)

@@ -307,7 +307,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         IRenderedComponent<TaskReview> ShownAs(DeliverableKindSummary kind)
         {
             TaskDetail task = Asked(Pull());
-            return Render<TaskReview>(parameters => parameters.AddTask(task with { Review = task.Review! with { Deliverables = [task.Review.Deliverables[0] with { Kind = kind }] } }));
+            return Render<TaskReview>(parameters => parameters.AddTask(task with { Review = task.Review! with { Deliverables = [task.Review.Deliverables[0] with { Name = "Hero", Kind = kind }] } }));
         }
     }
 

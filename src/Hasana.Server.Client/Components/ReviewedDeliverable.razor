@@ -1,0 +1,214 @@
+@inherits ReviewedPartBase
+@using Hasana.Application.People
+@using Hasana.Application.Reviews
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Drafts
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@* One Deliverable of a review: what it is, its reviewers with their words, and what the person may do with it. *@
+@if (!Part.IsListed)
+{
+    <div class="deliverable-head">
+        <h4 class="text-sm font-semibold"><UserText Text="@Part.Title"/></h4>
+        @if (Deliverable.IsOptional)
+        {
+            <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
+        }
+        @if (Part.IsOneOfSeveral)
+        {
+            @if (!Deliverable.CanAnswer)
+            {
+                <ReviewDueLine Deliverable="Deliverable"/>
+            }
+            <ReviewSummary Id="@($"deliverable-state-{Deliverable.Id}")" Review="Review" Only="Deliverable" IsWaitingShown="Deliverable.Reviewers.Count == 0"/>
+        }
+    </div>
+}
+else if (Deliverable is { IsPending: true, DueDate: not null } || IsSummed)
+{
+    <div class="deliverable-head">
+        <ReviewDueLine Deliverable="Deliverable"/>
+        @if (IsSummed)
+        {
+            <ReviewSummary Id="@($"deliverable-state-{Deliverable.Id}")" Review="Review" Only="Deliverable" IsWaitingShown="false"/>
+        }
+    </div>
+}
+@if (Deliverable.CanAnswer)
+{
+    <p id="deliverable-asked-@Deliverable.Id" class="@($"review-asked {(Deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@AskedWords</p>
+}
+<RoundWords Id="@($"round-words-{Deliverable.Id}")" Deliverable="Deliverable"/>
+@if (!Part.IsListed && Deliverable.Kind is { } kind && (Deliverable.PullRequest is null || kind.Name.Length > 0) && (Deliverable.Name.Length > 0 || Deliverable.Link.Length > 0))
+{
+    <DeliverableKindLine Id="@($"deliverable-kind-{Deliverable.Id}")" Kind="kind" Link="@Deliverable.Link"/>
+}
+@if (Deliverable.PullRequest is { } pull)
+{
+    <PullRequestCard Id="@($"pull-request-{Deliverable.Id}")" Pull="pull" IsFolding="Part.IsListed && Deliverable.Outcome == ReviewOutcome.Approved"/>
+}
+<AttachmentList Id="@($"round-files-{Deliverable.Id}")" Items="Deliverable.Rounds[^1].Attachments ?? []" OnChanged="Part.Acts.OnChanged"/>
+<div class="reviewed">
+    <ul class="reviewers">
+        @foreach (PersonSummary person in Listed)
+        {
+            ReviewerView? asked = Deliverable.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id);
+            IReadOnlyList<VerdictView> given = Deliverable.Rounds[^1].Verdicts.Where(verdict => verdict.Reviewer.Id == person.Id).ToList();
+            VerdictView? decided = given.LastOrDefault(verdict => verdict is { IsAnswer: true, IsStale: false });
+            VerdictView? answer = decided ?? (asked is { IsApprovedBeforeChange: true } ? given.LastOrDefault(verdict => verdict is { IsAnswer: true, Verdict: Verdict.Approve }) : null);
+            bool isWaitedOn = Deliverable.WaitingOn.Any(waited => waited.Id == person.Id);
+            bool isFromEarlierRound = asked is { IsFromEarlierRound: true };
+
+            <li @key="person.Id" id="reviewer-@Deliverable.Id-@person.Id" class="reviewer">
+                <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                <div class="reviewer-name">
+                    <span class="font-medium"><UserText Text="@person.Name"/></span>
+                    @if (asked is { IsRequired: true })
+                    {
+                        <span class="text-muted">@Localizer["RequiredReviewer"]</span>
+                    }
+                    @if (asked is { StandsInFor.Count: > 0 })
+                    {
+                        <span class="text-muted">@Localizer.WithUserText("StandsInFor", new ListedText(asked.StandsInFor.Select(required => required.Name)))</span>
+                    }
+                    @if (asked is { IsDeactivated: true })
+                    {
+                        <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                    }
+                    @if (isFromEarlierRound)
+                    {
+                        <span class="text-muted">@Localizer["ApprovedEarlier"]</span>
+                    }
+                    @if (asked is { IsApprovedBeforeChange: true })
+                    {
+                        <span class="text-muted">@Localizer["ApprovedBeforeAttachmentsChanged"]</span>
+                    }
+                    @if (given is [.., var latest])
+                    {
+                        <RelativeTime At="latest.At"/>
+                    }
+                </div>
+                <div class="reviewer-answer">
+                    @if (Deliverable.IsLate && isWaitedOn)
+                    {
+                        <span class="late-note">@Localizer["Late"]</span>
+                    }
+                    @if (decided is not null || isFromEarlierRound || isWaitedOn || (asked is { Standing: not null } && !Deliverable.IsOver))
+                    {
+                        <VerdictBadge Verdict="decided?.Verdict ?? asked?.Standing" Names="Deliverable.Verdicts"/>
+                    }
+                    @if (answer?.IsByAgent ?? asked is { IsByAgent: true, Standing: not null })
+                    {
+                        <BotMark Id="@($"reviewer-bot-{Deliverable.Id}-{person.Id}")" Text="@Localizer["ByAgent"]"/>
+                    }
+                </div>
+                @foreach (VerdictView verdict in given.Where(verdict => verdict is { IsReplaced: false, CommentHtml.Length: > 0 }))
+                {
+                    <div class="verdict-words">
+                        @if (verdict.IsByAgent && verdict != answer)
+                        {
+                            <BotMark Text="@Localizer["ByAgent"]"/>
+                        }
+                        <RichTextView Html="@verdict.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (Deliverable.Team is { } team)
+    {
+        <p id="deliverable-team-@Deliverable.Id" class="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <span>@Localizer.WithUserText("WaitingForTeamToRoute", team.Name)</span>
+            @if (Deliverable.IsLate)
+            {
+                <span class="late-note">@Localizer["Late"]</span>
+            }
+        </p>
+    }
+    else if (Deliverable.IsUnasked)
+    {
+        <p id="deliverable-unasked-@Deliverable.Id" class="text-sm font-medium">@Localizer["NobodyAskedToReview"]</p>
+    }
+    @foreach (ReviewDeclineView decline in Deliverable.Declines)
+    {
+        <p @key="decline.Person.Id" id="review-decline-@Deliverable.Id-@decline.Person.Id" class="text-sm">@Localizer.WithUserText("ReviewDeclinedBy", decline.Person.Name, decline.Reason)</p>
+    }
+    @if (Deliverable.IsStalled)
+    {
+        <StalledLine Id="@($"deliverable-stalled-{Deliverable.Id}")" IsOwnMove="Review.CanChange && Deliverable.IsStallMoveOf(Me?.Id)" Author="Deliverable.Rounds[^1].Author" IsAuthorDeactivated="Deliverable.IsAuthorDeactivated" StallLeads="Deliverable.StallLeads"/>
+    }
+    @if (Read.CanAnswer || Part.IsChangingVerdict)
+    {
+        <div hidden="@(!Deliverable.CanAnswer && !Deliverable.CanChangeVerdict)">
+            <GiveVerdict TaskId="Part.Detail.Id" About="@Part.Title" ProjectId="Part.ProjectId" DeliverableId="Read.Id" Round="Read.Rounds[^1].Number" Revision="Read.Rounds[^1].Revision" Names="Read.Verdicts" Changes="Part.Changes"
+                         Standing="Read.CanAnswer ? null : Standing" OnAccepted="Part.Acts.OnAnswered" OnKept="Part.Acts.OnVerdictKept"/>
+        </div>
+    }
+    else if (!Read.CanChangeVerdict && (Deliverable.HasDraft || Part.Work.HasBeenAnswerable))
+    {
+        <LeftDraft Id="@($"verdict-left-{Deliverable.Id}")" Place="DraftPlace.OfVerdict(Deliverable.Id)" About="@Part.Title"/>
+    }
+    @if (Part.IsOneOfSeveral)
+    {
+        <div class="review-actions" hidden="@Part.IsSettling">
+            @if (!Part.IsAskedInItem)
+            {
+                <DeliverableMoves Part="Part"/>
+            }
+        </div>
+        <div class="review-asides" hidden="@Part.IsSettling">
+            <DeliverableAsides Part="Part"/>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private DeliverableView Deliverable => Part.Deliverable;
+
+    private DeliverableView Read => Part.Read;
+
+    private WorkReviewView Review => Part.Detail.Review!;
+
+    /// <summary>Whether the reviewers' lines leave out how the review of a listed Deliverable stands.</summary>
+    private bool IsSummed =>
+        Deliverable.Reviewers.Count > 1 || Deliverable is { IsOver: true, Outcome: ReviewOutcome.Pending } || (Deliverable.PullRequest is { } pull && (!Deliverable.IsPending || pull.IsAwaitingMerge));
+
+    /// <summary>The verdict of the person that counts on it; null for none.</summary>
+    private Verdict? Standing => Read.Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == Me?.Id)?.Standing;
+
+    /// <summary>Who asks the person to approve it, and by when.</summary>
+    private RenderFragment AskedWords
+    {
+        get
+        {
+            string author = Deliverable.Rounds[^1].AskedBy.Name;
+            return Deliverable.DueDate is { } due
+                ? Localizer.WithUserText("AsksYouToApproveBy", author, Localizer.ShortDate(due, Calendar))
+                : Localizer.WithUserText("AsksYouToApprove", author);
+        }
+    }
+
+    /// <summary>The reviewers, then those taken off it who answered its current round; nobody while it waits for the signed-in person alone.</summary>
+    private IReadOnlyList<PersonSummary> Listed
+    {
+        get
+        {
+            List<PersonSummary> listed = Deliverable.Reviewers.Select(reviewer => reviewer.Person)
+                .Concat(Deliverable.Rounds[^1].Verdicts.Select(verdict => verdict.Reviewer))
+                .DistinctBy(person => person.Id)
+                .ToList();
+            return Deliverable is { CanAnswer: true, IsLate: false } && Deliverable.Rounds[^1].Verdicts.Count == 0 && listed is [var single] && single.Id == Me?.Id ? [] : listed;
+        }
+    }
+}

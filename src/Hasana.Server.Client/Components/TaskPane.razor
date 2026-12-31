@@ -86,7 +86,7 @@
                 {
                     <p id="pane-complete-reason" class="text-muted text-sm">@Localizer[reason]</p>
                 }
-                <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnAsked="asked => _asked = asked" OnChanged="ReloadPaneAsync"/>
             }
         </div>
     </Bar>
@@ -255,13 +255,13 @@
                     <p id="outside-note" class="outside-note text-muted text-sm" role="note">@Localizer["OutsideRequestNote"]</p>
                 }
                 <TaskTriage @ref="_triage" Detail="LastRead" Changes="_changes" Teams="Candidates.Destinations" OnChanged="ReloadPaneAsync"/>
-                @if (IsReviewAwaited(task))
+                @if (HasList(task) || IsReviewAwaited(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" IsAnswering="HasList(task)" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Answers="_answers" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
 
-                @if (!IsReviewAwaited(task) && IsReviewLeading(task))
+                @if (!HasList(task) && !IsReviewAwaited(task) && IsReviewLeading(task))
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
@@ -368,6 +368,7 @@
                                 <TaskDates Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRelated Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskExpected Detail="task" Changes="_changes" IsAdding="true" OnAdding="() => _expected!.OpenAsync()"/>
                                 <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" IsAdding="true" OnAdding="() => _recordedDecisions!.OpenAsync()"/>
                             </OverflowRow>
                         </div>
@@ -375,7 +376,12 @@
                     <TaskProjects @ref="_projects" Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                 </div>
 
-                @if (!IsReviewAwaited(task) && !IsReviewLeading(task))
+                <TaskReview @key="LISTED_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync">
+                    <List Context="parts">
+                        <TaskExpected @ref="_expected" Detail="task" Changes="_changes" Parts="parts" Asked="_asked" OnAsk="id => _request?.AskAsync(id) ?? Task.CompletedTask" OnChanged="ReloadPaneAsync"/>
+                    </List>
+                </TaskReview>
+                @if (!HasList(task) && !IsReviewAwaited(task) && !IsReviewLeading(task))
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" DialogPlace="@_requestPlace" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
@@ -451,6 +457,7 @@
 
     private const string NAME_ID = "task-name";
     private const string REVIEW_KEY = "review";
+    private const string LISTED_KEY = "listed-review";
     private const string DECISIONS_KEY = "decisions";
 
     /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
@@ -474,6 +481,7 @@
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
+    private TaskExpected? _expected;
 
     /// <summary>How many new entries of the activity the person has not come to.</summary>
     private int _newCount;
@@ -501,6 +509,9 @@
     private DateTimeOffset? _copiedAt;
     private StatusGuard _guard = null!;
     private RequestApproval? _request;
+
+    /// <summary>The ids of the Expected deliverables in the request the person is writing.</summary>
+    private IReadOnlyList<long> _asked = [];
     private TaskRecordedDecisions? _recordedDecisions;
     private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
@@ -655,6 +666,9 @@
         }
     }
 
+    /// <summary>Whether the review of <paramref name="task" /> stands in the list of what is expected, save what the person is to answer.</summary>
+    private static bool HasList(TaskDetail task) => task.Expected.HasItems;
+
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
     private bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited(Me?.Id) || task.Status == WorkStatus.InReview;
 
@@ -669,7 +683,8 @@
         task.CanEdit
         || task is { CanEditRepeat: true, Repeat: null }
         || task is { CanEditRequestedDate: true, RequestedDate: null }
-        || task.Homes.Any(home => home.CanEdit);
+        || task.Homes.Any(home => home.CanEdit)
+        || TaskExpected.IsAddable(task);
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private bool HasMenu(TaskStanding standing) =>

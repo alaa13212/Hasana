@@ -13,7 +13,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>Deleting and retiring a team from its page, and bringing a retired one back.</summary>
 public sealed class TeamRemovalScreenTests : LocalisedContextBase
 {
-    private static readonly TeamUses NO_USES = TeamUses.From(new TeamUsesReadout(new RulesAndFormsInUse([], 0, 0), [], []) { TemplateRuleCount = 0, AssigningCount = 0 });
+    private static readonly TeamUses NO_USES = TeamUses.From(new TeamUsesReadout(new RulesAndFormsInUse([], 0, 0), [], []) { TemplateRuleCount = 0, TemplatesAndFormsCount = 0 });
 
     public TeamRemovalScreenTests()
     {

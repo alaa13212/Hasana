@@ -209,6 +209,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TemplateTaskOwnField> TemplateTaskOwnFields => Set<TemplateTaskOwnField>();
 
+    public DbSet<TemplateExpectedDeliverable> TemplateExpectedDeliverables => Set<TemplateExpectedDeliverable>();
+
     public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
 
     public DbSet<TemplateTaskProject> TemplateTaskProjects => Set<TemplateTaskProject>();
@@ -362,6 +364,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ReviewType> ReviewTypes => Set<ReviewType>();
 
     public DbSet<DeliverableKind> DeliverableKinds => Set<DeliverableKind>();
+
+    public DbSet<ExpectedDeliverable> ExpectedDeliverables => Set<ExpectedDeliverable>();
 
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
 

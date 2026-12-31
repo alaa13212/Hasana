@@ -1,4 +1,5 @@
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Activity;
@@ -17,6 +18,9 @@ public readonly record struct ActivityChange(ActivityKind Kind, string? From = n
 
     /// <summary>The kind of the Custom field that was given a value; null for any other kind of entry.</summary>
     public CustomFieldKind? ValueKind { get; init; }
+
+    /// <summary>The entry of <paramref name="kind" /> about the Expected deliverable that goes by <paramref name="name" />.</summary>
+    public static ActivityChange OfExpected(ActivityKind kind, ExpectedDeliverableName name) => new(kind, name.Carries?.ToString(), name.Name);
 
     /// <summary>The entry for a Start date that moved by <paramref name="move" />.</summary>
     public static ActivityChange StartDateMoved(DateMove move) => new(ActivityKind.StartDateChanged, move.From.ToIsoDate(), move.To.ToIsoDate());
