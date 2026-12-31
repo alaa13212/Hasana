@@ -122,11 +122,14 @@ internal sealed class StatusChangeUndoPart(
 
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsDecline), NoticeKind.Declined, cancellationToken);
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsMerge), NoticeKind.MergedAsDuplicate, cancellationToken);
-        await expected.TellCompletedAsync(TasksOf(change => change.DidComplete).Where(task => task.Status.IsReached()).ToList(), cancellationToken);
+        await expected.TellCompletedAsync(Completions(), cancellationToken);
         await dependencies.TellReleasedAsync(standing, cancellationToken);
         return;
 
         List<TaskItem> TasksOf(Func<StatusChange, bool> isOfKind) => standing.Where(isOfKind).Select(change => changed[change.TaskId]).ToList();
+
+        List<TaskCompletion> Completions() =>
+            standing.Where(change => change.DidComplete && changed[change.TaskId].Status.IsReached()).Select(change => new TaskCompletion(changed[change.TaskId], change.IsMilestone)).ToList();
     }
 
     /// <summary>When the last offer to undo a later status change of the same task ends; null when none is open.</summary>

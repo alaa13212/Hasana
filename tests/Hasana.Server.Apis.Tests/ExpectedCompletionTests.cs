@@ -274,6 +274,117 @@ public sealed class ExpectedCompletionTests(PostgresContainer postgres) : Expect
         Assert.All(await ToldAsync(Cast.Mona, NoticeKind.TaskCompleted), item => Assert.Null(item.Group));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HeldEnd.Closed)]
+    [InlineData(HeldEnd.Undone)]
+    public async Task The_asking_side_hears_once_which_items_a_Milestone_completed_without(HeldEnd? end)
+    {
+        await HandOffToHudaAsync();
+        await ExpectAsync(new ExpectedDeliverableForm { Name = "Copy" });
+        await MarkMilestoneAsync(Cast.TaskId, true);
+
+        await CompleteAndEndAsync(end);
+
+        string[] expected = end is HeldEnd.Undone ? [] : ["Huda Karim completed Sketch the hero with Copy missing"];
+        Assert.Equal(expected, await WordsAsync(Cast.Mona));
+        Assert.Equal(expected, await WordsAsync(Cast.Omar));
+        Assert.Empty(await WordsAsync(Cast.Huda));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(null, HeldEnd.Closed)]
+    [InlineData(Way.HandedOver, null)]
+    [InlineData(Way.HandedOver, HeldEnd.Closed)]
+    [InlineData(Way.NotNeeded, null)]
+    [InlineData(Way.Removed, null)]
+    public async Task Nobody_hears_of_a_completed_Milestone_with_nothing_missing(Way? settled, HeldEnd? end)
+    {
+        await HandOffToHudaAsync();
+        if (settled is { } way)
+            await SettleLastAsync(await ExpectAsync(new ExpectedDeliverableForm { Name = "Copy" }), way);
+
+        await MarkMilestoneAsync(Cast.TaskId, true);
+
+        await CompleteAndEndAsync(end);
+
+        Assert.Empty(await WordsAsync(Cast.Mona));
+        Assert.Empty(await WordsAsync(Cast.Omar));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Whether_a_held_completion_was_a_Milestones_is_as_it_was_completed(bool isMilestone)
+    {
+        await HandOffToHudaAsync();
+        await MarkMilestoneAsync(Cast.TaskId, isMilestone);
+        StatusChangeResult completed = await CompleteHeldAsync();
+
+        await MarkMilestoneAsync(Cast.TaskId, !isMilestone);
+        await Cast.Workspace.EndOfferAsync(Cast.Huda, (completed.UndoToken!.Value, HeldEnd.Closed));
+
+        Assert.Equal(isMilestone ? [] : ["Huda Karim completed Sketch the hero, which you asked for"], await WordsAsync(Cast.Mona));
+    }
+
+    [Fact]
+    public async Task The_Requester_of_a_Milestone_that_its_last_item_completes_hears_of_that_item_only()
+    {
+        await Cast.Mona.AssignTeamAsync(Cast.TaskId, Cast.ArtId);
+        await Cast.Lina.AcceptAsync(Cast.TaskId, Cast.Huda.Id);
+        await MarkMilestoneAsync(Cast.TaskId, true);
+        long logo = await ExpectAsync(new ExpectedDeliverableForm { Name = "Logo" });
+        await AskAsync(new DeliverableForm { Name = "Draft" });
+        await ApproveAsync(Cast.Lina, "Draft");
+
+        await Expected(Cast.Huda).HandOverAsync(new HandOverForm(KeyOf(logo)), Ct);
+
+        Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
+        Assert.Single(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverablesHandedOver));
+        Assert.Empty(await WordsAsync(Cast.Mona));
+    }
+
+    [Fact]
+    public async Task Milestones_completed_together_with_tasks_tell_only_what_they_missed()
+    {
+        await HandOffToHudaAsync();
+        await ExpectAsync(new ExpectedDeliverableForm { Name = "Copy" });
+        long launch = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Launch");
+        await Cast.Mona.AssignAsync(launch, Cast.Huda.Id);
+        long plan = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Plan");
+        await Expected(Cast.Mona).SaveAsync(new ExpectedDeliverableForm { TaskId = plan, Name = "Dates" }, Ct);
+        await Cast.Mona.AssignAsync(plan, Cast.Huda.Id);
+        await MarkMilestoneAsync(Cast.TaskId, true);
+        await MarkMilestoneAsync(launch, true);
+
+        SelectionStatusResult completed = await Cast.Workspace.Server.Api<ISelectionService>(Cast.Huda.Browser)
+            .SetStatusAsync(new SelectionStatusForm { TaskIds = [Cast.TaskId, launch, plan], Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+        Assert.Empty(await WordsAsync(Cast.Mona));
+        await Cast.Huda.Undo.CloseEachAsync(completed.UndoTokens, Ct);
+
+        Assert.Equal(["Huda Karim completed Plan with Dates missing", "Huda Karim completed Sketch the hero with Copy missing"], (await WordsAsync(Cast.Mona)).Order());
+    }
+
+    private Task MarkMilestoneAsync(long taskId, bool isMilestone) => Cast.Lina.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = taskId, IsMilestone = isMilestone }, Ct);
+
+    private Task<StatusChangeResult> CompleteHeldAsync() =>
+        Cast.Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = Cast.TaskId, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+
+    /// <summary>Has Huda complete the task, at once for no <paramref name="end" />, else with an offer to undo that ends so.</summary>
+    private async Task CompleteAndEndAsync(HeldEnd? end)
+    {
+        if (end is not { } ending)
+        {
+            await CompleteAsync(Cast.Huda, Cast.TaskId);
+            return;
+        }
+
+        StatusChangeResult completed = await CompleteHeldAsync();
+        Assert.Empty(await WordsAsync(Cast.Mona));
+        await Cast.Workspace.EndOfferAsync(Cast.Huda, (completed.UndoToken!.Value, ending));
+    }
+
     private async Task HandOffToHudaAsync()
     {
         await Cast.Mona.AssignTeamAsync(Cast.TaskId, Cast.EngineeringId);
