@@ -350,4 +350,10 @@ public enum NoticeKind
 
     /// <summary>Somebody changed the Expected deliverables of a task assigned to the recipient.</summary>
     ExpectedDeliverablesChanged,
+
+    /// <summary>Somebody handed over the last missing Expected deliverable of a task the recipient asks for.</summary>
+    ExpectedDeliverablesHandedOver,
+
+    /// <summary>Somebody marked an Expected deliverable of a task the recipient asks for Not needed.</summary>
+    ExpectedDeliverableNotNeeded,
 }

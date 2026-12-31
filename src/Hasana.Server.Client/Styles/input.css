@@ -8095,7 +8095,7 @@
 
     /* With a mouse and room to spare, the menu of a row or card waits for it to be pointed at. */
     @media (hover: hover) and (width >= 40rem) {
-        :is(.list-row, .board-card):not(:hover, :focus-within) .sheet-menu-button {
+        :is(.list-row:not(.expected-item), .board-card):not(:hover, :focus-within) .sheet-menu-button {
             opacity: 0;
         }
     }
@@ -17290,6 +17290,51 @@
         margin-block-start: 0.05rem;
         border: 1.5px dashed color-mix(in oklab, var(--color-base-content) 40%, transparent);
         border-radius: 9999px;
+    }
+
+    .expected-mark.is-delivered,
+    .expected-mark.is-not-needed {
+        display: grid;
+        place-items: center;
+        border: 0;
+    }
+
+    .expected-mark.is-delivered {
+        background: var(--color-success);
+        color: var(--color-success-content);
+    }
+
+    .expected-mark.is-not-needed {
+        background: var(--color-base-300);
+    }
+
+    .expected-handed-over {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-inline-size: 0;
+        margin-block-start: 0.125rem;
+        font-size: 0.875rem;
+    }
+
+    /* The button that hands an item over, under its text and past its circle. */
+    .expected-hand-over {
+        flex-basis: 100%;
+        min-inline-size: 0;
+        padding-inline-start: 1.875rem;
+        margin-block-start: 0.375rem;
+    }
+
+    .expected-picks {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.125rem;
+        min-inline-size: 0;
+    }
+
+    .expected-picks .btn {
+        max-inline-size: 100%;
     }
 
     .expected-body {

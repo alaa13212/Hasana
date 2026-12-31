@@ -38,33 +38,17 @@ internal sealed class DeliverableKinds(HasanaDbContext db, IReviewTypes types) :
             CarriedValue value = new(form.Link, form.PullRequestUrl);
             if (form.KindId is not { } kindId)
             {
-                Require(DeliverableKind.CheckPlain(value));
+                DeliverableKind.CheckPlain(value)?.ToRefusal().Throw();
                 continue;
             }
 
             DeliverableKind kind = await RequireOfferedAsync(task, kindId, cancellationToken);
-            Require(kind.Check(value));
+            kind.Check(value)?.ToRefusal().Throw();
             asked[form] = kind;
         }
 
         return asked;
     }
 
-    public void RequireLinkFits(Deliverable deliverable, string link) => Require(deliverable.CheckLink(link));
-
-    private static void Require(KindDenial? denial)
-    {
-        if (denial is { } refused)
-            throw new RefusedException(RefusalOf(refused));
-    }
-
-    private static Refusal RefusalOf(KindDenial denial) => denial switch
-    {
-        KindDenial.MissingLink => Refusal.MissingDeliverableLink,
-        KindDenial.NotAWebAddress => Refusal.InvalidDeliverableLink,
-        KindDenial.OtherHost => Refusal.DeliverableLinkWrongHost,
-        KindDenial.MissingPullRequest => Refusal.InvalidPullRequestAddress,
-        KindDenial.LinkNotCarried or KindDenial.PullRequestNotCarried => Refusal.DeliverableKindCarriesOther,
-        _ => throw new ArgumentOutOfRangeException(nameof(denial)),
-    };
+    public void RequireLinkFits(Deliverable deliverable, string link) => deliverable.CheckLink(link)?.ToRefusal().Throw();
 }

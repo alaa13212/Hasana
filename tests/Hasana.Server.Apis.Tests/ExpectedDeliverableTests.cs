@@ -34,8 +34,8 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         change.Note = "Three sizes";
         change.Approver = ExpectedApprover.Person(Cast.Mona.Id);
         await Expected(Cast.Mona).SaveAsync(change, Ct);
-        await Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, listed[1].Id), Ct);
-        await Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, listed[1].Id), Ct);
+        await Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, listed[1].Id), Ct);
+        await Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, listed[1].Id), Ct);
 
         ExpectedDeliverableView left = Assert.Single((await ReadAsync(Cast.Omar)).Items);
         Assert.Equal((listed[0].Id, "Hero", "Three sizes", ExpectedApprover.Person(Cast.Mona.Id), "Mona Al-Saud"), (left.Id, left.Name, left.Note, left.Approver?.Who, left.Approver?.Name));
@@ -86,11 +86,11 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
     {
         TestWorkspace.Member head = await Cast.Workspace.AddPersonToAsync("Dana Omar", (Cast.StudioId, TeamRole.Lead));
         TestWorkspace.Member dispatcher = await Cast.Workspace.AddPersonToAsync("Sara Nasser", (Cast.EngineeringId, TeamRole.Dispatcher));
-        Assert.True((await ReadAsync(head)).CanChange);
+        Assert.True((await ReadAsync(head)).CanAdd);
 
         await Cast.Mona.AssignTeamAsync(Cast.TaskId, Cast.EngineeringId);
 
-        Assert.False((await ReadAsync(head)).CanChange);
+        Assert.False((await ReadAsync(head)).CanAdd);
         await Expected(dispatcher).SaveAsync(Form("Build"), Ct);
         await AssertWritersAsync(Cast.Mona, Cast.Rami);
         Assert.Equal("Build", Assert.Single((await ReadAsync(Cast.Rami)).Items).Name);
@@ -208,13 +208,13 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         long id = (await ReadAsync(Cast.Mona)).Items[0].Id;
         await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.Done);
 
-        Assert.Equal((1, false), ((await ReadAsync(Cast.Mona)).Items.Count, (await ReadAsync(Cast.Mona)).CanChange));
+        Assert.Equal((1, false), ((await ReadAsync(Cast.Mona)).Items.Count, (await ReadAsync(Cast.Mona)).CanAdd));
         await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskExpectedNotChanged, () => Expected(Cast.Mona).SaveAsync(Form("Logo"), Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskExpectedNotChanged, () => Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, id), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskExpectedNotChanged, () => Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, id), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.ExpectedDeliverableChangeNotAllowed, () => Expected(Cast.Huda).SaveAsync(Form("Logo"), Ct));
 
         await Cast.Workspace.SetStatusDirectlyAsync(Cast.TaskId, WorkStatus.ToDo);
-        await Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, id), Ct);
+        await Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, id), Ct);
         Assert.Empty((await ReadAsync(Cast.Mona)).Items);
     }
 
@@ -251,7 +251,7 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         await Expected(Cast.Mona).SaveAsync(ExpectedDeliverableForm.From(hero, Cast.TaskId), Ct);
         Assert.Equal([false], (await ToldAsync(Cast.Omar)).Select(item => item.IsNew));
 
-        await Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, hero.Id), Ct);
+        await Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, hero.Id), Ct);
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         Assert.Equal([false, true], await db.InboxItems.Where(item => item.RecipientId == Cast.Omar.Id && item.Kind == NoticeKind.ExpectedDeliverablesChanged).OrderBy(item => item.Id).Select(item => item.SeenAt == null).ToListAsync(Ct));
     }
@@ -274,7 +274,7 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         ExpectedDeliverableForm change = ExpectedDeliverableForm.From((await ReadAsync(Cast.Mona)).Items[0], Cast.TaskId);
         change.Name = "Prototype";
         await Expected(Cast.Mona).SaveAsync(change, Ct);
-        await Expected(Cast.Mona).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, change.Id!.Value), Ct);
+        await Expected(Cast.Mona).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, change.Id!.Value), Ct);
 
         IReadOnlyList<ActivityView> history = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetActivityAsync(new TaskActivityQuery { ItemId = Cast.TaskId, Mode = FeedMode.All }, Ct)).Items;
 
@@ -343,8 +343,8 @@ public sealed class ExpectedDeliverableTests(PostgresContainer postgres) : Studi
         foreach (TestWorkspace.Member member in new[] { Cast.Lina, Cast.Mona, Cast.Huda, Cast.Rami, Cast.Omar })
         {
             bool isWriter = writers.Any(writer => writer.Id == member.Id);
-            Assert.Equal((member.Email, isWriter), (member.Email, (await ReadAsync(member)).CanChange));
-            Assert.Equal(isWriter ? null : Refusal.ExpectedDeliverableChangeNotAllowed, await TestWorkspace.OutcomeAsync(() => Expected(member).RemoveAsync(new RemoveExpectedDeliverableForm(Cast.TaskId, TestWorkspace.UNKNOWN_ID), Ct)));
+            Assert.Equal((member.Email, isWriter), (member.Email, (await ReadAsync(member)).CanAdd));
+            Assert.Equal(isWriter ? null : Refusal.ExpectedDeliverableChangeNotAllowed, await TestWorkspace.OutcomeAsync(() => Expected(member).RemoveAsync(new ExpectedDeliverableKey(Cast.TaskId, TestWorkspace.UNKNOWN_ID), Ct)));
         }
     }
 

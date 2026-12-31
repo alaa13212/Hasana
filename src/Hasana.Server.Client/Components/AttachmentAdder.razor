@@ -12,10 +12,17 @@
     <div class="attach-buttons" hidden="@(Instead is not null && !_isSending)">
         @if (Offer != AttachmentOffer.Links)
         {
-            <label class="@($"btn btn-ghost btn-sm attach-file {(IsCompact ? "btn-square" : null)}")" title="@(IsCompact ? Localizer["AttachFile"].Value : null)">
-                <Icon Name="IconName.Paperclip" Class="size-4"/>
-                <span class="@(IsCompact ? "sr-only" : null)">@Localizer["AttachFile"]</span>
-                <input @ref="_input" id="@($"{Id}-file")" type="file" multiple class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
+            <label class="@($"btn {FileClass} attach-file {(IsCompact ? "btn-square" : null)}")" title="@(IsCompact ? Localizer["AttachFile"].Value : null)">
+                @if (FileFace is not null)
+                {
+                    @FileFace
+                }
+                else
+                {
+                    <Icon Name="IconName.Paperclip" Class="size-4"/>
+                    <span class="@(IsCompact ? "sr-only" : null)">@Localizer["AttachFile"]</span>
+                }
+                <input @ref="_input" id="@($"{Id}-file")" type="file" multiple="@(!IsSingle)" class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
             </label>
         }
         @if (Offer != AttachmentOffer.Files)
@@ -42,7 +49,10 @@
             <ActionButton Id="@($"{Id}-drop")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="() => _heldFor = null"/>
         </div>
     }
-    <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+    @if (!OnUntaken.HasDelegate)
+    {
+        <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+    }
 </div>
 
 @code {
@@ -51,6 +61,9 @@
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
     private bool _isSending;
+
+    /// <summary>What stops the files on their way; null while none are.</summary>
+    private CancellationTokenSource? _stopping;
 
     /// <summary>Where files picked for a <see cref="Place" /> that took no more go if the person says so; null while none wait for that.</summary>
     private AttachmentPlace? _heldFor;
@@ -77,6 +90,18 @@
     /// <summary>Whether the buttons show their icons alone, their words naming them for a screen reader and on hover.</summary>
     [Parameter]
     public bool IsCompact { get; set; }
+
+    /// <summary>Whether one file at a time is picked.</summary>
+    [Parameter]
+    public bool IsSingle { get; set; }
+
+    /// <summary>What the button that picks files shows in place of its icon and words; null to show those.</summary>
+    [Parameter]
+    public RenderFragment? FileFace { get; set; }
+
+    /// <summary>The classes of the button that picks files.</summary>
+    [Parameter]
+    public string FileClass { get; set; } = "btn-ghost btn-sm";
 
     /// <summary>What is taken.</summary>
     [Parameter]
@@ -109,9 +134,16 @@
     [Parameter]
     public EventCallback<SentFile> OnSent { get; set; }
 
+    /// <summary>Runs with the files the server did not take, and with none as others set off, for a place that says so itself; without it they are told of here.</summary>
+    [Parameter]
+    public EventCallback<UntakenFiles> OnUntaken { get; set; }
+
     /// <summary>Runs once something was attached, or the server would not take it.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>Stops the files on their way, which are then not told of as failed.</summary>
+    public void Stop() => _stopping?.Cancel();
 
     private async Task SendAsync()
     {
@@ -136,22 +168,31 @@
 
     private async Task SendToAsync(AttachmentPlace place)
     {
+        using CancellationTokenSource stopping = new();
+        _stopping = stopping;
         _isSending = true;
+        await OnUntaken.InvokeAsync(UntakenFiles.NONE);
         await OnSending.InvokeAsync(true);
         try
         {
             FileDestination destination = Destination ?? FileDestination.For(place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
             _sizeLimit = destination.SizeLimit;
-            _failed = await Files.SendAsync(_input, destination);
+            _failed = await Files.SendAsync(_input, destination, stopping.Token);
+            if (stopping.IsCancellationRequested)
+                _failed = _failed.Where(file => file.IsTaken).ToList();
         }
         finally
         {
             _isSending = false;
+            _stopping = null;
             await OnSending.InvokeAsync(false);
         }
 
         foreach (SentFile file in _failed.Where(file => file.IsTaken))
             await OnSent.InvokeAsync(file);
+
+        if (_failed.Any(file => !file.IsTaken))
+            await OnUntaken.InvokeAsync(new UntakenFiles(_failed, _sizeLimit));
 
         await OnChanged.InvokeAsync();
     }

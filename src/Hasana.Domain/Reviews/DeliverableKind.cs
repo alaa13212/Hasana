@@ -43,6 +43,9 @@ public sealed class DeliverableKind : ITeamPolicyRow
     /// <summary>Whether a deliverable of this kind mirrors a GitHub pull request.</summary>
     public bool IsMirrored => Carries.IsMirrored();
 
+    /// <summary>What it carries and on which host.</summary>
+    public CarriedKind Carried => new(Carries, LinkHost);
+
     /// <summary>Why a deliverable with no kind may not carry <paramref name="value" />; null when it may.</summary>
     public static KindDenial? CheckPlain(CarriedValue value)
     {
@@ -82,7 +85,7 @@ public sealed class DeliverableKind : ITeamPolicyRow
         if (value.HasPullRequest)
             return KindDenial.PullRequestNotCarried;
 
-        return value.HasLink ? DenialOfLink(value.Link) : KindDenial.MissingLink;
+        return value.HasLink ? Carried.CheckLink(value.Link) : KindDenial.MissingLink;
     }
 
     private static KindDenial? CheckPullRequestKind(CarriedValue value)
@@ -92,11 +95,4 @@ public sealed class DeliverableKind : ITeamPolicyRow
 
         return value.HasPullRequest ? null : KindDenial.MissingPullRequest;
     }
-
-    private KindDenial? DenialOfLink(string link) => DeliverableLink.Check(link, LinkHost) switch
-    {
-        LinkCheck.NotAWebAddress => KindDenial.NotAWebAddress,
-        LinkCheck.OtherHost => KindDenial.OtherHost,
-        _ => null,
-    };
 }

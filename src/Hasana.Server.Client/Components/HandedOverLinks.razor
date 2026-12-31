@@ -1,0 +1,24 @@
+@using Hasana.Application.Attachments
+@using Hasana.Application.Reviews
+@using Hasana.Server.Client.Extensions
+
+@if (HandedOver.Link.Length > 0)
+{
+    <span class="expected-handed-over">
+        <Icon Name="IconName.Link" Class="size-4"/>
+        <a class="link attachment-name" href="@HandedOver.Link" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@HandedOver.Link</bdi></a>
+    </span>
+}
+@foreach (AttachmentView attachment in HandedOver.Attachments)
+{
+    <span @key="attachment.Id" class="expected-handed-over">
+        <Icon Name="attachment.ToIconName()" Class="size-4"/>
+        <AttachmentName Attachment="attachment"/>
+    </span>
+}
+
+@code {
+    /// <summary>What an Expected deliverable was handed over as.</summary>
+    [Parameter, EditorRequired]
+    public HandedOverView HandedOver { get; set; } = HandedOverView.NOTHING;
+}

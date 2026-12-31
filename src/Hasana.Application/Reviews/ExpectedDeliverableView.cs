@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -9,16 +10,49 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     /// <summary>One not added yet, that holds nothing.</summary>
     public static ExpectedDeliverableView NEW { get; } = new(0, string.Empty, string.Empty, null, null);
 
+    public ExpectedState State { get; init; }
+
+    /// <summary>What the reader may do with it now.</summary>
+    public ExpectedRights Rights { get; init; }
+
+    /// <summary>What it was handed over as; nothing while it is not, or when it was only marked delivered.</summary>
+    public HandedOverView HandedOver { get; init; } = HandedOverView.NOTHING;
+
+    /// <summary>Why it is Not needed; empty while it is needed.</summary>
+    public string NotNeededReason { get; init; } = string.Empty;
+
     /// <summary>What it goes by.</summary>
     public ExpectedDeliverableName GoesBy => ExpectedDeliverableName.Of(Name, Kind is null ? null : (Kind.Name, Kind.Carries));
 
     /// <summary>What the asking side set on it.</summary>
     public ExpectedDeliverableValues Values => new(Kind?.Id, Name, Note, Approver?.Who);
 
-    /// <summary>The view of <paramref name="expected" />, whose kind and approver are loaded.</summary>
-    public static ExpectedDeliverableView From(ExpectedDeliverable expected) => new(expected.Id, expected.Name, expected.Note,
+    /// <summary>The view of <paramref name="expected" /> for <paramref name="viewer" />; its kind, its approver and what it was handed over as are loaded.</summary>
+    public static ExpectedDeliverableView From(ExpectedDeliverable expected, ExpectedViewer viewer) => new(expected.Id, expected.Name, expected.Note,
         expected.Kind is null ? null : DeliverableKindSummary.From(expected.Kind),
-        ExpectedApproverView.Of(expected));
+        ExpectedApproverView.Of(expected))
+    {
+        State = expected.State,
+        Rights = expected.RightsFor(viewer),
+        HandedOver = HandedOverView.Of(expected),
+        NotNeededReason = expected.NotNeededReason ?? string.Empty,
+    };
+
+    /// <summary>Whether <paramref name="attachment" /> of the task may be handed over as it: it is on the task itself, not held back, and what the kind carries.</summary>
+    public bool Takes(AttachmentView attachment) =>
+        attachment.CommentId is null && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan) && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;
+
+    /// <summary>Whether <paramref name="deliverable" /> of the task may be handed over as it.</summary>
+    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(deliverable.Finished);
+
+    /// <summary>The view once it is handed over as <paramref name="handedOver" />, before the server answers.</summary>
+    public ExpectedDeliverableView Delivered(HandedOverView handedOver) => this with { State = ExpectedState.Delivered, Rights = default, HandedOver = handedOver };
+
+    /// <summary>The view once it is marked Not needed for <paramref name="reason" />, before the server answers.</summary>
+    public ExpectedDeliverableView NotNeeded(string reason) => this with { State = ExpectedState.NotNeeded, Rights = default, NotNeededReason = reason };
+
+    /// <summary>The view once it is missing again, before the server answers.</summary>
+    public ExpectedDeliverableView Missing() => this with { State = ExpectedState.Missing, Rights = default, HandedOver = HandedOverView.NOTHING, NotNeededReason = string.Empty };
 
     /// <summary>The view as <paramref name="form" />, answered from <paramref name="options" />, makes it before the server answers.</summary>
     public ExpectedDeliverableView Changed(ExpectedDeliverableForm form, ExpectedDeliverableOptions options) => this with

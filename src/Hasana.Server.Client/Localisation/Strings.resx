@@ -17373,7 +17373,7 @@
   <data name="DeliveredCount" xml:space="preserve">
     <value>{0} of {1} delivered</value>
   </data>
-  <data name="StillToDeliver" xml:space="preserve">
+  <data name="ExpectedStateMissing" xml:space="preserve">
     <value>Still to deliver</value>
   </data>
   <data name="ApprovesIt" xml:space="preserve">
@@ -17444,5 +17444,74 @@
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
     <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
+  </data>
+  <data name="ExpectedStateDelivered" xml:space="preserve">
+    <value>Delivered</value>
+  </data>
+  <data name="ExpectedStateNotNeeded" xml:space="preserve">
+    <value>Not needed</value>
+  </data>
+  <data name="MarkDelivered" xml:space="preserve">
+    <value>Mark delivered</value>
+  </data>
+  <data name="MarkNamedDelivered" xml:space="preserve">
+    <value>Mark {0} delivered</value>
+  </data>
+  <data name="MarkNotNeeded" xml:space="preserve">
+    <value>Mark not needed</value>
+  </data>
+  <data name="WhyNotNeeded" xml:space="preserve">
+    <value>Why is it not needed?</value>
+  </data>
+  <data name="ForNamed" xml:space="preserve">
+    <value>for {0}</value>
+  </data>
+  <data name="AlreadyOnTask" xml:space="preserve">
+    <value>Already on the task</value>
+  </data>
+  <data name="TakeBack" xml:space="preserve">
+    <value>Take back</value>
+  </data>
+  <data name="TakeBackNamed" xml:space="preserve">
+    <value>Take back {0}</value>
+  </data>
+  <data name="PutBackNamed" xml:space="preserve">
+    <value>Put back {0}</value>
+  </data>
+  <data name="CloseMessageAbout" xml:space="preserve">
+    <value>Close the message about {0}</value>
+  </data>
+  <data name="ExpectedPutBackMeanwhile" xml:space="preserve">
+    <value>This was put back meanwhile.</value>
+  </data>
+  <data name="ActivityExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>handed over “{0}”</value>
+  </data>
+  <data name="ActivityExpectedDeliverableTakenBack" xml:space="preserve">
+    <value>took back “{0}”</value>
+  </data>
+  <data name="ActivityExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>marked “{0}” as not needed: {1}</value>
+  </data>
+  <data name="ActivityExpectedDeliverablePutBack" xml:space="preserve">
+    <value>put “{0}” back among the expected deliverables</value>
+  </data>
+  <data name="RefusalExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>This is handed over already. It has to be taken back first.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>This is marked as not needed. It has to be put back first.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNeedsReview" xml:space="preserve">
+    <value>This is handed over only with an approval.</value>
+  </data>
+  <data name="RefusalExpectedDeliverablePutBackNotAllowed" xml:space="preserve">
+    <value>Only the side that asks for this task, those who lead or dispatch for its team, and whoever marked this as not needed can put it back.</value>
+  </data>
+  <data name="RefusalMissingNotNeededReason" xml:space="preserve">
+    <value>Say why it is not needed.</value>
+  </data>
+  <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
+    <value>The reason is too long.</value>
   </data>
 </root>

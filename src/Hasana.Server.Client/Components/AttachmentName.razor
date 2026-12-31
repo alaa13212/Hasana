@@ -1,0 +1,18 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Attachments
+
+@if (Attachment.Scan == ScanState.Ready)
+{
+    <AttachmentLink Id="Attachment.Id" Name="@Attachment.Name" Address="@Attachment.Address" IsViewable="Attachment.IsViewable"/>
+}
+else
+{
+    <span class="attachment-name"><UserText Text="@Attachment.Name"/></span>
+    <ScanBadge Scan="Attachment.Scan"/>
+}
+
+@code {
+    /// <summary>The attachment, named with a link to it, or with how its scan stands while it cannot be read.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentView Attachment { get; set; } = null!;
+}

@@ -42,19 +42,11 @@
                     else
                     {
                         <span class="attachment-thumb">
-                            <Icon Name="IconOf(attachment)" Class="size-5"/>
+                            <Icon Name="attachment.ToIconName()" Class="size-5"/>
                         </span>
                     }
                     <div class="flex min-w-0 grow flex-col">
-                        @if (attachment.Scan == ScanState.Ready)
-                        {
-                            <AttachmentLink Id="attachment.Id" Name="@attachment.Name" Address="@attachment.Address" IsViewable="attachment.IsViewable"/>
-                        }
-                        else
-                        {
-                            <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
-                            <ScanBadge Scan="attachment.Scan"/>
-                        }
+                        <AttachmentName Attachment="attachment"/>
                         @if (attachment.Scan == ScanState.Ready)
                         {
                             <AttachmentFacts Attachment="attachment"/>
@@ -103,16 +95,6 @@
     public AttachmentList() => _shown = new ShownWithChanges<IReadOnlyList<AttachmentView>>(StateHasChanged);
 
     protected override void OnParametersSet() => _shown.Take(Items);
-
-    /// <summary>The icon of the kind of <paramref name="attachment" />.</summary>
-    private static IconName IconOf(AttachmentView attachment)
-    {
-        if (attachment.Url is not null)
-            return IconName.Link;
-
-        AttachmentMedia media = AttachmentMedia.Of(attachment.Name);
-        return media.IsPicture ? IconName.Image : media.IsVideo ? IconName.Video : IconName.File;
-    }
 
     private string RemoveIdOf(long attachmentId) => $"remove-{Id}-{attachmentId}";
 

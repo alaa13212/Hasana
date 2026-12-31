@@ -4,6 +4,8 @@ const STALL_MS = 120000;
 
 /** The files a text offered to send, by key. */
 const offered = new Map();
+/** What stops each sending of picked files, by key. */
+const sendings = new Map();
 let offeredCount = 0;
 
 /** Keeps file until sendOffered sends it, and answers its key. */
@@ -37,20 +39,31 @@ export async function sendOffered(key, request, listener) {
     }) };
 }
 
-/** Sends the files picked in source, a file input, one after another, each as the body of a request, and forgets them. A file over the size limit is not sent. */
-export async function send(source, request) {
+/** Sends the files picked in source, a file input, one after another, each as the body of a request, and forgets them. A file over the size limit is not sent, nor is one left once stop is called with this key. */
+export async function send(source, request, key) {
     const files = [...source.files];
     source.value = "";
     const responses = [];
+    const stopping = new AbortController();
+    sendings.set(key, stopping);
     for (const file of files)
-        responses.push({ name: file.name, size: file.size, ...await sendOne(file, request, () => {}) });
+        responses.push({ name: file.name, size: file.size, ...await sendOne(file, request, () => {}, stopping.signal) });
 
+    sendings.delete(key);
     return responses;
 }
 
-function sendOne(file, { address, nameParameter, contentType, sizeLimit, heldBackHeader }, onProgress) {
+/** Stops the send with this key; nothing once it has ended. */
+export function stop(key) {
+    sendings.get(key)?.abort();
+}
+
+function sendOne(file, { address, nameParameter, contentType, sizeLimit, heldBackHeader }, onProgress, signal) {
     if (file.size > sizeLimit)
         return { status: TOO_LARGE, body: "" };
+
+    if (signal?.aborted)
+        return { status: 0, body: "" };
 
     return new Promise(resolve => {
         const sending = new XMLHttpRequest();
@@ -69,6 +82,7 @@ function sendOne(file, { address, nameParameter, contentType, sizeLimit, heldBac
             clearTimeout(stalling);
             resolve({ status: sending.status, body: sending.responseText, isHeldBack: sending.getResponseHeader(heldBackHeader) !== null });
         });
+        signal?.addEventListener("abort", () => sending.abort(), { once: true });
         wait();
         sending.send(file);
     });

@@ -29,12 +29,15 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     private static readonly PersonSummary OMAR = new(8, "Omar", "omar@example.com");
     private static readonly TeamSummary BRAND = new(5, "Brand", null, TeamRights.NONE);
 
+    /// <summary>What the asking side may do with a missing item.</summary>
+    private static readonly ExpectedRights WRITING = new(CanChange: true, CanHandOver: false, CanTakeBack: false, CanMarkNotNeeded: false, CanPutBack: false);
+
     private static readonly ExpectedDeliverablesView LISTED = new(
     [
-        new ExpectedDeliverableView(11, "Hero layout", "Desktop and phone", new DeliverableKindSummary(FIGMA, "Figma file", DeliverableCarries.Link, DeliverableIcon.Design), ExpectedApproverView.From(HUDA)),
-        new ExpectedDeliverableView(12, string.Empty, "Print size", new DeliverableKindSummary(FILE, string.Empty, DeliverableCarries.File, DeliverableIcon.File), null),
-        new ExpectedDeliverableView(13, "Release notes", string.Empty, null, ExpectedApproverView.From(BRAND)),
-    ], CanChange: true);
+        new ExpectedDeliverableView(11, "Hero layout", "Desktop and phone", new DeliverableKindSummary(FIGMA, "Figma file", DeliverableCarries.Link, DeliverableIcon.Design), ExpectedApproverView.From(HUDA)) { Rights = WRITING },
+        new ExpectedDeliverableView(12, string.Empty, "Print size", new DeliverableKindSummary(FILE, string.Empty, DeliverableCarries.File, DeliverableIcon.File), null) { Rights = WRITING },
+        new ExpectedDeliverableView(13, "Release notes", string.Empty, null, ExpectedApproverView.From(BRAND)) { Rights = WRITING },
+    ], CanAdd: true);
 
     private readonly StubChangeFeed _changes = new();
 
@@ -77,7 +80,7 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     [Fact]
     public void A_reader_who_may_not_change_the_list_sees_it_without_buttons()
     {
-        IRenderedComponent<TaskPane> pane = OpenPane(LISTED with { CanChange = false });
+        IRenderedComponent<TaskPane> pane = OpenPane(new ExpectedDeliverablesView([.. LISTED.Items.Select(item => item with { Rights = default })], CanAdd: false));
 
         Assert.Equal(3, pane.FindAll(".expected-item").Count);
         Assert.Empty(pane.FindAll("#task-expected button, #add-expected-open"));
@@ -91,7 +94,7 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
         UseLanguage(code);
         Assert.Empty(OpenPane(ExpectedDeliverablesView.NONE).FindAll("#task-expected, #add-expected-open"));
 
-        IRenderedComponent<TaskPane> pane = OpenPane(ExpectedDeliverablesView.NONE with { CanChange = true });
+        IRenderedComponent<TaskPane> pane = OpenPane(ExpectedDeliverablesView.NONE with { CanAdd = true });
         Assert.Empty(pane.FindAll("#task-expected"));
         Assert.Equal(choice, pane.Find("#task-addable #add-expected-open").TextContent.Trim());
 
@@ -183,33 +186,36 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Edit Hero layout", "Remove Hero layout")]
-    [InlineData("ar", "تعديل Hero layout", "إزالة Hero layout")]
-    public async Task An_item_is_changed_in_its_place_and_removed_with_buttons_that_name_it(string code, string change, string remove)
+    [InlineData("en", "More actions for Hero layout", "Edit", "Remove")]
+    [InlineData("ar", "مزيد من الإجراءات على Hero layout", "تعديل", "إزالة")]
+    public async Task An_item_is_changed_in_its_place_and_removed_from_the_menu_that_names_it(string code, string menu, string change, string remove)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = OpenPane(LISTED);
-        Assert.Equal(change, Plain(pane.Find("#change-expected-11-open").TextContent));
-        Assert.Equal(remove, Plain(pane.Find("#remove-expected-11").GetAttribute("aria-label")!));
+        Assert.Equal(menu, Plain(pane.Find("#expected-actions-11-button").GetAttribute("aria-label")!));
+        await OpenMenuAsync(pane, 11);
+        Assert.Equal([change, remove], pane.FindAll("#expected-actions-11-menu button").Select(button => button.TextContent.Trim()));
 
         await pane.Find("#change-expected-11-open").ClickAsync();
         IElement name = await pane.WaitForElementAsync("#change-expected-11-name");
         Assert.Equal("Hero layout", name.GetAttribute("value"));
-        Assert.Empty(pane.FindAll("#remove-expected-11"));
+        Assert.Empty(pane.FindAll("#expected-actions-11-button"));
         await name.ChangeAsync("Hero page");
         await pane.Find("#change-expected-11-form").SubmitAsync();
 
         ExpectedDeliverableForm sent = Assert.Single(Saved());
         Assert.Equal((TASK, 11L, FIGMA, "Hero page", ExpectedApprover.Person(HUDA.Id)), (sent.TaskId, sent.Id, sent.KindId, sent.Name, sent.Approver));
 
+        await OpenMenuAsync(pane, 12);
         await pane.Find("#remove-expected-12").ClickAsync();
-        await pane.WaitForAssertionAsync(() => Assert.Equal(new RemoveExpectedDeliverableForm(TASK, 12), Assert.Single(Server.Sent<IExpectedDeliverableService, RemoveExpectedDeliverableForm>(service => service.RemoveAsync(default!, default)))));
+        await pane.WaitForAssertionAsync(() => Assert.Equal(new ExpectedDeliverableKey(TASK, 12), Assert.Single(Server.Sent<IExpectedDeliverableService, ExpectedDeliverableKey>(service => service.RemoveAsync(default!, default)))));
     }
 
     [Fact]
     public async Task Words_being_typed_stay_when_somebody_else_changes_the_list()
     {
         IRenderedComponent<TaskPane> pane = OpenPane(LISTED);
+        await OpenMenuAsync(pane, 11);
         await pane.Find("#change-expected-11-open").ClickAsync();
         await (await pane.WaitForElementAsync("#change-expected-11-name")).ChangeAsync("Hero page");
         await pane.Find("#add-expected-open").ClickAsync();
@@ -291,6 +297,7 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
         await pane.Find("#change-expected-11-cancel").ClickAsync();
 
         Assert.Empty(pane.FindAll("#change-expected-11-form"));
+        await OpenMenuAsync(pane, 11);
         await pane.Find("#change-expected-11-open").ClickAsync();
         Assert.Equal("Phone only", (await pane.WaitForElementAsync("#change-expected-11-note")).GetAttribute("value"));
     }
@@ -337,15 +344,25 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     [InlineData("ar", ActivityKind.ExpectedDeliverableChanged, "File", null, "عدّل «ملف» في المُخرَجات المطلوبة")]
     [InlineData("en", ActivityKind.ExpectedDeliverableRemoved, null, null, "removed “Expected deliverable” from the expected deliverables")]
     [InlineData("ar", ActivityKind.ExpectedDeliverableRemoved, null, null, "أزال «مُخرَج مطلوب» من المُخرَجات المطلوبة")]
+    [InlineData("en", ActivityKind.ExpectedDeliverableHandedOver, null, "Hero layout", "handed over “Hero layout”")]
+    [InlineData("ar", ActivityKind.ExpectedDeliverableHandedOver, null, "Hero layout", "سلّم «Hero layout»")]
+    [InlineData("en", ActivityKind.ExpectedDeliverableTakenBack, "File", null, "took back “File”")]
+    [InlineData("ar", ActivityKind.ExpectedDeliverableTakenBack, "File", null, "استرجع «ملف»")]
+    [InlineData("en", ActivityKind.ExpectedDeliverableNotNeeded, null, "Hero layout", "marked “Hero layout” as not needed: The page is gone")]
+    [InlineData("ar", ActivityKind.ExpectedDeliverableNotNeeded, null, "Hero layout", "حدّد «Hero layout» كغير لازم: The page is gone")]
+    [InlineData("en", ActivityKind.ExpectedDeliverablePutBack, null, "Hero layout", "put “Hero layout” back among the expected deliverables")]
+    [InlineData("ar", ActivityKind.ExpectedDeliverablePutBack, null, "Hero layout", "أعاد «Hero layout» إلى المُخرَجات المطلوبة")]
     public void The_activity_sentence_names_what_changed(string code, ActivityKind kind, string? carries, string? name, string words)
     {
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(OMAR.AsActor(), default, kind, carries, name, null)));
+            .Add(component => component.Entry, new ActivityView(OMAR.AsActor(), default, kind, carries, name, null, "The page is gone")));
 
         Assert.Contains(words, string.Concat(sentence.Nodes.Select(node => node.TextContent)));
     }
+
+    private static Task OpenMenuAsync(IRenderedComponent<TaskPane> pane, long id) => pane.Find($"#expected-actions-{id}-button").ClickAsync();
 
     private async Task<IRenderedComponent<TaskPane>> OpenAddingAsync()
     {
@@ -359,6 +376,7 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     private async Task<IRenderedComponent<TaskPane>> OpenChangingAsync()
     {
         IRenderedComponent<TaskPane> pane = OpenPane(LISTED);
+        await OpenMenuAsync(pane, 11);
         await pane.Find("#change-expected-11-open").ClickAsync();
         await pane.WaitForElementAsync($"#change-expected-11-kind-{FILE}");
         return pane;

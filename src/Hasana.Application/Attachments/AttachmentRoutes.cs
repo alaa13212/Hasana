@@ -47,6 +47,8 @@ public static class AttachmentRoutes
 
     public const string DECISION_PARAMETER = "decisionRequestId";
 
+    public const string EXPECTED_PARAMETER = "expectedId";
+
     public const string ROUND_PARAMETER = "round";
 
     /// <summary>The query name that, set to true, has a file saved instead of shown.</summary>
@@ -103,6 +105,9 @@ public static class AttachmentRoutes
 
         if (place.DecisionRequestId is { } decisionId)
             parameters.Add($"{DECISION_PARAMETER}={decisionId.ToInvariantString()}");
+
+        if (place.ExpectedDeliverableId is { } expectedId)
+            parameters.Add($"{EXPECTED_PARAMETER}={expectedId.ToInvariantString()}");
 
         if (place.Round is { } round)
             parameters.Add($"{ROUND_PARAMETER}={round.ToInvariantString()}");

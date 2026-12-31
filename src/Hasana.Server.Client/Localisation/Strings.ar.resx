@@ -17373,7 +17373,7 @@
   <data name="DeliveredCount" xml:space="preserve">
     <value>سُلِّم {0} من {1}</value>
   </data>
-  <data name="StillToDeliver" xml:space="preserve">
+  <data name="ExpectedStateMissing" xml:space="preserve">
     <value>لم يُسلَّم بعد</value>
   </data>
   <data name="ApprovesIt" xml:space="preserve">
@@ -17444,5 +17444,74 @@
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
     <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
+  </data>
+  <data name="ExpectedStateDelivered" xml:space="preserve">
+    <value>سُلِّم</value>
+  </data>
+  <data name="ExpectedStateNotNeeded" xml:space="preserve">
+    <value>غير لازم</value>
+  </data>
+  <data name="MarkDelivered" xml:space="preserve">
+    <value>تحديد كمُسلَّم</value>
+  </data>
+  <data name="MarkNamedDelivered" xml:space="preserve">
+    <value>تحديد {0} كمُسلَّم</value>
+  </data>
+  <data name="MarkNotNeeded" xml:space="preserve">
+    <value>تحديد كغير لازم</value>
+  </data>
+  <data name="WhyNotNeeded" xml:space="preserve">
+    <value>لماذا لم يعد لازمًا؟</value>
+  </data>
+  <data name="ForNamed" xml:space="preserve">
+    <value>من أجل {0}</value>
+  </data>
+  <data name="AlreadyOnTask" xml:space="preserve">
+    <value>موجود في المهمة</value>
+  </data>
+  <data name="TakeBack" xml:space="preserve">
+    <value>استرجاع</value>
+  </data>
+  <data name="TakeBackNamed" xml:space="preserve">
+    <value>استرجاع {0}</value>
+  </data>
+  <data name="PutBackNamed" xml:space="preserve">
+    <value>إعادة {0}</value>
+  </data>
+  <data name="CloseMessageAbout" xml:space="preserve">
+    <value>إغلاق الرسالة عن {0}</value>
+  </data>
+  <data name="ExpectedPutBackMeanwhile" xml:space="preserve">
+    <value>أُعيد هذا المُخرَج في هذه الأثناء.</value>
+  </data>
+  <data name="ActivityExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>سلّم «{0}»</value>
+  </data>
+  <data name="ActivityExpectedDeliverableTakenBack" xml:space="preserve">
+    <value>استرجع «{0}»</value>
+  </data>
+  <data name="ActivityExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>حدّد «{0}» كغير لازم: {1}</value>
+  </data>
+  <data name="ActivityExpectedDeliverablePutBack" xml:space="preserve">
+    <value>أعاد «{0}» إلى المُخرَجات المطلوبة</value>
+  </data>
+  <data name="RefusalExpectedDeliverableHandedOver" xml:space="preserve">
+    <value>سُلِّم هذا المُخرَج بالفعل، ولا بد من استرجاعه أولًا.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>حُدِّد هذا المُخرَج كغير لازم، ولا بد من إعادته أولًا.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNeedsReview" xml:space="preserve">
+    <value>لا يُسلَّم هذا المُخرَج إلا بموافقة.</value>
+  </data>
+  <data name="RefusalExpectedDeliverablePutBackNotAllowed" xml:space="preserve">
+    <value>لا يعيد هذا المُخرَج إلا من طلب المهمة ومن يقود فريقها أو يوزّع مهامه ومن حدّده كغير لازم.</value>
+  </data>
+  <data name="RefusalMissingNotNeededReason" xml:space="preserve">
+    <value>اذكر لماذا لم يعد لازمًا.</value>
+  </data>
+  <data name="RefusalNotNeededReasonTooLong" xml:space="preserve">
+    <value>السبب طويل جدًا.</value>
   </data>
 </root>

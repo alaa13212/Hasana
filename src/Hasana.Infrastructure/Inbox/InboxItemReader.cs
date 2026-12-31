@@ -9,6 +9,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Database;
@@ -102,6 +103,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             {
                 IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null, Kind: not NoticeKind.WorkRejected },
                 GivenTo = item.GivenTo?.Name,
+                Expected = item.Kind == NoticeKind.ExpectedDeliverableNotNeeded ? new ExpectedDeliverableName(item.ExpectedName, item.ExpectedCarries) : null,
                 IsGivenToActor = item.GivenToId is { } givenToId && givenToId == item.ActorId,
             }
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));

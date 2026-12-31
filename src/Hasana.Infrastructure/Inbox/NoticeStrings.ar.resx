@@ -1083,4 +1083,28 @@
   <data name="ExpectedDeliverablesChangedHidden" xml:space="preserve">
     <value>غيّر {0} المُخرَجات المطلوبة منك في مهمة خاصة</value>
   </data>
+  <data name="ExpectedDeliverablesHandedOver" xml:space="preserve">
+    <value>سلّم {0} آخر ما طلبته في المهمة {1}</value>
+  </data>
+  <data name="ExpectedDeliverablesHandedOverHidden" xml:space="preserve">
+    <value>سلّم {0} آخر ما طلبته في مهمة خاصة</value>
+  </data>
+  <data name="ExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>حدّد {0} «{10}» مما طلبته في المهمة {1} كغير لازم</value>
+  </data>
+  <data name="Expected" xml:space="preserve">
+    <value>مُخرَج مطلوب</value>
+  </data>
+  <data name="ExpectedLink" xml:space="preserve">
+    <value>رابط</value>
+  </data>
+  <data name="ExpectedFile" xml:space="preserve">
+    <value>ملف</value>
+  </data>
+  <data name="ExpectedPullRequest" xml:space="preserve">
+    <value>طلب دمج على GitHub</value>
+  </data>
+  <data name="ExpectedDeliverableNotNeededHidden" xml:space="preserve">
+    <value>حدّد {0} شيئًا مما طلبته في مهمة خاصة كغير لازم</value>
+  </data>
 </root>
