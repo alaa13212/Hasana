@@ -104,6 +104,7 @@ public sealed class WorkReview : ITaskScoped
         if (!deliverable.IsOptional)
             ReturnedAt = null;
 
+        deliverable.IsLetGo = false;
         deliverable.Rounds.Add(new ReviewRound
         {
             Number = deliverable.Rounds.Count + 1,
@@ -314,10 +315,14 @@ public sealed class WorkReview : ITaskScoped
             SetEnd([deliverable], now);
     }
 
-    /// <summary>Notes that <paramref name="deliverable" />, set aside before, is needed again: the review waits for it, and a round that sent it back stands open again.</summary>
+    /// <summary>
+    ///     Notes that <paramref name="deliverable" />, set aside before, is needed again: the review waits for it, a round that sent it back stands open again, and the review is
+    ///     no longer held back unless another one that somebody objected to is left aside.
+    /// </summary>
     public void TakeUp(Deliverable deliverable)
     {
         deliverable.IsOptional = false;
+        IsObjectionSetAside &= Deliverables.Any(other => other is { IsOptional: true, HasOpenObjection: true });
         if (deliverable.IsSentBack)
             SetEnd([deliverable], null);
         else

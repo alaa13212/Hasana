@@ -340,6 +340,40 @@ public sealed class ReviewedTaskTests
     }
 
     [Fact]
+    public void An_objection_put_back_and_answered_no_longer_holds_the_review_back()
+    {
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable objected = review.Deliverables[0];
+        Deliverable waiting = new();
+        review.Add(waiting, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
+        waiting.Apply(new DeliverableTerms("Banner", false, [OMAR], [], ApprovalRule.All, null));
+        review.Answer(objected, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Reject, At = NOW });
+
+        review.SetAside(objected, NOW);
+        Assert.True(review.IsObjectionSetAside);
+        review.TakeUp(objected);
+        review.Submit(objected, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
+        review.Answer(objected, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+        review.SetAside(waiting, NOW);
+
+        Assert.Equal(ReviewOutcome.Approved, review.Outcome);
+    }
+
+    [Fact]
+    public void A_deliverable_let_go_and_asked_about_again_is_not_set_aside()
+    {
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable deliverable = review.Deliverables[0];
+        review.SetAside(deliverable, NOW);
+        deliverable.IsLetGo = true;
+        Assert.True(deliverable.IsSetAside);
+
+        review.Submit(deliverable, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
+
+        Assert.False(deliverable.IsSetAside);
+    }
+
+    [Fact]
     public void Setting_aside_what_nobody_objected_to_approves_the_rest()
     {
         TaskItem task = NewTask(WorkStatus.InReview);
