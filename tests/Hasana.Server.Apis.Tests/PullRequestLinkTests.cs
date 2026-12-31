@@ -129,7 +129,7 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     public async Task GitHub_is_not_asked_for_a_request_that_anything_else_refuses()
     {
         GitHub.Pull(7);
-        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => RequestAsync(_task, Linked(7), Plain("site#7")));
+        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => RequestAsync(_task, Linked(7), Plain("Copy"), Plain("copy")));
         await AssertRefusedUnaskedAsync(Refusal.AuthorCannotReview, () => RequestAsync(_task, Linked(7), new DeliverableForm { Name = "Copy", ReviewerIds = [_mona.Id] }));
         await AssertRefusedUnaskedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(_task, Linked(7), new DeliverableForm { Name = "Other", PullRequestUrl = "https://github.com/alnoor", KindId = _pullKind }));
         await RequestAsync(_task, Plain("Copy"));
@@ -139,6 +139,19 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, async () => await ChangeAsync(await StandingAsync(), Linked(7), Plain("Copy")));
         await _workspace.SetStatusDirectlyAsync(_task, Domain.Tasks.WorkStatus.Done);
         await AssertRefusedUnaskedAsync(Refusal.ClosedTaskNotReviewed, async () => await ChangeAsync(await StandingAsync(), Linked(7)));
+    }
+
+    [Fact]
+    public async Task One_pull_request_is_not_asked_twice_in_a_review_without_a_name()
+    {
+        GitHub.Pull(7);
+        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => RequestAsync(_task, Linked(7), Linked(7)));
+        await RequestAsync(_task, Linked(7), Linked(8));
+
+        DeliverableForm[] standing = await StandingFormsAsync();
+        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => ChangeAsync([.. standing, Linked(7)]));
+        await ChangeAsync([.. standing, Linked(9)]);
+        Assert.Equal(3, (await StandingFormsAsync()).Length);
     }
 
     [Fact]

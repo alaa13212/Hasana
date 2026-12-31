@@ -27,13 +27,13 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
 
     public static FeedEntry Of(ActivityView change) => new(change.At, null, change);
 
-    /// <summary>Every round submitted and every verdict given on the review's deliverables.</summary>
-    public static IEnumerable<FeedEntry> Of(WorkReviewView review) =>
+    /// <summary>Every round submitted and every verdict given on the review's deliverables, each called what <paramref name="headingOf" /> gives, empty for nothing.</summary>
+    public static IEnumerable<FeedEntry> Of(WorkReviewView review, Func<DeliverableView, string> headingOf) =>
         review.Deliverables.SelectMany(deliverable => deliverable.Rounds.SelectMany(round => round.Verdicts
-            .Select(verdict => new FeedEntry(verdict.At, null, null, new ReviewStep(deliverable.Name, round, verdict, deliverable.Verdicts, IsNumbered: deliverable.Rounds.Count > 1)))
+            .Select(verdict => new FeedEntry(verdict.At, null, null, new ReviewStep(headingOf(deliverable), round, verdict, deliverable.Verdicts, IsNumbered: deliverable.Rounds.Count > 1)))
             .Concat((round.GitHubReviews ?? [])
-                .Select(reviewed => new FeedEntry(reviewed.At, null, null, new ReviewStep(deliverable.Name, round, GitHubReview: reviewed, IsNumbered: deliverable.Rounds.Count > 1))))
-            .Prepend(new FeedEntry(round.SubmittedAt, null, null, new ReviewStep(deliverable.Name, round, IsNumbered: deliverable.Rounds.Count > 1)))));
+                .Select(reviewed => new FeedEntry(reviewed.At, null, null, new ReviewStep(headingOf(deliverable), round, GitHubReview: reviewed, IsNumbered: deliverable.Rounds.Count > 1))))
+            .Prepend(new FeedEntry(round.SubmittedAt, null, null, new ReviewStep(headingOf(deliverable), round, IsNumbered: deliverable.Rounds.Count > 1)))));
 
     /// <summary>Every round asked and every answer given on the Decision requests.</summary>
     public static IEnumerable<FeedEntry> Of(IEnumerable<DecisionRequestView> decisions) =>

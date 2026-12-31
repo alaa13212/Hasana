@@ -33,9 +33,9 @@
                 @foreach (DeliverableView deliverable in review.Deliverables)
                 {
                     <div @key="deliverable.Id" class="flex flex-wrap items-baseline gap-x-2">
-                        @if (deliverable.Name.Length > 0)
+                        @if (Localizer.TellingHeading(review, deliverable.Id) is { Length: > 0 } heading)
                         {
-                            <span class="text-sm font-semibold"><UserText Text="@deliverable.Name"/></span>
+                            <span class="text-sm font-semibold"><UserText Text="@heading"/></span>
                         }
                         <ReviewSummary Id="@($"review-pinned-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="false"/>
                     </div>
@@ -274,7 +274,7 @@
     /// <summary>Every entry that Hasana told of or that the person is sending, in no order.</summary>
     private IEnumerable<FeedEntry> Entries => (_changes.Read?.Items ?? []).Reverse().Select(FeedEntry.Of)
         .Concat((_comments.Shown ?? []).Select(FeedEntry.Of))
-        .Concat(Review is null ? [] : FeedEntry.Of(Review))
+        .Concat(Review is null ? [] : FeedEntry.Of(Review, deliverable => Localizer.TellingHeading(Review, deliverable.Id)))
         .Concat(FeedEntry.Of(DecisionRequests));
 
     private IReadOnlyList<FeedEntry>? Shown => IsMissing

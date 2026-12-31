@@ -40,6 +40,10 @@ public sealed record WorkReviewView(
             CancelledBy = readout.CancelledBy,
         };
 
+    /// <summary>What heads the deliverable with <paramref name="deliverableId" /> among those of the review.</summary>
+    public DeliverableHeading HeadingOf(long deliverableId) =>
+        DeliverableHeading.ListOf(Deliverables.Select(deliverable => deliverable.Named).ToList())[Deliverables.TakeWhile(deliverable => deliverable.Id != deliverableId).Count()];
+
     /// <summary>The review with <paramref name="deliverables" />, and what they come to together.</summary>
     public WorkReviewView With(IReadOnlyList<DeliverableView> deliverables)
     {
@@ -66,10 +70,10 @@ public sealed record WorkReviewView(
     /// <summary>The review once <paramref name="person" /> cancelled its request.</summary>
     public WorkReviewView Cancelled(PersonSummary person) => this with { IsWithdrawn = true, CancelledBy = person, CanChange = false, CanCancel = false, Deliverables = Deliverables.Select(deliverable => deliverable.TakenBack()).ToList() };
 
-    /// <summary>The review with those of <paramref name="asked" /> it does not hold under their name yet beside those it has, save one with the same id.</summary>
-    public WorkReviewView Joining(IReadOnlyList<DeliverableView> asked)
+    /// <summary>The review with those of <paramref name="asked" /> beside those it has, save one with the same id; not again those it holds under their name by now that are none of <paramref name="standingIds" />, which it had as they were asked.</summary>
+    public WorkReviewView Joining(IReadOnlyList<DeliverableView> asked, IReadOnlyCollection<long> standingIds)
     {
-        List<DeliverableView> added = asked.Where(part => !Deliverables.Any(own => own.IsPending && own.Id != part.Id && own.TypeId is null && own.Name == part.Name && own.Rounds[^1].Author.Id == part.Rounds[^1].Author.Id)).ToList();
+        List<DeliverableView> added = asked.Where(part => !Deliverables.Any(own => own.IsPending && own.Id != part.Id && !standingIds.Contains(own.Id) && own.TypeId is null && own.Name == part.Name && own.Rounds[^1].Author.Id == part.Rounds[^1].Author.Id)).ToList();
         return (this with { IsWithdrawn = false, CancelledBy = null }).With([.. Deliverables.Where(own => added.All(part => part.Id != own.Id)), .. added]);
     }
 

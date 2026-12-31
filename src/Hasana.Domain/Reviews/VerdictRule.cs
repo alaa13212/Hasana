@@ -74,13 +74,14 @@ public static class VerdictRule
             return ReviewRequestDenial.NoRequiredDeliverable;
 
         List<DeliverableTerms> untyped = deliverables.Where(deliverable => !deliverable.IsTyped).ToList();
-        if (untyped.Count > 1 && untyped.Any(deliverable => deliverable.Name.Length == 0))
-            return ReviewRequestDenial.UnnamedDeliverable;
-
-        bool isNamedTwice = untyped.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != untyped.Count;
-        return isNamedTwice ? ReviewRequestDenial.DeliverableTwice : null;
+        return IsAnyTwice(untyped.Select(deliverable => deliverable.Name).Where(name => name.Length > 0))
+            || IsAnyTwice(untyped.Where(deliverable => deliverable.Name.Length == 0).Select(deliverable => deliverable.Pull?.ToString()).OfType<string>())
+                ? ReviewRequestDenial.DeliverableTwice
+                : null;
     }
 
     /// <summary>Whether someone with <paramref name="reviewer" /> rights in a team reviews its work: anyone but its Guests, save those who lead or dispatch it from above.</summary>
     public static bool MayReview(TeamRights reviewer) => reviewer.Role != TeamRole.Guest || reviewer.Has(TeamRight.Dispatch);
+
+    private static bool IsAnyTwice(IEnumerable<string> words) => words.GroupBy(word => word, StringComparer.OrdinalIgnoreCase).Any(same => same.Skip(1).Any());
 }

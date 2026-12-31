@@ -6,6 +6,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.Drafts;
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -202,6 +203,22 @@ public sealed class DraftScreenTests : LocalisedContextBase
 
         Assert.Empty(Saves);
         Assert.Equal(string.Empty, ValueOf(composer, COMMENT));
+    }
+
+    [Theory]
+    [InlineData("en", "Link 2")]
+    [InlineData("ar", "رابط 2")]
+    public void A_draft_of_a_verdict_names_which_deliverable_it_is_about(string code, string heading)
+    {
+        UseLanguage(code);
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+            [new DraftSummary(DraftPlace.OfVerdict(5), "Set up the rig", "Too dark", 0, _clock.GetUtcNow()) { TaskId = 21, Deliverable = new DeliverableHeading(new ExpectedDeliverableName(null, DeliverableCarries.Link), 2, IsTelling: true) }]);
+
+        IRenderedComponent<Home> home = ShowHome();
+
+        Assert.Contains(heading, home.Find("#draft-Verdict-5").TextContent, StringComparison.Ordinal);
+        Assert.Contains(heading, home.Find("#discard-Verdict-5").GetAttribute("aria-label")!, StringComparison.Ordinal);
+        AssertFitsAPhone(home);
     }
 
     [Theory]

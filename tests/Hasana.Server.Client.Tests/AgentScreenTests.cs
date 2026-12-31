@@ -390,7 +390,7 @@ public sealed class AgentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            new ActivityPage<AgentActionView>([AGENT_ACTION with { Kind = AgentActionKind.Verdict, Verdict = Verdict.RequestChanges }, AGENT_ACTION with { Kind = AgentActionKind.DecisionAnswer, Decision = DecisionOutcome.Declined }, AGENT_ACTION with { Kind = AgentActionKind.ReviewRequest }, AGENT_ACTION with { EntryId = 5, Kind = AgentActionKind.ReviewRequest, Deliverable = new ExpectedDeliverableName("Hero", null) }, AGENT_ACTION with { EntryId = 6, Kind = AgentActionKind.ReviewRequest, Deliverable = new ExpectedDeliverableName(null, DeliverableCarries.Link) }], HasMore: false));
+            new ActivityPage<AgentActionView>([AGENT_ACTION with { Kind = AgentActionKind.Verdict, Verdict = Verdict.RequestChanges }, AGENT_ACTION with { Kind = AgentActionKind.DecisionAnswer, Decision = DecisionOutcome.Declined }, AGENT_ACTION with { Kind = AgentActionKind.ReviewRequest }, AGENT_ACTION with { EntryId = 5, Kind = AgentActionKind.ReviewRequest, Deliverable = new DeliverableHeading(new ExpectedDeliverableName("Hero", null), null, IsTelling: true) }, AGENT_ACTION with { EntryId = 6, Kind = AgentActionKind.ReviewRequest, Deliverable = new DeliverableHeading(new ExpectedDeliverableName(null, DeliverableCarries.Link), null, IsTelling: false) }], HasMore: false));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 

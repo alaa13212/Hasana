@@ -23,10 +23,10 @@
                 }
                 <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
                     <span>@Localizer.Name(draft.Place.Kind)</span>
-                    @if (draft.PartName.Length > 0)
+                    @if (PartOf(draft) is { Length: > 0 } part)
                     {
                         <span aria-hidden="true">·</span>
-                        <span><UserText Text="@draft.PartName"/></span>
+                        <span><UserText Text="@part"/></span>
                     }
                     @if (StatusOf(draft) is { } status)
                     {
@@ -98,7 +98,10 @@
 
     /// <summary>What kind of text the draft is and what it belongs to.</summary>
     private string AboutOf(DraftSummary draft) =>
-        string.Join(" · ", new[] { Localizer.Name(draft.Place.Kind), draft.ItemName.Isolated(), draft.PartName.Isolated() }.Take(draft.PartName.Length > 0 ? 3 : 2));
+        string.Join(" · ", new[] { Localizer.Name(draft.Place.Kind), draft.ItemName.Isolated(), PartOf(draft).Isolated() }.Take(PartOf(draft).Length > 0 ? 3 : 2));
+
+    /// <summary>What the part the draft is about is called; empty for none.</summary>
+    private string PartOf(DraftSummary draft) => draft.Deliverable is { } heading ? Localizer.Heading(heading) : draft.PartName;
 
     /// <summary>The status picked in a Status update; null for none.</summary>
     private string? StatusOf(DraftSummary draft) =>

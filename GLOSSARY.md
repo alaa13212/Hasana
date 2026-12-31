@@ -550,7 +550,7 @@ A Review asking whether the task's output is good to use or merge, in one or mor
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. An optional one is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Deliverable kind**:
-A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name.
+A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name or its place in the review.
 
 **Expected deliverable**:
 One thing wanted from a task at the least, listed on it by its asking side or a Rule, or on the task a Task template makes; not a Deliverable, which is work under review.

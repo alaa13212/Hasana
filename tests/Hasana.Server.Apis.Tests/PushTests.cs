@@ -62,6 +62,24 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
         Assert.Equal(body, Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "body")));
     }
 
+    [Theory]
+    [InlineData("en", "Link 2: Out of office")]
+    [InlineData("ar", "رابط 2: Out of office")]
+    public async Task A_declined_review_of_one_of_several_without_a_name_goes_with_what_heads_it(string language, string body)
+    {
+        await ChooseAsync(NoticeTopic.RestOfActivity, true);
+        await Workspace.Server.Api<IPersonLanguageService>(Huda.Browser).SaveAsync(Language.Find(language)!, Ct);
+        long kind = (await Huda.Reviews.GetRequestOptionsAsync(TaskId, Ct)).Kinds.First(offered => offered.Carries == DeliverableCarries.Link).Id;
+        DeliverableForm[] links = [.. Enumerable.Range(1, 2).Select(number => new DeliverableForm { KindId = kind, Link = $"https://drive.example/{number}", ReviewerIds = [Mona.Id] })];
+        await Huda.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = TaskId, Deliverables = [.. links] }, Ct);
+        long second = (await Huda.Tasks.GetTaskAsync(TaskId, Ct)).Review!.Deliverables[1].Id;
+
+        await Mona.Reviews.DeclineAsync(new DeclineReviewForm { TaskId = TaskId, DeliverableId = second, Comment = "Out of office" }, Ct);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(body, Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "body")));
+    }
+
     [Fact]
     public async Task A_returned_task_goes_with_the_note_it_came_back_with()
     {

@@ -66,9 +66,9 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         string? asked = shown?.Label.NullIfBlank();
         string? note = shown?.Note.NullIfBlank();
         if (entry.Facts.Answerer is not (InboxAnswerer.Reader or InboxAnswerer.Team))
-            return new AskedStanding(asked, InboxItemStanding.DueOn(null, moreCount), note);
+            return new AskedStanding(asked, InboxItemStanding.DueOn(null, moreCount), note, shown?.Heading);
 
-        return new AskedStanding(asked, waiting.Count == 0 ? InboxItemStanding.SETTLED : InboxItemStanding.DueOn(waiting[0].DueDate, moreCount), note);
+        return new AskedStanding(asked, waiting.Count == 0 ? InboxItemStanding.SETTLED : InboxItemStanding.DueOn(waiting[0].DueDate, moreCount), note, shown?.Heading);
     }
 
     private static InboxItemStanding StandingOfAssignment(InboxItem item, StandingContext context) =>
@@ -98,18 +98,24 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             return [];
 
         IQueryable<ReviewRound> waiting = db.WaitingReviewRounds();
-        return await db.InboxItemReviewRounds.AsNoTracking()
+        var links = await db.InboxItemReviewRounds.AsNoTracking()
             .Where(link => itemIds.Contains(link.InboxItemId))
-            .Select(link => new LinkedRound(
-                link.InboxItemId,
-                link.ReviewRoundId,
-                link.ReviewRound.Deliverable.Name,
-                link.ReviewRound.DueDate,
-                link.ReviewRound.Deliverable.TeamId,
-                waiting.Any(round => round.Id == link.ReviewRoundId),
-                link.ReviewRound.Deliverable.Reviewers.Any(reviewer => reviewer.PersonId == link.InboxItem.RecipientId && reviewer.IsAwaited))
-            { Note = link.ReviewRound.Note })
+            .Select(link => new
+            {
+                link.ReviewRound.DeliverableId,
+                Round = new LinkedRound(
+                    link.InboxItemId,
+                    link.ReviewRoundId,
+                    string.Empty,
+                    link.ReviewRound.DueDate,
+                    link.ReviewRound.Deliverable.TeamId,
+                    waiting.Any(round => round.Id == link.ReviewRoundId),
+                    link.ReviewRound.Deliverable.Reviewers.Any(reviewer => reviewer.PersonId == link.InboxItem.RecipientId && reviewer.IsAwaited))
+                { Note = link.ReviewRound.Note },
+            })
             .ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(links.Select(link => link.DeliverableId).Distinct().ToList(), cancellationToken);
+        return links.Select(link => link.Round with { Heading = headings.TellingOf(link.DeliverableId) }).ToList();
     }
 
     private async Task<List<LinkedRound>> ReadDecisionRoundsAsync(long[] itemIds, CancellationToken cancellationToken)
@@ -216,6 +222,9 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     {
         /// <summary>What the asker wrote with a Review round; empty for none.</summary>
         public string Note { get; init; } = string.Empty;
+
+        /// <summary>What tells the Deliverable of a Review round from others; null for any other round and for one without a name that is alone.</summary>
+        public DeliverableHeading? Heading { get; init; }
     }
 
     private sealed record StandingContext(ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<(long PersonId, long TeamId)> DispatchedTeams, Dictionary<long, long?> OwingProjects, Dictionary<long, long?> AskingGoals,

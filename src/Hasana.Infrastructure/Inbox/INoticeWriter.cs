@@ -1,4 +1,5 @@
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.DailyRoutines;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -14,6 +15,9 @@ internal interface INoticeWriter
 
     /// <summary>The words that <paramref name="count" /> more notices tell about the same task, in <paramref name="language" />.</summary>
     string WriteMore(int count, Language language);
+
+    /// <summary>What heads a Deliverable, <paramref name="heading" />, in <paramref name="language" />.</summary>
+    string WriteHeading(DeliverableHeading heading, Language language);
 
     /// <summary>The words of the reminder that <paramref name="left" /> is left of the Daily routine, in its person's language.</summary>
     MessageText WriteDailyRoutine(DailyRoutineLeft left);

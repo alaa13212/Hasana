@@ -523,7 +523,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         bool isLeftToGitHub = link is not null || (existing is { IsMirrored: true } && !IsNamingReviewers(asked));
         string name = existing?.Name ?? offer.Type.Name;
         DeliverableTerms terms = isLeftToGitHub
-            ? PullRequestTermsOf(new AskedDeliverable(asked), new PullRequestDefaults(name, existing is null ? offer.Type.ApprovalsAsked : existing.ApprovalsAsked))
+            ? PullRequestTermsOf(new AskedDeliverable(asked), existing is null ? offer.Type.ApprovalsAsked : existing.ApprovalsAsked)
             : TermsOf(new AskedDeliverable(asked), new Seating(existing?.PullRequest is null ? (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(existing, new OwnWork(task, state.ExpectedAs(existing)).OwnersWith(authorId)) : [], authorId));
         terms = terms with { Name = name, IsTyped = true };
         RequireOptionalLetsNothingGo(new OptionalAsking(state.Work, existing, terms));
@@ -640,10 +640,10 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewRequirement requirement = await reviewers.ReadRequirementAsync(task, cancellationToken);
         List<(AskedDeliverable Asked, DeliverableTerms Terms)> asked = named.Select(next =>
         {
-            DeliverableTerms terms = links.TryGetValue(next.Form, out PullRequestLink? link)
-                ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
+            DeliverableTerms terms = links.ContainsKey(next.Form)
+                ? PullRequestTermsOf(next)
                 : TermsOf(next, new Seating(requirement.SeatsOn(next.Item?.Deliverable, new OwnWork(task, next.Item).OwnersWith(authorId)), authorId));
-            return (next, terms with { IsTyped = next.Item is not null });
+            return (next, terms with { IsTyped = next.Item is not null, Pull = links.GetValueOrDefault(next.Form)?.Address });
         }).ToList();
         Require([.. asked.Select(pair => pair.Terms), .. (state.Work?.Deliverables ?? []).Except(askedAgain).Select(standing => StandingTermsOf(standing, state.ExpectedAs(standing)))]);
         HashSet<long> kept = await ReadOwnApproversAsync(task, named.Select(next => (next.Item, (IEnumerable<long>)next.Form.ReviewerIds)).ToList(), cancellationToken);
@@ -679,13 +679,12 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ExpectedDeliverable? item = state.ExpectedAs(existing);
             AskedDeliverable next = new(deliverableForm);
             long authorId = existing?.CurrentRound.AuthorId ?? personId;
-            DeliverableTerms terms = links.TryGetValue(deliverableForm, out PullRequestLink? link)
-                ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
-                : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
-                    ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, pull.Address)))
-                    : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
+            DeliverableTerms terms = links.ContainsKey(deliverableForm) || (existing is { IsMirrored: true } && !IsNamingReviewers(deliverableForm))
+                ? PullRequestTermsOf(next)
+                : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
             new OwnWork(task, item).RequireOthers(existing is { Outcome: ReviewOutcome.Approved } ? deliverableForm.ReviewerIds.Where(id => !existing.IsReviewer(id)).ToList() : deliverableForm.ReviewerIds);
 
+            terms = terms with { Pull = links.GetValueOrDefault(deliverableForm)?.Address ?? existing?.PullRequest?.Address };
             if (item is not null)
                 terms = terms with { IsOptional = item.State == ExpectedState.NotNeeded && existing!.IsOptional };
 
@@ -789,19 +788,22 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(snapshot, cancellationToken));
     }
 
-    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type, an Expected deliverable, also one that let go of it, or nobody names it.</summary>
+    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on what a review has twice: nothing when a type or an Expected deliverable, also one that let go of it, names it.</summary>
     /// <param name="standing">A deliverable the review has.</param>
     /// <param name="item">The Expected deliverable that stands as it; null for none.</param>
     private static DeliverableTerms StandingTermsOf(Deliverable standing, ExpectedDeliverable? item) =>
-        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || standing.IsLetGo || item is not null);
+        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.IsLetGo || item is not null, Pull: standing.PullRequest?.Address);
 
-    private static DeliverableTerms PullRequestTermsOf(AskedDeliverable asked, PullRequestDefaults defaults)
+    /// <summary>What a pull request asks of GitHub.</summary>
+    /// <param name="asked">The pull request.</param>
+    /// <param name="defaultApprovals">How many approvals it asks unless its form says; null for <see cref="Deliverable.DEFAULT_GITHUB_APPROVALS" />.</param>
+    private static DeliverableTerms PullRequestTermsOf(AskedDeliverable asked, int? defaultApprovals = null)
     {
-        int approvals = asked.Form.ApprovalsAsked ?? defaults.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
+        int approvals = asked.Form.ApprovalsAsked ?? defaultApprovals ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
         if (approvals < 1)
             throw new RefusedException(Refusal.InvalidApprovalCount);
 
-        return new DeliverableTerms(asked.Name.Length == 0 ? defaults.Name : asked.Name, asked.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
+        return new DeliverableTerms(asked.Name, asked.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
     }
 
     /// <summary>Refuses to link <paramref name="count" /> new pull requests in one request when they are too many.</summary>
@@ -809,15 +811,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         if (count > RequestApprovalForm.MAX_NEW_PULL_REQUESTS)
             throw new RefusedException(Refusal.TooManyPullRequestsAsked);
-    }
-
-    /// <summary>What a pull request its Author names nothing is called: nothing when it is the only deliverable asked.</summary>
-    private static string DefaultNameOf(RequestApprovalForm form, PullRequestAddress address) => form.Deliverables.Count > 1 ? NameOf(address) : string.Empty;
-
-    private static string NameOf(PullRequestAddress address)
-    {
-        string name = $"{address.Repository}#{address.Number.ToInvariantString()}";
-        return name.Length > Deliverable.MAX_NAME_LENGTH ? name[^Deliverable.MAX_NAME_LENGTH..] : name;
     }
 
     private static bool IsNamingReviewers(DeliverableForm form) => form.ReviewerIds.Count > 0 || form.TeamId is not null;
@@ -892,7 +885,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewRequestDenial.AuthorReviews => Refusal.AuthorCannotReview,
         ReviewRequestDenial.ApprovalCount => Refusal.InvalidApprovalCount,
         ReviewRequestDenial.NoRequiredDeliverable => Refusal.NoRequiredDeliverable,
-        ReviewRequestDenial.UnnamedDeliverable => Refusal.MissingDeliverableName,
         ReviewRequestDenial.DeliverableTwice => Refusal.DuplicateDeliverableName,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };
@@ -994,9 +986,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     /// <summary>Terms asked with a type, on a deliverable the review has or a new one.</summary>
     private readonly record struct OptionalAsking(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);
-
-    /// <summary>What a pull request is called, and how many approvals it asks, unless its form says; null for <see cref="Deliverable.DEFAULT_GITHUB_APPROVALS" />.</summary>
-    private readonly record struct PullRequestDefaults(string Name, int? ApprovalsAsked = null);
 
     private readonly record struct ReviewerSelection(IReadOnlyList<long> ReviewerIds, IReadOnlyList<long> TeamIds, long AuthorId, IReadOnlySet<long> KeptIds);
 

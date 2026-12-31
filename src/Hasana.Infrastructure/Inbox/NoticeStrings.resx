@@ -1095,6 +1095,9 @@
   <data name="Expected" xml:space="preserve">
     <value>Expected deliverable</value>
   </data>
+  <data name="DeliverableNumber" xml:space="preserve">
+    <value>Deliverable {0}</value>
+  </data>
   <data name="ExpectedLink" xml:space="preserve">
     <value>Link</value>
   </data>

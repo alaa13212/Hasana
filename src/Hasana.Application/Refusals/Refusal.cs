@@ -435,10 +435,7 @@ public enum Refusal
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
 
-    /// <summary>A review with several deliverables asked without a Review type names each of them.</summary>
-    MissingDeliverableName,
-
-    /// <summary>Two deliverables of a review have the same name, case ignored.</summary>
+    /// <summary>Two deliverables of a review have the same name, case ignored, or are the same pull request without a name.</summary>
     DuplicateDeliverableName,
 
     /// <summary>The deliverable's name is longer than the limit.</summary>

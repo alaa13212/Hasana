@@ -14,6 +14,10 @@ public sealed record DeliverableKindSummary(long Id, string Name, DeliverableCar
     [JsonIgnore]
     public CarriedKind Carried => new(Carries, LinkHost);
 
+    /// <summary>Its name, empty for a built-in one that keeps Hasana's, and what it carries.</summary>
+    [JsonIgnore]
+    public (string Name, DeliverableCarries Carries) Named => (Name, Carries);
+
     /// <summary>One whose name is all that is told of it.</summary>
     public static DeliverableKindSummary Unknown(long id, string name) => new(id, name, DeliverableCarries.File, DeliverableIcon.File);
 

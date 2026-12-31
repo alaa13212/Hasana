@@ -2673,9 +2673,6 @@
   <data name="NoReviewActivity" xml:space="preserve">
     <value>لا يوجد نشاط مراجعة بعد.</value>
   </data>
-  <data name="DeliverableName" xml:space="preserve">
-    <value>اسم المُخرَج</value>
-  </data>
   <data name="DeliverableNameOptional" xml:space="preserve">
     <value>اسم المُخرَج (اختياري)</value>
   </data>
@@ -2736,11 +2733,8 @@
   <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
     <value>أبقِ مُخرَجًا واحدًا على الأقل غير اختياري.</value>
   </data>
-  <data name="RefusalMissingDeliverableName" xml:space="preserve">
-    <value>سمِّ كل مُخرَج عند وجود أكثر من واحد.</value>
-  </data>
   <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
-    <value>يوجد مُخرَجان بالاسم نفسه.</value>
+    <value>يوجد مُخرَجان بالاسم نفسه أو لطلب الدمج نفسه.</value>
   </data>
   <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
     <value>اسم المُخرَج طويل جدًا.</value>

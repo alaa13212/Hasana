@@ -23,7 +23,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
 
     public long ReviewId { get; set; }
 
-    /// <summary>What the deliverable is called; empty for one not named, as the only one of a review may be and one asked without a Review type beside typed ones.</summary>
+    /// <summary>What the deliverable is called; empty for one not named.</summary>
     [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
 
     /// <summary>Whether the review can be approved without it.</summary>

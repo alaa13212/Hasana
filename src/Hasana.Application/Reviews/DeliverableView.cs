@@ -40,6 +40,10 @@ public sealed record DeliverableView(
     [JsonIgnore]
     public ReviewRoundView? ApprovedRound => Outcome == ReviewOutcome.Approved ? Rounds[^1] : null;
 
+    /// <summary>What its heading is made of.</summary>
+    [JsonIgnore]
+    public HeadedDeliverable Named => new(Name, Kind?.Named);
+
     /// <summary>What it has to hand over for an Expected deliverable; null when it is sent back or its review is over.</summary>
     [JsonIgnore]
     public OfferedWork? Offered => OfferedWork.IsOffered(Outcome, IsOver) ? new OfferedWork(Link, Rounds[^1].Attachments is { Count: > 0 }, PullRequest is not null) : null;

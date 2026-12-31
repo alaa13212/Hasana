@@ -186,13 +186,16 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     /// <summary>The deliverables of <paramref name="task" />, each with the verdicts of all its rounds.</summary>
     private async Task<IReadOnlyList<AgentDeliverable>> ReadDeliverablesAsync(TaskDetail task, CancellationToken cancellationToken)
     {
-        IReadOnlyList<DeliverableView> deliverables = task.Review?.Deliverables ?? [];
+        if (task.Review is not { } review)
+            return [];
+
+        IReadOnlyList<DeliverableView> deliverables = review.Deliverables;
         long[] ids = deliverables.Select(deliverable => deliverable.Id).ToArray();
         List<ReviewVerdict> stored = await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Round).Include(verdict => verdict.Reviewer)
             .Where(verdict => ids.Contains(verdict.Round.DeliverableId)).OrderBy(verdict => verdict.At).ThenBy(verdict => verdict.Id).ToListAsync(cancellationToken);
         IReadOnlyList<string> words = await richText.NameAllForAgentAsync(stored.Select(verdict => verdict.Comment).ToList(), task.CanEdit, cancellationToken);
         ILookup<long, AgentVerdict> verdicts = stored.Zip(words).ToLookup(verdict => verdict.First.Round.DeliverableId, verdict => AgentVerdict.From(verdict.First, verdict.Second));
-        return deliverables.Select(deliverable => AgentDeliverable.From(deliverable, verdicts[deliverable.Id].ToList())).ToList();
+        return deliverables.Select(deliverable => AgentDeliverable.From(deliverable, new AgentDeliverableReadout(review.HeadingOf(deliverable.Id), verdicts[deliverable.Id].ToList()))).ToList();
     }
 
     /// <summary>The Decision requests of <paramref name="task" />, each as its last round stands.</summary>

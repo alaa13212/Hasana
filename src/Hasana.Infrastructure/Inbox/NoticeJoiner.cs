@@ -54,7 +54,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         long[] itemIds = waiting.Notices.Select(notice => notice.Item.Id).Distinct().ToArray();
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Team)
             .Include(item => item.Comment).Include(item => item.StatusUpdateComment).Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
-            .Include(item => item.ReviewRounds).ThenInclude(link => link.ReviewRound.Deliverable)
+            .Include(item => item.ReviewRounds).ThenInclude(link => link.ReviewRound)
             .Include(item => item.WizardRound).Include(item => item.Form)
             .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null
                            && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
@@ -98,9 +98,19 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         });
     }
 
-    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining or returning, after the name of the deliverable declined if any, behind each of <paramref name="told" />, in its order.</summary>
-    private async Task<IReadOnlyList<WrittenWords>> ReadWordsAsync(IReadOnlyList<InboxItem> told, CancellationToken cancellationToken) =>
-        told.All(item => item.Kind.HasReason()) ? (await ReadReasonsAsync(told, GivenReasonExtensions.REASONED, cancellationToken)).Zip(told, NamingDeliverable).ToList() : told.Select(WordsOf).ToList();
+    /// <summary>The comment, the verdict's note, the question, the Wizard round's title or the reason for declining or returning, after what tells the deliverable declined from others if anything, behind each of <paramref name="told" />, in its order.</summary>
+    private async Task<IReadOnlyList<WrittenWords>> ReadWordsAsync(IReadOnlyList<InboxItem> told, CancellationToken cancellationToken)
+    {
+        if (!told.All(item => item.Kind.HasReason()))
+            return told.Select(WordsOf).ToList();
+
+        IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(told.Select(DeliverableIdOf).OfType<long>().Distinct().ToList(), cancellationToken);
+        return (await ReadReasonsAsync(told, GivenReasonExtensions.REASONED, cancellationToken))
+            .Zip(told, (reason, item) => DeliverableIdOf(item) is { } id && headings.TellingOf(id) is { } heading
+                ? reason with { Text = $"{writer.WriteHeading(heading, item.Recipient.Language).Isolated()}: {reason.Text}" }
+                : reason)
+            .ToList();
+    }
 
     /// <summary>The reason given with the latest change of <paramref name="kinds" /> that the task of each of <paramref name="told" /> had when it was told, in its order.</summary>
     private async Task<IReadOnlyList<WrittenWords>> ReadReasonsAsync(IReadOnlyList<InboxItem> told, ActivityKind[] kinds, CancellationToken cancellationToken)
@@ -110,9 +120,8 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         return told.Select(item => new WrittenWords(reasons.GetValueOrDefault(item.Id) ?? string.Empty, IsRich: false)).ToList();
     }
 
-    /// <summary><paramref name="reason" /> after the name of the deliverable <paramref name="item" /> is about; alone for none or one without a name.</summary>
-    private static WrittenWords NamingDeliverable(WrittenWords reason, InboxItem item) =>
-        item.ReviewRounds.FirstOrDefault()?.ReviewRound.Deliverable.Name is { Length: > 0 } name ? reason with { Text = $"{name.Isolated()}: {reason.Text}" } : reason;
+    /// <summary>The id of the deliverable <paramref name="item" /> is about; null for none.</summary>
+    private static long? DeliverableIdOf(InboxItem item) => item.ReviewRounds.FirstOrDefault()?.ReviewRound.DeliverableId;
 
     /// <summary>The words <paramref name="item" /> itself leads to, empty for none.</summary>
     private static WrittenWords WordsOf(InboxItem item)

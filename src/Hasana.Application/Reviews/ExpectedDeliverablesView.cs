@@ -30,6 +30,9 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     /// <summary>Whether the Deliverable with <paramref name="deliverableId" /> is that of one marked Not needed.</summary>
     public bool IsNotNeeded(long deliverableId) => StandingAs(deliverableId) is { State: ExpectedState.NotNeeded };
 
+    /// <summary>Whether what is asked of <paramref name="deliverable" /> may change: not when it is that of one marked Not needed or, beside a list, was set aside.</summary>
+    public bool IsChangeable(DeliverableView deliverable) => !IsNotNeeded(deliverable.Id) && !(deliverable.IsSetAside && HasItems);
+
     /// <summary>The list with <paramref name="item" /> in the place of the one with its id, or at the end when it has none.</summary>
     public ExpectedDeliverablesView With(ExpectedDeliverableView item) =>
         this with { Items = Items.Any(own => own.Id == item.Id) ? Items.Select(own => own.Id == item.Id ? item : own).ToList() : [.. Items, item] };

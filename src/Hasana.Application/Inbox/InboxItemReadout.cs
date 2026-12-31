@@ -5,7 +5,7 @@ namespace Hasana.Application.Inbox;
 
 /// <summary>
 ///     What is read beside an Inbox item to list it: its <c>Text</c> in the page's language, else the recipient's saved one, the <c>PageProjectId</c> of the project whose page shows its task
-///     to the recipient, if any, where the <c>AccessRequest</c> it is about stands, if any, what it asks (<c>Asked</c>: the Decision request's question or the Deliverable's name), its <c>Standing</c>, and the name of what the text says it is about (<c>Subject</c>), if any.
+///     to the recipient, if any, where the <c>AccessRequest</c> it is about stands, if any, what it asks (<c>Asked</c>: the Decision request's question or what tells the Deliverable from others), its <c>Standing</c>, and the name of what the text says it is about (<c>Subject</c>), if any.
 /// </summary>
 public readonly record struct InboxItemReadout(string Text, long? PageProjectId, AccessRequestView? AccessRequest = null, string? Asked = null, InboxItemStanding Standing = default, string? Subject = null)
 {
