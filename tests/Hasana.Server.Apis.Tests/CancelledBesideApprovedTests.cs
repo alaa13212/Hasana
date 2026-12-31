@@ -36,6 +36,19 @@ public sealed class CancelledBesideApprovedTests(PostgresContainer postgres) : E
         Assert.Equal(WorkStatus.Done, (await DetailAsync()).Status);
     }
 
+    [Fact]
+    public async Task It_moves_between_the_open_statuses_by_hand_once_nobody_is_asked_any_more()
+    {
+        await AskDraftApprovedBesideAsync(new DeliverableForm { Name = VIDEO });
+        await CancelAsync();
+
+        foreach (WorkStatus status in new[] { WorkStatus.ToDo, WorkStatus.InProgress })
+        {
+            await Cast.Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = Cast.TaskId, Status = status }, Ct);
+            Assert.Equal(status, (await DetailAsync()).Status);
+        }
+    }
+
     [Theory]
     [InlineData(null, WorkStatus.InReview, Refusal.ReviewOrDecisionOpen)]
     [InlineData(Verdict.RequestChanges, WorkStatus.ChangesRequested, Refusal.ReviewOrDecisionOpen)]
@@ -115,18 +128,18 @@ public sealed class CancelledBesideApprovedTests(PostgresContainer postgres) : E
 
         if (way == Way.OneByAgent)
         {
-            await CompleteByAgentAsync(new { isCompleted = true, taskId = Cast.TaskId });
+            await CompleteByAgentWithHeroMissingAsync(new { isCompleted = true, taskId = Cast.TaskId });
             return;
         }
 
         long[] several = [Cast.TaskId, await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Ink the hero")];
         if (way == Way.SeveralByAgent)
-            await CompleteByAgentAsync(new { isCompleted = true, taskIds = several });
+            await CompleteByAgentWithHeroMissingAsync(new { isCompleted = true, taskIds = several });
         else
             await Cast.Workspace.Server.Api<ISelectionService>(Cast.Huda.Browser).SetStatusAsync(new SelectionStatusForm { TaskIds = [.. several], Status = WorkStatus.Done }, Ct);
     }
 
-    private async Task CompleteByAgentAsync(object completion)
+    private async Task CompleteByAgentWithHeroMissingAsync(object completion)
     {
         await using McpClient agent = await OpenAgentAsync();
         AgentCompletionResult completed = await agent.ReadAsync<AgentCompletionResult>("set_completed", completion);
