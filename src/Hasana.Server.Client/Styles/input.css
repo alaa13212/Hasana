@@ -17362,7 +17362,7 @@
     .lifecycle-step[aria-current][data-status=Done] { --stage: var(--color-success); }
     .lifecycle-step[aria-current][data-status=Approved] { --stage: var(--color-hasana); }
 
-    /* Four stages stay on one row in a narrow pane. */
+    /* Stages stand closer in a narrow pane. */
     @container task-pane (width < 28rem) {
         .lifecycle-step {
             gap: 0.25rem;

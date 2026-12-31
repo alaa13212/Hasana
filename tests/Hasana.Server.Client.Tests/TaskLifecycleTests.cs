@@ -89,8 +89,8 @@ public sealed class TaskLifecycleTests : LocalisedContextBase
         Assert.Equal("[Intake] In progress In review Approved", StagesOf(TEAMED with { Status = WorkStatus.ToDo, Assignee = null }));
 
     [Fact]
-    public void A_task_started_with_no_assignee_is_at_its_status_past_the_Intake() =>
-        Assert.Equal("+Intake [In progress] In review Approved", StagesOf(TEAMED with { Status = WorkStatus.InProgress, Assignee = null }));
+    public void A_task_started_in_the_Intake_is_at_its_status_without_passing_Intake() =>
+        Assert.Equal("Intake [In progress] In review Approved", StagesOf(TEAMED with { Status = WorkStatus.InProgress, Assignee = null }));
 
     [Fact]
     public void A_reviewed_task_that_never_had_a_team_was_in_no_Intake() =>

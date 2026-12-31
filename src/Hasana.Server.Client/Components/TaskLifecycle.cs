@@ -63,8 +63,12 @@ public sealed record TaskLifecycle
         if (Status == WorkStatus.Rejected)
             steps = steps.Select(step => step.Stand == LifecycleStand.Past ? step with { Stand = LifecycleStand.Ahead } : step).ToList();
 
-        steps[0] = steps[0] with { IsIntake = HasTeam && (IsInIntake || Status != WorkStatus.ToDo) };
-        if (Status is WorkStatus.InReview or WorkStatus.AwaitingDecision && StatusName is { } typeName)
+        steps[0] = steps[0] with
+        {
+            IsIntake = HasTeam && (IsInIntake || Status != WorkStatus.ToDo),
+            Stand = IsInIntake && steps[0].Stand == LifecycleStand.Past ? LifecycleStand.Ahead : steps[0].Stand,
+        };
+        if (Status.TypeNameShown(StatusName) is { } typeName)
             steps[REVIEW_STEP] = steps[REVIEW_STEP] with { TypeName = typeName };
 
         return steps;
