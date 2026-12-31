@@ -4,6 +4,7 @@ using Hasana.Application.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -13,6 +14,7 @@ public sealed class TodayStripTests : LocalisedContextBase
 
     public TodayStripTests()
     {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
     }

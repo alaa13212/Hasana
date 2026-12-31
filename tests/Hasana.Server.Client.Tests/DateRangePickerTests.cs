@@ -393,6 +393,7 @@ public sealed class DateRangePickerTests : LocalisedContextBase
         IRenderedComponent<DatePicker> picker = Render<DatePicker>(parameters => parameters
             .Add(shown => shown.Id, "requested")
             .Add(shown => shown.Label, "Requested date")
+            .Add(shown => shown.Calendar, _calendar)
             .Add(shown => shown.ValueChanged, _ => focusedWhenSaved.Add(JSInterop.Invocations.Count(invocation => invocation.Identifier.EndsWith(".focus", StringComparison.Ordinal)))));
         picker.Find("#requested").Click();
 

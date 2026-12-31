@@ -8,6 +8,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -18,6 +19,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
 
     public AssignmentUndoScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());

@@ -11,6 +11,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
@@ -29,6 +30,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
 
     public RelatedTaskScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());

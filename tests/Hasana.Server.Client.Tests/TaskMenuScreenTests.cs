@@ -12,6 +12,7 @@ using Hasana.Application.Projects;
 using Hasana.Server.Client.Selecting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -20,7 +21,7 @@ public sealed class TaskMenuScreenTests : ShortcutContextBase
 {
     private const string UNDO = "#undo-button";
 
-    private static readonly DateOnly TODAY = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+    private static readonly DateOnly TODAY = DateOnly.FromDateTime(DefaultServerAnswers.POSTED.UtcDateTime);
     private static readonly TaskRow ROW = new(TASK, "Set up the rig", WorkStatus.ToDo, 0, DueDate: TODAY);
 
     private readonly StubBrowserSelecting _mouse = new();
@@ -30,6 +31,7 @@ public sealed class TaskMenuScreenTests : ShortcutContextBase
 
     public TaskMenuScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(DefaultServerAnswers.POSTED));
         Services.AddSingleton<IBrowserSelecting>(_mouse);
         _reading = Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
     }
