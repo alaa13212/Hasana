@@ -49,9 +49,9 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(heading, pane.Find("#task-attachments h3").TextContent.Trim());
-        Assert.Equal(["/api/v1/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
+        Assert.Equal(["/api/app/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
         Assert.All(pane.FindAll("#task-files a"), anchor => Assert.Equal(("_blank", "noopener"), (anchor.GetAttribute("target"), anchor.GetAttribute("rel"))));
-        Assert.Equal("/api/v1/attachments/1/small", pane.Find("#task-files-1 img").GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1/small", pane.Find("#task-files-1 img").GetAttribute("src"));
         Assert.Equal("2 KB", pane.Find("#task-files-1 span[dir=ltr]").TextContent);
         Assert.Equal(attach, pane.Find("#task-attach label span").TextContent);
         Assert.Equal(link, pane.Find("#task-attach-link-open").TextContent.Trim());
@@ -72,7 +72,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#comment-attach-file").Change("draft.png");
 
         Assert.Equal(["1", "2", "3", "4", null, null, null], pane.FindAll("#task-files a").Select(link => link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE)));
-        Assert.Equal([("/api/v1/attachments/8", "8"), ("/api/v1/attachments/9", null)],
+        Assert.Equal([("/api/app/attachments/8", "8"), ("/api/app/attachments/9", null)],
             pane.FindAll("#comment-files a").Select(link => (link.GetAttribute("href"), link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE))));
     }
 
@@ -87,7 +87,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal("/api/v1/attachments/1/small", Assert.Single(pane.FindAll("#task-files img")).GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1/small", Assert.Single(pane.FindAll("#task-files img")).GetAttribute("src"));
         IconName[] icons = [IconName.Image, IconName.Image, IconName.Video, IconName.File, IconName.Link, IconName.Image];
         Assert.Equal(icons.Select(icon => Render<Icon>(parameters => parameters.Add(shown => shown.Name, icon)).FindAll("path").Select(path => path.GetAttribute("d"))),
             pane.FindAll("#task-files span.attachment-thumb").Select(thumb => thumb.QuerySelectorAll("path").Select(path => path.GetAttribute("d"))));
@@ -490,7 +490,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Contains(stale, pane.Find("#reviewer-5-7").TextContent);
-        Assert.Equal("/api/v1/attachments/1", pane.Find("#round-files-5 a").GetAttribute("href"));
+        Assert.Equal("/api/app/attachments/1", pane.Find("#round-files-5 a").GetAttribute("href"));
         Assert.Single(pane.FindAll("#round-attach-5-file"));
         pane.Find("#feed-mode-Reviews").Change("on");
         Assert.Contains(change, pane.Find("#task-feed").TextContent.Replace("⁨", string.Empty).Replace("⁩", string.Empty));

@@ -116,7 +116,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
             .Add(template => template.TemplateId, TemplateAnswers.RELEASE)
             .AddCascadingValue(new SignedInPerson(70, "Yusuf", false, true)));
         page.Find("#template-name").Change("Typed");
-        _template = _template with { DescriptionHtml = "<p><img src=\"/api/v1/attachments/5\" alt=\"hero.png\"></p>" };
+        _template = _template with { DescriptionHtml = "<p><img src=\"/api/app/attachments/5\" alt=\"hero.png\"></p>" };
 
         await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, 70)));
 

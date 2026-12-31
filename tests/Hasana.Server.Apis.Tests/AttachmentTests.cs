@@ -106,7 +106,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData("data:text/html,<script>alert(1)</script>", Refusal.InvalidLink)]
     [InlineData("file:///etc/passwd", Refusal.InvalidLink)]
     [InlineData("ftp://drive.example/hero", Refusal.InvalidLink)]
-    [InlineData("/api/v1/attachments/1", Refusal.InvalidLink)]
+    [InlineData("/api/app/attachments/1", Refusal.InvalidLink)]
     [InlineData("not an address", Refusal.InvalidLink)]
     [InlineData("nowhere", Refusal.InvalidLink)]
     [InlineData("mona@drive.example", Refusal.InvalidLink)]

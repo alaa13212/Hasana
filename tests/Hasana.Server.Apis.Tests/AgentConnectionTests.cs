@@ -456,7 +456,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         list.Headers.ContentType!.CharSet = null;
         HttpResponseMessage withCookie = await browser.PostAsync("/mcp", list, Ct);
 
-        HttpResponseMessage api = await bearer.PostAsJsonAsync("/api/v1/AgentConnectionService/GetOwn", new { }, Ct);
+        HttpResponseMessage api = await bearer.PostAsJsonAsync("/api/app/AgentConnectionService/GetOwn", new { }, Ct);
         HttpResponseMessage attachment = await bearer.GetAsync($"/{AttachmentRoutes.PREFIX}/1", Ct);
 
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized),

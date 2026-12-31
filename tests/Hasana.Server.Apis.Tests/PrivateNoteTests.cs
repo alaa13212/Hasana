@@ -176,7 +176,7 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.True((await agent.CallToolAsync("get_attachment_link", McpClientCalls.Args(new { attachmentId = file }), cancellationToken: Ct)).IsError);
         Assert.Contains("Order paper", read);
         Assert.DoesNotContain("prices.pdf", read);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/v1/PrivateNoteService/GetNotes", new { }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/app/PrivateNoteService/GetNotes", new { }, Ct)).StatusCode);
     }
 
     [Fact]

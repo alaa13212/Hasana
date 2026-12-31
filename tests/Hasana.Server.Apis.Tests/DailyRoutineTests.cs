@@ -469,7 +469,7 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
 
         Assert.DoesNotContain(tools, tool => (tool.Name + tool.Description).Contains("routine", StringComparison.OrdinalIgnoreCase));
         foreach (string method in new[] { "Get", "SkipToday", "NoteDoneSaid" })
-            Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/v1/DailyRoutineService/{method}", new { }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/app/DailyRoutineService/{method}", new { }, Ct)).StatusCode);
     }
 
     private IDailyRoutineService RoutineOf(TestWorkspace.Member member) => _workspace.Server.Api<IDailyRoutineService>(member.Browser);

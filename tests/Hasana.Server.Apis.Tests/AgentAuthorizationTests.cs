@@ -182,19 +182,29 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
         Assert.NotEmpty(ParameterOf(await sarasNow.ApproveAsync(form with { PersonId = again.PersonId }, Ct), "code"));
     }
 
-    [Fact]
-    public async Task A_form_posted_from_another_site_allows_nothing()
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("application/x-www-form-urlencoded")]
+    [InlineData("multipart/form-data")]
+    public async Task A_form_posted_from_another_site_allows_nothing(string formType)
     {
         await using TestWorkspace workspace = await StartAsync(postgres);
         Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
-        using StringContent form = new($"request.clientId={attempt.Query.ClientId}&access=ReadAndChange", Encoding.UTF8, "application/x-www-form-urlencoded");
+        string approval = JsonSerializer.Serialize(new[] { await workspace.Server.Agents.FormAsync(workspace.Admin.Browser, attempt) }, RemoteJson.OPTIONS);
+        string address = $"/{RemoteRoutes.PREFIX}/{RemoteRoutes.RouteOf(nameof(IAgentConsentService), nameof(IAgentConsentService.ApproveAsync))}";
+        using HttpClient browser = workspace.Server.CreateDefaultClient(new CookieContainerHandler(workspace.Admin.Browser));
+        using StringContent form = new(approval, Encoding.UTF8, formType);
 
-        HttpResponseMessage answer = await workspace.Server.CreateDefaultClient(new CookieContainerHandler(workspace.Admin.Browser))
-            .PostAsync("/api/v1/agent-consent/approve", form, Ct);
+        using HttpResponseMessage refused = await browser.PostAsync(address, form, Ct);
 
-        Assert.False(answer.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, refused.StatusCode);
         await using HasanaDbContext db = workspace.OpenDatabase();
         Assert.False(await db.AgentAuthorizationCodes.AnyAsync(code => code.AgentClient.ClientId == attempt.Query.ClientId, Ct));
+
+        using StringContent call = new(approval, Encoding.UTF8, "application/json");
+        using HttpResponseMessage allowed = await browser.PostAsync(address, call, Ct);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.True(await db.AgentAuthorizationCodes.AnyAsync(code => code.AgentClient.ClientId == attempt.Query.ClientId, Ct));
     }
 
     [Fact]

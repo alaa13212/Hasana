@@ -134,7 +134,7 @@ require_own() {
 call() {
   # The JSON goes through standard input: Windows garbles Arabic in command-line arguments.
   answer=$(printf '%s' "$3" | curl -sS -b "$state/$1.cookies" -c "$state/$1.cookies" -H "Origin: $address" \
-    -H 'Content-Type: application/json' --data-binary @- "$address/api/v1/$2")
+    -H 'Content-Type: application/json' --data-binary @- "$address/api/app/$2")
   case "$answer" in
     *'"status":"Error"'*|'') fail "$2 answered: $answer" ;;
   esac

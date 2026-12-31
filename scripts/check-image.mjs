@@ -40,7 +40,7 @@ function fail(message) {
 
 /** Calls the API as the page does, so that the browser keeps the sign-in. */
 async function call(method, ...args) {
-    const answer = await read(`fetch("/api/v1/${method}", { method: "POST", headers: { "Content-Type": "application/json" }, body: ${JSON.stringify(JSON.stringify(args))} }).then(response => response.json())`);
+    const answer = await read(`fetch("/api/app/${method}", { method: "POST", headers: { "Content-Type": "application/json" }, body: ${JSON.stringify(JSON.stringify(args))} }).then(response => response.json())`);
     if (!answer || answer.status === "Error")
         fail(`${method} answered ${JSON.stringify(answer)}.`);
 

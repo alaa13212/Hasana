@@ -312,7 +312,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: Ct);
 
         Assert.DoesNotContain(tools, tool => tool.Name.Contains("report", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/v1/ReportService/GetMine", new { }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/app/ReportService/GetMine", new { }, Ct)).StatusCode);
     }
 
     private static DateOnly Day(int day) => new(2026, 12, day);

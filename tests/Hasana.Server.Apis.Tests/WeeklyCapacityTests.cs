@@ -222,7 +222,7 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.DoesNotContain(tools, tool => tool.Name.Contains("capacity", StringComparison.OrdinalIgnoreCase));
         foreach (string call in new[] { "SetOverride", "SetDefault", "GetDefaults", "GetForWorkspace" })
-            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/v1/WeeklyCapacityService/{call}", new { }, Ct)).StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/app/WeeklyCapacityService/{call}", new { }, Ct)).StatusCode);
     }
 
     [Fact]

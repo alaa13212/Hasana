@@ -48,8 +48,8 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
 
         Render<PictureKeeper>();
 
-        small.WaitForAssertion(() => Assert.Equal("/api/v1/people/pictures/21/Small", AddressIn(small)));
-        Assert.Equal("/api/v1/people/pictures/21/Large", AddressIn(large));
+        small.WaitForAssertion(() => Assert.Equal("/api/app/people/pictures/21/Small", AddressIn(small)));
+        Assert.Equal("/api/app/people/pictures/21/Large", AddressIn(large));
         Assert.Empty(other.FindAll("img"));
         Assert.Equal("S\u200CA", other.Find(".avatar-initials").GetAttribute("data-initials"));
         Assert.Single(Server.CallsTo<IPersonPictureService>(service => service.GetPicturesAsync(default)));
@@ -57,7 +57,7 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
         AnswerPictures((SARA, 22));
         await small.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(LiveItem.PersonPictures));
 
-        small.WaitForAssertion(() => Assert.Equal("/api/v1/people/pictures/22/Small", AddressIn(small)));
+        small.WaitForAssertion(() => Assert.Equal("/api/app/people/pictures/22/Small", AddressIn(small)));
 
         AnswerPictures();
         await small.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(LiveItem.PersonPictures));
@@ -83,7 +83,7 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
         PersonPictureForm sent = Assert.Single(Server.Sent<IPersonPictureService, PersonPictureForm>(service => service.UploadAsync(default!, default)));
         Assert.Equal([1, 2, 3], sent.Content);
         Assert.Equal(["picture-crop"], _elements.ClosedDialogs);
-        Assert.Equal("/api/v1/people/pictures/31/Large", page.Find(".own-picture img").GetAttribute("src"));
+        Assert.Equal("/api/app/people/pictures/31/Large", page.Find(".own-picture img").GetAttribute("src"));
         Assert.Equal(change, page.Find(".picture-pick").TextContent.Trim());
         Assert.Equal(remove, page.Find("#remove-picture").TextContent.Trim());
         AssertFitsAPhone(page);
@@ -112,13 +112,13 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
         });
         IRenderedComponent<PreferencesPage> page = RenderSignedIn<PreferencesPage>(DefaultServerAnswers.ADMIN);
         Assert.Equal([uploaded, provided], page.FindAll(".picture-choice").Select(choice => choice.TextContent.Trim()));
-        Assert.Equal("/api/v1/people/pictures/42/Small", page.Find("#pick-picture-Provider img").GetAttribute("src"));
+        Assert.Equal("/api/app/people/pictures/42/Small", page.Find("#pick-picture-Provider img").GetAttribute("src"));
         AssertFitsAPhone(page);
 
         page.Find("#pick-picture-Provider").Click();
 
         Assert.Equal([PersonPictureSource.Provider], Server.Sent<IPersonPictureService, PersonPictureSource>(service => service.PickAsync(default, default)));
-        Assert.Equal("/api/v1/people/pictures/42/Large", page.Find(".own-picture > .avatar-initials img").GetAttribute("src"));
+        Assert.Equal("/api/app/people/pictures/42/Large", page.Find(".own-picture > .avatar-initials img").GetAttribute("src"));
         Assert.Equal(uploaded, Assert.Single(page.FindAll(".picture-choice")).TextContent.Trim());
     }
 

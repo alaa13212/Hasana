@@ -192,8 +192,8 @@ public sealed class GoalAccessRequestTests(PostgresContainer postgres) : IAsyncL
 
         HttpStatusCode[] answers =
         [
-            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new { Kind = AccessItemKind.Goal, ItemId = _cash }, Ct)).StatusCode,
-            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Grant", requestId, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/app/AccessRequestService/Request", new { Kind = AccessItemKind.Goal, ItemId = _cash }, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/app/AccessRequestService/Grant", requestId, Ct)).StatusCode,
         ];
 
         Assert.All(answers, status => Assert.Equal(HttpStatusCode.Unauthorized, status));

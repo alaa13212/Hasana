@@ -45,7 +45,7 @@ public sealed class HeldBackHandlerTests : BunitContext
     private async Task AskAsync(bool isHeldBack)
     {
         using HttpClient http = new(new HeldBackHandler(Navigation) { InnerHandler = new Answer(isHeldBack) });
-        HttpResponseMessage response = await http.GetAsync("http://localhost/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await http.GetAsync("http://localhost/api/app/anything", Xunit.TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 

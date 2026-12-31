@@ -142,7 +142,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     {
         IRenderedComponent<TaskTemplatePage> page = Show();
         page.Find("#template-task-name").Change("Typed");
-        _template = _template with { Tasks = [_template.Tasks[0] with { DescriptionHtml = "<p><img src=\"/api/v1/attachments/5\" alt=\"hero.png\"></p>" }, .. _template.Tasks.Skip(1)] };
+        _template = _template with { Tasks = [_template.Tasks[0] with { DescriptionHtml = "<p><img src=\"/api/app/attachments/5\" alt=\"hero.png\"></p>" }, .. _template.Tasks.Skip(1)] };
 
         await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, YUSUF.Id)));
 
