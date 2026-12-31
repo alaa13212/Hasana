@@ -369,7 +369,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         gate.SetResult();
         await posting;
 
-        NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+        NewCommentForm added = Assert.Single(AddedComments);
         Assert.Equal("![hero.png](hasana:attachment/31)", added.Body.TrimEnd());
         Assert.Equal([31, 32], added.AttachmentIds);
         Assert.All(_files.Sent, destination => Assert.Contains($"{AttachmentRoutes.COMMENT_PARAMETER}=true", destination.Address));
@@ -433,6 +433,60 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         await posting;
 
         Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task A_comment_stays_when_neither_its_editor_nor_the_script_for_picked_files_answers(string code, string told)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        Services.Add(Services.First(service => service.ServiceType == typeof(IBrowserFiles)));
+        JSInterop.AddInvocationHandler(new StubModuleLoading("./js/files.js"));
+        Task never = new TaskCompletionSource().Task;
+        (_textAreas.Loading, _textAreas.Reading, _textAreas.Unflushed) = (never, never, () => never);
+        IRenderedComponent<TaskPane> pane = ShowPicking(never);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await pane.WaitForAssertionAsync(() => Assert.Contains(JSInterop.Invocations["import"], invocation => "./js/files.js".Equals(invocation.Arguments[0])));
+        clock.Advance(IBrowserFiles.LOAD_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal(told, pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#comment-body-uploads-picked"));
+        Assert.Equal("Look", pane.Find("#comment-body").GetAttribute("value"));
+        Assert.Empty(AddedComments);
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+
+        await pane.Find("#comment-form").SubmitAsync();
+
+        Assert.Equal("Look", Assert.Single(AddedComments).Body);
+    }
+
+    [Fact]
+    public async Task A_comment_stays_when_its_editor_took_the_picked_files_off_and_never_answered()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([]);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal("What you picked was not sent. Check your connection and try again.", pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Empty(AddedComments);
     }
 
     [Theory]
@@ -504,7 +558,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         pane.WaitForAssertion(() =>
         {
-            NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+            NewCommentForm added = Assert.Single(AddedComments);
             Assert.Equal(("![hero.png](hasana:attachment/31)", "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
             Assert.Equal([31], added.AttachmentIds);
             Assert.Empty(pane.FindAll("#comment-files"));

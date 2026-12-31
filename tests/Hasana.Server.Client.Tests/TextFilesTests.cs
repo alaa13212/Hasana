@@ -321,6 +321,9 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.False(_textArea.Started[0].CanTakeFiles);
         Assert.Empty(page.FindAll("#status-update-current-file-pick"));
 
+        await _textArea.Started[0].FilesComing();
+        Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
+        Assert.Empty(page.FindAll("#status-update-current-uploads-picked"));
         await _textArea.Started[0].FilesOffered([HERO]);
 
         Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
@@ -535,6 +538,30 @@ public sealed class TextFilesTests : LocalisedContextBase
 
         Assert.Equal([31, 33], Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).AttachmentIds);
         Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task A_comment_stays_when_the_files_its_editor_told_of_never_come(string code, string told)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = UseClock();
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await posting;
+
+        Assert.Equal(told, pane.Find($"{COMMENT}-field [role=alert]").TextContent.Trim());
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+        Assert.Empty(Added);
+
+        await pane.Find("#comment-form").SubmitAsync();
+
+        Assert.Single(Added);
     }
 
     [Fact]

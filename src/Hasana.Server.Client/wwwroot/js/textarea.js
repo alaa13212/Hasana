@@ -145,7 +145,7 @@ export function pickFiles(textArea) {
     editingOf(textArea)?.pickFiles();
 }
 
-/** Takes the files picked in source, a file input, for the text of textArea; whether it did, which it does not where no editing was started. */
+/** Takes the files picked in source, a file input, for the text of textArea; whether it did, which it does not where no editing was started, none were picked or the text left the page. */
 export async function offerFiles(textArea, source) {
     const editing = editingOf(textArea);
     if (!editing)
@@ -153,8 +153,7 @@ export async function offerFiles(textArea, source) {
 
     const files = [...source.files];
     source.value = "";
-    await editing.offerFiles(files);
-    return true;
+    return files.length > 0 && await editing.offerExpected(files);
 }
 
 /** Puts Markdown, or nothing, where the file with key belongs in textArea, and returns the text box's new text; null when textArea is gone. */

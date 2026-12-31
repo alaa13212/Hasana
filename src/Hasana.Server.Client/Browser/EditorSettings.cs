@@ -83,7 +83,7 @@ public sealed record EditorSettings
     [JsonIgnore]
     public Func<LinkText?, Task> LinkPressed { get; init; } = _ => Task.CompletedTask;
 
-    /// <summary>Runs as files are pasted, dropped or chosen for the text, each time before <see cref="FilesOffered" />, which waits for the editor to load.</summary>
+    /// <summary>Runs at once when files are pasted, dropped or chosen in the text, also in one that takes none; <see cref="FilesOffered" /> runs with them later, once the editor has loaded or failed.</summary>
     [JsonIgnore]
     public Func<Task> FilesComing { get; init; } = () => Task.CompletedTask;
 
