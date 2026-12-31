@@ -112,6 +112,7 @@ internal static class EntityReach
         On<WizardAsk>(AddWizardAsk),
         On<TaskTag>((tagged, reach) => AddListedTask(tagged.TaskId, reach)),
         On<TaskFieldValue>((value, reach) => AddListedTask(value.TaskId, reach)),
+        On<ExpectedDeliverable>((item, reach) => AddListedTask(item.TaskId, reach)),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),

@@ -170,4 +170,5 @@ public enum IconName
     World,
     Split,
     Minus,
+    Box,
 }

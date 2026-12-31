@@ -13,6 +13,9 @@ internal interface IComputedFilters
     /// <summary>The tasks whose Work review stands as one of those <paramref name="condition" /> names.</summary>
     Expression<Func<TaskItem, bool>> ReviewStates(FilterCondition condition);
 
+    /// <summary>The tasks whose Expected deliverables came to one of the outcomes <paramref name="condition" /> names, closed tasks among them.</summary>
+    Expression<Func<TaskItem, bool>> ExpectedOutcomes(FilterCondition condition);
+
     /// <summary>The open tasks whose current round holds an Approve that went stale and does not count.</summary>
     Expression<Func<TaskItem, bool>> StaleApprovals();
 

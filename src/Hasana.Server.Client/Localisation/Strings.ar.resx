@@ -4911,6 +4911,9 @@
   <data name="FilterFieldLate" xml:space="preserve">
     <value>متأخرة (دون انتظار المراجعة)</value>
   </data>
+  <data name="FilterFieldExpectedDeliverables" xml:space="preserve">
+    <value>المُخرَجات المطلوبة</value>
+  </data>
   <data name="FilterFieldStaleApprovals" xml:space="preserve">
     <value>موافقات قديمة</value>
   </data>
@@ -5048,6 +5051,12 @@
   </data>
   <data name="ReviewStateWithdrawn" xml:space="preserve">
     <value>انتهى الطلب</value>
+  </data>
+  <data name="ExpectedOutcomeSomeMissing" xml:space="preserve">
+    <value>بعضها لم يُسلَّم</value>
+  </data>
+  <data name="ExpectedOutcomeAllDelivered" xml:space="preserve">
+    <value>سُلِّمت كلها</value>
   </data>
   <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
     <value>الاستحقاق بعد التاريخ المطلوب</value>

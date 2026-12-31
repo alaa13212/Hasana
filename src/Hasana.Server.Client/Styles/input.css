@@ -11340,10 +11340,15 @@
         container: task-name / inline-size;
     }
 
-    .subtask-count {
+    .subtask-count,
+    .expected-count {
         position: relative;
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         white-space: nowrap;
+    }
+
+    .expected-count.is-complete {
+        color: var(--color-success);
     }
 
     .subtask-count-words {
@@ -11354,7 +11359,8 @@
         clip-path: inset(50%);
     }
 
-    .subtask-count-short {
+    .subtask-count-short,
+    .expected-count-short {
         display: inline-flex;
         align-items: center;
         gap: 0.2rem;

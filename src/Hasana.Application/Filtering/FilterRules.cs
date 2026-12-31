@@ -84,6 +84,7 @@ public static class FilterRules
             FilterValueType.Status => IsName<WorkStatus>,
             FilterValueType.ReviewState => IsName<ReviewState>,
             FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
+            FilterValueType.ExpectedOutcome => IsName<ExpectedOutcome>,
             FilterValueType.ProjectKind => IsName<ProjectKind>,
             FilterValueType.StatusUpdateValue => IsName<StatusUpdateValue>,
             FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value) || canNameRoles && FilterValues.RoleIdOf(value) is not null,

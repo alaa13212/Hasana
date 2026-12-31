@@ -4911,6 +4911,9 @@
   <data name="FilterFieldLate" xml:space="preserve">
     <value>Late (excluding review wait)</value>
   </data>
+  <data name="FilterFieldExpectedDeliverables" xml:space="preserve">
+    <value>Expected deliverables</value>
+  </data>
   <data name="FilterFieldStaleApprovals" xml:space="preserve">
     <value>Stale approvals</value>
   </data>
@@ -5048,6 +5051,12 @@
   </data>
   <data name="ReviewStateWithdrawn" xml:space="preserve">
     <value>Request ended</value>
+  </data>
+  <data name="ExpectedOutcomeSomeMissing" xml:space="preserve">
+    <value>Some missing</value>
+  </data>
+  <data name="ExpectedOutcomeAllDelivered" xml:space="preserve">
+    <value>All delivered</value>
   </data>
   <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
     <value>Due after Requested</value>

@@ -2,6 +2,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
+using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -51,6 +52,27 @@ public sealed class MyTasksQueryTests(PostgresContainer postgres) : QueryCountTe
 
         Assert.Equal((0, 1), (ofOwn, Queries.OfText(MAY_READ)));
         Assert.Equal([own, owed], Ids(mine).Order());
+    }
+
+    [Fact]
+    public async Task A_longer_list_of_tasks_with_something_expected_takes_no_more_queries()
+    {
+        (TestWorkspace.Member mona, _, long project) = await StartProjectAsync();
+        await AddExpectingAsync();
+        (int OfProject, int OfMyTasks) one = await CountAsync();
+        for (int added = 0; added < 4; added++)
+            await AddExpectingAsync();
+
+        Assert.Equal(one, await CountAsync());
+
+        async Task AddExpectingAsync()
+        {
+            long task = await mona.QuickAddOwnAsync(project, "Sketch");
+            await Workspace.Server.Api<IExpectedDeliverableService>(mona.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = task, Name = "Hero" }, Ct);
+        }
+
+        async Task<(int OfProject, int OfMyTasks)> CountAsync() =>
+            (await Queries.OfAsync(() => mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)), await Queries.OfAsync(() => OpenAsync(mona, null)));
     }
 
     [Fact]

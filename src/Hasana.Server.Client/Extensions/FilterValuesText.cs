@@ -39,6 +39,7 @@ public static class FilterValuesText
             FilterValueType.Status => localizer.Named<WorkStatus>(),
             FilterValueType.ReviewState => localizer.Named<ReviewState>(),
             FilterValueType.DueVersusRequested => localizer.Named<DueVersusRequested>(),
+            FilterValueType.ExpectedOutcome => localizer.Named<ExpectedOutcome>(),
             FilterValueType.ProjectKind => localizer.Named<ProjectKind>(),
             FilterValueType.StatusUpdateValue => localizer.Named<StatusUpdateValue>(),
             FilterValueType.Person => [.. localizer.Standing(type, setup), .. choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
