@@ -8,6 +8,7 @@ public enum ReviewActionDenial
     ReviewRoundOver,
     ReviewStillPending,
     AuthorCannotReview,
+    AssigneeNotApprover,
     DecisionNotSentBack,
     DecisionNotWaiting,
     DecisionNotOpen,

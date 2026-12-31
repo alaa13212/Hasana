@@ -4,6 +4,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -52,6 +53,22 @@ public sealed class RuleExpectedTriggerTests(PostgresContainer postgres) : RuleS
         await Cast.Sami.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = SketchId, DeliverableId = asked.Id, Round = 1, Revision = asked.Rounds[^1].Revision, Verdict = Verdict.Approve }, Ct);
 
         Assert.Equal(["Hand on"], await Rules.TakeWaitingAsync());
+    }
+
+    [Fact]
+    public async Task A_Rule_that_gives_the_task_to_the_reviewer_of_an_item_leaves_the_review_to_somebody_else()
+    {
+        await Rules.MakeAsync(("Give", RuleCast.Gets(WorkStatus.InReview)), RuleCast.AssignTo(Cast.Sami));
+        long hero = await ExpectAsync("Hero", ExpectedApprover.Person(Cast.Sami.Id));
+        await Cast.Dina.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = SketchId, Deliverables = [new DeliverableForm { ExpectedId = hero, ReviewerIds = [Cast.Sami.Id] }] }, Ct);
+
+        await Rules.RunAsync();
+
+        TaskDetail given = await ReadAsync();
+        DeliverableView asked = Assert.Single(given.Review!.Deliverables);
+        Assert.Equal((Cast.Sami.Id, true), (given.Assignee!.Id, asked.IsStalled));
+        await TestWorkspace.AssertRefusedAsync(Refusal.AssigneeNotApprover, () => Cast.Sami.Reviews.GiveVerdictAsync(
+            new VerdictForm { TaskId = SketchId, DeliverableId = asked.Id, Round = 1, Revision = asked.Rounds[^1].Revision, Verdict = Verdict.Approve }, Ct));
     }
 
     [Theory]

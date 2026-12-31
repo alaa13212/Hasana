@@ -279,20 +279,11 @@ internal sealed class IntakeService(
 
     private async Task<Dictionary<long, int>> ReadWaitingReviewsAsync(long[] memberIds, CancellationToken cancellationToken)
     {
-        Dictionary<long, int> waiting = [];
-        List<Deliverable> deliverables = await db.Deliverables.AsNoTracking()
-            .Include(deliverable => deliverable.Reviewers).ThenInclude(reviewer => reviewer.Person)
-            .Include(deliverable => deliverable.Rounds)
-            .ThenInclude(round => round.Verdicts)
-            .Where(deliverable => deliverable.Review.Task.ClosedAt == null
-                                  && deliverable.Reviewers.Any(reviewer => memberIds.Contains(reviewer.PersonId))
-                                  && deliverable.Rounds.Any(round => round.EndedAt == null))
-            .ToListAsync(cancellationToken);
-        foreach (Deliverable deliverable in deliverables.Where(item => item.IsPending))
-        {
-            foreach (long reviewerId in deliverable.WaitingOn)
-                waiting[reviewerId] = waiting.GetValueOrDefault(reviewerId) + 1;
-        }
+        Dictionary<long, int> waiting = await db.ReviewReviewers
+            .Where(reviewer => reviewer.IsAwaited && memberIds.Contains(reviewer.PersonId) && reviewer.Deliverable.Review.Task.ClosedAt == null)
+            .GroupBy(reviewer => reviewer.PersonId)
+            .Select(asked => new { PersonId = asked.Key, Count = asked.Count() })
+            .ToDictionaryAsync(asked => asked.PersonId, asked => asked.Count, cancellationToken);
 
         List<DecisionRequest> decisions = await db.DecisionRequests.AsNoTracking()
             .Include(decision => decision.Rounds)

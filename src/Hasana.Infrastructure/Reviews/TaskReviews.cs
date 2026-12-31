@@ -95,6 +95,9 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         if (review is null)
             return null;
 
+        List<ExpectedDeliverable> expected = await db.ExpectedDeliverables.AsNoTracking().Where(item => item.TaskId == task.Id && item.DeliverableId != null).ToListAsync(cancellationToken);
+        new TaskReviewState(review, [], task.Project.ShouldCompleteOnApproval) { Expected = expected }.NoteOwningAssignee(task.AssigneeId);
+
         long viewerId = session.RequirePersonId();
         bool isBarred = review.Deliverables.Any(deliverable => deliverable.IsReviewer(viewerId)) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
         ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status), IsBarredFromReview: isBarred);
@@ -142,7 +145,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
         ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
         ILookup<long, ExpectedDeliverable> expected = (await source.Expected.Where(item => ids.Contains(item.TaskId)).ToListAsync(cancellationToken)).ToLookup(item => item.TaskId);
-        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval) { Expected = expected[task.Id].ToList() });
+        return tasks.ToDictionary(task => task.Id, task =>
+        {
+            TaskReviewState state = new(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval) { Expected = expected[task.Id].ToList() };
+            state.NoteOwningAssignee(task.AssigneeId);
+            return state;
+        });
     }
 
     /// <summary>Each of <paramref name="stored" /> as the reader sees it and, when <paramref name="canEdit" />, edits it.</summary>

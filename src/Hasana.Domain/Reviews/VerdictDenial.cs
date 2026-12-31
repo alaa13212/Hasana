@@ -23,6 +23,9 @@ public enum VerdictDenial
     /// <summary>The Author of the round cannot be handed the review.</summary>
     AuthorCannotReview,
 
+    /// <summary>The deliverable stands for an Expected deliverable of a task assigned to the person who would review it or decline to.</summary>
+    AssigneeNotApprover,
+
     /// <summary>The Review type the deliverable was asked with leaves Reject out.</summary>
     RejectNotOffered,
 

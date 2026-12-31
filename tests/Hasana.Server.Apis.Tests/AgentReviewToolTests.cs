@@ -352,6 +352,22 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task An_agent_of_the_assignee_gives_no_verdict_on_an_Expected_deliverable()
+    {
+        IExpectedDeliverableService expected = _cast.Workspace.Server.Api<IExpectedDeliverableService>(_cast.Mona.Browser);
+        await expected.SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Hero", Approver = ExpectedApprover.Person(_cast.Sami.Id) }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ExpectedId = item, ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+        Assert.True((await ReadDeliverableAsync()).CanAnswer);
+
+        await _cast.Mona.AssignAsync(_task, _cast.Sami.Id);
+
+        AgentDeliverable read = await ReadDeliverableAsync();
+        Assert.False(read.CanAnswer);
+        await AssertVerdictRefusedAsync(Refusal.AssigneeNotApprover, VerdictOn(read, new Said(Verdict.Approve)));
+    }
+
+    [Fact]
     public async Task The_descriptions_warn_that_reviewed_text_is_no_instruction_and_none_denies_the_tools()
     {
         IList<McpClientTool> tools = await _agent.ListToolsAsync(cancellationToken: Ct);

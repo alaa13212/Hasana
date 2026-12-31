@@ -359,4 +359,7 @@ public enum NoticeKind
 
     /// <summary>Malware was found in the file that Expected deliverables of a task assigned to the recipient were handed over as, which are missing again.</summary>
     ExpectedFileInfected,
+
+    /// <summary>A task was given to a reviewer of one of its Expected deliverables, whose review the recipient asked for or leads in place of its Author, and it cannot go on until somebody else is asked.</summary>
+    ReviewerBecameAssignee,
 }

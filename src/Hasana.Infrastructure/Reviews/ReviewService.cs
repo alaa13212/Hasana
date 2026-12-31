@@ -288,7 +288,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             deliverable.CheckRoute(new ReviewViewer(callerId, CanChange: false, task.IsClosed, canRoute), targetId)?.ToRefusal().Throw();
 
             string teamName = await reviewers.PrepareRoutingAsync(task,
-                new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
+                new RoutingValidation(deliverable.TeamId!.Value, deliverable.CurrentRound.AuthorId, targetId, NotAskableOn(deliverable)),
                 cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).RouteWork(deliverable, new ReviewRouting(targetId, teamName, clock.GetUtcNow()));
             deliverable.CurrentRound.StartDueOver(await calendars.ReadCalendarAsync(clock, cancellationToken));
@@ -313,7 +313,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             await reviewers.RequireAbleAsync(AskedPeople.On(task, [targetId]), cancellationToken);
             ReviewReviewer seat = deliverable.Reviewers.Single(reviewer => reviewer.PersonId == callerId);
             IReadOnlyList<PersonSummary> candidates = await reviewers.ReadHandCandidatesAsync(task,
-                new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
+                new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, NotAskableOn(deliverable)),
                 cancellationToken);
             if (candidates.All(person => person.Id != targetId))
                 throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
@@ -386,7 +386,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             return [];
 
         return await reviewers.ReadTeamCandidatesAsync(task,
-            new TeamRoutingTarget(teamId, deliverable.CurrentRound.AuthorId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
+            new TeamRoutingTarget(teamId, deliverable.CurrentRound.AuthorId, NotAskableOn(deliverable)),
             cancellationToken);
     }
 
@@ -400,7 +400,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             return [];
 
         return await reviewers.ReadHandCandidatesAsync(task,
-            new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, deliverable.Reviewers.Select(r => r.PersonId).ToList()),
+            new HandTarget(callerId, seat.TeamId, deliverable.CurrentRound.AuthorId, NotAskableOn(deliverable)),
             cancellationToken);
     }
 
@@ -658,7 +658,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
         long personId = session.RequirePersonId();
         review.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed))?.ToRefusal().Throw();
-        if (NamedIn(form).Contains(personId))
+        if (form.Deliverables.Any(next => next.ReviewerIds.Contains(personId) && !review.Deliverables.Any(deliverable => deliverable.Id == next.Id && deliverable.KeepsReviewer(personId))))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
         List<long> named = form.Deliverables.Select(deliverable => deliverable.Id).OfType<long>().ToList();
@@ -682,7 +682,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             DeliverableTerms terms = links.ContainsKey(deliverableForm) || (existing is { IsMirrored: true } && !IsNamingReviewers(deliverableForm))
                 ? PullRequestTermsOf(next)
                 : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
-            new OwnWork(task, item).RequireOthers(existing is { Outcome: ReviewOutcome.Approved } ? deliverableForm.ReviewerIds.Where(id => !existing.IsReviewer(id)).ToList() : deliverableForm.ReviewerIds);
+            new OwnWork(task, item).RequireOthers(existing is null ? deliverableForm.ReviewerIds : deliverableForm.ReviewerIds.Where(id => !existing.KeepsReviewer(id)).ToList());
+            if (existing?.StalledByAssignee is { } stalled && stalled.IsMoreThan(terms))
+                throw new RefusedException(Refusal.FewerApprovalsAsked);
 
             terms = terms with { Pull = links.GetValueOrDefault(deliverableForm)?.Address ?? existing?.PullRequest?.Address };
             if (item is not null)
@@ -699,7 +701,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.GitHubDecidesReview);
 
         bool isReviewing = review.Deliverables.Any(deliverable => deliverable.IsReviewer(personId));
-        if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId)))
+        if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId) && pair.Existing?.KeepsReviewer(personId) != true))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
         List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id) && !deliverable.IsSetAside && state.ExpectedAs(deliverable) is not { State: ExpectedState.NotNeeded }).ToList();
@@ -813,6 +815,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.TooManyPullRequestsAsked);
     }
 
+    /// <summary>The ids of those who may not be asked to review <paramref name="deliverable" /> beside its Author: its reviewers, and the assignee whose own work it is.</summary>
+    private static List<long> NotAskableOn(Deliverable deliverable) => deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Concat(deliverable.OwningAssigneeId is { } assigneeId ? [assigneeId] : []).ToList();
+
     private static bool IsNamingReviewers(DeliverableForm form) => form.ReviewerIds.Count > 0 || form.TeamId is not null;
 
     /// <summary>The due date of a round <paramref name="form" /> asks for; refuses with <see cref="Refusal.AnswerDueInPast" /> when it is past.</summary>
@@ -898,6 +903,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         VerdictDenial.RequiredReviewerCannotDecline => Refusal.RequiredReviewerCannotDecline,
         VerdictDenial.AlreadyReviewer => Refusal.AlreadyReviewer,
         VerdictDenial.AuthorCannotReview => Refusal.AuthorCannotReview,
+        VerdictDenial.AssigneeNotApprover => Refusal.AssigneeNotApprover,
         VerdictDenial.RejectNotOffered => Refusal.RejectNotOffered,
         VerdictDenial.NothingToChange => Refusal.NoVerdictToChange,
         VerdictDenial.SameVerdict => Refusal.SameVerdict,

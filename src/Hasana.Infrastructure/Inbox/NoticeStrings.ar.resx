@@ -915,6 +915,12 @@
   <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
     <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن مهمة خاصة</value>
   </data>
+  <data name="ReviewerBecameAssignee" xml:space="preserve">
+    <value>أُسنِدت {1} إلى {0} فلا يمكنه الموافقة عليها؛ اطلب من شخص آخر</value>
+  </data>
+  <data name="ReviewerBecameAssigneeHidden" xml:space="preserve">
+    <value>أُسنِدت مهمة خاصة إلى {0} فلا يمكنه الموافقة عليها؛ اطلب من شخص آخر</value>
+  </data>
   <data name="DescriptionReplaced" xml:space="preserve">
     <value>استبدل {0} كلامًا حفظته في وصف {1}</value>
   </data>

@@ -16500,6 +16500,9 @@
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>Waiting for somebody else to be asked.</value>
   </data>
+  <data name="ReviewerIsAssignee" xml:space="preserve">
+    <value>Now the assignee, so can’t approve this</value>
+  </data>
   <data name="ReviewersLeftOut" xml:space="preserve">
     <value>Not asked again, can no longer review: {0}</value>
   </data>
@@ -17503,7 +17506,13 @@
     <value>Someone else changed this meanwhile. What you left as it was now shows what they set. Save again to keep your changes.</value>
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
-    <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
+    <value>The assignee doesn’t review the expected deliverables of their own task. Ask somebody else instead.</value>
+  </data>
+  <data name="RefusalFewerApprovalsAsked" xml:space="preserve">
+    <value>Fewer people would approve this than were asked, now that one of its reviewers is the assignee. Ask somebody else in their place, and need as many approvals as before.</value>
+  </data>
+  <data name="AskInAssigneesPlace" xml:space="preserve">
+    <value>{0} is now the assignee, so can’t approve this. Ask somebody else in their place, and need as many approvals as before.</value>
   </data>
   <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>Delivered</value>

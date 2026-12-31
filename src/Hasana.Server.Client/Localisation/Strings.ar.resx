@@ -16500,6 +16500,9 @@
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>بانتظار أن يُطلب من شخص آخر.</value>
   </data>
+  <data name="ReviewerIsAssignee" xml:space="preserve">
+    <value>أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة</value>
+  </data>
   <data name="ReviewersLeftOut" xml:space="preserve">
     <value>لن يُطلب منهم مجددًا، إذ لم يعد بإمكانهم المراجعة: {0}</value>
   </data>
@@ -17503,7 +17506,13 @@
     <value>عدّل شخص آخر هذا المُخرَج في هذه الأثناء. ويظهر الآن ما ضبطه في كل ما لم تغيّره، فاحفظ من جديد لتبقى تعديلاتك.</value>
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
-    <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
+    <value>لا يراجع المُسنَد إليه المُخرَجات المطلوبة من مهمته. اطلب من شخص آخر بدلًا منه.</value>
+  </data>
+  <data name="RefusalFewerApprovalsAsked" xml:space="preserve">
+    <value>سيقل عدد الموافقين على هذا عمّن طُلب منهم، بعد أن أصبحت المهمة مُسنَدة إلى أحد مراجعيه. اطلب من شخص آخر بدلًا منه، ولا تقلل عدد الموافقات اللازمة.</value>
+  </data>
+  <data name="AskInAssigneesPlace" xml:space="preserve">
+    <value>أصبحت المهمة مُسنَدة إلى {0}، فلا يمكنه الموافقة على هذا. اطلب من شخص آخر بدلًا منه، ولا تقلل عدد الموافقات اللازمة.</value>
   </data>
   <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>سُلِّم</value>

@@ -50,7 +50,7 @@ public static class TaskAttentionExtensions
 
     /// <summary>
     ///     Whether the task's review waits for the person <paramref name="personId" />: for their verdict or routing, for them to rework or submit again what is
-    ///     theirs, or to ask somebody in place of a deactivated reviewer or of those who declined.
+    ///     theirs, or to ask somebody in place of a reviewer who is deactivated or now the assignee, or of those who declined.
     /// </summary>
     public static bool IsReviewAwaited(this TaskDetail task, long? personId) =>
         task.Review is { } review

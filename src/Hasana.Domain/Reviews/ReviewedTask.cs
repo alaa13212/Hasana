@@ -204,7 +204,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         return FollowReviewsFrom(before, new TransitionLog(Task, declining.At, [new(ActivityKind.ReviewDeclined, From: deliverable.Name, To: declining.Comment)]));
     }
 
-    /// <summary>Leaves the reviews as they are, for a person they name who was deactivated or reactivated.</summary>
+    /// <summary>Leaves the reviews as they are, for a person they name who was deactivated or reactivated, or became the assignee or no longer is.</summary>
     public ReviewTransition FollowPeople() => Unchanged(Reviews, []);
 
     /// <summary>Hands a deliverable review from one teammate to another and records the activity entry.</summary>
@@ -296,8 +296,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         Reviews.Work?.UndoFinality(change.FinalVerdictIds);
         UndoWithdraw(withdrawn);
         Task.UndoStatusChange(change);
-        Reviews.ForgetEndedStalls();
         Reviews.NoteAwaitedOn(Task, now);
+        Reviews.ForgetEndedStalls();
         return true;
     }
 

@@ -57,8 +57,11 @@ public sealed record DeliverableView(
     /// <summary>Whether the reader may give another verdict in place of the one they gave on the current round.</summary>
     public bool CanChangeVerdict { get; init; }
 
-    /// <summary>Whether it cannot be approved without a reviewer who is deactivated, until somebody else is asked.</summary>
+    /// <summary>Whether it cannot be approved without a reviewer who is deactivated or the assignee whose own work it is, until somebody else is asked.</summary>
     public bool IsStalled { get; init; }
+
+    /// <summary>What its request needs while the assignee whose own work it is stalls it; null otherwise.</summary>
+    public StalledRequest? StalledByAssignee { get; init; }
 
     /// <summary>Whether the account of the current round's Author is deactivated.</summary>
     public bool IsAuthorDeactivated { get; init; }
@@ -95,6 +98,12 @@ public sealed record DeliverableView(
     [JsonIgnore]
     public IEnumerable<ReviewerView> AskedAgain => Reviewers.Where(reviewer => !reviewer.IsDeactivated && LeftOut.Concat(UnableRequired).All(person => person.Id != reviewer.Person.Id));
 
+    /// <summary>Whether the assignee with <paramref name="personId" /> stays one of its reviewers though it is their own work.</summary>
+    public bool KeepsReviewer(long personId) => Reviewers.Any(reviewer => reviewer.IsKept && reviewer.Person.Id == personId);
+
+    /// <summary>Whether <paramref name="terms" /> are refused in place of what is asked, needing fewer Approves while the assignee stalls it.</summary>
+    public bool IsMoreThan(DeliverableTerms terms) => IsStalled && StalledByAssignee is { } stalled && stalled.IsMoreThan(terms);
+
     /// <summary>Whether asking somebody else is up to the person with <paramref name="personId" /> while it is stalled, provided they may change it: one of <see cref="StallLeads" />, or anybody when there are none.</summary>
     public bool IsStallMoveOf(long? personId) => IsStalled && (StallLeads.Count == 0 || StallLeads.Any(lead => lead.Id == personId));
 
@@ -128,6 +137,7 @@ public sealed record DeliverableView(
             IsSetAside = deliverable.IsSetAside,
             CanChangeVerdict = rights.CanChangeVerdict,
             IsStalled = deliverable.IsStalled && !reading.Viewer.IsTaskClosed,
+            StalledByAssignee = deliverable.StalledByAssignee,
             IsAuthorDeactivated = current.Author.IsDeactivated,
             StallLeads = deliverable.IsLeftToLeads(reading.Viewer.IsTaskClosed) ? reading.StallLeads : [],
             UnableRequired = reading.UnableRequired,
@@ -191,7 +201,7 @@ public sealed record DeliverableView(
             Rule = form.Rule,
             ApprovalsAsked = form.ApprovalsAsked,
             Reviewers = reviewers,
-            WaitingOn = IsPending ? reviewers.Where(reviewer => reviewer is { Standing: null, IsDeactivated: false }).Select(reviewer => reviewer.Person).ToList() : WaitingOn,
+            WaitingOn = IsPending ? reviewers.Where(reviewer => reviewer.IsWaitedFor).Select(reviewer => reviewer.Person).ToList() : WaitingOn,
             Team = asking.Team,
             DueDate = form.DueDate ?? DueDate,
             Link = form.Link,
@@ -234,7 +244,7 @@ public sealed record DeliverableView(
         IsPending = true,
         CanResubmit = false,
         CanChangeVerdict = false,
-        WaitingOn = Reviewers.Where(reviewer => reviewer is { Standing: null, IsDeactivated: false }).Select(reviewer => reviewer.Person).ToList(),
+        WaitingOn = Reviewers.Where(reviewer => reviewer.IsWaitedFor).Select(reviewer => reviewer.Person).ToList(),
     };
 
     private DeliverableView Without(long readerId) => LeftBy(readerId) with { Reviewers = Reviewers.Where(reviewer => reviewer.Person.Id != readerId).ToList() };

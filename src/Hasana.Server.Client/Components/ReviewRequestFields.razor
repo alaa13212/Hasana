@@ -49,6 +49,10 @@
                 @Localizer.WithUserText("AskOnGitHub", DueOf(index, part))
             }
         </div>
+        @if (Detail.Assignee is { } assignee && IsShort(part))
+        {
+            <p id="@($"review-short-{index}")" class="text-warning text-sm" role="status">@Localizer.WithUserText("AskInAssigneesPlace", assignee.Name)</p>
+        }
         @if (UnableOn(part) is { Count: > 0 } unable)
         {
             <p id="@($"review-unable-{index}")" class="field-hint text-muted">@Localizer.UnableRequired(unable)</p>
@@ -390,6 +394,10 @@
     private IReadOnlyList<PersonSummary> UnableOn(DeliverableForm part) =>
         part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(StandingIdOf(part), OwnersOf(part)).Where(person => person.Id != Me?.Id).ToList();
 
+    /// <summary>Whether the change of a deliverable that its assignee stalls is refused until somebody else is asked in their place.</summary>
+    private bool IsShort(DeliverableForm part) =>
+        part.Id is not null && AskedOf(part)?.IsMoreThan(new DeliverableTerms(part.Name, part.IsOptional, part.ReviewerIds, RequiredOn(part), part.Rule, part.ApprovalsAsked, part.TeamId)) == true;
+
     /// <summary>The id of the Deliverable whose next round <paramref name="part" /> asks for or that it changes; null for a new one.</summary>
     private long? StandingIdOf(DeliverableForm part) => AskedOf(part)?.Id ?? (part.ExpectedId is null ? null : ItemOf(part)?.DeliverableId);
 
@@ -513,7 +521,7 @@
         if (ItemOf(part) is { } item)
         {
             return Options.Candidates.Concat(Options.Approvers.Where(person => item.ApproverNow?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
-                .Where(person => person.Id != Me?.Id && person.Id != Detail.Assignee?.Id)
+                .Where(person => (person.Id != Me?.Id && person.Id != Detail.Assignee?.Id) || (part.Id is not null && asked?.KeepsReviewer(person.Id) == true))
                 .DistinctBy(person => person.Id)
                 .ToList();
         }

@@ -492,8 +492,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         DateTimeOffset now = clock.GetUtcNow();
         List<Delivery> deliveries = stalls
             .DistinctBy(stall => stall.MoverId)
-            .GroupBy(stall => stall.PersonId, stall => stall.MoverId)
-            .Select(told => new Delivery(new Notice { Kind = NoticeKind.AskedPersonDeactivated, ActorId = told.Key, TaskId = task.Id, At = now }, told.ToArray()))
+            .GroupBy(stall => stall.By, stall => stall.MoverId)
+            .Select(told => new Delivery(new Notice { Kind = told.Key.IsAssignee ? NoticeKind.ReviewerBecameAssignee : NoticeKind.AskedPersonDeactivated, ActorId = told.Key.PersonId, TaskId = task.Id, At = now }, told.ToArray()))
             .ToList();
         await DeliverAsync(deliveries, cancellationToken);
     }
