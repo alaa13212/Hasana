@@ -17,7 +17,7 @@ internal sealed class PullRequestReads
     }
 
     /// <summary>What GitHub said of a linked pull request; null when it was not asked.</summary>
-    public PullRequestRead? Find(PullRequest pull) => _reads.GetValueOrDefault(AddressOf(pull));
+    public PullRequestRead? Find(PullRequest pull) => _reads.GetValueOrDefault(pull.Address);
 
     /// <summary>What GitHub says of the pull request at <paramref name="address" />; refused when it told nothing of it.</summary>
     public PullRequestSnapshot SnapshotOf(PullRequestAddress address) => _reads.GetValueOrDefault(address)?.Snapshot ?? throw new RefusedException(Refusal.UnknownPullRequest);
@@ -27,10 +27,8 @@ internal sealed class PullRequestReads
     {
         Dictionary<PullRequestAddress, PullRequestRead> reads = toLink.ToDictionary(read => read.Key, read => new PullRequestRead(read.Value));
         foreach ((PullRequest pull, PullRequestRead read) in linked)
-            reads.TryAdd(AddressOf(pull), read);
+            reads.TryAdd(pull.Address, read);
 
         return new PullRequestReads(reads);
     }
-
-    private static PullRequestAddress AddressOf(PullRequest pull) => new(pull.Owner, pull.Repository, pull.Number);
 }

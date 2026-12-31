@@ -237,6 +237,70 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_asks_GitHub_again_for_a_pull_request_sent_back_that_stands_for_an_item_without_a_kind()
+    {
+        await ConnectAsync();
+        IExpectedDeliverableService expected = _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser);
+        await expected.SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Page", Approver = ExpectedApprover.Person(_sara.Id) }, Ct);
+        long page = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        await _workspace.Server.Api<IExpectedDeliverableService>(_mona.Browser).HandOverAsync(new HandOverForm(new ExpectedDeliverableKey(_task, page), null, (await OnlyAsync()).Id), Ct);
+        await AskForChangesAsync(pull);
+        Assert.Equal([ExpectedState.SentBack], await StatesAsync());
+        await using McpClient agent = await OpenAgentAsync();
+        Task asking = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(() => asking = agent.CallOkAsync(REQUEST_APPROVAL, Approval(new { expectedId = page })), () => ExpectAsync("Copy"));
+
+        await asking;
+        Assert.Equal((2, 7), ((await OnlyAsync()).Rounds.Count, (await OnlyAsync()).PullRequest!.Number));
+    }
+
+    [Fact]
+    public async Task A_new_round_of_a_pull_request_replaced_while_GitHub_answers_starts_with_nothing_read_of_the_new_one()
+    {
+        long item = await SentBackAsync(GitHub.Pull(7));
+        FakePullRequest second = GitHub.Pull(8);
+        Task asking = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(() => asking = ResubmitAsync(), async () =>
+        {
+            await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = second.Url });
+            await AskForChangesAsync(second);
+            second.Title = "Draw the footer";
+        });
+
+        await asking;
+        DeliverableView again = await OnlyAsync();
+        Assert.Equal((3, ReviewOutcome.Pending), (again.Rounds.Count, again.Outcome));
+        Assert.Equal((8, "Draw the new hero", false), (again.PullRequest!.Number, again.PullRequest.Title, again.PullRequest.IsUnreadable));
+    }
+
+    [Fact]
+    public async Task An_agent_is_refused_a_pull_request_that_took_the_place_of_the_one_GitHub_was_asked_about()
+    {
+        await ConnectAsync();
+        long item = await ExpectAsync("Page", _pullKind);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = GitHub.Pull(7).Url });
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        await using McpClient agent = await OpenAgentAsync();
+        Task refused = Task.CompletedTask;
+
+        await WhileGitHubAnswersAsync(
+            () => refused = agent.AssertRefusedAsync(Refusal.UnknownPullRequest, (REQUEST_APPROVAL, McpClientCalls.Args(Approval(new { expectedId = item })))),
+            async () =>
+            {
+                await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = GitHub.Pull(8).Url });
+                await _mona.Reviews.CancelRequestAsync(_task, Ct);
+            });
+
+        await refused;
+        Assert.Equal([ExpectedState.Missing], await StatesAsync());
+        Assert.Equal((8, true), ((await OnlyAsync()).PullRequest!.Number, (await OnlyAsync()).IsOver));
+    }
+
+    [Fact]
     public async Task An_agent_asks_GitHub_about_several_items_and_sends_a_file_while_others_change_the_task()
     {
         object request = await MixedApprovalAsync();
