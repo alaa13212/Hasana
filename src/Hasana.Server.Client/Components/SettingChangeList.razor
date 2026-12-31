@@ -1,5 +1,9 @@
+@using System.Globalization
 @using Hasana.Domain.Capacity
+@using Hasana.Domain.DailyChecks
+@using Hasana.Domain.DailyRoutines
 @using Hasana.Domain.Organisations
+@using Hasana.Domain.Slack
 @using Hasana.Domain.Teams
 @using Hasana.Application.Branding
 @using Hasana.Application.Settings
@@ -27,17 +31,27 @@
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
-        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.PasswordSignIn => Switch(value),
+        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.SlackMessages or OrganisationSetting.SlackPrivateNames or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms or OrganisationSetting.DailyRoutine or OrganisationSetting.PasswordSignIn or OrganisationSetting.DailyChecks => Switch(value),
         OrganisationSetting.TimeZone => Words(value[0]),
         OrganisationSetting.WorkWeek => Words(Localizer.DayNames(value.Select(Enum.Parse<DayOfWeek>))),
         OrganisationSetting.DefaultLanguage => Words(Language.Find(value[0])?.NativeName ?? value[0]),
         OrganisationSetting.WeeklyCapacity => Capacity(value),
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
+        OrganisationSetting.DailyRoutinePeople => RoutinePeople(value),
+        OrganisationSetting.DailyRoutineSteps => Words(value.Count == 0 ? Localizer["NoValue"] : Localizer.ListOfWords(value.Select(step => Localizer.Name(Enum.Parse<DailyRoutineStep>(step))))),
+        OrganisationSetting.DailyRoutineDeadline => Words(TimeOnly.Parse(value[0], CultureInfo.InvariantCulture).ToTimeOfDay()),
+        OrganisationSetting.DailyRoutineReminder => Words(Localizer.Name(Enum.Parse<DailyRoutineReminder>(value[0]))),
+        OrganisationSetting.DailyRoutineSkipDates => Words(value.Count == 0 ? Localizer["NoValue"] : Localizer.ListOfWords(value.Select(date => date.ParseIsoDate().ToWholeDate()))),
         OrganisationSetting.TurnstileKeys or OrganisationSetting.SlackConnection => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),
         OrganisationSetting.TeamStanding => Localizer.WithUserText("TeamStandingOf", value[0], Localizer.Name(Enum.Parse<TeamStanding>(value[1]))),
         OrganisationSetting.SignInProvider => Provider(value),
+        OrganisationSetting.DailyCheck => Check(value),
+        OrganisationSetting.SlackTie => value.Count == 0 ? Words(Localizer["NoValue"]) : Localizer.WithUserText("NamedValue", value[0], value[1]),
+        OrganisationSetting.DailyCheckLeftOut => CheckList(value, name => name),
+        OrganisationSetting.DailyCheckLeaveEmoji => CheckList(value, SlackEmoji.Written),
+        OrganisationSetting.DailyCheckSkipDates => CheckList(value, date => date.ParseIsoDate().ToWholeDate()),
         OrganisationSetting.SignInProviderSecret => Words(Localizer[$"ClientSecret{Enum.Parse<RecordedKeys>(value[0])}"]),
         OrganisationSetting.PersonStanding or OrganisationSetting.WorkspaceAdmin or OrganisationSetting.PasswordResetLink or OrganisationSetting.AuthenticatorCode =>
             Localizer.WithUserText("NamedValue", value[0], Localizer.Name(Enum.Parse<RecordedPersonState>(value[1]))),
@@ -69,6 +83,18 @@
               <span>@Localizer.WithUserText("NamedValue", Localizer["AllowedDomains"].Value, new ListedText(parts.Skip(2).ToList()))</span>
           </span>;
 
+    /// <summary>A Daily check as the change list recorded it: nothing, or its channel, its time, its language and its reasons to mention people.</summary>
+    private RenderFragment Check(IReadOnlyList<string> parts) => parts.Count == 0
+        ? Words(Localizer["NoValue"])
+        : @<span class="flex min-w-0 flex-col wrap-anywhere">
+              <span>@Localizer.WithUserText("NamedValue", parts[0], Localizer["DailyCheckSettings", TimeOnly.Parse(parts[1], CultureInfo.InvariantCulture).ToTimeOfDay(), (Language.Find(parts[2])?.NativeName ?? parts[2]).Isolated()].Value)</span>
+              <span>@Localizer.MentionsFor(Enum.Parse<MentionReason>(parts[3]))</span>
+          </span>;
+
+    /// <summary>A list of a Daily check as the change list recorded it: its channel, then what the list held, each written as <paramref name="write" /> says.</summary>
+    private RenderFragment CheckList(IReadOnlyList<string> parts, Func<string, string> write) =>
+        Localizer.WithUserText("NamedValue", parts[0], parts.Count == 1 ? Localizer["NoValue"].Value : new ListedText(parts.Skip(1).Select(write).ToList()));
+
     private RenderFragment Typed(string text) => @<span><UserText Text="@text"/></span>;
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;
@@ -80,6 +106,13 @@
         2 => Localizer.WithUserText("GroupMappedToAdmin", parts[0]),
         _ => Localizer.WithUserText("GroupMappedToRole", parts[0], Localizer.Name(Enum.Parse<TeamRole>(parts[1])), parts[2]),
     };
+
+    /// <summary>Who has the Daily routine as the change list recorded it: everyone, or chosen teams with their names.</summary>
+    private RenderFragment RoutinePeople(IReadOnlyList<string> parts)
+    {
+        string audience = Localizer.Name(Enum.Parse<DailyRoutineAudience>(parts[0]));
+        return parts.Count == 1 ? Words(audience) : Localizer.WithUserText("NamedValue", audience, new ListedText(parts.Skip(1).ToList()));
+    }
 
     private RenderFragment Count(string key, IReadOnlyList<string> value) =>
         @<span>@Localizer[key, value[0].ParseInvariant<int>()]</span>;

@@ -3,11 +3,14 @@
 @inherits AdminPageBase
 @using RefusalCode = Hasana.Application.Refusals.Refusal
 @using Hasana.Application.Settings
+@using Hasana.Application.Teams
 @using Hasana.Application.Validation
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Organisations
 @using Hasana.Server.Client.Extensions
 @inject IOrganisationSettingsService SettingsService
+@inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["OrganisationSettings"]">
@@ -61,6 +64,7 @@
                 <OptionField TValue="int" Id="reminder-hour" Label="@Localizer.Name(OrganisationSetting.ReminderHour)" Items="HOURS" ItemText="hour => hour.HourOfDay()"
                              @bind-Value="_form.ReminderHour"/>
                 <p class="field-hint">@Localizer["ReminderHourHint"]</p>
+                <DailyRoutineFields Form="_form" Teams="_teams"/>
                 <ToggleField Id="named-figures" Label="@Localizer.Name(OrganisationSetting.NamedFigures)" @bind-Value="_form.HasNamedFigures"/>
                 <p class="field-hint">@Localizer["NamedFiguresHint"]</p>
             </RefusalForm>
@@ -95,11 +99,17 @@
 
     private IReadOnlyList<SettingChange> _changes = [];
 
+    private IReadOnlyList<TeamSummary> _teams = [];
+
     /// <summary>How many Forms turning Public forms on makes public, none while it is on.</summary>
     private int _formsBecomingPublic;
 
     /// <summary>Who has no authenticator code, as last read; null until then.</summary>
     private MissingAuthenticatorCodes? _missingCodes;
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>Whether the admin must add their own authenticator code before they can require codes.</summary>
     private bool IsOwnCodeMissing => _settings is { IsAuthenticatorCodeRequired: false } && _missingCodes is { IsOwnMissing: true };
@@ -110,15 +120,23 @@
         Task<IReadOnlyList<SettingChange>> changes = SettingsService.GetChangesAsync(cancellationToken);
         Task<int> forms = SettingsService.CountFormsOpenToAnyoneAsync(cancellationToken);
         Task<MissingAuthenticatorCodes> missingCodes = SettingsService.GetMissingAuthenticatorCodesAsync(cancellationToken);
-        await Task.WhenAll(settings, changes, forms, missingCodes);
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
+        await Task.WhenAll(settings, changes, forms, missingCodes, teams);
         _settings = await settings;
         _changes = await changes;
+        _teams = (await teams).Teams;
         _missingCodes = await missingCodes;
         _formsBecomingPublic = _settings.CanOpenFormsToAnyone ? 0 : await forms;
         if (_form is null)
+        {
             _form = _settings.ToForm();
-        else
-            _form.Take(_settings);
+            return;
+        }
+
+        if (Calendar is not null)
+            _form.DropPassedSkipDates(Calendar.Today);
+
+        _form.Take(_settings);
     }
 
     /// <summary>Saves the settings the admin changed; they are then what the admin last read.</summary>

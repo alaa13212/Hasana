@@ -1,0 +1,168 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@using Hasana.Application.Refusals
+@using Hasana.Domain.DailyChecks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IDailyCheckService Checks
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="daily-checks" Heading="@Localizer["DailyChecks"]" Hint="@Localizer["DailyChecksHint"]" Actions="@(_settings.Shown is { IsOn: true } ? NewDialog : null)">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_settings.Shown is not { } settings)
+    {
+        @if (Refusal is null)
+        {
+            <Loading/>
+        }
+    }
+    else
+    {
+        <ToggleField Id="daily-checks-on" Label="@Localizer["DailyChecksOn"]" Value="settings.IsOn" ValueChanged="TurnAsync" ValueExpression="() => settings.IsOn"/>
+        @if (settings.IsOn)
+        {
+            @if (!settings.IsSlackOn)
+            {
+                <p id="daily-checks-slack-off" class="alert alert-soft alert-warning" role="status">@Localizer["DailyChecksSlackOff"]</p>
+            }
+            @if (settings.IsSlackRefused)
+            {
+                <p id="daily-checks-slack-refused" class="alert alert-soft alert-error" role="status">@Localizer["DailyChecksSlackRefused"]</p>
+            }
+            else
+            {
+                <DailyCheckPermissions CanReplaceKeys="CanReplaceKeys" AreStepsNeeded="LacksPermission(settings)" OnAskedAgain="() => _asks++"/>
+            }
+            <p id="daily-checks-invite" class="field-hint">@Localizer["DailyChecksInvite"]</p>
+        }
+        else if (settings.Checks.Count > 0)
+        {
+            <p id="daily-checks-kept" class="field-hint">@Localizer["DailyChecksKept"]</p>
+        }
+        @if (!CanLook(settings) && LacksPermission(settings))
+        {
+            <DailyCheckSteps CanReplaceKeys="CanReplaceKeys"/>
+        }
+        @if (settings.IsOn || settings.Checks.Count > 0)
+        {
+            <ItemList TItem="DailyCheckView" Id="daily-check-list" IsPlain="true" Items="settings.Checks" EmptyText="@Localizer["NoDailyChecks"]" ItemId="RowIdOf" ItemKey="check => check.Id">
+                <ItemTemplate Context="check">
+                    <div class="list-col-grow flex min-w-0 flex-col">
+                        <span class="flex flex-wrap items-center gap-2 font-medium">
+                            <UserText Text="@check.ChannelName"/>
+                            @if (check is { DidLastRunFail: true, Problem: null })
+                            {
+                                <span class="badge badge-soft badge-error badge-sm h-auto">@Localizer["DailyCheckFailed"]</span>
+                            }
+                        </span>
+                        <span class="text-muted text-sm">@Localizer["DailyCheckSettings", check.Values.Time.ToTimeOfDay(), check.Values.Language.NativeName.Isolated()]</span>
+                        <span class="text-muted text-sm" id="@($"daily-check-{check.Id}-mentions")">@Localizer.MentionsFor(check.Values.Reasons)</span>
+                        @if (check.Problem is { } problem)
+                        {
+                            <div id="@($"daily-check-{check.Id}-problem")" class="alert alert-soft alert-error mt-2" role="status">
+                                <div class="flex min-w-0 flex-col gap-1">
+                                    <span>@Localizer.Name(problem)</span>
+                                    @if (CanLook(settings) && settings.IsSlackOn)
+                                    {
+                                        <span>@Localizer["DailyCheckTriesAgain"]</span>
+                                        @if (!check.CanLookShowRepair)
+                                        {
+                                            <span>@Localizer["DailyCheckNextReportTells"]</span>
+                                        }
+                                    }
+                                    @if (CanLook(settings) && check.CanLookShowRepair)
+                                    {
+                                        <span>@Localizer["DailyCheckSaveToLook"]</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    @{ DailyCheckForm form = _forms.For(check); }
+                    <FormDialog Id="@($"edit-daily-check-{check.Id}")" Title="@Localizer["ChangeDailyCheckIn", check.ChannelName.Isolated()]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
+                                Model="form" Send="ChangeAsync" OnOpening="() => _forms.Forget(check)" OnRefused="reason => TakeLatestAsync(check, reason)" OnClosed="ReloadAsync">
+                        <TimeField Id="@($"daily-check-{check.Id}-time")" Label="@Localizer["DailyCheckTime"]" Hint="@Localizer["DailyCheckTimeHint"]" @bind-Value="form.Time"/>
+                        <LanguageField Id="@($"daily-check-{check.Id}-language")" @bind-Value="form.Language"/>
+                        <MentionReasonsField Id="@($"daily-check-{check.Id}-reasons")" @bind-Value="form.Reasons"/>
+                        <LeftOutField Id="@($"daily-check-{check.Id}-left-out")" CheckId="check.Id" LeftOutBefore="form.Before.LeftOut" @bind-Value="form.LeftOut"/>
+                        <LeaveEmojiField Id="@($"daily-check-{check.Id}-leave")" @bind-Value="form.LeaveEmoji"/>
+                        <DateListField Id="@($"daily-check-{check.Id}-skip-dates")" Label="@Localizer["SkipDates"]" Hint="@Localizer["DailyCheckSkipDatesHint"]" Passed="Application.Refusals.Refusal.SkipDatePassed" @bind-Value="form.SkipDates"/>
+                    </FormDialog>
+                    <ConfirmButton Id="@($"delete-daily-check-{check.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Delete"]"
+                                   AriaLabel="@Localizer["DeleteDailyCheckOf", check.ChannelName.Isolated()]" Title="@Localizer["DeleteDailyCheckTitle"]" OnConfirm="() => DeleteAsync(check)">
+                        <Message>@Localizer.WithUserText("DeleteDailyCheckMessage", check.ChannelName)</Message>
+                    </ConfirmButton>
+                </ItemTemplate>
+            </ItemList>
+        }
+        @if (_settings.Read is { } read)
+        {
+            <SlackTiesSection Source="@(new ReadSource(this, string.Join(' ', read.Checks.Select(check => check.Id)), _asks))" HasChannels="read is { IsOn: true, Checks.Count: > 0 }"/>
+        }
+    }
+</PageSection>
+
+@code {
+    private readonly ShownWithChanges<DailyCheckSettings> _settings;
+    private readonly PolicyRowForms<DailyCheckView, DailyCheckForm> _forms = new(check => check.Id, DailyCheckForm.From);
+
+    /// <summary>The check last scrolled to; null for none.</summary>
+    private long? _revealed;
+
+    /// <summary>How many times Slack said again what the app lacks.</summary>
+    private int _asks;
+
+    /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
+    [Parameter, EditorRequired]
+    public bool CanReplaceKeys { get; set; }
+
+    /// <summary>The id of the check to scroll to; null for none.</summary>
+    [Parameter]
+    public long? ShownCheckId { get; set; }
+
+    private RenderFragment NewDialog => @<NewDailyCheckDialog OnMade="_settings.Take"/>;
+
+    public DailyChecksSection() => _settings = new ShownWithChanges<DailyCheckSettings>(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealed == ShownCheckId || _settings.Shown is not { } settings)
+            return;
+
+        _revealed = ShownCheckId;
+        if (settings.Checks.FirstOrDefault(check => check.Id == ShownCheckId) is { } shown)
+            await Elements.RevealAsync(RowIdOf(shown));
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Checks.GetAsync(cancellationToken));
+
+    /// <summary>Whether saving a check asks Slack about its channel.</summary>
+    private static bool CanLook(DailyCheckSettings settings) => settings is { IsOn: true, IsSlackRefused: false };
+
+    /// <summary>Whether a check cannot run for want of a permission.</summary>
+    private static bool LacksPermission(DailyCheckSettings settings) => settings.Checks.Any(check => check.Problem == DailyCheckProblem.PermissionMissing);
+
+    private static string RowIdOf(DailyCheckView check) => $"daily-check-{check.Id}";
+
+    private Task TurnAsync(bool isOn) => ActAsync(() => _settings.ExchangeAsync(settings => settings with { IsOn = isOn }, () => Checks.TurnAsync(isOn, CancellationToken.None)), shouldReload: false);
+
+    private async Task ChangeAsync(DailyCheckForm form) => _settings.Take(await Checks.ChangeAsync(form, CancellationToken.None));
+
+    /// <summary>Has the form of <paramref name="check" /> show what somebody else made of it, when that is why a change was refused.</summary>
+    private async Task TakeLatestAsync(DailyCheckView check, Refusal reason)
+    {
+        if (reason != Application.Refusals.Refusal.DailyCheckChangedMeanwhile)
+            return;
+
+        await ReloadAsync();
+        if (_settings.Shown!.Checks.FirstOrDefault(latest => latest.Id == check.Id) is { } latest)
+            _forms.For(check).Take(latest.Values);
+    }
+
+    private Task DeleteAsync(DailyCheckView check) =>
+        ActAsync(() => _settings.ExchangeAsync(settings => settings with { Checks = settings.Checks.Where(other => other.Id != check.Id).ToList() }, () => Checks.DeleteAsync(check.Id, CancellationToken.None)));
+}

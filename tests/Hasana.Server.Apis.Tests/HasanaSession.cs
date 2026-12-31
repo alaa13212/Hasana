@@ -276,8 +276,11 @@ internal sealed class HasanaSession : IAsyncDisposable
     }
 
     /// <summary>Runs one check of the background worker <typeparamref name="TWorker" /> on this server, as it runs each quarter of an hour.</summary>
-    public Task RunCheckAsync<TWorker>() where TWorker : PeriodicWorkerBase =>
-        RunAsync(() => ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(TestContext.Current.CancellationToken));
+    public Task RunCheckAsync<TWorker>() where TWorker : PeriodicWorkerBase => RunCheckUntilAsync<TWorker>(TestContext.Current.CancellationToken);
+
+    /// <summary>As <see cref="RunCheckAsync{TWorker}" />, on a server that shuts down when <paramref name="stoppingToken" /> says so.</summary>
+    public Task RunCheckUntilAsync<TWorker>(CancellationToken stoppingToken) where TWorker : PeriodicWorkerBase =>
+        RunAsync(() => ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(stoppingToken));
 
     /// <summary>Sends the notices that are due to Push devices, as the background worker does every second.</summary>
     public Task SendDueNoticesAsync() => RunAsync(() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken));

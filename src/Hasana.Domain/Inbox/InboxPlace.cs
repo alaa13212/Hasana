@@ -45,6 +45,9 @@ public enum InboxPlace
     /// <summary>The organisation's connection to Slack.</summary>
     SlackSettings,
 
+    /// <summary>The item's Daily check among those of the organisation.</summary>
+    DailyCheck,
+
     /// <summary>The recipient's Notice channels.</summary>
     NoticeChannels,
 }

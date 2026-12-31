@@ -4,6 +4,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
@@ -27,6 +28,7 @@ namespace Hasana.Domain.Inbox;
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 [Index(nameof(CauseId), nameof(TaskId))]
 [Index(nameof(RecipientId), nameof(GroupKey))]
+[Index(nameof(DailyCheckId))]
 public sealed class InboxItem
 {
     private static readonly TimeSpan THREE_HOURS = TimeSpan.FromHours(3);
@@ -112,6 +114,12 @@ public sealed class InboxItem
 
     /// <summary>The name of the goal that was deleted; null for any other kind.</summary>
     [StringLength(DisplayName.MAX_LENGTH)] public string? GoalName { get; set; }
+
+    /// <summary>The id of the Daily check that could not run, which may be deleted since; null for any other kind.</summary>
+    public long? DailyCheckId { get; set; }
+
+    /// <summary>The name of the channel of the Daily check that could not run; null for any other kind.</summary>
+    [StringLength(DailyCheck.MAX_CHANNEL_NAME_LENGTH)] public string? DailyCheckChannel { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
@@ -453,6 +461,8 @@ public sealed class InboxItem
         GoalId = notice.GoalId;
         GoalResult = notice.GoalResult;
         GoalName = notice.GoalName;
+        DailyCheckId = notice.DailyCheck?.Id;
+        DailyCheckChannel = notice.DailyCheck?.ChannelName;
         AccessRequestId = notice.AccessRequestId;
         WizardRoundId = notice.WizardRoundId;
         ProjectTemplateId = notice.ProjectTemplateId;

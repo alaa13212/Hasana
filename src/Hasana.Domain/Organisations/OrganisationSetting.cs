@@ -25,6 +25,24 @@ public enum OrganisationSetting
     SlackPrivateNames,
     SlackConnection,
 
+    /// <summary>Whether Daily checks are on.</summary>
+    DailyChecks,
+
+    /// <summary>One Daily check: made, deleted, or its time, its language or its reasons to mention people changed.</summary>
+    DailyCheck,
+
+    /// <summary>The members of a channel its Daily check never lists.</summary>
+    DailyCheckLeftOut,
+
+    /// <summary>The emoji in a Slack status that keep a member out of a Daily check.</summary>
+    DailyCheckLeaveEmoji,
+
+    /// <summary>The Skip dates of a Daily check.</summary>
+    DailyCheckSkipDates,
+
+    /// <summary>The tie of one person to a Slack account for Daily checks: made or removed.</summary>
+    SlackTie,
+
     /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
     TeamStanding,
 
@@ -55,4 +73,19 @@ public enum OrganisationSetting
 
     /// <summary>The Organisation default of the Weekly capacity of one measure.</summary>
     WeeklyCapacity,
+
+    /// <summary>Whether people have a Daily routine.</summary>
+    DailyRoutine,
+
+    /// <summary>Whether everyone or chosen teams have the Daily routine, and which teams.</summary>
+    DailyRoutinePeople,
+
+    DailyRoutineSteps,
+
+    DailyRoutineDeadline,
+
+    /// <summary>How long before the deadline the Daily routine reminds, if at all.</summary>
+    DailyRoutineReminder,
+
+    DailyRoutineSkipDates,
 }

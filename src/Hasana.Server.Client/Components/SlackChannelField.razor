@@ -1,0 +1,49 @@
+@using System.Linq.Expressions
+@using Hasana.Application.DailyChecks
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionField TValue="string" Id="@Id" Label="@Localizer["SlackChannel"]" Items="ChannelIds" ItemText="TextOf" Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression">
+    <Control Context="choice">
+        <div class="assignee-field">
+            <span class="assignee-field-label">@choice.Label</span>
+            <PropertyPicker TValue="string" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" SearchLabel="@Localizer["FindSlackChannel"]"
+                            ButtonLabel="@Localizer["SettingValue", Localizer["SlackChannel"], TextOf(choice.Value!).Isolated()]" EmptyText="@Localizer["NoSlackChannels"]" ItemNote="NoteOf"
+                            IsReading="Channels is null" Class="assignee-field-picker" Value="@choice.Value" ValueChanged="choice.ValueChanged"/>
+        </div>
+    </Control>
+</OptionField>
+@if (Find(Value) is { HasApp: false })
+{
+    <p id="@($"{Id}-uninvited")" class="alert alert-soft alert-warning" role="status">@Localizer["SlackChannelUninvited"]</p>
+}
+<p class="field-hint">@Localizer["SlackChannelHint"]</p>
+
+@code {
+    /// <summary>The picker's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The channels offered, in order; null while Slack is asked.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SlackChannel>? Channels { get; set; }
+
+    /// <summary>Slack's id of the channel picked; empty for none.</summary>
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>The form property the id goes to.</summary>
+    [Parameter]
+    public Expression<Func<string>> ValueExpression { get; set; } = null!;
+
+    private IReadOnlyList<string> ChannelIds => (Channels ?? []).Select(channel => channel.ChannelId).ToList();
+
+    private SlackChannel? Find(string channelId) => Channels?.FirstOrDefault(channel => channel.ChannelId == channelId);
+
+    private string TextOf(string channelId) => Find(channelId)?.Name ?? Localizer["ChooseSlackChannel"];
+
+    private string? NoteOf(string channelId) => Find(channelId) is { HasApp: false } ? Localizer["SlackChannelWithoutApp"].Value : null;
+}

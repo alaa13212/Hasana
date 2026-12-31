@@ -1,0 +1,62 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Settings
+@using Hasana.Domain.DailyRoutines
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="daily-routine-preview" class="daily-routine-preview" aria-labelledby="daily-routine-preview-title">
+    <h3 id="daily-routine-preview-title">@Localizer["DailyRoutinePreview"]</h3>
+    @if (Obstacle is { } obstacle)
+    {
+        <p>@obstacle</p>
+    }
+    else
+    {
+        <ol>
+            @foreach ((string when, string what) in Moments)
+            {
+                <li>
+                    <strong>@when</strong>
+                    <span>@what</span>
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    /// <summary>The organisation settings as they stand in the form, saved or not.</summary>
+    [Parameter, EditorRequired]
+    public OrganisationSettingsForm Form { get; set; } = null!;
+
+    /// <summary>Whether the routine is on for chosen teams of which none takes work.</summary>
+    [Parameter, EditorRequired]
+    public bool IsWithoutTeam { get; set; }
+
+    /// <summary>Why nobody would have a day with the routine; null when people would.</summary>
+    private string? Obstacle => Form switch
+    {
+        { IsDailyRoutineOn: false } => Localizer["DailyRoutinePreviewOff"],
+        { DailyRoutineSteps.Count: 0 } => Localizer.Name(Refusal.DailyRoutineWithoutStep),
+        _ when IsWithoutTeam => Localizer.Name(Refusal.DailyRoutineWithoutTeam),
+        { IsDailyRoutineTooEarly: true } => Localizer.Name(Refusal.DailyRoutineTimesTooEarly),
+        _ => null,
+    };
+
+    /// <summary>What happens in a person's day and when, in order.</summary>
+    private IEnumerable<(string When, string What)> Moments
+    {
+        get
+        {
+            DailyRoutineTimes times = Form.DailyRoutineTimes;
+            int steps = Form.DailyRoutineSteps.Count;
+            yield return (times.ReminderHour.HourOfDay(), Localizer["DailyRoutinePreviewRing".PluralKey(steps), steps]);
+            if (times.RemindsAt is { } remindsAt)
+                yield return (remindsAt.ToTimeOfDay(), Localizer["DailyRoutinePreviewReminder"]);
+
+            yield return (times.Deadline.ToTimeOfDay(), Localizer[times.RemindsAt is null ? "DailyRoutinePreviewDeadline" : "DailyRoutinePreviewQuiet"]);
+            yield return (Localizer["DailyRoutinePreviewNext"], Localizer["DailyRoutinePreviewClean"]);
+        }
+    }
+}

@@ -11,6 +11,7 @@ using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
 using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
+using Hasana.Application.DailyRoutines;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.DeviceCopies;
@@ -48,6 +49,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
+using Hasana.Application.DailyChecks;
 using Hasana.Application.Slack;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
@@ -380,6 +382,9 @@ internal static class DefaultServerAnswers
         server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
         server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([], hasSlack: false));
         server.Answer<INoticeChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<IDailyCheckService, DailyCheckSettings>(service => service.GetAsync(default), new DailyCheckSettings(false, true, [], false));
+        server.Answer<ISlackTieService, IReadOnlyList<SlackTieView>>(service => service.GetAsync(default), []);
+        server.Answer<ISlackTieService, UnrecognisedSlackAccounts>(service => service.FindUnrecognisedAsync(default), new UnrecognisedSlackAccounts([], []));
         server.Answer<ISlackLinkService, SlackLinkView>(service => service.GetAsync(default), SlackLinkView.NOT_CONNECTED);
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
@@ -644,6 +649,11 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
         server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
         server.Answer<IDeviceCopyService, CopiedTasksQuery, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), query => query.TaskIds.Select(CopyOf).ToList());
+        server.Answer<IDailyRoutineService, DailyRoutineView>(service => service.GetAsync(default), DailyRoutineView.NONE);
+        server.Answer<IDailyRoutineService>(service => service.SkipTodayAsync(default));
+        server.Answer<IDailyRoutineService>(service => service.NoteDoneSaidAsync(default));
+        server.Answer<ITodaysUpdateService, TodaysUpdateView>(service => service.GetAsync(default), TodaysUpdateView.None(new DateOnly(2026, 12, 8)));
+        server.Answer<ITodaysUpdateService>(service => service.SaveAsync(default!, default));
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.AddWidgetAsync(default!, default));
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));

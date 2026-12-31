@@ -585,6 +585,9 @@
   <data name="SlackLinkRefused" xml:space="preserve">
     <value>يرفض Slack إرسال الرسائل إلى حسابك. اربطه من جديد لتصلك</value>
   </data>
+  <data name="DailyCheckBroken" xml:space="preserve">
+    <value>لا يمكن إجراء المتابعة اليومية في {7}</value>
+  </data>
   <data name="AssignedHidden" xml:space="preserve">
     <value>أُسندت إليك مهمة خاصة بواسطة {0}</value>
   </data>
@@ -1037,5 +1040,41 @@
   </data>
   <data name="ReturnedToIntakeHidden" xml:space="preserve">
     <value>أُعيدت مهمة خاصة إلى طلبات فريق {1} بواسطة {0}</value>
+  </data>
+  <data name="DailyRoutineLeft" xml:space="preserve">
+    <value>بقي في روتينك اليومي قبل {0}: {1}</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>مراجعة الوارد</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>معالجة المهام المتأخرة</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>الإجابة عما ينتظر الرد</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>التخطيط لعمل اليوم أو ما بعده</value>
+  </data>
+  <data name="DailyRoutineStepTodaysUpdate" xml:space="preserve">
+    <value>كتابة ما ستعمله اليوم</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
+  <data name="NewInInboxOne" xml:space="preserve">
+    <value>عنصر جديد في الوارد</value>
+  </data>
+  <data name="NewInInboxTwo" xml:space="preserve">
+    <value>عنصران جديدان في الوارد</value>
+  </data>
+  <data name="NewInInboxFew" xml:space="preserve">
+    <value>{0} عناصر جديدة في الوارد</value>
+  </data>
+  <data name="NewInInboxMany" xml:space="preserve">
+    <value>{0} عنصرًا جديدًا في الوارد</value>
+  </data>
+  <data name="NewInInboxOther" xml:space="preserve">
+    <value>{0} عنصر جديد في الوارد</value>
   </data>
 </root>

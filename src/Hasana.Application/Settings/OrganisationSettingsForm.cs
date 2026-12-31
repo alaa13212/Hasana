@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
@@ -9,6 +10,9 @@ namespace Hasana.Application.Settings;
 /// <summary>What a workspace admin sets on the Organisation settings page.</summary>
 public sealed class OrganisationSettingsForm
 {
+    /// <summary>The most Skip dates the Daily routine may have, as many as a year has days.</summary>
+    private const int MAX_SKIP_DATES = 366;
+
     /// <summary>The settings as the admin read them, which tell those they changed from the others.</summary>
     [CompleteSettings]
     public OrganisationSettingValues Before { get; set; } = new();
@@ -51,7 +55,7 @@ public sealed class OrganisationSettingsForm
     /// <summary>Whether Hasana sends push messages to anyone; turning it off drops the messages still waiting.</summary>
     public bool IsPushOn { get; set; } = true;
 
-    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected; turning it off drops the messages still waiting.</summary>
+    /// <summary>Whether Hasana sends messages in Slack to anyone or posts in a channel there, once it is connected; turning it off drops the messages still waiting.</summary>
     public bool IsSlackOn { get; set; } = true;
 
     /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read; while they may not, it shows as "a private task" and the like.</summary>
@@ -61,11 +65,49 @@ public sealed class OrganisationSettingsForm
     [HourOfDay(Refusal.InvalidReminderHour)]
     public int ReminderHour { get; set; } = Organisation.DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether people have a Daily routine.</summary>
+    public bool IsDailyRoutineOn { get; set; }
+
+    /// <summary>Who has the Daily routine while it is on.</summary>
+    [DefinedValue(Refusal.UnknownDailyRoutineAudience)]
+    public DailyRoutineAudience DailyRoutineAudience { get; set; }
+
+    /// <summary>The ids of the teams chosen for the Daily routine, which count only while it is for chosen teams.</summary>
+    [NotEmpty(Refusal.DailyRoutineWithoutTeam, When = nameof(ShouldNameDailyRoutineTeam))]
+    public IReadOnlyList<long> DailyRoutineTeamIds { get; set; } = [];
+
+    /// <summary>The steps of the Daily routine.</summary>
+    [NotEmpty(Refusal.DailyRoutineWithoutStep, When = nameof(IsDailyRoutineOn))]
+    [DefinedValues(Refusal.UnknownDailyRoutineStep)]
+    public IReadOnlyList<DailyRoutineStep> DailyRoutineSteps { get; set; } = Organisation.DEFAULT_DAILY_ROUTINE_STEPS;
+
+    /// <summary>The time of day by which the Daily routine is to be finished, in hours and minutes, in the organisation's time zone.</summary>
+    [RefusedWhile(Refusal.DailyRoutineTimesTooEarly, When = nameof(IsDailyRoutineTooEarly))]
+    public TimeOnly DailyRoutineDeadline { get; set; } = Organisation.DEFAULT_DAILY_ROUTINE_DEADLINE;
+
+    /// <summary>When the Daily routine reminds those with something left.</summary>
+    [DefinedValue(Refusal.UnknownDailyRoutineReminder)]
+    public DailyRoutineReminder DailyRoutineReminder { get; set; } = Organisation.DEFAULT_DAILY_ROUTINE_REMINDER;
+
+    /// <summary>The Skip dates of the Daily routine.</summary>
+    [LeftToService(Refusal.SkipDatePassed)]
+    [MaxCount(Refusal.TooManySkipDates, MAX_SKIP_DATES)]
+    public IReadOnlyList<DateOnly> DailyRoutineSkipDates { get; set; } = [];
+
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; set; } = true;
 
     /// <summary>Whether a Form can be opened to anyone, with or without an account; while it cannot, one that was asks people to sign in.</summary>
     public bool CanOpenFormsToAnyone { get; set; }
+
+    /// <summary>Whether the Daily routine is on for chosen teams.</summary>
+    public bool ShouldNameDailyRoutineTeam => IsDailyRoutineOn && DailyRoutineAudience == DailyRoutineAudience.ChosenTeams;
+
+    /// <summary>The times of a day of the Daily routine.</summary>
+    public DailyRoutineTimes DailyRoutineTimes => new(ReminderHour, DailyRoutineDeadline, DailyRoutineReminder);
+
+    /// <summary>Whether the Daily routine is on with a reminder, or a deadline without one, that does not come after the Reminder hour.</summary>
+    public bool IsDailyRoutineTooEarly => IsDailyRoutineOn && !DailyRoutineTimes.IsPossible;
 
     /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
     public static OrganisationSettingsForm From(OrganisationSettingValues settings)
@@ -91,6 +133,13 @@ public sealed class OrganisationSettingsForm
         IsSlackOn = IsSlackOn,
         CanSlackNamePrivateWork = CanSlackNamePrivateWork,
         ReminderHour = ReminderHour,
+        IsDailyRoutineOn = IsDailyRoutineOn,
+        DailyRoutineAudience = DailyRoutineAudience,
+        DailyRoutineTeamIds = DailyRoutineAudience == DailyRoutineAudience.ChosenTeams ? DailyRoutineTeamIds.Distinct().Order().ToArray() : [],
+        DailyRoutineSteps = DailyRoutineSteps.Distinct().Order().ToArray(),
+        DailyRoutineDeadline = new TimeOnly(DailyRoutineDeadline.Hour, DailyRoutineDeadline.Minute),
+        DailyRoutineReminder = DailyRoutineReminder,
+        DailyRoutineSkipDates = DailyRoutineSkipDates.Distinct().Order().ToArray(),
         HasNamedFigures = HasNamedFigures,
         CanOpenFormsToAnyone = CanOpenFormsToAnyone,
     });
@@ -104,6 +153,14 @@ public sealed class OrganisationSettingsForm
         OrganisationSettingsEdit edit = ToEdit().On(latest, shouldDropOvertaken);
         Before = edit.Before;
         Fill(edit.After);
+    }
+
+    /// <summary>Drops the Skip dates before <paramref name="today" />, except those the admin adds.</summary>
+    public void DropPassedSkipDates(DateOnly today)
+    {
+        OrganisationSettingsEdit edit = ToEdit().WithoutPassedSkipDates(today);
+        Before = edit.Before;
+        DailyRoutineSkipDates = edit.After.DailyRoutineSkipDates;
     }
 
     private void Fill(OrganisationSettingValues settings)
@@ -121,6 +178,13 @@ public sealed class OrganisationSettingsForm
         IsSlackOn = settings.IsSlackOn;
         CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork;
         ReminderHour = settings.ReminderHour;
+        IsDailyRoutineOn = settings.IsDailyRoutineOn;
+        DailyRoutineAudience = settings.DailyRoutineAudience;
+        DailyRoutineTeamIds = settings.DailyRoutineTeamIds;
+        DailyRoutineSteps = settings.DailyRoutineSteps;
+        DailyRoutineDeadline = settings.DailyRoutineDeadline;
+        DailyRoutineReminder = settings.DailyRoutineReminder;
+        DailyRoutineSkipDates = settings.DailyRoutineSkipDates;
         HasNamedFigures = settings.HasNamedFigures;
         CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;
     }

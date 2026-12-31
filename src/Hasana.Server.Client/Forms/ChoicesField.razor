@@ -1,0 +1,57 @@
+@typeparam TValue
+@using System.Linq.Expressions
+
+<fieldset class="fieldset" aria-describedby="@MessageId">
+    <legend class="fieldset-legend">@Legend</legend>
+    <div class="flex flex-wrap gap-x-4 gap-y-2">
+        <Checkboxes TValue="TValue" Id="@Id" Items="Items" ItemKey="KeyOf" IsPicked="item => Value.Contains(item)" OnToggle="ToggleAsync">
+            <ItemTemplate Context="item">@ItemText(item)</ItemTemplate>
+        </Checkboxes>
+    </div>
+    <FieldMessages Id="@MessageId" Field="Field"/>
+</fieldset>
+
+@code {
+    /// <summary>The id the checkboxes and the refusal start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name what is asked for.</summary>
+    [Parameter, EditorRequired]
+    public string Legend { get; set; } = string.Empty;
+
+    /// <summary>Everything that can be ticked, in the order it is listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words beside a checkbox.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    /// <summary>What is ticked.</summary>
+    [Parameter]
+    public IReadOnlyList<TValue> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<TValue>> ValueChanged { get; set; }
+
+    /// <summary>The form property that what is ticked goes to.</summary>
+    [Parameter]
+    public Expression<Func<IReadOnlyList<TValue>>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier Field => FieldIdentifier.Create(ValueExpression);
+
+    private string MessageId => $"{Id}-refusal";
+
+    private static string KeyOf(TValue item) => $"{item}";
+
+    private async Task ToggleAsync(TValue item)
+    {
+        IReadOnlyList<TValue> items = Value.Contains(item) ? Value.Where(ticked => !Equals(ticked, item)).ToArray() : Value.Append(item).ToArray();
+        await ValueChanged.InvokeAsync(items);
+        EditContext.NotifyFieldChanged(Field);
+    }
+}

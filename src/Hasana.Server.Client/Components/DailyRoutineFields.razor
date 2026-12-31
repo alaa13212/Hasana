@@ -1,0 +1,85 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Settings
+@using Hasana.Application.Teams
+@using Hasana.Domain.DailyRoutines
+@using Hasana.Domain.Organisations
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Extensions
+@implements IDisposable
+@inject IStringLocalizer<Strings> Localizer
+
+<ToggleField Id="daily-routine-on" Label="@Localizer.Name(OrganisationSetting.DailyRoutine)" @bind-Value="Form.IsDailyRoutineOn"/>
+<p class="field-hint">@Localizer["DailyRoutineHint"]</p>
+@if (Form.IsDailyRoutineOn)
+{
+    <EnumField TEnum="DailyRoutineAudience" Id="daily-routine-people" Label="@Localizer.Name(OrganisationSetting.DailyRoutinePeople)" @bind-Value="Form.DailyRoutineAudience"/>
+    @if (Form.ShouldNameDailyRoutineTeam)
+    {
+        @if (IsEveryTeamGone)
+        {
+            <p id="daily-routine-teams-gone" class="alert alert-soft alert-warning" role="status">@Localizer["DailyRoutineTeamsGone"]</p>
+        }
+        <PickedField TItem="TeamSummary" Id="daily-routine-teams" Label="@Localizer["DailyRoutineTeams"]" Items="Offered" ItemText="TeamText" Value="Form.DailyRoutineTeamIds" ValueChanged="PickTeams"
+                     Marked="RetiredIds" MarkedText="@Localizer.Name(TeamStanding.Retired)" SearchLabel="@Localizer["FindTeam"]"/>
+        <FieldMessages Id="daily-routine-teams-refusal" Field="TeamsField"/>
+        <p class="field-hint">@Localizer["DailyRoutineTeamsHint"]</p>
+    }
+    <ChoicesField TValue="DailyRoutineStep" Id="daily-routine-steps" Legend="@Localizer.Name(OrganisationSetting.DailyRoutineSteps)" Items="STEPS" ItemText="step => Localizer.Name(step)" @bind-Value="Form.DailyRoutineSteps"/>
+    <TimeField Id="daily-routine-deadline" Label="@Localizer.Name(OrganisationSetting.DailyRoutineDeadline)" Hint="@Localizer["DailyRoutineDeadlineHint"]" @bind-Value="Form.DailyRoutineDeadline"/>
+    <EnumField TEnum="DailyRoutineReminder" Id="daily-routine-reminder" Label="@Localizer.Name(OrganisationSetting.DailyRoutineReminder)" @bind-Value="Form.DailyRoutineReminder"/>
+    <p class="field-hint">@Localizer["DailyRoutineReminderHint"]</p>
+    <DateListField Id="daily-routine-skip-dates" Label="@Localizer.Name(OrganisationSetting.DailyRoutineSkipDates)" Hint="@Localizer["DailyRoutineSkipDatesHint"]" Passed="Refusal.SkipDatePassed"
+                   @bind-Value="Form.DailyRoutineSkipDates"/>
+}
+<DailyRoutinePreview Form="Form" IsWithoutTeam="Form.ShouldNameDailyRoutineTeam && !HasTeamInUse"/>
+
+@code {
+    private static readonly IReadOnlyList<DailyRoutineStep> STEPS = Enum.GetValues<DailyRoutineStep>();
+
+    /// <summary>The answers besides the deadline that its rule reads.</summary>
+    private static readonly string[] BESIDE_DEADLINE = [nameof(OrganisationSettingsForm.ReminderHour), nameof(OrganisationSettingsForm.DailyRoutineReminder)];
+
+    /// <summary>The organisation settings being changed.</summary>
+    [Parameter, EditorRequired]
+    public OrganisationSettingsForm Form { get; set; } = null!;
+
+    /// <summary>Every team there is, by name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>The teams that take work, and the retired ones chosen before.</summary>
+    private IReadOnlyList<TeamSummary> Offered => Teams.Where(team => !team.IsRetired || Form.DailyRoutineTeamIds.Contains(team.Id)).ToList();
+
+    private IReadOnlyList<long> RetiredIds => Teams.Where(team => team.IsRetired).Select(team => team.Id).ToList();
+
+    /// <summary>Whether teams are chosen of which none takes work any more.</summary>
+    private bool IsEveryTeamGone => Form.DailyRoutineTeamIds.Count > 0 && !HasTeamInUse;
+
+    /// <summary>Whether a team is chosen that takes work.</summary>
+    private bool HasTeamInUse => Teams.Any(team => !team.IsRetired && Form.DailyRoutineTeamIds.Contains(team.Id));
+
+    private FieldIdentifier TeamsField => FieldIdentifier.Create(() => Form.DailyRoutineTeamIds);
+
+    public void Dispose() => EditContext.OnFieldChanged -= CheckDeadline;
+
+    protected override void OnInitialized() => EditContext.OnFieldChanged += CheckDeadline;
+
+    /// <summary>Checks the deadline again after an answer that its rule reads changed.</summary>
+    private void CheckDeadline(object? sender, FieldChangedEventArgs args)
+    {
+        if (BESIDE_DEADLINE.Contains(args.FieldIdentifier.FieldName))
+            EditContext.NotifyFieldChanged(EditContext.Field(nameof(OrganisationSettingsForm.DailyRoutineDeadline)));
+    }
+
+    private string TeamText(long? teamId) => Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+
+    /// <summary>Chooses the teams with <paramref name="teamIds" />, leaving out those deleted since they were chosen.</summary>
+    private void PickTeams(IReadOnlyList<long> teamIds)
+    {
+        Form.DailyRoutineTeamIds = teamIds.Where(id => Teams.Any(team => team.Id == id)).ToList();
+        EditContext.NotifyFieldChanged(TeamsField);
+    }
+}

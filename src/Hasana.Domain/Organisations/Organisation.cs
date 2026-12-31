@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.Calendar;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
@@ -23,7 +25,15 @@ public sealed class Organisation
 
     public const int DEFAULT_REMINDER_HOUR = 8;
 
+    public const DailyRoutineReminder DEFAULT_DAILY_ROUTINE_REMINDER = DailyRoutineReminder.HalfHour;
+
     private const int MAX_TIME_ZONE_LENGTH = 100;
+
+    /// <summary>The deadline the Daily routine has at first.</summary>
+    public static readonly TimeOnly DEFAULT_DAILY_ROUTINE_DEADLINE = new(13, 0);
+
+    /// <summary>The steps the Daily routine has at first.</summary>
+    public static readonly DailyRoutineStep[] DEFAULT_DAILY_ROUTINE_STEPS = [DailyRoutineStep.Inbox, DailyRoutineStep.LateTasks, DailyRoutineStep.PlannedWork, DailyRoutineStep.TodaysUpdate];
 
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int Id { get; set; } = ID;
@@ -62,7 +72,7 @@ public sealed class Organisation
     /// <summary>Whether Hasana sends push messages to anyone.</summary>
     public bool IsPushOn { get; set; } = true;
 
-    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected.</summary>
+    /// <summary>Whether Hasana sends messages in Slack to anyone or posts in a channel there, once it is connected.</summary>
     public bool IsSlackOn { get; set; } = true;
 
     /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read.</summary>
@@ -70,6 +80,33 @@ public sealed class Organisation
 
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; set; } = DEFAULT_REMINDER_HOUR;
+
+    /// <summary>Whether people have a Daily routine.</summary>
+    public bool IsDailyRoutineOn { get; set; }
+
+    /// <summary>Who has the Daily routine while it is on.</summary>
+    public DailyRoutineAudience DailyRoutineAudience { get; set; }
+
+    /// <summary>The ids of the teams chosen for the Daily routine, those retired or deleted since among them; none while it is for everyone.</summary>
+    public long[] DailyRoutineTeamIds { get; set; } = [];
+
+    /// <summary>The steps of the Daily routine, in order.</summary>
+    public DailyRoutineStep[] DailyRoutineSteps { get; set; } = DEFAULT_DAILY_ROUTINE_STEPS;
+
+    /// <summary>The time of day by which the Daily routine is to be finished, in the organisation's time zone.</summary>
+    public TimeOnly DailyRoutineDeadline { get; set; } = DEFAULT_DAILY_ROUTINE_DEADLINE;
+
+    /// <summary>When the Daily routine reminds those with something left.</summary>
+    public DailyRoutineReminder DailyRoutineReminder { get; set; } = DEFAULT_DAILY_ROUTINE_REMINDER;
+
+    /// <summary>The Skip dates of the Daily routine, in order, of which those passed are dropped.</summary>
+    public DateOnly[] DailyRoutineSkipDates { get; set; } = [];
+
+    /// <summary>The last day whose reminders of the Daily routine all went out, or on which none was to go out any more; null before the first.</summary>
+    public DateOnly? DailyRoutineRemindedOn { get; set; }
+
+    /// <summary>The ids of the people for whom the reminder of <see cref="DailyRoutineRemindedOn" /> failed and is tried again until the deadline.</summary>
+    public long[] DailyRoutineUnremindedIds { get; set; } = [];
 
     /// <summary>Whether a Report shows figures about named people to those above them.</summary>
     public bool HasNamedFigures { get; set; } = true;
@@ -102,6 +139,9 @@ public sealed class Organisation
 
     public BrandLogo? DarkLogo { get; set; }
 
+    /// <summary>The times of a day of the Daily routine.</summary>
+    public DailyRoutineTimes DailyRoutineTimes => new(ReminderHour, DailyRoutineDeadline, DailyRoutineReminder);
+
     /// <summary>The attachment size limit new work follows: the one set, kept within <paramref name="uploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitWithin(int uploadCeilingMegabytes) => Math.Min(AttachmentSizeLimitMegabytes, uploadCeilingMegabytes);
 
@@ -130,18 +170,58 @@ public sealed class Organisation
 
     /// <summary>
     ///     Sets what <paramref name="edit" /> changed and returns a change list entry, without who or when, for each setting whose
-    ///     value differs from what new work follows within <paramref name="uploadCeilingMegabytes" />.
+    ///     value differs from what new work follows, told with what <paramref name="readout" /> gives.
     /// </summary>
-    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingsEdit edit, int uploadCeilingMegabytes)
+    public IReadOnlyList<OrganisationSettingChange> Apply(OrganisationSettingsEdit edit, OrganisationSettingsReadout readout)
     {
         IReadOnlyList<OrganisationSettingPart> changed = edit.Changed;
-        OrganisationSettingValues followed = OrganisationSettingValues.Of(this, uploadCeilingMegabytes);
-        List<OrganisationSettingChange> changes = Changes(changed.Select(part => (part.Setting, part.Record(followed), part.Record(edit.After))).ToArray());
+        OrganisationSettingValues followed = OrganisationSettingValues.Of(this, readout.UploadCeilingMegabytes);
+        List<OrganisationSettingChange> changes = changed.Where(part => !part.IsSame(followed, edit.After)).Select(part => part.Setting == OrganisationSetting.DailyRoutinePeople
+            ? OrganisationSettingChange.OfDailyRoutinePeople(new RecordedRoutinePeopleChange(followed, edit.After, readout.TeamNames))
+            : new OrganisationSettingChange { Setting = part.Setting, From = part.Record(followed), To = part.Record(edit.After) }).ToList();
         foreach (OrganisationSettingPart part in changed)
             part.Write(edit.After, this);
 
         return changes;
     }
+
+    /// <summary>The organisation's working calendar, whose now is that of <paramref name="clock" />.</summary>
+    public WorkingCalendar CalendarBy(TimeProvider clock) => new(new CalendarSettings(WorkWeek, TimeZone), clock);
+
+    /// <summary>Whether there is a Daily routine on <paramref name="day" />, a day of <paramref name="calendar" />.</summary>
+    public bool HasDailyRoutineOn(DateOnly day, WorkingCalendar calendar) => IsDailyRoutineOn && calendar.IsWorkingDay(day) && !DailyRoutineSkipDates.Contains(day);
+
+    /// <summary>When the Daily routine reminds on the day it is in <paramref name="calendar" />; null when it does not.</summary>
+    public DailyRoutineReminderTime? FindReminderToday(WorkingCalendar calendar) =>
+        DailyRoutineTimes.RemindsAt is { } time && HasDailyRoutineOn(calendar.Today, calendar) ? new DailyRoutineReminderTime(calendar.TimeZoneId, calendar.Today, time) : null;
+
+    /// <summary>Whether it is between the reminder of the Daily routine and its deadline in <paramref name="calendar" />.</summary>
+    public bool IsDailyRoutineReminderTime(WorkingCalendar calendar) =>
+        FindReminderToday(calendar) is { } reminder && calendar.TimeOfDay >= reminder.Time && calendar.TimeOfDay < DailyRoutineDeadline;
+
+    /// <summary>Whether today's reminder of the Daily routine may still go out now in <paramref name="calendar" /> to the person with <paramref name="personId" />.</summary>
+    public bool CanRemindOfDailyRoutine(long personId, WorkingCalendar calendar) =>
+        IsDailyRoutineReminderTime(calendar) && (DailyRoutineRemindedOn != calendar.Today || DailyRoutineUnremindedIds.Contains(personId));
+
+    /// <summary>Settles today's reminders of the Daily routine in <paramref name="calendar" /> for everyone but those with <paramref name="failedIds" />; those settled before stay so.</summary>
+    public void SettleDailyRoutineReminders(IReadOnlyCollection<long> failedIds, WorkingCalendar calendar)
+    {
+        DailyRoutineUnremindedIds = DailyRoutineRemindedOn == calendar.Today ? DailyRoutineUnremindedIds.Intersect(failedIds).ToArray() : failedIds.ToArray();
+        DailyRoutineRemindedOn = calendar.Today;
+    }
+
+    /// <summary>Leaves today without a reminder of the Daily routine when it now is at another time in <paramref name="calendar" /> than <paramref name="before" />, null for none, and that has passed.</summary>
+    public void PassOverDailyRoutineReminder(DailyRoutineReminderTime? before, WorkingCalendar calendar)
+    {
+        if (FindReminderToday(calendar) is not { } reminder || reminder == before || reminder.Time > calendar.TimeOfDay)
+            return;
+
+        DailyRoutineRemindedOn = reminder.Day;
+        DailyRoutineUnremindedIds = [];
+    }
+
+    /// <summary>Forgets the Skip dates of the Daily routine before <paramref name="today" />.</summary>
+    public void DropPassedSkipDates(DateOnly today) => DailyRoutineSkipDates = DailyRoutineSkipDates.Where(date => date >= today).ToArray();
 
     private static List<OrganisationSettingChange> Changes((OrganisationSetting Setting, string[] From, string[] To)[] values) => values
         .Where(value => !value.From.SequenceEqual(value.To, StringComparer.Ordinal))

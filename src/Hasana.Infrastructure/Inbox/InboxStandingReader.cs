@@ -32,7 +32,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             await ReadAskingGoalsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.GoalReminder).Select(entry => entry.Item).ToList(), cancellationToken),
             await ReadLateMilestonesAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Milestone).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
             await ReadLateProjectsAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.TargetFinish).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken),
-            await ReadDueTasksAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.DueDate).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken));
+            await ReadDueTasksAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.DueDate).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
+            await ReadBrokenChecksAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.DailyCheck).Select(entry => entry.Item.DailyCheckId).OfType<long>().Distinct().ToArray(), cancellationToken));
         return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
     }
 
@@ -50,6 +51,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.TargetFinish => new AskedStanding(null, entry.Item.ProjectId is { } projectId && context.LateProjects.Contains(projectId) ? default : InboxItemStanding.SETTLED),
         InboxSubject.DueDate => new AskedStanding(null, entry.Item.Task is { } task && task.AssigneeId == entry.Item.RecipientId && context.DueTasks.Contains(task.Id) ? InboxItemStanding.DueOn(task.DueDate, moreCount: 0) : InboxItemStanding.SETTLED),
         InboxSubject.Rule => new AskedStanding(null, entry.Item.Rule is { RemovedAt: null, Health: not RuleHealth.Works } ? default : InboxItemStanding.SETTLED),
+        InboxSubject.DailyCheck => new AskedStanding(null, entry.Item.DailyCheckId is { } checkId && context.BrokenChecks.Contains(checkId) ? default : InboxItemStanding.SETTLED),
         InboxSubject.Request => new AskedStanding(null, entry.Item.Task is { IsClosed: false } request ? DueUnlessPaused(request, context) : default),
         _ => default,
     };
@@ -177,6 +179,10 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             ? []
             : await db.TasksLateOn(calendar.Today.AddDays(1)).Where(task => taskIds.Contains(task.Id)).Select(task => task.Id).ToHashSetAsync(cancellationToken);
 
+    /// <summary>Those of the Daily checks that cannot run.</summary>
+    private async Task<HashSet<long>> ReadBrokenChecksAsync(long[] checkIds, CancellationToken cancellationToken) =>
+        checkIds.Length == 0 ? [] : await db.DailyChecks.Where(check => checkIds.Contains(check.Id) && check.Problem != null).Select(check => check.Id).ToHashSetAsync(cancellationToken);
+
     /// <summary>Those of the tasks that are open Milestones past their date.</summary>
     private async Task<HashSet<long>> ReadLateMilestonesAsync(long[] taskIds, CancellationToken cancellationToken) =>
         taskIds.Length == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar
@@ -213,7 +219,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     }
 
     private sealed record StandingContext(ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<(long PersonId, long TeamId)> DispatchedTeams, Dictionary<long, long?> OwingProjects, Dictionary<long, long?> AskingGoals,
-        HashSet<long> LateMilestones, HashSet<long> LateProjects, HashSet<long> DueTasks)
+        HashSet<long> LateMilestones, HashSet<long> LateProjects, HashSet<long> DueTasks, HashSet<long> BrokenChecks)
     {
         /// <summary>Whether <paramref name="round" /> still waits for whose answer <paramref name="entry" /> waits for.</summary>
         public bool IsWaiting(LinkedRound round, ItemFacts entry) => entry.Facts.Answerer switch

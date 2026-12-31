@@ -6,7 +6,6 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -27,11 +26,8 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
     private static readonly Expression<Func<TaskActivity, bool>> IS_REOPENING = entry =>
         entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) && !WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!);
 
-    /// <summary>The people who are guests and nothing more: a guest of a team, with no other role in any and no workspace admin.</summary>
-    private IQueryable<long?> GuestIds => db.People
-        .Where(person => !person.IsWorkspaceAdmin && db.TeamMemberships.Any(membership => membership.PersonId == person.Id)
-                                                  && !db.TeamMemberships.Any(membership => membership.PersonId == person.Id && membership.Role != TeamRole.Guest))
-        .Select(person => (long?)person.Id);
+    /// <summary>The ids of the people who are a Guest and nothing more.</summary>
+    private IQueryable<long?> GuestIds => db.OnlyGuests().Select(person => (long?)person.Id);
 
     public async Task<IReadOnlyList<FinishedWorkCount>> CountAsync(FinishedWorkQuery query, CancellationToken cancellationToken) =>
         await Finished(query, await visibility.GetScopeAsync(cancellationToken))

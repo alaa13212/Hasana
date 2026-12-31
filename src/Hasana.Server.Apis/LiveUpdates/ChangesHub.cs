@@ -138,7 +138,8 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
         LiveItemKind.Import when item == LiveItem.Import => import.GetAsync(Context.ConnectionAborted),
         LiveItemKind.ImportMapping when item == LiveItem.ImportMapping => mapping.GetAsync(new AsanaMappingQuery(), Context.ConnectionAborted),
         LiveItemKind.PersonPictures when item == LiveItem.PersonPictures => Task.CompletedTask,
-        LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork or LiveItemKind.SavedSearches or LiveItemKind.Pins or LiveItemKind.HomePage or LiveItemKind.PrivateNotes or LiveItemKind.MyRules when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
+        LiveItemKind.DailyRoutineSettings when item == LiveItem.DailyRoutineSettings => Task.CompletedTask,
+        LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork or LiveItemKind.SavedSearches or LiveItemKind.Pins or LiveItemKind.HomePage or LiveItemKind.PrivateNotes or LiveItemKind.DailyRoutine or LiveItemKind.MyRules when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,
         _ => throw new HubException(WATCH_REFUSED),
     };
 }

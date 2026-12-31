@@ -108,7 +108,7 @@ internal sealed class SlackLinkService(
         throw new RefusedException(Refusal.SlackSignInFailed);
     }
 
-    /// <summary>Links the person with <paramref name="me" /> to <paramref name="account" />, in place of the one before.</summary>
+    /// <summary>Links the person with <paramref name="me" /> to <paramref name="account" />, in place of the one before and of any tie of either.</summary>
     private async Task LinkAsync(long me, SlackAccount account, CancellationToken cancellationToken)
     {
         SessionSignIn signIn = await session.GetSignInAsync();
@@ -126,6 +126,7 @@ internal sealed class SlackLinkService(
                 throw new RefusedException(Refusal.SlackAccountTaken);
 
             await DeleteLinkAsync(me, cancellationToken);
+            await db.SlackTies.Where(tie => tie.PersonId == me || tie.SlackUserId == account.UserId).ExecuteDeleteAsync(cancellationToken);
             db.SlackLinks.Add(new SlackLink { PersonId = me, SlackUserId = account.UserId });
             await db.SaveChangesAsync(cancellationToken);
         });
@@ -133,7 +134,7 @@ internal sealed class SlackLinkService(
 
     private async Task DeleteLinkAsync(long personId, CancellationToken cancellationToken)
     {
-        await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack && delivery.InboxItem.RecipientId == personId, cancellationToken);
+        await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack && delivery.RecipientId == personId, cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
     }
 

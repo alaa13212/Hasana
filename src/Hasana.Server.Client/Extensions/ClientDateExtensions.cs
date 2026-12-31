@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Server.Client.Extensions;
 
@@ -6,8 +7,6 @@ public static class ClientDateExtensions
 {
     /// <summary>How many days from today a day and month still name one date without its year.</summary>
     private const int DAYS_WITHOUT_YEAR = 182;
-
-    private const string HOUR_FORMAT = "HH:mm";
 
     private const string DAY_AND_MONTH_FORMAT = "d MMM";
     private const string WHOLE_DATE_FORMAT = "d";
@@ -52,5 +51,5 @@ public static class ClientDateExtensions
     public static string MonthName(this int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
 
     /// <summary>The start of the hour <paramref name="hour" /> of a day, from 0, such as "08:00".</summary>
-    public static string HourOfDay(this int hour) => new TimeOnly(hour, 0).ToString(HOUR_FORMAT, CultureInfo.CurrentCulture);
+    public static string HourOfDay(this int hour) => new TimeOnly(hour, 0).ToTimeOfDay();
 }

@@ -92,7 +92,7 @@
         line.Waiting?.Row ?? (Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null);
 
     private Task OpenAsync(MouseEventArgs click, AttentionLine line) =>
-        click is { CtrlKey: false, MetaKey: false, ShiftKey: false } ? OnOpen.InvokeAsync(line) : Task.CompletedTask;
+        click.IsPlain() ? OnOpen.InvokeAsync(line) : Task.CompletedTask;
 
     private bool IsOpen(AttentionLine line) => OpenTaskId is { } taskId && line.Opens(taskId);
 

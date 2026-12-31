@@ -10,9 +10,9 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The words that name the language asked for.</summary>
-    [Parameter, EditorRequired]
-    public string Legend { get; set; } = string.Empty;
+    /// <summary>The words that name the language asked for, above the select; null where its own label is enough.</summary>
+    [Parameter]
+    public string? Legend { get; set; }
 
     [Parameter]
     public Language? Value { get; set; }

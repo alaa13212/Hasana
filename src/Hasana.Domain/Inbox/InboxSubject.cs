@@ -41,4 +41,7 @@ public enum InboxSubject
 
     /// <summary>Whether a Rule works.</summary>
     Rule,
+
+    /// <summary>Whether a Daily check can run.</summary>
+    DailyCheck,
 }

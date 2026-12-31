@@ -21,6 +21,7 @@ internal sealed class QueuedNoticeChannel(HasanaDbContext db, IEnumerable<INotic
         {
             List<NoticeDelivery> deliveries = receivers.SelectMany(found => found.IdsByPerson[notice.Recipient.Id].Select(receiverId => new NoticeDelivery
             {
+                RecipientId = notice.Recipient.Id,
                 InboxItem = notice.Item,
                 Channel = found.Channel,
                 ReceiverId = receiverId,
@@ -42,7 +43,7 @@ internal sealed class QueuedNoticeChannel(HasanaDbContext db, IEnumerable<INotic
             return;
 
         long[] inFrontIds = behind.Select(item => item.InFront!.Id).Distinct().ToArray();
-        HashSet<long> waiting = (await db.NoticeDeliveries.Where(delivery => inFrontIds.Contains(delivery.InboxItemId)).Select(delivery => delivery.InboxItemId).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> waiting = (await db.NoticeDeliveries.Where(delivery => inFrontIds.Contains(delivery.InboxItemId!.Value)).Select(delivery => delivery.InboxItemId!.Value).ToListAsync(cancellationToken)).ToHashSet();
         foreach (InboxItem item in behind)
         {
             if (waiting.Contains(item.InFront!.Id))

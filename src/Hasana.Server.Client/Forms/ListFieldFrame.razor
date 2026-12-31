@@ -1,0 +1,38 @@
+@using Hasana.Application.Refusals
+
+<div class="picked-field">
+    @if (Label is not null)
+    {
+        <span class="label">@Label</span>
+    }
+    @ChildContent
+    <p class="field-hint">@Hint</p>
+    <RefusalAlert IsSmall="true" Refusal="AddingRefusal"/>
+    <FieldMessages Id="@($"{Id}-refusal")" Field="Field"/>
+</div>
+
+@code {
+    /// <summary>The field's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words above the list; null when what adds items shows them.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>The words shown under the list.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>The form property the list goes to.</summary>
+    [Parameter, EditorRequired]
+    public FieldIdentifier Field { get; set; }
+
+    /// <summary>What the item last given was not added for; null when it was.</summary>
+    [Parameter]
+    public Refusal? AddingRefusal { get; set; }
+
+    /// <summary>What adds items, and the list.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

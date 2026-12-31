@@ -2,10 +2,12 @@ using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
 using Hasana.Application.Slack;
 using Hasana.Application.Validation;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Slack;
+using Hasana.Infrastructure.DailyChecks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
@@ -15,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Slack;
 
-internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IConfiguredAddress address, IChangeList changes) : ISlackConnectionService
+internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IConfiguredAddress address, IChangeList changes, IDailyCheckDays days) : ISlackConnectionService
 {
     public async Task<SlackSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -91,20 +93,50 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
         {
             SlackConnection? before = await db.SlackConnections.SingleOrDefaultAsync(cancellationToken);
             bool hasBefore = before is not null;
+            bool didHaveDailyChecks = before is { HasDailyChecks: true };
             (after, bool shouldKeepLinks) = change(before);
             if (OrganisationSettingChange.OfKeys(OrganisationSetting.SlackConnection, new RecordedKeysChange(hasBefore, after is not null)) is { } entry)
                 changes.Add(admin, entry);
 
+            if (didHaveDailyChecks && after is null)
+                changes.Add(admin, OrganisationSettingChange.OfDailyChecks(false));
+            if (!shouldKeepLinks)
+            {
+                await DeleteDailyChecksAsync(admin, cancellationToken);
+                await DeleteTiesAsync(admin, cancellationToken);
+            }
+
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
+            await days.PassOverAsync(cancellationToken);
             if (!shouldKeepLinks)
                 await db.SlackLinks.ExecuteDeleteAsync(cancellationToken);
         });
         return SettingsOf(after);
     }
 
-    private SlackSettings SettingsOf(SlackConnection? connection) => SlackSettings.From(connection, address.IsHttps ? SlackManifests.Of(address.Root!) : null);
+    /// <summary>Deletes every Daily check, unsaved, and records it in the change list.</summary>
+    private async Task DeleteDailyChecksAsync(Person admin, CancellationToken cancellationToken)
+    {
+        List<DailyCheck> checks = await db.DailyChecks.OrderBy(check => check.Id).ToListAsync(cancellationToken);
+        foreach (DailyCheck check in checks)
+            changes.Add(admin, OrganisationSettingChange.OfDailyCheck(new RecordedDailyCheckChange(check.ChannelName, check.Values, null)));
 
-    /// <summary>The connection after a change, null for none, and whether the Slack links stay.</summary>
+        db.DailyChecks.RemoveRange(checks);
+    }
+
+    /// <summary>Deletes every tie, unsaved, and records it in the change list.</summary>
+    private async Task DeleteTiesAsync(Person admin, CancellationToken cancellationToken)
+    {
+        List<SlackTie> ties = await db.SlackTies.Include(tie => tie.Person).OrderBy(tie => tie.Id).ToListAsync(cancellationToken);
+        foreach (SlackTie tie in ties)
+            changes.Add(admin, OrganisationSettingChange.OfSlackTie(tie, isMade: false));
+
+        db.SlackTies.RemoveRange(ties);
+    }
+
+    private SlackSettings SettingsOf(SlackConnection? connection) => SlackSettings.From(connection, address.IsHttps ? SlackManifests.Of(address.Root!, connection is { HasDailyChecks: true }) : null);
+
+    /// <summary>The connection after a change, null for none, and whether the Slack links, ties and Daily checks stay.</summary>
     private readonly record struct ChangedConnection(SlackConnection? Connection, bool ShouldKeepLinks);
 }

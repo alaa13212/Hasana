@@ -344,4 +344,7 @@ public enum NoticeKind
 
     /// <summary>The assignee of a task sent it back to the Intake of a team the recipient triages for, with a note.</summary>
     ReturnedToIntake,
+
+    /// <summary>A Daily check came to be unable to run, which the recipient, a workspace admin, can repair.</summary>
+    DailyCheckBroken,
 }

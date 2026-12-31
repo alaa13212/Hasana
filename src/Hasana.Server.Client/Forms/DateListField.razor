@@ -1,0 +1,39 @@
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inherits ListFieldBase<DateOnly>
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Calendar is not null)
+{
+    <ListFieldFrame Id="@Id" Hint="@Hint" Field="Field" AddingRefusal="AddingRefusal">
+        <DatePicker Id="@Id" Label="@Label" ButtonLabel="@Localizer["SettingValue", Label.Isolated(), Localizer["AddDate"]]" Placeholder="@Localizer["AddDate"]" IsIconShown="true" TriggerClass="input-sm" IsForAdding="true"
+                    ValueChanged="PickAsync"/>
+        <RemovableChips TItem="DateOnly" Id="@Id" Items="Value.Order().ToList()" ItemKey="date => date.ToIsoDate()" ItemName="TextOf" OnRemove="ToggleAsync">
+            <bdi>@TextOf(context)</bdi>
+        </RemovableChips>
+    </ListFieldFrame>
+}
+
+@code {
+    /// <summary>The words that name the dates.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words shown under the dates.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>What a date before today is not added for.</summary>
+    [Parameter, EditorRequired]
+    public Refusal Passed { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, without which nothing shows.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private string TextOf(DateOnly date) => date.ToShortWeekdayAndDay(Calendar!.Today);
+
+    private Task PickAsync(DateOnly? picked) => picked is { } date ? AddAsync(date, date < Calendar!.Today ? Passed : null) : Task.CompletedTask;
+}

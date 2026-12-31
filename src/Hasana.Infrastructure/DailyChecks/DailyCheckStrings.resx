@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Daily check</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Overdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="FutureDue" xml:space="preserve">
+    <value>Future Due</value>
+  </data>
+  <data name="DailyUpdate" xml:space="preserve">
+    <value>Daily Update</value>
+  </data>
+  <data name="Mentions" xml:space="preserve">
+    <value>👀 Something still needs you today; see your row below:</value>
+  </data>
+  <data name="Praise" xml:space="preserve">
+    <value>🎉 Well done, everyone!</value>
+  </data>
+  <data name="PraiseNoDailyUpdate" xml:space="preserve">
+    <value>Every daily update is in.</value>
+  </data>
+  <data name="PraiseNoFutureDue" xml:space="preserve">
+    <value>Work is planned for today or later.</value>
+  </data>
+  <data name="PraiseOverdue" xml:space="preserve">
+    <value>No overdue tasks.</value>
+  </data>
+</root>

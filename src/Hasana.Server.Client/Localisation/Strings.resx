@@ -11218,7 +11218,7 @@
     <value>Reminder hour</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels.</value>
+    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels, and the Daily routine appears.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>A workspace admin turned push messages off for everyone.</value>
@@ -14056,7 +14056,7 @@
     <value>Notice channels</value>
   </data>
   <data name="NoticeChannelsIntro" xml:space="preserve">
-    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and what is sent.</value>
+    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and which of it is sent. A reminder of the Daily routine comes whatever you choose to be sent.</value>
   </data>
   <data name="NoticeChannelPush" xml:space="preserve">
     <value>Push</value>
@@ -14071,7 +14071,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone and never in a channel.</value>
+    <value>People who link their Slack account get messages from Hasana there, to them alone: what they choose of what arrives in their Inbox, and the reminder of the Daily routine. Only daily checks post in channels.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>Connected to the Slack workspace {0}.</value>
@@ -14089,7 +14089,7 @@
     <value>Disconnect Slack?</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept.</value>
+    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept. It also deletes every daily check and every choice of who someone in Slack is.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>Create the app</value>
@@ -14116,7 +14116,7 @@
     <value>Replace the keys</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>Keys of the same Slack workspace keep everyone’s links. Keys of another one delete them.</value>
+    <value>Keys of the same Slack workspace keep everyone’s links, the daily checks and the choices of who people in Slack are. Keys of another one delete them.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>Connect Slack</value>
@@ -14191,10 +14191,292 @@
     <value>Slack keys</value>
   </data>
   <data name="SlackMessagesHint" xml:space="preserve">
-    <value>Once Slack is connected, off stops its messages for everyone and drops those still waiting. Everyone’s links and choices are kept.</value>
+    <value>Once Slack is connected, off stops its messages for everyone, drops those still waiting and stops the reports of daily checks. Everyone’s links and choices are kept.</value>
   </data>
   <data name="SlackPrivateNamesHint" xml:space="preserve">
     <value>Slack keeps every message. While this is off, work that not everyone may read shows there without its name or text, such as “a private task”.</value>
+  </data>
+  <data name="DailyChecks" xml:space="preserve">
+    <value>Daily checks</value>
+  </data>
+  <data name="DailyChecksHint" xml:space="preserve">
+    <value>On each Working day, a report in a Slack channel shows how many open tasks each of its members has, how many of those are overdue, whether something is due later, and whether they posted in the channel that day. The figures count private tasks too, without naming any task. Hasana never stores what people write there. Slack keeps every report.</value>
+  </data>
+  <data name="DailyChecksOn" xml:space="preserve">
+    <value>Post daily checks</value>
+  </data>
+  <data name="DailyChecksSlackOff" xml:space="preserve">
+    <value>Slack messages are off for everyone in the organisation settings, so no report goes out until they are on again.</value>
+  </data>
+  <data name="DailyChecksInvite" xml:space="preserve">
+    <value>Invite the app to each channel: write /invite @Hasana there. It can post only where it is a member, and sees a private channel only then.</value>
+  </data>
+  <data name="DailyChecksKept" xml:space="preserve">
+    <value>Nothing is posted while daily checks are off. These are kept until you turn them on again.</value>
+  </data>
+  <data name="NoDailyChecks" xml:space="preserve">
+    <value>No daily checks yet.</value>
+  </data>
+  <data name="NewDailyCheck" xml:space="preserve">
+    <value>New daily check</value>
+  </data>
+  <data name="ChangeDailyCheckIn" xml:space="preserve">
+    <value>Change the daily check in {0}</value>
+  </data>
+  <data name="DeleteDailyCheckOf" xml:space="preserve">
+    <value>Delete the daily check in {0}</value>
+  </data>
+  <data name="DeleteDailyCheckTitle" xml:space="preserve">
+    <value>Delete the daily check?</value>
+  </data>
+  <data name="DeleteDailyCheckMessage" xml:space="preserve">
+    <value>No more reports are posted in {0}. Those already there stay in Slack.</value>
+  </data>
+  <data name="DailyCheckSettings" xml:space="preserve">
+    <value>{0}, in {1}</value>
+  </data>
+  <data name="DailyCheckFailed" xml:space="preserve">
+    <value>The last report failed</value>
+  </data>
+  <data name="DailyChecksSlackRefused" xml:space="preserve">
+    <value>Slack is not working: it refuses the organisation’s connection, so no report goes out until that is repaired.</value>
+  </data>
+  <data name="DailyCheckTriesAgain" xml:space="preserve">
+    <value>Hasana tries again on each Working day.</value>
+  </data>
+  <data name="DailyCheckSaveToLook" xml:space="preserve">
+    <value>To check now, open these settings with the pencil and save.</value>
+  </data>
+  <data name="DailyCheckNextReportTells" xml:space="preserve">
+    <value>The next report will show whether this is repaired.</value>
+  </data>
+  <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
+    <value>This check cannot run: the app is not in the channel. Write /invite @Hasana there.</value>
+  </data>
+  <data name="DailyCheckProblemPermissionMissing" xml:space="preserve">
+    <value>This check cannot run: the Slack app lacks a permission. The steps at the top of this section show how to add what is missing.</value>
+  </data>
+  <data name="DailyCheckProblemChannelArchived" xml:space="preserve">
+    <value>This check cannot run: the channel is archived. Unarchive it in Slack, or delete this check.</value>
+  </data>
+  <data name="DailyCheckProblemChannelNotFound" xml:space="preserve">
+    <value>This check cannot run: Slack does not show the app this channel. If the channel is private, write /invite @Hasana there. If it was deleted, delete this check.</value>
+  </data>
+  <data name="DailyCheckProblemPostingRestricted" xml:space="preserve">
+    <value>This check cannot run: only some may post in the channel. Let the app post there in the channel’s settings in Slack.</value>
+  </data>
+  <data name="DailyCheckProblemRefused" xml:space="preserve">
+    <value>This check cannot run: Slack refuses what it asks for. Ask an admin of your Slack workspace whether the app is restricted. The log of Hasana names Slack’s reason.</value>
+  </data>
+  <data name="DailyCheckTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="DailyCheckTimeHint" xml:space="preserve">
+    <value>On Working days, in the organisation’s time zone. If that time has passed today, the next report comes no earlier than the next Working day.</value>
+  </data>
+  <data name="DailyCheckLeftOut" xml:space="preserve">
+    <value>People left out</value>
+  </data>
+  <data name="DailyCheckLeftOutHint" xml:space="preserve">
+    <value>Never in this report, such as someone who only reads the channel.</value>
+  </data>
+  <data name="DailyCheckLeaveEmoji" xml:space="preserve">
+    <value>Leave emoji</value>
+  </data>
+  <data name="DailyCheckLeaveEmojiHint" xml:space="preserve">
+    <value>Whoever has one of these in their Slack status is not in the report. Only the emoji counts, not the words beside it. The workspace’s own emoji work too.</value>
+  </data>
+  <data name="AddEmoji" xml:space="preserve">
+    <value>Add an emoji</value>
+  </data>
+  <data name="EmojiName" xml:space="preserve">
+    <value>Name in Slack, such as :palm_tree:</value>
+  </data>
+  <data name="SkipDates" xml:space="preserve">
+    <value>Skip dates</value>
+  </data>
+  <data name="DailyCheckSkipDatesHint" xml:space="preserve">
+    <value>No report goes out on these dates, such as public holidays. They stay Working days everywhere else.</value>
+  </data>
+  <data name="AddDate" xml:space="preserve">
+    <value>Add a date</value>
+  </data>
+  <data name="MentionReasons" xml:space="preserve">
+    <value>Mention people in the report for</value>
+  </data>
+  <data name="MentionReasonsHint" xml:space="preserve">
+    <value>Each person is mentioned once. When nobody has a reason you chose, the report praises everyone. With none chosen, it does neither.</value>
+  </data>
+  <data name="MentionReasonNoDailyUpdate" xml:space="preserve">
+    <value>No daily update</value>
+  </data>
+  <data name="MentionReasonNoFutureDue" xml:space="preserve">
+    <value>No future due date</value>
+  </data>
+  <data name="MentionReasonOverdue" xml:space="preserve">
+    <value>Overdue tasks</value>
+  </data>
+  <data name="MentionsFor" xml:space="preserve">
+    <value>Mentions people for: {0}</value>
+  </data>
+  <data name="MentionsNobody" xml:space="preserve">
+    <value>Mentions nobody</value>
+  </data>
+  <data name="RefusalUnknownMentionReason" xml:space="preserve">
+    <value>Hasana does not know this reason to mention people. Reload the page and try again.</value>
+  </data>
+  <data name="DailyCheckPermissionsComplete" xml:space="preserve">
+    <value>The app has the permissions daily checks need.</value>
+  </data>
+  <data name="DailyCheckPermissionsMissing" xml:space="preserve">
+    <value>The app still lacks:</value>
+  </data>
+  <data name="DailyCheckStepPermissions" xml:space="preserve">
+    <value>In Slack, open the app’s page and, under OAuth &amp; Permissions, add these to its Bot Token Scopes:</value>
+  </data>
+  <data name="DailyCheckStepInstall" xml:space="preserve">
+    <value>Install the app to the workspace again, from the same page.</value>
+  </data>
+  <data name="DailyCheckStepToken" xml:space="preserve">
+    <value>If Slack gives you a new bot token, paste it below under “Replace the keys”.</value>
+  </data>
+  <data name="DailyCheckAskAgain" xml:space="preserve">
+    <value>Check again</value>
+  </data>
+  <data name="EnterTime" xml:space="preserve">
+    <value>Enter a time.</value>
+  </data>
+  <data name="SlackChannel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="ChooseSlackChannel" xml:space="preserve">
+    <value>Choose a channel</value>
+  </data>
+  <data name="FindSlackChannel" xml:space="preserve">
+    <value>Find a channel</value>
+  </data>
+  <data name="NoSlackChannels" xml:space="preserve">
+    <value>Slack shows the app no channels.</value>
+  </data>
+  <data name="SlackChannelWithoutApp" xml:space="preserve">
+    <value>App not invited</value>
+  </data>
+  <data name="SlackChannelUninvited" xml:space="preserve">
+    <value>Invite the app to this channel before the first report: write /invite @Hasana there.</value>
+  </data>
+  <data name="SlackChannelHint" xml:space="preserve">
+    <value>A private channel is listed only once the app was invited to it.</value>
+  </data>
+  <data name="OrganisationSettingDailyChecks" xml:space="preserve">
+    <value>Daily checks</value>
+  </data>
+  <data name="OrganisationSettingDailyCheck" xml:space="preserve">
+    <value>Daily check in a channel</value>
+  </data>
+  <data name="SlackTies" xml:space="preserve">
+    <value>People in Slack</value>
+  </data>
+  <data name="SlackTiesHint" xml:space="preserve">
+    <value>Say who a member of a channel is when they have not linked Slack themselves, so that the reports count their tasks. They get no messages from this. Hasana suggests the person whose email the Slack account has, if the app may read emails (users:read.email).</value>
+  </data>
+  <data name="SlackTieAccount" xml:space="preserve">
+    <value>{0} in Slack</value>
+  </data>
+  <data name="RemoveSlackTieOf" xml:space="preserve">
+    <value>Stop counting {0} as {1} in Slack</value>
+  </data>
+  <data name="UnrecognisedSlackAccounts" xml:space="preserve">
+    <value>Members Hasana does not recognise</value>
+  </data>
+  <data name="NoUnrecognisedSlackAccounts" xml:space="preserve">
+    <value>Hasana recognises every member of the channels.</value>
+  </data>
+  <data name="SuggestedSlackTie" xml:space="preserve">
+    <value>Has the email of {0}</value>
+  </data>
+  <data name="AcceptSlackTie" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="AcceptSlackTieOf" xml:space="preserve">
+    <value>Accept that {0} in Slack is {1}</value>
+  </data>
+  <data name="AcceptSlackTies" xml:space="preserve">
+    <value>Accept all suggestions</value>
+  </data>
+  <data name="ChoosePersonOfSlackAccount" xml:space="preserve">
+    <value>Choose who {0} in Slack is</value>
+  </data>
+  <data name="NobodyToTie" xml:space="preserve">
+    <value>Everyone has a Slack account already</value>
+  </data>
+  <data name="SlackTiesLeftOut" xml:space="preserve">
+    <value>These suggestions no longer held and were left out: {0}.</value>
+  </data>
+  <data name="ReadSlackAccountsAgain" xml:space="preserve">
+    <value>Read the members again</value>
+  </data>
+  <data name="SlackChannelsUnread" xml:space="preserve">
+    <value>Slack did not show the members of {0}. The app may have to be invited there again, or lack a permission.</value>
+  </data>
+  <data name="OrganisationSettingSlackTie" xml:space="preserve">
+    <value>Person in Slack for daily checks</value>
+  </data>
+  <data name="RefusalUnknownSlackAccount" xml:space="preserve">
+    <value>Slack no longer has this account, or no person uses it.</value>
+  </data>
+  <data name="RefusalPersonHasSlackAccount" xml:space="preserve">
+    <value>This person already has a Slack account in Hasana.</value>
+  </data>
+  <data name="RefusalUnknownSlackTie" xml:space="preserve">
+    <value>Someone removed this already, or the person linked Slack themselves.</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeftOut" xml:space="preserve">
+    <value>People left out of a daily check</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeaveEmoji" xml:space="preserve">
+    <value>Leave emoji of a daily check</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckSkipDates" xml:space="preserve">
+    <value>Skip dates of a daily check</value>
+  </data>
+  <data name="RefusalUnknownChannelMember" xml:space="preserve">
+    <value>Someone you left out is no longer in this channel. Take them off the list and try again.</value>
+  </data>
+  <data name="RefusalInvalidLeaveEmoji" xml:space="preserve">
+    <value>Write the emoji’s name as Slack does, such as :palm_tree:.</value>
+  </data>
+  <data name="RefusalTooManyLeaveEmoji" xml:space="preserve">
+    <value>A daily check can have at most 50 leave emoji.</value>
+  </data>
+  <data name="RefusalSkipDatePassed" xml:space="preserve">
+    <value>That date has passed. Choose today or a later date.</value>
+  </data>
+  <data name="RefusalTooManySkipDates" xml:space="preserve">
+    <value>There can be at most 366 skip dates.</value>
+  </data>
+  <data name="RefusalDailyChecksOff" xml:space="preserve">
+    <value>Daily checks are off. Turn them on first.</value>
+  </data>
+  <data name="RefusalMissingSlackChannel" xml:space="preserve">
+    <value>Choose a channel.</value>
+  </data>
+  <data name="RefusalUnknownSlackChannel" xml:space="preserve">
+    <value>Slack no longer shows the app this channel. Choose another, or invite the app to it.</value>
+  </data>
+  <data name="RefusalDailyCheckChannelTaken" xml:space="preserve">
+    <value>This channel already has a daily check.</value>
+  </data>
+  <data name="RefusalUnknownDailyCheck" xml:space="preserve">
+    <value>Someone deleted this daily check.</value>
+  </data>
+  <data name="RefusalDailyCheckChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this daily check meanwhile. It now shows what they set; change it again if you need to.</value>
+  </data>
+  <data name="RefusalSlackPermissionMissing" xml:space="preserve">
+    <value>The Slack app lacks a permission daily checks need.</value>
+  </data>
+  <data name="RefusalSlackRequestRefused" xml:space="preserve">
+    <value>Slack refused to answer the app. An admin of the Slack workspace may have to allow it.</value>
   </data>
   <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
     <value>There is no such notice channel.</value>
@@ -15505,7 +15787,7 @@
     <value>Follow pull requests from the tasks they belong to.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
-    <value>Send notices to people in Slack.</value>
+    <value>Send notices to people in Slack and post daily checks in its channels.</value>
   </data>
   <data name="SettingsAboutAgentConnections" xml:space="preserve">
     <value>See the agents connected to the workspace and end their access.</value>
@@ -16760,5 +17042,323 @@
   </data>
   <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>Passes</value>
+  </data>
+  <data name="DailyRoutine" xml:space="preserve">
+    <value>Daily routine</value>
+  </data>
+  <data name="DailyRoutineRing" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done</value>
+  </data>
+  <data name="DailyRoutineRingDone" xml:space="preserve">
+    <value>Daily routine: all done</value>
+  </data>
+  <data name="DailyRoutineDone" xml:space="preserve">
+    <value>All done for today</value>
+  </data>
+  <data name="DailyRoutineSkip" xml:space="preserve">
+    <value>Skip today</value>
+  </data>
+  <data name="DailyRoutineStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="DailyRoutineNext" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="DailyRoutineNextStep" xml:space="preserve">
+    <value>Next: {0}</value>
+  </data>
+  <data name="DailyRoutineStepFinished" xml:space="preserve">
+    <value>Step done: {0}</value>
+  </data>
+  <data name="DailyRoutineStepDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DailyRoutineNothingPlanned" xml:space="preserve">
+    <value>Nothing planned</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>Look at the Inbox</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>Deal with late tasks</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>Answer what waits</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>Plan work for today or later</value>
+  </data>
+  <data name="DailyRoutineAudienceEveryone" xml:space="preserve">
+    <value>Everyone but Guests</value>
+  </data>
+  <data name="DailyRoutineAudienceChosenTeams" xml:space="preserve">
+    <value>Chosen teams</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutine" xml:space="preserve">
+    <value>Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutinePeople" xml:space="preserve">
+    <value>Who has the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSteps" xml:space="preserve">
+    <value>Steps of the Daily routine</value>
+  </data>
+  <data name="DailyRoutineHint" xml:space="preserve">
+    <value>On Working days, a ring at the top of Hasana leads people through these steps from the Reminder hour on. Nobody else sees how far a person is.</value>
+  </data>
+  <data name="DailyRoutineTeams" xml:space="preserve">
+    <value>Teams with the Daily routine</value>
+  </data>
+  <data name="DailyRoutineTeamsHint" xml:space="preserve">
+    <value>Their leads, Dispatchers and members have it, their Guests do not. A sub-team has it only when it is chosen itself.</value>
+  </data>
+  <data name="DailyRoutineTeamsGone" xml:space="preserve">
+    <value>Nobody has the Daily routine now: no chosen team is in use any more. Choose another team.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutStep" xml:space="preserve">
+    <value>Choose at least one step for the Daily routine.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutTeam" xml:space="preserve">
+    <value>Choose at least one team that has the Daily routine.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineStep" xml:space="preserve">
+    <value>Hasana does not know this step. Reload the page and try again.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineAudience" xml:space="preserve">
+    <value>Hasana does not know this choice. Reload the page and try again.</value>
+  </data>
+  <data name="DailyRoutineMinutesZero" xml:space="preserve">
+    <value>Less than a minute left</value>
+  </data>
+  <data name="DailyRoutineMinutesOne" xml:space="preserve">
+    <value>About 1 minute left</value>
+  </data>
+  <data name="DailyRoutineMinutesTwo" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesFew" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesMany" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineMinutesOther" xml:space="preserve">
+    <value>About {0} minutes left</value>
+  </data>
+  <data name="DailyRoutineLeftInboxZero" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOne" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxTwo" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxFew" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxMany" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOther" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksZero" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOne" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksTwo" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksFew" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksMany" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOther" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersZero" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOne" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersTwo" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersFew" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersMany" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
+    <value>{0} waiting</value>
+  </data>
+  <data name="DailyRoutineStepTodaysUpdate" xml:space="preserve">
+    <value>Write what you will do today</value>
+  </data>
+  <data name="DailyRoutineNotWritten" xml:space="preserve">
+    <value>Not written</value>
+  </data>
+  <data name="TodaysUpdateTitle" xml:space="preserve">
+    <value>What will you do today?</value>
+  </data>
+  <data name="TodaysUpdatePlaceholder" xml:space="preserve">
+    <value>Write one line for each thing you will do today</value>
+  </data>
+  <data name="TodaysUpdateHint" xml:space="preserve">
+    <value>Only you can read it, and it is gone tomorrow. Hasana posts it nowhere.</value>
+  </data>
+  <data name="TodaysUpdateSave" xml:space="preserve">
+    <value>Save and copy for Slack</value>
+  </data>
+  <data name="TodaysUpdateSaved" xml:space="preserve">
+    <value>Today's update is saved</value>
+  </data>
+  <data name="TodaysUpdateCopied" xml:space="preserve">
+    <value>Saved and copied. Paste it in Slack.</value>
+  </data>
+  <data name="TodaysUpdateNotCopied" xml:space="preserve">
+    <value>Saved, but the browser did not let Hasana copy it. Copy the text yourself.</value>
+  </data>
+  <data name="RefusalEmptyTodaysUpdate" xml:space="preserve">
+    <value>Write what you will do today first.</value>
+  </data>
+  <data name="RefusalTodaysUpdateTooLong" xml:space="preserve">
+    <value>The text is too long. Shorten it and save again.</value>
+  </data>
+  <data name="RefusalTodaysUpdateClosed" xml:space="preserve">
+    <value>This text cannot be saved now: the day has ended, you skipped today, or it is not part of your Daily routine. Copy it if you still need it.</value>
+  </data>
+  <data name="RefusalTodaysUpdateSavedMeanwhile" xml:space="preserve">
+    <value>You saved another text meanwhile, on another device or page. Save to replace it with this one, or discard this one.</value>
+  </data>
+  <data name="TodaysUpdateSavedText" xml:space="preserve">
+    <value>The saved text</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineDeadline" xml:space="preserve">
+    <value>Deadline of the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineReminder" xml:space="preserve">
+    <value>Reminder of the Daily routine</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSkipDates" xml:space="preserve">
+    <value>Skip dates of the Daily routine</value>
+  </data>
+  <data name="DailyRoutineDeadlineHint" xml:space="preserve">
+    <value>In the organisation’s time zone. It can still be finished later that day.</value>
+  </data>
+  <data name="DailyRoutineReminderHint" xml:space="preserve">
+    <value>One message through people’s notice channels, only to those with something left. A time that has passed today counts from the next Working day.</value>
+  </data>
+  <data name="DailyRoutineSkipDatesHint" xml:space="preserve">
+    <value>Nobody has the Daily routine on these dates, such as public holidays. They stay Working days everywhere else.</value>
+  </data>
+  <data name="DailyRoutineReminderNone" xml:space="preserve">
+    <value>No reminder</value>
+  </data>
+  <data name="DailyRoutineReminderQuarterHour" xml:space="preserve">
+    <value>15 minutes before</value>
+  </data>
+  <data name="DailyRoutineReminderHalfHour" xml:space="preserve">
+    <value>30 minutes before</value>
+  </data>
+  <data name="DailyRoutineReminderHour" xml:space="preserve">
+    <value>1 hour before</value>
+  </data>
+  <data name="RefusalDailyRoutineTimesTooEarly" xml:space="preserve">
+    <value>The reminder, or the deadline when there is none, must come after the Reminder hour. Choose a later deadline or an earlier Reminder hour.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineReminder" xml:space="preserve">
+    <value>Hasana does not know this choice. Reload the page and try again.</value>
+  </data>
+  <data name="DailyRoutinePreview" xml:space="preserve">
+    <value>A person’s day</value>
+  </data>
+  <data name="DailyRoutinePreviewOff" xml:space="preserve">
+    <value>The Daily routine is off: nobody sees a ring or gets a reminder.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingZero" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOne" xml:space="preserve">
+    <value>The ring appears with {0} step, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingTwo" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingFew" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingMany" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOther" xml:space="preserve">
+    <value>The ring appears with {0} steps, without a message.</value>
+  </data>
+  <data name="DailyRoutinePreviewReminder" xml:space="preserve">
+    <value>If something is left, the ring takes the warning colour and one message goes out through their notice channels.</value>
+  </data>
+  <data name="DailyRoutinePreviewQuiet" xml:space="preserve">
+    <value>It goes quiet. The routine can still be finished until midnight.</value>
+  </data>
+  <data name="DailyRoutinePreviewDeadline" xml:space="preserve">
+    <value>The deadline passes without a reminder. The routine can still be finished until midnight.</value>
+  </data>
+  <data name="DailyRoutinePreviewNext" xml:space="preserve">
+    <value>Next day</value>
+  </data>
+  <data name="DailyRoutinePreviewClean" xml:space="preserve">
+    <value>The next Working day starts clean.</value>
+  </data>
+  <data name="DailyRoutineMinutesShort" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="DailyRoutineDeadlineAt" xml:space="preserve">
+    <value>Finish by {0}</value>
+  </data>
+  <data name="DailyRoutineDeadlinePassed" xml:space="preserve">
+    <value>The deadline was {0}. Finishing late is fine.</value>
+  </data>
+  <data name="DailyRoutineDeadlineInZero" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOne" xml:space="preserve">
+    <value>Finish by {0}, in {1} minute</value>
+  </data>
+  <data name="DailyRoutineDeadlineInTwo" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInFew" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInMany" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOther" xml:space="preserve">
+    <value>Finish by {0}, in {1} minutes</value>
+  </data>
+  <data name="DailyRoutineRingWarningZero" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningOne" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minute until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningTwo" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningFew" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningMany" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
+  </data>
+  <data name="DailyRoutineRingWarningOther" xml:space="preserve">
+    <value>Daily routine: {0} of {1} steps done, {2} minutes until the deadline</value>
   </data>
 </root>

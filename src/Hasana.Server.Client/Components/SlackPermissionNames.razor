@@ -1,0 +1,12 @@
+<span class="inline-flex flex-wrap gap-1">
+    @foreach (string name in Names)
+    {
+        <code class="badge badge-ghost badge-sm" dir="ltr">@name</code>
+    }
+</span>
+
+@code {
+    /// <summary>The permissions, by Slack's names of them.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<string> Names { get; set; }
+}

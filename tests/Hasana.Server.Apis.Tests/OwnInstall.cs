@@ -21,7 +21,7 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
     private const string TEST = "own_test";
 
     /// <summary>The tables of which every test finds only its own rows.</summary>
-    private static readonly HashSet<string> SETTINGS = ["git_hub_connections", "group_mappings", ORGANISATIONS, PEOPLE, "seen_groups", "sign_in_providers", "slack_connections", "tags", "turnstile_keys", "used_sums", "weekly_capacity_defaults", "wrong_password_counts"];
+    private static readonly HashSet<string> SETTINGS = ["daily_checks", "git_hub_connections", "group_mappings", ORGANISATIONS, PEOPLE, "seen_groups", "sign_in_providers", "slack_connections", "slack_ties", "tags", "turnstile_keys", "used_sums", "weekly_capacity_defaults", "wrong_password_counts"];
 
     /// <summary>The tables of which each test may use the names another uses.</summary>
     private static readonly string[] NAMED = [.. SETTINGS, "asana_goal_teams", "asana_goals", "asana_portfolios", "asana_projects", "asana_users", "raw_items", "slack_links"];

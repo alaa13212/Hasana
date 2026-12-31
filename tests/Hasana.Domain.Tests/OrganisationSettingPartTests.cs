@@ -1,4 +1,5 @@
 using System.Reflection;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 
@@ -31,6 +32,11 @@ public sealed class OrganisationSettingPartTests
         Language => Language.ARABIC,
         IReadOnlyList<DayOfWeek> => new[] { DayOfWeek.Friday },
         IReadOnlyList<string> => new[] { "Scope changed" },
+        IReadOnlyList<long> => new[] { 1L },
+        DailyRoutineAudience => DailyRoutineAudience.ChosenTeams,
+        TimeOnly time => time.AddMinutes(45),
+        DailyRoutineReminder => DailyRoutineReminder.Hour,
+        IReadOnlyList<DateOnly> => new[] { new DateOnly(2026, 12, 25) },
         _ => throw new NotSupportedException($"Say what another {value?.GetType().Name} is."),
     };
 }

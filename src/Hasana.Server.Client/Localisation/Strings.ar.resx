@@ -11218,7 +11218,7 @@
     <value>ساعة التذكير</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل عبر قنوات الإشعارات ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
+    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل عبر قنوات الإشعارات ابتداءً من هذه الساعة بتوقيت المنظمة، وعندها يظهر الروتين اليومي.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع.</value>
@@ -14056,7 +14056,7 @@
     <value>قنوات الإشعارات</value>
   </data>
   <data name="NoticeChannelsIntro" xml:space="preserve">
-    <value>يمكن أن يصلك ما يأتي إلى الوارد خارج Hasana أيضًا. اختر أين يصلك وماذا يُرسَل.</value>
+    <value>يمكن أن يصلك ما يأتي إلى الوارد خارج Hasana أيضًا. اختر أين يصلك وما يُرسَل منه. أما التذكير بالروتين اليومي فيصلك أيًّا كان ما اخترت إرساله.</value>
   </data>
   <data name="NoticeChannelPush" xml:space="preserve">
     <value>الفورية</value>
@@ -14071,7 +14071,7 @@
     <value>Slack</value>
   </data>
   <data name="SlackIntro" xml:space="preserve">
-    <value>من يربط حسابه في Slack يصله ما يأتي إلى الوارد رسائلَ من Hasana، إليه وحده وليس في أي قناة.</value>
+    <value>من يربط حسابه في Slack تصله فيه رسائل من Hasana، إليه وحده: ما يختاره مما يأتي إلى الوارد، والتذكير بالروتين اليومي. ولا يُنشر في القنوات إلا المتابعة اليومية.</value>
   </data>
   <data name="SlackConnectedTo" xml:space="preserve">
     <value>متصل بمساحة عمل {0} في Slack.</value>
@@ -14089,7 +14089,7 @@
     <value>قطع الاتصال مع Slack؟</value>
   </data>
   <data name="SlackDisconnectMessage" xml:space="preserve">
-    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة.</value>
+    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة. ويحذف أيضًا كل متابعة يومية وكل اختيار لمن يكون الأشخاص في Slack.</value>
   </data>
   <data name="SlackCreateApp" xml:space="preserve">
     <value>إنشاء التطبيق</value>
@@ -14116,7 +14116,7 @@
     <value>استبدال المفاتيح</value>
   </data>
   <data name="SlackPasteKeysHint" xml:space="preserve">
-    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع، وتحذفه مفاتيح مساحة أخرى.</value>
+    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع والمتابعة اليومية واختيارات من يكون الأشخاص في Slack، وتحذفها كلها مفاتيح مساحة أخرى.</value>
   </data>
   <data name="SlackConnectWorkspace" xml:space="preserve">
     <value>ربط Slack</value>
@@ -14191,10 +14191,292 @@
     <value>مفاتيح Slack</value>
   </data>
   <data name="SlackMessagesHint" xml:space="preserve">
-    <value>بعد ربط Slack، إيقافها يوقف رسائله للجميع ويُسقط ما ينتظر الإرسال منها. ويبقى ربط الجميع واختياراتهم محفوظة.</value>
+    <value>بعد ربط Slack، إيقافها يوقف رسائله للجميع ويُسقط ما ينتظر الإرسال منها ويوقف تقارير المتابعة اليومية. ويبقى ربط الجميع واختياراتهم محفوظة.</value>
   </data>
   <data name="SlackPrivateNamesHint" xml:space="preserve">
     <value>يحتفظ Slack بكل رسالة. وما دام هذا متوقفًا تظهر فيه الأعمال التي لا يحق للجميع قراءتها بلا اسمها ونصها، مثل «مهمة خاصة».</value>
+  </data>
+  <data name="DailyChecks" xml:space="preserve">
+    <value>المتابعة اليومية</value>
+  </data>
+  <data name="DailyChecksHint" xml:space="preserve">
+    <value>في كل يوم عمل يُظهر تقرير في قناة Slack عدد المهام المفتوحة لكل عضو فيها، وكم منها متأخر، وهل لديه ما يُستحق لاحقًا، وهل نشر في القناة ذلك اليوم. وتشمل الأرقام المهام الخاصة أيضًا دون ذكر اسم أي مهمة. ولا يخزّن Hasana أبدًا ما يُكتب فيها. ويحتفظ Slack بكل تقرير.</value>
+  </data>
+  <data name="DailyChecksOn" xml:space="preserve">
+    <value>نشر المتابعة اليومية</value>
+  </data>
+  <data name="DailyChecksSlackOff" xml:space="preserve">
+    <value>رسائل Slack متوقفة للجميع في إعدادات المنظمة، فلا يُنشر أي تقرير حتى تُشغَّل من جديد.</value>
+  </data>
+  <data name="DailyChecksInvite" xml:space="preserve">
+    <value>ادعُ التطبيق إلى كل قناة بكتابة ‎/invite @Hasana‎ فيها. فلا ينشر إلا حيث هو عضو، ولا يرى القناة الخاصة إلا بعد ذلك.</value>
+  </data>
+  <data name="DailyChecksKept" xml:space="preserve">
+    <value>لا يُنشر شيء ما دامت المتابعة اليومية متوقفة. وتبقى هذه محفوظة حتى تشغّلها من جديد.</value>
+  </data>
+  <data name="NoDailyChecks" xml:space="preserve">
+    <value>لا توجد متابعة يومية بعد.</value>
+  </data>
+  <data name="NewDailyCheck" xml:space="preserve">
+    <value>متابعة يومية جديدة</value>
+  </data>
+  <data name="ChangeDailyCheckIn" xml:space="preserve">
+    <value>تعديل المتابعة اليومية في {0}</value>
+  </data>
+  <data name="DeleteDailyCheckOf" xml:space="preserve">
+    <value>حذف المتابعة اليومية في {0}</value>
+  </data>
+  <data name="DeleteDailyCheckTitle" xml:space="preserve">
+    <value>حذف المتابعة اليومية؟</value>
+  </data>
+  <data name="DeleteDailyCheckMessage" xml:space="preserve">
+    <value>لن تُنشر تقارير أخرى في {0}. ويبقى ما نُشر منها في Slack.</value>
+  </data>
+  <data name="DailyCheckSettings" xml:space="preserve">
+    <value>{0}، بلغة {1}</value>
+  </data>
+  <data name="DailyCheckFailed" xml:space="preserve">
+    <value>فشل التقرير الأخير</value>
+  </data>
+  <data name="DailyChecksSlackRefused" xml:space="preserve">
+    <value>لا يعمل Slack: فهو يرفض اتصال المنظمة، ولن يُنشر أي تقرير حتى يُصلَح.</value>
+  </data>
+  <data name="DailyCheckTriesAgain" xml:space="preserve">
+    <value>يحاول Hasana من جديد في كل يوم عمل.</value>
+  </data>
+  <data name="DailyCheckSaveToLook" xml:space="preserve">
+    <value>للتحقق الآن، افتح هذه الإعدادات بأيقونة القلم واحفظها.</value>
+  </data>
+  <data name="DailyCheckNextReportTells" xml:space="preserve">
+    <value>سيبيّن التقرير التالي هل أُصلح ذلك.</value>
+  </data>
+  <data name="DailyCheckProblemAppNotInChannel" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: التطبيق ليس في القناة. اكتب ‎/invite @Hasana‎ فيها.</value>
+  </data>
+  <data name="DailyCheckProblemPermissionMissing" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: تنقص تطبيق Slack صلاحية. تبيّن الخطوات في أعلى هذا القسم كيف تضيف ما ينقص.</value>
+  </data>
+  <data name="DailyCheckProblemChannelArchived" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: القناة مؤرشفة. ألغِ أرشفتها في Slack أو احذف هذه المتابعة.</value>
+  </data>
+  <data name="DailyCheckProblemChannelNotFound" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: لا يُظهر Slack هذه القناة للتطبيق. إن كانت خاصة، فاكتب ‎/invite @Hasana‎ فيها. وإن كانت قد حُذفت، فاحذف هذه المتابعة.</value>
+  </data>
+  <data name="DailyCheckProblemPostingRestricted" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: النشر في القناة مقصور على بعض الأعضاء. اسمح للتطبيق بالنشر من إعدادات القناة في Slack.</value>
+  </data>
+  <data name="DailyCheckProblemRefused" xml:space="preserve">
+    <value>لا يمكن إجراء هذه المتابعة: يرفض Slack ما تطلبه. اسأل أحد مسؤولي مساحة عملك في Slack هل التطبيق مقيَّد. ويذكر سجل Hasana سبب Slack.</value>
+  </data>
+  <data name="DailyCheckTime" xml:space="preserve">
+    <value>الوقت</value>
+  </data>
+  <data name="DailyCheckTimeHint" xml:space="preserve">
+    <value>في أيام العمل، بحسب المنطقة الزمنية للمنظمة. وإن كان هذا الوقت قد مضى اليوم فلن يأتي التقرير التالي قبل يوم العمل القادم.</value>
+  </data>
+  <data name="DailyCheckLeftOut" xml:space="preserve">
+    <value>المستثنَون</value>
+  </data>
+  <data name="DailyCheckLeftOutHint" xml:space="preserve">
+    <value>لا يظهرون في هذا التقرير أبدًا، كمن يكتفي بقراءة القناة.</value>
+  </data>
+  <data name="DailyCheckLeaveEmoji" xml:space="preserve">
+    <value>رموز الإجازة</value>
+  </data>
+  <data name="DailyCheckLeaveEmojiHint" xml:space="preserve">
+    <value>من كان في حالته على Slack أحد هذه الرموز لا يظهر في التقرير. والعبرة بالرمز وحده لا بالكلام المكتوب بجانبه. وتصلح أيضًا الرموز الخاصة بمساحة العمل.</value>
+  </data>
+  <data name="AddEmoji" xml:space="preserve">
+    <value>إضافة رمز</value>
+  </data>
+  <data name="EmojiName" xml:space="preserve">
+    <value>اسمه في Slack، مثل ‎:palm_tree:‎</value>
+  </data>
+  <data name="SkipDates" xml:space="preserve">
+    <value>أيام بلا تقرير</value>
+  </data>
+  <data name="DailyCheckSkipDatesHint" xml:space="preserve">
+    <value>لا يُنشر تقرير في هذه التواريخ، كالعطل الرسمية. وتبقى أيام عمل في كل ما عدا ذلك.</value>
+  </data>
+  <data name="AddDate" xml:space="preserve">
+    <value>إضافة تاريخ</value>
+  </data>
+  <data name="MentionReasons" xml:space="preserve">
+    <value>الإشارة إلى الأشخاص في التقرير بسبب</value>
+  </data>
+  <data name="MentionReasonsHint" xml:space="preserve">
+    <value>يُشار إلى كل شخص مرة واحدة. وإن لم ينطبق على أحد سبب اخترته، أثنى التقرير على الجميع. وإن لم تختر أي سبب، فلا إشارة ولا ثناء.</value>
+  </data>
+  <data name="MentionReasonNoDailyUpdate" xml:space="preserve">
+    <value>لا تحديث يومي</value>
+  </data>
+  <data name="MentionReasonNoFutureDue" xml:space="preserve">
+    <value>لا تاريخ استحقاق قادم</value>
+  </data>
+  <data name="MentionReasonOverdue" xml:space="preserve">
+    <value>مهام متأخرة</value>
+  </data>
+  <data name="MentionsFor" xml:space="preserve">
+    <value>يُشار إلى الأشخاص بسبب: {0}</value>
+  </data>
+  <data name="MentionsNobody" xml:space="preserve">
+    <value>لا يُشار إلى أحد</value>
+  </data>
+  <data name="RefusalUnknownMentionReason" xml:space="preserve">
+    <value>لا يعرف Hasana هذا السبب للإشارة إلى الأشخاص. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="DailyCheckPermissionsComplete" xml:space="preserve">
+    <value>لدى التطبيق الصلاحيات التي تحتاج إليها المتابعة اليومية.</value>
+  </data>
+  <data name="DailyCheckPermissionsMissing" xml:space="preserve">
+    <value>ما زال ينقص التطبيق:</value>
+  </data>
+  <data name="DailyCheckStepPermissions" xml:space="preserve">
+    <value>افتح صفحة التطبيق في Slack، وضمن OAuth &amp; Permissions أضف ما يلي إلى Bot Token Scopes:</value>
+  </data>
+  <data name="DailyCheckStepInstall" xml:space="preserve">
+    <value>ثبّت التطبيق في مساحة العمل من جديد، من الصفحة نفسها.</value>
+  </data>
+  <data name="DailyCheckStepToken" xml:space="preserve">
+    <value>إن أعطاك Slack رمز روبوت جديدًا فالصقه أدناه ضمن «استبدال المفاتيح».</value>
+  </data>
+  <data name="DailyCheckAskAgain" xml:space="preserve">
+    <value>التحقق من جديد</value>
+  </data>
+  <data name="EnterTime" xml:space="preserve">
+    <value>أدخل وقتًا.</value>
+  </data>
+  <data name="SlackChannel" xml:space="preserve">
+    <value>القناة</value>
+  </data>
+  <data name="ChooseSlackChannel" xml:space="preserve">
+    <value>اختر قناة</value>
+  </data>
+  <data name="FindSlackChannel" xml:space="preserve">
+    <value>ابحث عن قناة</value>
+  </data>
+  <data name="NoSlackChannels" xml:space="preserve">
+    <value>لا يُظهر Slack للتطبيق أي قناة.</value>
+  </data>
+  <data name="SlackChannelWithoutApp" xml:space="preserve">
+    <value>لم يُدعَ التطبيق</value>
+  </data>
+  <data name="SlackChannelUninvited" xml:space="preserve">
+    <value>ادعُ التطبيق إلى هذه القناة قبل أول تقرير بكتابة ‎/invite @Hasana‎ فيها.</value>
+  </data>
+  <data name="SlackChannelHint" xml:space="preserve">
+    <value>لا تظهر القناة الخاصة هنا إلا بعد دعوة التطبيق إليها.</value>
+  </data>
+  <data name="OrganisationSettingDailyChecks" xml:space="preserve">
+    <value>المتابعة اليومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheck" xml:space="preserve">
+    <value>متابعة يومية في قناة</value>
+  </data>
+  <data name="SlackTies" xml:space="preserve">
+    <value>الأشخاص في Slack</value>
+  </data>
+  <data name="SlackTiesHint" xml:space="preserve">
+    <value>حدّد من يكون عضو القناة إن لم يربط حسابه في Slack بنفسه، لتَعُدّ التقارير مهامه. ولا تصله بذلك أي رسائل. ويقترح Hasana الشخص الذي يحمل حساب Slack بريده الإلكتروني، إن كان للتطبيق أن يقرأ البريد (users:read.email).</value>
+  </data>
+  <data name="SlackTieAccount" xml:space="preserve">
+    <value>{0} في Slack</value>
+  </data>
+  <data name="RemoveSlackTieOf" xml:space="preserve">
+    <value>إلغاء اعتبار {0} هو {1} في Slack</value>
+  </data>
+  <data name="UnrecognisedSlackAccounts" xml:space="preserve">
+    <value>أعضاء لا يتعرّف عليهم Hasana</value>
+  </data>
+  <data name="NoUnrecognisedSlackAccounts" xml:space="preserve">
+    <value>يتعرّف Hasana على جميع أعضاء القنوات.</value>
+  </data>
+  <data name="SuggestedSlackTie" xml:space="preserve">
+    <value>يحمل البريد الإلكتروني لـ {0}</value>
+  </data>
+  <data name="AcceptSlackTie" xml:space="preserve">
+    <value>قبول</value>
+  </data>
+  <data name="AcceptSlackTieOf" xml:space="preserve">
+    <value>قبول أن {0} في Slack هو {1}</value>
+  </data>
+  <data name="AcceptSlackTies" xml:space="preserve">
+    <value>قبول كل الاقتراحات</value>
+  </data>
+  <data name="ChoosePersonOfSlackAccount" xml:space="preserve">
+    <value>اختر من يكون {0} في Slack</value>
+  </data>
+  <data name="NobodyToTie" xml:space="preserve">
+    <value>لكل شخص حساب في Slack بالفعل</value>
+  </data>
+  <data name="SlackTiesLeftOut" xml:space="preserve">
+    <value>لم تعد هذه الاقتراحات صحيحة فتُركت: {0}.</value>
+  </data>
+  <data name="ReadSlackAccountsAgain" xml:space="preserve">
+    <value>قراءة الأعضاء من جديد</value>
+  </data>
+  <data name="SlackChannelsUnread" xml:space="preserve">
+    <value>لم يُظهر Slack أعضاء {0}. قد يلزم أن تدعو التطبيق إليها من جديد، أو قد تنقصه صلاحية.</value>
+  </data>
+  <data name="OrganisationSettingSlackTie" xml:space="preserve">
+    <value>شخص في Slack للمتابعة اليومية</value>
+  </data>
+  <data name="RefusalUnknownSlackAccount" xml:space="preserve">
+    <value>لم يعد هذا الحساب موجودًا في Slack، أو لا يستخدمه شخص.</value>
+  </data>
+  <data name="RefusalPersonHasSlackAccount" xml:space="preserve">
+    <value>لهذا الشخص حساب Slack في Hasana بالفعل.</value>
+  </data>
+  <data name="RefusalUnknownSlackTie" xml:space="preserve">
+    <value>أزال شخص ما هذا بالفعل، أو ربط الشخص حسابه في Slack بنفسه.</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeftOut" xml:space="preserve">
+    <value>المستثنَون من متابعة يومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckLeaveEmoji" xml:space="preserve">
+    <value>رموز الإجازة في متابعة يومية</value>
+  </data>
+  <data name="OrganisationSettingDailyCheckSkipDates" xml:space="preserve">
+    <value>أيام بلا تقرير في متابعة يومية</value>
+  </data>
+  <data name="RefusalUnknownChannelMember" xml:space="preserve">
+    <value>أحد من استثنيتهم لم يعد في هذه القناة. أزله من القائمة وحاول من جديد.</value>
+  </data>
+  <data name="RefusalInvalidLeaveEmoji" xml:space="preserve">
+    <value>اكتب اسم الرمز كما يكتبه Slack، مثل ‎:palm_tree:‎.</value>
+  </data>
+  <data name="RefusalTooManyLeaveEmoji" xml:space="preserve">
+    <value>لا تزيد رموز الإجازة في المتابعة اليومية على 50 رمزًا.</value>
+  </data>
+  <data name="RefusalSkipDatePassed" xml:space="preserve">
+    <value>مضى هذا التاريخ. اختر اليوم أو تاريخًا بعده.</value>
+  </data>
+  <data name="RefusalTooManySkipDates" xml:space="preserve">
+    <value>لا تزيد التواريخ على 366 تاريخًا.</value>
+  </data>
+  <data name="RefusalDailyChecksOff" xml:space="preserve">
+    <value>المتابعة اليومية متوقفة. شغّلها أولًا.</value>
+  </data>
+  <data name="RefusalMissingSlackChannel" xml:space="preserve">
+    <value>اختر قناة.</value>
+  </data>
+  <data name="RefusalUnknownSlackChannel" xml:space="preserve">
+    <value>لم يعد Slack يُظهر هذه القناة للتطبيق. اختر غيرها أو ادعُ التطبيق إليها.</value>
+  </data>
+  <data name="RefusalDailyCheckChannelTaken" xml:space="preserve">
+    <value>لهذه القناة متابعة يومية بالفعل.</value>
+  </data>
+  <data name="RefusalUnknownDailyCheck" xml:space="preserve">
+    <value>حذف شخص ما هذه المتابعة اليومية.</value>
+  </data>
+  <data name="RefusalDailyCheckChangedMeanwhile" xml:space="preserve">
+    <value>عدّل شخص آخر هذه المتابعة اليومية في هذه الأثناء. ويظهر الآن ما ضبطه، فعدّلها من جديد إن لزم.</value>
+  </data>
+  <data name="RefusalSlackPermissionMissing" xml:space="preserve">
+    <value>ينقص تطبيق Slack صلاحية تحتاج إليها المتابعة اليومية.</value>
+  </data>
+  <data name="RefusalSlackRequestRefused" xml:space="preserve">
+    <value>رفض Slack الرد على التطبيق. قد يلزم أن يسمح بذلك أحد مسؤولي مساحة العمل في Slack.</value>
   </data>
   <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
     <value>لا توجد قناة إشعارات كهذه.</value>
@@ -15505,7 +15787,7 @@
     <value>تابع طلبات الدمج من المهام التي تخصها.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
-    <value>أرسل الإشعارات إلى الأشخاص في Slack.</value>
+    <value>أرسل الإشعارات إلى الأشخاص في Slack وانشر المتابعة اليومية في قنواته.</value>
   </data>
   <data name="SettingsAboutAgentConnections" xml:space="preserve">
     <value>اطّلع على الوكلاء المرتبطين بمساحة العمل وأنهِ وصولهم.</value>
@@ -16760,5 +17042,323 @@
   </data>
   <data name="RuleTrialMarkPasses" xml:space="preserve">
     <value>مستوفى</value>
+  </data>
+  <data name="DailyRoutine" xml:space="preserve">
+    <value>الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineRing" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات</value>
+  </data>
+  <data name="DailyRoutineRingDone" xml:space="preserve">
+    <value>الروتين اليومي: اكتمل</value>
+  </data>
+  <data name="DailyRoutineDone" xml:space="preserve">
+    <value>اكتملت خطوات اليوم</value>
+  </data>
+  <data name="DailyRoutineSkip" xml:space="preserve">
+    <value>تخطَّ اليوم</value>
+  </data>
+  <data name="DailyRoutineStart" xml:space="preserve">
+    <value>ابدأ</value>
+  </data>
+  <data name="DailyRoutineNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="DailyRoutineNextStep" xml:space="preserve">
+    <value>التالي: {0}</value>
+  </data>
+  <data name="DailyRoutineStepFinished" xml:space="preserve">
+    <value>اكتملت الخطوة: {0}</value>
+  </data>
+  <data name="DailyRoutineStepDone" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="DailyRoutineNothingPlanned" xml:space="preserve">
+    <value>لا شيء مخطط</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>راجع الوارد</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>عالج المهام المتأخرة</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>أجب عما ينتظر الرد</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>خطّط لعمل اليوم أو ما بعده</value>
+  </data>
+  <data name="DailyRoutineAudienceEveryone" xml:space="preserve">
+    <value>الجميع ما عدا الضيوف</value>
+  </data>
+  <data name="DailyRoutineAudienceChosenTeams" xml:space="preserve">
+    <value>فرق مختارة</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutine" xml:space="preserve">
+    <value>الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutinePeople" xml:space="preserve">
+    <value>من لديه الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSteps" xml:space="preserve">
+    <value>خطوات الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineHint" xml:space="preserve">
+    <value>في أيام العمل تظهر حلقة أعلى Hasana ترشد الشخص عبر هذه الخطوات ابتداءً من ساعة التذكير. ولا يرى أحد غيره إلى أين وصل.</value>
+  </data>
+  <data name="DailyRoutineTeams" xml:space="preserve">
+    <value>الفرق التي لديها الروتين اليومي</value>
+  </data>
+  <data name="DailyRoutineTeamsHint" xml:space="preserve">
+    <value>يشمل قادتها وموزّعيها وأعضاءها دون ضيوفها. ولا يشمل الفريق الفرعي إلا إذا اختير هو نفسه.</value>
+  </data>
+  <data name="DailyRoutineTeamsGone" xml:space="preserve">
+    <value>لا أحد لديه الروتين اليومي الآن: لم يعد أي فريق مختار مستخدمًا. اختر فريقًا آخر.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutStep" xml:space="preserve">
+    <value>اختر خطوة واحدة على الأقل للروتين اليومي.</value>
+  </data>
+  <data name="RefusalDailyRoutineWithoutTeam" xml:space="preserve">
+    <value>اختر فريقًا واحدًا على الأقل يكون لديه الروتين اليومي.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineStep" xml:space="preserve">
+    <value>لا يعرف Hasana هذه الخطوة. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineAudience" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="DailyRoutineMinutesZero" xml:space="preserve">
+    <value>بقيت أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineMinutesOne" xml:space="preserve">
+    <value>بقيت نحو دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineMinutesTwo" xml:space="preserve">
+    <value>بقيت نحو دقيقتين</value>
+  </data>
+  <data name="DailyRoutineMinutesFew" xml:space="preserve">
+    <value>بقيت نحو {0} دقائق</value>
+  </data>
+  <data name="DailyRoutineMinutesMany" xml:space="preserve">
+    <value>بقيت نحو {0} دقيقة</value>
+  </data>
+  <data name="DailyRoutineMinutesOther" xml:space="preserve">
+    <value>بقيت نحو {0} دقيقة</value>
+  </data>
+  <data name="DailyRoutineLeftInboxZero" xml:space="preserve">
+    <value>لا جديد</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOne" xml:space="preserve">
+    <value>عنصر جديد</value>
+  </data>
+  <data name="DailyRoutineLeftInboxTwo" xml:space="preserve">
+    <value>عنصران جديدان</value>
+  </data>
+  <data name="DailyRoutineLeftInboxFew" xml:space="preserve">
+    <value>{0} عناصر جديدة</value>
+  </data>
+  <data name="DailyRoutineLeftInboxMany" xml:space="preserve">
+    <value>{0} عنصرًا جديدًا</value>
+  </data>
+  <data name="DailyRoutineLeftInboxOther" xml:space="preserve">
+    <value>{0} عنصر جديد</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksZero" xml:space="preserve">
+    <value>لا متأخر</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOne" xml:space="preserve">
+    <value>مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksTwo" xml:space="preserve">
+    <value>مهمتان متأخرتان</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksFew" xml:space="preserve">
+    <value>{0} مهام متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksMany" xml:space="preserve">
+    <value>{0} مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftLateTasksOther" xml:space="preserve">
+    <value>{0} مهمة متأخرة</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersZero" xml:space="preserve">
+    <value>لا شيء ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOne" xml:space="preserve">
+    <value>طلب ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersTwo" xml:space="preserve">
+    <value>طلبان ينتظران</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersFew" xml:space="preserve">
+    <value>{0} طلبات تنتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersMany" xml:space="preserve">
+    <value>{0} طلبًا ينتظر</value>
+  </data>
+  <data name="DailyRoutineLeftAnswersOther" xml:space="preserve">
+    <value>{0} طلب ينتظر</value>
+  </data>
+  <data name="DailyRoutineStepTodaysUpdate" xml:space="preserve">
+    <value>اكتب ما ستعمله اليوم</value>
+  </data>
+  <data name="DailyRoutineNotWritten" xml:space="preserve">
+    <value>لم يُكتب</value>
+  </data>
+  <data name="TodaysUpdateTitle" xml:space="preserve">
+    <value>ماذا ستعمل اليوم؟</value>
+  </data>
+  <data name="TodaysUpdatePlaceholder" xml:space="preserve">
+    <value>اكتب سطرًا لكل ما ستعمله اليوم</value>
+  </data>
+  <data name="TodaysUpdateHint" xml:space="preserve">
+    <value>لا يقرؤه أحد غيرك، ويختفي غدًا. لا ينشره Hasana في أي مكان.</value>
+  </data>
+  <data name="TodaysUpdateSave" xml:space="preserve">
+    <value>احفظ وانسخ لـ Slack</value>
+  </data>
+  <data name="TodaysUpdateSaved" xml:space="preserve">
+    <value>تحديث اليوم محفوظ</value>
+  </data>
+  <data name="TodaysUpdateCopied" xml:space="preserve">
+    <value>حُفظ ونُسخ. الصقه في Slack.</value>
+  </data>
+  <data name="TodaysUpdateNotCopied" xml:space="preserve">
+    <value>حُفظ، لكن المتصفح لم يسمح لـ Hasana بنسخه. انسخ النص بنفسك.</value>
+  </data>
+  <data name="RefusalEmptyTodaysUpdate" xml:space="preserve">
+    <value>اكتب أولًا ما ستعمله اليوم.</value>
+  </data>
+  <data name="RefusalTodaysUpdateTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. اختصره واحفظه مرة أخرى.</value>
+  </data>
+  <data name="RefusalTodaysUpdateClosed" xml:space="preserve">
+    <value>لا يمكن حفظ هذا النص الآن: انتهى اليوم، أو تخطيت روتين اليوم، أو لم يعد جزءًا من روتينك اليومي. انسخه إن كنت لا تزال تحتاجه.</value>
+  </data>
+  <data name="RefusalTodaysUpdateSavedMeanwhile" xml:space="preserve">
+    <value>حفظت نصًا آخر في هذه الأثناء من جهاز أو صفحة أخرى. احفظ ليحل هذا النص محله، أو تجاهل هذا النص.</value>
+  </data>
+  <data name="TodaysUpdateSavedText" xml:space="preserve">
+    <value>النص المحفوظ</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineDeadline" xml:space="preserve">
+    <value>موعد إنهاء الروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineReminder" xml:space="preserve">
+    <value>التذكير بالروتين اليومي</value>
+  </data>
+  <data name="OrganisationSettingDailyRoutineSkipDates" xml:space="preserve">
+    <value>أيام بلا روتين يومي</value>
+  </data>
+  <data name="DailyRoutineDeadlineHint" xml:space="preserve">
+    <value>بتوقيت المنظمة. ويمكن إنهاؤه بعد ذلك في اليوم نفسه.</value>
+  </data>
+  <data name="DailyRoutineReminderHint" xml:space="preserve">
+    <value>رسالة واحدة عبر قنوات الإشعارات، لمن بقي لديه شيء فقط. وإن كان الوقت قد مضى اليوم فيبدأ التذكير من يوم العمل القادم.</value>
+  </data>
+  <data name="DailyRoutineSkipDatesHint" xml:space="preserve">
+    <value>لا روتين يومي لأحد في هذه التواريخ، كالعطل الرسمية. وتبقى أيام عمل في كل ما عدا ذلك.</value>
+  </data>
+  <data name="DailyRoutineReminderNone" xml:space="preserve">
+    <value>بلا تذكير</value>
+  </data>
+  <data name="DailyRoutineReminderQuarterHour" xml:space="preserve">
+    <value>قبل الموعد بـ 15 دقيقة</value>
+  </data>
+  <data name="DailyRoutineReminderHalfHour" xml:space="preserve">
+    <value>قبل الموعد بـ 30 دقيقة</value>
+  </data>
+  <data name="DailyRoutineReminderHour" xml:space="preserve">
+    <value>قبل الموعد بساعة</value>
+  </data>
+  <data name="RefusalDailyRoutineTimesTooEarly" xml:space="preserve">
+    <value>يجب أن يأتي التذكير، أو موعد الإنهاء إن لم يكن هناك تذكير، بعد ساعة التذكير. اختر موعدًا متأخرًا أكثر أو ساعة تذكير أبكر.</value>
+  </data>
+  <data name="RefusalUnknownDailyRoutineReminder" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="DailyRoutinePreview" xml:space="preserve">
+    <value>يوم الشخص</value>
+  </data>
+  <data name="DailyRoutinePreviewOff" xml:space="preserve">
+    <value>الروتين اليومي متوقف: لا تظهر الحلقة لأحد ولا يصل أي تذكير.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingZero" xml:space="preserve">
+    <value>تظهر الحلقة بلا خطوات من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOne" xml:space="preserve">
+    <value>تظهر الحلقة بخطوة واحدة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingTwo" xml:space="preserve">
+    <value>تظهر الحلقة بخطوتين من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingFew" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوات من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingMany" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewRingOther" xml:space="preserve">
+    <value>تظهر الحلقة وفيها {0} خطوة من دون أي رسالة.</value>
+  </data>
+  <data name="DailyRoutinePreviewReminder" xml:space="preserve">
+    <value>إن بقي شيء، تأخذ الحلقة لون التنبيه وتصل رسالة واحدة عبر قنوات الإشعارات.</value>
+  </data>
+  <data name="DailyRoutinePreviewQuiet" xml:space="preserve">
+    <value>يهدأ كل شيء. ويمكن إنهاء الروتين حتى منتصف الليل.</value>
+  </data>
+  <data name="DailyRoutinePreviewDeadline" xml:space="preserve">
+    <value>يمضي الموعد بلا تذكير. ويمكن إنهاء الروتين حتى منتصف الليل.</value>
+  </data>
+  <data name="DailyRoutinePreviewNext" xml:space="preserve">
+    <value>اليوم التالي</value>
+  </data>
+  <data name="DailyRoutinePreviewClean" xml:space="preserve">
+    <value>يبدأ يوم العمل التالي من جديد.</value>
+  </data>
+  <data name="DailyRoutineMinutesShort" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
+  <data name="DailyRoutineDeadlineAt" xml:space="preserve">
+    <value>أنهه قبل {0}</value>
+  </data>
+  <data name="DailyRoutineDeadlinePassed" xml:space="preserve">
+    <value>كان الموعد {0}. لا بأس بإنهائه متأخرًا.</value>
+  </data>
+  <data name="DailyRoutineDeadlineInZero" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOne" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInTwo" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال دقيقتين</value>
+  </data>
+  <data name="DailyRoutineDeadlineInFew" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقائق</value>
+  </data>
+  <data name="DailyRoutineDeadlineInMany" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقيقة</value>
+  </data>
+  <data name="DailyRoutineDeadlineInOther" xml:space="preserve">
+    <value>أنهه قبل {0}، خلال {1} دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningZero" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد أقل من دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningOne" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد دقيقة واحدة</value>
+  </data>
+  <data name="DailyRoutineRingWarningTwo" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد دقيقتين</value>
+  </data>
+  <data name="DailyRoutineRingWarningFew" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقائق</value>
+  </data>
+  <data name="DailyRoutineRingWarningMany" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقيقة</value>
+  </data>
+  <data name="DailyRoutineRingWarningOther" xml:space="preserve">
+    <value>الروتين اليومي: أُنجز {0} من {1} من الخطوات، والموعد بعد {2} دقيقة</value>
   </data>
 </root>

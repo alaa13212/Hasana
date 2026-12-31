@@ -453,16 +453,36 @@ What Hasana tells a person when something happens that concerns them, such as be
 _Avoid_: Notification, alert
 
 **Notice channel**:
-A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
+A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. It also carries the reminder of the Daily routine, which is no Notice.
 _Avoid_: Integration, notification settings
 
 **Slack link**:
-The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there.
+What a person makes by signing in to their one account in the Slack workspace the organisation connected, so that their notices can reach them there.
 _Avoid_: Slack member, matched account
 
+**Slack tie**:
+What a workspace admin says of whose a Slack account is, so that a **Daily check** recognises a person who has no **Slack link**; no notice goes through it.
+_Avoid_: Slack member, matched account, admin's link
+
+**Daily check**:
+A report posted in one Slack channel on Working days that shows, for each member of the channel it does not skip, figures about their open tasks and whether they posted in the channel that day.
+_Avoid_: Daily report, standup, digest
+
+**Skip date**:
+A date on which a Daily check posts no report, or on which nobody has the Daily routine, such as a public holiday; it stays a Working day for everything else.
+_Avoid_: Holiday, day off, exception
+
 **Reminder hour**:
-The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.
+The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day and the Daily routine appears; the Inbox has the reminders from the start of the day.
 _Avoid_: Quiet hours
+
+**Daily routine**:
+The steps a person goes through at the start of a Working day, each done by the work itself.
+_Avoid_: Morning ritual
+
+**Today's update**:
+What a person writes that they will do today, as a step of their Daily routine.
+_Avoid_: Status update (that tells how a project goes), Private note
 
 **Inbox**:
 A member's own list of notices, split into Inbox queues, which nobody else reads but their own Agents. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them, and one more when it replaced words they had saved in its description. A later reminder of the same thing, or comment on the same task, replaces the earlier one.
@@ -507,7 +527,7 @@ Two or more items of one Inbox queue shown as one row with a count, because they
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not seen since it came, came back from its snooze or another person appreciated the task it tells of. A change to its task or broken Rule that leaves nothing to do ends New too, but the item that tells an assignee of their task stays New when somebody else closes it. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not seen since it came, came back from its snooze or another person appreciated the task it tells of. What is done to its task, broken Rule or Daily check and leaves nothing to do ends New too, but the item that tells an assignee of their task stays New when somebody else closes it. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:

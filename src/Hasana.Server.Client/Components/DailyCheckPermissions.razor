@@ -1,0 +1,57 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@inject IDailyCheckService Checks
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_missing is { Count: 0 })
+{
+    <p id="daily-check-permissions" role="status">@Localizer["DailyCheckPermissionsComplete"]</p>
+    @if (AreStepsNeeded)
+    {
+        <DailyCheckSteps CanReplaceKeys="CanReplaceKeys"/>
+    }
+}
+else if (_missing is null && Refusal is null)
+{
+    <Loading/>
+}
+else
+{
+    <div class="flex flex-col gap-2">
+        @if (_missing is not null)
+        {
+            <p id="daily-check-permissions" class="alert alert-soft alert-warning" role="status"><span>@Localizer["DailyCheckPermissionsMissing"] <SlackPermissionNames Names="_missing"/></span></p>
+        }
+        <DailyCheckSteps CanReplaceKeys="CanReplaceKeys"/>
+        <ActionButton Id="daily-check-ask-again" Class="btn-sm self-start" IsWaitShown="true" Text="@Localizer["DailyCheckAskAgain"]" OnClick="AskAgainAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>The permissions the app lacks; null while Slack has not said.</summary>
+    private IReadOnlyList<string>? _missing;
+
+    /// <summary>Whether the page has a form that replaces the keys to Slack.</summary>
+    [Parameter, EditorRequired]
+    public bool CanReplaceKeys { get; set; }
+
+    /// <summary>Whether the steps show even when the app lacks nothing.</summary>
+    [Parameter]
+    public bool AreStepsNeeded { get; set; }
+
+    /// <summary>Runs once Slack has said again what the app lacks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnAskedAgain { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _missing = await Checks.FindMissingPermissionsAsync(cancellationToken);
+
+    private async Task AskAgainAsync()
+    {
+        await LoadAsync();
+        if (Refusal is null)
+            await OnAskedAgain.InvokeAsync();
+    }
+}

@@ -1,0 +1,44 @@
+@inherits ActingComponentBase
+@using Hasana.Application.DailyChecks
+@using Hasana.Domain.DailyChecks
+@using Hasana.Server.Client.Extensions
+@inject IDailyCheckService Checks
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="ChannelMember" Id="@Id" Class="assignee-field-picker" Label="@Localizer["DailyCheckLeftOut"]" ButtonLabel="@Localizer["SettingValue", Localizer["DailyCheckLeftOut"], Localizer["AddPerson"]]"
+                Items="Offered" ItemText="@(member => member?.Name ?? Localizer["AddPerson"])" SearchLabel="@Localizer["FindPerson"]" EmptyIcon="IconName.Plus" IsReading="_members is null && Refusal is null"
+                EmptyText="@(Refusal is { } refusal ? Localizer.Name(refusal) : Localizer["NothingToPick"])" IsPicked="member => Picked.Contains(member)" OnOpening="LoadAsync" ValueChanged="OnPicked"/>
+
+@code {
+    private IReadOnlyList<ChannelMember>? _members;
+
+    /// <summary>The picker's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Daily check whose channel has the members offered.</summary>
+    [Parameter, EditorRequired]
+    public long CheckId { get; set; }
+
+    /// <summary>The members left out now.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChannelMember> Picked { get; set; } = [];
+
+    /// <summary>The members offered besides those of the channel.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChannelMember> LeftOutBefore { get; set; } = [];
+
+    /// <summary>Runs with the member to leave out, or to leave out no more.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ChannelMember> OnPicked { get; set; }
+
+    /// <summary>Everyone who can be left out, by name; nobody until the channel's members are read.</summary>
+    private IReadOnlyList<ChannelMember> Offered => _members is null ? [] : _members.Union(LeftOutBefore).OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ChannelMember> members = await Checks.GetMembersAsync(CheckId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _members = members;
+    }
+}

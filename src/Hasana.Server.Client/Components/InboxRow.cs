@@ -31,7 +31,7 @@ public sealed record InboxRow
     /// <summary>The key of the words for how the row's item is dealt with.</summary>
     public string SettledKey => NoticeFacts.Of(Item.Kind) switch
     {
-        { Subject: InboxSubject.Rule } => "NoLongerBroken",
+        { Subject: InboxSubject.Rule or InboxSubject.DailyCheck } => "NoLongerBroken",
         { Answerer: InboxAnswerer.Others } => "NoLongerLate",
         _ => "NoLongerWaiting",
     };

@@ -585,6 +585,9 @@
   <data name="SlackLinkRefused" xml:space="preserve">
     <value>Slack refuses messages to your account. Connect it again to get them</value>
   </data>
+  <data name="DailyCheckBroken" xml:space="preserve">
+    <value>The daily check in {7} cannot run</value>
+  </data>
   <data name="AssignedHidden" xml:space="preserve">
     <value>{0} assigned you a private task</value>
   </data>
@@ -1037,5 +1040,41 @@
   </data>
   <data name="ReturnedToIntakeHidden" xml:space="preserve">
     <value>{0} returned a private task to {1}'s Intake</value>
+  </data>
+  <data name="DailyRoutineLeft" xml:space="preserve">
+    <value>Left in your Daily routine before {0}: {1}</value>
+  </data>
+  <data name="DailyRoutineStepInbox" xml:space="preserve">
+    <value>look at the Inbox</value>
+  </data>
+  <data name="DailyRoutineStepLateTasks" xml:space="preserve">
+    <value>deal with late tasks</value>
+  </data>
+  <data name="DailyRoutineStepAnswers" xml:space="preserve">
+    <value>answer what waits</value>
+  </data>
+  <data name="DailyRoutineStepPlannedWork" xml:space="preserve">
+    <value>plan work for today or later</value>
+  </data>
+  <data name="DailyRoutineStepTodaysUpdate" xml:space="preserve">
+    <value>write what you will do today</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="NewInInboxOne" xml:space="preserve">
+    <value>{0} new item in your Inbox</value>
+  </data>
+  <data name="NewInInboxTwo" xml:space="preserve">
+    <value>{0} new items in your Inbox</value>
+  </data>
+  <data name="NewInInboxFew" xml:space="preserve">
+    <value>{0} new items in your Inbox</value>
+  </data>
+  <data name="NewInInboxMany" xml:space="preserve">
+    <value>{0} new items in your Inbox</value>
+  </data>
+  <data name="NewInInboxOther" xml:space="preserve">
+    <value>{0} new items in your Inbox</value>
   </data>
 </root>

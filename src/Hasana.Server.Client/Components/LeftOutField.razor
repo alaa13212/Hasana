@@ -1,0 +1,20 @@
+@using Hasana.Domain.DailyChecks
+@inherits ListFieldBase<ChannelMember>
+@inject IStringLocalizer<Strings> Localizer
+
+<ListFieldFrame Id="@Id" Label="@Localizer["DailyCheckLeftOut"]" Hint="@Localizer["DailyCheckLeftOutHint"]" Field="Field" AddingRefusal="AddingRefusal">
+    <ChannelMemberPicker Id="@Id" CheckId="CheckId" Picked="Value" LeftOutBefore="LeftOutBefore" OnPicked="ToggleAsync"/>
+    <RemovableChips TItem="ChannelMember" Id="@Id" Items="Value" ItemKey="member => member.AccountId" ItemName="member => member.Name" OnRemove="ToggleAsync">
+        <UserText Text="@context.Name"/>
+    </RemovableChips>
+</ListFieldFrame>
+
+@code {
+    /// <summary>The Daily check whose channel has the members offered.</summary>
+    [Parameter, EditorRequired]
+    public long CheckId { get; set; }
+
+    /// <summary>The members left out as the form was opened, those who have left the channel included.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChannelMember> LeftOutBefore { get; set; } = [];
+}

@@ -1699,7 +1699,7 @@ public enum Refusal
     /// <summary>The caller signed in to another Slack workspace than the connected one.</summary>
     OtherSlackWorkspace,
 
-    /// <summary>Another person is linked to the Slack account.</summary>
+    /// <summary>Another person has the Slack account, by their Slack link or a tie.</summary>
     SlackAccountTaken,
 
     /// <summary>More tasks are named than are added at once.</summary>
@@ -1848,4 +1848,85 @@ public enum Refusal
 
     /// <summary>A reviewer changes an approval that gave the task back to the person who handed it off.</summary>
     VerdictChangeAfterReturn,
+
+    /// <summary>Daily checks are not turned on.</summary>
+    DailyChecksOff,
+
+    /// <summary>No Slack channel was picked for a Daily check.</summary>
+    MissingSlackChannel,
+
+    /// <summary>Slack does not show the app the channel picked, or it was archived.</summary>
+    UnknownSlackChannel,
+
+    /// <summary>The Slack channel has a Daily check already.</summary>
+    DailyCheckChannelTaken,
+
+    /// <summary>The Daily check was deleted.</summary>
+    UnknownDailyCheck,
+
+    /// <summary>Someone else changed a setting of a Daily check after the admin who changes it too had read it.</summary>
+    DailyCheckChangedMeanwhile,
+
+    /// <summary>Someone to be left out of a Daily check is not a member of its channel.</summary>
+    UnknownChannelMember,
+
+    /// <summary>What was given as a leave emoji is not the name of an emoji in Slack.</summary>
+    InvalidLeaveEmoji,
+
+    /// <summary>A Daily check has more leave emoji than one may have.</summary>
+    TooManyLeaveEmoji,
+
+    /// <summary>A new Skip date is before today.</summary>
+    SkipDatePassed,
+
+    /// <summary>There are more Skip dates than there may be.</summary>
+    TooManySkipDates,
+
+    /// <summary>The Slack app lacks a permission that Daily checks need.</summary>
+    SlackPermissionMissing,
+
+    /// <summary>The Slack workspace does not let the app do what Hasana asked.</summary>
+    SlackRequestRefused,
+
+    /// <summary>Slack has no such account, or no person uses it.</summary>
+    UnknownSlackAccount,
+
+    /// <summary>The person to tie to a Slack account has one already.</summary>
+    PersonHasSlackAccount,
+
+    /// <summary>The tie to a Slack account was removed.</summary>
+    UnknownSlackTie,
+
+    /// <summary>A reason to mention people in a Daily check is none Hasana knows.</summary>
+    UnknownMentionReason,
+
+    /// <summary>The Daily routine would be on without a step.</summary>
+    DailyRoutineWithoutStep,
+
+    /// <summary>The Daily routine would be on for chosen teams with no team chosen that takes work.</summary>
+    DailyRoutineWithoutTeam,
+
+    /// <summary>A step chosen for the Daily routine is not one Hasana has.</summary>
+    UnknownDailyRoutineStep,
+
+    /// <summary>The Daily routine is neither for everyone nor for chosen teams.</summary>
+    UnknownDailyRoutineAudience,
+
+    /// <summary>Today's update would be saved without a text.</summary>
+    EmptyTodaysUpdate,
+
+    /// <summary>The text of Today's update is too long.</summary>
+    TodaysUpdateTooLong,
+
+    /// <summary>Today's update was written for another day, or the person has nothing to write today.</summary>
+    TodaysUpdateClosed,
+
+    /// <summary>The person saved another text for today since they last saw what was saved.</summary>
+    TodaysUpdateSavedMeanwhile,
+
+    /// <summary>The reminder of the Daily routine, or its deadline without a reminder, would not come after the Reminder hour.</summary>
+    DailyRoutineTimesTooEarly,
+
+    /// <summary>The reminder of the Daily routine is not one Hasana has.</summary>
+    UnknownDailyRoutineReminder,
 }

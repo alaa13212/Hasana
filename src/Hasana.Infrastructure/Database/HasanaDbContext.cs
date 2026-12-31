@@ -5,6 +5,8 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.DailyChecks;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
@@ -172,6 +174,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
 
     public DbSet<PrivateNote> PrivateNotes => Set<PrivateNote>();
+
+    public DbSet<DailyRoutineDay> DailyRoutineDays => Set<DailyRoutineDay>();
+
+    public DbSet<TodaysUpdate> TodaysUpdates => Set<TodaysUpdate>();
 
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
@@ -399,6 +405,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<SlackLink> SlackLinks => Set<SlackLink>();
 
+    public DbSet<SlackTie> SlackTies => Set<SlackTie>();
+
+    public DbSet<DailyCheck> DailyChecks => Set<DailyCheck>();
+
     public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 
     public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
@@ -512,6 +522,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>Whether a task is open, with a Due date that is before <paramref name="today" /> and not paused.</summary>
     public Expression<Func<TaskItem, bool>> IsLateOn(DateOnly today) =>
         task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id);
+
+    /// <summary>The open tasks of the person with <paramref name="personId" />, due by <paramref name="today" /> and not paused, that their Today strip lists.</summary>
+    public IQueryable<TaskItem> TasksOnTodayStripOf(long personId, DateOnly today) =>
+        Tasks.Where(task => task.AssigneeId == personId && task.ClosedAt == null && task.DueDate <= today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);

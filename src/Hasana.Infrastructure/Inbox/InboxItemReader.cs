@@ -97,7 +97,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.MentionPlace,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.TaskTemplate?.Name ?? item.ProjectTemplate?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.TaskTemplate?.Name ?? item.ProjectTemplate?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName ?? item.DailyCheckChannel,
                 GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate, IsOfMyRule: item.Rule is { Holder.IsPerson: true }, Givers: placed.Givers)
             {
                 IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null, Kind: not NoticeKind.WorkRejected },

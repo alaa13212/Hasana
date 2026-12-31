@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Resources;
+using Hasana.Domain.DailyRoutines;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Infrastructure.DailyRoutines;
 
 namespace Hasana.Infrastructure.Inbox;
 
@@ -33,6 +35,9 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string GIVERS_KEY = "Givers";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
+    private const string ROUTINE_KEY = "DailyRoutineLeft";
+    private const string NEW_KEY = "NewInInbox";
+    private const string SEPARATOR_KEY = "ListSeparator";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
 
@@ -88,6 +93,14 @@ internal sealed class NoticeWriter : INoticeWriter
     {
         CultureInfo culture = language.CreateCulture();
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
+    }
+
+    public MessageText WriteDailyRoutine(DailyRoutineLeft left)
+    {
+        CultureInfo culture = left.Language.CreateCulture();
+        string steps = string.Join(TemplateOf(SEPARATOR_KEY, culture), left.Steps.Select(step => TemplateOf(nameof(DailyRoutineStep) + step, culture)));
+        string? news = left.NewCount == 0 ? null : string.Format(culture, TemplateOf(NEW_KEY + left.NewCount.PluralForm(), culture), left.NewCount);
+        return new MessageText(string.Format(culture, TemplateOf(ROUTINE_KEY, culture), left.Deadline.ToTimeOfDay(), steps), string.Empty) { News = news };
     }
 
     public string WriteOpen(Language language) => TemplateOf(OPEN_KEY, language.CreateCulture());

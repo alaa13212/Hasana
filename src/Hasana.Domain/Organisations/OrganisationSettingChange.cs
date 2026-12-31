@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.DailyChecks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Slack;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Organisations;
@@ -56,12 +58,54 @@ public sealed class OrganisationSettingChange : SettingChangeBase
     }
 
     /// <summary>The entry, without who or when, for turning password sign-in on or off.</summary>
-    public static OrganisationSettingChange OfPasswordSignIn(bool isOn) => new()
+    public static OrganisationSettingChange OfPasswordSignIn(bool isOn) => OfSwitch(OrganisationSetting.PasswordSignIn, isOn);
+
+    /// <summary>The entry, without who or when, for turning Daily checks on or off.</summary>
+    public static OrganisationSettingChange OfDailyChecks(bool isOn) => OfSwitch(OrganisationSetting.DailyChecks, isOn);
+
+    /// <summary>The entry, without who or when, for making or deleting a Daily check, or changing its time, language or reasons to mention people: the channel's name, the time, the language code and the reasons on each side it was there.</summary>
+    public static OrganisationSettingChange OfDailyCheck(RecordedDailyCheckChange change) => new()
     {
-        Setting = OrganisationSetting.PasswordSignIn,
-        From = [(!isOn).ToString()],
-        To = [isOn.ToString()],
+        Setting = OrganisationSetting.DailyCheck,
+        From = Describe(change.ChannelName, change.From),
+        To = Describe(change.ChannelName, change.To),
     };
+
+    /// <summary>The entries, without who or when, for making <paramref name="edit" /> to the Daily check of the channel with <paramref name="channelName" />: one for its time, language and reasons to mention people, and one for each list that changed, with the channel's name and then what the list holds on each side.</summary>
+    public static IReadOnlyList<OrganisationSettingChange> OfDailyCheckEdit(string channelName, DailyCheckEdit edit)
+    {
+        (DailyCheckValues before, DailyCheckValues after) = edit;
+        List<OrganisationSettingChange> entries = [];
+        if ((before.Time, before.Language, before.Reasons) != (after.Time, after.Language, after.Reasons))
+            entries.Add(OfDailyCheck(new RecordedDailyCheckChange(channelName, before, after)));
+
+        AddList(OrganisationSetting.DailyCheckLeftOut, values => values.LeftOut);
+        AddList(OrganisationSetting.DailyCheckLeaveEmoji, values => values.LeaveEmoji);
+        AddList(OrganisationSetting.DailyCheckSkipDates, values => values.SkipDates);
+        return entries;
+
+        void AddList<T>(OrganisationSetting setting, Func<DailyCheckValues, IReadOnlyList<T>> itemsOf) where T : notnull
+        {
+            if (new Unordered<T>(itemsOf(before)) != new Unordered<T>(itemsOf(after)))
+                entries.Add(new OrganisationSettingChange { Setting = setting, From = [channelName, .. itemsOf(before).Select(Describe)], To = [channelName, .. itemsOf(after).Select(Describe)] });
+        }
+    }
+
+    /// <summary>The entry, without who or when, for making or else removing <paramref name="tie" />, read with its person: the person's name and the account's on the side it was there.</summary>
+    public static OrganisationSettingChange OfSlackTie(SlackTie tie, bool isMade)
+    {
+        string[] names = [tie.Person.Name, tie.AccountName];
+        return new OrganisationSettingChange { Setting = OrganisationSetting.SlackTie, From = isMade ? [] : names, To = isMade ? names : [] };
+    }
+
+    /// <summary>The entry, without who or when, for a change of who has the Daily routine: everyone or chosen teams, then the names of the teams in order.</summary>
+    public static OrganisationSettingChange OfDailyRoutinePeople(RecordedRoutinePeopleChange change)
+    {
+        return new OrganisationSettingChange { Setting = OrganisationSetting.DailyRoutinePeople, From = Describe(change.From), To = Describe(change.To) };
+
+        string[] Describe(OrganisationSettingValues values) =>
+            [values.DailyRoutineAudience.ToString(), .. values.DailyRoutineTeamIds.Select(id => change.TeamNames[id]).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
 
     /// <summary>The entry, without who or when, for a change to the Organisation default of one Weekly capacity: the field name, empty for task count, then the number, empty for none, and for a Duration field the kind of measure, those at the end that say nothing left out.</summary>
     public static OrganisationSettingChange OfWeeklyCapacity(RecordedCapacityChange change) => new()
@@ -80,6 +124,23 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
         return fieldName.Length == 0 ? WeeklyCapacityMeasure.TASK_COUNT : WeeklyCapacityMeasure.OfNumber(fieldName);
     }
+
+    private static OrganisationSettingChange OfSwitch(OrganisationSetting setting, bool isOn) => new()
+    {
+        Setting = setting,
+        From = [(!isOn).ToString()],
+        To = [isOn.ToString()],
+    };
+
+    private static string Describe<T>(T item) where T : notnull => item switch
+    {
+        ChannelMember member => member.Name,
+        DateOnly date => date.ToIsoDate(),
+        _ => item.ToString()!,
+    };
+
+    private static string[] Describe(string channelName, DailyCheckValues? check) =>
+        check is null ? [] : [channelName, check.Time.ToTimeOfDay(), check.Language.Code, check.Reasons.ToString()];
 
     private static string[] Describe(WeeklyCapacityMeasure measure, decimal? capacity) =>
         (measure.IsDuration, capacity) switch
