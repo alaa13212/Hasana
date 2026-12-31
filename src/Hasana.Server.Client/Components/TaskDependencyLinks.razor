@@ -28,7 +28,7 @@
 }
 else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0 || Refusal is not null)
 {
-    <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-property task-dependencies">
+    <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-property is-wide task-dependencies">
         <RefusalAlert Refusal="Refusal"/>
         @foreach (DependencyGroup group in Groups.Where(group => group.Views.Count > 0))
         {

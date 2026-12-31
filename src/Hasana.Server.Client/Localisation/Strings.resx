@@ -17718,4 +17718,13 @@
   <data name="SelectionMissingExpectedOther" xml:space="preserve">
     <value>{0} selected tasks have expected deliverables missing.</value>
   </data>
+  <data name="ExpandPane" xml:space="preserve">
+    <value>Expand pane</value>
+  </data>
+  <data name="RestorePaneWidth" xml:space="preserve">
+    <value>Restore pane width</value>
+  </data>
+  <data name="TaskStages" xml:space="preserve">
+    <value>Stages of the task</value>
+  </data>
 </root>

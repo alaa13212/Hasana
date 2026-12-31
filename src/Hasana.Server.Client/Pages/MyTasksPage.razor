@@ -565,7 +565,7 @@
         foreach (MyTaskRowInputs inputs in cards)
         {
             MyTaskRow row = inputs.Row;
-            <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(inputs.CanDrag ? row.Task.Id : null)"
+            <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(inputs.CanDrag ? row.Task.Id : null)" data-status="@row.Task.Status" data-intake="@(row.Task.IsInIntake ? "true" : null)"
                      class="board-card row-linked @(inputs.IsOpen ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(inputs.IsWaiting ? "my-task-waiting" : null)">
                 <RenderedOnChange Inputs="inputs" Context="shown">
                     <TaskCard Task="row.Task" CanEdit="row.CanChange" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(shown)"

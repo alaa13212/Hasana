@@ -1,8 +1,10 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IPaneWidth Width
 @inject IStringLocalizer<Strings> Localizer
 
-<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label" tabindex="-1">
+<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)} {(IsWide ? "is-expanded" : null)}".TrimEnd())" aria-label="@Label" tabindex="-1">
     @Edge
     <header class="task-pane-head">
         @Heading
@@ -10,6 +12,12 @@
             @Bar
             <div class="flex shrink-0 items-center gap-1">
                 @Tools
+                @if (IsExpandable)
+                {
+                    string widthText = Localizer[IsWide ? "RestorePaneWidth" : "ExpandPane"];
+                    <ActionButton Id="@($"{Id}-width")" Class="btn-ghost btn-sm btn-square hidden lg:inline-flex" Text="@widthText" Icon="@(IsWide ? IconName.ArrowsMinimize : IconName.ArrowsMaximize)" AriaLabel="@widthText"
+                                  OnClick="() => Width.IsExpanded = !Width.IsExpanded"/>
+                }
                 <ActionButton Id="@CloseId" Class="btn-ghost btn-sm btn-square" Text="@CloseText" Icon="IconName.Close" AriaLabel="@CloseText"
                               title="@Localizer["NameWithKey", CloseText.Isolated(), ShortcutText.CapOf(KeyNames.ESCAPE)]" aria-keyshortcuts="@KeyNames.ESCAPE" data-pane-close="true" OnClick="OnClose"/>
             </div>
@@ -77,9 +85,15 @@
     [Parameter]
     public bool IsSheet { get; set; }
 
+    /// <summary>Whether the person may widen the pane, from 64rem, to read more of it at once.</summary>
+    [Parameter]
+    public bool IsExpandable { get; set; }
+
     /// <summary>The pane's body, under its head.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    private bool IsWide => IsExpandable && Width.IsExpanded;
 
     /// <summary>Runs <paramref name="leave" />, which takes the pane off the page, once everything in its body is saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _guards.AskBeforeAsync(leave);

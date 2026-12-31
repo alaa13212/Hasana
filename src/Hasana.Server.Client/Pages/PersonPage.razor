@@ -289,7 +289,7 @@
         @<div class="board-cards">
             @foreach (PersonTaskRow row in rows)
             {
-                <article @key="row.Task.Id" id="@CardId(row)" class="board-card row-linked @StateOf(row, "board-card-open")">
+                <article @key="row.Task.Id" id="@CardId(row)" data-status="@row.Task.Status" data-intake="@(row.Task.IsInIntake ? "true" : null)" class="board-card row-linked @StateOf(row, "board-card-open")">
                     <TaskCard Task="row.Task" CanEdit="row.CanChange" IsAssigneeShown="false" AreLikesShown="false" OnToggle="isDone => ToggleAsync(row, isDone)">
                         <a class="row-link card-link link" href="@PathWith(Layout, row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
                     </TaskCard>
