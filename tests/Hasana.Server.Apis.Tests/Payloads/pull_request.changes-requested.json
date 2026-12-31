@@ -5,6 +5,17 @@
         "title": "A recorded pull request: changes requested",
         "state": "OPEN",
         "isDraft": false,
+        "createdAt": "2026-12-16T11:20:45Z",
+        "additions": 210,
+        "deletions": 12,
+        "changedFiles": 9,
+        "headRefName": "show-cart",
+        "baseRefName": "main",
+        "author": {
+          "login": "author-1"
+        },
+        "mergedAt": null,
+        "closedAt": null,
         "reviewDecision": "CHANGES_REQUESTED",
         "latestOpinionatedReviews": {
           "nodes": [

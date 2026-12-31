@@ -115,6 +115,7 @@ internal static class EntityReach
         On<MyTaskPlace>((place, reach) => reach.PersonIds.Add(place.PersonId)),
         On<MyTaskSection>(AddMyTaskSection),
         On<ReviewReviewer>(AddReviewReviewer),
+        OnChange<PullRequest>(AddReadPullRequest),
         OnChange<DeliverableKind>(AddDeliverableKind),
         OnChange<Deliverable>(AddFormerRouting),
         OnChange<DecisionRequest>(AddDecisionRequest),
@@ -225,11 +226,11 @@ internal static class EntityReach
         [typeof(MovedDependency)] = typeof(MergeChange),
         [typeof(ProgressSnapshot)] = typeof(StatusUpdate),
         [typeof(ProjectDescriptionRevision)] = typeof(ProjectActivity),
-        [typeof(PullRequest)] = typeof(WorkReview),
         [typeof(RecordedDecisionDecider)] = typeof(RecordedDecisionChange),
         [typeof(ReplacedDescription)] = typeof(InboxItem),
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
+        [typeof(StandingReview)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(RuleSeat)] = typeof(Rule),
         [typeof(TaskAncestor)] = typeof(TaskItem),
@@ -355,6 +356,13 @@ internal static class EntityReach
     {
         if (like.Comment is { } comment)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, comment.TaskId));
+    }
+
+    /// <summary>Adds the task of a pull request that was read again; any other change of one is saved with its review.</summary>
+    private static void AddReadPullRequest(PendingChange change, SaveReach reach)
+    {
+        if (change.HasChanged(nameof(PullRequest.ReadAt)) && ((PullRequest)change.Entity).Deliverable is { Review: { } review })
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, review.TaskId));
     }
 
     private static void AddPortfolio(PortfolioField? field, SaveReach reach)

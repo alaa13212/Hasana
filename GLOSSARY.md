@@ -572,14 +572,14 @@ _Avoid_: Decision log, decisions page
 A Decision request the task cannot be completed past until it is decided or withdrawn. One that is not Required holds up no completion, and is withdrawn when the task completes.
 
 **Pull request**:
-A Deliverable of the GitHub pull request kind, linked by its address: GitHub alone decides it, not Verdicts in Hasana, though the Author may name reviewers instead when GitHub cannot be read.
+A Deliverable of the GitHub pull request kind, linked by its address: GitHub alone decides it, not Verdicts in Hasana, though the Author may name reviewers instead when GitHub cannot be read. Its state there is its own, apart from the state of the Work review, and may move on after that is over.
 _Avoid_: PR review, merge request
 
 **Review rules**:
 What a project says about the Work reviews of the tasks it owns: whether approval completes the task, whether Stale approvals count, whether a Pull request must be merged and not only approved, and its Required reviewers.
 
 **Review type**:
-A team's named preset of a Work review or Decision request, such as "Fixed needs verify": its default reviewer, its Review due date in Working days, and its verdict names and Approval rule or its answer wording. Teams below inherit it, and whoever asks may change every default.
+A team's named preset of a Work review or Decision request, such as "Fixed needs verify": its default reviewer, Review due date in Working days, verdict names and Approval rule or answer wording, and the Deliverable kind it starts with. Teams below inherit it, and whoever asks may change every default.
 
 **Author**:
 The person who asks for a Review or submits a round of it, usually the task's assignee.

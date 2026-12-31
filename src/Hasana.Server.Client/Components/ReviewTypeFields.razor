@@ -1,12 +1,20 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Reviews
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-name")" Label="@Localizer["ReviewTypeName"]" MaxLength="ReviewType.MAX_NAME_LENGTH" @bind-Value="Form.Name"/>
 <EnumField TEnum="ReviewKind" Id="@($"{Id}-kind")" Label="@Localizer["ReviewKindLabel"]" @bind-Value="Form.Kind"/>
-@if (Form.Kind == ReviewKind.WorkReview)
+@if (Form.Kind == ReviewKind.WorkReview && PreselectableIds is { Count: > 1 })
+{
+    <OptionField TValue="long?" Id="@($"{Id}-deliverable-kind")" Label="@Localizer["ReviewTypeDeliverableKind"]" Items="PreselectableIds" ItemText="KindText"
+                 Value="Form.DeliverableKindId" ValueChanged="Preselect" ValueExpression="() => Form.DeliverableKindId"/>
+}
+@if (IsLeftToGitHub)
+{
+    <p id="@($"{Id}-github")" class="field-hint text-muted">@Localizer["ReviewTypeOnGitHub"]</p>
+}
+else if (Form.Kind == ReviewKind.WorkReview)
 {
     <TextField Id="@($"{Id}-approve")" Label="@Localizer["ApproveVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.Approve)" @bind-Value="Form.ApproveName"/>
     <TextField Id="@($"{Id}-changes")" Label="@Localizer["RequestChangesVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.RequestChanges)"
@@ -17,19 +25,21 @@
         <TextField Id="@($"{Id}-reject")" Label="@Localizer["RejectVerdictName"]" MaxLength="VerdictNames.MAX_NAME_LENGTH" Placeholder="@Localizer.Name(Verdict.Reject)" @bind-Value="Form.RejectName"/>
     }
 }
-<EnumField TEnum="DefaultReviewer" Id="@($"{Id}-reviewer")" Label="@Localizer["DefaultReviewerLabel"]" @bind-Value="Form.DefaultReviewer"/>
+@if (!IsLeftToGitHub)
+{
+    <EnumField TEnum="DefaultReviewer" Id="@($"{Id}-reviewer")" Label="@Localizer["DefaultReviewerLabel"]" @bind-Value="Form.DefaultReviewer"/>
+}
 <NumberField Id="@($"{Id}-days")" Label="@Localizer["ReviewTypeDueDays"]" @bind-Value="Form.DueWorkingDays"/>
-@if (Form.Kind == ReviewKind.WorkReview)
+@if (IsLeftToGitHub)
+{
+    <NumberField TValue="int?" Id="@($"{Id}-github-approvals")" Label="@Localizer["GitHubApprovalsAsked"]" @bind-Value="Form.ApprovalsAsked"/>
+}
+else if (Form.Kind == ReviewKind.WorkReview)
 {
     <EnumField TEnum="ApprovalRule" Id="@($"{Id}-rule")" Label="@Localizer["ApprovalRuleLabel"]" @bind-Value="Form.Rule"/>
     @if (Form.IsCounted)
     {
         <NumberField TValue="int?" Id="@($"{Id}-approvals")" Label="@Localizer["ApprovalsAsked"]" @bind-Value="Form.ApprovalsAsked"/>
-    }
-    @if (PreselectableIds is { Count: > 1 })
-    {
-        <OptionField TValue="long?" Id="@($"{Id}-deliverable-kind")" Label="@Localizer["ReviewTypeDeliverableKind"]" Items="PreselectableIds" ItemText="KindText"
-                     @bind-Value="Form.DeliverableKindId"/>
     }
 }
 else
@@ -45,6 +55,12 @@ else
 }
 
 @code {
+    /// <summary>The approval rule the form had before a pull request was picked; null when none was.</summary>
+    private (ApprovalRule Rule, int? ApprovalsAsked)? _ruleBefore;
+
+    /// <summary>What the kind picked last carries.</summary>
+    private DeliverableCarries _carries;
+
     /// <summary>What the element ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -57,13 +73,43 @@ else
     [Parameter]
     public IReadOnlyList<DeliverableKindView> Kinds { get; set; } = [];
 
-    /// <summary>None, then the kinds that carry a link or a file.</summary>
-    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.Carries.IsMirrored()).Select(kind => (long?)kind.Id)];
+    /// <summary>None, then the team's kinds: a pull request only while the team offers it or the form has it picked.</summary>
+    private IReadOnlyList<long?> PreselectableIds => [null, .. Kinds.Where(kind => !kind.IsMirrored || kind.IsOffered || kind.Id == Form.DeliverableKindId).Select(kind => (long?)kind.Id)];
+
+    private DeliverableKindView? Picked => Kinds.FirstOrDefault(kind => kind.Id == Form.DeliverableKindId);
+
+    /// <summary>Whether GitHub decides the reviews the type starts.</summary>
+    private bool IsLeftToGitHub => Form.Kind == ReviewKind.WorkReview && Picked is { IsMirrored: true };
 
     protected override void OnParametersSet()
     {
         if (Form.DeliverableKindId is > 0 && Kinds.Count > 0 && Kinds.All(kind => kind.Id != Form.DeliverableKindId))
-            Form.DeliverableKindId = Kinds.FirstOrDefault(kind => kind is { IsBuiltIn: true, Carries: DeliverableCarries.Link })?.Id;
+            Form.DeliverableKindId = Kinds.FirstOrDefault(kind => kind.IsBuiltIn && kind.Carries == _carries)?.Id;
+
+        _carries = Picked?.Carries ?? DeliverableCarries.Link;
+    }
+
+    /// <summary>Takes the kind picked: a pull request needs a number of approvals, and any other kind has the rule back that was set before it.</summary>
+    private void Preselect(long? kindId)
+    {
+        bool wasMirrored = Picked is { IsMirrored: true };
+        Form.DeliverableKindId = kindId;
+        _carries = Picked?.Carries ?? DeliverableCarries.Link;
+        if (Picked is { IsMirrored: true } == wasMirrored)
+            return;
+
+        if (!wasMirrored)
+        {
+            _ruleBefore = (Form.Rule, Form.ApprovalsAsked);
+            Form.ApprovalsAsked = Form.IsCounted ? Form.ApprovalsAsked : Deliverable.DEFAULT_GITHUB_APPROVALS;
+            Form.Rule = ApprovalRule.AtLeast;
+            return;
+        }
+
+        if (_ruleBefore is { } before)
+            (Form.Rule, Form.ApprovalsAsked) = before;
+
+        _ruleBefore = null;
     }
 
     /// <summary>The words that offer the kind with <paramref name="kindId" />.</summary>

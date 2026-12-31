@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230143331_BranchRules";
+    public override string LastMigrationId => "20261230205208_PullRequestFacts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1723,6 +1723,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("Additions")
+                    .HasColumnType("integer")
+                    .HasColumnName("additions");
+
+                b.Property<int>("ChangedFiles")
+                    .HasColumnType("integer")
+                    .HasColumnName("changed_files");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<string>("Decision")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("decision");
+
+                b.Property<int>("Deletions")
+                    .HasColumnType("integer")
+                    .HasColumnName("deletions");
+
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
                     .HasColumnName("deliverable_id");
@@ -1742,6 +1763,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Number")
                     .HasColumnType("integer")
                     .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<string>("OpenedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("opened_by");
 
                 b.Property<string>("Owner")
                     .IsRequired()
@@ -1768,11 +1798,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text[]")
                     .HasColumnName("requested_names");
 
+                b.Property<string>("SourceBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("source_branch");
+
                 b.Property<string>("State")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("state");
+
+                b.Property<string>("TargetBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("target_branch");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -6551,6 +6593,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsApprovedByMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_approved_by_merge");
+
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")
                     .HasColumnName("is_ended_by_rule");
@@ -6562,6 +6608,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsStartedByGitHub")
                     .HasColumnType("boolean")
                     .HasColumnName("is_started_by_git_hub");
+
+                b.Property<DateTimeOffset?>("MirroredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("mirrored_at");
 
                 b.Property<string>("MirroredOutcome")
                     .IsRequired()
@@ -11304,7 +11354,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_pull_requests_deliverables_deliverable_id");
 
+                b.OwnsMany("Hasana.Domain.GitHub.StandingReview", "StandingReviews", b1 =>
+                    {
+                        b1.Property<long>("PullRequestId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<DateTimeOffset>("At");
+
+                        b1.Property<int>("Kind");
+
+                        b1.Property<string>("Login")
+                            .IsRequired();
+
+                        b1.HasKey("PullRequestId", "__synthesizedOrdinal");
+
+                        b1.ToTable("pull_requests");
+
+                        b1
+                            .ToJson("standing_reviews")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("PullRequestId")
+                            .HasConstraintName("fk_pull_requests_pull_requests_pull_request_id");
+                    });
+
                 b.Navigation("Deliverable");
+
+                b.Navigation("StandingReviews");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.Goal", b =>

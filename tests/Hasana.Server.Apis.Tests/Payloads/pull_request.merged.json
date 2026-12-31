@@ -5,6 +5,17 @@
         "title": "A recorded pull request: merged",
         "state": "MERGED",
         "isDraft": false,
+        "createdAt": "2026-12-16T16:41:09Z",
+        "additions": 128,
+        "deletions": 34,
+        "changedFiles": 6,
+        "headRefName": "feature/keep-cart",
+        "baseRefName": "main",
+        "author": {
+          "login": "author-1"
+        },
+        "mergedAt": "2026-12-16T17:12:31Z",
+        "closedAt": "2026-12-16T17:12:31Z",
         "reviewDecision": "APPROVED",
         "latestOpinionatedReviews": {
           "nodes": [

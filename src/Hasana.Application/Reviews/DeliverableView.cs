@@ -64,6 +64,10 @@ public sealed record DeliverableView(
     [JsonIgnore]
     public bool IsLeftToGitHub => IsPending && PullRequest is { IsDeciding: true };
 
+    /// <summary>Its pull request while nobody in Hasana was named to review it instead of GitHub; null for any other work.</summary>
+    [JsonIgnore]
+    public PullRequestView? PullRequestLeftToGitHub => Reviewers.Count == 0 && Team is null ? PullRequest : null;
+
     /// <summary>Whether its round waits while nobody is asked to answer, until its Author asks someone.</summary>
     [JsonIgnore]
     public bool IsUnasked => IsPending && !IsLeftToGitHub && !IsStalled && Team is null && WaitingOn.Count == 0;

@@ -1,6 +1,6 @@
 namespace Hasana.Domain.GitHub;
 
-/// <summary>What GitHub decides about a pull request by its branch rules.</summary>
+/// <summary>Whether a pull request is approved, has changes requested or waits for a review on GitHub.</summary>
 public enum ReviewDecision
 {
     Approved,

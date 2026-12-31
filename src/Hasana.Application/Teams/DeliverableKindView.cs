@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Teams;
@@ -19,6 +21,10 @@ public sealed record DeliverableKindView(
 
     /// <summary>Whether its team saved it itself; a built-in one then follows no team above.</summary>
     public bool IsSetByTeam { get; init; }
+
+    /// <summary>Whether GitHub decides the deliverables of this kind.</summary>
+    [JsonIgnore]
+    public bool IsMirrored => Carries.IsMirrored();
 
     /// <summary>The view of <paramref name="kind" />, which needs its team loaded.</summary>
     public static DeliverableKindView From(DeliverableKind kind) =>

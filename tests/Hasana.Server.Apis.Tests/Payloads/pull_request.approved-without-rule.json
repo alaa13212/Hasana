@@ -5,6 +5,17 @@
         "title": "A recorded pull request: approved without rule",
         "state": "OPEN",
         "isDraft": false,
+        "createdAt": "2026-12-16T18:02:11Z",
+        "additions": 57,
+        "deletions": 4,
+        "changedFiles": 3,
+        "headRefName": "keep-carts",
+        "baseRefName": "main",
+        "author": {
+          "login": "author-1"
+        },
+        "mergedAt": null,
+        "closedAt": null,
         "reviewDecision": null,
         "latestOpinionatedReviews": {
           "nodes": [

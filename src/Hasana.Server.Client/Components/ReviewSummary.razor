@@ -1,7 +1,6 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Teams
-@using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -11,9 +10,13 @@
     {
         @Localizer["ReviewWithdrawn"]
     }
-    else if (Decided is { } pull)
+    else if (Mirrored is { } mirrored)
     {
-        <span>@Localizer[GitHubStanding(pull)]</span>
+        <span>@Localizer[StandingOf(mirrored), mirrored.Rounds[^1].Number]</span>
+        @if (mirrored.Rounds[^1].MirroredAt is { } decidedAt)
+        {
+            @(" ")<RelativeTime At="decidedAt"/>
+        }
     }
     else if (Outcome == ReviewOutcome.Pending && Count.Needed == 0 && !Waiting.Any())
     {
@@ -34,17 +37,15 @@
     {
         <span>@Localizer[Outcome == ReviewOutcome.Rejected ? "ReviewRejectedBy" : "ReviewChangesRequestedBy"] @Names(Objectors)</span>
     }
-    @if (Decided is not null && GitHubObjectors is { Count: > 0 } objectors)
-    {
-        <span> · <UserTextList Texts="objectors"/></span>
-    }
-    @if (IsWaitingShown && Outcome != ReviewOutcome.Approved && WaitingBeside.Any())
+    @if (IsWaitingShown && Mirrored is null && Outcome != ReviewOutcome.Approved && WaitingBeside.Any())
     {
         <span> · @Localizer["ReviewWaitingOn"] @Names(WaitingBeside)</span>
     }
 </p>
 
 @code {
+    private static readonly Named GITHUB = new(null);
+
     /// <summary>The line's element id.</summary>
     [Parameter]
     public string Id { get; set; } = "task-review-status";
@@ -98,29 +99,25 @@
         {
             List<DeliverableView> waiting = Spoken.Where(deliverable => deliverable.Outcome == ReviewOutcome.Pending && !deliverable.IsOver).ToList();
             return waiting.SelectMany(deliverable => deliverable.WaitingOn.Select(person => (new Named(person), deliverable)))
-                .Concat(waiting.Where(deliverable => deliverable.PullRequest is { IsDeciding: true, IsAwaitingMerge: false })
-                    .SelectMany(deliverable => deliverable.PullRequest!.RequestedNames.Select(name => (new Named(null, GitHubName: name), deliverable))))
+                .Concat(waiting.Where(deliverable => deliverable.PullRequest is { IsDeciding: true, IsAwaitingMerge: false, IsDraft: false })
+                    .Select(deliverable => (GITHUB, deliverable)))
                 .Concat(waiting.Where(deliverable => deliverable.Team is not null)
                     .Select(deliverable => (new Named(null, deliverable.Team), deliverable)));
         }
     }
 
-    /// <summary>The pull request that alone says how the line stands; null where reviewers of Hasana's count.</summary>
-    private PullRequestView? Decided =>
-        (Only ?? (Review.Deliverables is [{ } single] ? single : null))?.PullRequest is { IsDeciding: true } pull ? pull : null;
+    /// <summary>The deliverable whose round GitHub decides, when it alone says how the line stands; null where reviewers of Hasana's count.</summary>
+    private DeliverableView? Mirrored =>
+        (Only ?? (Review.Deliverables is [{ } single] ? single : null)) is { PullRequest: not null } deliverable && deliverable.Rounds[^1].IsMirrored ? deliverable : null;
 
-    private IReadOnlyList<string> GitHubObjectors => Outcome != ReviewOutcome.ChangesRequested
-        ? []
-        : (Only ?? Review.Deliverables[0]).Rounds[^1].GitHubReviews?.Where(review => review.Kind == Verdict.RequestChanges).Select(review => review.Login).Distinct().ToList() ?? [];
-
-    private string GitHubStanding(PullRequestView pull) => Outcome switch
+    private static string StandingOf(DeliverableView mirrored) => mirrored.Outcome switch
     {
-        ReviewOutcome.Approved => pull.State == PullRequestState.Merged ? "PullRequestMerged" : "ApprovedOnGitHub",
-        ReviewOutcome.Rejected => "PullRequestClosedUnmerged",
-        ReviewOutcome.ChangesRequested => "ChangesRequestedOnGitHub",
-        _ when pull.IsAwaitingMerge => "PullRequestAwaitingMerge",
-        _ when pull.IsDraft => "PullRequestDraft",
-        _ => "WaitingForGitHubReview",
+        ReviewOutcome.Approved => mirrored.Rounds[^1].IsApprovedByMerge ? "RoundMergedOnGitHub" : "RoundApprovedOnGitHub",
+        ReviewOutcome.Rejected => "RoundClosedOnGitHub",
+        ReviewOutcome.ChangesRequested => "RoundSentBackOnGitHub",
+        _ when mirrored.PullRequest!.IsAwaitingMerge => "RoundAwaitingMerge",
+        _ when mirrored.PullRequest!.IsDraft => "RoundOfDraft",
+        _ => "RoundWaitingForGitHub",
     };
 
     /// <summary>Who gave the verdict that decided the outcome, in a current round.</summary>
@@ -131,7 +128,8 @@
             Verdict deciding = Outcome == ReviewOutcome.Rejected ? Verdict.Reject : Verdict.RequestChanges;
             return Spoken.SelectMany(deliverable => deliverable.Rounds[^1].Verdicts
                 .Where(verdict => verdict.IsObjection && verdict.Verdict == deciding)
-                .Select(verdict => (new Named(verdict.GivenBy), deliverable)));
+                .Select(verdict => (new Named(verdict.GivenBy), deliverable))
+                .Concat(deliverable.Rounds[^1].IsMirrored && deliverable.Outcome == Outcome ? [(GITHUB, deliverable)] : []));
         }
     }
 
@@ -150,8 +148,7 @@
         {
             IReadOnlyList<PersonSummary> people = names.Select(name => name.Who.Person).OfType<PersonSummary>().ToList();
             IReadOnlyList<TeamSummary> teams = names.Select(name => name.Who.Team).OfType<TeamSummary>().ToList();
-            IEnumerable<string> onGitHub = names.Select(name => name.Who.GitHubName).OfType<string>();
-            return @<text><NameList People="people" Teams="teams"/> <UserTextList Texts="onGitHub"/></text>;
+            return @<NameList People="people" Teams="teams"/>;
         }
 
         return @<text>
@@ -161,14 +158,16 @@
                 {
                     @Localizer["ListSeparator"]
                 }
-                <span><UserText Text="@who.Name"/> (<UserTextList Texts="deliverables"/>)</span>
+                <span>@NameOf(who) (<UserTextList Texts="deliverables"/>)</span>
             }
         </text>;
     }
 
-    /// <summary>A person, a team or a GitHub name the line names.</summary>
-    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null, string? GitHubName = null)
+    private RenderFragment NameOf(Named who) => who.Name is { } name ? @<UserText Text="@name"/> : @<bdi>@Localizer["GitHub"]</bdi>;
+
+    /// <summary>A person or a team as the line names them, or GitHub itself when neither.</summary>
+    private readonly record struct Named(PersonSummary? Person, TeamSummary? Team = null)
     {
-        public string Name => Person?.Name ?? Team?.Name ?? GitHubName!;
+        public string? Name => Person?.Name ?? Team?.Name;
     }
 }
