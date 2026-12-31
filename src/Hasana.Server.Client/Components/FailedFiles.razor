@@ -8,7 +8,11 @@
 @foreach (SentFile file in Files.Where(file => !file.IsTaken))
 {
     <p class="validation-message text-sm" role="alert">
-        @if (file.Refusal is Refusal.AttachmentTooLarge)
+        @if (file == SentFile.UNNAMED)
+        {
+            @Localizer["PickedNotSent"]
+        }
+        else if (file.Refusal is Refusal.AttachmentTooLarge)
         {
             @Localizer.WithUserText("FileTooLarge", file.Name, Formatter.FileSize(file.Size), Formatter.FileSize(SizeLimit))
         }

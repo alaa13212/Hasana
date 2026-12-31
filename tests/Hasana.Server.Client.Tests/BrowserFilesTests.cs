@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Server.Client.Browser;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,31 @@ public sealed class BrowserFilesTests : LocalisedContextBase
 
         Assert.Equal(new SentFile("plan.pdf", 7), sent);
         Assert.Equal(opened, navigation.History.FirstOrDefault(step => step.Options.ForceLoad)?.Uri);
+    }
+
+    [Fact]
+    public async Task A_script_that_does_not_load_is_asked_for_at_a_new_address_until_it_loads()
+    {
+        const string loading = "./js/files.js?retry=2";
+        foreach (string address in new[] { "./js/files.js", "./js/files.js?retry=1" })
+        {
+            StubModuleLoading failing = new(address);
+            JSInterop.AddInvocationHandler(failing);
+            failing.Fail();
+        }
+
+        BunitJSModuleInterop module = JSInterop.SetupModule(loading);
+        module.Mode = JSRuntimeMode.Loose;
+        IBrowserFiles files = Services.GetRequiredService<IBrowserFiles>();
+
+        List<int> notSent = new();
+        for (int attempt = 0; attempt < 4; attempt++)
+            notSent.Add((await files.SendAsync(default, new FileDestination("/files", 10), CancellationToken.None)).Count(file => file == SentFile.UNNAMED));
+
+        Assert.Equal([1, 1, 0, 0], notSent);
+        Assert.Equal(["./js/files.js", "./js/files.js?retry=1", loading, loading], JSInterop.Invocations["import"].Select(invocation => invocation.Arguments[0]));
+        Assert.Equal(2, JSInterop.Invocations["Reflect.set"].Count);
+        Assert.Equal(2, module.Invocations["send"].Count);
     }
 
     /// <summary><paramref name="answer" /> as it is read from the browser.</summary>

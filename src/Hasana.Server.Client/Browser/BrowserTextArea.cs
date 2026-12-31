@@ -62,7 +62,7 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
 
     public Task PickFilesAsync(ElementReference textArea) => TellAsync(PICK_FILES, textArea);
 
-    public Task OfferFilesAsync(ElementReference textArea, ElementReference source) => TellAsync(OFFER_FILES, textArea, source);
+    public Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source) => AskAsync<bool>(OFFER_FILES, textArea, source);
 
     public Task<string?> PutFileAsync(ElementReference textArea, FileInText file) => AskAsync<string>(PUT_FILE, textArea, file.Key, file.Markdown);
 
@@ -71,8 +71,8 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     /// <summary>What the script calls <paramref name="value" />.</summary>
     private static string NameOf<TValue>(TValue value) where TValue : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
-    /// <summary>What <paramref name="function" /> of the module answers; null when the browser could not run it.</summary>
-    private async Task<T?> AskAsync<T>(string function, params object?[] arguments) where T : class
+    /// <summary>What <paramref name="function" /> of the module answers; the default when the browser could not run it.</summary>
+    private async Task<T?> AskAsync<T>(string function, params object?[] arguments)
     {
         try
         {
@@ -81,7 +81,7 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
         }
         catch (JSException)
         {
-            return null;
+            return default;
         }
     }
 

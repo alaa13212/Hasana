@@ -3015,6 +3015,9 @@
   <data name="FileTooLarge" xml:space="preserve">
     <value>حجم {0} هو {1}، وهو أكبر من الحد {2}.</value>
   </data>
+  <data name="PickedNotSent" xml:space="preserve">
+    <value>لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.</value>
+  </data>
   <data name="FileNotSent" xml:space="preserve">
     <value>لم يُرفق {0}: {1}</value>
   </data>

@@ -20,6 +20,9 @@
 @if (IsSending())
 {
     <ClosingLock IsLost="IsSending"/>
+}
+@if (_waiting.Count > 0)
+{
     <ul id="@Id" class="editor-uploads">
         @foreach (OfferedFile file in _waiting)
         {
@@ -29,6 +32,10 @@
             </li>
         }
     </ul>
+}
+@if (_picksUnderWay > 0)
+{
+    <p id="@($"{Id}-picked")" class="text-muted text-sm" role="status">@Localizer["Uploading"]</p>
 }
 @if (_isRefused)
 {
@@ -50,6 +57,10 @@
     private Task<bool> _sending = Task.FromResult(true);
     private long _sizeLimit;
     private int _underWay;
+
+    /// <summary>How many times files were picked in a file input that are still on their way.</summary>
+    private int _picksUnderWay;
+
     private int _percent;
     private bool _isRefused;
     private bool _isUnreadable;
@@ -102,7 +113,7 @@
     /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, as many as there is room for, or says which it does not take.</summary>
     public Task SendAsync(IReadOnlyList<OfferedFile> offered)
     {
-        if (_waiting.Count == 0)
+        if (!IsSending())
             _failed.Clear();
 
         _isRefused = Place is null;
@@ -118,6 +129,19 @@
 
         StateHasChanged();
         return Place is null ? Task.CompletedTask : _sending;
+    }
+
+    /// <summary>Sends the files picked in <paramref name="source" />, a file input, to <see cref="Place" />, which the text has.</summary>
+    public Task SendPickedAsync(ElementReference source)
+    {
+        if (!IsSending())
+            _failed.Clear();
+
+        _picksUnderWay++;
+        Task<bool> sending = SendPickedAsync(source, Place!);
+        FormUploads.Of(EditContext).Add(sending);
+        StateHasChanged();
+        return sending;
     }
 
     /// <summary>Says that a paste went in without some of its pictures or files: the text takes none, or they cannot be read.</summary>
@@ -157,7 +181,7 @@
     }
 
     /// <summary>Whether a file is on its way or waits for its turn.</summary>
-    private bool IsSending() => _waiting.Count > 0;
+    private bool IsSending() => _waiting.Count > 0 || _picksUnderWay > 0;
 
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
@@ -177,24 +201,63 @@
             SentFile sent = await SendAsync(file, offer.Place, sizeLimit);
             _waiting.Remove(file);
             ShowProgress(0);
-            if (sent.Id is null)
-            {
-                isAllSent = false;
-                _failed.Add(sent);
-                await CountAsync(-1);
-                await PutAsync(file, sent);
-                continue;
-            }
-
-            await PutAsync(file, sent);
-            Task counted = CountAsync(-1);
-            Task handingOn = OnSent.InvokeAsync(sent);
-            await counted;
-            await FollowAsync(handingOn, sent);
+            isAllSent &= await SettleAsync(file, sent);
         }
 
         StateHasChanged();
         return isAllSent;
+    }
+
+    /// <summary>Sends the files picked in <paramref name="source" /> to <paramref name="place" />; whether all became attachments.</summary>
+    private async Task<bool> SendPickedAsync(ElementReference source, AttachmentPlace place)
+    {
+        await CountAsync(1);
+        IReadOnlyList<SentFile> sent = [];
+        try
+        {
+            sent = await TakePickedAsync(source, place);
+        }
+        finally
+        {
+            _picksUnderWay--;
+            await CountAsync(sent.Count - 1);
+        }
+
+        bool isAllSent = true;
+        foreach (SentFile file in sent)
+            isAllSent &= await SettleAsync(new OfferedFile(string.Empty, file.Name, file.Size), file);
+
+        StateHasChanged();
+        return isAllSent;
+    }
+
+    /// <summary>What became of the files picked in <paramref name="source" />, which are not sent when the size limit is unknown.</summary>
+    private async Task<IReadOnlyList<SentFile>> TakePickedAsync(ElementReference source, AttachmentPlace place)
+    {
+        if (await ReadSizeLimitAsync() is { } limit)
+            return await Files.SendAsync(source, FileDestination.For(place, limit), CancellationToken.None);
+
+        await Files.ForgetAsync(source);
+        return [SentFile.UNNAMED];
+    }
+
+    /// <summary>Puts <paramref name="sent" /> in the text and hands it on, or notes that it failed; whether it became an attachment.</summary>
+    private async Task<bool> SettleAsync(OfferedFile file, SentFile sent)
+    {
+        if (sent.Id is null)
+        {
+            _failed.Add(sent);
+            await CountAsync(-1);
+            await PutAsync(file, sent);
+            return false;
+        }
+
+        await PutAsync(file, sent);
+        Task counted = CountAsync(-1);
+        Task handingOn = OnSent.InvokeAsync(sent);
+        await counted;
+        await FollowAsync(handingOn, sent);
+        return true;
     }
 
     /// <summary>Sends <paramref name="file" /> to <paramref name="place" />, unless the size limit is unknown or it is no picture for a text that takes pictures only.</summary>

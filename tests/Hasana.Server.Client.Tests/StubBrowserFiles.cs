@@ -11,6 +11,9 @@ internal sealed class StubBrowserFiles : IBrowserFiles
     /// <summary>What becomes of the files picked next, and of each file offered to a text by its name; one not named here cannot be sent.</summary>
     public List<SentFile> Answer { get; } = new();
 
+    /// <summary>How many times picked files were taken off their file input unsent.</summary>
+    public int ForgottenCount { get; private set; }
+
     /// <summary>What files wait for before it is sent; null for nothing.</summary>
     public Task? Gate { get; set; }
 
@@ -27,6 +30,12 @@ internal sealed class StubBrowserFiles : IBrowserFiles
             return Answer.Select(file => new SentFile(file.Name, file.Size)).ToList();
 
         return Answer.ToList();
+    }
+
+    public Task ForgetAsync(ElementReference source)
+    {
+        ForgottenCount++;
+        return Task.CompletedTask;
     }
 
     public async Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent)

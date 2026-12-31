@@ -63,8 +63,8 @@ public interface IBrowserTextArea
     /// <summary>Lets the person choose files for the text of <paramref name="textArea" />, which <see cref="EditorSettings.FilesOffered" /> then hears of.</summary>
     Task PickFilesAsync(ElementReference textArea);
 
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, for the text of <paramref name="textArea" />, as if they were chosen there.</summary>
-    Task OfferFilesAsync(ElementReference textArea, ElementReference source);
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, for the text of <paramref name="textArea" />, as if they were chosen there; whether it took them, which it cannot while its editor's script is missing.</summary>
+    Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source);
 
     /// <summary>
     ///     Puts what stands for <paramref name="file" /> where it was pasted, dropped or chosen in <paramref name="textArea" />, and answers

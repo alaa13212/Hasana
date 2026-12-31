@@ -3,6 +3,7 @@
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Attachments
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IAttachmentService Attachments
 @inject TimeProvider Clock
 @inject IBrowserFiles Files
@@ -171,13 +172,12 @@
         using CancellationTokenSource stopping = new();
         _stopping = stopping;
         _isSending = true;
+        _failed = [];
         await OnUntaken.InvokeAsync(UntakenFiles.NONE);
         await OnSending.InvokeAsync(true);
         try
         {
-            FileDestination destination = Destination ?? FileDestination.For(place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
-            _sizeLimit = destination.SizeLimit;
-            _failed = await Files.SendAsync(_input, destination, stopping.Token);
+            _failed = await SendPickedAsync(place, stopping.Token);
             if (stopping.IsCancellationRequested)
                 _failed = _failed.Where(file => file.IsTaken).ToList();
         }
@@ -195,6 +195,24 @@
             await OnUntaken.InvokeAsync(new UntakenFiles(_failed, _sizeLimit));
 
         await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Sends the picked files to <paramref name="place" />, or takes them off the file input when the size limit cannot be read.</summary>
+    private async Task<IReadOnlyList<SentFile>> SendPickedAsync(AttachmentPlace place, CancellationToken cancellationToken)
+    {
+        FileDestination destination;
+        try
+        {
+            destination = Destination ?? FileDestination.For(place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
+        }
+        catch (Exception exception) when (exception.IsUnansweredCall())
+        {
+            await Files.ForgetAsync(_input);
+            return [SentFile.UNNAMED];
+        }
+
+        _sizeLimit = destination.SizeLimit;
+        return await Files.SendAsync(_input, destination, cancellationToken);
     }
 
     private Task SendLinkAsync(NewLinkForm link)
