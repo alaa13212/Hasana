@@ -7,6 +7,7 @@ using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Agents;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -23,7 +24,7 @@ public sealed class AgentProjectTemplateToolTests(PostgresContainer postgres) : 
     {
         await Templates(Cast.Mona).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = Template.Id, Description = $"Ask [](hasana:person/{Cast.Sami.Id})" }, Ct);
         await AddRuleAsync(("Greet", RuleCast.Added), RuleCast.Say("Hello"));
-        await AddTaskTemplateAsync("Poster", form => form.Tasks[0].Assignee = TemplateAssignee.Role(DesignerId));
+        await AddTaskTemplateAsync("Poster", form => (form.Tasks[0].Assignee, form.Tasks[0].Expected) = (TemplateAssignee.Role(DesignerId), [new TemplateExpectedForm { Name = "Hero", Approver = ExpectedApprover.Role(DesignerId) }]));
         await using McpClient reader = await OpenAsync(Cast.Omar, AgentAccess.ReadOnly);
 
         AgentPage<ProjectTemplateSummary> all = await ListAsync(reader, new { });
@@ -40,6 +41,7 @@ public sealed class AgentProjectTemplateToolTests(PostgresContainer postgres) : 
         ]);
         Assert.Equal((null, new AgentNamed(Template.Id, "Campaign")), (poster.Project, poster.ProjectTemplate));
         Assert.Equal((TemplateAssigneeKind.Role, "Designer"), (Assert.Single(poster.Tasks).AssigneeKind, poster.Tasks[0].AssigneeName));
+        Assert.Equal(new AgentExpectedApprover(ExpectedApproverKind.Role, DesignerId, "Designer"), Assert.Single(poster.Tasks[0].Expected).Approver);
 
         ProjectTemplateForm form = ProjectTemplateForm.From(await Templates(Cast.Mona).GetTemplateAsync(Template.Id, Ct));
         form.Visibility = ItemVisibility.Private;

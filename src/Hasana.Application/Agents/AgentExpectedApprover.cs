@@ -6,8 +6,8 @@ using Hasana.Domain.Reviews;
 namespace Hasana.Application.Agents;
 
 /// <summary>Who is to approve an Expected deliverable, as an agent reads it.</summary>
-/// <param name="Id">The id of the person or team; null when it names neither.</param>
-/// <param name="Name">Null when it names neither a person nor a team.</param>
+/// <param name="Id">The id of the person, team or Template role; null for the other kinds.</param>
+/// <param name="Name">The name of the person, team or Template role; null for the other kinds.</param>
 public sealed record AgentExpectedApprover(ExpectedApproverKind Kind, long? Id, string? Name)
 {
     /// <summary>The approver as <paramref name="view" /> shows them; null for nobody.</summary>
