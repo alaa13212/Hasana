@@ -17,6 +17,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     private const string TAKE = "take";
     private const string SEND_OFFERED = "sendOffered";
     private const string STOP = "stop";
+    private const string WATCH_DROPS = "watchDrops";
     private const string IMPORT = "import";
     private const string MODULE = "./js/files.js";
     private const string RETRY_PARAMETER = "retry";
@@ -102,6 +103,21 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         catch (JSException)
         {
             return new SentFile(file.File.Name, file.File.Size);
+        }
+    }
+
+    public async Task<IAsyncDisposable> WatchDropsAsync(string areaId, Func<IReadOnlyList<OfferedFile>, Task> dropped)
+    {
+        string script = Script;
+        DotNetObjectReference<DropListener> listener = DotNetObjectReference.Create(new DropListener(script, dropped));
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, script);
+            return new ScriptWatch(await module.InvokeAsync<IJSObjectReference?>(WATCH_DROPS, areaId, listener), listener);
+        }
+        catch (JSException)
+        {
+            return new ScriptWatch(null, listener);
         }
     }
 

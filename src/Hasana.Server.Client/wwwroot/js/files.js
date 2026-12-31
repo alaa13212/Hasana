@@ -1,6 +1,8 @@
 const TOO_LARGE = 413;
 /** How long a file may go without any of it being taken before it counts as not sent. */
 const STALL_MS = 120000;
+/** What takes the files dropped on it, or keeps them from what is around it. */
+const DROP_OWNER = "[data-file-drop], .editor-box, dialog";
 
 /** The files a text offered to send, by key. */
 const offered = new Map();
@@ -32,6 +34,47 @@ export function take(source) {
     const keys = [...source.files].map(offer);
     source.value = "";
     return keys.map(describe);
+}
+
+/** Tells listener of the files dropped from the computer on the element with this id, save on what inside it takes its own, once each is kept for sendOffered. */
+export function watchDrops(areaId, listener) {
+    const area = document.getElementById(areaId);
+    if (!area)
+        return null;
+
+    const leaving = new AbortController();
+    area.dataset.fileDrop = "";
+    for (const move of ["dragover", "dragleave", "drop"])
+        area.addEventListener(move, event => takeDrop(event, area, listener), { capture: true, signal: leaving.signal });
+
+    return {
+        remove() {
+            leaving.abort();
+            delete area.dataset.fileDrop;
+            area.classList.remove("is-dropping");
+        },
+    };
+}
+
+/** Shows that area takes the files held over it, and tells listener of those let go there. What is dragged from a page is left to the browser. */
+function takeDrop(event, area, listener) {
+    const { types, files } = event.dataTransfer ?? { types: [] };
+    if (!types.includes("Files") || types.includes("text/html"))
+        return;
+
+    const element = event.target.closest ? event.target : event.target.parentElement;
+    const isOwn = element.closest(DROP_OWNER) === area;
+    const isTaken = isOwn && !area.matches(":disabled");
+    area.classList.toggle("is-dropping", event.type === "dragover" && isTaken);
+    if (!isOwn)
+        return;
+
+    event.preventDefault();
+    if (event.type === "dragover")
+        event.dataTransfer.dropEffect = isTaken ? "copy" : "none";
+
+    if (event.type === "drop" && isTaken)
+        listener.invokeMethodAsync("DroppedAsync", [...files].map(offer).map(describe));
 }
 
 /** Sends the file kept under key as send does, and forgets it. listener hears how many percent of it were sent. */

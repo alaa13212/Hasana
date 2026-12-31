@@ -3012,6 +3012,12 @@
   <data name="PickedNotSent" xml:space="preserve">
     <value>لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.</value>
   </data>
+  <data name="DropToAttach" xml:space="preserve">
+    <value>أفلت الملفات لإرفاقها بهذه المهمة</value>
+  </data>
+  <data name="FileNotAttachedTo" xml:space="preserve">
+    <value>لم يُرفق {0} بالمهمة {1}. افتح المهمة لمعرفة السبب.</value>
+  </data>
   <data name="FileNotSent" xml:space="preserve">
     <value>لم يُرفق {0}: {1}</value>
   </data>

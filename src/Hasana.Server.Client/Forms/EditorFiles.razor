@@ -5,7 +5,6 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Validation
 @using Hasana.Domain.Attachments
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Navigation
@@ -21,18 +20,7 @@
 {
     <ClosingLock IsLost="IsSending"/>
 }
-@if (_waiting.Count > 0)
-{
-    <ul id="@Id" class="editor-uploads">
-        @foreach (OfferedFile file in _waiting)
-        {
-            <li @key="file.Key">
-                <UserText Text="@file.Name"/>
-                <progress class="progress progress-primary" max="100" value="@(file == _waiting[0] ? _percent : 0)" aria-label="@Localizer["UploadingNamed", file.Name.Isolated()]"></progress>
-            </li>
-        }
-    </ul>
-}
+<UploadProgress Id="@Id" Files="_waiting" Percent="_percent"/>
 @if (IsAwaiting)
 {
     <p id="@($"{Id}-picked")" class="editor-coming text-muted text-sm" role="status">@Localizer["Uploading"]</p>

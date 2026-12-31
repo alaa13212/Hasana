@@ -1,4 +1,39 @@
+@implements IDisposable
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Uploads
 @inject ISigningOut SigningOut
+@inject ITaskUploads Uploads
+@inject IShortcuts Toasts
+@inject IStringLocalizer<Strings> Localizer
 
-<LeaveUnsaved Id="leave-uploads" IsUnsaved="() => SigningOut.IsUploading" IsLostOnClosing="() => false" IsLostOnlyWithPage="true"/>
+<LeaveUnsaved Id="leave-uploads" IsUnsaved="() => SigningOut.IsUploading || Uploads.IsSending" IsLostOnClosing="() => Uploads.IsSending" IsLostOnlyWithPage="true"/>
+
+@code {
+    private bool _wasSending;
+
+    public void Dispose()
+    {
+        Uploads.Changed -= Follow;
+        Uploads.FailedUnseen -= Tell;
+    }
+
+    protected override void OnInitialized()
+    {
+        _wasSending = Uploads.IsSending;
+        Uploads.Changed += Follow;
+        Uploads.FailedUnseen += Tell;
+    }
+
+    private void Follow(object? sender, EventArgs args)
+    {
+        if (Uploads.IsSending == _wasSending)
+            return;
+
+        _wasSending = Uploads.IsSending;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Tell(object? sender, UnseenFailure failure) =>
+        _ = InvokeAsync(() => Toasts.Say(failure.File.IsUnnamed ? Localizer["PickedNotSent"] : Localizer["FileNotAttachedTo", failure.File.Name.Isolated(), failure.Task.Name.Isolated()]));
+}

@@ -1,0 +1,83 @@
+@implements IDisposable
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Uploads
+@inject IBrowserFiles Files
+@inject IBrowserElements Elements
+@inject ITaskUploads Uploads
+
+<div id="@Id" hidden="@(State.Waiting.Count + State.Untaken.Files.Count == 0)">
+    <UploadProgress Id="@($"{Id}-waiting")" Files="State.Waiting" Percent="State.Percent"/>
+    <FailedFiles Files="State.Untaken.Files" SizeLimit="State.Untaken.SizeLimit"/>
+</div>
+
+@code {
+    private IDisposable? _watch;
+    private int _takenCount;
+    private bool _isToReveal;
+
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The task whose uploads show; one for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public UploadTask Target { get; set; } = null!;
+
+    /// <summary>Runs after files became attachments of the task.</summary>
+    [Parameter]
+    public EventCallback OnSent { get; set; }
+
+    private TaskUploadState State => Uploads.Of(Target.Id);
+
+    public void Dispose()
+    {
+        Uploads.Changed -= Follow;
+        _watch?.Dispose();
+    }
+
+    /// <summary>Attaches the files picked in <paramref name="source" />, a file input; ends once they are off it.</summary>
+    public async Task TakePickedAsync(ElementReference source)
+    {
+        if (await Files.TakeAsync(source) is { Count: > 0 } taken)
+            _ = Uploads.SendAsync(Target, taken);
+        else
+            Uploads.Fail(Target, await Files.DropAsync(source));
+    }
+
+    /// <summary>Attaches files dropped on the pane, and scrolls to where they show.</summary>
+    public Task DropAsync(IReadOnlyList<OfferedFile> files)
+    {
+        _isToReveal = true;
+        _ = Uploads.SendAsync(Target, files);
+        return Task.CompletedTask;
+    }
+
+    protected override void OnInitialized()
+    {
+        _watch = Uploads.Watch(Target);
+        _takenCount = State.TakenCount;
+        Uploads.Changed += Follow;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isToReveal)
+            return;
+
+        _isToReveal = false;
+        await Elements.RevealAsync(Id);
+    }
+
+    private void Follow(object? sender, EventArgs args) => _ = InvokeAsync(FollowAsync);
+
+    private async Task FollowAsync()
+    {
+        StateHasChanged();
+        int takenCount = State.TakenCount;
+        if (takenCount == _takenCount)
+            return;
+
+        _takenCount = takenCount;
+        await OnSent.InvokeAsync();
+    }
+}

@@ -31,6 +31,7 @@
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
+@using Hasana.Server.Client.Uploads
 @inject ITaskService TaskService
 @inject ITaskPaneOpening Opening
 @inject IEarlyAnswers EarlyAnswers
@@ -65,6 +66,10 @@
 <SidePane @ref="_pane" Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
     <Edge>
         <PaneResizer Id="task-pane-resizer"/>
+        @if (Shown is { CanEdit: true, IsBeingDeleted: false })
+        {
+            <FileDropArea AreaId="@PANE_ID" Hint="@Localizer["DropToAttach"]" OnDropped="files => _uploads!.DropAsync(files)"/>
+        }
     </Edge>
     <Heading>
         <h2 id="task-pane-heading" class="sr-only">@Localizer["TaskPane"]</h2>
@@ -404,11 +409,15 @@
                         <Actions>
                             @if (task.CanEdit)
                             {
-                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
+                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" SendFiles="source => _uploads!.TakePickedAsync(source)" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
                             }
                         </Actions>
                         <ChildContent>
                             <AttachmentList Id="task-files" Items="task.Attachments ?? []" TaskId="TaskId" AfterRemovalId="task-attach-file" OnChanged="ReloadPaneAsync"/>
+                            @if (task.CanEdit)
+                            {
+                                <TaskUploadList @ref="_uploads" Id="task-uploads" Target="new UploadTask(TaskId, task.Name)" OnSent="ReloadPaneAsync"/>
+                            }
                         </ChildContent>
                     </PageSection>
                 }
@@ -480,6 +489,7 @@
 
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
+    private TaskUploadList? _uploads;
     private TaskFeed? _feed;
     private TaskExpected? _expected;
 

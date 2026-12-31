@@ -16,7 +16,11 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Tests.Extensions;
+using Hasana.Server.Client.Uploads;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -27,6 +31,8 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
 
     private static readonly PersonSummary HUDA = new(7, "Huda Karim", "huda@alnoor.example");
+
+    private static readonly OfferedFile HERO = new("a", "hero.png", 5);
 
     private readonly StubBrowserFiles _files = new();
     private readonly StubBrowserTextArea _textAreas = new();
@@ -288,13 +294,14 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         _files.Answer.AddRange([new SentFile("huge.mov", 20 * 1024 * 1024, Refusal: Refusal.AttachmentTooLarge), new SentFile("take.mp4", 5, Refusal: Refusal.ReviewRoundOver)]);
+        Picked(new OfferedFile("a", "huge.mov", 20 * 1024 * 1024), new OfferedFile("b", "take.mp4", 5));
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#task-attach-file").Change("huge.mov");
 
-        FileDestination destination = Assert.Single(_files.Sent);
-        Assert.Equal(FileDestination.For(new AttachmentPlace { TaskId = TASK }, DefaultServerAnswers.SIZE_LIMIT), destination);
-        Assert.Equal([tooLarge, refused], pane.FindAll("#task-attach [role=alert]").Select(alert => alert.TextContent.Trim()));
+        Assert.Equal(2, _files.Sent.Count);
+        Assert.All(_files.Sent, destination => Assert.Equal(FileDestination.For(new AttachmentPlace { TaskId = TASK }, DefaultServerAnswers.SIZE_LIMIT), destination));
+        Assert.Equal([tooLarge, refused], pane.FindAll("#task-uploads [role=alert]").Select(alert => alert.TextContent.Trim()));
     }
 
     [Theory]
@@ -303,24 +310,23 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     public async Task Files_whose_script_does_not_load_are_told_of_until_they_are_picked_again(string code, string told)
     {
         UseLanguage(code);
-        _files.Answer.Add(SentFile.UNNAMED);
         IRenderedComponent<TaskPane> pane = Show();
 
         await pane.Find("#task-attach-file").ChangeAsync("hero.png");
 
-        Assert.Equal(told, pane.Find("#task-attach [role=alert]").TextContent.Trim());
+        Assert.Equal(told, pane.Find("#task-uploads [role=alert]").TextContent.Trim());
         AssertFitsAPhone(pane);
 
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
-        _files.Answer[0] = new SentFile("hero.png", 5, 31);
-        Task sending = pane.Find("#task-attach-file").ChangeAsync("hero.png");
-        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#task-attach [role=alert]")));
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        Picked(HERO);
+        await pane.Find("#task-attach-file").ChangeAsync("hero.png");
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#task-uploads [role=alert]")));
         gate.SetResult();
-        await sending;
 
-        Assert.Empty(pane.FindAll("#task-attach [role=alert]"));
-        Assert.Equal(2, _files.Sent.Count);
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#task-uploads li, #task-uploads [role=alert]")));
+        Assert.Single(_files.Sent);
     }
 
     [Fact]
@@ -328,12 +334,14 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), () => throw new HttpRequestException());
+        Picked(HERO);
         IRenderedComponent<TaskPane> pane = Show();
 
         await pane.Find("#task-attach-file").ChangeAsync("hero.png");
 
-        Assert.Equal("What you picked was not sent. Check your connection and try again.", pane.Find(".validation-message[role=alert]").TextContent.Trim());
-        Assert.Equal((0, 1), (_files.Sent.Count, _files.DroppedCount));
+        Assert.Equal("hero.png was not attached: it could not be sent. Check your connection and try again.", pane.Find("#task-uploads [role=alert]").TextContent.Trim());
+        Assert.Empty(_files.Sent);
+        Assert.False(pane.Find("#task-attach-file").HasAttribute("disabled"));
     }
 
     [Theory]
@@ -519,11 +527,94 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         _files.Answer.Add(new SentFile("hero.png", 5, Refusal: Refusal.TooManyUnsentFiles));
+        Picked(HERO);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#task-attach-file").Change("hero.png");
 
-        Assert.Equal(refused, pane.Find("#task-attach [role=alert]").TextContent.Trim());
+        Assert.Equal(refused, pane.Find("#task-uploads [role=alert]").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Drop files to attach them to this task")]
+    [InlineData("ar", "أفلت الملفات لإرفاقها بهذه المهمة")]
+    public async Task Files_dropped_on_the_pane_go_to_the_task_and_those_dropped_on_the_comment_box_to_the_comment(string code, string hint)
+    {
+        UseLanguage(code);
+        _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Equal(hint, pane.Find($"#{TaskPane.PANE_ID} > .file-drop-hint").TextContent.Trim());
+
+        await pane.InvokeAsync(() => _files.Drops[TaskPane.PANE_ID]([HERO]));
+        await pane.InvokeAsync(() => _files.Drops["comment-box"]([new OfferedFile("b", "notes.txt", 5)]));
+
+        await pane.WaitForAssertionAsync(() => Assert.NotEmpty(pane.FindAll("#comment-file-32")));
+        Assert.Empty(pane.FindAll("#comment-file-31"));
+        Assert.Equal([false, true], _files.Sent.Select(destination => destination.Address.Contains(AttachmentRoutes.COMMENT_PARAMETER, StringComparison.Ordinal)));
+        AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public void A_pane_whose_task_the_person_may_not_change_takes_files_for_the_comment_only()
+    {
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = false });
+
+        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Equal(["comment-box"], _files.Drops.Keys);
+    }
+
+    [Fact]
+    public async Task Files_on_their_way_go_on_when_the_pane_closes_and_show_in_the_next_one_of_the_task_only()
+    {
+        TaskCompletionSource gate = new();
+        (_files.Gate, _files.Percent) = (gate.Task, 40);
+        _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
+        Picked(HERO, new OfferedFile("b", "notes.txt", 5));
+        IRenderedComponent<TaskPane> closed = Show();
+        await closed.Find("#task-attach-file").ChangeAsync("hero.png");
+        await DisposeComponentsAsync();
+        ITaskUploads uploads = Services.GetRequiredService<ITaskUploads>();
+
+        Assert.True(uploads.IsSending);
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Equal(["40", "0"], pane.FindAll("#task-uploads progress").Select(progress => progress.GetAttribute("value")));
+        Assert.Empty(uploads.Of(TASK + 1).Waiting);
+        int readBefore = Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count();
+        gate.SetResult();
+
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#task-uploads li")));
+        Assert.Equal(2, _files.Sent.Count);
+        Assert.False(uploads.IsSending);
+        await pane.WaitForAssertionAsync(() => Assert.True(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count() > readBefore));
+    }
+
+    [Theory]
+    [InlineData("en", "hero.png was not attached to Lobby. Open the task to see why.")]
+    [InlineData("ar", "لم يُرفق hero.png بالمهمة Lobby. افتح المهمة لمعرفة السبب.")]
+    public async Task A_file_that_fails_after_its_pane_closed_is_told_of_at_once_and_in_the_next_pane_until_that_closes(string code, string told)
+    {
+        UseLanguage(code);
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        List<string> said = new();
+        Services.GetRequiredService<IShortcuts>().Said += Hear;
+        ITaskUploads uploads = Services.GetRequiredService<ITaskUploads>();
+        IRenderedComponent<UploadQuestion> question = Render<UploadQuestion>();
+
+        Task sending = question.InvokeAsync(() => uploads.SendAsync(new UploadTask(TASK, "Lobby"), [HERO]));
+        await question.WaitForAssertionAsync(() => Assert.True(question.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation));
+        gate.SetResult();
+        await sending;
+
+        await question.WaitForAssertionAsync(() => Assert.False(question.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation));
+        Assert.Equal(told, Assert.Single(said).Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+        Assert.Single(Show().FindAll("#task-uploads [role=alert]"));
+        await DisposeComponentsAsync();
+        Assert.Empty(Show().FindAll("#task-uploads [role=alert]"));
+        Services.GetRequiredService<IShortcuts>().Said -= Hear;
+
+        void Hear(object? sender, string words) => said.Add(words);
     }
 
     [Fact]
@@ -754,6 +845,9 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
         return Show();
     }
+
+    /// <summary>Has the person pick <paramref name="files" /> next beside the task's attachments.</summary>
+    private void Picked(params OfferedFile[] files) => _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>(files);
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));
 

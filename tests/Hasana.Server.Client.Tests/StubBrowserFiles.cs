@@ -20,6 +20,9 @@ internal sealed class StubBrowserFiles : IBrowserFiles
     /// <summary>The file inputs whose files the person was let choose, in order.</summary>
     public List<ElementReference> Opened { get; } = new();
 
+    /// <summary>What takes the files dropped on each element, by its id.</summary>
+    public Dictionary<string, Func<IReadOnlyList<OfferedFile>, Task>> Drops { get; } = new();
+
     /// <summary>What files wait for before it is sent; null for nothing.</summary>
     public Task? Gate { get; set; }
 
@@ -52,6 +55,12 @@ internal sealed class StubBrowserFiles : IBrowserFiles
 
     public Task<IReadOnlyList<OfferedFile>?> TakeAsync(ElementReference source) => Taken;
 
+    public Task<IAsyncDisposable> WatchDropsAsync(string areaId, Func<IReadOnlyList<OfferedFile>, Task> dropped)
+    {
+        Drops[areaId] = dropped;
+        return Task.FromResult<IAsyncDisposable>(new DropWatch(() => Drops.Remove(areaId)));
+    }
+
     public async Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent)
     {
         Sent.Add(file.Destination);
@@ -60,5 +69,15 @@ internal sealed class StubBrowserFiles : IBrowserFiles
             await Gate;
 
         return Answer.Find(answer => answer.Name == file.File.Name) ?? new SentFile(file.File.Name, file.File.Size);
+    }
+
+    /// <summary>What a watch for dropped files answers, which runs <paramref name="stop" /> once disposed.</summary>
+    private sealed class DropWatch(Action stop) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            stop();
+            return ValueTask.CompletedTask;
+        }
     }
 }
