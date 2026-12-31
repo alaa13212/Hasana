@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261231084909_HoldReturnsForMissing")]
+[Migration("20261231094756_HoldReturnsForMissing")]
 partial class HoldReturnsForMissing
 {
     /// <inheritdoc />
@@ -7268,6 +7268,10 @@ partial class HoldReturnsForMissing
                 b.Property<bool>("IsReturnHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_return_held");
+
+                b.Property<long?>("PassedHandOffId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("passed_hand_off_id");
 
                 b.Property<DateTimeOffset?>("ReturnedAt")
                     .HasColumnType("timestamp with time zone")

@@ -70,4 +70,7 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
         WorkStatus.Done => WaitingToCompleteCount,
         _ => 0,
     };
+
+    /// <summary>How many tasks setting <paramref name="status" /> would complete while they miss Expected deliverables.</summary>
+    public int MissingCountOf(WorkStatus status) => status == WorkStatus.Done ? MissingExpectedCount : 0;
 }

@@ -17,6 +17,12 @@ internal partial class HoldReturnsForMissing : Migration
             nullable: false,
             defaultValue: false);
 
+        migrationBuilder.AddColumn<long>(
+            name: "passed_hand_off_id",
+            table: "work_reviews",
+            type: "bigint",
+            nullable: true);
+
         migrationBuilder.AddColumn<string>(
             name: "missing_expected",
             table: "inbox_items",
@@ -29,6 +35,10 @@ internal partial class HoldReturnsForMissing : Migration
     {
         migrationBuilder.DropColumn(
             name: "is_return_held",
+            table: "work_reviews");
+
+        migrationBuilder.DropColumn(
+            name: "passed_hand_off_id",
             table: "work_reviews");
 
         migrationBuilder.DropColumn(

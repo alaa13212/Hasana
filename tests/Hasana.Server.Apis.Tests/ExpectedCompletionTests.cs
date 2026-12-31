@@ -86,6 +86,84 @@ public sealed class ExpectedCompletionTests(PostgresContainer postgres) : Expect
         Assert.Equal((WorkStatus.InProgress, Cast.Omar.Id), await PlaceAsync());
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task An_approval_that_waited_returns_a_task_handed_off_meanwhile_to_who_did_that(bool isCompletedByApproval, bool isLastReviewed)
+    {
+        await Cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = isCompletedByApproval }, Ct);
+        await HandOffToHudaAsync();
+        long logo = await ExpectAsync(new ExpectedDeliverableForm { Name = "Logo", Approver = isLastReviewed ? ExpectedApprover.Person(Cast.Omar.Id) : null });
+        await RequestAsync(Cast.Huda, new DeliverableForm { Name = "Draft", ReviewerIds = [Cast.Omar.Id] });
+        await ApproveAsync(Cast.Omar, "Draft");
+        await Cast.Huda.HandOffAsync(Cast.TaskId, Cast.EngineeringId);
+        await Cast.Rami.AcceptAsync(Cast.TaskId, Cast.Rami.Id);
+
+        if (isLastReviewed)
+        {
+            await RequestAsync(Cast.Rami, new DeliverableForm { ExpectedId = logo, ReviewerIds = [Cast.Omar.Id] });
+            await AnswerAsync(Cast.Omar, (logo, Verdict.Approve));
+        }
+        else
+            await Expected(Cast.Rami).HandOverAsync(new HandOverForm(KeyOf(logo)), Ct);
+
+        Assert.Equal((WorkStatus.InProgress, Cast.Huda.Id), await PlaceAsync());
+        Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.ReturnedOnApproval);
+        Assert.Empty(await ToldAsync(Cast.Huda, NoticeKind.ExpectedDeliverablesHandedOver));
+    }
+
+    [Theory]
+    [InlineData(true, WorkStatus.Approved)]
+    [InlineData(false, WorkStatus.InProgress)]
+    public async Task An_approval_that_waited_while_the_task_went_back_to_an_Intake_does_there_what_any_approval_does(bool isCompletedByApproval, WorkStatus status)
+    {
+        await Cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = isCompletedByApproval }, Ct);
+        await HandOffToHudaAsync();
+        long logo = await ExpectAsync(new ExpectedDeliverableForm { Name = "Logo" });
+        await RequestAsync(Cast.Huda, new DeliverableForm { Name = "Draft", ReviewerIds = [Cast.Omar.Id] });
+        await ApproveAsync(Cast.Omar, "Draft");
+        await Cast.Huda.ReturnAsync(Cast.TaskId, "Too busy");
+
+        await Expected(Cast.Mona).RemoveAsync(KeyOf(logo), Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((status, null, Cast.ArtId), (detail.Status, detail.Assignee, detail.AssigneeTeam!.Id));
+        Assert.DoesNotContain(await HistoryAsync(), entry => entry.Kind is ActivityKind.ReturnedOnApproval or ActivityKind.ReturnedOnApprovalToIntake);
+    }
+
+    [Fact]
+    public async Task Who_handed_the_task_off_and_left_the_team_since_hears_that_the_last_item_was_handed_over()
+    {
+        await HandOffToHudaAsync();
+        long logo = await ExpectAsync(new ExpectedDeliverableForm { Name = "Logo" });
+        await RequestAsync(Cast.Huda, new DeliverableForm { Name = "Draft", ReviewerIds = [Cast.Omar.Id] });
+        await ApproveAsync(Cast.Omar, "Draft");
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.EngineeringId, Cast.Omar.Id, Ct);
+
+        await Expected(Cast.Huda).HandOverAsync(new HandOverForm(KeyOf(logo)), Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((null, Cast.EngineeringId), (detail.Assignee, detail.AssigneeTeam!.Id));
+        Assert.Single(await ToldAsync(Cast.Omar, NoticeKind.ExpectedDeliverablesHandedOver));
+        Assert.Single(await ToldAsync(Cast.Rami, NoticeKind.LandedInIntake), item => item.IsNew);
+        Assert.Empty(await ToldAsync(Cast.Rami, NoticeKind.ExpectedDeliverablesHandedOver));
+    }
+
+    [Fact]
+    public async Task An_item_asked_again_that_kept_approvals_approve_at_once_completes_the_task()
+    {
+        await Cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = true, ShouldCountStaleApprovals = true }, Ct);
+        long hero = await ExpectLinkAsync("Hero");
+        await AskAsync(new DeliverableForm { ExpectedId = hero, Link = HERO, ReviewerIds = [Cast.Lina.Id, Cast.Mona.Id] });
+        await AnswerAsync(Cast.Mona, (hero, Verdict.Approve));
+        await AnswerAsync(hero, Verdict.RequestChanges);
+
+        await RequestAsync(Cast.Huda, Asked(hero, Cast.Mona.Id));
+
+        Assert.Equal((WorkStatus.Approved, ExpectedState.Delivered), ((await DetailAsync()).Status, (await ItemAsync(hero)).State));
+    }
+
     [Fact]
     public async Task An_approval_that_waited_for_nothing_returns_no_task_handed_off_later()
     {

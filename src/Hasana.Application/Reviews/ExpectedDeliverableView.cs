@@ -32,6 +32,10 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     [JsonIgnore]
     public bool IsLeftToDeliver => State is ExpectedState.Missing or ExpectedState.SentBack;
 
+    /// <summary>Whether it is needed and not delivered.</summary>
+    [JsonIgnore]
+    public bool IsMissing => State is not (ExpectedState.Delivered or ExpectedState.NotNeeded);
+
     /// <summary>Whether the reader may ask for its approval now, naming who approves it.</summary>
     [JsonIgnore]
     public bool IsAskable => Rights.CanAsk;

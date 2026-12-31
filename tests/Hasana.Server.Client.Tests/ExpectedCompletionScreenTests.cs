@@ -6,6 +6,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -19,6 +20,8 @@ public sealed class ExpectedCompletionScreenTests : StatusWarningTestsBase
 
     private static readonly ExpectedDeliverableName PULL_REQUEST = new(null, DeliverableCarries.PullRequest);
     private static readonly ExpectedDeliverableName SHOP = new("Tell the shop team", null);
+
+    public static TheoryData<Exception> FAILURES => [new RefusedException(Refusal.NoConnection), new RemoteServiceException("The server failed.", 500), new HttpRequestException("Away")];
 
     private readonly List<StatusRequest> _approved = [];
 
@@ -127,11 +130,12 @@ public sealed class ExpectedCompletionScreenTests : StatusWarningTestsBase
         Assert.Single(_approved);
     }
 
-    [Fact]
-    public async Task The_question_stands_without_names_that_cannot_be_read()
+    [Theory]
+    [MemberData(nameof(FAILURES))]
+    public async Task The_question_stands_without_names_that_cannot_be_read(Exception failure)
     {
         UseLanguage("en");
-        Server.Refuse<IExpectedDeliverableService, IReadOnlyList<ExpectedDeliverableName>>(service => service.GetMissingAsync(0, default), Refusal.NoConnection);
+        Server.Fault<IExpectedDeliverableService, IReadOnlyList<ExpectedDeliverableName>>(service => service.GetMissingAsync(0, default), failure);
         IRenderedComponent<StatusGuard> guard = ShowGuard();
 
         await RequestAsync(guard, Request(WorkStatus.Done));

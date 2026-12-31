@@ -13,7 +13,7 @@ internal interface IExpectedAsks
     /// </summary>
     Task<IReadOnlyList<AskedDeliverable>> RequireAskedAsync(TaskItem task, IReadOnlyList<DeliverableForm> forms, CancellationToken cancellationToken);
 
-    /// <summary>Has each Expected deliverable of <paramref name="asked" /> stand as the Deliverable it was asked as, and records on <paramref name="task" /> each approver somebody else was asked in place of.</summary>
+    /// <summary>For the Expected deliverables of <paramref name="asked" />, each standing as the Deliverable whose round was just asked for, records on <paramref name="task" /> each approver somebody else was asked in place of.</summary>
     Task BeginAsync(TaskItem task, IReadOnlyList<(ExpectedDeliverable Item, Deliverable Deliverable)> asked, CancellationToken cancellationToken);
 
     /// <summary>The person or team that would approve each of <paramref name="items" /> of <paramref name="task" /> were it handed over now, without those that nobody in particular would.</summary>

@@ -129,7 +129,9 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         state = state with { Expected = state.Expected.Union(items).Where(item => db.Entry(item).State != EntityState.Deleted).ToList() };
         ExpectedProgress moved = ExpectedProgress.Of(state.Expected.Select(item => item.State));
         ReviewTransition transition = new ReviewedTask(task, state).ChangeExpected(change, clock.GetUtcNow());
-        ExpectedArrival? arrival = move.Kind == ActivityKind.ExpectedDeliverableHandedOver ? new ExpectedArrival(actor.RequireMaker().PersonId, ExpectedArrival.HearingMore(task, transition)) : null;
+        ExpectedArrival? arrival = move.Kind == ActivityKind.ExpectedDeliverableHandedOver
+            ? new ExpectedArrival(actor.RequireMaker().PersonId, transition.IdsToldOtherwise(task, await db.ReadReceiverIdsAsync(transition.Return, cancellationToken)))
+            : null;
         await followUp.SettleAsync(new ExpectedStep(task, progress, moved) { Arrival = arrival }, cancellationToken);
         await reviewFollowUp.ApplyAsync(task, transition, cancellationToken);
     }
