@@ -63,10 +63,10 @@
             <div>
                 <dt>@Localizer["Deliverables"]</dt>
                 <dd>
-                    <ul id="@($"template-expected-{Task.Id}")" class="template-expected">
+                    <ul id="@($"template-expected-{Task.Id}")" class="expected-brief-list">
                         @foreach (ExpectedDeliverableView item in Task.Expected)
                         {
-                            <li @key="item.Id" class="template-expected-item"><TemplateExpectedText Item="item"/></li>
+                            <li @key="item.Id" class="expected-brief-item"><ExpectedBrief Item="item"/></li>
                         }
                     </ul>
                 </dd>

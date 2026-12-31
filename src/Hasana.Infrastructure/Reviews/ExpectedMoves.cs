@@ -21,10 +21,13 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         return item;
     }
 
-    public async Task AddAsync(ExpectedDeliverable item, CancellationToken cancellationToken)
+    public async Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken)
     {
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableAdded, _ => { }), cancellationToken);
-        await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
+        if (items.Count == 0)
+            return;
+
+        await MoveAsync(items, new Move(ActivityKind.ExpectedDeliverableAdded, _ => { }), cancellationToken);
+        await notices.ProduceExpectedChangedAsync(items[0].Task, cancellationToken);
     }
 
     public async Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken)

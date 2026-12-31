@@ -12,12 +12,12 @@ internal static class DeliverableKindQueryExtensions
     public static IQueryable<DeliverableKind> Current(this IQueryable<DeliverableKind> kinds) => kinds.Where(kind => !kind.IsReplaced);
 
     /// <summary>
-    ///     By the id of each built-in kind that <paramref name="expected" /> have, the id of the one that counts in its place in the team with <paramref name="teamId" />, or in the kind's own team
+    ///     By the id of each built-in kind among <paramref name="namedIds" />, null for no kind, the id of the one that counts in its place in the team with <paramref name="teamId" />, or in the kind's own team
     ///     when that is not above it.
     /// </summary>
-    public static async Task<IReadOnlyDictionary<long, long>> ReadCountingKindIdsAsync(this HasanaDbContext db, IEnumerable<ExpectedDeliverableBase> expected, long teamId, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyDictionary<long, long>> ReadCountingKindIdsAsync(this HasanaDbContext db, IEnumerable<long?> namedIds, long teamId, CancellationToken cancellationToken)
     {
-        long[] kindIds = expected.Select(item => item.KindId).OfType<long>().Distinct().ToArray();
+        long[] kindIds = namedIds.OfType<long>().Distinct().ToArray();
         List<DeliverableKind> named = kindIds.Length == 0 ? [] : await db.DeliverableKinds.AsNoTracking().Where(kind => kindIds.Contains(kind.Id) && kind.IsBuiltIn).ToListAsync(cancellationToken);
         if (named.Count == 0)
             return new Dictionary<long, long>();

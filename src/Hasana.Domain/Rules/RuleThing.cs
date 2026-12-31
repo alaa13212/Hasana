@@ -22,4 +22,7 @@ public enum RuleThing
 
     /// <summary>A section a person made on their own My Tasks.</summary>
     MyTaskSection,
+
+    /// <summary>A team's kind of deliverable.</summary>
+    DeliverableKind,
 }

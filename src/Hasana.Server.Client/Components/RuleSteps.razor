@@ -24,7 +24,7 @@
     <RuleStepList TAction="RuleActionForm" TBranch="RuleBranchForm" Part="_outline" Folded="_folded" ActionKey="action => action" IsBrokenInside="HasFaultInside" OnDropped="drop => MoveActionAsync(ActionsOf(drop.Branch), drop.From, drop.To)">
         <ActionStep Context="step">
             <RuleStep Id="@ActionId(step.Place)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(step.Index, step.Part.Steps.Actions.Count)" Sentence="Localizer.Draft(step.Action, Choices)"
-                      Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" Mark="MarkOf(step.Part.Branch, RuleTrialMark.Runs)" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
+                      Hint="Localizer.Hint(step.Action.ToEffect(), Choices)" IsSelected="Selected == step.Action" Mark="MarkOf(step.Part.Branch, RuleTrialMark.Runs)" Outcome="OutcomeOf(step.Place)" Marks="new FieldIdentifier(step.Action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(step.Action)">
                 <Handle>
                     @if (step.Part.Steps.Actions.Count > 1)
                     {
@@ -184,6 +184,9 @@
         { Outcome: RuleTrialOutcome.Passed } trial when branch is null || trial.TakenIds.Contains(branch.Id) => reached,
         _ => RuleTrialMark.PassedOver,
     };
+
+    /// <summary>What the tried task would get from the action at <paramref name="place" /> of the whole Rule, the first at none; null for nothing to tell.</summary>
+    private RenderFragment? OutcomeOf(int place) => Trial?.Additions.FirstOrDefault(addition => addition.Position == place + 1) is { } addition ? Localizer.Tried(addition) : null;
 
     private RenderFragment ConditionsOf(IConditioned part) => part.Conditions is { } conditions
         ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices)" Choices="Choices"/>

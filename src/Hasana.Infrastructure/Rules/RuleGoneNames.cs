@@ -32,6 +32,10 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
             .Select(section => new RuleGoneName { Thing = RuleThing.MyTaskSection, ThingId = section.Id, ProjectId = RuleGoneName.NO_PROJECT, Name = section.Name }));
     }
 
+    public async Task KeepKindsAsync(long teamId, CancellationToken cancellationToken) =>
+        db.RuleGoneNames.AddRange(await db.DeliverableKinds.Where(kind => kind.TeamId == teamId && kind.Name != "" && Namings.Any(naming => naming.Thing == RuleThing.DeliverableKind && naming.ThingId == kind.Id))
+            .Select(kind => new RuleGoneName { Thing = RuleThing.DeliverableKind, ThingId = kind.Id, ProjectId = RuleGoneName.NO_PROJECT, Name = kind.Name }).ToListAsync(cancellationToken));
+
     public async Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         long[] namedIds = await NamedAmongAsync(new NamedThings(RuleThing.Task, taskIds), cancellationToken);

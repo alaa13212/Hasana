@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Infrastructure.Extensions;
 
@@ -79,6 +80,7 @@ internal static class RuleUses
         RuleEffect effect = action.Effect;
         RuleUse any = new(rule.Holder, RulePart.Of(RuleStepKind.Action, action.Position));
         IReadOnlyList<RuleNewTask> tasks = effect.NewTasks?.Tasks ?? [];
+        IReadOnlyList<ExpectedDeliverableValues> expected = effect.Expected?.Items ?? [];
         IReadOnlyList<MentionLink> mentions = effect.Comment?.Mentions(cancellationToken) ?? [];
         return
         [
@@ -94,6 +96,9 @@ internal static class RuleUses
             .. any.Each(RuleThing.Team, tasks.Select(task => task.TeamId).Prepend(effect.TeamId)),
             .. any.Each(RuleThing.Role, effect.RoleIds.Select(id => (long?)id)),
             .. any.Each(RuleThing.Person, effect.People?.Ids.Select(id => (long?)id) ?? []),
+            .. any.Each(RuleThing.Person, expected.Select(item => item.Approver?.PersonId)),
+            .. any.Each(RuleThing.Team, expected.Select(item => item.Approver?.TeamId)),
+            .. any.Each(RuleThing.DeliverableKind, expected.Select(item => item.KindId)),
             .. any.Each(RuleThing.Person, IdsOf(mentions, MentionKind.Person)),
             .. any.Each(RuleThing.Team, IdsOf(mentions, MentionKind.Team)),
         ];

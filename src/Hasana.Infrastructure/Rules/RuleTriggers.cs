@@ -50,6 +50,12 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
             _noted.AddRange(asked.Select(item => new NotedHappening(() => item.TaskId, new TaskHappening(RuleTriggerKind.NewlyMine) { PersonId = item.PersonId, Change = RuleTriggerChoice.Asked })));
     }
 
+    public void NoteDelivered(long taskId)
+    {
+        if (!_isStartingNone)
+            _noted.Add(new NotedHappening(() => taskId, new TaskHappening(RuleTriggerKind.ExpectedDelivered)));
+    }
+
     public async Task QueueAsync(CancellationToken cancellationToken)
     {
         if (_noted.Count == 0)

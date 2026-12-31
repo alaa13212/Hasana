@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Domain.Positions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -33,6 +34,16 @@ internal static class RuleExtensions
     public static IEnumerable<long> ProjectIds(this RuleForm rule) =>
         rule.AllConditions().SelectMany(conditions => conditions.NamedIds(FilterValueType.Project)).Concat(rule.AllActions.Select(action => action.ProjectId).OfType<long>());
 
+    /// <summary>The Expected deliverables of <paramref name="effects" /> that name a kind or an approver none of <paramref name="held" /> does, each without those that one does.</summary>
+    public static IReadOnlyList<ExpectedDeliverableValues> ExpectedBut(this IEnumerable<RuleEffect> effects, IEnumerable<RuleEffect> held)
+    {
+        List<ExpectedDeliverableValues> kept = held.SelectMany(effect => effect.Expected?.Items ?? []).ToList();
+        (HashSet<long?> kindIds, HashSet<ExpectedApprover?> approvers) = (kept.Select(item => item.KindId).ToHashSet(), kept.Select(item => item.Approver).ToHashSet());
+        return effects.SelectMany(effect => effect.Expected?.Items ?? [])
+            .Select(item => item with { KindId = kindIds.Contains(item.KindId) ? null : item.KindId, Approver = approvers.Contains(item.Approver) ? null : item.Approver })
+            .Where(item => item is not { KindId: null, Approver: null }).ToList();
+    }
+
     /// <summary>The refusal that says what <paramref name="fault" /> is about.</summary>
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
     {
@@ -47,6 +58,7 @@ internal static class RuleExtensions
         RuleThing.Project => Refusal.UnknownProject,
         RuleThing.Role => Refusal.UnknownTemplateRole,
         RuleThing.Form => Refusal.UnknownForm,
+        RuleThing.DeliverableKind => Refusal.UnknownDeliverableKind,
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
 

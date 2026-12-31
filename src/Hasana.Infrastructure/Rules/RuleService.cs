@@ -2,6 +2,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Application.SignIn;
@@ -13,12 +14,14 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +38,7 @@ internal sealed class RuleService(
     IRuleRunReader runs,
     IRuleActionParts parts,
     IRuleFaults faults,
+    IExpectedOffers offers,
     ISearchNamer namer,
     ICurrentSession session,
     TimeProvider clock) : IRuleService
@@ -85,6 +89,7 @@ internal sealed class RuleService(
                 RequireNoRolesBut(done, changed);
                 await RequireSectionsAsync(form.Holder, changed, cancellationToken);
                 await parts.RequireKnownAsync(form.Holder, changed, cancellationToken);
+                await RequireOfferedAsync(form.Holder, changed.ExpectedBut(done), cancellationToken);
                 await conditions.RequireKnownAsync(form.ConditionsBut(held), form.Holder, cancellationToken);
                 Write(form, saved);
                 await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken);
@@ -102,6 +107,7 @@ internal sealed class RuleService(
             RequireNoRolesBut([], effects);
             await RequireSectionsAsync(form.Holder, effects, cancellationToken);
             await parts.RequireKnownAsync(form.Holder, effects, cancellationToken);
+            await RequireOfferedAsync(form.Holder, effects.ExpectedBut([]), cancellationToken);
             await conditions.RequireKnownAsync(form.AllConditions(), form.Holder, cancellationToken);
             saved = new Rule { Holder = form.Holder, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
@@ -357,7 +363,21 @@ internal sealed class RuleService(
             holder,
             !holder.IsProject
                 ? await NameProjectsAsync(fields.Select(field => field.Id).Union(named.Fields.Select(field => field.Id)).ToArray(), cancellationToken)
-                : new Dictionary<long, string>())).With(named);
+                : new Dictionary<long, string>())
+        {
+            Expected = shouldOfferPeople ? await ReadExpectedAsync(holder, cancellationToken) : ExpectedDeliverableOptions.NONE,
+        }).With(named);
+    }
+
+    /// <summary>What the caller picks from for an Expected deliverable that a Rule of <paramref name="holder" />, a project or an Intake, adds.</summary>
+    private async Task<ExpectedDeliverableOptions> ReadExpectedAsync(RuleHolder holder, CancellationToken cancellationToken) =>
+        ExpectedDeliverableOptions.InRule(await offers.ReadAsync(new ExpectedOfferPlace(await ReadOwningTeamIdAsync(holder, cancellationToken)) { ProjectId = holder.ProjectId }, cancellationToken));
+
+    /// <summary>Refuses unless a Rule of <paramref name="holder" /> offers the caller each kind and approver that <paramref name="added" /> name.</summary>
+    private async Task RequireOfferedAsync(RuleHolder holder, IReadOnlyList<ExpectedDeliverableValues> added, CancellationToken cancellationToken)
+    {
+        if (added.Count > 0)
+            (await ReadExpectedAsync(holder, cancellationToken)).CheckOffered(added)?.Throw();
     }
 
     /// <summary>The sections a Rule of <paramref name="holder" /> may name, in their order; none for an Intake.</summary>

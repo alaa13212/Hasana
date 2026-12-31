@@ -9,6 +9,6 @@ internal interface IExpectedFollowUp
     /// <summary>Has the Expected deliverables of <paramref name="task" /> that stand as Deliverables follow what <paramref name="transition" /> made of their reviews, and settles that.</summary>
     Task FollowAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken);
 
-    /// <summary>Settles <paramref name="step" />, the end of every change to where Expected deliverables stand: tells the asking side when what arrived left nothing missing.</summary>
+    /// <summary>Settles <paramref name="step" />, the end of every change to where Expected deliverables stand: tells the asking side when what arrived left nothing missing, and sets off the Rules that wait for that once something is delivered.</summary>
     Task SettleAsync(ExpectedStep step, CancellationToken cancellationToken);
 }

@@ -58,6 +58,9 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
         NotNeededReason = expected.NotNeededReason ?? string.Empty,
     };
 
+    /// <summary>The view of an item a Rule adds, <paramref name="named" /> as the kind and approver of <paramref name="values" />.</summary>
+    public static ExpectedDeliverableView InRule(ExpectedDeliverableValues values, (DeliverableKindSummary? Kind, ExpectedApproverView? Approver) named) => new(0, values.Name, values.Note, named.Kind, named.Approver);
+
     /// <summary>Whether <paramref name="attachment" /> of the task may be handed over as it: it is on the task itself, not held back, and what the kind carries.</summary>
     public bool Takes(AttachmentView attachment) =>
         attachment.CommentId is null && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan) && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;

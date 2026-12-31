@@ -39,14 +39,8 @@ public static class RuleText
     }
 
     /// <summary>Why a run skipped an action; only that it did for null, a reason the reader may not know.</summary>
-    public static string SkippedFor(this IStringLocalizer<Strings> localizer, Refusal? reason)
-    {
-        if (reason is not { } refusal)
-            return localizer["RuleActionSkipped"];
-
-        LocalizedString words = localizer["RuleSkipped" + refusal];
-        return localizer["RuleActionSkippedFor", words.ResourceNotFound ? localizer.Name(refusal) : words.Value];
-    }
+    public static string SkippedFor(this IStringLocalizer<Strings> localizer, Refusal? reason) =>
+        reason is { } refusal ? localizer["RuleActionSkippedFor", localizer.ReasonOf(refusal).Value] : localizer["RuleActionSkipped"];
 
     /// <summary>When the action at <paramref name="place" />, counting from 0, comes among <paramref name="count" />: "Then", numbered when there are several.</summary>
     public static string OrderOf(this IStringLocalizer<Strings> localizer, int place, int count) => count == 1 ? localizer["RuleThen"] : localizer["RuleThenNumber", place + 1];
@@ -75,6 +69,13 @@ public static class RuleText
 
     /// <summary>What a picker calls something the Rule names that cannot be picked any more; null for no fault.</summary>
     public static string? FaultText(this IStringLocalizer<Strings> localizer, RuleFault? fault) => fault?.Told().Plain(localizer);
+
+    /// <summary>Why an action is skipped for <paramref name="refusal" />.</summary>
+    internal static LocalizedString ReasonOf(this IStringLocalizer<Strings> localizer, Refusal refusal)
+    {
+        LocalizedString words = localizer["RuleSkipped" + refusal];
+        return words.ResourceNotFound ? localizer[EnumStringExtensions.KeyOf(refusal)] : words;
+    }
 
     /// <summary>The name of <paramref name="status" /> within a sentence.</summary>
     internal static RulePhrase Words(WorkStatus status) => new(EnumStringExtensions.KeyOf(status));

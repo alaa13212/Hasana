@@ -28,6 +28,7 @@ internal sealed class RuleEffects(
     IRuleDateSetter dates,
     IRuleDates waiting,
     IRuleTaskMaker maker,
+    IRuleExpectedItems expected,
     IIntakeService intake,
     ITaskAccess access,
     ITaskFollowing following,
@@ -83,6 +84,8 @@ internal sealed class RuleEffects(
             case { Kind: RuleActionKind.AddSubtasks }:
                 await maker.AddSubtasksAsync(deed, cancellationToken);
                 break;
+            case { Kind: RuleActionKind.AddExpected }:
+                return await expected.AddAsync(deed, cancellationToken);
             case { Kind: RuleActionKind.CreateTask }:
                 await RequirePlaceAsync(deed, cancellationToken);
                 await maker.CreateAsync(deed, cancellationToken);

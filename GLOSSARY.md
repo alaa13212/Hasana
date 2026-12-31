@@ -553,7 +553,7 @@ One part of the work under a Work review, such as code or a video, with its own 
 A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name.
 
 **Expected deliverable**:
-One thing the asking side of a task wants handed over at the least, listed on the task, or on the one a Task template makes, before any work is; not a Deliverable, which is work under review.
+One thing wanted from a task at the least, listed on it by its asking side or a Rule, or on the task a Task template makes; not a Deliverable, which is work under review.
 
 **Reviewer**:
 A person named to give a verdict on a Deliverable, never its Author. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer, **Decline to review**.

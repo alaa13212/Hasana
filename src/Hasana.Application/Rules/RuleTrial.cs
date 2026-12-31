@@ -7,8 +7,14 @@ namespace Hasana.Application.Rules;
 /// <param name="DidMatchNone">Whether there is a further set of Branches of which none matches.</param>
 public sealed record RuleTrial(RuleTrialOutcome Outcome, IReadOnlyList<Guid> TakenIds, bool DidMatchNone)
 {
+    /// <summary>What each action on the route that adds Expected deliverables and is complete would do, in their order.</summary>
+    public IReadOnlyList<RuleTrialAddition> Additions { get; init; } = [];
+
     /// <summary>Whether it is known which steps would run.</summary>
     public bool IsDecided => Outcome is RuleTrialOutcome.Passed or RuleTrialOutcome.NotPassed;
+
+    /// <summary>This with <paramref name="additions" /> as what the actions on the route would add.</summary>
+    public RuleTrial Adding(IReadOnlyList<RuleTrialAddition> additions) => this with { Additions = additions };
 
     /// <summary>That the task takes no route, for the reason <paramref name="outcome" /> gives.</summary>
     public static RuleTrial Without(RuleTrialOutcome outcome) => new(outcome, [], DidMatchNone: false);

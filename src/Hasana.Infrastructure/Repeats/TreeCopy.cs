@@ -55,7 +55,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
     private async Task CopyExpectedAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
     {
         List<ExpectedDeliverable> originals = await db.ExpectedDeliverables.AsNoTracking().Where(expected => treeIds.Contains(expected.TaskId)).OrderBy(expected => expected.Id).ToListAsync(cancellationToken);
-        IReadOnlyDictionary<long, long> countingIds = await db.ReadCountingKindIdsAsync(originals, await ReadOwningTeamIdAsync(cancellationToken), cancellationToken);
+        IReadOnlyDictionary<long, long> countingIds = await db.ReadCountingKindIdsAsync(originals.Select(expected => expected.KindId), await ReadOwningTeamIdAsync(cancellationToken), cancellationToken);
         db.ExpectedDeliverables.AddRange(originals.Select(expected => new ExpectedDeliverable { Task = _copies[expected.TaskId], Values = expected.Values.Renewed(countingIds) }));
     }
 

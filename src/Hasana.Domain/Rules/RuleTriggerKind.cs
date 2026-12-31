@@ -47,4 +47,7 @@ public enum RuleTriggerKind
 
     /// <summary>The task comes back to the Rule's person, no longer waiting on others.</summary>
     BackToMe,
+
+    /// <summary>The last of the task's Expected deliverables that was missing no longer is, and at least one is delivered.</summary>
+    ExpectedDelivered,
 }

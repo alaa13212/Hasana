@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -21,6 +22,7 @@ internal sealed class TeamRemovalService(
     ITeamHindrances hindrances,
     ITeamUseReader uses,
     IRuleChecks ruleChecks,
+    IRuleGoneNames ruleNames,
     IDepartedGoalOwners goalOwners,
     ILiveReach reach,
     ICurrentPerson currentPerson,
@@ -41,8 +43,11 @@ internal sealed class TeamRemovalService(
         Record(held, TeamStanding.Deleted);
         await changes.SaveSoFarAsync(cancellationToken);
         await uses.ForgetAsync(teamId, cancellationToken);
+        await ruleNames.KeepKindsAsync(teamId, cancellationToken);
         await ForgetInImportAsync(teamId, cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
+        long[] kindIds = await db.DeliverableKinds.Where(kind => kind.TeamId == teamId).Select(kind => kind.Id).ToArrayAsync(cancellationToken);
+        await ruleChecks.QueueUsersAsync(new NamedThings(RuleThing.DeliverableKind, kindIds), cancellationToken);
         db.Teams.Remove(held.Team);
         await changes.SaveSoFarAsync(cancellationToken);
         await goalOwners.ClearAsync(held.MemberIds, [], cancellationToken);
@@ -72,7 +77,7 @@ internal sealed class TeamRemovalService(
 
     /// <summary>
     ///     Runs <paramref name="decide" /> on the team with <paramref name="teamId" /> for a workspace admin while nothing is given to it and no import is loading, then has the Rules that name it
-    ///     or assign someone in it checked.
+    ///     or assign someone in it checked; those that name a deliverable kind of a deleted one too.
     /// </summary>
     private Task ChangeAsync(long teamId, Func<HeldTeam, Task> decide, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {

@@ -80,6 +80,9 @@ public abstract class RuleEffectBase
     /// <summary>The subtasks to add, or the one task to make; null for another kind.</summary>
     public RuleNewTasks? NewTasks { get; private set; }
 
+    /// <summary>The Expected deliverables to add; null for another kind.</summary>
+    public RuleExpected? Expected { get; private set; }
+
     /// <summary>What the action does.</summary>
     [NotMapped]
     public RuleEffect Effect
@@ -101,6 +104,7 @@ public abstract class RuleEffectBase
             Day = DayOffset is { } offset && DayUnit is { } unit ? new RuleDay(offset, unit) : null,
             ProjectId = ProjectId,
             NewTasks = NewTasks,
+            Expected = Expected,
         };
         protected init
         {
@@ -109,7 +113,7 @@ public abstract class RuleEffectBase
             (FollowerIds, FollowerRoleIds, Roles) = (value.People?.Ids.ToArray() ?? [], value.RolePeople?.Ids.ToArray() ?? [], value.Roles);
             (FieldId, FieldText, FieldNumber, OptionId) = (value.FieldId, value.Value?.Text, value.Value?.Number, value.Value?.OptionId);
             (FieldDate, FieldSeconds) = (value.Value?.Date, value.Value?.Seconds);
-            (TagId, ProjectId, NewTasks) = (value.TagId, value.ProjectId, value.NewTasks);
+            (TagId, ProjectId, NewTasks, Expected) = (value.TagId, value.ProjectId, value.NewTasks, value.Expected);
             (Date, CountedFrom, DayOffset, DayUnit) = (value.Date, value.CountedFrom, value.Day?.Offset, value.Day?.Unit);
         }
     }

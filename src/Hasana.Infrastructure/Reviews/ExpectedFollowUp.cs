@@ -4,10 +4,11 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Rules;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ExpectedFollowUp(IExpectedDeliverables expected, IActivityLog activity, INoticeProducer notices, IChangeActor actor) : IExpectedFollowUp
+internal sealed class ExpectedFollowUp(IExpectedDeliverables expected, IActivityLog activity, INoticeProducer notices, IRuleTriggers rules, IChangeActor actor) : IExpectedFollowUp
 {
     public async Task FollowAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken)
     {
@@ -44,7 +45,13 @@ internal sealed class ExpectedFollowUp(IExpectedDeliverables expected, IActivity
 
     public async Task SettleAsync(ExpectedStep step, CancellationToken cancellationToken)
     {
-        if (!step.HasStoppedMissing || step.Arrival is not { } arrival)
+        if (!step.HasStoppedMissing)
+            return;
+
+        if (step.After.IsComplete)
+            rules.NoteDelivered(step.Task.Id);
+
+        if (step.Arrival is not { } arrival)
             return;
 
         IReadOnlySet<long> askingIds = await expected.ReadAskingPersonIdsAsync(step.Task, cancellationToken);
