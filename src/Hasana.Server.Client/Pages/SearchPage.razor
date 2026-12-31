@@ -118,6 +118,10 @@
                                     <CompletionCheck Task="row" IdPrefix="search-" CanEdit="task.CanChange" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row, CompletionCheck.StatusOf(isDone)))"/>
                                 }
                                 <a class="row-link task-name" href="@TaskAddress(task.Id)" data-replaces-step="@PaneSteps.MarkOf(_openTaskId is not null)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
+                                @if (task.Row is { Expected: { Needed: > 0 } expected })
+                                {
+                                    <ExpectedCount Progress="expected"/>
+                                }
                             </span>
                             <span class="item-cell">
                                 @if (task.ProjectName is { } project)
