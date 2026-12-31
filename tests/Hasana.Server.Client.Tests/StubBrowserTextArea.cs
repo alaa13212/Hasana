@@ -42,9 +42,6 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The sizes set for the selected picture, in order.</summary>
     public List<PictureSize> Sizes { get; } = new();
 
-    /// <summary>How many times the person was let choose files.</summary>
-    public int PickCount { get; private set; }
-
     /// <summary>What a file input beside the text holds, offered to the text whose editor started first.</summary>
     public List<OfferedFile> Picked { get; } = new();
 
@@ -78,11 +75,11 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The boxes shown at the cursor, in order, with null for each time none did.</summary>
     public List<EditorBox?> Boxes { get; } = new();
 
-    public async Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
+    public async Task<IAsyncDisposable?> StartEditorAsync(ElementReference textArea, EditorSettings settings)
     {
         Started.Add(settings);
         await Loading;
-        return new MemoryStream();
+        return IsScriptMissing ? null : new MemoryStream();
     }
 
     public async Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown)
@@ -152,12 +149,6 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         Func<Task>? flush = Unflushed;
         Unflushed = null;
         return flush?.Invoke() ?? Task.CompletedTask;
-    }
-
-    public Task PickFilesAsync(ElementReference textArea)
-    {
-        PickCount++;
-        return Task.CompletedTask;
     }
 
     public async Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source)

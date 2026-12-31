@@ -20,6 +20,11 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     private const string IMPORT = "import";
     private const string MODULE = "./js/files.js";
     private const string RETRY_PARAMETER = "retry";
+    private const string CLICK = "click";
+
+    /// <summary>The browser's own function that answers what it is given, here an element to call.</summary>
+    private const string REFER_TO = "Object";
+
     private const string SET_PROPERTY = "Reflect.set";
     private const string VALUE = "value";
 
@@ -28,6 +33,18 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 
     /// <summary>The address the module for picked files is loaded from next.</summary>
     private string Script => _failedLoads == 0 ? MODULE : $"{MODULE}?{RETRY_PARAMETER}={_failedLoads}";
+
+    public async Task OpenAsync(ElementReference source)
+    {
+        try
+        {
+            await using IJSObjectReference input = await js.InvokeAsync<IJSObjectReference>(REFER_TO, source);
+            await input.InvokeVoidAsync(CLICK);
+        }
+        catch (JSException)
+        {
+        }
+    }
 
     public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {

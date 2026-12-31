@@ -17,11 +17,20 @@ internal sealed class StubBrowserFiles : IBrowserFiles
     /// <summary>How many times picked files were taken off their file input unsent.</summary>
     public int DroppedCount { get; private set; }
 
+    /// <summary>The file inputs whose files the person was let choose, in order.</summary>
+    public List<ElementReference> Opened { get; } = new();
+
     /// <summary>What files wait for before it is sent; null for nothing.</summary>
     public Task? Gate { get; set; }
 
     /// <summary>How many percent of an offered file are sent while it waits.</summary>
     public int Percent { get; set; }
+
+    public Task OpenAsync(ElementReference source)
+    {
+        Opened.Add(source);
+        return Task.CompletedTask;
+    }
 
     public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {

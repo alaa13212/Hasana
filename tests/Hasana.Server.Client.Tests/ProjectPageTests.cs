@@ -491,7 +491,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-21").Click();
 
         Assert.Equal(["comment-form", "comment-attach-link-form"], page.FindAll("form[id]").Select(form => form.Id));
-        Assert.Empty(page.FindAll("#task-pane input:not([type=radio]):not([id^=comment-attach])"));
+        Assert.Empty(page.FindAll("#task-pane input:not([type=radio], [hidden]):not([id^=comment-attach])"));
         Assert.Contains("<strong>hero</strong>", page.Find("#task-pane .task-description").InnerHtml);
         Assert.Equal(["comment-body"], page.FindAll("#task-pane textarea").Select(box => box.Id));
     }

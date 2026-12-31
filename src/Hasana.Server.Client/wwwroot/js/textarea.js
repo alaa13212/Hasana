@@ -140,11 +140,6 @@ export function showBox(textArea, box) {
     editingOf(textArea)?.showBox(box);
 }
 
-/** Lets the person choose files for the text of textArea. */
-export function pickFiles(textArea) {
-    editingOf(textArea)?.pickFiles();
-}
-
 /** Takes the files picked in source, a file input, for the text of textArea; whether it did, which it does not where no editing was started, none were picked, the text left the page or the page took them off source meanwhile. */
 export async function offerFiles(textArea, source) {
     const editing = editingOf(textArea);

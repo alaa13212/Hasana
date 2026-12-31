@@ -65,8 +65,8 @@
     private long _sizeLimit;
     private int _underWay;
 
-    /// <summary>Whether files picked in a file input are still to be taken off it.</summary>
-    private bool _isTakingPicked;
+    /// <summary>How many file inputs hold picked files that are still to be taken off them.</summary>
+    private int _takingCount;
 
     private int _percent;
     private bool _isDisposed;
@@ -112,7 +112,7 @@
     private EditContext EditContext { get; set; } = null!;
 
     /// <summary>Whether files were picked, pasted or dropped that are not offered yet.</summary>
-    private bool IsAwaiting => _isTakingPicked || _coming.Count > 0;
+    private bool IsAwaiting => _takingCount > 0 || _coming.Count > 0;
 
     public async ValueTask DisposeAsync()
     {
@@ -159,7 +159,7 @@
     public Task TakePickedAsync(ElementReference source, Func<Task<bool>> offer)
     {
         StartAnew();
-        _isTakingPicked = true;
+        _takingCount++;
         Task<bool> taking = TakeAsync(source, offer);
         FormUploads.Of(EditContext).Add(taking);
         StateHasChanged();
@@ -276,7 +276,7 @@
         }
         finally
         {
-            _isTakingPicked = false;
+            _takingCount--;
             StateHasChanged();
         }
     }

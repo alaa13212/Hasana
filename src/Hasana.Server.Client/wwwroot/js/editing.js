@@ -206,36 +206,22 @@ class Editing {
             file.dispatchEvent(new Event("refresh"));
     }
 
-    /** Lets the person choose files, which then go into the text at the cursor. */
-    pickFiles() {
-        const input = document.createElement("input");
-        const { isForPicturesOnly, pictureEndings } = this.#settings;
-        Object.assign(input, { type: "file", multiple: true, hidden: true, accept: isForPicturesOnly ? pictureEndings.join() : "" });
-        input.addEventListener("cancel", () => input.remove());
-        input.addEventListener("change", () => {
-            input.remove();
-            this.offerFiles([...input.files]);
-        });
-        this.#box.append(input);
-        input.click();
-    }
-
-    /** Tells the page that files are coming, and offers them as offerExpected does. */
+    /** Tells the page that files are coming, gives the text the focus and offers them as offerExpected does. */
     async offerFiles(files) {
         if (files.length === 0)
             return;
 
         this.#listener.invokeMethodAsync("FilesComingAsync");
+        this.#textArea.focus();
         await this.offerExpected(files);
     }
 
     /**
-     * Gives the text the focus, marks where the pictures and audio among files, which the page knows are coming, go in it, which is at the cursor,
+     * Marks where the pictures and audio among files, which the page knows are coming, go in it, which is at the cursor,
      * once the editor has loaded or failed, and tells the page to send them all; whether it did, which it does not once the text left the page
      * or when claim, asked just before, answers that they went elsewhere meanwhile.
      */
     async offerExpected(files, claim = () => true) {
-        this.#textArea.focus();
         try {
             await this.#load();
         } catch (error) {
