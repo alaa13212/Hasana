@@ -45,7 +45,14 @@ public sealed class ExpectedDeliverable : ExpectedDeliverableBase, ITaskScoped
 
     /// <summary>Whether it is left with the assignee now, by the review of its Deliverable where that is loaded: needed, and missing or sent back.</summary>
     [NotMapped]
-    public bool IsLeftToDeliver => State != ExpectedState.NotNeeded && (Deliverable is { } deliverable ? StateBy(deliverable) : State) is ExpectedState.Missing or ExpectedState.SentBack;
+    public bool IsLeftToDeliver => StateNow is ExpectedState.Missing or ExpectedState.SentBack;
+
+    /// <summary>Whether it is needed and not delivered now, by the review of its Deliverable where that is loaded.</summary>
+    [NotMapped]
+    public bool IsMissing => StateNow is not (ExpectedState.Delivered or ExpectedState.NotNeeded);
+
+    /// <summary>Where it stands, by the review of its Deliverable where that is loaded.</summary>
+    private ExpectedState StateNow => State != ExpectedState.NotNeeded && Deliverable is { } deliverable ? StateBy(deliverable) : State;
 
     public TaskItem Task { get; set; } = null!;
 

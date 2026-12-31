@@ -59,6 +59,12 @@ public sealed class ExpectedObjectionTests(PostgresContainer postgres) : Expecte
         long banner = await ExpectAsync(new ExpectedDeliverableForm { Name = "Banner", KindId = await KindAsync(DeliverableCarries.Link), Approver = ExpectedApprover.Person(Cast.Omar.Id) });
         await RequestAsync(Cast.Huda, Asked(banner, Cast.Omar.Id));
         await AnswerAsync(Cast.Omar, (banner, Verdict.Approve));
+        if (way == Way.OtherKind)
+        {
+            Assert.Equal((WorkStatus.InProgress, Cast.Huda.Id), ((await DetailAsync()).Status, (await DetailAsync()).Assignee!.Id));
+            await SetAsideAsync(logo, Way.NotNeeded);
+        }
+
         Assert.Equal(Cast.Omar.Id, (await DetailAsync()).Assignee!.Id);
     }
 

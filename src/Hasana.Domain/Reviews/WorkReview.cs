@@ -21,6 +21,9 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>When the task returned along its Request chain on this approval, which then completes nothing; null otherwise.</summary>
     public DateTimeOffset? ReturnedAt { get; set; }
 
+    /// <summary>Whether its last approval waits for missing Expected deliverables before it may return the task along its Request chain.</summary>
+    public bool IsReturnHeld { get; private set; }
+
     /// <summary>Where the review stands, as of its last change.</summary>
     public ReviewState State { get; private set; }
 
@@ -177,12 +180,16 @@ public sealed class WorkReview : ITaskScoped
         NoteChange();
     }
 
+    /// <summary>Notes that the review has just been approved while Expected deliverables are missing, which returns the task only through a later <see cref="Approve" />.</summary>
+    public void HoldReturn() => (ReturnedAt, IsReturnHeld) = (null, true);
+
     /// <summary>
-    ///     Notes that the review has just been approved: when someone <paramref name="chainReturn" /> names is among those who approved,
+    ///     Notes that the review has just been approved, or that nothing its approval waited for is missing any more: when someone <paramref name="chainReturn" /> names is among those who approved,
     ///     the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
     /// </summary>
     public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
     {
+        IsReturnHeld = false;
         ReturnedAt = chainReturn is not null && Required.Any(deliverable => deliverable.ApprovedBy.Any(chainReturn.Approvers.Contains)) ? now : null;
         if (ReturnedAt is null)
             return;

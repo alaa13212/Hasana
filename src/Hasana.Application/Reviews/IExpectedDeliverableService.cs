@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Reviews;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Reviews;
@@ -10,6 +11,9 @@ public interface IExpectedDeliverableService
 {
     /// <summary>What the caller picks from for an Expected deliverable of the task; nothing for somebody who may not change them. Refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task<ExpectedDeliverableOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>What the missing Expected deliverables of the task go by, in the order they were added. Refuses with <see cref="Refusal.UnknownTask" />.</summary>
+    Task<IReadOnlyList<ExpectedDeliverableName>> GetMissingAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Adds an Expected deliverable at the end of the task's, or changes the one the form names, and tells the assignee.</summary>
     /// <remarks>

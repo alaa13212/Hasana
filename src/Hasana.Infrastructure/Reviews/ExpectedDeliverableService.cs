@@ -39,6 +39,12 @@ internal sealed class ExpectedDeliverableService(
         return ExpectedDeliverableOptions.OnTask(new ExpectedOfferReadout(offered, await ReadApproversAsync(task, cancellationToken), teams));
     });
 
+    public Task<IReadOnlyList<ExpectedDeliverableName>> GetMissingAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync<IReadOnlyList<ExpectedDeliverableName>>(async () =>
+    {
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        return (await expected.ReadMissingAsync([task.Id], cancellationToken))[task.Id].ToList();
+    });
+
     public async Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

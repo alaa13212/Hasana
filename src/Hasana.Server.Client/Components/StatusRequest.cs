@@ -1,5 +1,6 @@
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Server.Client.Components;
@@ -9,6 +10,12 @@ public sealed record StatusRequest(long TaskId, string Name, WorkStatus Status, 
 {
     /// <summary>The status the task has; null when that is not known.</summary>
     public WorkStatus? Before { get; init; }
+
+    /// <summary>How many Expected deliverables of the task are missing.</summary>
+    public int MissingCount { get; init; }
+
+    /// <summary>What those go by; null while that is not known.</summary>
+    public IReadOnlyList<ExpectedDeliverableName>? MissingNames { get; init; }
 
     /// <summary>Whether the task repeats, which has completing it make its next copy.</summary>
     public bool IsRepeating { get; init; }
@@ -25,12 +32,27 @@ public sealed record StatusRequest(long TaskId, string Name, WorkStatus Status, 
         _ => false,
     };
 
-    /// <summary>Whether the request starts or completes a task that still waits on open tasks, which is what asks the person to confirm.</summary>
-    public bool ShouldWarn => OpenBlockingCount > 0 && Status.StartsOrCompletes();
+    /// <summary>Whether the request starts or completes a task that still waits on open tasks.</summary>
+    public bool IsWhileWaiting => OpenBlockingCount > 0 && Status.StartsOrCompletes();
+
+    /// <summary>Whether the request completes a task while Expected deliverables are missing.</summary>
+    public bool IsWhileMissing => MissingCount > 0 && Status == WorkStatus.Done;
+
+    /// <summary>Whether the person is asked to confirm the request.</summary>
+    public bool ShouldWarn => IsWhileWaiting || IsWhileMissing;
 
     /// <summary>The request to move <paramref name="task" /> to <paramref name="status" />.</summary>
-    public static StatusRequest From(TaskRow task, WorkStatus status) => new(task.Id, task.Name, status, task.OpenBlockingCount) { Before = task.Status };
+    public static StatusRequest From(TaskRow task, WorkStatus status) => new(task.Id, task.Name, status, task.OpenBlockingCount) { Before = task.Status, MissingCount = task.Expected.Missing };
 
     /// <summary>The request to move <paramref name="task" /> to <paramref name="status" />.</summary>
-    public static StatusRequest From(TaskDetail task, WorkStatus status) => new(task.Id, task.Name, status, task.Dependencies.OpenBlockingCount) { Before = task.Status, IsRepeating = task.Repeat is not null };
+    public static StatusRequest From(TaskDetail task, WorkStatus status) => new(task.Id, task.Name, status, task.Dependencies.OpenBlockingCount)
+    {
+        Before = task.Status,
+        IsRepeating = task.Repeat is not null,
+        MissingCount = task.MissingExpectedCount,
+        MissingNames = task.Expected.HasItems ? task.Expected.MissingNames : null,
+    };
+
+    /// <summary>The request once the missing Expected deliverables turn out to go by <paramref name="names" />.</summary>
+    public StatusRequest Missing(IReadOnlyList<ExpectedDeliverableName> names) => this with { MissingCount = names.Count, MissingNames = names };
 }

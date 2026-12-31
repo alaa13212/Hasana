@@ -35,7 +35,14 @@
         @if (_waiting is { } waiting)
         {
             <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="waiting.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _waiting = null">
-                @Localizer["SelectionWhileWaiting".PluralKey(waiting.Count), waiting.Count]
+                @if (waiting.WaitingCount > 0)
+                {
+                    @Localizer["SelectionWhileWaiting".PluralKey(waiting.WaitingCount), waiting.WaitingCount]@(" ")
+                }
+                @if (waiting.MissingCount > 0)
+                {
+                    @Localizer["SelectionMissingExpected".PluralKey(waiting.MissingCount), waiting.MissingCount]
+                }
             </StatusWarning>
         }
     </Messages>
@@ -148,7 +155,7 @@
     private IReadOnlyList<LiveItem> _watched = [];
 
     /// <summary>The status asked for and how many tasks it would start or complete while they wait on open tasks; null while nothing is asked.</summary>
-    private (WorkStatus Status, int Count)? _waiting;
+    private (WorkStatus Status, int WaitingCount, int MissingCount)? _waiting;
 
     /// <summary>The id of the menu that is open; null for none.</summary>
     private string? _openMenuId;
@@ -437,13 +444,14 @@
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
-    /// <summary>Sets the status of every task, or, when that starts or completes tasks that still wait on open tasks, asks the person first.</summary>
+    /// <summary>Sets the status of every task, or, when that starts or completes tasks that still wait on open tasks or completes some that miss Expected deliverables, asks the person first.</summary>
     private Task SetStatusUnlessBlockedAsync(SelectionAction action, WorkStatus status) => RunUnlessBlockedAsync(() => BlockingOf(action), () =>
     {
-        if (_standing?.WaitingCountOf(status) is not (> 0 and var count))
+        (int waiting, int missing) = (_standing?.WaitingCountOf(status) ?? 0, status == WorkStatus.Done ? _standing?.MissingExpectedCount ?? 0 : 0);
+        if (waiting + missing == 0)
             return SetStatusAsync(status);
 
-        _waiting = (status, count);
+        _waiting = (status, waiting, missing);
         return Task.CompletedTask;
     });
 

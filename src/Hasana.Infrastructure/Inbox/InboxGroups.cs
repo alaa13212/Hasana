@@ -14,7 +14,7 @@ internal sealed class InboxGroups(HasanaDbContext db, IVisibility visibility, II
 {
     public async Task<IReadOnlyDictionary<PersonalNotice, InboxGroupKey>> ReadKeysAsync(IReadOnlyList<PersonalNotice> told, CancellationToken cancellationToken)
     {
-        List<PersonalNotice> grouping = told.Where(notice => NoticeFacts.Of(notice.Notice.Kind).CanGroup).Distinct().ToList();
+        List<PersonalNotice> grouping = told.Where(notice => notice.Notice.CanGroup).Distinct().ToList();
         if (grouping.Count == 0)
             return new Dictionary<PersonalNotice, InboxGroupKey>();
 

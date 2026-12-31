@@ -7,7 +7,6 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
-using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -15,20 +14,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
-public sealed class BlockedStatusScreenTests : LocalisedContextBase
+public sealed class BlockedStatusScreenTests : StatusWarningTestsBase
 {
     private const long ME = 1;
 
     private static readonly TaskDependencies WAITING = new([new DependencyView(7, "Sketch the hero", DependencyType.FinishToStart, true, true)], [], 2);
-
-    public BlockedStatusScreenTests()
-    {
-        ComponentFactories.AddStub<ProjectFields>();
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
-        Services.AddSingleton(TimeProvider.System);
-    }
 
     [Theory]
     [InlineData(WorkStatus.InProgress, true)]

@@ -20,6 +20,9 @@ public sealed record ReviewTransition(
     /// <summary>When the verdict was given that the change took the place of and without which the task had waited on; null for none.</summary>
     public DateTimeOffset? WaitedSince { get; init; }
 
-    /// <summary>The hand-off the task returns along because the change approved its Work review; null when it stays.</summary>
+    /// <summary>The hand-off the task returns along because the change approved its Work review or left nothing missing that the approval waited for; null when it stays.</summary>
     public ChainReturn? Return { get; init; }
+
+    /// <summary>Whether the change completed <paramref name="task" />, whose transition this is.</summary>
+    public bool IsCompletionOf(TaskItem task) => new StatusStep(PreviousStatus, task.Status, task.IsMilestone).IsCompletion;
 }

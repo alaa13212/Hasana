@@ -28,6 +28,9 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
     /// <summary>How many tasks that Done would change wait on open tasks.</summary>
     public int WaitingToCompleteCount { get; init; }
 
+    /// <summary>How many tasks that Done would change miss Expected deliverables.</summary>
+    public int MissingExpectedCount { get; init; }
+
     /// <summary>The Custom fields of the projects that all the tasks share and the caller may read, in the order each project lists them.</summary>
     public IReadOnlyList<SelectionField> Fields { get; init; } = [];
 
@@ -48,6 +51,7 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
             FollowedCount = readout.FollowedCount,
             WaitingToStartCount = readout.WaitingToStartCount,
             WaitingToCompleteCount = readout.WaitingToCompleteCount,
+            MissingExpectedCount = readout.MissingExpectedCount,
             Fields = readout.Fields,
             Projects = readout.Projects,
         };

@@ -16,6 +16,7 @@ internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxIte
         builder.Property(item => item.Queue).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
         builder.Property(item => item.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.Property(item => item.GoalResult).HasGoalStatus();
+        builder.Property(item => item.MissingExpected).IsStoredAsJson();
         builder.ComplexProperty(item => item.DueDateMove);
         builder.HasOne(item => item.Actor).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(item => item.GivenTo).WithMany().OnDelete(DeleteBehavior.Restrict);

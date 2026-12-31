@@ -60,6 +60,9 @@ public sealed record Notice
     /// <summary>What the Expected deliverable marked Not needed goes by; null for any other kind.</summary>
     public ExpectedDeliverableName? Expected { get; init; }
 
+    /// <summary>What the Expected deliverables that were missing when the task was completed go by; empty for none and for any other kind.</summary>
+    public IReadOnlyList<ExpectedDeliverableName> MissingExpected { get; init; } = [];
+
     /// <summary>How many items Asana did not share with a finished crawl or Hasana did not download; null when there are none and for any other kind.</summary>
     public int? RefusedItems { get; init; }
 
@@ -119,6 +122,9 @@ public sealed record Notice
 
     /// <summary>Whether Notice channels send it from the Reminder hour on: Hasana made it as a day started, or a Rule did as a day it waited for came.</summary>
     public bool ShouldWaitForReminderHour { get; init; }
+
+    /// <summary>Whether an item of the notice may stand in an Inbox group; one that names missing Expected deliverables stands alone.</summary>
+    public bool CanGroup => NoticeFacts.Of(Kind).CanGroup && MissingExpected.Count == 0;
 
     /// <summary>How much the notice asks of the person with <paramref name="personId" />.</summary>
     public NoticeWeight WeightFor(long personId) => NoticeFacts.WeightOf(Kind, InboxItem.QueueOf(Kind, StakeOf(personId)));

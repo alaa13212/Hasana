@@ -38,8 +38,7 @@ internal sealed class ExpectedFollowUp(IExpectedDeliverables expected, IActivity
                 activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableMissing, item.GoesBy));
         }
 
-        bool isCompletion = new StatusStep(transition.PreviousStatus, task.Status, task.IsMilestone).IsCompletion;
-        long[] untoldIds = new[] { actor.PersonId, isCompletion ? task.RequesterId : null }.OfType<long>().ToArray();
+        long[] untoldIds = [.. ExpectedArrival.HearingMore(task, transition), .. actor.PersonId is { } actorId ? [actorId] : Array.Empty<long>()];
         await SettleAsync(new ExpectedStep(task, before, ProgressOf(list)) { Arrival = approved is null ? null : new ExpectedArrival(approved.CurrentRound.AuthorId, untoldIds) }, cancellationToken);
     }
 
@@ -56,6 +55,18 @@ internal sealed class ExpectedFollowUp(IExpectedDeliverables expected, IActivity
 
         IReadOnlySet<long> askingIds = await expected.ReadAskingPersonIdsAsync(step.Task, cancellationToken);
         await notices.ProduceExpectedHandedOverAsync(new LastHandedOver(step.Task, askingIds.Except(arrival.UntoldIds).ToHashSet(), arrival.ById), cancellationToken);
+    }
+
+    public Task TellCompletedAsync(TaskItem task, TaskReviewState reviews, CancellationToken cancellationToken) =>
+        TellCompletedAsync([task], reviews.Missing.ToLookup(item => item.TaskId, item => item.GoesBy), cancellationToken);
+
+    public async Task TellCompletedAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
+        await TellCompletedAsync(tasks, await expected.ReadMissingAsync(tasks.Select(task => task.Id).ToArray(), cancellationToken), cancellationToken);
+
+    private async Task TellCompletedAsync(IReadOnlyCollection<TaskItem> tasks, ILookup<long, ExpectedDeliverableName> missing, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<long, IReadOnlySet<long>> askingIds = await expected.ReadAskingPersonIdsAsync(tasks.Where(task => missing.Contains(task.Id)).ToList(), cancellationToken);
+        await notices.ProduceCompletedAsync(tasks.Select(task => new CompletedTask(task, missing[task.Id].ToList(), askingIds.GetValueOrDefault(task.Id, new HashSet<long>()))).ToList(), cancellationToken);
     }
 
     private static ExpectedProgress ProgressOf(IEnumerable<ExpectedDeliverable> list) => ExpectedProgress.Of(list.Select(item => item.State));

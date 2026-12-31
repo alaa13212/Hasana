@@ -21,20 +21,11 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         return item;
     }
 
-    public async Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken)
-    {
-        if (items.Count == 0)
-            return;
+    public Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken) =>
+        items.Count == 0 ? Task.CompletedTask : ChangeListAsync(items, new Move(ActivityKind.ExpectedDeliverableAdded, _ => { }), cancellationToken);
 
-        await MoveAsync(items, new Move(ActivityKind.ExpectedDeliverableAdded, _ => { }), cancellationToken);
-        await notices.ProduceExpectedChangedAsync(items[0].Task, cancellationToken);
-    }
-
-    public async Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken)
-    {
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableChanged, moved => moved.LeaveUnsuited()), cancellationToken);
-        await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
-    }
+    public Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken) =>
+        ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverableChanged, moved => moved.LeaveUnsuited()), cancellationToken);
 
     public Task HandOverAsync(ExpectedDeliverable item, HandedWork work, CancellationToken cancellationToken)
     {
@@ -72,21 +63,15 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     public async Task MarkNotNeededAsync(ExpectedDeliverable item, string reason, CancellationToken cancellationToken)
     {
         long personId = actor.RequirePersonId();
+        IReadOnlySet<long> askingIds = await expected.ReadAskingPersonIdsAsync(item.Task, cancellationToken);
         await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableNotNeeded, moved => moved.MarkNotNeeded(reason, personId), reason), cancellationToken);
-        await notices.ProduceExpectedNotNeededAsync(item, await expected.ReadAskingPersonIdsAsync(item.Task, cancellationToken), cancellationToken);
+        await notices.ProduceExpectedNotNeededAsync(item, askingIds, cancellationToken);
     }
 
-    public async Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken)
-    {
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverablePutBack, moved => moved.Follow()), cancellationToken);
-        await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
-    }
+    public Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken) => ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverablePutBack, moved => moved.Follow()), cancellationToken);
 
-    public async Task RemoveAsync(ExpectedDeliverable item, CancellationToken cancellationToken)
-    {
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableRemoved, moved => db.ExpectedDeliverables.Remove(moved)), cancellationToken);
-        await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
-    }
+    public Task RemoveAsync(ExpectedDeliverable item, CancellationToken cancellationToken) =>
+        ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverableRemoved, moved => db.ExpectedDeliverables.Remove(moved)), cancellationToken);
 
     /// <summary>Refuses unless the kind of <paramref name="item" /> carries <paramref name="work" />.</summary>
     private static void RequireCarried(ExpectedDeliverable item, HandedWork work)
@@ -110,6 +95,16 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     private Task TakeBackAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken) =>
         MoveAsync(items, new Move(ActivityKind.ExpectedDeliverableTakenBack, moved => moved.Miss()), cancellationToken);
 
+    /// <summary>Makes <paramref name="move" /> of <paramref name="items" />, one or more of one task, and tells the assignee once that their list changed, unless it returned the task to somebody else.</summary>
+    private async Task ChangeListAsync(IReadOnlyList<ExpectedDeliverable> items, Move move, CancellationToken cancellationToken)
+    {
+        TaskItem task = items[0].Task;
+        long? assigneeId = task.AssigneeId;
+        await MoveAsync(items, move, cancellationToken);
+        if (task.AssigneeId == assigneeId)
+            await notices.ProduceExpectedChangedAsync(task, cancellationToken);
+    }
+
     /// <summary>
     ///     Makes <paramref name="move" /> of <paramref name="items" />, one or more of one task, and records it, has the review of the task do without the Deliverables they let go
     ///     of, and settles it all.
@@ -119,7 +114,7 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         TaskItem task = items[0].Task;
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         ExpectedProgress progress = ExpectedProgress.Of(state.Expected.Select(item => item.State));
-        List<ExpectedStanding> before = items.Select(ExpectedStanding.Of).ToList();
+        ExpectedChange change = ExpectedChange.Of(state, items);
         foreach (ExpectedDeliverable item in items)
         {
             ExpectedState stood = item.State;
@@ -133,8 +128,10 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
 
         state = state with { Expected = state.Expected.Union(items).Where(item => db.Entry(item).State != EntityState.Deleted).ToList() };
         ExpectedProgress moved = ExpectedProgress.Of(state.Expected.Select(item => item.State));
-        await reviewFollowUp.ApplyAsync(task, new ReviewedTask(task, state).ChangeExpected(before, clock.GetUtcNow()), cancellationToken);
-        await followUp.SettleAsync(new ExpectedStep(task, progress, moved) { Arrival = move.Kind == ActivityKind.ExpectedDeliverableHandedOver ? new ExpectedArrival(actor.RequireMaker().PersonId, []) : null }, cancellationToken);
+        ReviewTransition transition = new ReviewedTask(task, state).ChangeExpected(change, clock.GetUtcNow());
+        ExpectedArrival? arrival = move.Kind == ActivityKind.ExpectedDeliverableHandedOver ? new ExpectedArrival(actor.RequireMaker().PersonId, ExpectedArrival.HearingMore(task, transition)) : null;
+        await followUp.SettleAsync(new ExpectedStep(task, progress, moved) { Arrival = arrival }, cancellationToken);
+        await reviewFollowUp.ApplyAsync(task, transition, cancellationToken);
     }
 
     /// <summary>A change to where an Expected deliverable stands: the entry that records it, null for none, what makes it, and the reason given, null for none.</summary>
