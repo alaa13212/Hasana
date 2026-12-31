@@ -6,5 +6,5 @@ namespace Hasana.Application.Reviews;
 /// <summary>An approval or change request given on GitHub.</summary>
 public sealed record GitHubReviewView(string Login, Verdict Kind, DateTimeOffset At)
 {
-    public static GitHubReviewView From(GitHubReview review) => new(review.Login, review.Kind, review.At);
+    public static GitHubReviewView From(IGitHubReview review) => new(review.Login, review.Kind, review.At);
 }

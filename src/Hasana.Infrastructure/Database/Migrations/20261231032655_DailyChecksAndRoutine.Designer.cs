@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230191058_AddDailyCheckProblems")]
-partial class AddDailyCheckProblems
+[Migration("20261231032655_DailyChecksAndRoutine")]
+partial class DailyChecksAndRoutine
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1092,6 +1092,11 @@ partial class AddDailyCheckProblems
                     .HasColumnType("character varying(10)")
                     .HasColumnName("language");
 
+                b.PrimitiveCollection<string[]>("LeaveEmoji")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("leave_emoji");
+
                 b.Property<DateTimeOffset?>("NextTryAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("next_try_at");
@@ -1104,6 +1109,12 @@ partial class AddDailyCheckProblems
                     .HasColumnType("integer")
                     .HasColumnName("problem");
 
+                b.Property<string>("Reasons")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("reasons");
+
                 b.PrimitiveCollection<string[]>("ReportedAccounts")
                     .IsRequired()
                     .HasColumnType("text[]")
@@ -1112,6 +1123,11 @@ partial class AddDailyCheckProblems
                 b.Property<DateOnly?>("SettledOn")
                     .HasColumnType("date")
                     .HasColumnName("settled_on");
+
+                b.PrimitiveCollection<DateOnly[]>("SkipDates")
+                    .IsRequired()
+                    .HasColumnType("date[]")
+                    .HasColumnName("skip_dates");
 
                 b.Property<DateTimeOffset?>("TakenUntil")
                     .HasColumnType("timestamp with time zone")
@@ -1133,6 +1149,56 @@ partial class AddDailyCheckProblems
                     .HasDatabaseName("ix_daily_checks_channel_id");
 
                 b.ToTable("daily_checks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.DailyRoutineDay", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<bool>("IsDoneSaid")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_done_said");
+
+                b.Property<bool>("IsReminded")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_reminded");
+
+                b.Property<int>("Outcome")
+                    .HasColumnType("integer")
+                    .HasColumnName("outcome");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_daily_routine_days");
+
+                b.ToTable("daily_routine_days");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.TodaysUpdate", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(10000)
+                    .HasColumnType("character varying(10000)")
+                    .HasColumnName("text");
+
+                b.HasKey("PersonId")
+                    .HasName("pk_todays_updates");
+
+                b.ToTable("todays_updates");
             });
 
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
@@ -1807,6 +1873,27 @@ partial class AddDailyCheckProblems
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("Additions")
+                    .HasColumnType("integer")
+                    .HasColumnName("additions");
+
+                b.Property<int>("ChangedFiles")
+                    .HasColumnType("integer")
+                    .HasColumnName("changed_files");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<string>("Decision")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("decision");
+
+                b.Property<int>("Deletions")
+                    .HasColumnType("integer")
+                    .HasColumnName("deletions");
+
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
                     .HasColumnName("deliverable_id");
@@ -1826,6 +1913,15 @@ partial class AddDailyCheckProblems
                 b.Property<int>("Number")
                     .HasColumnType("integer")
                     .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<string>("OpenedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("opened_by");
 
                 b.Property<string>("Owner")
                     .IsRequired()
@@ -1852,11 +1948,23 @@ partial class AddDailyCheckProblems
                     .HasColumnType("text[]")
                     .HasColumnName("requested_names");
 
+                b.Property<string>("SourceBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("source_branch");
+
                 b.Property<string>("State")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("state");
+
+                b.Property<string>("TargetBranch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("target_branch");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -3836,7 +3944,7 @@ partial class AddDailyCheckProblems
                     .HasColumnType("integer")
                     .HasColumnName("failures");
 
-                b.Property<long>("InboxItemId")
+                b.Property<long?>("InboxItemId")
                     .HasColumnType("bigint")
                     .HasColumnName("inbox_item_id");
 
@@ -3847,6 +3955,10 @@ partial class AddDailyCheckProblems
                 b.Property<long>("ReceiverId")
                     .HasColumnType("bigint")
                     .HasColumnName("receiver_id");
+
+                b.Property<long>("RecipientId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("recipient_id");
 
                 b.Property<bool>("ShouldWaitForReminderHour")
                     .HasColumnType("boolean")
@@ -3864,6 +3976,9 @@ partial class AddDailyCheckProblems
 
                 b.HasIndex("InboxItemId")
                     .HasDatabaseName("ix_notice_deliveries_inbox_item_id");
+
+                b.HasIndex("RecipientId")
+                    .HasDatabaseName("ix_notice_deliveries_recipient_id");
 
                 b.HasIndex("Channel", "ReceiverId")
                     .HasDatabaseName("ix_notice_deliveries_channel_receiver_id");
@@ -4044,6 +4159,42 @@ partial class AddDailyCheckProblems
                     .HasColumnType("character varying(7)")
                     .HasColumnName("colour");
 
+                b.Property<int>("DailyRoutineAudience")
+                    .HasColumnType("integer")
+                    .HasColumnName("daily_routine_audience");
+
+                b.Property<TimeOnly>("DailyRoutineDeadline")
+                    .HasColumnType("time without time zone")
+                    .HasColumnName("daily_routine_deadline");
+
+                b.Property<DateOnly?>("DailyRoutineRemindedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("daily_routine_reminded_on");
+
+                b.Property<int>("DailyRoutineReminder")
+                    .HasColumnType("integer")
+                    .HasColumnName("daily_routine_reminder");
+
+                b.PrimitiveCollection<DateOnly[]>("DailyRoutineSkipDates")
+                    .IsRequired()
+                    .HasColumnType("date[]")
+                    .HasColumnName("daily_routine_skip_dates");
+
+                b.PrimitiveCollection<int[]>("DailyRoutineSteps")
+                    .IsRequired()
+                    .HasColumnType("integer[]")
+                    .HasColumnName("daily_routine_steps");
+
+                b.PrimitiveCollection<long[]>("DailyRoutineTeamIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("daily_routine_team_ids");
+
+                b.PrimitiveCollection<long[]>("DailyRoutineUnremindedIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("daily_routine_unreminded_ids");
+
                 b.Property<string>("DarkColour")
                     .HasMaxLength(7)
                     .HasColumnType("character varying(7)")
@@ -4080,6 +4231,10 @@ partial class AddDailyCheckProblems
                 b.Property<bool>("IsAuthenticatorCodeRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_authenticator_code_required");
+
+                b.Property<bool>("IsDailyRoutineOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_daily_routine_on");
 
                 b.Property<bool>("IsPushOn")
                     .HasColumnType("boolean")
@@ -6647,6 +6802,10 @@ partial class AddDailyCheckProblems
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsApprovedByMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_approved_by_merge");
+
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")
                     .HasColumnName("is_ended_by_rule");
@@ -6658,6 +6817,10 @@ partial class AddDailyCheckProblems
                 b.Property<bool>("IsStartedByGitHub")
                     .HasColumnType("boolean")
                     .HasColumnName("is_started_by_git_hub");
+
+                b.Property<DateTimeOffset?>("MirroredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("mirrored_at");
 
                 b.Property<string>("MirroredOutcome")
                     .IsRequired()
@@ -8104,6 +8267,45 @@ partial class AddDailyCheckProblems
                     .HasDatabaseName("ix_slack_links_slack_user_id");
 
                 b.ToTable("slack_links");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AccountName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("account_name");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("SlackUserId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("slack_user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_slack_ties");
+
+                b.HasIndex("PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_ties_person_id");
+
+                b.HasIndex("SlackUserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_ties_slack_user_id");
+
+                b.ToTable("slack_ties");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
@@ -11091,6 +11293,61 @@ partial class AddDailyCheckProblems
                 b.Navigation("TemplateChange");
             });
 
+        modelBuilder.Entity("Hasana.Domain.DailyChecks.DailyCheck", b =>
+            {
+                b.OwnsMany("Hasana.Domain.DailyChecks.ChannelMember", "LeftOut", b1 =>
+                    {
+                        b1.Property<long>("DailyCheckId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<string>("AccountId")
+                            .IsRequired();
+
+                        b1.Property<string>("Name")
+                            .IsRequired();
+
+                        b1.HasKey("DailyCheckId", "__synthesizedOrdinal");
+
+                        b1.ToTable("daily_checks");
+
+                        b1
+                            .ToJson("left_out")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("DailyCheckId")
+                            .HasConstraintName("fk_daily_checks_daily_checks_daily_check_id");
+                    });
+
+                b.Navigation("LeftOut");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.DailyRoutineDay", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_daily_routine_days_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.DailyRoutines.TodaysUpdate", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_todays_updates_people_person_id");
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Author")
@@ -11404,7 +11661,36 @@ partial class AddDailyCheckProblems
                     .IsRequired()
                     .HasConstraintName("fk_pull_requests_deliverables_deliverable_id");
 
+                b.OwnsMany("Hasana.Domain.GitHub.StandingReview", "StandingReviews", b1 =>
+                    {
+                        b1.Property<long>("PullRequestId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<DateTimeOffset>("At");
+
+                        b1.Property<int>("Kind");
+
+                        b1.Property<string>("Login")
+                            .IsRequired();
+
+                        b1.HasKey("PullRequestId", "__synthesizedOrdinal");
+
+                        b1.ToTable("pull_requests");
+
+                        b1
+                            .ToJson("standing_reviews")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("PullRequestId")
+                            .HasConstraintName("fk_pull_requests_pull_requests_pull_request_id");
+                    });
+
                 b.Navigation("Deliverable");
+
+                b.Navigation("StandingReviews");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.Goal", b =>
@@ -12126,10 +12412,18 @@ partial class AddDailyCheckProblems
                     .WithMany()
                     .HasForeignKey("InboxItemId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_notice_deliveries_inbox_items_inbox_item_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notice_deliveries_people_recipient_id");
+
                 b.Navigation("InboxItem");
+
+                b.Navigation("Recipient");
             });
 
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
@@ -13571,6 +13865,18 @@ partial class AddDailyCheckProblems
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_slack_links_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_slack_ties_people_person_id");
 
                 b.Navigation("Person");
             });

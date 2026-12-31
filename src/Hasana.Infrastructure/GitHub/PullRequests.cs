@@ -71,7 +71,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     public async Task<IReadOnlyList<long>> RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken)
     {
         List<TrackedPull> tracked = await db.PullRequests.AsNoTracking()
-            .Where(pull => pullRequestIds.Contains(pull.Id) && pull.Deliverable.Review.Task.ClosedAt == null)
+            .Where(pull => pullRequestIds.Contains(pull.Id) && pull.Deliverable.Review.Task.DeletedAt == null)
             .Select(pull => new TrackedPull(pull.Id, pull.Deliverable.Review.TaskId, pull.Owner, pull.Repository, pull.Number, pull.Url))
             .ToListAsync(cancellationToken);
         if (tracked.Count == 0)
@@ -102,10 +102,8 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
         DateTimeOffset now = clock.GetUtcNow();
         DateTimeOffset staleBefore = now - STALE_AFTER;
         IQueryable<PullRequest> stale = db.PullRequests
+            .Where(PullRequest.IS_FOLLOWED)
             .Where(pull => pull.Deliverable.Review.TaskId == taskId && pull.ReadAt < staleBefore
-                           && (pull.State == PullRequestState.Open
-                               || (pull.State == PullRequestState.Closed && pull.Deliverable.Review.Task.ClosedAt == null
-                                   && pull.Deliverable.Rounds.OrderByDescending(round => round.Number).Take(1).Any(round => round.IsMirrored && round.EndedAt == null)))
                            && (pull.ReadRequestedAt == null || pull.ReadRequestedAt < staleBefore));
         if (!await stale.AnyAsync(cancellationToken))
             return;
@@ -152,13 +150,14 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             throw new RefusedException(Refusal.TooManyPullRequestReads);
     }
 
-    /// <summary>Takes over what GitHub answered for the pull requests of one open task, unless something newer was read since; saves after each, as the next reads from the database whether the pause has ended.</summary>
+    /// <summary>Takes over what GitHub answered for the pull requests of one task, unless something newer was read since, saving after each while the task is open and changing nothing but the pull requests once it is closed.</summary>
     private async Task TakeOverAsync(Answers answers, CancellationToken cancellationToken)
     {
         TaskItem? task = await db.Tasks.Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == answers.TaskId, cancellationToken);
-        if (task is null || task.IsClosed)
+        if (task is null)
             return;
 
+        actor.ActAs(SystemActor.GITHUB);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         if (state.Work is not { } review)
             return;
@@ -174,6 +173,12 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
                 continue;
             }
 
+            if (task.IsClosed)
+            {
+                review.TakeOverPullRequest(deliverable, snapshot);
+                continue;
+            }
+
             await TakeOverAsync(new Mirroring(task, state, deliverable, snapshot), cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
         }
@@ -182,7 +187,6 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     private async Task TakeOverAsync(Mirroring mirroring, CancellationToken cancellationToken)
     {
         (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestSnapshot snapshot) = mirroring;
-        actor.ActAs(SystemActor.GITHUB);
         ReviewOutcome before = deliverable.Outcome;
         bool isNewRound = deliverable.CallsForNewRound(snapshot);
         ReviewTransition transition = new ReviewedTask(task, state).Mirror(deliverable, await ReadingOfAsync(snapshot, cancellationToken));

@@ -6,7 +6,6 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.GitHub
 @using Hasana.Domain.Reviews
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
@@ -58,7 +57,7 @@
         }
         @if (HasKinds(part))
         {
-            <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="KindIdsFor(part)" ItemText="KindText"
+            <OptionField TValue="long?" Id="@($"review-kind-{index}")" Label="@Localizer["DeliverableKindLabel"]" Items="KindIds" ItemText="KindText"
                          Value="part.KindId" ValueChanged="kindId => SetKind(part, kindId)" ValueExpression="() => part.KindId"/>
         }
         @if (CarriesOf(part) == DeliverableCarries.Link)
@@ -70,15 +69,15 @@
         {
             @FilesField(index, part)
         }
-        @if (part.Id is null && CarriesOf(part)?.IsMirrored() == true)
+        @if (part.IsPullRequestKind)
         {
-            <TextField Id="@($"review-pull-request-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+            <TextField Id="@($"{PULL_REQUEST_ID}-{index}")" Label="@Localizer["PullRequestAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                        Hint="@Localizer["PullRequestAddressHint"]" MaxLength="PullRequest.MAX_ADDRESS_LENGTH"
-                       Value="@part.PullRequestUrl" ValueChanged="url => SetPullRequest(part, url)" ValueExpression="() => part.PullRequestUrl"/>
+                       @bind-Value="part.PullRequestUrl"/>
         }
         @if (part.IsPullRequest && !IsUnreadable(part))
         {
-            <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@Localizer["GitHubApprovalsAskedHint"]"
+            <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@(part is { Id: null, TypeId: not null } ? null : Localizer["GitHubApprovalsAskedHint"].Value)"
                          @bind-Value="part.ApprovalsAsked"/>
         }
         @if (!IsTyped && IsOneOfSeveral || part.IsOptional)
@@ -105,6 +104,10 @@
     /// <summary>The element id of what picks the first reviewer.</summary>
     public const string FIRST_REVIEWER_ID = "review-reviewers-0";
 
+    /// <summary>The element id of the address of the first pull request.</summary>
+    public const string FIRST_PULL_REQUEST_ID = PULL_REQUEST_ID + "-0";
+
+    private const string PULL_REQUEST_ID = "review-pull-request";
     private const string ADD_ID = "add-deliverable";
 
     private readonly PendingFocus _focus = new();
@@ -152,6 +155,9 @@
 
     /// <summary>Whether the request asks about more than one deliverable.</summary>
     private bool IsOneOfSeveral => Request.Deliverables.Count > 1;
+
+    /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers.</summary>
+    private IReadOnlyList<long?> KindIds => [null, .. Options.Kinds.Select(kind => (long?)kind.Id)];
 
     private FieldIdentifier RequiredField => FieldIdentifier.Create(() => Request.HasRequiredDeliverable);
 
@@ -250,31 +256,11 @@
     private void Seat(DeliverableForm part) => part.ReviewerIds = part.ReviewerIds.Union(RequiredOn(part)).ToList();
 
     private bool IsUnreadable(DeliverableForm part) =>
-        Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.PullRequest is { IsUnreadable: true, IsDeciding: true };
-
-    /// <summary>Takes the address typed; a pull request has no reviewers of Hasana's, and other work has those required.</summary>
-    private void SetPullRequest(DeliverableForm part, string? url)
-    {
-        part.PullRequestUrl = url ?? string.Empty;
-        if (!part.IsPullRequest)
-        {
-            Seat(part);
-            return;
-        }
-
-        part.ReviewerIds = [];
-        part.TeamId = null;
-        part.Rule = default;
-        part.ApprovalsAsked = null;
-    }
+        AskedOf(part)?.PullRequest is { IsUnreadable: true, IsDeciding: true };
 
     /// <summary>The name of the Review type of a typed deliverable, with its team when another offered type shares it.</summary>
     private string TypeText(DeliverableForm part) =>
         Options.Types.FirstOrDefault(type => type.Id == part.TypeId) is not { } found ? part.Name : found.TeamName is null ? found.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", found.Name), found.TeamName);
-
-    /// <summary>The kinds a new deliverable may be asked as, after none: those the task offers, and no pull request when a Review type names the deliverable.</summary>
-    private IReadOnlyList<long?> KindIdsFor(DeliverableForm part) =>
-        [null, .. Options.Kinds.Where(kind => !kind.Carries.IsMirrored() || part.TypeId is null).Select(kind => (long?)kind.Id)];
 
     private DeliverableKindView? KindOf(DeliverableForm part) => Options.Kinds.FirstOrDefault(kind => kind.Id == part.KindId);
 
@@ -298,14 +284,11 @@
     private DeliverableView? AskedOf(DeliverableForm part) =>
         Review?.Deliverables.LastOrDefault(deliverable => part.Id is null ? deliverable.TypeId is not null && deliverable.TypeId == part.TypeId : deliverable.Id == part.Id);
 
-    /// <summary>Makes the deliverable the kind picked, clearing the link, files, files on their way or pull request address of the kind before.</summary>
+    /// <summary>Makes the deliverable the kind picked: a pull request takes the number of approvals of its Review type, and other work has the reviewers required.</summary>
     private void SetKind(DeliverableForm part, long? kindId)
     {
-        part.KindId = kindId;
-        part.Link = string.Empty;
-        part.Files = [];
-        part.Uploads = new DeliverableUploads();
-        SetPullRequest(part, string.Empty);
+        part.Become(Options.Kinds.FirstOrDefault(kind => kind.Id == kindId), Options.Types.FirstOrDefault(type => type.Id == part.TypeId)?.ApprovalsAsked);
+        Seat(part);
     }
 
     private void SetOptional(DeliverableForm part, bool isOptional)
@@ -362,7 +345,7 @@
     /// <summary>Whether Hasana's reviewers answer for the deliverable, not GitHub.</summary>
     private bool IsAskedInHasana(DeliverableForm part) => !part.IsPullRequest || IsUnreadable(part);
 
-    private bool HasKinds(DeliverableForm part) => part.Id is null && AskedOf(part) is null && KindIdsFor(part).Count > 1;
+    private bool HasKinds(DeliverableForm part) => part.Id is null && AskedOf(part) is null && KindIds.Count > 1;
 
     private IReadOnlyList<AskedParty> PartiesFor(DeliverableForm part) => [.. AskedParty.From(PeopleFor(part), Options.OutsiderIds), .. Options.Teams.Select(AskedParty.From)];
 

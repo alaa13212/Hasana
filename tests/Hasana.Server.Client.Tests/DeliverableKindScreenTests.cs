@@ -4,11 +4,14 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -17,10 +20,15 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 {
     private const long TEAM = 2;
     private const string FIGMA = "https://www.figma.com/file/abc/hero";
+    private const string PULL_URL = "https://github.com/alnoor/site/pull/7";
 
     private static readonly DeliverableKindView LINK = Kind(11, string.Empty) with { IsBuiltIn = true };
     private static readonly DeliverableKindView FIGMA_KIND = Kind(12, "Figma file") with { Icon = DeliverableIcon.Design, LinkHost = "figma.com" };
     private static readonly DeliverableKindView DECK = Kind(13, "Brand deck") with { Carries = DeliverableCarries.File, Icon = DeliverableIcon.File };
+
+    private static readonly DeliverableKindView PULL = Kind(14, "GitHub pull request") with { IsBuiltIn = true, Carries = DeliverableCarries.PullRequest, Icon = DeliverableIcon.PullRequest };
+
+    private readonly List<ReviewTypeForm> _savedTypes = [];
 
     [Theory]
     [InlineData("en", "Deliverable kinds", "From Studio", "Turned off")]
@@ -406,21 +414,171 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void A_Work_review_type_lists_the_kinds_it_may_start_with_but_never_a_pull_request(string code)
+    [InlineData("en", "GitHub decides")]
+    [InlineData("ar", "يتولى GitHub")]
+    public void A_Work_review_type_that_starts_with_a_pull_request_shows_only_the_settings_that_apply(string code, string line)
     {
         UseLanguage(code);
-        DeliverableKindView pull = Kind(14, "GitHub pull request") with { Carries = DeliverableCarries.PullRequest, Icon = DeliverableIcon.PullRequest };
-        IRenderedComponent<ReviewTypesSection> section = Render<ReviewTypesSection>(parameters => parameters
-            .Add(component => component.TeamId, TEAM)
-            .Add(component => component.CanEdit, true)
-            .Add(component => component.Types, Array.Empty<ReviewTypeView>())
-            .Add(component => component.Kinds, new[] { LINK, FIGMA_KIND, pull }));
+        IRenderedComponent<ReviewTypesSection> section = Types([LINK, FIGMA_KIND, PULL]);
+        const string fields = "#new-review-type-fields";
+        section.Find($"{fields}-name").Change("Code review");
+        section.Find($"{fields}-rule").Change(((int)ApprovalRule.AnyOne).ToString());
 
-        string[] options = section.FindAll("#new-review-type-fields-deliverable-kind option").Select(option => option.TextContent.Trim()).ToArray();
+        PickKind(section, 3);
 
-        Assert.Equal(3, options.Length);
-        Assert.DoesNotContain(options, text => text.Contains("GitHub", StringComparison.Ordinal));
+        Assert.StartsWith(line, section.Find($"{fields}-github").TextContent);
+        Assert.Empty(section.FindAll($"{fields}-approve, {fields}-changes, {fields}-hide-reject, {fields}-reject, {fields}-reviewer, {fields}-rule, {fields}-approvals"));
+        Assert.NotNull(section.Find($"{fields}-days"));
+        Assert.Equal("1", section.Find($"{fields}-github-approvals").GetAttribute("value"));
+        AssertFitsAPhone(section);
+
+        PickKind(section, 2);
+        Assert.NotNull(section.Find($"{fields}-approve"));
+        Assert.Empty(section.FindAll($"{fields}-approvals"));
+
+        PickKind(section, 3);
+        section.Find($"{fields}-github-approvals").Change("2");
+        section.Find("#new-review-type-form").Submit();
+        ReviewTypeForm sent = Assert.Single(_savedTypes);
+        Assert.Equal((PULL.Id, ApprovalRule.AtLeast, 2), (sent.DeliverableKindId, sent.Rule, sent.ApprovalsAsked));
+    }
+
+    [Theory]
+    [InlineData("en", "GitHub decides", "Approvals needed when GitHub requires none")]
+    [InlineData("ar", "القرار في GitHub", "الموافقات المطلوبة حين لا يشترط GitHub شيئًا")]
+    public void A_type_that_starts_with_a_pull_request_is_summed_up_without_verdicts(string code, string decides, string approvals)
+    {
+        UseLanguage(code);
+        ReviewTypeView type = ReviewTypeView.From(new ReviewTypeForm { TeamId = TEAM, Name = "Code review", DeliverableKindId = PULL.Id, Rule = ApprovalRule.AtLeast, ApprovalsAsked = 2 }, 7);
+
+        string shown = Types([LINK, PULL], type).Find("#review-type-7").TextContent;
+
+        Assert.All([decides, approvals, "(2)"], words => Assert.Contains(words, shown));
+        Assert.DoesNotContain(" / ", shown);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_pull_request_the_team_does_not_offer_is_listed_only_on_a_type_that_has_it(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ReviewTypesSection> section = Types([LINK, PULL with { IsOffered = false }], Check(PULL.Id));
+
+        Assert.Equal(2, section.FindAll("#new-review-type-fields-deliverable-kind option").Count);
+        Assert.Equal(3, section.FindAll("#review-type-7-fields-deliverable-kind option").Count);
+        Assert.NotNull(section.Find("#review-type-7-fields-github"));
+    }
+
+    [Fact]
+    public void A_type_whose_pull_request_kind_gives_way_to_another_teams_still_starts_with_a_pull_request()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ReviewTypesSection> section = Types([LINK, PULL]);
+        section.Find("#new-review-type-fields-name").Change("Code review");
+        PickKind(section, 2);
+
+        section.Render(parameters => parameters.Add(component => component.Kinds, new[] { LINK, PULL with { Id = 24 } }));
+        section.Find("#new-review-type-form").Submit();
+
+        Assert.Equal(24, Assert.Single(_savedTypes).DeliverableKindId);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_type_that_starts_with_a_pull_request_asks_for_its_address_with_the_types_defaults(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
+
+        Assert.Empty(ask.FindAll("#review-reviewers-0, [id^=review-reviewers-0-remove]"));
+        Assert.Equal("2", ask.Find("#review-github-approvals-0").GetAttribute("value"));
+        ask.Find("#request-approval-form").Submit();
+        Assert.Empty(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default)));
+        AssertFitsAPhone(ask);
+
+        ask.Find("#review-pull-request-0").Change(PULL_URL);
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((8L, PULL.Id, PULL_URL, 2, new DateOnly(2026, 12, 18), 0, null),
+            (sent.TypeId, sent.KindId, sent.PullRequestUrl, sent.ApprovalsAsked, sent.DueDate, sent.ReviewerIds.Count, sent.TeamId));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Another_kind_picked_for_such_a_type_asks_as_the_type_says_and_the_pull_request_its_approvals(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true });
+
+        Pick(ask, ("#review-kind-0", 1));
+        Assert.Empty(ask.FindAll("#review-pull-request-0, #review-github-approvals-0"));
+        Pick(ask, ("#review-kind-0", 2));
+        Assert.Equal("2", ask.Find("#review-github-approvals-0").GetAttribute("value"));
+        Pick(ask, ("#review-kind-0", 1));
+        ask.Find("#review-link-0").Change(FIGMA);
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((LINK.Id, string.Empty, ApprovalRule.AtLeast, 2), (sent.KindId, sent.PullRequestUrl, sent.Rule, sent.ApprovalsAsked));
+        Assert.Equal([DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.OMAR.Id], sent.ReviewerIds);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_pull_request_picked_and_left_again_keeps_whom_the_request_asked(string code)
+    {
+        UseLanguage(code);
+        TeamSummary team = new(TEAM, "Studio", null, TeamRights.NONE);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD, DefaultServerAnswers.OMAR], [], [team], [], [LINK, PULL]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        await ask.WaitForElement("#request-approval-open").ClickAsync();
+        ask.WaitForElement("#review-kind-0");
+        ask.Pick("review-reviewers-0", 0);
+        ask.Pick("review-reviewers-0-add", 0);
+        ask.Pick("review-reviewers-0-add", 0);
+        ask.Find("#review-rule-0").Change(((int)ApprovalRule.AtLeast).ToString());
+        ask.Find("#review-approvals-0").Change("3");
+
+        Pick(ask, ("#review-kind-0", 2));
+        Assert.Empty(ask.FindAll("#review-rule-0, #review-approvals-0"));
+        ask.Find("#review-github-approvals-0").Change("1");
+        Pick(ask, ("#review-kind-0", 0));
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((null, TEAM, ApprovalRule.AtLeast, 3), (sent.KindId, sent.TeamId, sent.Rule, sent.ApprovalsAsked));
+        Assert.Equal([DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.OMAR.Id], sent.ReviewerIds);
+    }
+
+    [Theory]
+    [InlineData("en", false)]
+    [InlineData("en", true)]
+    [InlineData("ar", true)]
+    public async Task Asking_such_a_type_again_keeps_its_pull_request_and_offers_reviewers_only_when_GitHub_cannot_be_read(string code, bool isUnreadable)
+    {
+        UseLanguage(code);
+        TaskDetail detail = Asked(PULL, string.Empty);
+        DeliverableView sentBack = detail.Review!.Deliverables[0] with
+        {
+            TypeId = 8,
+            IsPending = false,
+            Outcome = ReviewOutcome.ChangesRequested,
+            Rule = ApprovalRule.AtLeast,
+            ApprovalsAsked = 2,
+            PullRequest = new PullRequestView(PULL_URL, "alnoor/site", 7, "Draw the new hero", PullRequestState.Open, false, "omar-dev", DateTimeOffset.UnixEpoch, null, "hero", "main",
+                new PullRequestSize(1, 2, 3), isUnreadable, false, true, [], ReviewDecision.ChangesRequested, [], DateTimeOffset.UnixEpoch),
+        };
+        IRenderedComponent<RequestApproval> ask = await AskCodeReviewAsync(detail with { Review = detail.Review with { Deliverables = [sentBack] } });
+
+        Assert.Empty(ask.FindAll("#review-pull-request-0"));
+        Assert.Equal("2", ask.Find(isUnreadable ? "#review-approvals-0" : "#review-github-approvals-0").GetAttribute("value"));
+        Assert.Equal(isUnreadable, ask.FindAll("[id^=review-reviewers-0]:not([id$=refusal])").Count > 0);
+        ask.Find("#request-approval-form").Submit();
+
+        DeliverableForm sent = SentPart();
+        Assert.Equal((8L, PULL_URL, 0, 2), (sent.TypeId, sent.PullRequestUrl, sent.ReviewerIds.Count, sent.ApprovalsAsked));
     }
 
     [Theory]
@@ -470,6 +628,38 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         ResubmitForm sent = Assert.Single(Server.CallsTo<IReviewService>(service => service.ResubmitAsync(default!, default))).Argument<ResubmitForm>();
         Assert.Equal((5L, "https://www.figma.com/file/second"), (sent.DeliverableId, sent.Link));
     }
+
+    /// <summary>The team's Review types <paramref name="types" />, as a lead sees them, who saves into <see cref="_savedTypes" />.</summary>
+    private IRenderedComponent<ReviewTypesSection> Types(DeliverableKindView[] kinds, params ReviewTypeView[] types) => Render<ReviewTypesSection>(parameters => parameters
+        .Add(component => component.TeamId, TEAM)
+        .Add(component => component.CanEdit, true)
+        .Add(component => component.Types, types)
+        .Add(component => component.Kinds, kinds)
+        .Add(component => component.Save, form =>
+        {
+            _savedTypes.Add(form);
+            return Task.CompletedTask;
+        }));
+
+    /// <summary>Picks the option at <paramref name="place" /> of the kinds a new type may start with, none being the first.</summary>
+    private static void PickKind(IRenderedComponent<ReviewTypesSection> section, int place) => Pick(section, ("#new-review-type-fields-deliverable-kind", place));
+
+    private static void Pick<TComponent>(IRenderedComponent<TComponent> shown, (string Select, int Place) option) where TComponent : IComponent =>
+        shown.Find(option.Select).Change(shown.FindAll($"{option.Select} option")[option.Place].GetAttribute("value"));
+
+    /// <summary>The request form of <paramref name="task" /> opened on a Code review type that starts with a pull request.</summary>
+    private async Task<IRenderedComponent<RequestApproval>> AskCodeReviewAsync(TaskDetail task)
+    {
+        OfferedReviewType type = new(8, ReviewKind.WorkReview, "Code review", null, DefaultServerAnswers.SAAD.Id, null, new DateOnly(2026, 12, 18), ApprovalRule.AtLeast, 2, false, false, PULL.Id);
+        Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [type], [LINK, PULL]));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(task));
+        await ask.WaitForElement("#ask-type-8").ClickAsync();
+        return ask;
+    }
+
+    private DeliverableForm SentPart() =>
+        Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
 
     private IRenderedComponent<RequestApproval> Ask(params DeliverableKindView[] kinds)
     {

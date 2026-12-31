@@ -7,7 +7,7 @@
         <ItemTemplate Context="type">
             <div class="list-col-grow flex min-w-0 flex-col">
                 <span class="font-medium"><UserText Text="@type.Name"/></span>
-                <ReviewTypeSummary Type="ReviewTypeRecord.From(type)"/>
+                <ReviewTypeSummary Type="ReviewTypeRecord.From(type, Kinds)"/>
                 @if (type.TeamId != TeamId)
                 {
                     <span class="text-muted text-sm">@Localizer.WithUserText("ReviewTypeFrom", type.TeamName)</span>

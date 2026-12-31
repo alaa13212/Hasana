@@ -4038,6 +4038,12 @@
   <data name="ReviewTypeDeliverableKind" xml:space="preserve">
     <value>نوع المُخرَج الذي يبدأ به</value>
   </data>
+  <data name="ReviewTypeOnGitHub" xml:space="preserve">
+    <value>يتولى GitHub قرار هذه المراجعات، فلا أسماء قرارات ولا مراجع افتراضي تحددها هنا.</value>
+  </data>
+  <data name="GitHubDecides" xml:space="preserve">
+    <value>القرار في GitHub</value>
+  </data>
   <data name="NoPreselectedKind" xml:space="preserve">
     <value>بلا</value>
   </data>
@@ -4150,7 +4156,7 @@
     <value>قطع الاتصال مع GitHub؟</value>
   </data>
   <data name="GitHubDisconnectMessage" xml:space="preserve">
-    <value>تبقى طلبات السحب على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
+    <value>تبقى طلبات الدمج على آخر حالة لها حتى يُربط تطبيق من جديد، ويبقى التطبيق نفسه على GitHub.</value>
   </data>
   <data name="GitHubReplace" xml:space="preserve">
     <value>استبدال الاتصال</value>
@@ -4195,7 +4201,7 @@
     <value>أو اربط تطبيقًا أنشأته</value>
   </data>
   <data name="GitHubPasteKeysHint" xml:space="preserve">
-    <value>امنحه صلاحية القراءة لطلبات السحب والبيانات الوصفية، واشترك في أحداث طلبات السحب ومراجعاتها.</value>
+    <value>امنحه صلاحية القراءة لطلبات الدمج والبيانات الوصفية، واشترك في أحداث طلبات الدمج ومراجعاتها.</value>
   </data>
   <data name="GitHubAppId" xml:space="preserve">
     <value>معرّف التطبيق</value>
@@ -4210,7 +4216,7 @@
     <value>سر Webhook</value>
   </data>
   <data name="PullRequestAddress" xml:space="preserve">
-    <value>طلب سحب على GitHub</value>
+    <value>طلب دمج على GitHub</value>
   </data>
   <data name="PullRequestAddressHint" xml:space="preserve">
     <value>الصق عنوانه ليتولى GitHub قرار المراجعة.</value>
@@ -4237,34 +4243,103 @@
     <value>مدموج</value>
   </data>
   <data name="PullRequestUnreadable" xml:space="preserve">
-    <value>تتعذّر القراءة من GitHub. هذه آخر حالة رأتها Hasana.</value>
+    <value>تتعذّر القراءة من GitHub. هذا ما ورد منه {0}.</value>
   </data>
-  <data name="PullRequestAwaitingMerge" xml:space="preserve">
-    <value>وُوفق عليه، بانتظار الدمج</value>
+  <data name="ReviewOnGitHub" xml:space="preserve">
+    <value>المراجعة على GitHub</value>
   </data>
-  <data name="PullRequestMerged" xml:space="preserve">
-    <value>دُمج على GitHub</value>
+  <data name="ReviewDecisionApproved" xml:space="preserve">
+    <value>موافَق عليه</value>
   </data>
-  <data name="PullRequestClosedUnmerged" xml:space="preserve">
-    <value>أُغلق دون دمج</value>
+  <data name="ReviewDecisionChangesRequested" xml:space="preserve">
+    <value>طُلبت تعديلات</value>
   </data>
-  <data name="ApprovedOnGitHub" xml:space="preserve">
-    <value>وُوفق عليه على GitHub</value>
+  <data name="ReviewDecisionReviewRequired" xml:space="preserve">
+    <value>بانتظار مراجعة</value>
   </data>
-  <data name="ChangesRequestedOnGitHub" xml:space="preserve">
-    <value>طُلبت تعديلات على GitHub</value>
+  <data name="ReadFromGitHub" xml:space="preserve">
+    <value>قُرئ من GitHub</value>
   </data>
-  <data name="WaitingForGitHubReview" xml:space="preserve">
-    <value>بانتظار المراجعة على GitHub</value>
+  <data name="PullRequestNamed" xml:space="preserve">
+    <value>طلب الدمج {0}</value>
   </data>
-  <data name="WaitingOnGitHub" xml:space="preserve">
-    <value>على GitHub بانتظار</value>
+  <data name="OpenOnGitHub" xml:space="preserve">
+    <value>فتح على GitHub</value>
+  </data>
+  <data name="PullRequestNotReady" xml:space="preserve">
+    <value>ليس جاهزًا بعد</value>
+  </data>
+  <data name="NobodyAskedOnGitHub" xml:space="preserve">
+    <value>لم يُطلب من أحد بعد</value>
+  </data>
+  <data name="AskedOnGitHub" xml:space="preserve">
+    <value>بانتظار المراجعة</value>
+  </data>
+  <data name="AskedAgainOnGitHub" xml:space="preserve">
+    <value>طُلبت المراجعة من جديد</value>
+  </data>
+  <data name="PullRequestSize" xml:space="preserve">
+    <value>الحجم</value>
+  </data>
+  <data name="PullRequestLines" xml:space="preserve">
+    <value>الأسطر المضافة: {0}، المحذوفة: {1}</value>
+  </data>
+  <data name="PullRequestFilesZero" xml:space="preserve">
+    <value>دون أي ملف</value>
+  </data>
+  <data name="PullRequestFilesOne" xml:space="preserve">
+    <value>في ملف واحد</value>
+  </data>
+  <data name="PullRequestFilesTwo" xml:space="preserve">
+    <value>في ملفين</value>
+  </data>
+  <data name="PullRequestFilesFew" xml:space="preserve">
+    <value>في {0} ملفات</value>
+  </data>
+  <data name="PullRequestFilesMany" xml:space="preserve">
+    <value>في {0} ملفًا</value>
+  </data>
+  <data name="PullRequestFilesOther" xml:space="preserve">
+    <value>في {0} ملف</value>
+  </data>
+  <data name="PullRequestBranches" xml:space="preserve">
+    <value>الفروع</value>
+  </data>
+  <data name="BranchInto" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="PullRequestOpenedBy" xml:space="preserve">
+    <value>فتحه {0} {1}</value>
+  </data>
+  <data name="PullRequestOpened" xml:space="preserve">
+    <value>فُتح {0}</value>
+  </data>
+  <data name="RoundApprovedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، تمت الموافقة على GitHub</value>
+  </data>
+  <data name="RoundMergedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، تم الدمج على GitHub</value>
+  </data>
+  <data name="RoundClosedOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، أُغلق طلب الدمج على GitHub دون دمج</value>
+  </data>
+  <data name="RoundSentBackOnGitHub" xml:space="preserve">
+    <value>الجولة {0}، طُلبت تعديلات على GitHub</value>
+  </data>
+  <data name="RoundAwaitingMerge" xml:space="preserve">
+    <value>الجولة {0}، تمت الموافقة، بانتظار الدمج</value>
+  </data>
+  <data name="RoundOfDraft" xml:space="preserve">
+    <value>الجولة {0}، بانتظار اكتمال مسودة طلب الدمج</value>
+  </data>
+  <data name="RoundWaitingForGitHub" xml:space="preserve">
+    <value>الجولة {0}، بانتظار المراجعة على GitHub</value>
   </data>
   <data name="MustBeMerged" xml:space="preserve">
-    <value>يجب دمج طلبات السحب، لا الموافقة عليها فقط</value>
+    <value>يجب تنفيذ طلبات الدمج، لا الموافقة عليها فقط</value>
   </data>
   <data name="NeedNotBeMerged" xml:space="preserve">
-    <value>لا يلزم دمج طلب السحب الموافق عليه</value>
+    <value>لا يلزم تنفيذ طلب الدمج الموافق عليه</value>
   </data>
   <data name="PauseWaitingOnMerge" xml:space="preserve">
     <value>بانتظار الدمج</value>
@@ -4273,19 +4348,19 @@
     <value>بانتظار الدمج</value>
   </data>
   <data name="RefusalInvalidPullRequestAddress" xml:space="preserve">
-    <value>أدخل عنوان طلب سحب على GitHub المتصل.</value>
+    <value>أدخل عنوان طلب دمج على GitHub المتصل.</value>
   </data>
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
     <value>GitHub غير متصل. يربطه مسؤول مساحة العمل.</value>
   </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مسؤولي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
+    <value>تعذّر على Hasana قراءة طلب الدمج هذا. تحقّق من عنوانه، أو اسأل أحد مسؤولي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
   </data>
   <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
-    <value>يمكن ربط 10 طلبات سحب جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
+    <value>يمكن ربط 10 طلبات دمج جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
   </data>
   <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
-    <value>طلبت قراءة طلبات سحب كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
+    <value>طلبت قراءة طلبات دمج كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>
@@ -4312,7 +4387,7 @@
     <value>اسم المؤسسة أطول من اللازم.</value>
   </data>
   <data name="RefusalGitHubDecidesReview" xml:space="preserve">
-    <value>قرار طلب السحب هذا يعود إلى GitHub، فلا يُسمّى له مراجعون هنا.</value>
+    <value>قرار طلب الدمج هذا يعود إلى GitHub، فلا يُسمّى له مراجعون هنا.</value>
   </data>
   <data name="ScanStateReady" xml:space="preserve">
     <value>جاهز</value>
@@ -15709,7 +15784,7 @@
     <value>اجعل الفرق مطابقة لمجموعات دليلك.</value>
   </data>
   <data name="SettingsAboutGitHub" xml:space="preserve">
-    <value>تابع طلبات السحب من المهام التي تخصها.</value>
+    <value>تابع طلبات الدمج من المهام التي تخصها.</value>
   </data>
   <data name="SettingsAboutSlack" xml:space="preserve">
     <value>أرسل الإشعارات إلى الأشخاص في Slack وانشر المتابعة اليومية في قنواته.</value>
@@ -16730,9 +16805,6 @@
   </data>
   <data name="RequiredAlwaysApprove" xml:space="preserve">
     <value>موافقة المراجعين الإلزاميين لازمة دائمًا.</value>
-  </data>
-  <data name="VerdictFromGitHub" xml:space="preserve">
-    <value>يأتي الحكم من GitHub.</value>
   </data>
   <data name="ReviewDeclinedBy" xml:space="preserve">
     <value>اعتذر {0} عن المراجعة: {1}</value>

@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261230200935_AddSlackTies")]
-partial class AddSlackTies
+[Migration("20261230193958_KeepGitHubReviewState")]
+partial class KeepGitHubReviewState
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1049,92 +1049,6 @@ partial class AddSlackTies
                 b.ToTable("taken_saves");
             });
 
-        modelBuilder.Entity("Hasana.Domain.DailyChecks.DailyCheck", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<DateOnly?>("BegunOn")
-                    .HasColumnType("date")
-                    .HasColumnName("begun_on");
-
-                b.Property<string>("ChannelId")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)")
-                    .HasColumnName("channel_id");
-
-                b.Property<string>("ChannelName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("channel_name");
-
-                b.Property<bool>("DidLastRunFail")
-                    .HasColumnType("boolean")
-                    .HasColumnName("did_last_run_fail");
-
-                b.Property<int>("Failures")
-                    .HasColumnType("integer")
-                    .HasColumnName("failures");
-
-                b.Property<bool>("IsProblemTold")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_problem_told");
-
-                b.Property<string>("Language")
-                    .IsRequired()
-                    .HasMaxLength(10)
-                    .HasColumnType("character varying(10)")
-                    .HasColumnName("language");
-
-                b.Property<DateTimeOffset?>("NextTryAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("next_try_at");
-
-                b.Property<DateOnly?>("PassedOverOn")
-                    .HasColumnType("date")
-                    .HasColumnName("passed_over_on");
-
-                b.Property<int?>("Problem")
-                    .HasColumnType("integer")
-                    .HasColumnName("problem");
-
-                b.PrimitiveCollection<string[]>("ReportedAccounts")
-                    .IsRequired()
-                    .HasColumnType("text[]")
-                    .HasColumnName("reported_accounts");
-
-                b.Property<DateOnly?>("SettledOn")
-                    .HasColumnType("date")
-                    .HasColumnName("settled_on");
-
-                b.Property<DateTimeOffset?>("TakenUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("taken_until");
-
-                b.Property<TimeOnly>("Time")
-                    .HasColumnType("time without time zone")
-                    .HasColumnName("time");
-
-                b.Property<int>("UnansweredMessages")
-                    .HasColumnType("integer")
-                    .HasColumnName("unanswered_messages");
-
-                b.HasKey("Id")
-                    .HasName("pk_daily_checks");
-
-                b.HasIndex("ChannelId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_daily_checks_channel_id");
-
-                b.ToTable("daily_checks");
-            });
-
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1806,6 +1720,11 @@ partial class AddSlackTies
                     .HasColumnName("id");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Decision")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("decision");
 
                 b.Property<long>("DeliverableId")
                     .HasColumnType("bigint")
@@ -3516,15 +3435,6 @@ partial class AddSlackTies
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
-                b.Property<string>("DailyCheckChannel")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("daily_check_channel");
-
-                b.Property<long?>("DailyCheckId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("daily_check_id");
-
                 b.Property<string>("FileName")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3684,9 +3594,6 @@ partial class AddSlackTies
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
-
-                b.HasIndex("DailyCheckId")
-                    .HasDatabaseName("ix_inbox_items_daily_check_id");
 
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_inbox_items_form_id");
@@ -6647,6 +6554,10 @@ partial class AddSlackTies
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<bool>("IsApprovedByMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_approved_by_merge");
+
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")
                     .HasColumnName("is_ended_by_rule");
@@ -6658,6 +6569,10 @@ partial class AddSlackTies
                 b.Property<bool>("IsStartedByGitHub")
                     .HasColumnType("boolean")
                     .HasColumnName("is_started_by_git_hub");
+
+                b.Property<DateTimeOffset?>("MirroredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("mirrored_at");
 
                 b.Property<string>("MirroredOutcome")
                     .IsRequired()
@@ -8034,10 +7949,6 @@ partial class AddSlackTies
                     .HasColumnType("text")
                     .HasColumnName("encrypted_token");
 
-                b.Property<bool>("HasDailyChecks")
-                    .HasColumnType("boolean")
-                    .HasColumnName("has_daily_checks");
-
                 b.Property<DateTimeOffset?>("PausedUntil")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("paused_until");
@@ -8104,45 +8015,6 @@ partial class AddSlackTies
                     .HasDatabaseName("ix_slack_links_slack_user_id");
 
                 b.ToTable("slack_links");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("AccountName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("account_name");
-
-                b.Property<long>("PersonId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("person_id");
-
-                b.Property<string>("SlackUserId")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)")
-                    .HasColumnName("slack_user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_slack_ties");
-
-                b.HasIndex("PersonId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_slack_ties_person_id");
-
-                b.HasIndex("SlackUserId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_slack_ties_slack_user_id");
-
-                b.ToTable("slack_ties");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
@@ -11443,7 +11315,36 @@ partial class AddSlackTies
                     .IsRequired()
                     .HasConstraintName("fk_pull_requests_deliverables_deliverable_id");
 
+                b.OwnsMany("Hasana.Domain.GitHub.StandingReview", "StandingReviews", b1 =>
+                    {
+                        b1.Property<long>("PullRequestId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<DateTimeOffset>("At");
+
+                        b1.Property<int>("Kind");
+
+                        b1.Property<string>("Login")
+                            .IsRequired();
+
+                        b1.HasKey("PullRequestId", "__synthesizedOrdinal");
+
+                        b1.ToTable("pull_requests");
+
+                        b1
+                            .ToJson("standing_reviews")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("PullRequestId")
+                            .HasConstraintName("fk_pull_requests_pull_requests_pull_request_id");
+                    });
+
                 b.Navigation("Deliverable");
+
+                b.Navigation("StandingReviews");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.Goal", b =>
@@ -13610,18 +13511,6 @@ partial class AddSlackTies
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_slack_links_people_person_id");
-
-                b.Navigation("Person");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Slack.SlackTie", b =>
-            {
-                b.HasOne("Hasana.Domain.People.Person", "Person")
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_slack_ties_people_person_id");
 
                 b.Navigation("Person");
             });
