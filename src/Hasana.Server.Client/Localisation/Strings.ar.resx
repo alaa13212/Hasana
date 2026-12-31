@@ -17718,4 +17718,13 @@
   <data name="SelectionMissingExpectedOther" xml:space="preserve">
     <value>في {0} مهمة محددة مُخرَجات مطلوبة لم تُسلَّم.</value>
   </data>
+  <data name="ExpandPane" xml:space="preserve">
+    <value>توسيع اللوحة</value>
+  </data>
+  <data name="RestorePaneWidth" xml:space="preserve">
+    <value>استعادة عرض اللوحة</value>
+  </data>
+  <data name="TaskStages" xml:space="preserve">
+    <value>مراحل المهمة</value>
+  </data>
 </root>

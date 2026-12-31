@@ -6,7 +6,7 @@
 @inject IFollowerService Followers
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3" Class="task-property">
+<PageSection Id="task-followers-section" Heading="@Localizer["Followers"]" HeadingLevel="3" Class="task-property is-wide">
     <RefusalAlert Refusal="Refusal"/>
     <div class="task-followers">
         @if (Detail.Followers.Count > 0)

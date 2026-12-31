@@ -63,7 +63,7 @@
 {
     <LinkedFile CanOpen="Shown is not null"/>
 }
-<SidePane @ref="_pane" Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
+<SidePane @ref="_pane" Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" IsExpandable="true" OnClose="LeaveAsync">
     <Edge>
         <PaneResizer Id="task-pane-resizer"/>
         @if (Shown is { CanEdit: true, IsBeingDeleted: false })
@@ -156,6 +156,10 @@
         }
     </Tools>
     <Head>
+        @if (Lifecycle is { } lifecycle)
+        {
+            <TaskLifecycleStepper Lifecycle="lifecycle"/>
+        }
         <SelectionNote/>
         <StatusGuard @ref="_guard" OnApproved="SetStatus"/>
         @if (Shown is { CanMarkMilestone: true } dated && MilestoneLoss.From(dated) is { IsAny: true } loss)
@@ -221,7 +225,7 @@
         }
     </Head>
     <ChildContent>
-        <div class="task-pane-body">
+        <div class="task-pane-body has-cards">
             <CopyNote At="_copiedAt"/>
             @if (_isMissing)
             {
@@ -272,7 +276,7 @@
                 }
 
                 <div class="task-properties">
-                    <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="task-property">
+                    <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="@(task.IsToReassign ? "task-property is-wide" : "task-property")">
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
@@ -343,7 +347,7 @@
                     <TaskDependencyLinks Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
                     {
-                        <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
+                        <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property is-wide">
                             <div id="task-decision" class="decision-fields">
                                 @foreach (DecisionRequestView decision in decided)
                                 {
@@ -365,7 +369,7 @@
                     <TaskFollowers Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                     @if (HasAddable(task))
                     {
-                        <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
+                        <div id="task-addable" class="task-property is-wide" role="group" aria-labelledby="task-addable-label">
                             <span id="task-addable-label" class="property-name">@Localizer["AddProperty"]</span>
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags @ref="_firstTag" Detail="task" Changes="_changes" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
@@ -394,37 +398,41 @@
 
                 <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
-                @if (task.CanEdit || task.DescriptionHtml.Length > 0)
-                {
-                    <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
-                }
+                <div class="task-split">
+                    <div class="task-brief">
+                        @if (task.CanEdit || task.DescriptionHtml.Length > 0)
+                        {
+                            <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                        }
 
-                @if (task.CanEdit || task.SubtaskSections.Count > 1 || task.Subtasks.Count > 0)
-                {
-                    <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
-                }
-                @if (task.CanEdit || task.Attachments is [_, ..])
-                {
-                    <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
-                        <Actions>
-                            @if (task.CanEdit)
-                            {
-                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" SendFiles="source => _uploads!.TakePickedAsync(source)" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
-                            }
-                        </Actions>
-                        <ChildContent>
-                            <AttachmentList Id="task-files" Items="task.Attachments ?? []" TaskId="TaskId" AfterRemovalId="task-attach-file" OnChanged="ReloadPaneAsync"/>
-                            @if (task.CanEdit)
-                            {
-                                <TaskUploadList @ref="_uploads" Id="task-uploads" Target="new UploadTask(TaskId, task.Name)" OnSent="ReloadPaneAsync"/>
-                            }
-                        </ChildContent>
-                    </PageSection>
-                }
+                        @if (task.CanEdit || task.SubtaskSections.Count > 1 || task.Subtasks.Count > 0)
+                        {
+                            <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                        }
+                        @if (task.CanEdit || task.Attachments is [_, ..])
+                        {
+                            <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
+                                <Actions>
+                                    @if (task.CanEdit)
+                                    {
+                                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" SendFiles="source => _uploads!.TakePickedAsync(source)" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    <AttachmentList Id="task-files" Items="task.Attachments ?? []" TaskId="TaskId" AfterRemovalId="task-attach-file" OnChanged="ReloadPaneAsync"/>
+                                    @if (task.CanEdit)
+                                    {
+                                        <TaskUploadList @ref="_uploads" Id="task-uploads" Target="new UploadTask(TaskId, task.Name)" OnSent="ReloadPaneAsync"/>
+                                    }
+                                </ChildContent>
+                            </PageSection>
+                        }
 
-                <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
-                <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnNewCounted="count => _newCount = count" OnChanged="ReloadPaneAsync"/>
+                        <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                        <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
+                    </div>
+                    <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnNewCounted="count => _newCount = count" OnChanged="ReloadPaneAsync"/>
+                </div>
             }
         </div>
         @if (Shown is { IsBeingDeleted: false })
@@ -577,6 +585,14 @@
 
     /// <summary>The task with the changes made in the pane; null while it is read and when it is missing.</summary>
     private TaskDetail? Shown => _changes.Shown;
+
+    /// <summary>The way of the task, from its row until it is read; null while neither is known and when it is missing or being deleted.</summary>
+    private TaskLifecycle? Lifecycle => Shown switch
+    {
+        { IsBeingDeleted: false } task => TaskLifecycle.From(task),
+        null when !_isMissing && _knownRow is { } row => TaskLifecycle.From(row),
+        _ => null,
+    };
 
     private TaskDetail? Parent => _surroundings.Shown?.Parent;
 

@@ -18,7 +18,7 @@
 }
 else if (Detail.Tags.Count > 0 || Refusal is not null || _isPicking)
 {
-    <PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property">
+    <PageSection Id="task-tags-section" Heading="@Localizer["Tags"]" HeadingLevel="3" Class="task-property is-wide">
         <RefusalAlert Refusal="Refusal"/>
         <div id="task-tags" class="task-tags">
             @foreach (TagSummary tag in Detail.Tags)

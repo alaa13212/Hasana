@@ -103,11 +103,11 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty, CALENDAR);
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForAssertion(() => Assert.Contains("day=", Navigation.Uri));
-        await page.InvokeAsync(() => page.FindComponent<CalendarView>().Instance.OnMove.InvokeAsync(new CalendarPlace(CalendarSpan.Month, new DateOnly(2027, 3, 1))));
+        await page.InvokeAsync(() => page.FindComponent<CalendarView>().Instance.OnMove.InvokeAsync(new CalendarPlace(CalendarSpan.Month, new DateOnly(2020, 3, 1))));
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
 
-        AssertStaysOnceKnown(page, "view=calendar&day=2027-03-01");
+        AssertStaysOnceKnown(page, "view=calendar&day=2020-03-01");
     }
 
     [Fact]

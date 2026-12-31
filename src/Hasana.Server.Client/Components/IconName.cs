@@ -171,4 +171,8 @@ public enum IconName
     Split,
     Minus,
     Box,
+
+    ArrowsMaximize,
+
+    ArrowsMinimize,
 }

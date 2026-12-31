@@ -111,6 +111,8 @@ public static class TablerIcons
         [IconName.Minus] = ["M5 12l14 0"],
         [IconName.Box] = ["M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5", "M12 12l8 -4.5", "M12 12l0 9", "M12 12l-8 -4.5"],
         [IconName.World] = ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M3.6 9h16.8", "M3.6 15h16.8", "M11.5 3a17 17 0 0 0 0 18", "M12.5 3a17 17 0 0 1 0 18"],
+        [IconName.ArrowsMaximize] = ["M16 4l4 0l0 4", "M14 10l6 -6", "M8 20l-4 0l0 -4", "M4 20l6 -6"],
+        [IconName.ArrowsMinimize] = ["M18 10h-4v-4", "M20 4l-6 6", "M6 14h4v4", "M10 14l-6 6"],
     }.ToFrozenDictionary();
 
     /// <summary>The SVG path data that draws <paramref name="name" />.</summary>
