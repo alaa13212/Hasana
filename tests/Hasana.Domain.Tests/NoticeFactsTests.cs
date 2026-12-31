@@ -120,6 +120,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.ExpectedDeliverablesChanged, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.ExpectedDeliverablesHandedOver, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.ExpectedDeliverableNotNeeded, InboxQueue.Activity, NoticeStake.Requester, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ExpectedFileInfected, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.ReviewFilesChanged, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.Review, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.ReturnedToIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
         { NoticeKind.DailyCheckBroken, InboxQueue.Activity, NoticeStake.None, InboxSubject.DailyCheck, InboxAnswerer.Nobody, InboxPlace.DailyCheck },

@@ -269,4 +269,7 @@ public enum ActivityKind
 
     /// <summary>Somebody else than named was asked to approve an Expected deliverable, with the values of <see cref="ExpectedDeliverableAdded" /> and the name of whoever was named as the reason.</summary>
     ExpectedApproverReplaced,
+
+    /// <summary>An Expected deliverable is missing again after malware was found in the file it was handed over as, with the values of <see cref="ExpectedDeliverableAdded" /> and the name of the file as the reason.</summary>
+    ExpectedDeliverableInfected,
 }

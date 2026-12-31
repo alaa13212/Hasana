@@ -1113,4 +1113,10 @@
   <data name="TaskCompletedWithMissingHidden" xml:space="preserve">
     <value>أكمل {0} مهمة خاصة دون تسليم كل ما طلبته</value>
   </data>
+  <data name="ExpectedFileInfected" xml:space="preserve">
+    <value>وُجد برنامج ضار في الملف {4} في المهمة {1}، فحُظر الملف. ارفع ملفًا سليمًا لتسليم: {11}</value>
+  </data>
+  <data name="ExpectedFileInfectedHidden" xml:space="preserve">
+    <value>وُجد برنامج ضار في ملف سُلِّم في مهمة خاصة، فحُظر الملف</value>
+  </data>
 </root>

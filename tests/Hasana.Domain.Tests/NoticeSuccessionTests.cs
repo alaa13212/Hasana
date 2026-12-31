@@ -48,6 +48,7 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.MentionedYou, NoticeKind.MentionedYou)]
     [InlineData(NoticeKind.TaskCommented, NoticeKind.MentionedYou)]
     [InlineData(NoticeKind.ExpectedDeliverableNotNeeded, NoticeKind.ExpectedDeliverableNotNeeded)]
+    [InlineData(NoticeKind.ExpectedFileInfected, NoticeKind.ExpectedFileInfected)]
     public void What_asks_for_something_else_or_more_stays(NoticeKind earlier, NoticeKind later) =>
         Assert.False(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 

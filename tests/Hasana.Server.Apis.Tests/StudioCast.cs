@@ -34,9 +34,11 @@ internal sealed class StudioCast : IAsyncDisposable
 
     public required long TaskId { get; init; }
 
-    public static async Task<StudioCast> StartAsync(PostgresContainer postgres)
+    public static async Task<StudioCast> StartAsync(PostgresContainer postgres) => await StartInAsync(await TestWorkspace.StartAsync(postgres));
+
+    /// <summary>Adds the people, the project and its task to <paramref name="workspace" />.</summary>
+    public static async Task<StudioCast> StartInAsync(TestWorkspace workspace)
     {
-        TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
         (Team studio, Team art, Team engineering, Person lina, Person mona, Person huda, Person rami, Person omar) = await workspace.SeedAsync(seed =>
         {
             Team studioTeam = seed.Team("Studio");

@@ -6,14 +6,16 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture and those named for a clean Wizard round told; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
-internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, IWizardAsks wizardAsks, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
+/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture and those named for a clean Wizard round told; deletes the content of an infected one, makes the Expected deliverables handed over as it missing again, and tells their assignee or whoever uploaded it, once it is on a task or a project.</summary>
+internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, IWizardAsks wizardAsks, IExpectedMoves expected, IChangeActor actor, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's failures or missing content leave it unscannable.</summary>
     private const int MAX_FAILURES = 3;
@@ -131,10 +133,12 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     {
         List<Attachment> scanned = await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken);
         foreach (Attachment attachment in scanned)
-        {
             attachment.Scan = state;
-            if (state == ScanState.Infected && (attachment.TaskId ?? attachment.ProjectId) is not null)
-                await notices.ProduceFileInfectedAsync(attachment, cancellationToken);
+
+        if (state == ScanState.Infected)
+        {
+            await FollowInfectedAsync(scanned, cancellationToken);
+            return;
         }
 
         if (scanned.Find(attachment => attachment.ShouldGetSmallCopy) is { StorageKey: { } key })
@@ -146,5 +150,13 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
 
         await changes.SaveSoFarAsync(cancellationToken);
         await wizardAsks.TellNamedAsync(roundIds, cancellationToken);
+    }
+
+    /// <summary>Has the Expected deliverables handed over as <paramref name="infected" /> follow, and tells whom it concerns of each file on a task or a project.</summary>
+    private async Task FollowInfectedAsync(IReadOnlyCollection<Attachment> infected, CancellationToken cancellationToken)
+    {
+        actor.ActAs(SystemActor.HASANA);
+        IReadOnlyList<Attachment> told = await expected.LoseInfectedAsync(infected, cancellationToken);
+        await notices.ProduceFilesInfectedAsync(infected.Where(file => (file.TaskId ?? file.ProjectId) is not null).Except(told), cancellationToken);
     }
 }

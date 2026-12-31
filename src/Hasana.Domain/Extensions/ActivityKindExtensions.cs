@@ -94,7 +94,8 @@ public static class ActivityKindExtensions
         ActivityKind.DueDatePutBack => ActivityTarget.Task,
         ActivityKind.ExpectedDeliverableAdded or ActivityKind.ExpectedDeliverableChanged or ActivityKind.ExpectedDeliverableRemoved
             or ActivityKind.ExpectedDeliverableHandedOver or ActivityKind.ExpectedDeliverableTakenBack or ActivityKind.ExpectedDeliverableNotNeeded or ActivityKind.ExpectedDeliverablePutBack
-            or ActivityKind.ExpectedDeliverableApproved or ActivityKind.ExpectedDeliverableMissing or ActivityKind.ExpectedApproverReplaced => ActivityTarget.Task,
+            or ActivityKind.ExpectedDeliverableApproved or ActivityKind.ExpectedDeliverableMissing or ActivityKind.ExpectedApproverReplaced
+            or ActivityKind.ExpectedDeliverableInfected => ActivityTarget.Task,
         ActivityKind.ReturnedOnApproval => ActivityTarget.Person,
         ActivityKind.ReturnedOnApprovalToIntake => ActivityTarget.Team,
         ActivityKind.ImportedFromAsana => ActivityTarget.Task,

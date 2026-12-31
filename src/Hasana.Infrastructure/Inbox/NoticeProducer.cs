@@ -217,6 +217,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
         ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(expected.Task, NoticeKind.ExpectedDeliverableNotNeeded, personId) { Expected = expected.GoesBy }), cancellationToken);
 
+    public Task ProduceExpectedFileInfectedAsync(InfectedHandOver infected, CancellationToken cancellationToken) =>
+        ProduceToOneAsync(new OnePersonNotice(infected.Task, NoticeKind.ExpectedFileInfected, infected.Task.AssigneeId) { FileName = infected.File.Name, MissingExpected = infected.Missing }, cancellationToken);
+
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
         foreach (TaskItem task in await conflicts.AssignedInConflictAsync(taskIds, cancellationToken))
@@ -802,7 +805,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         foreach (OnePersonNotice told in notices)
         {
             if (told.PersonId is { } personId)
-                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.By is { } maker ? maker.PersonId : MakerId(), TaskId = told.Task.Id, Expected = told.Expected, MissingExpected = told.MissingExpected ?? [], At = clock.GetUtcNow() }, [personId]) { MakerKind = told.By?.Kind });
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.By is { } maker ? maker.PersonId : MakerId(), TaskId = told.Task.Id, FileName = told.FileName, Expected = told.Expected, MissingExpected = told.MissingExpected ?? [], At = clock.GetUtcNow() }, [personId]) { MakerKind = told.By?.Kind });
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -867,7 +870,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         /// <summary>What the Expected deliverable it tells of goes by; null for none.</summary>
         public ExpectedDeliverableName? Expected { get; init; }
 
-        /// <summary>What the missing Expected deliverables of a completed task go by; null for none.</summary>
+        /// <summary>The name of the file found to hold malware; null for none.</summary>
+        public string? FileName { get; init; }
+
+        /// <summary>What the missing Expected deliverables of a completed task, or those missing again without an infected file, go by; null for none.</summary>
         public IReadOnlyList<ExpectedDeliverableName>? MissingExpected { get; init; }
 
         /// <summary>Who did what it tells of; null for whoever makes the change.</summary>

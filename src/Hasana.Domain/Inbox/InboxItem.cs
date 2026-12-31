@@ -94,7 +94,7 @@ public sealed class InboxItem
     /// <summary>What the Expected deliverable marked Not needed carries when it goes by its built-in kind; null for any other.</summary>
     public DeliverableCarries? ExpectedCarries { get; set; }
 
-    /// <summary>What the Expected deliverables that were missing when the task was completed go by; null for none and for any other kind.</summary>
+    /// <summary>What the Expected deliverables that were missing when the task was completed, or are again after malware was found in their file, go by; null for none and for any other kind.</summary>
     public IReadOnlyList<ExpectedDeliverableName>? MissingExpected { get; set; }
 
     /// <summary>How many items Asana did not share with a finished crawl or Hasana did not download; null when there are none and for any other kind.</summary>

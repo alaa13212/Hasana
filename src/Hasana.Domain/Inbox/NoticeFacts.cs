@@ -131,6 +131,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ExpectedDeliverablesChanged, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.ExpectedDeliverablesHandedOver, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
         { NoticeKind.ExpectedDeliverableNotNeeded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, Reason: ActivityKind.ExpectedDeliverableNotNeeded) },
+        { NoticeKind.ExpectedFileInfected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

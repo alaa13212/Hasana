@@ -356,4 +356,7 @@ public enum NoticeKind
 
     /// <summary>Somebody marked an Expected deliverable of a task the recipient asks for Not needed.</summary>
     ExpectedDeliverableNotNeeded,
+
+    /// <summary>Malware was found in the file that Expected deliverables of a task assigned to the recipient were handed over as, which are missing again.</summary>
+    ExpectedFileInfected,
 }

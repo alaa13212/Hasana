@@ -17583,6 +17583,9 @@
   <data name="ActivityExpectedDeliverableMissing" xml:space="preserve">
     <value>أعاد «{0}» إلى ما لم يُسلَّم بعد</value>
   </data>
+  <data name="ActivityExpectedDeliverableInfected" xml:space="preserve">
+    <value>أعاد «{0}» إلى ما لم يُسلَّم بعد لوجود برنامج ضار في «{1}»</value>
+  </data>
   <data name="ActivityExpectedApproverReplaced" xml:space="preserve">
     <value>طلب الموافقة على «{0}» من شخص آخر غير {1}</value>
   </data>

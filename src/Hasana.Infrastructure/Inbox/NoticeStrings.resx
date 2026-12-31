@@ -1113,4 +1113,10 @@
   <data name="TaskCompletedWithMissingHidden" xml:space="preserve">
     <value>{0} completed a private task with something you expect missing</value>
   </data>
+  <data name="ExpectedFileInfected" xml:space="preserve">
+    <value>Malware was found in {4} on {1}. The file is blocked, so hand over a clean one for {11}</value>
+  </data>
+  <data name="ExpectedFileInfectedHidden" xml:space="preserve">
+    <value>Malware was found in a file handed over on a private task. The file is blocked</value>
+  </data>
 </root>

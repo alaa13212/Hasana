@@ -181,6 +181,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that <paramref name="expected" />, with its task and kind loaded, was marked Not needed.</summary>
     Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of the task of <paramref name="infected" />, if it has one, that malware was found in the file and what is missing again.</summary>
+    Task ProduceExpectedFileInfectedAsync(InfectedHandOver infected, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
     ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by

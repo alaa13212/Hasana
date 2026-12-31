@@ -17583,6 +17583,9 @@
   <data name="ActivityExpectedDeliverableMissing" xml:space="preserve">
     <value>made “{0}” missing again</value>
   </data>
+  <data name="ActivityExpectedDeliverableInfected" xml:space="preserve">
+    <value>made “{0}” missing again because malware was found in “{1}”</value>
+  </data>
   <data name="ActivityExpectedApproverReplaced" xml:space="preserve">
     <value>asked someone other than {1} to approve “{0}”</value>
   </data>
