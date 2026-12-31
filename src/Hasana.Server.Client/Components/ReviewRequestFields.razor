@@ -220,7 +220,7 @@
     private string TitleOf(int index, DeliverableForm part) =>
         part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
 
-    /// <summary>Whether the request is refused while the deliverable has no name: when it is one of several without a Review type, save a pull request, which takes its own.</summary>
+    /// <summary>Whether the request is refused while the deliverable has no name.</summary>
     private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null) > 1;
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
