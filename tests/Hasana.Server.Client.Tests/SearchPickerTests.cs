@@ -16,6 +16,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
 
     private static readonly SearchSuggestion CAPE = new(31, "Sew the cape");
     private static readonly SearchSuggestion MASK = new(32, "Colour the mask");
+    private static readonly SearchSuggestion BOOTS = new(33, "Draw the boots");
 
     public SearchPickerTests() => Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
 
@@ -150,6 +151,44 @@ public sealed class SearchPickerTests : LocalisedContextBase
         answer.SetResult([CAPE]);
         await typing;
         Assert.Equal(["32"], condition.Values);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_highlight_stays_on_the_option_the_person_moved_to_or_clicked_when_the_tasks_found_change(bool isClicked)
+    {
+        FilterCondition condition = RelatedTo();
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE, MASK);
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
+        Task typing = list.Find("#tasks-search").InputAsync("the");
+        if (isClicked)
+            await list.Find("#tasks-32").ClickAsync();
+        else
+            await list.Find("#tasks-search").KeyDownAsync("ArrowDown");
+
+        answer.SetResult([MASK, BOOTS, CAPE]);
+        await typing;
+        list.WaitForElement("#tasks-33");
+
+        Assert.Equal("tasks-32", list.Find("#tasks-search").GetAttribute("aria-activedescendant"));
+        await list.Find("#tasks-search").KeyDownAsync("Enter");
+        Assert.Equal(isClicked ? [] : ["32"], condition.Values);
+    }
+
+    [Fact]
+    public async Task The_first_task_found_is_highlighted_when_the_one_the_person_moved_to_is_not_among_them()
+    {
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(RelatedTo(), CAPE, MASK);
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
+        Task typing = list.Find("#tasks-search").InputAsync("boots");
+        await list.Find("#tasks-search").KeyDownAsync("ArrowDown");
+
+        answer.SetResult([BOOTS, CAPE]);
+        await typing;
+        list.WaitForElement("#tasks-33");
+
+        Assert.Equal("tasks-33", list.Find("#tasks-search").GetAttribute("aria-activedescendant"));
     }
 
     private static FilterCondition RelatedTo(params string[] taskIds) => new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = [.. taskIds] };

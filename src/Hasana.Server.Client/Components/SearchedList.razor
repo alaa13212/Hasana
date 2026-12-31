@@ -94,8 +94,8 @@
     private int _drawn = DRAWN_STEP;
     private bool _isRevealing;
 
-    /// <summary>Whether the person moved the highlight since they last typed.</summary>
-    private bool _isHighlightMoved;
+    /// <summary>The key of the option the person moved the highlight to or picked since they last typed; null for none.</summary>
+    private string? _chosenKey;
 
     /// <summary>Whether Enter was pressed while the options for the words typed were being read, which picks the first of them once they are there.</summary>
     private bool _isPickAwaited;
@@ -184,7 +184,10 @@
     protected override void OnParametersSet()
     {
         _matches = null;
-        _highlighted = Math.Clamp(_highlighted, 0, Math.Max(0, Matches.Count - 1));
+        if (_chosenKey is null)
+            _highlighted = Math.Clamp(_highlighted, 0, Math.Max(0, Matches.Count - 1));
+        else
+            FollowChosen(_chosenKey);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -216,7 +219,7 @@
         _search = (string?)change.Value ?? string.Empty;
         _matches = null;
         _highlighted = 0;
-        _isHighlightMoved = false;
+        _chosenKey = null;
         _isPickAwaited = false;
         _drawn = DRAWN_STEP;
         return OnSearch.InvokeAsync(Words);
@@ -227,6 +230,7 @@
     private Task PickAsync(int place)
     {
         _highlighted = place;
+        _chosenKey = ItemKey(Matches[place]);
         _isPickAwaited = false;
         return OnPick.InvokeAsync(Matches[place]);
     }
@@ -241,7 +245,7 @@
             case KeyNames.ARROW_UP:
                 Highlight(_highlighted - 1);
                 return Task.CompletedTask;
-            case KeyNames.ENTER when IsReading && OnSearch.HasDelegate && !_isHighlightMoved:
+            case KeyNames.ENTER when IsReading && OnSearch.HasDelegate && _chosenKey is null:
                 _isPickAwaited = true;
                 return Task.CompletedTask;
             case KeyNames.ENTER when Matches.Count > 0:
@@ -260,8 +264,26 @@
             return;
 
         _highlighted = (place + Matches.Count) % Matches.Count;
-        _isHighlightMoved = true;
+        _chosenKey = ItemKey(Matches[_highlighted]);
         _isPickAwaited = false;
+        Reveal();
+    }
+
+    /// <summary>Highlights the option of <paramref name="key" /> where it now stands, or the first when it is gone.</summary>
+    private void FollowChosen(string key)
+    {
+        int before = _highlighted;
+        (int place, TItem? item) = Matches.Index().FirstOrDefault(match => ItemKey(match.Item) == key);
+        _highlighted = place;
+        if (item is null)
+            _chosenKey = null;
+        else if (place != before)
+            Reveal();
+    }
+
+    /// <summary>Draws the options through the one highlighted and brings it into view.</summary>
+    private void Reveal()
+    {
         while (_highlighted >= _drawn)
             DrawMore();
 
