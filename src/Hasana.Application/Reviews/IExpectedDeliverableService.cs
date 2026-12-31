@@ -10,11 +10,11 @@ public interface IExpectedDeliverableService
     /// <summary>What the caller picks from for an Expected deliverable of the task; nothing for somebody who may not change them. Refuses with <see cref="Refusal.UnknownTask" />.</summary>
     Task<ExpectedDeliverableOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Adds an Expected deliverable at the end of the task's, or changes the one the form names, and tells the assignee. Refuses with <see cref="Refusal.UnknownTask" />,
-    ///     <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />,
-    ///     <see cref="Refusal.ExpectedDeliverableLimitReached" />, <see cref="Refusal.UnknownDeliverableKind" /> or <see cref="Refusal.ReviewReviewerNotAllowed" />.
-    /// </summary>
+    /// <summary>Adds an Expected deliverable at the end of the task's, or changes the one the form names, and tells the assignee.</summary>
+    /// <remarks>
+    ///     Refuses with <see cref="Refusal.UnknownTask" />, <see cref="Refusal.ExpectedDeliverableChangeNotAllowed" />, <see cref="Refusal.ClosedTaskExpectedNotChanged" />, <see cref="Refusal.UnknownExpectedDeliverable" />, <see cref="Refusal.ExpectedDeliverableChangedMeanwhile" />,
+    ///     <see cref="Refusal.ExpectedDeliverableLimitReached" />, <see cref="Refusal.UnknownDeliverableKind" />, <see cref="Refusal.AssigneeNotApprover" /> or <see cref="Refusal.ReviewReviewerNotAllowed" />.
+    /// </remarks>
     Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken);
 
     /// <summary>

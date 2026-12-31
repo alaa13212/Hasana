@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -30,10 +31,22 @@ public sealed class ExpectedDeliverable : ITaskScoped
     [StringLength(MAX_NOTE_LENGTH)] public string Note { get; set; } = string.Empty;
 
     /// <summary>The id of the person who is to approve it; null for nobody or a team.</summary>
-    public long? ApproverId { get; set; }
+    public long? ApproverId { get; private set; }
 
     /// <summary>The id of the team that is to approve it; null for nobody or a person.</summary>
-    public long? ApproverTeamId { get; set; }
+    public long? ApproverTeamId { get; private set; }
+
+    /// <summary>Who is to approve it; null for nobody.</summary>
+    [NotMapped]
+    public ExpectedApprover? NamedApprover
+    {
+        get => ApproverId is { } personId ? ExpectedApprover.Person(personId) : ApproverTeamId is { } teamId ? ExpectedApprover.Team(teamId) : null;
+        set => (ApproverId, ApproverTeamId) = (value is { IsTeam: false } person ? person.Id : null, value is { IsTeam: true } team ? team.Id : null);
+    }
+
+    /// <summary>What the asking side set on it.</summary>
+    [NotMapped]
+    public ExpectedDeliverableValues Values => new(KindId, Name, Note, NamedApprover);
 
     public TaskItem Task { get; set; } = null!;
 

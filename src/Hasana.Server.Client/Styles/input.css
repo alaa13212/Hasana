@@ -9110,7 +9110,8 @@
         gap: 0.4rem;
     }
 
-    .choice-chips .btn {
+    .choice-chips .btn,
+    .other-approver {
         block-size: 1.9rem;
         border-color: var(--color-base-300);
         border-radius: 9999px;
@@ -9124,22 +9125,8 @@
         border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
-    .choice-chips .btn:checked {
-        border-color: var(--color-primary);
-        background: color-mix(in oklab, var(--color-primary) 13%, var(--color-base-100));
-        font-weight: 600;
-    }
-
-    .other-approver {
-        block-size: 1.9rem;
-        border-color: var(--color-base-300);
-        border-radius: 9999px;
-        background: transparent;
-        box-shadow: none;
-        font-weight: 500;
-    }
-
     /* A choice with an icon before its words hides its radio and takes its look. */
+    .choice-chips .btn:checked,
     .choice-chips .btn:has(> :checked),
     .other-approver.is-picked {
         border-color: var(--color-primary);
@@ -17309,20 +17296,13 @@
         min-inline-size: 0;
     }
 
-    .expected-line {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0 0.75rem;
-    }
-
     .expected-name {
         font-weight: 600;
         overflow-wrap: anywhere;
     }
 
-    .expected-detail {
+    .expected-detail,
+    .expected-approver {
         display: block;
         overflow-wrap: anywhere;
         white-space: pre-line;

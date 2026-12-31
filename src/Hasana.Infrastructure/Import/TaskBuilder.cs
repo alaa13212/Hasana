@@ -118,7 +118,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             task.Ancestors = parent.Ancestors.Select(above => new TaskAncestor { Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList();
 
         if (PersonOf(json["assignee"].GidOf()) is { } assigneeId)
-            task.Place(new AssignmentPlacement(scope.TeamId, assigneeId), created);
+            task.Place(new AssignedPlacement(new AssignmentPlacement(scope.TeamId, assigneeId), null, created));
 
         _rows.Add(task);
         _rows.Add(new TaskActivity

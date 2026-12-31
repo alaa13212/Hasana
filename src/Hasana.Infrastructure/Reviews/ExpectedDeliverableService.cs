@@ -38,7 +38,7 @@ internal sealed class ExpectedDeliverableService(
             return ExpectedDeliverableOptions.NONE;
 
         IReadOnlyList<DeliverableKind> offered = (await kinds.ReadOfferedAsync(task, cancellationToken)).Offered;
-        List<Team> teams = await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        List<Team> teams = await db.ReadTeamsInUseAsync(cancellationToken);
         return new ExpectedDeliverableOptions(offered.Select(DeliverableKindView.From).ToList(), await ReadApproversAsync(task, cancellationToken), teams.Select(TeamSummary.From).ToList());
     });
 
@@ -50,6 +50,9 @@ internal sealed class ExpectedDeliverableService(
             ExpectedDeliverable item = form.Id is { } id
                 ? await FindAsync(task.Id, id, cancellationToken) ?? throw new RefusedException(Refusal.UnknownExpectedDeliverable)
                 : await AddAsync(task, cancellationToken);
+            if (form.Id is not null && form.Before != item.Values)
+                throw new RefusedException(Refusal.ExpectedDeliverableChangedMeanwhile);
+
             Writing writing = new(task, item, form);
             await SetKindAsync(writing, cancellationToken);
             await SetApproverAsync(writing, cancellationToken);
@@ -110,18 +113,26 @@ internal sealed class ExpectedDeliverableService(
     private async Task SetApproverAsync(Writing writing, CancellationToken cancellationToken)
     {
         (TaskItem task, ExpectedDeliverable item, ExpectedDeliverableForm form) = writing;
-        if (form.ApproverId is { } approverId && approverId != item.ApproverId)
-        {
-            await reviewers.RequireAbleAsync(AskedPeople.On(task, [approverId]), cancellationToken);
-            if ((await ReadApproversAsync(task, cancellationToken)).All(person => person.Id != approverId))
-                throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
-        }
+        if (form.Approver == item.NamedApprover)
+            return;
 
-        if (form.ApproverTeamId is { } teamId && teamId != item.ApproverTeamId)
-            await db.RequireTeamInUseAsync(teamId, cancellationToken);
+        if (form.Approver is { IsTeam: true } team)
+            await db.RequireTeamInUseAsync(team.Id, cancellationToken);
+        else if (form.Approver is { } person)
+            await RequireMayNameAsync(task, person.Id, cancellationToken);
 
-        item.ApproverId = form.ApproverId;
-        item.ApproverTeamId = form.ApproverTeamId;
+        item.NamedApprover = form.Approver;
+    }
+
+    /// <summary>Refuses unless the caller may name the person with <paramref name="personId" /> to approve an Expected deliverable of <paramref name="task" />.</summary>
+    private async Task RequireMayNameAsync(TaskItem task, long personId, CancellationToken cancellationToken)
+    {
+        if (personId == task.AssigneeId)
+            throw new RefusedException(Refusal.AssigneeNotApprover);
+
+        await reviewers.RequireAbleAsync(AskedPeople.On(task, [personId]), cancellationToken);
+        if ((await ReadApproversAsync(task, cancellationToken)).All(approver => approver.Id != personId))
+            throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
     }
 
     /// <summary>The people the caller may name to approve an Expected deliverable of <paramref name="task" />, themselves among them and its assignee not, by name.</summary>
@@ -136,8 +147,8 @@ internal sealed class ExpectedDeliverableService(
     private async Task<ActivityChange> EntryOfAsync(ExpectedDeliverable item, ActivityKind kind, CancellationToken cancellationToken)
     {
         DeliverableKind? expectedKind = item.KindId is { } kindId ? await db.DeliverableKinds.FindAsync([kindId], cancellationToken) : null;
-        string name = item.Name.Length > 0 ? item.Name : expectedKind?.Name ?? string.Empty;
-        return name.Length > 0 ? new ActivityChange(kind, To: name) : new ActivityChange(kind, From: expectedKind?.Carries.ToString());
+        ExpectedDeliverableName name = ExpectedDeliverableName.Of(item.Name, expectedKind is null ? null : (expectedKind.Name, expectedKind.Carries));
+        return new ActivityChange(kind, name.Carries?.ToString(), name.Name);
     }
 
     /// <summary>What a form writes on an item of a task.</summary>

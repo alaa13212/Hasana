@@ -3952,7 +3952,7 @@
     <value>الأيقونة</value>
   </data>
   <data name="DeliverableKindOffered" xml:space="preserve">
-    <value>اعرضه عند طلب المراجعة</value>
+    <value>اعرضه في المراجعات والمُخرَجات المطلوبة</value>
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>من {0}</value>
@@ -17382,9 +17382,6 @@
   <data name="ChangeExpectedDeliverable" xml:space="preserve">
     <value>تعديل المُخرَج المطلوب</value>
   </data>
-  <data name="ChangeNamed" xml:space="preserve">
-    <value>تعديل {0}</value>
-  </data>
   <data name="RemoveNamed" xml:space="preserve">
     <value>إزالة {0}</value>
   </data>
@@ -17438,5 +17435,11 @@
   </data>
   <data name="RefusalExpectedDeliverableLimitReached" xml:space="preserve">
     <value>لا يمكن أن يزيد عدد المُخرَجات المطلوبة في المهمة على 20.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangedMeanwhile" xml:space="preserve">
+    <value>عدّل شخص آخر هذا المُخرَج في هذه الأثناء. ويظهر الآن ما ضبطه في كل ما لم تغيّره، فاحفظ من جديد لتبقى تعديلاتك.</value>
+  </data>
+  <data name="RefusalAssigneeNotApprover" xml:space="preserve">
+    <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
   </data>
 </root>

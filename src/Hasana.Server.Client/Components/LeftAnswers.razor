@@ -1,9 +1,10 @@
 @using Hasana.Application.Decisions
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach ((int index, (long decisionId, TypedAnswer answer)) in Answers.LeftBy(Requests ?? []).Index())
 {
-    <LeftAnswer @key="answer" Id="@($"decision-left-{decisionId}")" Name="@(Requests is null ? NameOf(index) : answer.Question)" Answer="answer" Ending="EndingOf(decisionId)" OnDiscard="() => DiscardAsync(decisionId)"/>
+    <LeftWords @key="answer" Id="@($"decision-left-{decisionId}")" Name="@(Requests is null ? NameOf(index) : answer.Question)" Text="@answer.Form.Answer" Ending="@Localizer.Name(EndingOf(decisionId))" OnDiscard="() => DiscardAsync(decisionId)"/>
 }
 
 @code {

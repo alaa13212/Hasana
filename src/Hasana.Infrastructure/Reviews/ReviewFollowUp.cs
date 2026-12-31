@@ -134,7 +134,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         AssignmentPlacement placement = new(back.TeamId, back.PersonId);
         await notices.ProduceAssignedAsync(task, back.PersonId, cancellationToken);
         await notices.ProduceGivenAsync(GivenTask.Of(task, placement), cancellationToken);
-        task.Place(placement, clock.GetUtcNow());
+        task.Place(new AssignedPlacement(placement, null, clock.GetUtcNow()));
         task.LeaveIntake();
     }
 

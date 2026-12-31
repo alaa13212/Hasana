@@ -129,7 +129,7 @@
     };
 
     /// <summary>The name of the Expected deliverable the entry is about, or of the built-in kind it goes by.</summary>
-    private string ExpectedName => Entry.To ?? (Entry.From is { } carries ? Localizer.KindName(Enum.Parse<DeliverableCarries>(carries), string.Empty) : Localizer["ExpectedDeliverable"]);
+    private string ExpectedName => Localizer.ExpectedName(new ExpectedDeliverableName(Entry.To, Entry.From is { } carries ? Enum.Parse<DeliverableCarries>(carries) : null));
 
     /// <summary>A Custom field's value as the activity holds <paramref name="value" />, a date or a duration in the reader's language.</summary>
     private string ValueText(string value) => Entry.ValueKind switch

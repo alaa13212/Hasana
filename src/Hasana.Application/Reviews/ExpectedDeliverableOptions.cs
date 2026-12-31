@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Teams;
+using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
 
@@ -8,4 +9,8 @@ public sealed record ExpectedDeliverableOptions(IReadOnlyList<DeliverableKindVie
 {
     /// <summary>Nothing to offer, as when the caller may not change the Expected deliverables of the task.</summary>
     public static ExpectedDeliverableOptions NONE { get; } = new([], [], []);
+
+    /// <summary>The view of <paramref name="approver" />; null for nobody and for one not offered.</summary>
+    public ExpectedApproverView? Find(ExpectedApprover? approver) =>
+        Approvers.Select(ExpectedApproverView.From).Concat(Teams.Select(ExpectedApproverView.From)).FirstOrDefault(offered => offered.Who == approver);
 }

@@ -27,6 +27,6 @@ public sealed class DeliverableKindForm
     [DefinedValue(Refusal.UnknownDeliverableKind)]
     public DeliverableIcon Icon { get; set; }
 
-    /// <summary>Whether a review request offers the kind.</summary>
+    /// <summary>Whether a review request and an Expected deliverable offer the kind.</summary>
     public bool IsOffered { get; set; } = true;
 }

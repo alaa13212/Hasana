@@ -150,7 +150,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The id of the person who asked a team for the task's work; null while nobody did.</summary>
     public long? RequesterId { get; set; }
 
-    /// <summary>The id of the person who last assigned the task to somebody other than themselves; null while nobody did.</summary>
+    /// <summary>The id of the person who last assigned the task to somebody other than themselves, handing it off aside; null while nobody did.</summary>
     public long? LastAssignedById { get; set; }
 
     /// <summary>The id of the person named when the task was sent to their team, for its lead or Dispatchers to decide on.</summary>
@@ -486,11 +486,19 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return true;
     }
 
-    /// <summary>Puts the task where <paramref name="placement" /> says; a person who gets it ends an unanswered question.</summary>
-    public void Place(AssignmentPlacement placement, DateTimeOffset now)
+    /// <summary>
+    ///     Puts the task where <paramref name="assignment" /> says; a person who gets it ends an unanswered question. Whoever gives it to somebody else is then the last to have
+    ///     assigned it, unless they hand it off.
+    /// </summary>
+    public void Place(AssignedPlacement assignment)
     {
+        (AssignmentPlacement placement, long? assignerId, DateTimeOffset at) = assignment;
         if (AssigneeId != placement.AssigneeId)
-            AssignedAt = placement.AssigneeId is null ? null : now;
+        {
+            AssignedAt = placement.AssigneeId is null ? null : at;
+            if (assignerId is { } personId && placement.AssigneeId is { } assigneeId && assigneeId != personId && !IsHandOff(personId, placement))
+                LastAssignedById = personId;
+        }
 
         if (placement.AssigneeId is not null)
             QuestionAsker = default;
@@ -498,13 +506,6 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         AssigneeTeamId = placement.TeamId;
         AssigneeId = placement.AssigneeId;
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
-    }
-
-    /// <summary>Notes that the person with <paramref name="personId" />, null for a Rule, assigns the task to the one with <paramref name="assigneeId" />.</summary>
-    public void NoteAssigner(long? personId, long assigneeId)
-    {
-        if (personId is not null && personId != assigneeId)
-            LastAssignedById = personId;
     }
 
     /// <summary>Takes the task from whoever has it, leaving it to nobody.</summary>
@@ -528,7 +529,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
     public DateMove SendToIntake(long teamId, DateTimeOffset now)
     {
-        Place(new AssignmentPlacement(teamId), now);
+        Place(new AssignedPlacement(new AssignmentPlacement(teamId), null, now));
         return EnterIntake(now);
     }
 

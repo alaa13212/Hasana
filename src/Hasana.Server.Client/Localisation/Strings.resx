@@ -3952,7 +3952,7 @@
     <value>Icon</value>
   </data>
   <data name="DeliverableKindOffered" xml:space="preserve">
-    <value>Offer it when asking for a review</value>
+    <value>Offer it for reviews and expected deliverables</value>
   </data>
   <data name="DeliverableKindFrom" xml:space="preserve">
     <value>From {0}</value>
@@ -17382,9 +17382,6 @@
   <data name="ChangeExpectedDeliverable" xml:space="preserve">
     <value>Change the expected deliverable</value>
   </data>
-  <data name="ChangeNamed" xml:space="preserve">
-    <value>Change {0}</value>
-  </data>
   <data name="RemoveNamed" xml:space="preserve">
     <value>Remove {0}</value>
   </data>
@@ -17438,5 +17435,11 @@
   </data>
   <data name="RefusalExpectedDeliverableLimitReached" xml:space="preserve">
     <value>A task can have at most 20 expected deliverables.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this meanwhile. What you left as it was now shows what they set. Save again to keep your changes.</value>
+  </data>
+  <data name="RefusalAssigneeNotApprover" xml:space="preserve">
+    <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
   </data>
 </root>

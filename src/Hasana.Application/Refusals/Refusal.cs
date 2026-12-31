@@ -1947,4 +1947,10 @@ public enum Refusal
 
     /// <summary>The task lists as many Expected deliverables as it can.</summary>
     ExpectedDeliverableLimitReached,
+
+    /// <summary>Someone else changed the Expected deliverable after the person who changes it too had read it.</summary>
+    ExpectedDeliverableChangedMeanwhile,
+
+    /// <summary>The assignee of a task does not approve what they hand over on it.</summary>
+    AssigneeNotApprover,
 }

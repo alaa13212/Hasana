@@ -1,0 +1,31 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="deliverable">
+    <UnsentWords Id="@Id" Name="@Name" Text="@Text" OnDiscard="OnDiscard">
+        <p class="font-semibold"><UserText Text="@Name"/></p>
+        <p id="@($"{Id}-ending")" class="text-warning text-sm" role="status">@Ending</p>
+    </UnsentWords>
+</div>
+<LeaveUnsaved Id="@($"{Id}-leave")" IsUnsaved="() => !string.IsNullOrWhiteSpace(Text)"/>
+
+@code {
+    /// <summary>The element id, which the ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What heads the words.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The words that were not sent.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Why they can no longer be sent.</summary>
+    [Parameter, EditorRequired]
+    public string Ending { get; set; } = string.Empty;
+
+    /// <summary>Runs when the person has no more use for them.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+}

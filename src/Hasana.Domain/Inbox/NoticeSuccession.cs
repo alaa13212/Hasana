@@ -42,13 +42,16 @@ public static class NoticeSuccession
         { NoticeKind.GoalPeriodEndingWithUpdateDue, [NoticeKind.GoalStatusUpdateDue, NoticeKind.GoalPeriodEnding, NoticeKind.GoalPeriodEndingWithUpdateDue] },
     }.ToFrozenDictionary();
 
+    /// <summary>The kinds of notice that take the place only of items the recipient has not read.</summary>
+    private static readonly FrozenSet<NoticeKind> REPLACING_ONLY_UNREAD = new[] { NoticeKind.ExpectedDeliverablesChanged }.ToFrozenSet();
+
     /// <summary>The kinds of the items a notice of <paramref name="kind" /> takes the place of; none for a kind that always stands beside the others.</summary>
     public static IReadOnlyList<NoticeKind> KindsReplacedBy(NoticeKind kind) => REPLACED.GetValueOrDefault(kind, []);
 
-    /// <summary>Whether <paramref name="later" /> tells the recipient of <paramref name="earlier" /> of all that one is about: the same task, or else project or goal, the same broken Rule, and every round it names. An item about Expected deliverables that was read stays.</summary>
+    /// <summary>Whether <paramref name="later" /> tells the recipient of <paramref name="earlier" /> of all that one is about: the same task, or else project or goal, the same broken Rule, and every round it names. An item that was read stays beside a kind that replaces only unread ones.</summary>
     public static bool IsReplacedBy(InboxItem earlier, InboxItem later) =>
         IsOfReplacedKind(earlier, later)
-        && (later.Kind != NoticeKind.ExpectedDeliverablesChanged || earlier.IsNew)
+        && (earlier.IsNew || !REPLACING_ONLY_UNREAD.Contains(later.Kind))
         && (later.TaskId is not null || (earlier.ProjectId == later.ProjectId && earlier.GoalId == later.GoalId))
         && (NoticeFacts.Of(later.Kind).Subject != InboxSubject.Rule || earlier.RuleId == later.RuleId)
         && earlier.ReviewRounds.All(round => later.ReviewRounds.Any(other => other.ReviewRoundId == round.ReviewRoundId))

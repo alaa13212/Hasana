@@ -1,7 +1,7 @@
 @inherits TaskPartBase
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IExpectedDeliverableService ExpectedService
 @inject IStringLocalizer<Strings> Localizer
@@ -31,54 +31,23 @@ else
                 <h4 class="expected-group">@Localizer["StillToDeliver"]</h4>
                 <ItemList TItem="ExpectedDeliverableView" Id="expected-list" Items="Expected.Items" Label="@Localizer["StillToDeliver"]" IsPlain="true" EmptyText="@string.Empty" ItemKey="item => item.Id" ItemClass="@(_ => "expected-item")">
                     <ItemTemplate Context="item">
-                        <span class="expected-mark" aria-hidden="true"></span>
-                        <div class="expected-body">
-                            <div class="expected-line">
-                                <span class="expected-name"><UserText Text="@NameOf(item)"/></span>
-                                @if ((item.Approver?.Name ?? item.ApproverTeam?.Name) is { } approver)
-                                {
-                                    <span class="text-muted text-sm">@Localizer.WithUserText("ApprovesIt", approver)</span>
-                                }
-                            </div>
-                            @if (KindBeside(item) is { } kind)
-                            {
-                                <span class="expected-detail text-muted text-sm"><UserText Text="@kind"/>@if (item.Note.Length > 0) {<text> · </text><UserText Text="@item.Note"/>}</span>
-                            }
-                            else if (item.Note.Length > 0)
-                            {
-                                <span class="expected-detail text-muted text-sm"><UserText Text="@item.Note"/></span>
-                            }
-                        </div>
-                        @if (item.Id > 0 && (Expected.CanChange || _openIds.Contains(item.Id)))
-                        {
-                            string id = $"change-expected-{item.Id}";
-                            ExpectedDeliverableForm form = FormFor(item);
-                            <InlineForm Id="@id" Title="@Localizer["ChangeExpectedDeliverable"]" SubmitText="@Localizer["SaveChanges"]" ButtonClass="btn-ghost btn-sm btn-square" Model="form" Send="SaveAsync" FocusId="@ExpectedDeliverableFields.PickedIdOf(id, form)"
-                                        IsUnsaved="() => form.Name != item.Name || form.Note != item.Note" OnOpening="() => OpenedAsync(item.Id)" OnClosed="() => Closed(item.Id)" OnAccepted="() => ChangedAsync(item.Id)">
-                                <ButtonContent>
-                                    <Icon Name="IconName.Pencil" Class="size-4"/>
-                                    <span class="sr-only">@Localizer["ChangeNamed", NameOf(item).Isolated()]</span>
-                                </ButtonContent>
-                                <ChildContent>
-                                    <ExpectedDeliverableFields Id="@id" Form="form" Options="_options" Changed="item"/>
-                                </ChildContent>
-                            </InlineForm>
-                            @if (!_openIds.Contains(item.Id))
-                            {
-                                <ActionButton Id="@($"remove-expected-{item.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close" AriaLabel="@Localizer["RemoveNamed", NameOf(item).Isolated()]" OnClick="() => Remove(item.Id)"/>
-                            }
-                        }
+                        <ExpectedItem Item="item" TaskId="Detail.Id" CanChange="Expected.CanChange" Options="_options" Edits="_edits" Save="SaveAsync" OnOpening="ReadOptionsAsync" OnSaved="OnChanged" OnRemove="() => Remove(item.Id)"/>
                     </ItemTemplate>
                 </ItemList>
             </ChildContent>
         </PageSection>
     }
+    @foreach (ExpectedEdit left in Left)
+    {
+        <LeftWords @key="left" Id="@($"expected-left-{left.Item.Id}")" Name="@Localizer.ExpectedName(left.Item.GoesBy)" Text="@WordsOf(left)" Ending="@Localizer.Name(Application.Refusals.Refusal.UnknownExpectedDeliverable)"
+                   OnDiscard="() => _edits.Remove(left)"/>
+    }
     <RefusalAlert Refusal="Refusal"/>
-    <InlineForm @ref="_adding" Id="@ADD_ID" IsOpenedElsewhere="true" Title="@Localizer["AddExpectedDeliverable"]" SubmitText="@Localizer["Add"]" Model="_added" Send="SaveAsync" FocusId="@ExpectedDeliverableFields.PickedIdOf(ADD_ID, _added)"
-                IsUnsaved="() => _added.Name.Length > 0 || _added.Note.Length > 0" OnOpening="ReadOptionsAsync" OnClosed="StartAnew" OnAccepted="AddedAsync">
+    <InlineForm @ref="_adding" Id="@ADD_ID" IsOpenedElsewhere="true" Title="@Localizer["AddExpectedDeliverable"]" SubmitText="@Localizer["Add"]" Model="_added.Form" Send="_ => SaveAsync(_added)" FocusId="@ExpectedDeliverableFields.PickedIdOf(ADD_ID, _added.Form)"
+                IsUnsaved="() => _added.IsChanged" OnOpening="ReadOptionsAsync" OnClosed="StartAnew" OnAccepted="AddedAsync">
         <Header><h3 class="section-title mb-3">@Localizer["AddExpectedDeliverable"]</h3></Header>
         <ChildContent>
-            <ExpectedDeliverableFields Id="@ADD_ID" Form="_added" Options="_options"/>
+            <ExpectedDeliverableFields Id="@ADD_ID" Form="_added.Form" Options="_options"/>
         </ChildContent>
     </InlineForm>
 }
@@ -88,14 +57,11 @@ else
 
     private static readonly string OPEN_ID = InlineForm<object>.OpenIdOf(ADD_ID);
 
-    /// <summary>The form that changes each Expected deliverable and the one it was filled from, by its id.</summary>
-    private readonly Dictionary<long, (ExpectedDeliverableView From, ExpectedDeliverableForm Form)> _forms = new();
-
-    /// <summary>The ids of the Expected deliverables being changed.</summary>
-    private readonly HashSet<long> _openIds = new();
+    /// <summary>The edits of Expected deliverables whose form is open, or was as somebody else removed the one it changes.</summary>
+    private readonly List<ExpectedEdit> _edits = new();
 
     private InlineForm<ExpectedDeliverableForm>? _adding;
-    private ExpectedDeliverableForm _added = new();
+    private ExpectedEdit _added = null!;
     private ExpectedDeliverableOptions _options = ExpectedDeliverableOptions.NONE;
 
     /// <summary>Whether only the button that adds the first Expected deliverable shows, in place of the list.</summary>
@@ -108,47 +74,43 @@ else
 
     private ExpectedDeliverablesView Expected => Detail.Expected;
 
+    /// <summary>The edits with changes to an Expected deliverable that is gone.</summary>
+    private IReadOnlyList<ExpectedEdit> Left => _edits.Where(edit => edit.IsChanged && Expected.Items.All(item => item.Id != edit.Item.Id)).ToList();
+
     /// <summary>Whether <paramref name="task" /> has no Expected deliverables and the person may add the first.</summary>
     public static bool IsAddable(TaskDetail task) => task.Expected is { CanChange: true, Items.Count: 0 };
 
     /// <summary>Opens the form that adds an Expected deliverable, or moves focus to it when it is open.</summary>
     public Task OpenAsync() => _adding?.OpenAsync() ?? Task.CompletedTask;
 
-    /// <summary>The name of the kind of <paramref name="item" /> when it goes by one of its own; null otherwise.</summary>
-    private string? KindBeside(ExpectedDeliverableView item) => item is { Name.Length: > 0, Kind: { } kind } ? Localizer.KindName(kind.Carries, kind.Name) : null;
+    protected override void OnInitialized() => StartAnew();
 
-    private string NameOf(ExpectedDeliverableView item) =>
-        item.Name.Length > 0 ? item.Name : item.Kind is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : Localizer["ExpectedDeliverable"];
-
-    /// <summary>The form that changes <paramref name="item" />, which keeps what is typed in it while the task is read again.</summary>
-    private ExpectedDeliverableForm FormFor(ExpectedDeliverableView item)
+    /// <summary>The name and note that <paramref name="edit" /> holds, the kind's name for one without its own.</summary>
+    private string WordsOf(ExpectedEdit edit)
     {
-        if (!_forms.TryGetValue(item.Id, out (ExpectedDeliverableView From, ExpectedDeliverableForm Form) known) || (known.From != item && !_openIds.Contains(item.Id)))
-            _forms[item.Id] = known = (item, ExpectedDeliverableForm.From(item, Detail.Id));
-
-        return known.Form;
-    }
-
-    private Task OpenedAsync(long id)
-    {
-        _openIds.Add(id);
-        return ReadOptionsAsync();
-    }
-
-    private void Closed(long id)
-    {
-        _openIds.Remove(id);
-        _forms.Remove(id);
+        ExpectedDeliverableView typed = edit.Item.Changed(edit.Form, _options);
+        string name = Localizer.ExpectedName(typed.GoesBy);
+        return typed.Note.Length > 0 ? $"{name}\n{typed.Note}" : name;
     }
 
     private Task ReadOptionsAsync() => ActAsync(async () => _options = await ExpectedService.GetOptionsAsync(Detail.Id, CancellationToken.None), shouldReload: false);
 
-    private Task SaveAsync(ExpectedDeliverableForm form)
+    /// <summary>Sends <paramref name="edit" />; one refused for what somebody else did meanwhile goes on from that.</summary>
+    private async Task SaveAsync(ExpectedEdit edit)
     {
-        form.TaskId = Detail.Id;
-        ExpectedDeliverableView current = Expected.Items.FirstOrDefault(item => item.Id == form.Id) ?? ExpectedDeliverableView.NEW;
-        ExpectedDeliverableView saved = current.Changed(form, _options);
-        return Changes.MakeAsync(task => task.Expecting(task.Expected.With(saved)), () => ExpectedService.SaveAsync(form, CancellationToken.None));
+        ExpectedDeliverableView saved = edit.Item.Changed(edit.Form, _options);
+        try
+        {
+            await Changes.MakeAsync(task => task.Expecting(task.Expected.With(saved)), () => ExpectedService.SaveAsync(edit.Form, CancellationToken.None));
+        }
+        catch (RefusedException refused) when (refused.Reason is Application.Refusals.Refusal.ExpectedDeliverableChangedMeanwhile or Application.Refusals.Refusal.UnknownExpectedDeliverable)
+        {
+            await OnChanged.InvokeAsync();
+            if (LastRead.Expected.Items.FirstOrDefault(item => item.Id == edit.Item.Id) is { } latest)
+                edit.Take(latest);
+
+            throw;
+        }
     }
 
     private void Remove(long id) =>
@@ -160,11 +122,5 @@ else
         return OnChanged.InvokeAsync();
     }
 
-    private Task ChangedAsync(long id)
-    {
-        Closed(id);
-        return OnChanged.InvokeAsync();
-    }
-
-    private void StartAnew() => _added = new ExpectedDeliverableForm();
+    private void StartAnew() => _added = ExpectedEdit.New(Detail.Id);
 }

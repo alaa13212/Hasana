@@ -26,7 +26,7 @@ public sealed class DeliverableKind : ITeamPolicyRow
 
     public DeliverableIcon Icon { get; set; }
 
-    /// <summary>Whether a request offers it; turning it off keeps the deliverables already of this kind showing it.</summary>
+    /// <summary>Whether a review request and an Expected deliverable offer it; turning it off keeps the deliverables and Expected deliverables already of this kind showing it.</summary>
     public bool IsOffered { get; set; } = true;
 
     /// <summary>Whether every team starts with it.</summary>

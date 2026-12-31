@@ -24,13 +24,17 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor acto
 
     public async Task<Refusal?> FindBarAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        if (!await IsAskingAsync(task, cancellationToken))
+        if (!await MayWriteAsync(task, cancellationToken))
             return Refusal.ExpectedDeliverableChangeNotAllowed;
 
         return task.IsClosed ? Refusal.ClosedTaskExpectedNotChanged : null;
     }
 
-    private async Task<bool> IsAskingAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<long>> ReadAskingPersonIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
+        task.AskingPersonIds(await db.ReadHandOffsAsync(task.Id, cancellationToken), await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken));
+
+    /// <summary>Whether the caller is of the asking side of <paramref name="task" />, or dispatches the work of its team.</summary>
+    private async Task<bool> MayWriteAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (actor.PersonId is not { } personId)
             return false;
@@ -38,7 +42,6 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, IChangeActor acto
         if ((await actor.RightsInAsync(task.AssigningTeamId, cancellationToken)).Has(TeamRight.Dispatch))
             return true;
 
-        List<HandOff> handOffs = await db.HandOffs.AsNoTracking().Where(handOff => handOff.TaskId == task.Id).ToListAsync(cancellationToken);
-        return task.AskingPersonIds(handOffs, await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken)).Contains(personId);
+        return (await ReadAskingPersonIdsAsync(task, cancellationToken)).Contains(personId);
     }
 }
