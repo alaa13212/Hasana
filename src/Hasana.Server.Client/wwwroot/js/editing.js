@@ -231,9 +231,10 @@ class Editing {
 
     /**
      * Gives the text the focus, marks where the pictures and audio among files, which the page knows are coming, go in it, which is at the cursor,
-     * once the editor has loaded or failed, and tells the page to send them all; whether it did, which it does not once the text left the page.
+     * once the editor has loaded or failed, and tells the page to send them all; whether it did, which it does not once the text left the page
+     * or when claim, asked just before, answers that they went elsewhere meanwhile.
      */
-    async offerExpected(files) {
+    async offerExpected(files, claim = () => true) {
         this.#textArea.focus();
         try {
             await this.#load();
@@ -241,7 +242,7 @@ class Editing {
             console.error(error);
         }
 
-        if (this.#leaving.signal.aborted)
+        if (this.#leaving.signal.aborted || !claim())
             return false;
 
         const keys = files.map(offer);

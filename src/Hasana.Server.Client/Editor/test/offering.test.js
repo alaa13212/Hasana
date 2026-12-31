@@ -69,13 +69,28 @@ test("files picked beside the text, which the page knows are coming, are offered
     const { promise, reject } = Promise.withResolvers();
     const { told, source, offering } = offer(promise);
     assert.deepEqual(told, []);
-    assert.equal(source.value, "");
 
     reject(new Error("offline"));
 
     assert.equal(await offering, true);
+    assert.equal(source.value, "");
     assert.deepEqual(told, ["PlainAsync", ["FilesOfferedAsync", "hero.png"]]);
 });
+
+for (const [now, files] of [["gone from", []], ["replaced in", [{ name: "other.png", size: 5 }]]]) {
+    test(`picked files that are ${now} the input by the time the editor answers are not offered`, async t => {
+        t.mock.method(console, "error", () => {});
+        const { promise, reject } = Promise.withResolvers();
+        const { told, source, offering } = offer(promise);
+
+        source.files = files;
+        reject(new Error("offline"));
+
+        assert.equal(await offering, false);
+        assert.deepEqual(told, ["PlainAsync"]);
+        assert.equal(source.files, files);
+    });
+}
 
 test("files picked for a text that left the page are not offered", async t => {
     t.mock.method(console, "error", () => {});

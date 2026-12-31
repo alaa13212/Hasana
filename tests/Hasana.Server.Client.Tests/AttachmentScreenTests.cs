@@ -435,6 +435,29 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
     }
 
+    [Fact]
+    public async Task A_picture_goes_in_a_comment_whose_editor_never_started_and_leaves_the_next_draft_alone()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        TaskCompletionSource stalled = new();
+        (_textAreas.Loading, _textAreas.Putting) = (stalled.Task, stalled.Task);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([new OfferedFile("a", "hero.png", 5)]);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);
+        stalled.SetResult();
+
+        Assert.Contains("hasana:attachment/31", Assert.Single(AddedComments).Body, StringComparison.Ordinal);
+        Assert.Empty(_textAreas.Files);
+        Assert.Equal(string.Empty, pane.Find("#comment-body").GetAttribute("value") ?? string.Empty);
+    }
+
     [Theory]
     [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
     [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]

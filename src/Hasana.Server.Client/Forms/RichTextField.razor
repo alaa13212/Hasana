@@ -508,7 +508,7 @@
         _isPuttingFile = true;
         try
         {
-            string? text = await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
+            string? text = _editor is null ? null : await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
             if (text is not null && text != Value)
                 await ChangeAsync(text);
             else if (text is null && sent.Markdown is { } markdown && !_isGone)
