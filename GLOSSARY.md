@@ -503,7 +503,7 @@ The fixed first group of My Tasks, where a task arrives when it is newly assigne
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
-What the member must act on among their My Tasks: tasks they owe a verdict, decision or Wizard round answers on, stalled ones left to them as lead, and open tasks of theirs not waiting on others. A quick filter, not a group. One no longer waiting is marked **Back to you** unless a lead has the move. An open task says it to who it waits for: a triager, its Requester, a review's Author or a lead.
+What the member must act on in My Tasks: tasks they owe a verdict, decision or Wizard round answers on, stalled ones left to them as lead, and their open tasks not waiting on others. A quick filter, not a group. One no longer waiting is marked **Back to you** unless a lead has the move. An open task says it to whoever it waits for; its card on a Board, only to who owes an answer or triage.
 
 **Waiting on others** (tasks):
 The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers and nothing left to deliver.

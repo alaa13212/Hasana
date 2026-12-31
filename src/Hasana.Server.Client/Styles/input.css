@@ -13735,6 +13735,24 @@
         flex-wrap: wrap;
     }
 
+    /* How much of a review is approved: a slim bar across the card, its figure at the end. */
+    .card-review {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1rem;
+    }
+
+    .card-review > .progress {
+        flex: 1;
+        inline-size: auto;
+        min-inline-size: 0;
+        block-size: 0.25rem;
+    }
+
     .card-facts {
         display: flex;
         flex-wrap: wrap;
@@ -13748,6 +13766,19 @@
 
     .card-facts > :not(.card-who, .status-badge, .owed-marks) {
         flex: none;
+    }
+
+    .card-facts.is-your-move {
+        flex-wrap: nowrap;
+    }
+
+    .card-facts > .card-move {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        color: var(--color-primary);
+        font-weight: 500;
+        text-overflow: ellipsis;
     }
 
     /* What is owed is read whole, so a team beside it gives up its name. */

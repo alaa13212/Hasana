@@ -37,6 +37,12 @@ public sealed class WorkReview : ITaskScoped
     /// <summary>Whether a Deliverable somebody objected to was set aside and nobody has approved the review since, which it is not approved without.</summary>
     public bool IsObjectionSetAside { get; private set; }
 
+    /// <summary>How many deliverables that are not optional are approved, as of its last change.</summary>
+    public int ApprovedDeliverableCount { get; private set; }
+
+    /// <summary>How many deliverables are not optional, as of its last change.</summary>
+    public int NeededDeliverableCount { get; private set; }
+
     public List<Deliverable> Deliverables { get; set; } = new();
 
     public TaskItem Task { get; set; } = null!;
@@ -426,6 +432,8 @@ public sealed class WorkReview : ITaskScoped
             _ => IsWaiting ? ReviewState.Waiting : ReviewState.Withdrawn,
         };
         HasStaleApproval = Deliverables.Any(deliverable => deliverable.HasStaleApproval);
+        ApprovedDeliverableCount = Approved.Count;
+        NeededDeliverableCount = Required.Count();
     }
 
     private void SetEnd(IReadOnlyList<Deliverable> deliverables, DateTimeOffset? end)
