@@ -201,7 +201,7 @@ public sealed class ReviewersWhoCannotReviewScreenTests : LocalisedContextBase
         pane.Find("#change-review-open").Click();
 
         Assert.Empty(pane.FindAll("#review-unable-0"));
-        Assert.Equal([MONA], new ReviewRequestOptions([], [], [], [], []) { UnableRequired = [MONA] }.UnableOn(DELIVERABLE, SARA.Id));
+        Assert.Equal([MONA], new ReviewRequestOptions([], [], [], [], []) { UnableRequired = [MONA] }.UnableOn(DELIVERABLE, [SARA.Id]));
     }
 
     [Fact]

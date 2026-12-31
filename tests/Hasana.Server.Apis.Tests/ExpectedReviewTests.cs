@@ -12,10 +12,8 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What Mona expects of Huda and Lina approves, as its review goes.</summary>
-public sealed class ExpectedReviewTests(PostgresContainer postgres) : StudioTestsBase(postgres)
+public sealed class ExpectedReviewTests(PostgresContainer postgres) : ExpectedReviewTestsBase(postgres)
 {
-    private const string HERO = "https://example.com/hero";
-
     [Fact]
     public async Task An_item_asked_about_is_in_review_sent_back_and_delivered_as_its_review_goes()
     {
@@ -228,58 +226,4 @@ public sealed class ExpectedReviewTests(PostgresContainer postgres) : StudioTest
         Assert.Equal(ExpectedState.InReview, (await ItemAsync(hero)).State);
         Assert.DoesNotContain(await HistoryAsync(), entry => entry.Kind == ActivityKind.ExpectedDeliverableMissing);
     }
-
-    private static IExpectedDeliverableService Expected(TestWorkspace.Member member) => member.Server.Api<IExpectedDeliverableService>(member.Browser);
-
-    private static DeliverableForm Asked(long item, params long[] reviewerIds) => new() { ExpectedId = item, Link = HERO, ReviewerIds = reviewerIds };
-
-    private ExpectedDeliverableKey KeyOf(long id) => new(Cast.TaskId, id);
-
-    private Task<long> LinkKindAsync() => Cast.Workspace.KindIdAsync(Cast.ArtId, DeliverableCarries.Link);
-
-    /// <summary>Has Mona expect a link called <paramref name="name" /> that Lina approves, of Huda, and gives its id.</summary>
-    private async Task<long> ExpectLinkAsync(string name)
-    {
-        if ((await DetailAsync()).Assignee?.Id != Cast.Huda.Id)
-            await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
-
-        return await ExpectAsync(new ExpectedDeliverableForm { Name = name, KindId = await LinkKindAsync(), Approver = ExpectedApprover.Person(Cast.Lina.Id) });
-    }
-
-    private async Task<long> ExpectAsync(ExpectedDeliverableForm form)
-    {
-        form.TaskId = Cast.TaskId;
-        await Expected(Cast.Mona).SaveAsync(form, Ct);
-        return (await DetailAsync()).Expected.Items[^1].Id;
-    }
-
-    /// <summary>Has Huda ask approval of <paramref name="deliverables" />, those that name nobody of Lina.</summary>
-    private Task AskAsync(params DeliverableForm[] deliverables)
-    {
-        foreach (DeliverableForm form in deliverables.Where(form => form is { ReviewerIds.Count: 0, TeamId: null, IsPullRequest: false }))
-            form.ReviewerIds = [Cast.Lina.Id];
-
-        return RequestAsync(Cast.Huda, deliverables);
-    }
-
-    private Task RequestAsync(TestWorkspace.Member member, params DeliverableForm[] deliverables) =>
-        member.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = Cast.TaskId, Deliverables = [.. deliverables] }, Ct);
-
-    /// <summary>Has Lina answer the review of the item with <paramref name="id" />.</summary>
-    private async Task AnswerAsync(long id, Verdict verdict)
-    {
-        long deliverableId = (await ItemAsync(id)).DeliverableId!.Value;
-        ReviewRoundView round = (await DetailAsync()).Review!.Deliverables.Single(deliverable => deliverable.Id == deliverableId).Rounds[^1];
-        await Cast.Lina.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Cast.TaskId, DeliverableId = deliverableId, Round = round.Number, Revision = round.Revision, Verdict = verdict, Comment = verdict == Verdict.Approve ? string.Empty : "The small size cuts the logo" }, Ct);
-    }
-
-    private Task<IReadOnlyList<ActivityView>> HistoryAsync() => Cast.HistoryAsync(Ct);
-
-    private Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member, NoticeKind kind) => Cast.ToldAsync(member, kind, Ct);
-
-    private Task<TaskDetail> DetailAsync() => Cast.Mona.Tasks.GetTaskAsync(Cast.TaskId, Ct);
-
-    private async Task<ExpectedDeliverableView> ItemAsync(long id) => (await DetailAsync()).Expected.Items.Single(item => item.Id == id);
-
-    private async Task<IEnumerable<ExpectedState>> StatesAsync() => (await DetailAsync()).Expected.Items.Select(item => item.State);
 }

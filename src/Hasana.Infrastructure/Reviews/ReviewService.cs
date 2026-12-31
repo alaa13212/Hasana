@@ -52,10 +52,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             DateTimeOffset now = clock.GetUtcNow();
             WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
             List<Resubmission> asked = new();
-            foreach ((DeliverableForm deliverableForm, DeliverableTerms terms) in form.Deliverables.Zip(request.Asked))
+            foreach ((AskedDeliverable next, DeliverableTerms terms) in request.Asked)
             {
-                Deliverable deliverable = request.ItemOf.GetValueOrDefault(deliverableForm)?.Deliverable ?? new Deliverable();
-                deliverable.KindId = deliverableForm.KindId;
+                DeliverableForm deliverableForm = next.Form;
+                Deliverable deliverable = next.Item?.Deliverable ?? new Deliverable();
+                deliverable.KindId = next.KindId;
                 RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar)) { Note = form.Note.Trim() };
                 if (request.Links.TryGetValue(deliverableForm, out PullRequestLink? link))
                     start = await LinkAsync(deliverable, new Linking(link, read[link.Address], task, start), cancellationToken);
@@ -69,9 +70,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ReviewTransition transition = asking.Reviews.Work is null
                 ? new ReviewedTask(task, asking.Reviews).RequestWork(AddReview(task, asked), now)
                 : new ReviewedTask(task, asking.Reviews).AskWork(asked, now);
-            List<Deliverable> created = asked.Select(next => next.Deliverable).ToList();
+            List<Deliverable> created = asked.Select(resubmission => resubmission.Deliverable).ToList();
             await AttachAsync(task, created.Zip(form.Deliverables).ToList(), cancellationToken);
-            expected.Begin(task, form.Deliverables.Zip(created).Where(pair => request.ItemOf.ContainsKey(pair.First)).Select(pair => (request.ItemOf[pair.First], pair.Second)));
+            expected.Begin(task, request.Asked.Zip(created).Where(pair => pair.First.Asked.Item is not null).Select(pair => (pair.First.Asked.Item!, pair.Second)));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await TellAskedAsync(task, created, cancellationToken);
         }, cancellationToken);
@@ -169,7 +170,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = RequireResubmittable(new ReviewedTask(task, state), form);
-            await db.RequireTeamsInUseAsync(deliverable.Reviewers.Select(reviewer => reviewer.TeamId).Append(deliverable.TeamId).OfType<long>().Distinct(), cancellationToken);
+            RoundSeats seats = SeatsAgain(deliverable, state.ExpectedAs(deliverable));
+            await db.RequireTeamsInUseAsync(seats.AllTeamIds, cancellationToken);
             long authorId = session.RequirePersonId();
             if (deliverable.IsMirrored)
             {
@@ -181,14 +183,20 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 return;
             }
 
-            await HoldAskedAsync(task, deliverable.Reviewers.Select(reviewer => reviewer.PersonId), cancellationToken);
+            new OwnWork(task, state.ExpectedAs(deliverable)).RequireOthers(seats.PersonIds);
+            if (seats.PersonIds.Contains(authorId))
+                throw new RefusedException(Refusal.AuthorCannotReview);
+
+            await HoldAskedAsync(task, seats.PersonIds, cancellationToken);
             IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
-            IReadOnlyList<long> required = deliverable.IsOptional || deliverable.PullRequest is not null ? [] : (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(deliverable, authorId);
-            List<long> still = deliverable.Reviewers.Select(reviewer => reviewer.PersonId).Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
-            int askedCount = still.Count + (deliverable.TeamId is null ? 0 : 1);
+            IReadOnlyList<long> required = deliverable.IsOptional || deliverable.PullRequest is not null
+                ? []
+                : (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(deliverable, new OwnWork(task, state.ExpectedAs(deliverable)).OwnersWith(authorId));
+            List<long> still = seats.PersonIds.Where(id => eligible.Any(person => person.Id == id)).Union(required).ToList();
+            int askedCount = still.Count + (seats.TeamId is null ? 0 : 1);
             if (askedCount == 0)
             {
-                await reviewers.RequireAbleAsync(AskedPeople.On(task, deliverable.Reviewers.Select(reviewer => reviewer.PersonId).ToList()), cancellationToken);
+                await reviewers.RequireAbleAsync(AskedPeople.On(task, seats.PersonIds), cancellationToken);
                 throw new RefusedException(Refusal.MissingReviewer);
             }
 
@@ -196,7 +204,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ReviewDue due = ReviewDue.Again(await calendars.ReadCalendarAsync(clock, cancellationToken), deliverable.CurrentRound.DueWorkingDays);
             ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
                 deliverable,
-                new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked, deliverable.TeamId, Link: form.Link?.Trim()),
+                new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked, seats.TeamId, Link: form.Link?.Trim()),
                 new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due) { Note = form.Note.Trim() }));
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
@@ -427,7 +435,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     start = await LinkAsync(deliverable, new Linking(link, read.SnapshotOf(link.Address), task, start), cancellationToken);
 
                 if (state.Work is not null)
-                    transition = reviewed.AddWork(deliverable, start);
+                    transition = reviewed.AskWork([new Resubmission(deliverable, terms, start)], now);
                 else
                 {
                     Require([terms]);
@@ -470,7 +478,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.ClosedTaskNotReviewed);
 
         if (existing is not null)
+        {
+            RequireNeeded(state, existing);
             state.Work!.CheckAskAgain(existing, new ReviewViewer(authorId, CanChange: true, task.IsClosed, IsClosedByReview: new ReviewedTask(task, state).IsClosedByReview))?.ToRefusal().Throw();
+            new OwnWork(task, state.ExpectedAs(existing)).RequireOthers(asked.ReviewerIds);
+        }
 
         IReadOnlyList<DeliverableForm> added = existing is null ? [asked] : [];
         PullRequestLink? link = (await RequireLinksAsync(added, cancellationToken)).GetValueOrDefault(asked);
@@ -488,8 +500,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         bool isLeftToGitHub = link is not null || (existing is { IsMirrored: true } && !IsNamingReviewers(asked));
         string name = existing?.Name ?? offer.Type.Name;
         DeliverableTerms terms = isLeftToGitHub
-            ? PullRequestTermsOf(asked, new PullRequestDefaults(name, existing is null ? offer.Type.ApprovalsAsked : existing.ApprovalsAsked))
-            : TermsOf(asked, new Seating(existing?.PullRequest is null ? (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(existing, authorId) : [], authorId));
+            ? PullRequestTermsOf(new AskedDeliverable(asked), new PullRequestDefaults(name, existing is null ? offer.Type.ApprovalsAsked : existing.ApprovalsAsked))
+            : TermsOf(new AskedDeliverable(asked), new Seating(existing?.PullRequest is null ? (await reviewers.ReadRequirementAsync(task, cancellationToken)).SeatsOn(existing, new OwnWork(task, state.ExpectedAs(existing)).OwnersWith(authorId)) : [], authorId));
         terms = terms with { Name = name, IsTyped = true };
         RequireOptionalLetsNothingGo(new OptionalAsking(state.Work, existing, terms));
         HashSet<long> kept = existing?.Reviewers.Select(reviewer => reviewer.PersonId).ToHashSet() ?? [];
@@ -590,30 +602,30 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private async Task<CheckedRequest> CheckRequestAsync(Asking asking, CancellationToken cancellationToken)
     {
         (TaskItem task, TaskReviewState state, RequestApprovalForm form) = asking;
-        if (state.Work is not null)
-            await expected.RequireListAsync(task.Id, cancellationToken);
+        if (state is { Work: not null, Expected.Count: 0 })
+            throw new RefusedException(Refusal.ReviewAlreadyRequested);
 
-        IReadOnlyDictionary<DeliverableForm, ExpectedDeliverable> itemOf = await expected.RequireAskedAsync(task, form.Deliverables, cancellationToken);
-        if (itemOf.Values.Any(item => item.Deliverable is { IsPending: true }))
+        IReadOnlyList<AskedDeliverable> named = await expected.RequireAskedAsync(task, form.Deliverables, cancellationToken);
+        List<Deliverable> askedAgain = named.Select(next => next.Item?.Deliverable).OfType<Deliverable>().ToList();
+        if (askedAgain.Exists(deliverable => deliverable.IsPending))
             throw new RefusedException(Refusal.ReviewStillPending);
 
         IReadOnlyDictionary<DeliverableForm, PullRequestLink> links = await RequireLinksAsync(form.Deliverables, cancellationToken);
-        await kinds.RequireAskedAsync(task, form.Deliverables.Where(deliverable => !itemOf.ContainsKey(deliverable)), cancellationToken);
+        await kinds.RequireAskedAsync(task, named.Where(next => next.Item is null).Select(next => next.Form), cancellationToken);
         long authorId = session.RequirePersonId();
         await HoldAskedAsync(task, NamedIn(form), cancellationToken);
         ReviewRequirement requirement = await reviewers.ReadRequirementAsync(task, cancellationToken);
-        List<DeliverableTerms> asked = form.Deliverables.Select(deliverable => links.TryGetValue(deliverable, out PullRequestLink? link)
-            ? PullRequestTermsOf(deliverable, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
-            : TermsOf(deliverable, new Seating(requirement.SeatsOn(itemOf.GetValueOrDefault(deliverable)?.Deliverable, authorId), authorId)))
-            .Zip(form.Deliverables, (terms, deliverable) => terms with { IsTyped = itemOf.ContainsKey(deliverable) })
-            .ToList();
-        IReadOnlySet<long> listedIds = state.Work is null ? new HashSet<long>() : await expected.ReadDeliverableIdsAsync(task.Id, cancellationToken);
-        Require([.. asked, .. (state.Work?.Deliverables ?? []).Except(itemOf.Values.Select(item => item.Deliverable)).Select(standing => StandingTermsOf(standing!, listedIds))]);
-        HashSet<long> kept = itemOf.Values.Select(item => item.ApproverId).OfType<long>()
-            .Where(id => form.Deliverables.Where(deliverable => deliverable.ReviewerIds.Contains(id)).All(deliverable => itemOf.GetValueOrDefault(deliverable)?.ApproverId == id))
-            .ToHashSet();
+        List<(AskedDeliverable Asked, DeliverableTerms Terms)> asked = named.Select(next =>
+        {
+            DeliverableTerms terms = links.TryGetValue(next.Form, out PullRequestLink? link)
+                ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
+                : TermsOf(next, new Seating(requirement.SeatsOn(next.Item?.Deliverable, new OwnWork(task, next.Item).OwnersWith(authorId)), authorId));
+            return (next, terms with { IsTyped = next.Item is not null });
+        }).ToList();
+        Require([.. asked.Select(pair => pair.Terms), .. (state.Work?.Deliverables ?? []).Except(askedAgain).Select(standing => StandingTermsOf(standing, state.ExpectedAs(standing)))]);
+        HashSet<long> kept = OwnApproversIn(named.Select(next => (next.Item, (IEnumerable<long>)next.Form.ReviewerIds)).ToList());
         await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, kept), cancellationToken);
-        return new CheckedRequest(itemOf, links, asked);
+        return new CheckedRequest(asked, links);
     }
 
     /// <summary>What a change of a request asks, changing nothing; refuses for every reason but what GitHub says.</summary>
@@ -634,7 +646,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (added.Any(deliverable => deliverable.ExpectedId is not null))
             throw new RefusedException(Refusal.UnknownExpectedDeliverable);
 
-        IReadOnlySet<long> listedIds = await expected.ReadDeliverableIdsAsync(task.Id, cancellationToken);
         IReadOnlyDictionary<DeliverableForm, PullRequestLink> links = await RequireLinksAsync(added, cancellationToken);
         IReadOnlyDictionary<DeliverableForm, DeliverableKind> kindOf = await kinds.RequireAskedAsync(task, added, cancellationToken);
         await HoldAskedAsync(task, NamedIn(form).Concat(SeatsOf(review).Select(seat => seat.Person)), cancellationToken);
@@ -642,14 +653,21 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<(Deliverable? Existing, DeliverableTerms Terms, DeliverableForm Form)> asked = form.Deliverables.Select(deliverableForm =>
         {
             Deliverable? existing = review.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableForm.Id);
+            ExpectedDeliverable? item = state.ExpectedAs(existing);
+            AskedDeliverable next = new(deliverableForm);
             long authorId = existing?.CurrentRound.AuthorId ?? personId;
             DeliverableTerms terms = links.TryGetValue(deliverableForm, out PullRequestLink? link)
-                ? PullRequestTermsOf(deliverableForm, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
+                ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, link.Address)))
                 : existing is { IsMirrored: true, PullRequest: { } pull } && !IsNamingReviewers(deliverableForm)
-                    ? PullRequestTermsOf(deliverableForm, new PullRequestDefaults(DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))))
-                    : TermsOf(deliverableForm, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, authorId) : [], authorId));
-            bool isNamedElsewhere = existing is { TypeName.Length: > 0 } || (existing is not null && listedIds.Contains(existing.Id));
-            return (existing, isNamedElsewhere ? terms with { Name = existing!.Name, IsTyped = true, IsOptional = terms.IsOptional && !listedIds.Contains(existing.Id) } : terms, deliverableForm);
+                    ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))))
+                    : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
+            if (existing is { Outcome: not ReviewOutcome.Approved })
+                new OwnWork(task, item).RequireOthers(deliverableForm.ReviewerIds);
+
+            if (item is not null)
+                terms = terms with { IsOptional = item.State == ExpectedState.NotNeeded && existing!.IsOptional };
+
+            return (existing, existing is { TypeName.Length: > 0 } || item is not null ? terms with { Name = existing!.Name, IsTyped = true } : terms, deliverableForm);
         }).ToList();
         foreach ((Deliverable? existing, _, DeliverableForm deliverableForm) in asked.Where(pair => pair.Existing is not null))
             kinds.RequireLinkFits(existing!, deliverableForm.Link);
@@ -663,7 +681,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId)))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
-        List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id)).ToList();
+        List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id) && state.ExpectedAs(deliverable) is not { State: ExpectedState.NotNeeded }).ToList();
         if (removed.Any(deliverable => deliverable.HasVerdicts))
             throw new RefusedException(Refusal.DeliverableHasVerdicts);
 
@@ -675,7 +693,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.DeliverableSentBack);
 
         HashSet<long> kept = SeatsOf(review).Select(seat => seat.Person).ToHashSet();
-        List<long> newlyAsked = asked.SelectMany(pair => pair.Form.ReviewerIds.Where(id => pair.Existing?.StandingOf(id) is null)).Distinct().ToList();
+        List<(ExpectedDeliverable? Item, IEnumerable<long> PersonIds)> newlyNamed = asked.Select(pair => (state.ExpectedAs(pair.Existing), pair.Form.ReviewerIds.Where(id => pair.Existing?.StandingOf(id) is null))).ToList();
+        kept.UnionWith(OwnApproversIn(newlyNamed));
+        List<long> newlyAsked = newlyNamed.SelectMany(ask => ask.PersonIds).Distinct().ToList();
         await RequireReviewersAsync(task, new ReviewerSelection(newlyAsked, TeamsIn(form), personId, kept), cancellationToken);
         return new CheckedChange(review, kindOf, links) { Asked = asked, Taken = taken, Removed = removed };
     }
@@ -684,6 +704,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private Deliverable RequireResubmittable(ReviewedTask reviewed, ResubmitForm form)
     {
         Deliverable deliverable = RequireDeliverable(reviewed.Reviews.Work ?? throw new RefusedException(Refusal.NoReview), form.DeliverableId);
+        RequireNeeded(reviewed.Reviews, deliverable);
         deliverable.CheckResubmit(new ReviewViewer(session.RequirePersonId(), CanChange: true, reviewed.Task.IsClosed, IsClosedByReview: reviewed.IsClosedByReview))?.ToRefusal().Throw();
         if (form.Link is not null)
             kinds.RequireLinkFits(deliverable, form.Link);
@@ -748,18 +769,17 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type, an Expected deliverable or nobody names it.</summary>
     /// <param name="standing">A deliverable the review has.</param>
-    /// <param name="listedIds">The ids of those Expected deliverables stand as.</param>
-    private static DeliverableTerms StandingTermsOf(Deliverable standing, IReadOnlySet<long> listedIds) =>
-        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || listedIds.Contains(standing.Id));
+    /// <param name="item">The Expected deliverable that stands as it; null for none.</param>
+    private static DeliverableTerms StandingTermsOf(Deliverable standing, ExpectedDeliverable? item) =>
+        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || item is not null);
 
-    private static DeliverableTerms PullRequestTermsOf(DeliverableForm form, PullRequestDefaults defaults)
+    private static DeliverableTerms PullRequestTermsOf(AskedDeliverable asked, PullRequestDefaults defaults)
     {
-        int approvals = form.ApprovalsAsked ?? defaults.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
+        int approvals = asked.Form.ApprovalsAsked ?? defaults.ApprovalsAsked ?? Deliverable.DEFAULT_GITHUB_APPROVALS;
         if (approvals < 1)
             throw new RefusedException(Refusal.InvalidApprovalCount);
 
-        string name = form.Name.Trim();
-        return new DeliverableTerms(name.Length == 0 ? defaults.Name : name, form.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
+        return new DeliverableTerms(asked.Name.Length == 0 ? defaults.Name : asked.Name, asked.IsOptional, [], [], ApprovalRule.AtLeast, approvals);
     }
 
     /// <summary>What a pull request its Author names nothing is called: nothing when it is the only deliverable asked.</summary>
@@ -800,15 +820,33 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private static HashSet<(long Deliverable, long Team)> TeamSeatsOf(WorkReview review) =>
         review.Deliverables.Where(deliverable => deliverable.TeamId is not null).Select(deliverable => (deliverable.Id, deliverable.TeamId!.Value)).ToHashSet();
 
-    /// <summary>What the form asks of a deliverable seated as <paramref name="seating" /> says, with the required reviewers added to one that is not optional.</summary>
-    private static DeliverableTerms TermsOf(DeliverableForm form, Seating seating)
+    /// <summary>The ids of those who are named only for Expected deliverables they are to approve, out of <paramref name="asks" />, each with the ids of who it names.</summary>
+    private static HashSet<long> OwnApproversIn(IReadOnlyList<(ExpectedDeliverable? Item, IEnumerable<long> PersonIds)> asks) =>
+        asks.Select(ask => ask.Item?.ApproverId).OfType<long>().Where(id => asks.Where(ask => ask.PersonIds.Contains(id)).All(ask => ask.Item?.ApproverId == id)).ToHashSet();
+
+    /// <summary>Whom the next round of <paramref name="deliverable" /> asks: those its last one did, or whoever is to approve <paramref name="item" />, which stands as it, when the last one did not ask them.</summary>
+    private static RoundSeats SeatsAgain(Deliverable deliverable, ExpectedDeliverable? item) =>
+        item is { NamedApprover: { } approver } && !item.IsApproverAsked(deliverable)
+            ? new RoundSeats(approver.IsTeam ? [] : [approver.Id], approver.IsTeam ? approver.Id : null, [])
+            : new RoundSeats(deliverable.Reviewers.Select(reviewer => reviewer.PersonId).ToList(), deliverable.TeamId, deliverable.Reviewers.Select(reviewer => reviewer.TeamId).OfType<long>().ToList());
+
+    /// <summary>Refuses when <paramref name="deliverable" /> is that of an Expected deliverable marked Not needed.</summary>
+    private static void RequireNeeded(TaskReviewState state, Deliverable deliverable)
     {
-        IReadOnlyList<long> asked = form.IsOptional ? [] : seating.RequiredIds;
+        if (state.ExpectedAs(deliverable) is { State: ExpectedState.NotNeeded })
+            throw new RefusedException(Refusal.ExpectedDeliverableNotNeeded);
+    }
+
+    /// <summary>What the form asks of a deliverable seated as <paramref name="seating" /> says, with the required reviewers added to one that is not optional.</summary>
+    private static DeliverableTerms TermsOf(AskedDeliverable next, Seating seating)
+    {
+        DeliverableForm form = next.Form;
+        IReadOnlyList<long> asked = next.IsOptional ? [] : seating.RequiredIds;
         List<long> reviewers = form.ReviewerIds.Concat(asked.Except(form.ReviewerIds)).ToList();
         if (VerdictRule.Check(new ReviewRequest(seating.AuthorId, reviewers, form.Rule, form.ApprovalsAsked, form.TeamId)) is { } denial)
             throw new RefusedException(RefusalOf(denial));
 
-        return new DeliverableTerms(form.Name.Trim(), form.IsOptional, reviewers, asked, form.Rule, form.ApprovalsAsked, form.TeamId, Link: form.Link.Trim());
+        return new DeliverableTerms(next.Name, next.IsOptional, reviewers, asked, form.Rule, form.ApprovalsAsked, form.TeamId, Link: form.Link.Trim());
     }
 
     private static void Require(IReadOnlyList<DeliverableTerms> deliverables)
@@ -905,11 +943,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         public required IReadOnlyList<Deliverable> Removed { get; init; }
     }
 
-    /// <summary>A request that nothing but what GitHub says refuses, with the Expected deliverables it asks for and the terms of each of its deliverables.</summary>
-    private readonly record struct CheckedRequest(
-        IReadOnlyDictionary<DeliverableForm, ExpectedDeliverable> ItemOf,
-        IReadOnlyDictionary<DeliverableForm, PullRequestLink> Links,
-        IReadOnlyList<DeliverableTerms> Asked);
+    /// <summary>A request that nothing but what GitHub says refuses, with the terms of each of its deliverables.</summary>
+    private readonly record struct CheckedRequest(IReadOnlyList<(AskedDeliverable Asked, DeliverableTerms Terms)> Asked, IReadOnlyDictionary<DeliverableForm, PullRequestLink> Links);
 
     /// <summary>A request with a Review type that nothing but what GitHub says refuses, with the deliverable already asked with that type if the review has one.</summary>
     private sealed record CheckedTyped(DeliverableForm Form, ReviewType Type, Deliverable? Existing, DeliverableTerms Terms)
@@ -936,12 +971,34 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     /// <summary>Terms asked with a type, on a deliverable the review has or a new one.</summary>
     private readonly record struct OptionalAsking(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);
 
+    /// <summary>A deliverable of a task, as whose own work it counts: that of its Author, and of the assignee when it is <paramref name="Item" />, an Expected deliverable; null for none.</summary>
+    private readonly record struct OwnWork(TaskItem Task, ExpectedDeliverable? Item)
+    {
+        private long? AssigneeId => Item is null ? null : Task.AssigneeId;
+
+        /// <summary>The ids of those whose own work it is, once the person with <paramref name="authorId" /> asks.</summary>
+        public IReadOnlyList<long> OwnersWith(long authorId) => AssigneeId is { } assigneeId ? [authorId, assigneeId] : [authorId];
+
+        /// <summary>Refuses when the assignee is among <paramref name="personIds" />, who are asked to approve it.</summary>
+        public void RequireOthers(IReadOnlyCollection<long> personIds)
+        {
+            if (AssigneeId is { } assigneeId && personIds.Contains(assigneeId))
+                throw new RefusedException(Refusal.AssigneeNotApprover);
+        }
+    }
+
     /// <summary>What a pull request is called, and how many approvals it asks, unless its form says; null for <see cref="Deliverable.DEFAULT_GITHUB_APPROVALS" />.</summary>
     private readonly record struct PullRequestDefaults(string Name, int? ApprovalsAsked = null);
 
     private readonly record struct ReviewerSelection(IReadOnlyList<long> ReviewerIds, IReadOnlyList<long> TeamIds, long AuthorId, IReadOnlySet<long> KeptIds);
 
-    /// <summary>Who is required on a deliverable, never its Author, and who asks for its current round.</summary>
+    /// <summary>Whom a next round asks: the people, the team that routes it, null for none, and the teams the people came through.</summary>
+    private readonly record struct RoundSeats(IReadOnlyList<long> PersonIds, long? TeamId, IReadOnlyList<long> ComingFromIds)
+    {
+        public IEnumerable<long> AllTeamIds => ComingFromIds.Concat(TeamId is { } id ? [id] : []).Distinct();
+    }
+
+    /// <summary>Who is required on a deliverable, never those whose own work it is, and who asks for its current round.</summary>
     private readonly record struct Seating(IReadOnlyList<long> RequiredIds, long AuthorId);
 
     /// <summary>What GitHub says of the pull request a request with a Review type links, or of the one it asks about again.</summary>

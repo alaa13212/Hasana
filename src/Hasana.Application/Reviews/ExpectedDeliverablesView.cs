@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Reviews;
@@ -11,9 +12,19 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     /// <summary>How many are delivered.</summary>
     public ExpectedProgress Progress => ExpectedProgress.Of(Items.Select(item => item.State));
 
+    /// <summary>Whether the task lists any.</summary>
+    [JsonIgnore]
+    public bool HasItems => Items.Count > 0;
+
     /// <summary>The view of <paramref name="items" /> for <paramref name="viewer" />; their kinds, approvers and what they were handed over as are loaded.</summary>
     public static ExpectedDeliverablesView From(IEnumerable<ExpectedDeliverable> items, ExpectedViewer viewer) =>
         new(items.Select(item => ExpectedDeliverableView.From(item, viewer)).ToList(), viewer.CheckAdd() is null);
+
+    /// <summary>The one that stands as the Deliverable with <paramref name="deliverableId" />, also when it is marked Not needed since; null for none.</summary>
+    public ExpectedDeliverableView? StandingAs(long? deliverableId) => deliverableId is null ? null : Items.FirstOrDefault(item => item.DeliverableId == deliverableId);
+
+    /// <summary>Whether the Deliverable with <paramref name="deliverableId" /> is that of one marked Not needed.</summary>
+    public bool IsNotNeeded(long deliverableId) => StandingAs(deliverableId) is { State: ExpectedState.NotNeeded };
 
     /// <summary>The list with <paramref name="item" /> in the place of the one with its id, or at the end when it has none.</summary>
     public ExpectedDeliverablesView With(ExpectedDeliverableView item) =>

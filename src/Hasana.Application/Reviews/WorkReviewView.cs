@@ -46,7 +46,7 @@ public sealed record WorkReviewView(
         List<ReviewOutcome> outcomes = deliverables.Where(deliverable => !deliverable.IsOptional).Select(deliverable => deliverable.Outcome).ToList();
         ReviewOutcome outcome = outcomes.Contains(ReviewOutcome.Rejected) ? ReviewOutcome.Rejected
             : outcomes.Contains(ReviewOutcome.ChangesRequested) ? ReviewOutcome.ChangesRequested
-            : outcomes.All(own => own == ReviewOutcome.Approved) ? ReviewOutcome.Approved
+            : outcomes.Count > 0 && outcomes.All(own => own == ReviewOutcome.Approved) ? ReviewOutcome.Approved
             : ReviewOutcome.Pending;
         return this with { Deliverables = deliverables, Outcome = outcome };
     }

@@ -1,0 +1,52 @@
+@inherits ReviewedPartBase
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+@* What moves the review of a Deliverable on beside a verdict: routing it to a person, or asking again. *@
+@if (Deliverable.CanRoute)
+{
+    <AskedPicker Id="@($"route-review-{Deliverable.Id}")" Label="@Localizer["RouteReview"]" ButtonClass="@($"btn {ActionClass} btn-sm")" Parties="Part.Work.RouteParties" OnPick="Part.Acts.OnRoute">
+        <Face>
+            <Icon Name="IconName.Person" Class="size-4"/>
+            <span>@Localizer["RouteReview"]</span>
+        </Face>
+    </AskedPicker>
+}
+@{
+    bool isLinked = Deliverable.Kind is { Carries: DeliverableCarries.Link };
+    bool isApproved = Deliverable.Outcome == ReviewOutcome.Approved;
+}
+@if (Deliverable.CanResubmit && (isLinked || isApproved))
+{
+    ResubmitForm resubmitForm = Part.Work.Resubmission ??= new ResubmitForm { Link = Deliverable.Link };
+    <InlineForm Id="@($"resubmit-review-dialog-{Deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{(isApproved ? "btn-ghost" : ActionClass)} btn-sm")" FocusId="@($"resubmit-{(isLinked ? "link" : "note")}-{Deliverable.Id}")"
+                Model="resubmitForm" Send="Part.Acts.Resubmit" OnAccepted="Part.Acts.OnResubmitted">
+        @if (isLinked)
+        {
+            <TextField Id="@($"resubmit-link-{Deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                       MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+        }
+        <TextField Id="@($"resubmit-note-{Deliverable.Id}")" Label="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="resubmitForm.Note"/>
+        <NextRoundHints Id="@($"next-round-{Deliverable.Id}")" Deliverable="Deliverable" ShouldCount="Part.ShouldCountEarlierApprovals"/>
+    </InlineForm>
+}
+else if (Deliverable.CanResubmit && Part.IsChoosingAfterRejection)
+{
+    @if (Deliverable.LeftOut.Count + Deliverable.UnableRequired.Count > 0)
+    {
+        <div class="w-full"><NextRoundHints Id="@($"next-round-{Deliverable.Id}")" Deliverable="Deliverable" ShouldCount="Part.ShouldCountEarlierApprovals"/></div>
+    }
+    <ActionButton Id="@($"resubmit-review-{Deliverable.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["ResubmitReview"]" OnClick="Part.Acts.OnAskAgain"/>
+}
+else if (Deliverable.CanResubmit)
+{
+    <AskAgain Deliverable="Deliverable" ShouldCountEarlierApprovals="Part.ShouldCountEarlierApprovals" Send="Part.Acts.Resubmit" OnAccepted="Part.Acts.OnResubmitted"/>
+}
+
+@code {
+    private DeliverableView Deliverable => Part.Read;
+
+    /// <summary>How its actions look: quiet while the two choices after a rejection show.</summary>
+    private string ActionClass => Part.IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
+}

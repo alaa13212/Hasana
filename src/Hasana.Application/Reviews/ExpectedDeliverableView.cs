@@ -29,6 +29,10 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
     [JsonIgnore]
     public bool IsLeftToDeliver => State is ExpectedState.Missing or ExpectedState.SentBack;
 
+    /// <summary>Whether the reader may ask for its approval now, naming who approves it.</summary>
+    [JsonIgnore]
+    public bool IsAskable => Rights.CanAsk;
+
     /// <summary>What it goes by.</summary>
     public ExpectedDeliverableName GoesBy => ExpectedDeliverableName.Of(Name, Kind is null ? null : (Kind.Name, Kind.Carries));
 
@@ -52,7 +56,7 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
         attachment.CommentId is null && ExpectedDeliverable.TAKEN_SCANS.Contains(attachment.Scan) && Kind is not null && Kind.Carried.CheckHandedOver(attachment.Url) is null;
 
     /// <summary>Whether <paramref name="deliverable" /> of the task may be handed over as it.</summary>
-    public bool Takes(DeliverableView deliverable) => Kind is not null && Kind.Carried.Takes(deliverable.Offered);
+    public bool Takes(DeliverableView deliverable) => deliverable.Offered is { } offered && offered.Fills(Kind?.Carried, Approver is not null);
 
     /// <summary>The view once it is handed over as <paramref name="handedOver" />, before the server answers.</summary>
     public ExpectedDeliverableView Delivered(HandedOverView handedOver) => this with { State = ExpectedState.Delivered, Rights = default, HandedOver = handedOver };
@@ -71,6 +75,10 @@ public sealed record ExpectedDeliverableView(long Id, string Name, string Note, 
 
     /// <summary>The view once it is missing again, before the server answers.</summary>
     public ExpectedDeliverableView Missing() => this with { State = ExpectedState.Missing, Rights = default, HandedOver = HandedOverView.NOTHING, NotNeededReason = string.Empty };
+
+    /// <summary>The view once it is put back among what is needed, standing as its Deliverable in <paramref name="review" /> does, null for no review, before the server answers.</summary>
+    public ExpectedDeliverableView PutBack(WorkReviewView? review) =>
+        Missing() with { State = review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == DeliverableId)?.ExpectedState ?? ExpectedState.Missing };
 
     /// <summary>The view as <paramref name="form" />, answered from <paramref name="options" />, makes it before the server answers.</summary>
     public ExpectedDeliverableView Changed(ExpectedDeliverableForm form, ExpectedDeliverableOptions options) => this with

@@ -4,19 +4,19 @@ namespace Hasana.Domain.Reviews;
 public sealed record ReviewRequirement(IReadOnlyList<long> RequiredIds, IReadOnlySet<long> AbleIds)
 {
     /// <summary>
-    ///     The ids of those required on <paramref name="deliverable" />, null for a new one, whose Author has <paramref name="authorId" />: each Required reviewer, or
-    ///     whoever stands in for them, who may review.
+    ///     The ids of those required on <paramref name="deliverable" />, null for a new one, which is the own work of those with <paramref name="ownerIds" />: each Required
+    ///     reviewer, or whoever stands in for them, who may review and does not own it.
     /// </summary>
-    public IReadOnlyList<long> SeatsOn(Deliverable? deliverable, long authorId)
+    public IReadOnlyList<long> SeatsOn(Deliverable? deliverable, IReadOnlyCollection<long> ownerIds)
     {
-        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, authorId);
-        return RequiredIds.Where(id => id != authorId).Select(id => standIns.GetValueOrDefault(id, id)).Where(AbleIds.Contains).Distinct().ToList();
+        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, ownerIds);
+        return RequiredIds.Where(id => !ownerIds.Contains(id)).Select(id => standIns.GetValueOrDefault(id, id)).Where(AbleIds.Contains).Distinct().ToList();
     }
 
     /// <summary>The ids of the Required reviewers who may no longer review and have nobody standing in for them on <paramref name="deliverable" />, null for a new one.</summary>
     public IReadOnlyList<long> UnableOn(Deliverable? deliverable, long authorId)
     {
-        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, authorId);
+        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, [authorId]);
         return RequiredIds.Where(id => id != authorId && !AbleIds.Contains(id) && !standIns.ContainsKey(id)).ToList();
     }
 
@@ -35,9 +35,9 @@ public sealed record ReviewRequirement(IReadOnlyList<long> RequiredIds, IReadOnl
         return viewer.IsTaskClosed ? [] : UnableOn(deliverable, deliverable.CurrentRound.AuthorId).Where(id => !deliverable.IsReviewer(id)).ToList();
     }
 
-    /// <summary>The id of who stands in for each Required reviewer of <paramref name="deliverable" /> somebody does, may review and is not its Author.</summary>
-    private IReadOnlyDictionary<long, long> StandInsOn(Deliverable? deliverable, long authorId) =>
-        (deliverable?.Reviewers ?? []).Where(reviewer => reviewer.PersonId != authorId && AbleIds.Contains(reviewer.PersonId))
+    /// <summary>The id of who stands in for each Required reviewer of <paramref name="deliverable" /> somebody does, may review and is none of <paramref name="ownerIds" />.</summary>
+    private IReadOnlyDictionary<long, long> StandInsOn(Deliverable? deliverable, IReadOnlyCollection<long> ownerIds) =>
+        (deliverable?.Reviewers ?? []).Where(reviewer => !ownerIds.Contains(reviewer.PersonId) && AbleIds.Contains(reviewer.PersonId))
         .SelectMany(reviewer => reviewer.StandsInForIds.Select(requiredId => (RequiredId: requiredId, reviewer.PersonId)))
         .DistinctBy(standIn => standIn.RequiredId)
         .ToDictionary(standIn => standIn.RequiredId, standIn => standIn.PersonId);

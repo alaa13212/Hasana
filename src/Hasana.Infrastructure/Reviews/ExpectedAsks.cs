@@ -12,20 +12,26 @@ namespace Hasana.Infrastructure.Reviews;
 
 internal sealed class ExpectedAsks(HasanaDbContext db, IExpectedDeliverables expected, IActivityLog activity) : IExpectedAsks
 {
-    public async Task<IReadOnlyDictionary<DeliverableForm, ExpectedDeliverable>> RequireAskedAsync(TaskItem task, IReadOnlyList<DeliverableForm> forms, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AskedDeliverable>> RequireAskedAsync(TaskItem task, IReadOnlyList<DeliverableForm> forms, CancellationToken cancellationToken)
     {
-        Dictionary<DeliverableForm, ExpectedDeliverable> asked = new();
         long[] ids = forms.Select(form => form.ExpectedId).OfType<long>().ToArray();
         if (ids.Length == 0)
-            return asked;
+            return forms.Select(form => new AskedDeliverable(form)).ToList();
 
         ExpectedViewer viewer = await expected.ReadViewerAsync(task, canChangeTask: true, cancellationToken);
         Dictionary<long, ExpectedDeliverable> items = await db.ExpectedDeliverables.Include(item => item.Kind).Include(item => item.Approver).Include(item => item.ApproverTeam)
             .Where(item => item.TaskId == task.Id && ids.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, cancellationToken);
-        foreach (DeliverableForm form in forms.Where(form => form.ExpectedId is not null))
+        List<AskedDeliverable> asked = new();
+        foreach (DeliverableForm form in forms)
         {
-            if (!items.Remove(form.ExpectedId!.Value, out ExpectedDeliverable? item))
+            if (form.ExpectedId is not { } id)
+            {
+                asked.Add(new AskedDeliverable(form));
+                continue;
+            }
+
+            if (!items.Remove(id, out ExpectedDeliverable? item))
                 throw new RefusedException(Refusal.UnknownExpectedDeliverable);
 
             item.CheckAsk(viewer)?.ToRefusal().Throw();
@@ -34,8 +40,7 @@ internal sealed class ExpectedAsks(HasanaDbContext db, IExpectedDeliverables exp
 
             CarriedValue value = new(form.Link, form.PullRequestUrl);
             (item.Kind is { } kind ? kind.Check(value) : DeliverableKind.CheckPlain(value))?.ToRefusal().Throw();
-            (form.Name, form.KindId, form.IsOptional) = (item.GoesBy.Name ?? string.Empty, item.KindId, false);
-            asked[form] = item;
+            asked.Add(new AskedDeliverable(form, item));
         }
 
         return asked;
@@ -45,18 +50,9 @@ internal sealed class ExpectedAsks(HasanaDbContext db, IExpectedDeliverables exp
     {
         foreach ((ExpectedDeliverable item, Deliverable deliverable) in asked)
         {
-            item.Become(deliverable);
-            if (!deliverable.IsMirrored && !item.IsApproverAsked(deliverable))
+            item.Ask(deliverable);
+            if (!item.IsApproverAsked(deliverable))
                 activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedApproverReplaced, item.GoesBy) with { Reason = item.Approver?.Name ?? item.ApproverTeam?.Name });
         }
     }
-
-    public async Task RequireListAsync(long taskId, CancellationToken cancellationToken)
-    {
-        if (!await db.ExpectedDeliverables.AnyAsync(item => item.TaskId == taskId, cancellationToken))
-            throw new RefusedException(Refusal.ReviewAlreadyRequested);
-    }
-
-    public async Task<IReadOnlySet<long>> ReadDeliverableIdsAsync(long taskId, CancellationToken cancellationToken) =>
-        await db.ExpectedDeliverables.Where(item => item.TaskId == taskId && item.DeliverableId != null).Select(item => item.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
 }

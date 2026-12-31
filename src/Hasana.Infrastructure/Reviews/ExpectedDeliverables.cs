@@ -18,6 +18,7 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews revi
             .Include(item => item.Attachment!.AddedBy)
             .Include(item => item.Deliverable!.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Attachments).ThenInclude(attachment => attachment.AddedBy)
             .Include(item => item.Deliverable!.Rounds).ThenInclude(round => round.Verdicts)
+            .Include(item => item.Deliverable!.Rounds).ThenInclude(round => round.Asks)
             .Include(item => item.Deliverable!.Reviewers)
             .AsSplitQuery()
             .Where(item => item.TaskId == task.Id)
@@ -33,6 +34,7 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews revi
         new(actor.PersonId, await MayWriteAsync(task, cancellationToken), canChangeTask, task.IsClosed)
         {
             IsClosedByReview = task.IsClosed && (await reviews.FindAsync(task.Id, cancellationToken))?.IsClosing(task.Status) == true,
+            AssigneeId = task.AssigneeId,
         };
 
     public async Task<IReadOnlySet<long>> ReadFixedAttachmentIdsAsync(TaskItem task, CancellationToken cancellationToken) =>

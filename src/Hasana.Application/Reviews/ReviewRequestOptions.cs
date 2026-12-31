@@ -40,19 +40,19 @@ public sealed record ReviewRequestOptions(
             StandIns = askable.StandIns,
         };
 
-    /// <summary>The ids of those required on the deliverable with <paramref name="deliverableId" />, null for a new one, none of them its Author with <paramref name="authorId" />: each Required reviewer, or whoever stands in for them.</summary>
-    public IReadOnlyList<long> RequiredOn(long? deliverableId, long? authorId)
+    /// <summary>The ids of those required on the deliverable with <paramref name="deliverableId" />, null for a new one, none of them one of <paramref name="ownerIds" />, whose own work it is: each Required reviewer, or whoever stands in for them.</summary>
+    public IReadOnlyList<long> RequiredOn(long? deliverableId, IReadOnlyCollection<long> ownerIds)
     {
-        List<StandIn> standIns = StandInsOn(deliverableId, authorId).ToList();
-        return Required.Select(person => person.Id).Where(id => id != authorId && standIns.TrueForAll(standIn => standIn.RequiredId != id))
+        List<StandIn> standIns = StandInsOn(deliverableId, ownerIds).ToList();
+        return Required.Select(person => person.Id).Where(id => !ownerIds.Contains(id) && standIns.TrueForAll(standIn => standIn.RequiredId != id))
             .Concat(standIns.Select(standIn => standIn.Person.Id))
             .Distinct()
             .ToList();
     }
 
-    /// <summary>The Required reviewers who can no longer review the deliverable with <paramref name="deliverableId" />, null for a new one, none of them its Author with <paramref name="authorId" />, and have nobody standing in for them.</summary>
-    public IReadOnlyList<PersonSummary> UnableOn(long? deliverableId, long? authorId) =>
-        UnableRequired.Where(person => person.Id != authorId && StandInsOn(deliverableId, authorId).All(standIn => standIn.RequiredId != person.Id)).ToList();
+    /// <summary>The Required reviewers who can no longer review the deliverable with <paramref name="deliverableId" />, null for a new one, none of them one of <paramref name="ownerIds" />, whose own work it is, and have nobody standing in for them.</summary>
+    public IReadOnlyList<PersonSummary> UnableOn(long? deliverableId, IReadOnlyCollection<long> ownerIds) =>
+        UnableRequired.Where(person => !ownerIds.Contains(person.Id) && StandInsOn(deliverableId, ownerIds).All(standIn => standIn.RequiredId != person.Id)).ToList();
 
     /// <summary><paramref name="asking" /> with everyone and everything the ids of <paramref name="form" /> stand for among the options.</summary>
     public DeliverableAsking Naming(DeliverableForm form, DeliverableAsking asking) => asking with
@@ -63,9 +63,9 @@ public sealed record ReviewRequestOptions(
         Kind = Kinds.FirstOrDefault(kind => kind.Id == form.KindId) is { } kind ? DeliverableKindSummary.From(kind) : null,
     };
 
-    /// <summary>Those standing in on the deliverable with <paramref name="deliverableId" /> while its Author has <paramref name="authorId" />.</summary>
-    private IEnumerable<StandIn> StandInsOn(long? deliverableId, long? authorId) =>
-        StandIns.Where(standIn => standIn.DeliverableId == deliverableId && standIn.Person.Id != authorId && standIn.RequiredId != authorId);
+    /// <summary>Those standing in on the deliverable with <paramref name="deliverableId" /> while it is the own work of those with <paramref name="ownerIds" />.</summary>
+    private IEnumerable<StandIn> StandInsOn(long? deliverableId, IReadOnlyCollection<long> ownerIds) =>
+        StandIns.Where(standIn => standIn.DeliverableId == deliverableId && !ownerIds.Contains(standIn.Person.Id) && !ownerIds.Contains(standIn.RequiredId));
 }
 
 /// <summary>Whom a review of a task may be asked of, and with which Review types, each as <see cref="ReviewRequestOptions" /> names it.</summary>

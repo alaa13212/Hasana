@@ -197,7 +197,7 @@
     /// <summary>The Expected deliverables that approval may be asked of and that the request leaves out; none when it changes the one the task has.</summary>
     private IEnumerable<ExpectedDeliverableView> LeftOut => Request.Deliverables.Any(part => part.Id is not null)
         ? []
-        : Detail.Expected.Items.Where(item => item is { State: ExpectedState.Missing, Rights.CanAsk: true } && Request.Deliverables.All(part => part.ExpectedId != item.Id));
+        : Detail.Expected.Items.Where(item => item.IsAskable && Request.Deliverables.All(part => part.ExpectedId != item.Id));
 
     /// <summary>Whether the request asks about more than one deliverable.</summary>
     private bool IsOneOfSeveral => Request.Deliverables.Count > 1;
@@ -210,8 +210,30 @@
     private RenderFragment AddButton =>
         @<button id="@ADD_ID" type="button" class="btn btn-ghost btn-sm add-deliverable" @onclick="Add">
             <Icon Name="IconName.Plus" Class="size-4"/>
-            @Localizer[Detail.Expected.Items.Count > 0 ? "AnotherDeliverable" : "AddDeliverable"]
+            @Localizer[Detail.Expected.HasItems ? "AnotherDeliverable" : "AddDeliverable"]
         </button>;
+
+    /// <summary>Asks approval of <paramref name="item" /> too, or moves the focus to where it is asked.</summary>
+    public void AddItem(ExpectedDeliverableView item)
+    {
+        int index = Request.Deliverables.FindIndex(part => part.ExpectedId == item.Id);
+        if (index < 0)
+        {
+            DeliverableForm added = DeliverableForm.For(item, Review);
+            added.DueDate = DefaultDue;
+            _items[item.Id] = item;
+            _named.Add(added);
+            NameApprover(added);
+            Seat(added);
+            index = Request.Deliverables.Count;
+            Request.Deliverables.Add(added);
+            Form.NotifyFieldChanged(RequiredField);
+        }
+
+        _focus.Ask(PartIdOf(index));
+        StateHasChanged();
+        OnPartsChanged.InvokeAsync();
+    }
 
     /// <summary>What the deliverable is called, marked optional while it may be left empty.</summary>
     private RenderFragment NameField(int index, DeliverableForm part) =>
@@ -255,7 +277,7 @@
                 Prefill(() => NameApprover(part));
         }
 
-        if ((Review is null || Detail.Expected.Items.Count > 0) && !IsTyped && _suggested is null && Request.Deliverables is [{ Id: null, ExpectedId: null, TypeId: null, TeamId: null, ReviewerIds.Count: 0, IsPullRequest: false } plain] && Options is { Required.Count: 0, SuggestedId: { } suggestedId })
+        if ((Review is null || Detail.Expected.HasItems) && !IsTyped && _suggested is null && Request.Deliverables is [{ Id: null, ExpectedId: null, TypeId: null, TeamId: null, ReviewerIds.Count: 0, IsPullRequest: false } plain] && Options is { Required.Count: 0, SuggestedId: { } suggestedId })
         {
             _suggested = plain;
             Prefill(() => plain.ReviewerIds = [suggestedId]);
@@ -277,7 +299,7 @@
 
     /// <summary>The Expected deliverable that a deliverable is asked for or that follows it; null for none.</summary>
     private ExpectedDeliverableView? ItemOf(DeliverableForm part) =>
-        part.ExpectedId is { } id ? _items.GetValueOrDefault(id) : part.Id is { } deliverableId ? Detail.Expected.Items.FirstOrDefault(item => item.DeliverableId == deliverableId) : null;
+        part.ExpectedId is { } id ? _items.GetValueOrDefault(id) : Detail.Expected.StandingAs(part.Id);
 
     /// <summary>Why approval of <paramref name="item" /> can no longer be asked.</summary>
     private string EndingOf(ExpectedDeliverableView item) => Localizer.ExpectedEnding(Detail.Expected.Items.FirstOrDefault(own => own.Id == item.Id)?.State);
@@ -293,28 +315,6 @@
             part.TeamId = party.Id;
         else if (party is not null)
             part.ReviewerIds = [party.Id];
-    }
-
-    /// <summary>Asks approval of <paramref name="item" /> too, or moves the focus to where it is asked.</summary>
-    public void AddItem(ExpectedDeliverableView item)
-    {
-        int index = Request.Deliverables.FindIndex(part => part.ExpectedId == item.Id);
-        if (index < 0)
-        {
-            DeliverableForm added = DeliverableForm.For(item, Review);
-            added.DueDate = DefaultDue;
-            _items[item.Id] = item;
-            _named.Add(added);
-            NameApprover(added);
-            Seat(added);
-            index = Request.Deliverables.Count;
-            Request.Deliverables.Add(added);
-            Form.NotifyFieldChanged(RequiredField);
-        }
-
-        _focus.Ask(PartIdOf(index));
-        StateHasChanged();
-        OnPartsChanged.InvokeAsync();
     }
 
     /// <summary>Whether the request is refused while the deliverable has no name.</summary>
@@ -337,21 +337,22 @@
 
     private DateOnly? DefaultDue => Calendar?.AddWorkingDays(Calendar.Today, ReviewDue.DEFAULT_WORKING_DAYS);
 
-    /// <summary>The Required reviewers, or those who stand in for them, a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round or is asking.</summary>
+    /// <summary>The Required reviewers, or those who stand in for them, a deliverable cannot leave out: none when it is optional, and never whoever submitted its current round, is asking or is to deliver it.</summary>
     private IReadOnlyList<long> RequiredOn(DeliverableForm part)
     {
         if (part.IsOptional || part.IsPullRequest)
             return [];
 
-        return Options.RequiredOn(StandingIdOf(part), AuthorIdOf(part)).Where(id => id != Me?.Id).ToList();
+        return Options.RequiredOn(StandingIdOf(part), OwnersOf(part)).Where(id => id != Me?.Id).ToList();
     }
 
-    /// <summary>The id of whoever submitted the current round of a deliverable being changed; the signed-in person's for one asked now.</summary>
-    private long? AuthorIdOf(DeliverableForm part) => Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id ?? Me?.Id;
+    /// <summary>The ids of those whose own work a deliverable is: whoever submitted the current round of one being changed, or asks about it now, and for an Expected deliverable the assignee.</summary>
+    private IReadOnlyList<long> OwnersOf(DeliverableForm part) =>
+        Detail.OwnersOf(ItemOf(part), Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == part.Id)?.Rounds[^1].Author.Id ?? Me?.Id);
 
     /// <summary>The Required reviewers who can no longer review and so are not asked about a deliverable that takes them.</summary>
     private IReadOnlyList<PersonSummary> UnableOn(DeliverableForm part) =>
-        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(StandingIdOf(part), AuthorIdOf(part)).Where(person => person.Id != Me?.Id).ToList();
+        part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(StandingIdOf(part), OwnersOf(part)).Where(person => person.Id != Me?.Id).ToList();
 
     /// <summary>The id of the Deliverable whose next round <paramref name="part" /> asks for or that it changes; null for a new one.</summary>
     private long? StandingIdOf(DeliverableForm part) => AskedOf(part)?.Id ?? (part.ExpectedId is null ? null : ItemOf(part)?.DeliverableId);

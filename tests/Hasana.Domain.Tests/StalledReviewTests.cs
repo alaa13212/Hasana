@@ -80,13 +80,13 @@ public sealed class StalledReviewTests
         deliverable.Hand(new ReviewHandOff(SARA, OMAR, NOW) { RequiredIds = [SARA] });
 
         ReviewRequirement both = new([SARA], new HashSet<long> { SARA, OMAR });
-        Assert.Equal([OMAR], both.SeatsOn(deliverable, MONA));
-        Assert.Equal([SARA], both.SeatsOn(null, MONA));
-        Assert.Equal([SARA], new ReviewRequirement([SARA], new HashSet<long> { SARA }).SeatsOn(deliverable, MONA));
-        Assert.Empty(new ReviewRequirement([], new HashSet<long>()).SeatsOn(deliverable, MONA));
+        Assert.Equal([OMAR], both.SeatsOn(deliverable, [MONA]));
+        Assert.Equal([SARA], both.SeatsOn(null, [MONA]));
+        Assert.Equal([SARA], new ReviewRequirement([SARA], new HashSet<long> { SARA }).SeatsOn(deliverable, [MONA]));
+        Assert.Empty(new ReviewRequirement([], new HashSet<long>()).SeatsOn(deliverable, [MONA]));
 
         ReviewRequirement neither = new([SARA], new HashSet<long>());
-        Assert.Empty(neither.SeatsOn(deliverable, MONA));
+        Assert.Empty(neither.SeatsOn(deliverable, [MONA]));
         Assert.Equal([SARA], neither.UnableOn(deliverable, MONA));
         Assert.Empty(new ReviewRequirement([SARA], new HashSet<long> { OMAR }).UnableOn(deliverable, MONA));
     }
@@ -113,7 +113,7 @@ public sealed class StalledReviewTests
         deliverable.Hand(new ReviewHandOff(OMAR, LINA, NOW) { RequiredIds = [SARA, OMAR] });
 
         Assert.Equal([SARA, OMAR], deliverable.Reviewers[0].StandsInForIds);
-        Assert.Equal([LINA], new ReviewRequirement([SARA, OMAR], new HashSet<long> { SARA, OMAR, LINA }).SeatsOn(deliverable, MONA));
+        Assert.Equal([LINA], new ReviewRequirement([SARA, OMAR], new HashSet<long> { SARA, OMAR, LINA }).SeatsOn(deliverable, [MONA]));
     }
 
     private static (WorkReview Review, Deliverable Deliverable) AskedOfSaraAndOmar(DeliverableTerms terms)

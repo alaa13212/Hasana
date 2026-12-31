@@ -24,8 +24,11 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether any Decision request is open.</summary>
     public bool HasOpenDecision => DecisionRequests.Any(decision => decision.IsOpen);
 
-    /// <summary>Whether the task waits on reviewers or a decider and nothing is back with the assignee, which pauses its Due date.</summary>
-    public bool IsAwaited => !IsStalled && Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
+    /// <summary>The Expected deliverables of the task, with their kinds.</summary>
+    public IReadOnlyList<ExpectedDeliverable> Expected { get; init; } = [];
+
+    /// <summary>Whether the task waits on reviewers or a decider and nothing is back or left with the assignee, which pauses its Due date.</summary>
+    public bool IsAwaited => !IsStalled && !Expected.Any(item => item.IsLeftToDeliver) && Work is not { IsBackWithAssignee: true } && (Work is { IsWaiting: true } || IsWaitingForDecision);
 
     /// <summary>
     ///     The status the reviews give the task: that of a Work review that sent the work back, else Approved once the review approves (unless that approval returned the task along its Request chain) and
@@ -57,6 +60,9 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public bool IsWorkApproved => Work is { Outcome: ReviewOutcome.Approved, IsStanding: true };
 
     private IEnumerable<IStallable> Stallables => (Work?.Deliverables ?? []).Concat<IStallable>(DecisionRequests);
+
+    /// <summary>The Expected deliverable that stands as <paramref name="deliverable" />, also one marked Not needed since; null for none.</summary>
+    public ExpectedDeliverable? ExpectedAs(Deliverable? deliverable) => deliverable is null ? null : Expected.FirstOrDefault(item => item.Deliverable == deliverable);
 
     /// <summary>
     ///     The name of the one Review type that all a task in <paramref name="status" /> waits for was asked with, which shows in place of

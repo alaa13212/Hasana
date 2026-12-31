@@ -31,7 +31,7 @@ internal sealed class StatusChangeUndoPart(
     IMilestoneNews milestones,
     IQuestionAnswers answers,
     IJobQueue jobs,
-    IExpectedMoves expected,
+    IExpectedFollowUp expected,
     TimeProvider clock) : ITaskUndoPart
 {
 

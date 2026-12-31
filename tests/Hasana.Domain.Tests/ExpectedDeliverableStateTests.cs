@@ -146,14 +146,19 @@ public sealed class ExpectedDeliverableStateTests
         Assert.False(new CarriedKind(DeliverableCarries.Link, "figma.com").Takes(null));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Any_work_fills_an_item_of_no_kind_once_somebody_is_to_approve_it(bool hasApprover) =>
+        Assert.Equal(hasApprover, new OfferedWork(string.Empty, HasFiles: false, IsPullRequest: false).Fills(null, hasApprover));
+
     /// <summary>An item whose Deliverable waits for its review.</summary>
     private static ExpectedDeliverable InReview()
     {
         Deliverable deliverable = new();
         deliverable.Rounds.Add(new ReviewRound());
         ExpectedDeliverable item = new() { Name = "Hero", NamedApprover = ExpectedApprover.Person(1) };
-        item.Become(deliverable);
-        item.Follow();
+        item.Ask(deliverable);
         return item;
     }
 }

@@ -4,16 +4,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
-using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -29,8 +26,6 @@ internal sealed class ExpectedDeliverableService(
     IDeliverableKinds kinds,
     ITaskReviewers reviewers,
     ITaskReviews reviews,
-    IActivityLog activity,
-    INoticeProducer notices,
     IChangeActor actor,
     ISharedReads reads) : IExpectedDeliverableService
 {
@@ -58,20 +53,13 @@ internal sealed class ExpectedDeliverableService(
 
             Writing writing = new(task, item, form);
             await SetKindAsync(writing, cancellationToken);
-            if (item.State == ExpectedState.SentBack)
-            {
-                await reviews.FindAsync(task.Id, cancellationToken);
-                item.Follow();
-            }
-
             await SetApproverAsync(writing, cancellationToken);
             item.Name = form.Name.Trim();
             item.Note = form.Note.Trim();
-            if (form.Id is not null && db.Entry(item).State == EntityState.Unchanged)
-                return;
-
-            activity.Record(task, ActivityChange.OfExpected(form.Id is null ? ActivityKind.ExpectedDeliverableAdded : ActivityKind.ExpectedDeliverableChanged, item.GoesBy));
-            await notices.ProduceExpectedChangedAsync(task, cancellationToken);
+            if (form.Id is null)
+                await moves.AddAsync(item, cancellationToken);
+            else if (db.Entry(item).State != EntityState.Unchanged)
+                await moves.ChangeAsync(item, cancellationToken);
         }, cancellationToken);
     }
 
@@ -87,7 +75,7 @@ internal sealed class ExpectedDeliverableService(
 
     public Task HandOverAsync(HandOverForm form, CancellationToken cancellationToken) => ChangeAsync(form.Expected, async (item, viewer) =>
     {
-        (form.DeliverableId is null ? item.CheckHandOver(viewer) : item.CheckMarkNotNeeded(viewer))?.ToRefusal().Throw();
+        (form.DeliverableId is null ? item.CheckHandOver(viewer) : item.CheckFill(viewer))?.ToRefusal().Throw();
         HandedWork work = form.DeliverableId is { } deliverableId ? new HandedWork(Deliverable: await RequireDeliverableAsync(item.Task, deliverableId, cancellationToken))
             : form.AttachmentId is { } attachmentId ? new HandedWork(Attachment: await RequireAttachmentAsync(item.TaskId, attachmentId, cancellationToken))
             : default;

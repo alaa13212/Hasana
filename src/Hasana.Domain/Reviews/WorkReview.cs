@@ -31,7 +31,7 @@ public sealed class WorkReview : ITaskScoped
 
     public TaskItem Task { get; set; } = null!;
 
-    /// <summary>What the deliverables that are not optional come to together: a Reject outranks Request changes, and all of them must be approved.</summary>
+    /// <summary>What the deliverables that are not optional come to together: a Reject outranks Request changes, and all of them must be approved; pending when there are none.</summary>
     public ReviewOutcome Outcome
     {
         get
@@ -43,7 +43,7 @@ public sealed class WorkReview : ITaskScoped
             if (outcomes.Contains(ReviewOutcome.ChangesRequested))
                 return ReviewOutcome.ChangesRequested;
 
-            return outcomes.All(outcome => outcome == ReviewOutcome.Approved) ? ReviewOutcome.Approved : ReviewOutcome.Pending;
+            return outcomes.Count > 0 && outcomes.All(outcome => outcome == ReviewOutcome.Approved) ? ReviewOutcome.Approved : ReviewOutcome.Pending;
         }
     }
 
@@ -276,6 +276,29 @@ public sealed class WorkReview : ITaskScoped
         bool isOpen = !status.IsClosed();
         bool isSentBack = Required.Any(deliverable => deliverable.IsSentBack);
         SetEnd(Deliverables.Where(deliverable => !deliverable.IsOver && !(isOpen && (isSentBack || deliverable.IsSentBack))).ToList(), now);
+    }
+
+    /// <summary>Notes that <paramref name="deliverable" /> is no longer needed: unless it is approved, its round ends at <paramref name="now" /> and the review does without it.</summary>
+    public void SetAside(Deliverable deliverable, DateTimeOffset now)
+    {
+        if (deliverable.Outcome == ReviewOutcome.Approved)
+            return;
+
+        deliverable.IsOptional = true;
+        if (deliverable.IsOver)
+            NoteChange();
+        else
+            SetEnd([deliverable], now);
+    }
+
+    /// <summary>Notes that <paramref name="deliverable" />, set aside before, is needed again: the review waits for it, and a round that sent it back stands open again.</summary>
+    public void TakeUp(Deliverable deliverable)
+    {
+        deliverable.IsOptional = false;
+        if (deliverable.IsSentBack)
+            SetEnd([deliverable], null);
+        else
+            NoteChange();
     }
 
     /// <summary>Opens the ended current rounds of <paramref name="deliverables" /> again as they stood.</summary>

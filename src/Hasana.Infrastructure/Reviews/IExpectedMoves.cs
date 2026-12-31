@@ -5,20 +5,20 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Reviews;
 
-/// <summary>Moves the Expected deliverables of a task from one state to another or off the list, once the caller may, within an open change holding the task: records each move and tells whom it concerns. The items it takes have their task and kind loaded.</summary>
+/// <summary>Moves the Expected deliverables of a task from one state to another or off the list, once the caller may, within an open change holding the task: records each move, has the review and the Due date of the task follow, and tells whom it concerns. The items it takes have their task and kind loaded.</summary>
 internal interface IExpectedMoves
 {
     /// <summary>The Expected deliverable of <paramref name="task" /> with <paramref name="id" />, refused unless it may be handed over now; also refuses with <see cref="Refusal.UnknownExpectedDeliverable" />.</summary>
     Task<ExpectedDeliverable> RequireMissingAsync(TaskItem task, long id, CancellationToken cancellationToken);
 
+    /// <summary>Puts <paramref name="item" />, just added to the database context, on the list and tells the assignee.</summary>
+    Task AddAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
+
+    /// <summary>Takes over what the asking side changed on <paramref name="item" />, which stands as its Deliverable no longer when that does not suit it any more, and tells the assignee.</summary>
+    Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
+
     /// <summary>Hands <paramref name="item" /> over as <paramref name="work" />, refused unless its kind carries that, and tells the asking side when it was the last one missing.</summary>
     Task HandOverAsync(ExpectedDeliverable item, HandedWork work, CancellationToken cancellationToken);
-
-    /// <summary>
-    ///     Has the Expected deliverables of <paramref name="task" /> that stand as Deliverables follow what <paramref name="transition" /> made of their reviews, and tells the
-    ///     asking side when the last one missing is approved.
-    /// </summary>
-    Task FollowAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken);
 
     /// <summary>Makes <paramref name="item" />, handed over before, missing again.</summary>
     Task TakeBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken);

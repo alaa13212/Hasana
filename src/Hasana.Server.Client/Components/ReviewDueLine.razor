@@ -1,0 +1,24 @@
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Deliverable is { IsPending: true, DueDate: { } due })
+{
+    <p id="deliverable-due-@Deliverable.Id" class="@($"review-due {(Deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]
+        @if (Deliverable is { IsLate: true, PullRequest.IsDeciding: true })
+        {
+            <span class="late-note">· @Localizer["Late"]</span>
+        }
+    </p>
+}
+
+@code {
+    /// <summary>The Deliverable by whose Review due date its reviewers are to answer, and that it is late where no reviewer's line says so; nothing shows once its round is over.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+}

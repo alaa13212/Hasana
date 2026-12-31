@@ -72,6 +72,10 @@ public sealed class ExpectedDeliverable : ITaskScoped
     [NotMapped]
     public bool IsFollowing => State != ExpectedState.NotNeeded && (Deliverable is not null || DeliverableId is not null || State is ExpectedState.InReview or ExpectedState.SentBack);
 
+    /// <summary>Whether it is left with the assignee now, by the review of its Deliverable where that is loaded: needed, and missing or sent back.</summary>
+    [NotMapped]
+    public bool IsLeftToDeliver => State != ExpectedState.NotNeeded && (Deliverable is { } deliverable ? StateBy(deliverable) : State) is ExpectedState.Missing or ExpectedState.SentBack;
+
     /// <summary>What it goes by; needs its kind loaded.</summary>
     [NotMapped]
     public ExpectedDeliverableName GoesBy => ExpectedDeliverableName.Of(Name, Kind is null ? null : (Kind.Name, Kind.Carries));
@@ -94,11 +98,19 @@ public sealed class ExpectedDeliverable : ITaskScoped
 
     public Person? NotNeededBy { get; private set; }
 
-    /// <summary>Whether whoever is to approve it, if anybody, is asked to on <paramref name="deliverable" />.</summary>
-    public bool IsApproverAsked(Deliverable deliverable) =>
-        NamedApprover is not { } approver || (approver.IsTeam ? deliverable.TeamId == approver.Id : deliverable.IsReviewer(approver.Id));
+    /// <summary>Whether whoever is to approve it, if anybody, was asked to on the current round of <paramref name="deliverable" />, which they may have passed on since; also when GitHub decides that round.</summary>
+    public bool IsApproverAsked(Deliverable deliverable)
+    {
+        if (NamedApprover is not { } approver || deliverable.IsMirrored)
+            return true;
 
-    /// <summary>What <paramref name="viewer" /> may do with it now; needs its kind loaded.</summary>
+        bool isSeated = approver.IsTeam
+            ? deliverable.TeamId == approver.Id || deliverable.Reviewers.Any(reviewer => reviewer.TeamId == approver.Id)
+            : deliverable.IsReviewer(approver.Id);
+        return isSeated || deliverable.CurrentRound.Asks.Any(ask => (approver.IsTeam ? ask.TeamId : ask.PersonId) == approver.Id);
+    }
+
+    /// <summary>What <paramref name="viewer" /> may do with it now; needs its kind loaded, and its Deliverable with the reviewers, rounds and asks of that.</summary>
     public ExpectedRights RightsFor(ExpectedViewer viewer) => new(
         CheckChange(viewer) is null,
         CheckHandOver(viewer) is null,
@@ -106,7 +118,7 @@ public sealed class ExpectedDeliverable : ITaskScoped
         CheckMarkNotNeeded(viewer) is null,
         State == ExpectedState.NotNeeded && CheckPutBack(viewer) is null)
     {
-        CanAsk = IsReviewed && CheckAsk(viewer) is null,
+        CanAsk = (State == ExpectedState.SentBack ? IsAskedAnewBy(viewer) : IsReviewed) && CheckAsk(viewer) is null,
     };
 
     /// <summary>Why <paramref name="viewer" /> may not change or remove it; null when they may.</summary>
@@ -118,8 +130,11 @@ public sealed class ExpectedDeliverable : ITaskScoped
         _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} may be changed."),
     };
 
-    /// <summary>Why <paramref name="viewer" /> may not hand it over; null when they may. Needs its kind loaded.</summary>
-    public ExpectedDenial? CheckHandOver(ExpectedViewer viewer) => CheckMarkNotNeeded(viewer) ?? (IsReviewed ? ExpectedDenial.NeedsReview : null);
+    /// <summary>Why <paramref name="viewer" /> may not hand it over without a review; null when they may. Needs its kind loaded.</summary>
+    public ExpectedDenial? CheckHandOver(ExpectedViewer viewer) => CheckFill(viewer) ?? (IsReviewed ? ExpectedDenial.NeedsReview : null);
+
+    /// <summary>Why <paramref name="viewer" /> may not hand it over as a Deliverable of its task, whatever its review; null when they may.</summary>
+    public ExpectedDenial? CheckFill(ExpectedViewer viewer) => viewer.CheckDeliver() ?? CheckLeftToDeliver();
 
     /// <summary>Why <paramref name="viewer" /> may not take it back; null when they may.</summary>
     public ExpectedDenial? CheckTakeBack(ExpectedViewer viewer) => viewer.CheckDeliver();
@@ -151,8 +166,16 @@ public sealed class ExpectedDeliverable : ITaskScoped
         Attachment = attachment;
     }
 
-    /// <summary>Has the review of <paramref name="deliverable" /> say where it stands from now on, once <see cref="Follow" /> is called.</summary>
-    public void Become(Deliverable deliverable) => Deliverable = deliverable;
+    /// <summary>Hands it over as <paramref name="deliverable" />, whose review says where it stands from now on. Needs what <see cref="Follow" /> needs.</summary>
+    public void HandOver(Deliverable deliverable)
+    {
+        (AttachmentId, Attachment) = (null, null);
+        Deliverable = deliverable;
+        Follow();
+    }
+
+    /// <summary>Stands in review as <paramref name="deliverable" />, whose round was just asked for.</summary>
+    public void Ask(Deliverable deliverable) => (Deliverable, State) = (deliverable, ExpectedState.InReview);
 
     /// <summary>
     ///     Stands as the review of its Deliverable, whose reviewers and rounds with their verdicts and attachments are loaded, says, and missing without one or when the
@@ -160,12 +183,19 @@ public sealed class ExpectedDeliverable : ITaskScoped
     /// </summary>
     public void Follow()
     {
-        if (Deliverable is { } deliverable && IsSuitedBy(deliverable))
-            State = VerdictRule.ExpectedStateOf(deliverable.Outcome, deliverable.IsOver);
-        else
-            State = ExpectedState.Missing;
-
+        State = Deliverable is { } deliverable ? StateBy(deliverable) : ExpectedState.Missing;
         (NotNeededReason, NotNeededById, NotNeededBy) = (null, null, null);
+    }
+
+    /// <summary>Stands as its Deliverable no longer when that is not what it expects any more, and is missing then unless it is Not needed. Needs what <see cref="Follow" /> needs.</summary>
+    public void LeaveUnsuited()
+    {
+        if (Deliverable is not { } deliverable || IsSuitedBy(deliverable))
+            return;
+
+        (DeliverableId, Deliverable) = (null, null);
+        if (State != ExpectedState.NotNeeded)
+            State = ExpectedState.Missing;
     }
 
     /// <summary>Marks it Not needed for <paramref name="reason" />, as the person with <paramref name="personId" />.</summary>
@@ -188,6 +218,20 @@ public sealed class ExpectedDeliverable : ITaskScoped
         ExpectedState.InReview => ExpectedDenial.InReview,
         _ => throw new InvalidOperationException($"No rule says whether an Expected deliverable that is {State} is left to deliver."),
     };
+
+    /// <summary>Whether <paramref name="viewer" /> asks for its next round with a request that names its reviewers: the last round asked the assignee, or did not ask whoever is to approve it. Never for another of its reviewers.</summary>
+    private bool IsAskedAnewBy(ExpectedViewer viewer)
+    {
+        if (Deliverable is not { } deliverable)
+            return false;
+
+        bool isAssigneeAsked = viewer.AssigneeId is { } assigneeId && deliverable.IsReviewer(assigneeId);
+        bool isReviewing = viewer.PersonId is { } personId && personId != viewer.AssigneeId && deliverable.IsReviewer(personId);
+        return !isReviewing && (isAssigneeAsked || !IsApproverAsked(deliverable));
+    }
+
+    /// <summary>Where the review of <paramref name="deliverable" /> has it stand.</summary>
+    private ExpectedState StateBy(Deliverable deliverable) => IsSuitedBy(deliverable) ? VerdictRule.ExpectedStateOf(deliverable.Outcome, deliverable.IsOver) : ExpectedState.Missing;
 
     /// <summary>Whether <paramref name="deliverable" /> was asked as its kind or carries what its kind does.</summary>
     private bool IsSuitedBy(Deliverable deliverable) => Kind is not { } kind || deliverable.KindId == kind.Id || kind.Carried.Takes(OfferedWork.HeldBy(deliverable));

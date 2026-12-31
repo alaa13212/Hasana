@@ -1,0 +1,47 @@
+@inherits ReviewedPartBase
+@using Hasana.Application.Attachments
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+@* What else a person does with a Deliverable: adding a file or a link to its round, or to the task once the round takes none, passing its review on or back, and changing the verdict they gave. *@
+@if (Shown.CanAttach || Part.Work.HasBeenAttachable)
+{
+    <AttachmentAdder Id="@($"round-attach-{Shown.Id}")" IsCompact="true" OnChanged="Part.Acts.OnChanged" DialogSection="@Part.LinkSection"
+                     Instead="@(Shown.CanAttach ? null : new AttachmentPlace { TaskId = Part.Detail.Id })"
+                     Place="@(new AttachmentPlace { TaskId = Part.Detail.Id, DeliverableId = Shown.Id, Round = Shown.Rounds[^1].Number })"/>
+}
+@if (Deliverable.CanChangeVerdict && !Part.Work.IsChangingVerdict)
+{
+    <ActionButton Id="@ChangeVerdictIdOf(Deliverable.Id)" Class="btn-ghost btn-sm" Text="@Localizer["ChangeVerdict"]" AriaLabel="@ChangeVerdictName" OnClick="Part.Acts.OnChangingVerdict"/>
+}
+@if (Deliverable.CanHand && Part.Work.HandParties.Count > 0)
+{
+    <AskedPicker Id="@($"hand-review-{Deliverable.Id}")" Label="@Localizer["HandReview"]" ButtonClass="btn btn-ghost btn-sm" Parties="Part.Work.HandParties" OnPick="Part.Acts.OnHand">
+        <Face><span>@Localizer["HandReview"]</span></Face>
+    </AskedPicker>
+}
+@if (Deliverable.CanDecline)
+{
+    string commentId = $"decline-review-comment-{Deliverable.Id}";
+    DeclineReviewForm declineForm = Part.Work.Declining;
+    <InlineForm Id="@($"decline-review-{Deliverable.Id}")" Title="@Localizer["DeclineReview"]" SubmitText="@Localizer["DeclineAction"]" ButtonIcon="IconName.Close" FocusId="@commentId"
+                Model="declineForm" Send="Part.Acts.Decline" OnAccepted="Part.Acts.OnChanged">
+        <TextField Id="@commentId" Label="@Localizer["CannotReviewReason"]" IsWrapping="true" MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="declineForm.Comment"/>
+    </InlineForm>
+}
+
+@code {
+    /// <summary>The Deliverable as it shows.</summary>
+    private DeliverableView Shown => Part.Deliverable;
+
+    /// <summary>The Deliverable as it was last read.</summary>
+    private DeliverableView Deliverable => Part.Read;
+
+    /// <summary>What the button that changes the verdict is called beside those of others; null for the only one.</summary>
+    private string? ChangeVerdictName => Part.Detail.Review is { Deliverables.Count: > 1 } ? Localizer["ChangeVerdictOn", Part.Title.Isolated()].Value : null;
+
+    /// <summary>The element id of the button that changes the verdict on the Deliverable with <paramref name="deliverableId" />.</summary>
+    public static string ChangeVerdictIdOf(long deliverableId) => $"change-verdict-{deliverableId}";
+}

@@ -142,6 +142,9 @@
 
     private object Model => ModelOf(Picked);
 
+    /// <summary>The Expected deliverables the person may ask approval of.</summary>
+    private IEnumerable<ExpectedDeliverableView> Askable => Detail.Expected.Items.Where(item => item.IsAskable);
+
     /// <summary>What is left to answer first, or the note of a review that can no longer be asked; null when the request can be sent as it is, or while what it offers is not read.</summary>
     private string? FocusId => Model switch
     {
@@ -155,12 +158,12 @@
     };
 
     /// <summary>Whether the person may ask for a review on <paramref name="task" />, which on one its review closed takes an Expected deliverable still to ask about; false while its review is known but not read.</summary>
-    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.IsReviewUnread && (!task.Status.IsClosed() || task.Expected.Items.Any(item => item.Rights.CanAsk));
+    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.IsReviewUnread && (!task.Status.IsClosed() || task.Expected.Items.Any(item => item.IsAskable));
 
     /// <summary>The key of the words that open the form for <paramref name="task" />, and head it: for a decision when only that is left to ask for.</summary>
     public static string NameKeyOf(TaskDetail task) => task.IsOnlyDecisionLeft ? DECIDE_KEY : ASK_KEY;
 
-    /// <summary>Opens the form, with every missing Expected deliverable that has an approver, or moves focus to it when it is open.</summary>
+    /// <summary>Opens the form, with every Expected deliverable to ask approval of that has an approver, or moves focus to it when it is open.</summary>
     public Task OpenAsync()
     {
         Begin(Askable.Where(item => item.Approver is not null));
@@ -214,7 +217,7 @@
     }
 
     /// <summary>Whether a review was requested that leaves no room for <paramref name="choice" />.</summary>
-    private bool IsTaken(Choice choice) => choice.TypeId is { } typeId ? _options.Types.Any(type => type.Id == typeId && type.IsPending) : choice.Kind == ReviewKind.WorkReview && Detail.Review is not null && Detail.Expected.Items.Count == 0;
+    private bool IsTaken(Choice choice) => choice.TypeId is { } typeId ? _options.Types.Any(type => type.Id == typeId && type.IsPending) : choice.Kind == ReviewKind.WorkReview && Detail.Review is not null && !Detail.Expected.HasItems;
 
     private object ModelOf(Choice choice) => _typed.TryGetValue(choice, out object? typed) ? typed : choice.Kind == ReviewKind.DecisionRequest ? _decision : _review;
 
@@ -227,9 +230,6 @@
         _choice ??= Picked;
         return OnParametersSetAsync();
     }
-
-    /// <summary>The missing Expected deliverables the person may ask approval of.</summary>
-    private IEnumerable<ExpectedDeliverableView> Askable => Detail.Expected.Items.Where(item => item is { State: ExpectedState.Missing, Rights.CanAsk: true });
 
     /// <summary>Has a form that is closed start from <paramref name="items" />.</summary>
     private void Begin(IEnumerable<ExpectedDeliverableView> items)
@@ -283,7 +283,7 @@
             {
                 Name = asked.Name,
                 IsOptional = asked.IsOptional,
-                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Where(id => id != Me?.Id).ToList(),
+                ReviewerIds = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Except(OwnersOf(asked)).ToList(),
                 TeamId = asked.Team?.Id,
                 Rule = asked.Rule,
                 ApprovalsAsked = ApprovalsAskedAgain(asked),
@@ -301,10 +301,13 @@
     /// <summary>How many approvals the next round of <paramref name="asked" /> asks for: as many as before, or as many as there are still people and a team to ask in Hasana.</summary>
     private int? ApprovalsAskedAgain(DeliverableView asked)
     {
-        IReadOnlyList<long> required = asked.IsOptional || asked.PullRequest is not null ? [] : _options.RequiredOn(asked.Id, Me?.Id);
-        int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Count(id => id != Me?.Id) + (asked.Team is null ? 0 : 1);
+        IReadOnlyList<long> required = asked.IsOptional || asked.PullRequest is not null ? [] : _options.RequiredOn(asked.Id, OwnersOf(asked));
+        int askedCount = asked.AskedAgain.Select(reviewer => reviewer.Person.Id).Union(required).Except(OwnersOf(asked)).Count() + (asked.Team is null ? 0 : 1);
         return asked.ApprovalsAsked is { } count && askedCount > 0 ? Math.Min(count, askedCount) : asked.ApprovalsAsked;
     }
+
+    /// <summary>The ids of those whose own work the next round of <paramref name="asked" /> is about when the person asks for it.</summary>
+    private IReadOnlyList<long> OwnersOf(DeliverableView asked) => Detail.OwnersOf(Detail.Expected.StandingAs(asked.Id), Me?.Id);
 
     private string TextOf(Choice choice)
     {

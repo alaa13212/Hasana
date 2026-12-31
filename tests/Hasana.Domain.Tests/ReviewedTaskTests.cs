@@ -278,6 +278,28 @@ public sealed class ReviewedTaskTests
     }
 
     [Fact]
+    public void A_sent_back_Deliverable_holds_up_the_task_only_while_its_Expected_deliverable_is_needed()
+    {
+        TaskItem task = NewTask(WorkStatus.InReview);
+        WorkReview review = NewWorkReview(SARA);
+        ExpectedDeliverable item = new() { Name = "Hero", NamedApprover = ExpectedApprover.Person(SARA) };
+        item.Ask(review.Deliverables[0]);
+        ReviewedTask reviewed = new(task, new TaskReviewState(review, [], false) { Expected = [item] });
+        reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.RequestChanges, At = NOW });
+        item.Follow();
+
+        ExpectedStanding sentBack = ExpectedStanding.Of(item);
+        item.MarkNotNeeded("Gone", OMAR);
+        ReviewTransition dismissed = reviewed.ChangeExpected([sentBack], NOW);
+        Assert.Equal((WorkStatus.ChangesRequested, WorkStatus.InProgress), (dismissed.PreviousStatus, dismissed.Status));
+
+        ExpectedStanding notNeeded = ExpectedStanding.Of(item);
+        item.Follow();
+        ReviewTransition putBack = reviewed.ChangeExpected([notNeeded], NOW);
+        Assert.Equal((WorkStatus.InProgress, WorkStatus.ChangesRequested), (putBack.PreviousStatus, putBack.Status));
+    }
+
+    [Fact]
     public void Changing_and_withdrawing_a_Decision_request_update_status_and_activity()
     {
         TaskItem task = NewTask(WorkStatus.AwaitingDecision);

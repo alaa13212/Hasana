@@ -116,18 +116,18 @@ public sealed class DeliverableForm : DueFormBase
             (ReviewerIds, TeamId, Rule, ApprovalsAsked) = before;
     }
 
-    /// <summary>What is asked about <paramref name="item" />, whose reviewers are still to be named, with the link it had when its review in <paramref name="review" />, null for none, was cancelled.</summary>
+    /// <summary>What is asked about <paramref name="item" />, whose reviewers are still to be named, with the link it had when its review in <paramref name="review" />, null for none, was cancelled or sent it back.</summary>
     public static DeliverableForm For(ExpectedDeliverableView item, WorkReviewView? review)
     {
-        DeliverableView? cancelled = review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == item.DeliverableId && deliverable is { IsOver: true, Outcome: ReviewOutcome.Pending });
+        DeliverableView? before = review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == item.DeliverableId && deliverable is { IsOver: true, Outcome: ReviewOutcome.Pending } or { Outcome: ReviewOutcome.ChangesRequested });
         return new DeliverableForm
         {
             ExpectedId = item.Id,
             KindId = item.Kind?.Id,
             Name = item.GoesBy.Name ?? string.Empty,
             IsPullRequestKind = item.Kind is { Carries: DeliverableCarries.PullRequest },
-            Link = cancelled?.Link ?? string.Empty,
-            PullRequestUrl = cancelled?.PullRequest?.Url ?? string.Empty,
+            Link = before?.Link ?? string.Empty,
+            PullRequestUrl = before?.PullRequest?.Url ?? string.Empty,
         };
     }
 

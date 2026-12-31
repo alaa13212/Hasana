@@ -42,7 +42,7 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
 
     /// <summary>A task on which one item is sent back, one waits, one is delivered and one is missing, with a Deliverable nobody expected.</summary>
     private static TaskDetail Reviewed => Bare(
-        HERO_ITEM with { State = ExpectedState.SentBack, DeliverableId = 21 },
+        HERO_ITEM with { State = ExpectedState.SentBack, Rights = new ExpectedRights { CanMarkNotNeeded = true }, DeliverableId = 21 },
         VIDEO_ITEM with { State = ExpectedState.Delivered, Rights = default, DeliverableId = 23 },
         NOTES_ITEM) with
     {
@@ -309,6 +309,137 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
         sending.SetResult(null);
         await picking;
     }
+
+    [Theory]
+    [InlineData("en", "Request approval", "Add Hero layout to the request")]
+    [InlineData("ar", "طلب الموافقة", "إضافة Hero layout إلى الطلب")]
+    public async Task What_was_sent_back_to_its_own_reviewer_is_asked_of_somebody_else(string code, string ask, string add)
+    {
+        UseLanguage(code);
+        Offer(new ReviewRequestOptions([HUDA, LINA], [], [], [], []) { Approvers = [OMAR] });
+        IRenderedComponent<TaskPane> pane = OpenPane(SentBackTo(OMAR, ASKING), HUDA);
+        Assert.Equal(ask, pane.Find($"#ask-expected-{HERO}").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#ask-again-21, #resubmit-review-21"));
+
+        await pane.Find("#request-approval-open").ClickAsync();
+        Assert.Equal(["Hero layout", "Teaser"], pane.FindAll(".asked-part-band h4").Select(title => title.TextContent));
+        await pane.Find("#remove-deliverable-0").ClickAsync();
+        await pane.WaitForAssertionAsync(() => Assert.Equal(add, Plain(pane.Find($"#ask-item-{HERO}").GetAttribute("aria-label")!)));
+        await pane.Find($"#ask-item-{HERO}").ClickAsync();
+        Assert.Empty(pane.FindAll("#deliverable-fields-1 .asked-party"));
+        AssertFitsAPhone(pane);
+        pane.Pick("review-reviewers-1", 0);
+        await pane.Find("#request-approval-form").SubmitAsync();
+
+        DeliverableForm sent = Assert.Single(Requested).Deliverables[1];
+        Assert.Equal((HERO, LINA.Id), (sent.ExpectedId!.Value, Assert.Single(sent.ReviewerIds)));
+    }
+
+    [Theory]
+    [InlineData("en", "Lina approves it")]
+    [InlineData("ar", "بموافقة Lina")]
+    public void What_was_sent_back_names_its_approver_when_its_review_asked_somebody_else(string code, string approves)
+    {
+        UseLanguage(code);
+        DeliverableView asked = SentBack(HUDA);
+
+        IRenderedComponent<TaskPane> replaced = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = default, DeliverableId = 21, Approver = ExpectedApproverView.From(LINA) }) with { Review = ReviewOf(asked) });
+        Assert.Equal(approves, Plain(replaced.Find("#expected-list .expected-approver").TextContent));
+
+        IRenderedComponent<TaskPane> same = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = default, DeliverableId = 21 }) with { Review = ReviewOf(asked) });
+        Assert.Empty(same.FindAll(".expected-approver"));
+    }
+
+    [Theory]
+    [InlineData("en", "Required")]
+    [InlineData("ar", "إلزامي")]
+    public async Task A_Required_reviewer_who_is_the_assignee_is_asked_about_other_work_only(string code, string required)
+    {
+        UseLanguage(code);
+        Offer(new ReviewRequestOptions([OMAR, LINA], [OMAR], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM) with { Assignee = OMAR }, HUDA);
+
+        await pane.Find($"#ask-expected-{VIDEO}").ClickAsync();
+        Assert.Contains("Lina", pane.Find("#deliverable-fields-0 .ask-sentence").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(required, pane.Find("#deliverable-fields-0").TextContent, StringComparison.Ordinal);
+        await pane.Find("#add-deliverable").ClickAsync();
+        Assert.Contains(required, pane.Find("#deliverable-fields-1").TextContent, StringComparison.Ordinal);
+        await pane.Find("#remove-deliverable-1").ClickAsync();
+        await pane.Find("#request-approval-form").SubmitAsync();
+
+        Assert.Equal([LINA.Id], Assert.Single(Assert.Single(Requested).Deliverables).ReviewerIds);
+    }
+
+    [Fact]
+    public async Task Putting_back_what_was_sent_back_shows_it_sent_back_at_once()
+    {
+        TaskCompletionSource<object?> sending = Server.Hold<IExpectedDeliverableService>(service => service.PutBackAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = OpenPane(Dismissed(SentBack(HUDA)));
+
+        Task puttingBack = pane.Find($"#put-back-expected-{HERO}").ClickAsync();
+
+        await pane.WaitForAssertionAsync(() => Assert.Equal("Sent back", pane.Find("#expected-list .sr-only").TextContent));
+        sending.SetResult(null);
+        await puttingBack;
+    }
+
+    [Fact]
+    public async Task Editing_the_request_leaves_out_what_is_Not_needed_and_the_assignee()
+    {
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(OMAR), new ReviewerView(LINA)], WaitingOn = [OMAR, LINA], Rounds = [Round() with { Author = HUDA }] };
+        TaskDetail detail = Dismissed(SentBack(HUDA), VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = OMAR };
+        Offer(new ReviewRequestOptions([OMAR, LINA], [], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(detail with { Review = ReviewOf(SentBack(HUDA), teaser) with { CanChange = true } }, HUDA);
+
+        await pane.Find("#change-review-open").ClickAsync();
+        await pane.Find("#change-review-form").SubmitAsync();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal((22, LINA.Id), (sent.Id!.Value, Assert.Single(sent.ReviewerIds)));
+    }
+
+    [Fact]
+    public void A_request_about_nothing_that_is_needed_is_not_edited() =>
+        Assert.Empty(OpenPane(Dismissed(SentBack(HUDA))).FindAll("#change-review-open"));
+
+    [Fact]
+    public async Task Cancelling_the_request_moves_the_focus_to_who_cancelled_it()
+    {
+        Server.Answer<IReviewService>(service => service.CancelRequestAsync(default, default));
+        IRenderedComponent<TaskPane> pane = OpenPane(Reviewed);
+        await pane.Find("#cancel-review").ClickAsync();
+        Answer(Reviewed with { Review = Reviewed.Review!.Cancelled(OMAR) });
+
+        await pane.Find("#cancel-review-confirm").ClickAsync();
+
+        Assert.Equal("review-cancelled-by", _elements.FocusedIfLost[^1]);
+        Assert.Equal("-1", pane.Find("#task-expected #review-cancelled-by").GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public void A_Deliverable_that_waits_may_fill_an_item_of_no_kind_that_somebody_approves()
+    {
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM, NOTES_ITEM) with { Review = ReviewOf(Asked(21, "Draft")) });
+
+        Assert.NotEmpty(pane.FindAll($"#hand-over-expected-{VIDEO}-deliverable-21"));
+        Assert.Empty(pane.FindAll($"#hand-over-expected-{NOTES}-deliverable-21"));
+    }
+
+    /// <summary>The Hero layout as <paramref name="reviewer" /> sent it back.</summary>
+    private static DeliverableView SentBack(PersonSummary reviewer) => Asked(21, "Hero layout") with
+    {
+        Outcome = ReviewOutcome.ChangesRequested, IsPending = false, Reviewers = [new ReviewerView(reviewer, Verdict.RequestChanges)], WaitingOn = [], CanResubmit = true,
+        Rounds = [Round(new VerdictView(reviewer, Verdict.RequestChanges, "Too small", ASKED_AT))],
+    };
+
+    /// <summary>A task of <paramref name="reviewer" /> on which they had sent the Hero layout back, with <paramref name="rights" /> on it, and the Teaser is missing.</summary>
+    private static TaskDetail SentBackTo(PersonSummary reviewer, ExpectedRights rights) =>
+        Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = rights, DeliverableId = 21, Approver = ExpectedApproverView.From(reviewer) }, VIDEO_ITEM) with { Assignee = reviewer, Review = ReviewOf(SentBack(reviewer)) };
+
+    /// <summary>A task on which the Hero layout, reviewed as <paramref name="deliverable" />, is Not needed beside <paramref name="others" />.</summary>
+    private static TaskDetail Dismissed(DeliverableView deliverable, params ExpectedDeliverableView[] others) =>
+        Bare([HERO_ITEM with { State = ExpectedState.NotNeeded, Rights = new ExpectedRights { CanPutBack = true }, DeliverableId = 21, NotNeededReason = "Gone" }, .. others]) with { Review = ReviewOf(deliverable) with { CanChange = true } };
 
     private static WorkReviewView ReviewOf(params DeliverableView[] deliverables) => WorkReviewView.Empty.With(deliverables);
 

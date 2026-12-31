@@ -47,8 +47,8 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         Assert.Equal(("Lina Haddad", "Sara Nasser"), (again.Reviewers[1].Person.Name, Assert.Single(again.Reviewers[1].StandsInFor).Name));
 
         ReviewRequestOptions options = await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct);
-        Assert.Equal([Cast.Lina.Id], options.RequiredOn(again.Id, Cast.Mona.Id));
-        Assert.Equal([Cast.Sara.Id], options.RequiredOn(null, Cast.Mona.Id));
+        Assert.Equal([Cast.Lina.Id], options.RequiredOn(again.Id, [Cast.Mona.Id]));
+        Assert.Equal([Cast.Sara.Id], options.RequiredOn(null, [Cast.Mona.Id]));
         await ChangeAsync(again, Cast.Huda);
         Assert.Equal(["Huda Karim", "Lina Haddad"], (await DeliverableAsync()).Reviewers.Select(reviewer => reviewer.Person.Name));
     }
@@ -97,7 +97,7 @@ public sealed class ReviewersWhoCannotReviewTests(PostgresContainer postgres) : 
         await ResubmitAsync();
         DeliverableView again = await DeliverableAsync();
         Assert.Equal([("Huda Karim", false), ("Nora Aziz", true)], again.Reviewers.Select(reviewer => (reviewer.Person.Name, reviewer.IsRequired)));
-        Assert.Equal([nora.Id], (await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).RequiredOn(again.Id, Cast.Mona.Id));
+        Assert.Equal([nora.Id], (await Cast.Mona.Reviews.GetRequestOptionsAsync(Cast.TaskId, Ct)).RequiredOn(again.Id, [Cast.Mona.Id]));
 
         await RequireAsync(nora);
         await VerdictAsync(nora, Verdict.RequestChanges);

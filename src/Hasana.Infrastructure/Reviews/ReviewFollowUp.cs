@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, IExpectedMoves expected, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, IExpectedFollowUp expected, TimeProvider clock) : IReviewFollowUp
 {
     public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
         ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);

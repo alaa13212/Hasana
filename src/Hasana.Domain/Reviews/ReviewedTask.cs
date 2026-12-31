@@ -22,17 +22,6 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
         FollowReviews(Reviews with { Work = added }, new TransitionLog(Task, now));
 
     /// <summary>
-    ///     Adds a deliverable asked with a Review type to the task's Work review, starting its first round, and moves the task
-    ///     to the status the reviews come to when the deliverable is not optional.
-    /// </summary>
-    public ReviewTransition AddWork(Deliverable deliverable, RoundStart start)
-    {
-        Reviews.Work!.Add(deliverable, start);
-        TransitionLog log = new(Task, start.At, [new(ActivityKind.ReviewChanged)]);
-        return deliverable.IsOptional ? log.ToTransition(Reviews) : FollowReviews(Reviews, log);
-    }
-
-    /// <summary>
     ///     Asks for what <paramref name="asked" /> names on the task's Work review at <paramref name="now" />, new deliverables and next rounds of those it has, and moves the
     ///     task to the status the reviews come to unless all of it is optional.
     /// </summary>
@@ -88,15 +77,27 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     }
 
     /// <summary>Submits the next round of a deliverable and updates the task's status when it is not optional.</summary>
-    public ReviewTransition Resubmit(Resubmission resubmission)
-    {
-        WorkReview review = Reviews.Work!;
-        review.Change(resubmission.Deliverable, resubmission.Terms);
-        review.Submit(resubmission.Deliverable, resubmission.Start);
-        if (!resubmission.Deliverable.IsOptional)
-            return FollowReviews(Reviews, new TransitionLog(Task, resubmission.Start.At) { IsNewRound = true });
+    public ReviewTransition Resubmit(Resubmission resubmission) => AskWork([resubmission], resubmission.Start.At);
 
-        return Unchanged(Reviews, []);
+    /// <summary>
+    ///     Follows a change at <paramref name="now" /> to Expected deliverables that stood as <paramref name="before" /> says: the review does without the Deliverable of one that
+    ///     is Not needed, gone or stands otherwise now, and waits again for that of one put back.
+    /// </summary>
+    public ReviewTransition ChangeExpected(IReadOnlyList<ExpectedStanding> before, DateTimeOffset now)
+    {
+        WorkStatus status = Reviews.Status;
+        foreach ((ExpectedDeliverable item, ExpectedState stood, Deliverable? deliverable) in before)
+        {
+            if (deliverable is null || Reviews.Work is not { } review || !review.Deliverables.Contains(deliverable))
+                continue;
+
+            if (item.State == ExpectedState.NotNeeded || Reviews.ExpectedAs(deliverable) is null)
+                review.SetAside(deliverable, now);
+            else if (stood == ExpectedState.NotNeeded)
+                review.TakeUp(deliverable);
+        }
+
+        return FollowReviewsFrom(status, new TransitionLog(Task, now)) with { IsCalledOff = true };
     }
 
     /// <summary>

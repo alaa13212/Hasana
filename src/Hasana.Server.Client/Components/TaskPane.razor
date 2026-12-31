@@ -667,7 +667,7 @@
     }
 
     /// <summary>Whether the review of <paramref name="task" /> stands in the list of what is expected, save what the person is to answer.</summary>
-    private static bool HasList(TaskDetail task) => task.Expected.Items.Count > 0;
+    private static bool HasList(TaskDetail task) => task.Expected.HasItems;
 
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
     private bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited(Me?.Id) || task.Status == WorkStatus.InReview;
