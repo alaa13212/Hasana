@@ -43,12 +43,32 @@ public sealed class BrowserFilesTests : LocalisedContextBase
 
         List<int> notSent = new();
         for (int attempt = 0; attempt < 4; attempt++)
-            notSent.Add((await files.SendAsync(default, new FileDestination("/files", 10), CancellationToken.None)).Count(file => file == SentFile.UNNAMED));
+            notSent.Add((await files.SendAsync(default, new FileDestination("/files", 10), CancellationToken.None)).Count(file => file.IsUnnamed));
 
         Assert.Equal([1, 1, 0, 0], notSent);
         Assert.Equal(["./js/files.js", "./js/files.js?retry=1", loading, loading], JSInterop.Invocations["import"].Select(invocation => invocation.Arguments[0]));
         Assert.Equal(2, JSInterop.Invocations["Reflect.set"].Count);
         Assert.Equal(2, module.Invocations["send"].Count);
+    }
+
+    [Fact]
+    public async Task Taken_files_are_sent_by_the_copy_of_the_script_that_keeps_them()
+    {
+        const string loading = "./js/files.js?retry=1";
+        StubModuleLoading failing = new("./js/files.js");
+        JSInterop.AddInvocationHandler(failing);
+        failing.Fail();
+        BunitJSModuleInterop module = JSInterop.SetupModule(loading);
+        module.Setup<OfferedFile[]>("take", _ => true).SetResult([new OfferedFile("a", "plan.pdf", 7)]);
+        module.Mode = JSRuntimeMode.Loose;
+        IBrowserFiles files = Services.GetRequiredService<IBrowserFiles>();
+
+        Assert.Null(await files.TakeAsync(default));
+        OfferedFile taken = Assert.Single((await files.TakeAsync(default))!);
+
+        Assert.Equal(new OfferedFile("a", "plan.pdf", 7) { Script = loading }, taken);
+        _ = files.SendOfferedAsync(new FileToSend(taken, new FileDestination("/files", 10)), _ => { });
+        Assert.Single(module.Invocations["sendOffered"]);
     }
 
     /// <summary><paramref name="answer" /> as it is read from the browser.</summary>

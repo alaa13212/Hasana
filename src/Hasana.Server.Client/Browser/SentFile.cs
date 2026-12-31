@@ -13,6 +13,9 @@ public sealed record SentFile(string Name, long Size, long? Id = null, Refusal? 
     /// <summary>What stands for picked files that were not sent and whose names could not be read.</summary>
     public static SentFile UNNAMED { get; } = new(string.Empty, 0);
 
+    /// <summary>Whether it stands for picked files whose names could not be read.</summary>
+    public bool IsUnnamed => Name.Length == 0;
+
     /// <summary>What someone without an account names the file by as they send their Form; null for the file of anyone else.</summary>
     public string? Seal { get; init; }
 

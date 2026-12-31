@@ -23,7 +23,7 @@
                     <Icon Name="IconName.Paperclip" Class="size-4"/>
                     <span class="@(IsCompact ? "sr-only" : null)">@Localizer["AttachFile"]</span>
                 }
-                <input @ref="_input" id="@($"{Id}-file")" type="file" multiple="@(!IsSingle)" class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
+                <input @ref="_input" id="@($"{Id}-file")" type="file" multiple="@(!IsSingle)" class="sr-only" disabled="@(_isSending || _isReading)" @onchange="SendAsync"/>
             </label>
         }
         @if (Offer != AttachmentOffer.Files)
@@ -62,6 +62,9 @@
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
     private bool _isSending;
+
+    /// <summary>Whether <see cref="SendFiles" /> has yet to take the picked files off the file input.</summary>
+    private bool _isReading;
 
     /// <summary>What stops the files on their way; null while none are.</summary>
     private CancellationTokenSource? _stopping;
@@ -112,7 +115,7 @@
     [Parameter]
     public string? DialogSection { get; set; }
 
-    /// <summary>Takes the files picked in the file input it is given; null to attach them to <see cref="Place" /> straight away.</summary>
+    /// <summary>Takes the files picked in the file input it is given, which takes no others until this ends; null to attach them to <see cref="Place" /> straight away.</summary>
     [Parameter]
     public Func<ElementReference, Task>? SendFiles { get; set; }
 
@@ -154,7 +157,16 @@
 
         if (SendFiles is not null)
         {
-            await SendFiles(_input);
+            _isReading = true;
+            try
+            {
+                await SendFiles(_input);
+            }
+            finally
+            {
+                _isReading = false;
+            }
+
             return;
         }
 
@@ -207,8 +219,7 @@
         }
         catch (Exception exception) when (exception.IsUnansweredCall())
         {
-            await Files.ForgetAsync(_input);
-            return [SentFile.UNNAMED];
+            return await Files.DropAsync(_input);
         }
 
         _sizeLimit = destination.SizeLimit;

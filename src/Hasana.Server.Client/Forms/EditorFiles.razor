@@ -33,7 +33,7 @@
         }
     </ul>
 }
-@if (_picksUnderWay > 0)
+@if (_isTakingPicked)
 {
     <p id="@($"{Id}-picked")" class="text-muted text-sm" role="status">@Localizer["Uploading"]</p>
 }
@@ -58,8 +58,8 @@
     private long _sizeLimit;
     private int _underWay;
 
-    /// <summary>How many times files were picked in a file input that are still on their way.</summary>
-    private int _picksUnderWay;
+    /// <summary>Whether files picked in a file input are still to be taken off it.</summary>
+    private bool _isTakingPicked;
 
     private int _percent;
     private bool _isRefused;
@@ -113,35 +113,19 @@
     /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, as many as there is room for, or says which it does not take.</summary>
     public Task SendAsync(IReadOnlyList<OfferedFile> offered)
     {
-        if (!IsSending())
-            _failed.Clear();
-
-        _isRefused = Place is null;
-        _isUnreadable = false;
-        if (Place is { } place)
-        {
-            int room = Limit?.RoomAfter(Count + _underWay) ?? offered.Count;
-            Offer offer = new(offered.Take(room).ToList(), offered.Skip(room).ToList(), place);
-            _waiting.AddRange(offer.Files);
-            _sending = SendAfterAsync(_sending, offer);
-            FormUploads.Of(EditContext).Add(_sending);
-        }
-
-        StateHasChanged();
-        return Place is null ? Task.CompletedTask : _sending;
+        StartAnew();
+        return SendRoomForAsync(offered);
     }
 
-    /// <summary>Sends the files picked in <paramref name="source" />, a file input, to <see cref="Place" />, which the text has.</summary>
-    public Task SendPickedAsync(ElementReference source)
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, and sends them as <see cref="SendAsync(IReadOnlyList{OfferedFile})" /> does, or says that they were not sent; ends once they are off it.</summary>
+    public Task TakePickedAsync(ElementReference source)
     {
-        if (!IsSending())
-            _failed.Clear();
-
-        _picksUnderWay++;
-        Task<bool> sending = SendPickedAsync(source, Place!);
-        FormUploads.Of(EditContext).Add(sending);
+        StartAnew();
+        _isTakingPicked = true;
+        Task<IReadOnlyList<OfferedFile>?> taking = TakeAsync(source);
+        FormUploads.Of(EditContext).Add(SendTakenAsync(taking));
         StateHasChanged();
-        return sending;
+        return taking;
     }
 
     /// <summary>Says that a paste went in without some of its pictures or files: the text takes none, or they cannot be read.</summary>
@@ -180,8 +164,8 @@
             _failed.RemoveAll(file => file.Refusal == limit.TooMany);
     }
 
-    /// <summary>Whether a file is on its way or waits for its turn.</summary>
-    private bool IsSending() => _waiting.Count > 0 || _picksUnderWay > 0;
+    /// <summary>Whether a file is on its way, waits for its turn or is still to be taken off its file input.</summary>
+    private bool IsSending() => _waiting.Count > 0 || _isTakingPicked;
 
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
@@ -208,37 +192,58 @@
         return isAllSent;
     }
 
-    /// <summary>Sends the files picked in <paramref name="source" /> to <paramref name="place" />; whether all became attachments.</summary>
-    private async Task<bool> SendPickedAsync(ElementReference source, AttachmentPlace place)
+    /// <summary>Forgets what became of the files offered before, unless some are still on their way.</summary>
+    private void StartAnew()
     {
-        await CountAsync(1);
-        IReadOnlyList<SentFile> sent = [];
+        if (!IsSending())
+            _failed.Clear();
+
+        _isRefused = Place is null;
+        _isUnreadable = false;
+    }
+
+    /// <summary>Sends as many of <paramref name="offered" /> as there is room for, after those on their way; whether all became attachments.</summary>
+    private Task<bool> SendRoomForAsync(IReadOnlyList<OfferedFile> offered)
+    {
+        Task<bool> sending = Task.FromResult(false);
+        if (Place is { } place)
+        {
+            int room = Limit?.RoomAfter(Count + _underWay) ?? offered.Count;
+            Offer offer = new(offered.Take(room).ToList(), offered.Skip(room).ToList(), place);
+            _waiting.AddRange(offer.Files);
+            sending = _sending = SendAfterAsync(_sending, offer);
+            FormUploads.Of(EditContext).Add(sending);
+        }
+
+        StateHasChanged();
+        return sending;
+    }
+
+    /// <summary>Takes the files picked in <paramref name="source" /> off it; null, with that noted, when the browser could not read them.</summary>
+    private async Task<IReadOnlyList<OfferedFile>?> TakeAsync(ElementReference source)
+    {
         try
         {
-            sent = await TakePickedAsync(source, place);
+            IReadOnlyList<OfferedFile>? taken = await Files.TakeAsync(source);
+            if (taken is null)
+                _failed.AddRange(await Files.DropAsync(source));
+
+            return taken;
         }
         finally
         {
-            _picksUnderWay--;
-            await CountAsync(sent.Count - 1);
+            _isTakingPicked = false;
         }
-
-        bool isAllSent = true;
-        foreach (SentFile file in sent)
-            isAllSent &= await SettleAsync(new OfferedFile(string.Empty, file.Name, file.Size), file);
-
-        StateHasChanged();
-        return isAllSent;
     }
 
-    /// <summary>What became of the files picked in <paramref name="source" />, which are not sent when the size limit is unknown.</summary>
-    private async Task<IReadOnlyList<SentFile>> TakePickedAsync(ElementReference source, AttachmentPlace place)
+    /// <summary>Sends the files <paramref name="taking" /> ends with; whether all became attachments.</summary>
+    private async Task<bool> SendTakenAsync(Task<IReadOnlyList<OfferedFile>?> taking)
     {
-        if (await ReadSizeLimitAsync() is { } limit)
-            return await Files.SendAsync(source, FileDestination.For(place, limit), CancellationToken.None);
+        if (await taking is { } taken)
+            return await SendRoomForAsync(taken);
 
-        await Files.ForgetAsync(source);
-        return [SentFile.UNNAMED];
+        StateHasChanged();
+        return false;
     }
 
     /// <summary>Puts <paramref name="sent" /> in the text and hands it on, or notes that it failed; whether it became an attachment.</summary>

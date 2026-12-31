@@ -14,6 +14,7 @@ namespace Hasana.Server.Client.Browser;
 internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, IEnumerable<IRemoteExceptionConverter> converters) : IBrowserFiles
 {
     private const string SEND = "send";
+    private const string TAKE = "take";
     private const string SEND_OFFERED = "sendOffered";
     private const string STOP = "stop";
     private const string IMPORT = "import";
@@ -24,6 +25,9 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 
     /// <summary>How many times the module for picked files did not load.</summary>
     private int _failedLoads;
+
+    /// <summary>The address the module for picked files is loaded from next.</summary>
+    private string Script => _failedLoads == 0 ? MODULE : $"{MODULE}?{RETRY_PARAMETER}={_failedLoads}";
 
     public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {
@@ -38,12 +42,11 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         }
         catch (JSException)
         {
-            await ForgetAsync(source);
-            return [SentFile.UNNAMED];
+            return await DropAsync(source);
         }
     }
 
-    public async Task ForgetAsync(ElementReference source)
+    public async Task<IReadOnlyList<SentFile>> DropAsync(ElementReference source)
     {
         try
         {
@@ -52,6 +55,23 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         catch (JSException)
         {
         }
+
+        return [SentFile.UNNAMED];
+    }
+
+    public async Task<IReadOnlyList<OfferedFile>?> TakeAsync(ElementReference source)
+    {
+        string script = Script;
+        try
+        {
+            await using IJSObjectReference module = await LoadAsync();
+            OfferedFile[] taken = await module.InvokeAsync<OfferedFile[]>(TAKE, source);
+            return taken.Select(file => file with { Script = script }).ToList();
+        }
+        catch (JSException)
+        {
+            return null;
+        }
     }
 
     public async Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent)
@@ -59,7 +79,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         using DotNetObjectReference<UploadListener> listener = DotNetObjectReference.Create(new UploadListener(sent));
         try
         {
-            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, file.File.Script ?? MODULE);
             return Read(await module.InvokeAsync<Response>(SEND_OFFERED, file.File.Key, RequestTo(file.Destination), listener));
         }
         catch (JSException)
@@ -73,7 +93,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     {
         try
         {
-            return await js.InvokeAsync<IJSObjectReference>(IMPORT, _failedLoads == 0 ? MODULE : $"{MODULE}?{RETRY_PARAMETER}={_failedLoads}");
+            return await js.InvokeAsync<IJSObjectReference>(IMPORT, Script);
         }
         catch (JSException)
         {

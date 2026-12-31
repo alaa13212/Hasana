@@ -8,7 +8,7 @@
 @foreach (SentFile file in Files.Where(file => !file.IsTaken))
 {
     <p class="validation-message text-sm" role="alert">
-        @if (file == SentFile.UNNAMED)
+        @if (file.IsUnnamed)
         {
             @Localizer["PickedNotSent"]
         }

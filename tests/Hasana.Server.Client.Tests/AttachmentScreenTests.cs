@@ -319,20 +319,17 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal(2, _files.Sent.Count);
     }
 
-    [Theory]
-    [InlineData("#task-attach", false)]
-    [InlineData("#comment-attach", true)]
-    public async Task Files_picked_while_the_size_limit_cannot_be_read_are_told_of_and_can_be_picked_again(string adder, bool isScriptMissing)
+    [Fact]
+    public async Task Files_picked_while_the_size_limit_cannot_be_read_are_told_of_and_can_be_picked_again()
     {
         UseLanguage("en");
-        _textAreas.IsScriptMissing = isScriptMissing;
         Server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), () => throw new HttpRequestException());
         IRenderedComponent<TaskPane> pane = Show();
 
-        await pane.Find($"{adder}-file").ChangeAsync("hero.png");
+        await pane.Find("#task-attach-file").ChangeAsync("hero.png");
 
         Assert.Equal("What you picked was not sent. Check your connection and try again.", pane.Find(".validation-message[role=alert]").TextContent.Trim());
-        Assert.Equal((0, 1), (_files.Sent.Count, _files.ForgottenCount));
+        Assert.Equal((0, 1), (_files.Sent.Count, _files.DroppedCount));
     }
 
     [Theory]
@@ -342,23 +339,30 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         _textAreas.IsScriptMissing = true;
-        _files.Answer.Add(SentFile.UNNAMED);
         IRenderedComponent<TaskPane> pane = Show();
 
         await pane.Find("#comment-attach-file").ChangeAsync("hero.png");
         Assert.Equal(told, pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Equal(1, _files.DroppedCount);
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
 
+        TaskCompletionSource<IReadOnlyList<OfferedFile>?> taken = new();
+        _files.Taken = taken.Task;
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
-        _files.Answer.Clear();
         _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
         Task sending = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
         await pane.WaitForAssertionAsync(() => Assert.Single(pane.FindAll("#comment-body-uploads-picked")));
+        Assert.True(pane.Find("#comment-attach-file").HasAttribute("disabled"));
         Assert.Empty(pane.FindAll("#comment-body-field [role=alert]"));
         Task posting = pane.Find("#comment-form").SubmitAsync();
         Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
-        gate.SetResult();
+        taken.SetResult([new OfferedFile("a", "hero.png", 5), new OfferedFile("b", "notes.txt", 5)]);
         await sending;
+        await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll("#comment-body-uploads li").Count));
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+        gate.SetResult();
         await posting;
 
         NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));

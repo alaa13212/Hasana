@@ -55,9 +55,9 @@
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
-            @if (!IsFull)
+            @if (!IsFull || _isTakingPicked)
             {
-                <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
+                <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="TakePickedAsync" SendLink="KeepLinkAsync"/>
             }
             @if (_keeper.IsKeptOrRefused)
             {
@@ -78,6 +78,10 @@
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
     private int _filesUnderWay;
+
+    /// <summary>Whether files picked beside the box are still to be taken off their file input.</summary>
+    private bool _isTakingPicked;
+
     private readonly List<CommentView> _unquoted = new();
     private bool _isToFocus;
     private bool _isDisposed;
@@ -294,6 +298,21 @@
     private Task RefreshFilesAsync() => _editor?.RefreshFilesAsync() ?? Task.CompletedTask;
 
     private Task ReadScansAsync() => _uploads.ReadScansAsync(_form.AttachmentIds);
+
+    private async Task TakePickedAsync(ElementReference source)
+    {
+        _isTakingPicked = true;
+        StateHasChanged();
+        try
+        {
+            await _editor!.OfferFilesAsync(source);
+        }
+        finally
+        {
+            _isTakingPicked = false;
+            StateHasChanged();
+        }
+    }
 
     private Task KeepFileAsync(SentFile file)
     {
