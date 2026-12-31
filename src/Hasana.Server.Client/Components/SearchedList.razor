@@ -1,6 +1,7 @@
 @typeparam TItem
 @implements IAsyncDisposable
 @using System.Globalization
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
@@ -60,6 +61,10 @@
     {
         <Loading/>
     }
+    else if (!IsReading && Refusal is { } refusal)
+    {
+        <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer.Name(refusal)</p>
+    }
     else if (Matches.Count == 0)
     {
         <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">
@@ -88,6 +93,12 @@
     private int _highlighted;
     private int _drawn = DRAWN_STEP;
     private bool _isRevealing;
+
+    /// <summary>The key of the option the person moved the highlight to or picked since they last typed; null for none.</summary>
+    private string? _chosenKey;
+
+    /// <summary>Whether Enter was pressed while the options for the words typed were being read, which picks the first of them once they are there.</summary>
+    private bool _isPickAwaited;
 
     /// <summary>What the element ids of the list start with.</summary>
     [Parameter, EditorRequired]
@@ -144,6 +155,10 @@
     [Parameter]
     public bool IsReading { get; set; }
 
+    /// <summary>What the last search for options was refused for, which the list says below any it still has; null when it was answered.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
+
     /// <summary>Runs with the option the person picks or takes off.</summary>
     [Parameter, EditorRequired]
     public EventCallback<TItem> OnPick { get; set; }
@@ -169,7 +184,10 @@
     protected override void OnParametersSet()
     {
         _matches = null;
-        _highlighted = Math.Clamp(_highlighted, 0, Math.Max(0, Matches.Count - 1));
+        if (_chosenKey is null)
+            _highlighted = Math.Clamp(_highlighted, 0, Math.Max(0, Matches.Count - 1));
+        else
+            FollowChosen(_chosenKey);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -178,6 +196,13 @@
         {
             await Elements.WriteUnlessPhoneAsync(BoxId);
             _keys = await Keyboard.PreventDefaultsAsync(_box, [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP, KeyNames.ENTER]);
+        }
+
+        if (_isPickAwaited && !IsReading)
+        {
+            _isPickAwaited = false;
+            if (Refusal is null && Matches.Count > 0)
+                await PickAsync(_highlighted);
         }
 
         if (!_isRevealing)
@@ -194,6 +219,8 @@
         _search = (string?)change.Value ?? string.Empty;
         _matches = null;
         _highlighted = 0;
+        _chosenKey = null;
+        _isPickAwaited = false;
         _drawn = DRAWN_STEP;
         return OnSearch.InvokeAsync(Words);
     }
@@ -203,6 +230,8 @@
     private Task PickAsync(int place)
     {
         _highlighted = place;
+        _chosenKey = ItemKey(Matches[place]);
+        _isPickAwaited = false;
         return OnPick.InvokeAsync(Matches[place]);
     }
 
@@ -215,6 +244,9 @@
                 return Task.CompletedTask;
             case KeyNames.ARROW_UP:
                 Highlight(_highlighted - 1);
+                return Task.CompletedTask;
+            case KeyNames.ENTER when IsReading && OnSearch.HasDelegate && _chosenKey is null:
+                _isPickAwaited = true;
                 return Task.CompletedTask;
             case KeyNames.ENTER when Matches.Count > 0:
                 return PickAsync(_highlighted);
@@ -232,6 +264,26 @@
             return;
 
         _highlighted = (place + Matches.Count) % Matches.Count;
+        _chosenKey = ItemKey(Matches[_highlighted]);
+        _isPickAwaited = false;
+        Reveal();
+    }
+
+    /// <summary>Highlights the option of <paramref name="key" /> where it now stands, or the first when it is gone.</summary>
+    private void FollowChosen(string key)
+    {
+        int before = _highlighted;
+        (int place, TItem? item) = Matches.Index().FirstOrDefault(match => ItemKey(match.Item) == key);
+        _highlighted = place;
+        if (item is null)
+            _chosenKey = null;
+        else if (place != before)
+            Reveal();
+    }
+
+    /// <summary>Draws the options through the one highlighted and brings it into view.</summary>
+    private void Reveal()
+    {
         while (_highlighted >= _drawn)
             DrawMore();
 
