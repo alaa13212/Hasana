@@ -13,7 +13,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 @{
-    IReadOnlyDictionary<DeliverableForm, string> titles = Titles;
+    IReadOnlyDictionary<object, string> titles = Titles;
 }
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
@@ -30,6 +30,10 @@
         else if (part.TypeId is null)
         {
             @NameField(index, part)
+        }
+        @if (part.Id is not null && AskedOf(part)?.PullRequest is { } pull)
+        {
+            <p id="@($"review-pull-{index}")" class="field-hint text-muted"><bdi dir="ltr">@pull.Reference</bdi> <UserText Text="@pull.Title"/></p>
         }
         @if (IsUnreadable(part))
         {
@@ -114,7 +118,7 @@
         <div class="asked-items">
             @foreach (ExpectedDeliverableView item in LeftOut)
             {
-                string name = Localizer.ExpectedName(item.GoesBy);
+                string name = titles[item];
                 <ActionButton @key="item.Id" Id="@($"ask-item-{item.Id}")" Class="btn-outline btn-sm" LeadingIcon="IconName.Plus" Text="@name" AriaLabel="@Localizer["AddNamedToRequest", name.Isolated()]" OnClick="() => AddItem(item)">
                     <Icon Name="IconName.Plus" Class="size-4"/>
                     <span><UserText Text="@name"/></span>
@@ -300,26 +304,37 @@
 
     private static string PartIdOf(int index) => $"deliverable-fields-{index}";
 
-    /// <summary>What heads each deliverable of the request: its Review type, or else what will head it in the review that the request makes.</summary>
-    private IReadOnlyDictionary<DeliverableForm, string> Titles
+    /// <summary>
+    ///     What heads each deliverable of the request: its Review type, or else what will head it in the review that the request makes; and what would head each Expected deliverable of
+    ///     <see cref="LeftOut" /> if all of them were asked for too, in their order.
+    /// </summary>
+    private IReadOnlyDictionary<object, string> Titles
     {
         get
         {
-            List<(DeliverableForm? Part, (string, (string, DeliverableCarries)?) Named)> standing = (Review?.Deliverables ?? [])
+            List<ExpectedDeliverableView> left = LeftOut.ToList();
+            List<(object? Of, HeadedDeliverable Named)> all = (Review?.Deliverables ?? [])
                 .Select(deliverable => (Deliverable: deliverable, Part: Request.Deliverables.FirstOrDefault(part => StandingIdOf(part) == deliverable.Id)))
                 .Where(pair => pair.Part is not null || !IsChanging || !Detail.Expected.IsChangeable(pair.Deliverable))
-                .Select(pair => (pair.Part, pair.Part is { } part ? NamedAs(part) : pair.Deliverable.Named))
+                .Select(pair => pair.Part is { } part ? (part, NamedAs(part)) : ((object?)left.Find(item => item.DeliverableId == pair.Deliverable.Id), pair.Deliverable.Named))
                 .ToList();
-            List<(DeliverableForm? Part, (string, (string, DeliverableCarries)?) Named)> all =
-                [.. standing, .. Request.Deliverables.Where(part => standing.All(own => own.Part != part)).Select(part => ((DeliverableForm?)part, NamedAs(part)))];
-            return all.Zip(DeliverableHeading.ListOf(all.Select(own => own.Named).ToList())).Where(headed => headed.First.Part is not null)
-                .ToDictionary(headed => headed.First.Part!, headed => headed.First.Part is { TypeId: not null } typed && ItemOf(typed) is null ? TypeText(typed) : Localizer.Heading(headed.Second));
+            all.AddRange(Request.Deliverables.Where(part => all.TrueForAll(own => own.Of != part)).Select(part => ((object?)part, NamedAs(part))).ToList());
+            all.AddRange(left.Where(item => all.TrueForAll(own => !item.Equals(own.Of))).Select(item => ((object?)item, new HeadedDeliverable(item.Name, item.Kind?.Named))).ToList());
+            return all.Zip(DeliverableHeading.ListOf(all.Select(own => own.Named).ToList())).Where(headed => headed.First.Of is not null)
+                .ToDictionary(headed => headed.First.Of!, headed => TitleOf(headed.First.Of!, headed.Second));
         }
     }
 
-    /// <summary>The name of a deliverable, or of the Expected deliverable it is asked for, empty for none, and its kind.</summary>
-    private (string Name, (string Name, DeliverableCarries Carries)? Kind) NamedAs(DeliverableForm part) =>
-        (ItemOf(part)?.Name ?? part.Name.Trim(), (AskedOf(part)?.Kind ?? KindOf(part))?.Named);
+    private string TitleOf(object of, DeliverableHeading heading) => of switch
+    {
+        DeliverableForm { TypeId: not null } typed when ItemOf(typed) is null => TypeText(typed),
+        ExpectedDeliverableView item when heading.IsByPlace => Localizer.ExpectedName(item.GoesBy),
+        _ => Localizer.Heading(heading),
+    };
+
+    /// <summary>What the heading of a deliverable is made of, with the name of the Expected deliverable it is asked for if any.</summary>
+    private HeadedDeliverable NamedAs(DeliverableForm part) =>
+        new(ItemOf(part)?.Name ?? part.Name.Trim(), (AskedOf(part)?.Kind ?? KindOf(part))?.Named);
 
     /// <summary>The Expected deliverable that a deliverable is asked for or that follows it; null for none.</summary>
     private ExpectedDeliverableView? ItemOf(DeliverableForm part) =>

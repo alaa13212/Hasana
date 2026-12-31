@@ -115,7 +115,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             })
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(links.Select(link => link.DeliverableId).Distinct().ToList(), cancellationToken);
-        return links.Select(link => link.Round with { Heading = headings.TryGetValue(link.DeliverableId, out DeliverableHeading heading) && heading.IsTelling ? heading : null }).ToList();
+        return links.Select(link => link.Round with { Heading = headings.TellingOf(link.DeliverableId) }).ToList();
     }
 
     private async Task<List<LinkedRound>> ReadDecisionRoundsAsync(long[] itemIds, CancellationToken cancellationToken)

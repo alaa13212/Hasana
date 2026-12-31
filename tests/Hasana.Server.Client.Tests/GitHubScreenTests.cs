@@ -458,6 +458,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { IsDeciding = false })));
 
         review.Find("#change-review-open").Click();
+        Assert.Equal("alnoor/site#7 Draw the new hero", review.Find("#review-pull-0").TextContent);
         review.Find("#change-review-form").Submit();
 
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);

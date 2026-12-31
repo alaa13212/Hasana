@@ -40,9 +40,9 @@ public sealed record DeliverableView(
     [JsonIgnore]
     public ReviewRoundView? ApprovedRound => Outcome == ReviewOutcome.Approved ? Rounds[^1] : null;
 
-    /// <summary>Its name, empty for none, and its kind, which its heading is made of.</summary>
+    /// <summary>What its heading is made of.</summary>
     [JsonIgnore]
-    public (string Name, (string Name, DeliverableCarries Carries)? Kind) Named => (Name, Kind?.Named);
+    public HeadedDeliverable Named => new(Name, Kind?.Named);
 
     /// <summary>What it has to hand over for an Expected deliverable; null when it is sent back or its review is over.</summary>
     [JsonIgnore]

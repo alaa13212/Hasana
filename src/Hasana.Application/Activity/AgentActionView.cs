@@ -44,7 +44,7 @@ public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentAc
     public static AgentActionView From(ReviewRound round, AgentReviewReadout readout) =>
         new(AgentActionKind.ReviewRequest, round.Id, readout.Place, ActorSummary.Of(round.Author, ActorKind.Agent), round.SubmittedAt)
         {
-            Deliverable = readout.Heading is { IsTelling: false, GoesBy: { Name: null, Carries: null } } ? null : readout.Heading,
+            Deliverable = readout.Heading is { IsTelling: false, IsByPlace: true } ? null : readout.Heading,
         };
 
     /// <summary>The answer an agent gave in <paramref name="round" /> of a Decision request at <paramref name="place" />, which needs its decider loaded.</summary>

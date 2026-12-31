@@ -67,9 +67,9 @@ internal sealed class DraftKindFacts
                 var deliverables = await db.Deliverables.WherePart(deliverable => deliverable.Review.Task, asked.Scope.Tasks).Where(deliverable => asked.Ids.Contains(deliverable.Id))
                     .Select(deliverable => new { deliverable.Id, deliverable.Review.TaskId, TaskName = deliverable.Review.Task.Name }).ToListAsync(cancellationToken);
                 IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(deliverables.Select(deliverable => deliverable.Id).ToList(), cancellationToken);
-                return deliverables.ToDictionary(deliverable => deliverable.Id, deliverable => new DraftItem(deliverable.TaskName, string.Empty, deliverable.TaskId, null, false)
+                return deliverables.Where(deliverable => headings.ContainsKey(deliverable.Id)).ToDictionary(deliverable => deliverable.Id, deliverable => new DraftItem(deliverable.TaskName, string.Empty, deliverable.TaskId, null, false)
                 {
-                    Deliverable = headings[deliverable.Id] is { IsTelling: true } heading ? heading : null,
+                    Deliverable = headings.TellingOf(deliverable.Id),
                 });
             },
         },

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Reviews;
@@ -7,8 +8,12 @@ namespace Hasana.Domain.Reviews;
 /// <param name="IsTelling">Whether it has a name or stands beside others; false for one without a name that is alone.</param>
 public readonly record struct DeliverableHeading(ExpectedDeliverableName GoesBy, int? Number, bool IsTelling)
 {
-    /// <summary>What heads each of <paramref name="deliverables" />, all those of a review in their order, by its name, empty for none, and its kind.</summary>
-    public static IReadOnlyList<DeliverableHeading> ListOf(IReadOnlyList<(string Name, (string Name, DeliverableCarries Carries)? Kind)> deliverables)
+    /// <summary>Whether its place heads it, for want of a name and a kind.</summary>
+    [JsonIgnore]
+    public bool IsByPlace => GoesBy is { Name: null, Carries: null };
+
+    /// <summary>What heads each of <paramref name="deliverables" />, all those of a review in their order.</summary>
+    public static IReadOnlyList<DeliverableHeading> ListOf(IReadOnlyList<HeadedDeliverable> deliverables)
     {
         Dictionary<(string?, DeliverableCarries?), int> unnamed = [];
         List<DeliverableHeading> headings = [];

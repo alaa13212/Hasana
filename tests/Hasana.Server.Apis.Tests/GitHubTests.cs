@@ -948,9 +948,27 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 
         IReadOnlyList<DeliverableView> deliverables = (await DetailAsync()).Review!.Deliverables;
 
-        Assert.Equal(["site#7", "Copy"], deliverables.Select(deliverable => deliverable.Name));
+        Assert.Equal(["", "Copy"], deliverables.Select(deliverable => deliverable.Name));
         Assert.Empty(deliverables[0].Reviewers);
         Assert.Equal([_sara.Id], deliverables[1].Reviewers.Select(reviewer => reviewer.Person.Id));
+    }
+
+    [Fact]
+    public async Task A_pull_request_without_a_name_goes_by_its_kind_beside_others_and_keeps_its_round_as_they_come()
+    {
+        await ConnectAsync();
+        await RequestAsync(Linked(GitHub.Pull(7)));
+        DeliverableView alone = await OnlyAsync();
+
+        await ChangeAsync(new DeliverableForm { Id = alone.Id, PullRequestUrl = alone.PullRequest!.Url }, new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] }, Linked(GitHub.Pull(8)));
+
+        WorkReviewView review = (await DetailAsync()).Review!;
+        Assert.Equal(["", "Copy", ""], review.Deliverables.Select(deliverable => deliverable.Name));
+        Assert.Equal([(DeliverableCarries.PullRequest, null), (null, null), (DeliverableCarries.PullRequest, 2)],
+            review.Deliverables.Select(deliverable => review.HeadingOf(deliverable.Id)).Select(heading => (heading.GoesBy.Carries, heading.Number)));
+        ReviewRoundView round = Assert.Single(review.Deliverables[0].Rounds);
+        Assert.Equal((alone.Rounds[0].Number, alone.Rounds[0].Revision), (round.Number, round.Revision));
+        Assert.Equal(["alnoor/site#7", "alnoor/site#8"], review.Deliverables.Select(deliverable => deliverable.PullRequest?.Reference).OfType<string>());
     }
 
     [Fact]

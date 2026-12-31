@@ -106,7 +106,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
 
         IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(told.Select(DeliverableIdOf).OfType<long>().Distinct().ToList(), cancellationToken);
         return (await ReadReasonsAsync(told, GivenReasonExtensions.REASONED, cancellationToken))
-            .Zip(told, (reason, item) => DeliverableIdOf(item) is { } id && headings.TryGetValue(id, out DeliverableHeading heading) && heading.IsTelling
+            .Zip(told, (reason, item) => DeliverableIdOf(item) is { } id && headings.TellingOf(id) is { } heading
                 ? reason with { Text = $"{writer.WriteHeading(heading, item.Recipient.Language).Isolated()}: {reason.Text}" }
                 : reason)
             .ToList();

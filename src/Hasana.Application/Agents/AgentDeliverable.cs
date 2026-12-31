@@ -6,7 +6,7 @@ using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Agents;
 
-/// <summary>A deliverable of a task's review, how it stands, its current round and what is attached to it, with its kind and link, and the verdicts of every round.</summary>
+/// <summary>A deliverable of a task's review, how it stands, its current round and what is attached to it, with its kind and its link or the address of its pull request, and the verdicts of every round.</summary>
 /// <param name="Revision">How often its attachments, name or link changed during its current round.</param>
 /// <param name="CanAnswer">Whether the current round waits for a verdict of the agent's person.</param>
 public sealed record AgentDeliverable(long Id, string Name, ReviewOutcome Outcome, int? Round, int Revision, bool CanAnswer, bool CanAttach, IReadOnlyList<AgentAttachment> Attachments, IReadOnlyList<AgentVerdict> Verdicts, string? Kind = null, string? Link = null)
@@ -28,7 +28,7 @@ public sealed record AgentDeliverable(long Id, string Name, ReviewOutcome Outcom
     {
         ReviewRoundView? round = deliverable.Rounds.MaxBy(candidate => candidate.Number);
         return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, round?.Revision ?? 0, deliverable.CanAnswer, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList(), readout.Verdicts,
-            deliverable.Kind?.NameForAgent(), deliverable.Link.Length == 0 ? null : deliverable.Link)
+            deliverable.Kind?.NameForAgent(), deliverable.PullRequest?.Url ?? (deliverable.Link.Length == 0 ? null : deliverable.Link))
         {
             Heading = readout.Heading.ForAgent(),
             Note = string.IsNullOrEmpty(round?.Note) ? null : round.Note,

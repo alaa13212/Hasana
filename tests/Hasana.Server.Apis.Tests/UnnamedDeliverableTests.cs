@@ -13,6 +13,9 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>What tells the deliverables of a review apart when they have no name.</summary>
 public sealed class UnnamedDeliverableTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    /// <summary>Words only the query that reads what heads deliverables has.</summary>
+    internal const string HEADINGS_READ = "\"KindName\"";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private ReorganisationCast _cast = null!;
@@ -70,6 +73,25 @@ public sealed class UnnamedDeliverableTests(PostgresContainer postgres) : IAsync
     }
 
     [Fact]
+    public async Task A_draft_of_a_verdict_on_a_deliverable_that_goes_meanwhile_is_left_out_and_refused()
+    {
+        await _cast.RequestApprovalAsync(Link(_cast.Sara), Link(_cast.Sara), Link(_cast.Sara));
+        IReadOnlyList<DeliverableView> asked = await DeliverablesAsync();
+        IDraftService drafts = _cast.Workspace.Server.Api<IDraftService>(_cast.Sara.Browser);
+        foreach (DeliverableView deliverable in asked.Take(2))
+            await drafts.SaveDraftAsync(DraftOn(deliverable), Ct);
+
+        BeforeQuery headingsRead = new(HEADINGS_READ);
+        _cast.Workspace.Server.Intercept(headingsRead);
+
+        headingsRead.Run(() => _cast.Workspace.RemoveDeliverableDirectlyAsync(asked[0].Id));
+        Assert.Equal([DraftPlace.OfVerdict(asked[1].Id)], (await drafts.GetMyDraftsAsync(Ct)).Select(draft => draft.Place));
+
+        headingsRead.Run(() => _cast.Workspace.RemoveDeliverableDirectlyAsync(asked[2].Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDeliverable, () => drafts.SaveDraftAsync(DraftOn(asked[2]), Ct));
+    }
+
+    [Fact]
     public async Task Two_deliverables_of_one_name_are_still_refused_beside_ones_without()
     {
         DeliverableForm first = Link(_cast.Sara), second = Link(_cast.Sara);
@@ -79,6 +101,8 @@ public sealed class UnnamedDeliverableTests(PostgresContainer postgres) : IAsync
     }
 
     private static DeliverableForm Plain(TestWorkspace.Member reviewer) => new() { ReviewerIds = [reviewer.Id] };
+
+    private static SaveDraftForm DraftOn(DeliverableView deliverable) => new() { Place = DraftPlace.OfVerdict(deliverable.Id), Text = "Too dark" };
 
     private static DeliverableForm Kept(DeliverableView standing, TestWorkspace.Member reviewer) => new() { Id = standing.Id, Link = standing.Link, ReviewerIds = [reviewer.Id] };
 

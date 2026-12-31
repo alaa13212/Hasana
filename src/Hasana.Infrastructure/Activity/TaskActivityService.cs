@@ -142,7 +142,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .. entries.Where(entry => places.ContainsKey(entry.TaskId)).Select(entry => AgentActionView.From(places[entry.TaskId], taskViews[entry.Id])),
             .. comments.Zip(starts).Where(written => places.ContainsKey(written.First.TaskId)).Select(written => AgentActionView.From(written.First, new AgentCommentReadout(places[written.First.TaskId], written.Second))),
             .. verdicts.Where(verdict => places.ContainsKey(verdict.Round.Deliverable.Review.TaskId)).Select(verdict => AgentActionView.From(places[verdict.Round.Deliverable.Review.TaskId], verdict)),
-            .. asked.Where(round => places.ContainsKey(round.Deliverable.Review.TaskId)).Select(round => AgentActionView.From(round, new AgentReviewReadout(places[round.Deliverable.Review.TaskId], headings[round.DeliverableId]))),
+            .. asked.Where(round => places.ContainsKey(round.Deliverable.Review.TaskId) && headings.ContainsKey(round.DeliverableId)).Select(round => AgentActionView.From(round, new AgentReviewReadout(places[round.Deliverable.Review.TaskId], headings[round.DeliverableId]))),
             .. rounds.Where(round => places.ContainsKey(round.Request.TaskId)).Select(round => AgentActionView.From(places[round.Request.TaskId], round)),
             .. changes.Select(entry => AgentActionView.From(entry.Project, projectViews[entry.Id])),
         ];

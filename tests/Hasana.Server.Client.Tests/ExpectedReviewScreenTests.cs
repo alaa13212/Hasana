@@ -161,6 +161,23 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
         AssertFitsAPhone(pane);
     }
 
+    [Theory]
+    [InlineData("en", "GitHub pull request", "Add GitHub pull request 2 to the request")]
+    [InlineData("ar", "طلب دمج على GitHub", "إضافة طلب دمج على GitHub 2 إلى الطلب")]
+    public async Task Items_of_one_kind_without_a_name_are_told_apart_by_the_number_they_are_asked_under(string code, string heading, string addSecond)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM, PAGE_ITEM with { Name = string.Empty }, PAGE_ITEM with { Id = HERO, Name = string.Empty }));
+        await pane.Find("#request-approval-open").ClickAsync();
+        Assert.Equal([heading, $"{heading} 2"], pane.FindAll("[id^=ask-item-]").Select(button => button.TextContent.Trim()));
+        Assert.Equal(addSecond, Plain(pane.Find($"#ask-item-{HERO}").GetAttribute("aria-label")!));
+
+        await pane.Find($"#ask-item-{PAGE}").ClickAsync();
+
+        Assert.Equal(["Teaser", heading], pane.FindAll(".asked-part-band h4").Select(title => title.TextContent));
+        Assert.Equal(addSecond, Plain(Assert.Single(pane.FindAll("[id^=ask-item-]")).GetAttribute("aria-label")!));
+    }
+
     [Fact]
     public async Task Removing_a_card_leaves_its_item_to_deliver_and_a_button_that_puts_it_back()
     {

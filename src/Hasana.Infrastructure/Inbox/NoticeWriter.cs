@@ -105,7 +105,7 @@ internal sealed class NoticeWriter : INoticeWriter
     public string WriteHeading(DeliverableHeading heading, Language language)
     {
         CultureInfo culture = language.CreateCulture();
-        return heading.GoesBy is { Name: null, Carries: null } ? string.Format(culture, TemplateOf(PLACE_KEY, culture), heading.Number) : heading.Numbered(NameOf(heading.GoesBy, culture));
+        return heading.IsByPlace ? string.Format(culture, TemplateOf(PLACE_KEY, culture), heading.Number) : heading.Numbered(NameOf(heading.GoesBy, culture));
     }
 
     public MessageText WriteDailyRoutine(DailyRoutineLeft left)

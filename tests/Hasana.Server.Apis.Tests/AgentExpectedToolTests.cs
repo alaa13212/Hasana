@@ -170,6 +170,23 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
     }
 
     [Fact]
+    public async Task What_an_agent_asked_about_a_deliverable_that_goes_meanwhile_is_left_out_of_its_activity()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        long logo = await ExpectLinkAsync("Logo");
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+        await agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, link = HERO }, new { expectedId = logo, link = HERO }));
+        long gone = (await DetailAsync()).Review!.Deliverables[0].Id;
+        BeforeQuery headingsRead = new(UnnamedDeliverableTests.HEADINGS_READ);
+        Cast.Workspace.Server.Intercept(headingsRead);
+        headingsRead.Run(() => Cast.Workspace.RemoveDeliverableDirectlyAsync(gone));
+
+        IReadOnlyList<AgentActionView> acts = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
+
+        Assert.Equal("Logo", Assert.Single(acts, act => act.Kind == AgentActionKind.ReviewRequest).Deliverable!.Value.GoesBy.Name);
+    }
+
+    [Fact]
     public async Task An_approver_who_cannot_be_worked_out_is_to_be_named_and_the_refusal_says_for_which_items()
     {
         long hero = await ExpectLinkAsync("Hero");

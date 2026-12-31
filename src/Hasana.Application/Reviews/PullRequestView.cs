@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 
@@ -27,6 +29,10 @@ public sealed record PullRequestView(
     IReadOnlyList<GitHubReviewView> Reviews,
     DateTimeOffset ReadAt)
 {
+    /// <summary>Its repository and number, as GitHub writes them.</summary>
+    [JsonIgnore]
+    public string Reference => $"{Repository}#{Number.ToInvariantString()}";
+
     /// <summary>The pull request a deliverable is, which it must be.</summary>
     public static PullRequestView From(Deliverable deliverable)
     {
