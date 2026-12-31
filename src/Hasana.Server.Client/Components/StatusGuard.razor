@@ -1,5 +1,4 @@
 @implements IDisposable
-@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Server.Client.Extensions
 @inject IExpectedDeliverableService ExpectedDeliverables
@@ -58,9 +57,9 @@
         StatusRequest named;
         try
         {
-            named = request.Missing(await ExpectedDeliverables.GetMissingAsync(request.TaskId, CancellationToken.None));
+            named = request.WithMissing(await ExpectedDeliverables.GetMissingAsync(request.TaskId, CancellationToken.None));
         }
-        catch (Exception failure) when (failure is RefusedException or HttpRequestException)
+        catch (Exception failure) when (failure.IsUnansweredCall())
         {
             return;
         }

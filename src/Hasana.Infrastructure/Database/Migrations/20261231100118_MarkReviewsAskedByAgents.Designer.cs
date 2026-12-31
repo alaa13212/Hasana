@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261231084909_HoldReturnsForMissing")]
-partial class HoldReturnsForMissing
+[Migration("20261231100118_MarkReviewsAskedByAgents")]
+partial class MarkReviewsAskedByAgents
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -6912,6 +6912,10 @@ partial class HoldReturnsForMissing
                     .HasColumnType("boolean")
                     .HasColumnName("is_approved_by_merge");
 
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
+
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")
                     .HasColumnName("is_ended_by_rule");
@@ -7268,6 +7272,10 @@ partial class HoldReturnsForMissing
                 b.Property<bool>("IsReturnHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_return_held");
+
+                b.Property<long?>("PassedHandOffId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("passed_hand_off_id");
 
                 b.Property<DateTimeOffset?>("ReturnedAt")
                     .HasColumnType("timestamp with time zone")

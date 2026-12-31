@@ -14,7 +14,7 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
 
     /// <summary>What those that are needed and not delivered go by.</summary>
     [JsonIgnore]
-    public IReadOnlyList<ExpectedDeliverableName> MissingNames => Items.Where(item => item.State is not (ExpectedState.Delivered or ExpectedState.NotNeeded)).Select(item => item.GoesBy).ToList();
+    public IReadOnlyList<ExpectedDeliverableName> MissingNames => Items.Where(item => item.IsMissing).Select(item => item.GoesBy).ToList();
 
     /// <summary>Whether the task lists any.</summary>
     [JsonIgnore]

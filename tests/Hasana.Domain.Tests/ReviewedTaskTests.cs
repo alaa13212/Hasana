@@ -417,6 +417,37 @@ public sealed class ReviewedTaskTests
         Assert.Equal(isHandedOff ? NOW : null, review.ReturnedAt);
     }
 
+    [Theory]
+    [InlineData(SARA, 7, true)]
+    [InlineData(OMAR, 7, false)]
+    [InlineData(OMAR, 9, true)]
+    [InlineData(SARA, 9, true)]
+    [InlineData(SARA, null, false)]
+    public void An_approval_that_waited_returns_the_task_along_the_hand_off_that_is_the_last_then(long approverId, int? lastHandOffId, bool isReturned)
+    {
+        (ReviewedTask reviewed, ExpectedDeliverable item) = ApprovedWhileMissing(approverId);
+        ChainReturn? last = lastHandOffId is { } id ? new ChainReturn(id, OMAR, 8, new HashSet<long> { id == 7 ? SARA : AUTHOR }) : null;
+
+        ReviewTransition settled = Settle(new ReviewedTask(reviewed.Task, reviewed.Reviews with { Return = last }), item);
+
+        Assert.Equal((isReturned ? WorkStatus.InProgress : WorkStatus.Approved, isReturned ? last : null), (settled.Status, settled.Return));
+    }
+
+    [Fact]
+    public void An_approval_that_waited_and_was_taken_back_leaves_the_next_one_to_return_nothing_by_itself()
+    {
+        (ReviewedTask reviewed, ExpectedDeliverable item) = ApprovedWhileMissing(SARA);
+        ReviewedTask later = new(reviewed.Task, reviewed.Reviews with { Return = new ChainReturn(9, OMAR, 8, new HashSet<long> { AUTHOR }) });
+        WorkReview review = later.Reviews.Work!;
+        later.Resubmit(new Resubmission(review.Deliverables[0], new DeliverableTerms(string.Empty, false, [SARA], [], ApprovalRule.All, null), new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false)));
+        Assert.False(review.IsReturnHeld);
+
+        Settle(new ReviewedTask(later.Task, later.Reviews), item);
+        ReviewTransition approved = new ReviewedTask(later.Task, later.Reviews).GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+
+        Assert.Equal((WorkStatus.Approved, null), (approved.Status, approved.Return));
+    }
+
     [Fact]
     public void Changing_and_withdrawing_a_Decision_request_update_status_and_activity()
     {
@@ -530,6 +561,24 @@ public sealed class ReviewedTaskTests
         new ReviewedTask(task, new TaskReviewState(review, [decision], false)).ChangeVerdict(new VerdictChange(deliverable, comment, CALENDAR));
 
         Assert.Equal((isOpened, isOpened), (decision.IsOpen, !task.IsClosed));
+    }
+
+    /// <summary>A task whose review <paramref name="approverId" /> approved while a Logo is missing, after hand-off 7, which Sara's Approve returns it along.</summary>
+    private static (ReviewedTask Reviewed, ExpectedDeliverable Item) ApprovedWhileMissing(long approverId)
+    {
+        WorkReview review = NewWorkReview(approverId);
+        ExpectedDeliverable item = new() { Name = "Logo" };
+        ReviewedTask reviewed = new(NewTask(WorkStatus.InReview), new TaskReviewState(review, [], true) { Expected = [item], Return = new ChainReturn(7, OMAR, 8, new HashSet<long> { SARA }) });
+        reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = approverId, Kind = Verdict.Approve, At = NOW });
+        return (reviewed, item);
+    }
+
+    /// <summary>Marks <paramref name="item" />, the last one missing, Not needed.</summary>
+    private static ReviewTransition Settle(ReviewedTask reviewed, ExpectedDeliverable item)
+    {
+        ExpectedChange change = ExpectedChange.Of(reviewed.Reviews, [item]);
+        item.MarkNotNeeded("Gone", OMAR);
+        return reviewed.ChangeExpected(change, NOW);
     }
 
     private static TaskItem NewTask(WorkStatus status) => new() { Id = 1, Status = status };

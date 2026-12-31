@@ -51,7 +51,6 @@ internal sealed class ExpectedAsks(HasanaDbContext db, IExpectedDeliverables exp
         IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView> approvers = await FindApproversAsync(task, asked.Select(pair => pair.Item).ToList(), cancellationToken);
         foreach ((ExpectedDeliverable item, Deliverable deliverable) in asked)
         {
-            item.Ask(deliverable);
             if ((approvers.GetValueOrDefault(item) ?? ExpectedApproverView.Of(item)) is { Name.Length: > 0 } approver && !ExpectedDeliverable.IsAsked(approver.Who, deliverable))
                 activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedApproverReplaced, item.GoesBy) with { Reason = approver.Name });
         }

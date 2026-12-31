@@ -17,6 +17,8 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
 
     private bool IsApprovedBefore { get; } = Reviews.IsWorkApproved;
 
+    private IReadOnlyList<Deliverable> ApprovedBefore { get; } = Reviews.Work?.Approved ?? [];
+
     /// <summary>Applies a newly requested Work review and moves the task to the status the reviews come to.</summary>
     public ReviewTransition RequestWork(WorkReview added, DateTimeOffset now) =>
         FollowReviews(Reviews with { Work = added }, new TransitionLog(Task, now));
@@ -361,13 +363,14 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     /// </summary>
     private void NoteApproval(TaskReviewState state, TransitionLog log)
     {
+        state.Work?.EndHoldWithout(ApprovedBefore);
         if (!state.IsWorkApproved)
             return;
 
         bool isJustApproved = log.IsNewRound || !IsApprovedBefore;
         bool isMissing = state.Missing.Any();
         if (isJustApproved && isMissing)
-            state.Work!.HoldReturn();
+            state.Work!.HoldReturn(state.Return);
         else if (!isMissing && (isJustApproved || state.Work!.IsReturnHeld))
             state.Work!.Approve(state.Return, log.At);
     }
@@ -375,6 +378,12 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     private ReviewTransition FollowReviews(TaskReviewState state, TransitionLog log)
     {
         NoteApproval(state, log);
+        return MoveToReviews(state, log);
+    }
+
+    /// <summary>Moves the task to the status <paramref name="state" /> gives it, withdrawing the open Decision requests when that closes it.</summary>
+    private ReviewTransition MoveToReviews(TaskReviewState state, TransitionLog log)
+    {
         log.MoveStatus(state.Status);
         if (Task.IsClosed)
             log.Withdraw(state.DecisionRequests.Where(decision => decision.IsOpen).ToList());
@@ -386,7 +395,7 @@ public readonly record struct ReviewedTask(TaskItem Task, TaskReviewState Review
     {
         NoteApproval(Reviews, log);
         if (Reviews.Status != before)
-            return FollowReviews(Reviews, log);
+            return MoveToReviews(Reviews, log);
 
         if (Task.Status == WorkStatus.AwaitingDecision && !Reviews.IsWaitingForDecision)
             log.MoveStatus(Reviews.Status.IsClosed() ? WorkStatus.InProgress : Reviews.Status);

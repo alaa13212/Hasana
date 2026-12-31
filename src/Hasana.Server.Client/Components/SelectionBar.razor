@@ -32,16 +32,16 @@
 <SelectionBarFrame CountText="@(TaskIds.Count > 0 ? CountText : null)" Label="@Localizer["Selection"]" OnClear="OnClear">
     <Messages>
         <RefusalAlert Refusal="Refusal"/>
-        @if (_waiting is { } waiting)
+        @if (_confirming is { } confirming)
         {
-            <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="waiting.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _waiting = null">
-                @if (waiting.WaitingCount > 0)
+            <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="confirming.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _confirming = null">
+                @if (confirming.WaitingCount > 0)
                 {
-                    @Localizer["SelectionWhileWaiting".PluralKey(waiting.WaitingCount), waiting.WaitingCount]@(" ")
+                    @Localizer["SelectionWhileWaiting".PluralKey(confirming.WaitingCount), confirming.WaitingCount]@(" ")
                 }
-                @if (waiting.MissingCount > 0)
+                @if (confirming.MissingCount > 0)
                 {
-                    @Localizer["SelectionMissingExpected".PluralKey(waiting.MissingCount), waiting.MissingCount]
+                    @Localizer["SelectionMissingExpected".PluralKey(confirming.MissingCount), confirming.MissingCount]
                 }
             </StatusWarning>
         }
@@ -154,8 +154,8 @@
     private IReadOnlyList<BlockingTask> _blocking = [];
     private IReadOnlyList<LiveItem> _watched = [];
 
-    /// <summary>The status asked for and how many tasks it would start or complete while they wait on open tasks; null while nothing is asked.</summary>
-    private (WorkStatus Status, int WaitingCount, int MissingCount)? _waiting;
+    /// <summary>The status the person is to confirm, how many tasks it would start or complete while they wait on open tasks, and how many it would complete while Expected deliverables are missing; null for none.</summary>
+    private (WorkStatus Status, int WaitingCount, int MissingCount)? _confirming;
 
     /// <summary>The id of the menu that is open; null for none.</summary>
     private string? _openMenuId;
@@ -219,7 +219,7 @@
             return;
 
         _standing = null;
-        _waiting = null;
+        _confirming = null;
         ForgetRefusal();
     }
 
@@ -447,18 +447,18 @@
     /// <summary>Sets the status of every task, or, when that starts or completes tasks that still wait on open tasks or completes some that miss Expected deliverables, asks the person first.</summary>
     private Task SetStatusUnlessBlockedAsync(SelectionAction action, WorkStatus status) => RunUnlessBlockedAsync(() => BlockingOf(action), () =>
     {
-        (int waiting, int missing) = (_standing?.WaitingCountOf(status) ?? 0, status == WorkStatus.Done ? _standing?.MissingExpectedCount ?? 0 : 0);
+        (int waiting, int missing) = (_standing?.WaitingCountOf(status) ?? 0, _standing?.MissingCountOf(status) ?? 0);
         if (waiting + missing == 0)
             return SetStatusAsync(status);
 
-        _waiting = (status, waiting, missing);
+        _confirming = (status, waiting, missing);
         return Task.CompletedTask;
     });
 
     private Task ConfirmStatusAsync()
     {
-        WorkStatus status = _waiting!.Value.Status;
-        _waiting = null;
+        WorkStatus status = _confirming!.Value.Status;
+        _confirming = null;
         return SetStatusAsync(status);
     }
 
@@ -582,7 +582,7 @@
     /// <summary>Runs <paramref name="run" />, or names the tasks that <paramref name="blocking" /> still finds in its way once the standing is read again.</summary>
     private async Task RunUnlessBlockedAsync(Func<IReadOnlyList<BlockingTask>> blocking, Func<Task> run)
     {
-        _waiting = null;
+        _confirming = null;
         await CloseMenusAsync();
         if (_standing is null || blocking().Count > 0)
             await ReloadAsync();

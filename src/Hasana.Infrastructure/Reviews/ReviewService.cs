@@ -67,12 +67,16 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 asked.Add(new Resubmission(deliverable, terms, start));
             }
 
+            List<(ExpectedDeliverable Item, Deliverable Deliverable)> begun = request.Asked.Zip(asked).Where(pair => pair.First.Asked.Item is not null).Select(pair => (pair.First.Asked.Item!, pair.Second.Deliverable)).ToList();
+            foreach ((ExpectedDeliverable item, Deliverable deliverable) in begun)
+                item.Ask(deliverable);
+
             ReviewTransition transition = asking.Reviews.Work is null
                 ? new ReviewedTask(task, asking.Reviews).RequestWork(AddReview(task, asked), now)
                 : new ReviewedTask(task, asking.Reviews).AskWork(asked, now);
             List<Deliverable> created = asked.Select(resubmission => resubmission.Deliverable).ToList();
             await AttachAsync(task, created.Zip(form.Deliverables).ToList(), cancellationToken);
-            await expected.BeginAsync(task, request.Asked.Zip(created).Where(pair => pair.First.Asked.Item is not null).Select(pair => (pair.First.Asked.Item!, pair.Second)).ToList(), cancellationToken);
+            await expected.BeginAsync(task, begun, cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await TellAskedAsync(task, created, cancellationToken);
         }, cancellationToken);

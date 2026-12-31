@@ -54,5 +54,5 @@ public sealed record StatusRequest(long TaskId, string Name, WorkStatus Status, 
     };
 
     /// <summary>The request once the missing Expected deliverables turn out to go by <paramref name="names" />.</summary>
-    public StatusRequest Missing(IReadOnlyList<ExpectedDeliverableName> names) => this with { MissingCount = names.Count, MissingNames = names };
+    public StatusRequest WithMissing(IReadOnlyList<ExpectedDeliverableName> names) => this with { MissingCount = names.Count, MissingNames = names };
 }
