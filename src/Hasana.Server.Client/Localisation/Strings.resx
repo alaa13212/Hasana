@@ -17512,10 +17512,10 @@
     <value>The assignee doesn’t review the expected deliverables of their own task. Ask somebody else instead.</value>
   </data>
   <data name="RefusalFewerApprovalsAsked" xml:space="preserve">
-    <value>Fewer people would approve this than were asked, now that one of its reviewers is the assignee. Ask somebody else in their place.</value>
+    <value>Fewer people would approve this than were asked, now that one of its reviewers is the assignee. Ask somebody else in their place, and need as many approvals as before.</value>
   </data>
   <data name="AskInAssigneesPlace" xml:space="preserve">
-    <value>{0} is now the assignee, so can’t approve this. Ask somebody else in their place, so that no fewer people approve it.</value>
+    <value>{0} is now the assignee, so can’t approve this. Ask somebody else in their place, and need as many approvals as before.</value>
   </data>
   <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>Delivered</value>
