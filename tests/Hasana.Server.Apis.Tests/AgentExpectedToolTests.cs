@@ -1,15 +1,20 @@
 using System.Text;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -23,6 +28,9 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
     private const string REQUEST = "request_approval";
     private const string TAKE_BACK = "take_back_expected_deliverable";
     private const string HUDA_BY_AGENT = "Huda Karim[bot]";
+
+    /// <summary>What only the query for the missing items of completed tasks holds.</summary>
+    private const string MISSING_READ = "e.state NOT IN (2, 1) AND e.task_id = ANY";
 
     private static readonly string FILE = Convert.ToBase64String(Encoding.UTF8.GetBytes("a hero"));
 
@@ -118,6 +126,7 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         object named = new { taskId = Cast.TaskId, expectedId = plain };
 
         await other.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, (HAND_OVER, McpClientCalls.Args(Work(plain))));
+        await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableNotHandedOver, (TAKE_BACK, McpClientCalls.Args(named)));
         await agent.CallOkAsync(HAND_OVER, Work(plain));
         Assert.True((await ReadAsync(agent)).Items[0].CanTakeBack);
         await agent.CallOkAsync(TAKE_BACK, named);
@@ -129,6 +138,7 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         Assert.Equal((0, 0, "Nobody reads it", true), (list.Needed, list.Missing.Count, list.Items[0].NotNeededReason, list.Items[0].CanPutBack));
         Assert.Equal("Lina Haddad[bot]", Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.ExpectedDeliverableNotNeeded).Actor.Name);
 
+        await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableNotNeeded, (TAKE_BACK, McpClientCalls.Args(named)));
         await agent.CallOkAsync("put_back_expected_deliverable", named);
         Assert.Equal(["Proofread"], (await ReadAsync(agent)).Missing);
     }
@@ -151,6 +161,7 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         Assert.Equal(HUDA_BY_AGENT, Assert.Single(await ToldAsync(Cast.Lina, NoticeKind.ReviewRequested)).Actor.Name);
         IReadOnlyList<AgentActionView> acts = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
         Assert.Equal([HUDA_BY_AGENT, HUDA_BY_AGENT], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Actor.Name));
+        Assert.Equal(["Hero", "Poster"], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Deliverable!.Value.Name).Order());
         Assert.Equal(["Hero", "Logo", "Poster"], (await ReadAsync(agent)).Missing);
 
         await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableInReview, (TAKE_BACK, McpClientCalls.Args(new { taskId = Cast.TaskId, expectedId = hero })));
@@ -187,6 +198,7 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         long poster = await ExpectAsync(new ExpectedDeliverableForm { Name = "Poster", KindId = await FileKindAsync(), Approver = ExpectedApprover.Person(Cast.Mona.Id) });
         await using McpClient agent = await OpenAsync(Cast.Huda);
         Assert.Equal((ExpectedState.SentBack, true), (await ReadAsync(agent)).Items.Select(item => (item.State, item.CanRequestApproval)).First());
+        await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableNotHandedOver, (TAKE_BACK, McpClientCalls.Args(new { taskId = Cast.TaskId, expectedId = hero })));
         object[] files = [new { name = "notes.txt", contentBase64 = FILE }];
 
         await agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, files }, new { expectedId = poster, files }));
@@ -237,12 +249,157 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_completion_whose_missing_items_cannot_be_read_completes_nothing(bool isForSeveral)
+    {
+        await ExpectLinkAsync("Hero");
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+        object completion = isForSeveral ? new { isCompleted = true, taskIds = new[] { Cast.TaskId } } : new { isCompleted = true, taskId = Cast.TaskId };
+        using (FailingWrites.Of(Cast.Workspace.Server, MISSING_READ))
+            Assert.True((await agent.CallToolAsync("set_completed", McpClientCalls.Args(completion), cancellationToken: Ct)).IsError);
+
+        Assert.NotEqual(WorkStatus.Done, (await DetailAsync()).Status);
+        Assert.Equal(["Hero"], Assert.Single((await CompleteAsync(agent, completion)).CompletedWithMissing).Missing);
+    }
+
+    [Fact]
+    public async Task Who_is_asked_is_decided_once_nobody_else_changes_the_task()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await using IDbContextTransaction other = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {Cast.TaskId} FOR NO KEY UPDATE", Ct);
+        await db.ExpectedDeliverables.Where(item => item.Id == hero).ExecuteUpdateAsync(update => update.SetProperty(item => item.ApproverId, Cast.Mona.Id), Ct);
+
+        Task asking = agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, link = HERO }));
+        await Cast.Workspace.Server.WaitForBlockedByAsync(db);
+        await other.CommitAsync(Ct);
+        await asking;
+
+        Assert.Equal(Cast.Mona.Id, Assert.Single(Assert.Single((await DetailAsync()).Review!.Deliverables).Reviewers).Person.Id);
+    }
+
+    [Fact]
+    public async Task One_sent_back_whose_only_approver_was_deactivated_is_asked_of_somebody_named()
+    {
+        long hero = await SentBackAsync();
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Lina.Id, Ct);
+
+        await AssertAskedOnceNamedAsync(Cast.Huda, hero);
+    }
+
+    [Fact]
+    public async Task One_sent_back_that_its_approver_asks_about_again_is_asked_of_somebody_named() => await AssertAskedOnceNamedAsync(Cast.Lina, await SentBackAsync());
+
+    [Fact]
+    public async Task One_sent_back_by_somebody_named_in_place_of_the_approver_is_asked_of_them_again()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await RequestAsync(Cast.Huda, Asked(hero, Cast.Mona.Id));
+        await AnswerAsync(Cast.Mona, (hero, Verdict.RequestChanges));
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Lina.Id, Ct);
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+
+        await agent.CallOkAsync(REQUEST, Request(new { expectedId = hero }));
+
+        DeliverableView again = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        Assert.Equal((2, Cast.Mona.Id), (again.Rounds.Count, Assert.Single(again.Reviewers).Person.Id));
+    }
+
+    [Fact]
+    public async Task An_approval_of_the_last_item_tells_that_the_agent_who_asked_for_it_handed_it_over()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+        await agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, link = HERO }));
+
+        await AnswerAsync(hero, Verdict.Approve);
+
+        Assert.Equal(HUDA_BY_AGENT, Assert.Single(await ToldAsync(Cast.Mona, NoticeKind.ExpectedDeliverablesHandedOver)).Actor.Name);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Taking_items_off_an_approved_task_completes_it_once_whatever_their_order(bool isMissingFirst)
+    {
+        await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        long copy = await ExpectAsync(new ExpectedDeliverableForm { Name = "Copy" });
+        long logo = await ExpectAsync(new ExpectedDeliverableForm { Name = "Logo" });
+        await Expected(Cast.Huda).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(logo), Reason = "Gone" }, Ct);
+        await AskAsync(new DeliverableForm { Name = "Draft" });
+        await ApproveDraftAsync();
+        await using McpClient agent = await OpenAsync(Cast.Mona);
+
+        await agent.CallOkAsync(CHANGE, Change([], isMissingFirst ? [copy, logo] : [logo, copy]));
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((WorkStatus.Approved, 0), (detail.Status, detail.Expected.Items.Count));
+        IReadOnlyList<ActivityView> history = await HistoryAsync();
+        Assert.Equal(2, history.Count(entry => entry.Kind == ActivityKind.ExpectedDeliverableRemoved));
+        Assert.Single(history, entry => entry.Kind == ActivityKind.StatusChanged && entry.To == nameof(WorkStatus.Approved));
+    }
+
+    [Fact]
+    public async Task An_item_added_as_the_last_missing_one_goes_keeps_an_approved_task_open()
+    {
+        await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
+        long copy = await ExpectAsync(new ExpectedDeliverableForm { Name = "Copy" });
+        await AskAsync(new DeliverableForm { Name = "Draft" });
+        await ApproveDraftAsync();
+        await using McpClient agent = await OpenAsync(Cast.Mona);
+
+        await agent.CallOkAsync(CHANGE, Change([new { name = "Logo" }], copy));
+
+        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+        Assert.Equal(["Logo"], (await ReadAsync(agent)).Missing);
+    }
+
+    [Fact]
+    public async Task The_limit_counts_what_a_change_leaves_on_the_list()
+    {
+        await using McpClient agent = await OpenAsync(Cast.Mona);
+        AddedExpectedDeliverables added = await agent.ReadAsync<AddedExpectedDeliverables>(CHANGE, Change(Enumerable.Range(1, ExpectedDeliverable.MAX_PER_TASK).Select(number => (object)new { name = $"Item {number}" }).ToArray()));
+
+        await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableLimitReached, (CHANGE, McpClientCalls.Args(Change([new { name = "Hero" }, new { name = "Logo" }], added.Ids[0]))));
+        AddedExpectedDeliverables swapped = await agent.ReadAsync<AddedExpectedDeliverables>(CHANGE, Change([new { name = "Hero" }], added.Ids[0]));
+
+        AgentExpectedDeliverables list = await ReadAsync(agent);
+        Assert.Equal(ExpectedDeliverable.MAX_PER_TASK, list.Items.Count);
+        Assert.Equal((Assert.Single(swapped.Ids), "Hero", "Item 2"), (list.Items[^1].Id, list.Items[^1].Name, list.Items[0].Name));
+    }
+
     private static Task<AgentCompletionResult> CompleteAsync(McpClient agent, object completion) => agent.ReadAsync<AgentCompletionResult>("set_completed", completion);
 
     private static async Task<string> RefusalAsync(McpClient agent, object request)
     {
         CallToolResult refused = await agent.CallToolAsync(REQUEST, McpClientCalls.Args(request), cancellationToken: Ct);
         return McpClientCalls.TextOf(refused);
+    }
+
+    /// <summary>Has the agent of <paramref name="member" /> ask about the sent back item with <paramref name="id" /> again, refused until it names Mona.</summary>
+    private async Task AssertAskedOnceNamedAsync(TestWorkspace.Member member, long id)
+    {
+        await using McpClient agent = await OpenAsync(member);
+        Assert.True((await ReadAsync(agent)).Items[0].CanRequestApproval);
+
+        string refused = await RefusalAsync(agent, Request(new { expectedId = id }));
+        Assert.StartsWith("Refused: MissingReviewer.", refused, StringComparison.Ordinal);
+        Assert.EndsWith($"name them with reviewerIds or teamId, from get_expected_options:\n{id} \"Hero\"", refused, StringComparison.Ordinal);
+
+        await agent.CallOkAsync(REQUEST, Request(new { expectedId = id, reviewerIds = new[] { Cast.Mona.Id } }));
+        DeliverableView again = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        Assert.Equal((2, HERO, Cast.Mona.Id), (again.Rounds.Count, again.Link, Assert.Single(again.Reviewers).Person.Id));
+    }
+
+    private async Task ApproveDraftAsync()
+    {
+        DeliverableView draft = Assert.Single((await DetailAsync()).Review!.Deliverables);
+        await Cast.Lina.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Cast.TaskId, DeliverableId = draft.Id, Round = 1, Revision = draft.Rounds[^1].Revision, Verdict = Verdict.Approve }, Ct);
+        Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
     }
 
     private async Task<McpClient> OpenAsync(TestWorkspace.Member person) => await Cast.Workspace.Server.Agents.OpenMcpAsync((await Cast.Workspace.Server.Agents.ConnectAsync(person.Browser)).AccessToken);

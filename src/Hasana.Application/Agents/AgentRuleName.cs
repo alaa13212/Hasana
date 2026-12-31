@@ -64,7 +64,7 @@ public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool 
             RuleThing.Project => choices.Projects.NameOf(id),
             RuleThing.Role => choices.Roles.NameOf(id),
             RuleThing.Form => choices.Forms.NameOf(id),
-            RuleThing.DeliverableKind => choices.Kinds.FirstOrDefault(kind => kind.Id == id) is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null,
+            RuleThing.DeliverableKind => choices.Kinds.FirstOrDefault(kind => kind.Id == id)?.NameForAgent(),
             _ => null,
         };
         return new AgentRuleName(thing, id, name, name is null && IsOutOfSight(named, choices));

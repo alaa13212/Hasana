@@ -4,8 +4,10 @@ using Hasana.Application.Comments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Domain.Activity;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -80,6 +82,17 @@ public sealed class FeedNewsTests : LocalisedContextBase
 
         pane.WaitForAssertion(() => Assert.NotNull(pane.Find($"#{TaskFeed.FIRST_NEW_ID} #comment-2")));
         Assert.Equal("1 new", pane.Find("#task-feed-to-new").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_review_the_person_asked_for_is_new_when_their_agent_did(bool isByAgent)
+    {
+        FeedEntry asked = Assert.Single(FeedEntry.Of(ReviewAskedBy(isByAgent)));
+
+        Assert.Equal(!isByAgent, asked.IsBy(DefaultServerAnswers.ADMIN.Id));
+        Assert.False(asked.IsBy(OTHER.Id));
     }
 
     [Fact]
@@ -314,6 +327,10 @@ public sealed class FeedNewsTests : LocalisedContextBase
     private static CommentView Comment(long id, int hoursAfterSeen) => new(id, OTHER, "<p>Good</p>", SEEN.AddHours(hoursAfterSeen), IsDeleted: false, IsOwn: false);
 
     private void AnswerComments(params CommentView[] comments) => Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), comments);
+
+    /// <summary>A review of one round that the signed-in person, or their agent, asked for.</summary>
+    private static WorkReviewView ReviewAskedBy(bool isByAgent) => new(ReviewOutcome.Pending, IsWithdrawn: false,
+        [new DeliverableView(1, "Hero", false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [], [], [new ReviewRoundView(1, new PersonSummary(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, string.Empty), SEEN, []) { IsByAgent = isByAgent }])]);
 
     private void AnswerSeen(DateTimeOffset? seenUntil) => Server.Answer<ITaskVisitService, TaskVisitView>(service => service.VisitAsync(default!, default), new TaskVisitView(seenUntil));
 

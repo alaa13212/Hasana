@@ -5,7 +5,7 @@ using Hasana.Application.Workload;
 
 namespace Hasana.Server.Apis.Agents;
 
-internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload, IAttachmentLinkService links, IAgentExpectedDeliverables expected) : IAgentReadTools
+internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload, IAttachmentLinkService links, IAgentExpectedDeliverableActs expected) : IAgentReadTools
 {
     public Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken, string? commentsCursor, string? subtasksCursor) =>
         reader.GetTaskAsync(new AgentTaskRequest(taskId, commentsCursor, subtasksCursor), cancellationToken);

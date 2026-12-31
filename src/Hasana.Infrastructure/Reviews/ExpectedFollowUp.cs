@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -44,7 +45,7 @@ internal sealed class ExpectedFollowUp(HasanaDbContext db, IExpectedDeliverables
         if (approved is not null)
         {
             IReadOnlyCollection<long> toldOtherwiseIds = transition.IdsToldOtherwise(task, await db.ReadReceiverIdsAsync(transition.Return, cancellationToken));
-            arrival = new ExpectedArrival(approved.CurrentRound.AuthorId, actor.PersonId is { } actorId ? [.. toldOtherwiseIds, actorId] : toldOtherwiseIds);
+            arrival = new ExpectedArrival(Maker.Of(approved.CurrentRound.AuthorId, approved.CurrentRound.IsByAgent), actor.PersonId is { } actorId ? [.. toldOtherwiseIds, actorId] : toldOtherwiseIds);
         }
 
         await SettleAsync(new ExpectedStep(task, before, ProgressOf(list)) { Arrival = arrival }, cancellationToken);
@@ -62,7 +63,7 @@ internal sealed class ExpectedFollowUp(HasanaDbContext db, IExpectedDeliverables
             return;
 
         IReadOnlySet<long> askingIds = await expected.ReadAskingPersonIdsAsync(step.Task, cancellationToken);
-        await notices.ProduceExpectedHandedOverAsync(new LastHandedOver(step.Task, askingIds.Except(arrival.UntoldIds).ToHashSet(), arrival.ById), cancellationToken);
+        await notices.ProduceExpectedHandedOverAsync(new LastHandedOver(step.Task, askingIds.Except(arrival.UntoldIds).ToHashSet(), arrival.By), cancellationToken);
     }
 
     public Task TellCompletedAsync(TaskItem task, TaskReviewState reviews, CancellationToken cancellationToken) =>

@@ -18,4 +18,13 @@ internal interface IExpectedAsks
 
     /// <summary>The person or team that would approve each of <paramref name="items" /> of <paramref name="task" /> were it handed over now, without those that nobody in particular would.</summary>
     Task<IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView>> FindApproversAsync(TaskItem task, IReadOnlyCollection<ExpectedDeliverable> items, CancellationToken cancellationToken);
+
+    /// <summary>Whom the next round of <paramref name="deliverable" /> of <paramref name="reviewed" /> asks: those its last one did, or whoever is to approve the Expected deliverable that stands as it, when the last one did not ask them.</summary>
+    Task<RoundSeats> FindSeatsAgainAsync(ReviewedTask reviewed, Deliverable deliverable, CancellationToken cancellationToken);
+
+    /// <summary>Those of <paramref name="seats" /> who may still review the deliverable of <paramref name="asking" />, with whom its project requires on it.</summary>
+    Task<SeatedAgain> SeatAgainAsync(AskingAgain asking, RoundSeats seats, CancellationToken cancellationToken);
+
+    /// <summary>Whether the round <paramref name="asking" /> asks for has somebody to ask when it names nobody: none of them does the work, their teams take work and one at least may still review it.</summary>
+    Task<bool> HasSomebodyToAskAgainAsync(AskingAgain asking, CancellationToken cancellationToken);
 }

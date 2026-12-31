@@ -22,16 +22,20 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     }
 
     public Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken) =>
-        items.Count == 0 ? Task.CompletedTask : ChangeListAsync(items, new Move(ActivityKind.ExpectedDeliverableAdded, _ => { }), cancellationToken);
+        EditAsync(new ExpectedListEdit(items, [], []), cancellationToken);
 
-    public Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken) =>
-        ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverableChanged, moved => moved.LeaveUnsuited()), cancellationToken);
+    public Task EditAsync(ExpectedListEdit edit, CancellationToken cancellationToken) => ChangeListAsync(
+    [
+        .. edit.Added.Select(item => new Move(item, ActivityKind.ExpectedDeliverableAdded, _ => { })),
+        .. edit.Changed.Select(item => new Move(item, ActivityKind.ExpectedDeliverableChanged, moved => moved.LeaveUnsuited())),
+        .. edit.Removed.Select(item => new Move(item, ActivityKind.ExpectedDeliverableRemoved, moved => db.ExpectedDeliverables.Remove(moved))),
+    ], cancellationToken);
 
     public Task HandOverAsync(ExpectedDeliverable item, HandedWork work, CancellationToken cancellationToken)
     {
         RequireCarried(item, work);
         ActivityKind? kind = work.Deliverable is { ApprovedRound: null } ? null : ActivityKind.ExpectedDeliverableHandedOver;
-        return MoveAsync([item], new Move(kind, moved =>
+        return MoveAsync([new Move(item, kind, moved =>
         {
             if (work.Attachment is { } attachment)
                 moved.HandOver(attachment);
@@ -39,7 +43,7 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
                 moved.HandOver(deliverable);
             else
                 moved.HandOver();
-        }), cancellationToken);
+        })], cancellationToken);
     }
 
     public Task TakeBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken) => TakeBackAsync([item], cancellationToken);
@@ -64,14 +68,11 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     {
         long personId = actor.RequirePersonId();
         IReadOnlySet<long> askingIds = await expected.ReadAskingPersonIdsAsync(item.Task, cancellationToken);
-        await MoveAsync([item], new Move(ActivityKind.ExpectedDeliverableNotNeeded, moved => moved.MarkNotNeeded(reason, personId), reason), cancellationToken);
+        await MoveAsync([new Move(item, ActivityKind.ExpectedDeliverableNotNeeded, moved => moved.MarkNotNeeded(reason, personId), reason)], cancellationToken);
         await notices.ProduceExpectedNotNeededAsync(item, askingIds, cancellationToken);
     }
 
-    public Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken) => ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverablePutBack, moved => moved.Follow()), cancellationToken);
-
-    public Task RemoveAsync(ExpectedDeliverable item, CancellationToken cancellationToken) =>
-        ChangeListAsync([item], new Move(ActivityKind.ExpectedDeliverableRemoved, moved => db.ExpectedDeliverables.Remove(moved)), cancellationToken);
+    public Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken) => ChangeListAsync([new Move(item, ActivityKind.ExpectedDeliverablePutBack, moved => moved.Follow())], cancellationToken);
 
     /// <summary>Refuses unless the kind of <paramref name="item" /> carries <paramref name="work" />.</summary>
     private static void RequireCarried(ExpectedDeliverable item, HandedWork work)
@@ -93,30 +94,35 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
     }
 
     private Task TakeBackAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken) =>
-        MoveAsync(items, new Move(ActivityKind.ExpectedDeliverableTakenBack, moved => moved.Miss()), cancellationToken);
+        MoveAsync(items.Select(item => new Move(item, ActivityKind.ExpectedDeliverableTakenBack, moved => moved.Miss())).ToList(), cancellationToken);
 
-    /// <summary>Makes <paramref name="move" /> of <paramref name="items" />, one or more of one task, and tells the assignee once that their list changed, unless it returned the task to somebody else.</summary>
-    private async Task ChangeListAsync(IReadOnlyList<ExpectedDeliverable> items, Move move, CancellationToken cancellationToken)
+    /// <summary>Makes <paramref name="moves" /> of items of one task, if any, and tells the assignee once that their list changed, unless it returned the task to somebody else.</summary>
+    private async Task ChangeListAsync(IReadOnlyList<Move> moves, CancellationToken cancellationToken)
     {
-        TaskItem task = items[0].Task;
+        if (moves.Count == 0)
+            return;
+
+        TaskItem task = moves[0].Item.Task;
         long? assigneeId = task.AssigneeId;
-        await MoveAsync(items, move, cancellationToken);
+        await MoveAsync(moves, cancellationToken);
         if (task.AssigneeId == assigneeId)
             await notices.ProduceExpectedChangedAsync(task, cancellationToken);
     }
 
     /// <summary>
-    ///     Makes <paramref name="move" /> of <paramref name="items" />, one or more of one task, and records it, has the review of the task do without the Deliverables they let go
-    ///     of, and settles it all.
+    ///     Makes <paramref name="moves" />, one or more of items of one task, and records them, has the review of the task do without the Deliverables they let go of, and settles it all
+    ///     once.
     /// </summary>
-    private async Task MoveAsync(IReadOnlyList<ExpectedDeliverable> items, Move move, CancellationToken cancellationToken)
+    private async Task MoveAsync(IReadOnlyList<Move> moves, CancellationToken cancellationToken)
     {
+        List<ExpectedDeliverable> items = moves.Select(move => move.Item).ToList();
         TaskItem task = items[0].Task;
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         ExpectedProgress progress = ExpectedProgress.Of(state.Expected.Select(item => item.State));
         ExpectedChange change = ExpectedChange.Of(state, items);
-        foreach (ExpectedDeliverable item in items)
+        foreach (Move move in moves)
         {
+            ExpectedDeliverable item = move.Item;
             ExpectedState stood = item.State;
             move.Make(item);
             if (move.Kind is { } kind)
@@ -129,13 +135,13 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         state = state with { Expected = state.Expected.Union(items).Where(item => db.Entry(item).State != EntityState.Deleted).ToList() };
         ExpectedProgress moved = ExpectedProgress.Of(state.Expected.Select(item => item.State));
         ReviewTransition transition = new ReviewedTask(task, state).ChangeExpected(change, clock.GetUtcNow());
-        ExpectedArrival? arrival = move.Kind == ActivityKind.ExpectedDeliverableHandedOver
-            ? new ExpectedArrival(actor.RequireMaker().PersonId, transition.IdsToldOtherwise(task, await db.ReadReceiverIdsAsync(transition.Return, cancellationToken)))
+        ExpectedArrival? arrival = moves.Any(move => move.Kind == ActivityKind.ExpectedDeliverableHandedOver)
+            ? new ExpectedArrival(actor.RequireMaker(), transition.IdsToldOtherwise(task, await db.ReadReceiverIdsAsync(transition.Return, cancellationToken)))
             : null;
         await followUp.SettleAsync(new ExpectedStep(task, progress, moved) { Arrival = arrival }, cancellationToken);
         await reviewFollowUp.ApplyAsync(task, transition, cancellationToken);
     }
 
-    /// <summary>A change to where an Expected deliverable stands: the entry that records it, null for none, what makes it, and the reason given, null for none.</summary>
-    private readonly record struct Move(ActivityKind? Kind, Action<ExpectedDeliverable> Make, string? Reason = null);
+    /// <summary>A change to where <paramref name="Item" /> stands: the entry that records it, null for none, what makes it, and the reason given, null for none.</summary>
+    private readonly record struct Move(ExpectedDeliverable Item, ActivityKind? Kind, Action<ExpectedDeliverable> Make, string? Reason = null);
 }

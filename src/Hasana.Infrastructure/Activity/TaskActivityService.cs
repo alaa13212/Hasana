@@ -121,7 +121,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             : await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review).Where(verdict => verdictIds.Contains(verdict.Id)).ToListAsync(cancellationToken);
         List<ReviewRound> asked = askedIds.Length == 0
             ? []
-            : await db.ReviewRounds.AsNoTracking().Include(round => round.Author).Include(round => round.Deliverable.Review).Where(round => askedIds.Contains(round.Id)).ToListAsync(cancellationToken);
+            : await db.ReviewRounds.AsNoTracking().Include(round => round.Author).Include(round => round.Deliverable.Review).Include(round => round.Deliverable.Kind).Where(round => askedIds.Contains(round.Id)).ToListAsync(cancellationToken);
         List<DecisionRound> rounds = roundIds.Length == 0
             ? []
             : await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request).Where(round => roundIds.Contains(round.Id)).ToListAsync(cancellationToken);

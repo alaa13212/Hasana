@@ -1977,4 +1977,7 @@ public enum Refusal
 
     /// <summary>An Expected deliverable in review is not changed, asked about or marked until its review is answered or taken back.</summary>
     ExpectedDeliverableInReview,
+
+    /// <summary>An Expected deliverable that is missing or sent back is not taken back by an agent.</summary>
+    ExpectedDeliverableNotHandedOver,
 }

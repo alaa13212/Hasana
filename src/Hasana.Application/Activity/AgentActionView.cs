@@ -20,6 +20,9 @@ public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentAc
     /// <summary>The start of the comment in plain words, empty for one that only shows files; null when the agent did anything else.</summary>
     public string? CommentStart { get; init; }
 
+    /// <summary>What the deliverable the agent asked a review of goes by; null for one that has neither a name nor a kind, and when the agent did anything else.</summary>
+    public ExpectedDeliverableName? Deliverable { get; init; }
+
     /// <summary>The verdict the agent gave; null when it did anything else.</summary>
     public Verdict? Verdict { get; init; }
 
@@ -37,9 +40,9 @@ public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentAc
     public static AgentActionView From(AgentActionPlace place, ReviewVerdict verdict) =>
         new(AgentActionKind.Verdict, verdict.Id, place, ActorSummary.Of(verdict.Reviewer, ActorKind.Agent), verdict.At) { Verdict = verdict.Kind, VerdictNames = verdict.Round.Deliverable.Verdicts };
 
-    /// <summary>The request for the review <paramref name="round" /> an agent made at <paramref name="place" />, which needs its author loaded.</summary>
+    /// <summary>The request for the review <paramref name="round" /> an agent made at <paramref name="place" />, which needs its author and its deliverable with the kind loaded.</summary>
     public static AgentActionView From(AgentActionPlace place, ReviewRound round) =>
-        new(AgentActionKind.ReviewRequest, round.Id, place, ActorSummary.Of(round.Author, ActorKind.Agent), round.SubmittedAt);
+        new(AgentActionKind.ReviewRequest, round.Id, place, ActorSummary.Of(round.Author, ActorKind.Agent), round.SubmittedAt) { Deliverable = round.Deliverable is { Name.Length: 0, Kind: null } ? null : ExpectedDeliverableName.Of(round.Deliverable.Name, round.Deliverable.Kind is { } kind ? (kind.Name, kind.Carries) : null) };
 
     /// <summary>The answer an agent gave in <paramref name="round" /> of a Decision request at <paramref name="place" />, which needs its decider loaded.</summary>
     public static AgentActionView From(AgentActionPlace place, DecisionRound round) =>

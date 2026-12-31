@@ -3,7 +3,6 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Attachments;
@@ -13,7 +12,7 @@ using Hasana.Infrastructure.Reviews;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpectedDeliverableService expected, IExpectedDeliverables list, IReviewService reviews, IAgentAttachments attachments, IWorkChanges changes, IChangeActor actor) : IAgentExpectedDeliverables
+internal sealed class AgentExpectedDeliverableActs(IExpectedDeliverableService expected, IExpectedListEdits edits, IExpectedDeliverables list, IExpectedAsks asks, IReviewService reviews, ITaskReviews taskReviews, IAgentAttachments attachments, IWorkChanges changes, IChangeActor actor) : IAgentExpectedDeliverableActs
 {
     public async Task<AgentExpectedOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken) =>
         AgentExpectedOptions.From(await expected.GetOptionsAsync(taskId, cancellationToken), await reviews.GetRequestOptionsAsync(taskId, cancellationToken));
@@ -26,18 +25,8 @@ internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpected
         IReadOnlyList<long> added = [];
         await changes.ChangeTaskAsReaderAsync(change.TaskId, async task =>
         {
-            IReadOnlyList<ExpectedDeliverableView> before = await ReadItemsAsync(task, cancellationToken);
-            foreach (AgentExpectedEdit edit in change.Items ?? [])
-            {
-                ExpectedDeliverableForm form = edit.Id is { } id ? ExpectedDeliverableForm.From(Require(before, id), task.Id) : new ExpectedDeliverableForm { TaskId = task.Id };
-                edit.Fill(form);
-                await expected.SaveAsync(form, cancellationToken);
-            }
-
-            await changes.SaveSoFarAsync(cancellationToken);
-            added = (await ReadItemsAsync(task, cancellationToken)).Select(item => item.Id).Except(before.Select(item => item.Id)).ToList();
-            foreach (long id in change.RemoveIds ?? [])
-                await expected.RemoveAsync(new ExpectedDeliverableKey(task.Id, id), cancellationToken);
+            IReadOnlyList<ExpectedDeliverableView> items = await ReadItemsAsync(task, cancellationToken);
+            added = await edits.EditAsync(new AskedListEdit(task.Id, (change.Items ?? []).Select(edit => FormOf(edit, (task.Id, items))).ToList(), change.RemoveIds ?? []), cancellationToken);
         }, cancellationToken);
         return added;
     }
@@ -66,8 +55,8 @@ internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpected
 
     public Task TakeBackAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => changes.ChangeTaskAsReaderAsync(key.TaskId, async task =>
     {
-        if (Require(await ReadItemsAsync(task, cancellationToken), key.Id).State == ExpectedState.InReview)
-            throw new RefusedException(Refusal.ExpectedDeliverableInReview);
+        if (CheckHandedOver(Require(await ReadItemsAsync(task, cancellationToken), key.Id)) is { } refusal)
+            throw new RefusedException(refusal);
 
         await expected.TakeBackAsync(key, cancellationToken);
     }, cancellationToken);
@@ -76,75 +65,102 @@ internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpected
     {
         AgentList.RequireWithinLimits(
             [new AgentList(nameof(request.Items), request.Items.Count) { Max = ExpectedDeliverable.MAX_PER_TASK }, .. request.Items.Select(item => new AgentList(nameof(item.Files), item.Files?.Count))]);
-        AttachmentPlace unsent = new() { TaskId = request.TaskId, IsForReviewRequest = true };
-        await attachments.RequireAsync(unsent, [], cancellationToken);
-        TaskDetail task = await tasks.GetTaskAsync(request.TaskId, cancellationToken);
-        List<Part> parts = request.Items.Select(asked => new Part(asked, Require(task.Expected.Items, asked.ExpectedId))).ToList();
-        RequireApprovers(parts);
-        IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(parts.SelectMany(part => part.Files).ToList(), cancellationToken);
-        if (files.Count == 0 && parts.TrueForAll(part => !part.IsAskedAgain))
+        await attachments.RequireAsync(UnsentOn(request.TaskId), [], cancellationToken);
+        if (request.Items.All(item => item is { PullRequestUrl: not null, Files: null or [] }))
         {
-            await AskAsync([]);
+            await reviews.RequestApprovalAsync(FormOf(request, request.Items.Select(PullRequestFormOf).ToList()), cancellationToken);
             return;
         }
 
-        await attachments.ChangeWithFilesAsync(files, AskAsync, cancellationToken);
-        return;
-
-        async Task AskAsync(IReadOnlyList<StoredFile> stored)
-        {
-            Queue<StoredFile> left = new(stored);
-            List<DeliverableForm> forms = new();
-            List<(Part Part, IReadOnlyList<StoredFile> Files)> again = new();
-            foreach (Part part in parts)
-            {
-                List<StoredFile> own = part.Files.Select(_ => left.Dequeue()).ToList();
-                if (part.IsAskedAgain)
-                {
-                    again.Add((part, own));
-                    continue;
-                }
-
-                DeliverableForm form = FormOf(part, task);
-                form.Files = (await attachments.AttachAsync(unsent, own, cancellationToken)).Select(id => new DeliverableFile(id)).ToList();
-                forms.Add(form);
-            }
-
-            if (forms.Count > 0 || again.Count == 0)
-                await reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task.Id, Deliverables = forms, Note = request.Note ?? string.Empty }, cancellationToken);
-
-            foreach ((Part part, IReadOnlyList<StoredFile> own) in again)
-            {
-                long deliverableId = part.Item.DeliverableId!.Value;
-                await reviews.ResubmitAsync(new ResubmitForm { TaskId = task.Id, DeliverableId = deliverableId, Link = part.Asked.Link, Note = request.Note ?? string.Empty }, cancellationToken);
-                int round = task.Review!.Deliverables.Single(deliverable => deliverable.Id == deliverableId).Rounds.Max(asked => asked.Number) + 1;
-                await attachments.AttachAsync(new AttachmentPlace { TaskId = task.Id, DeliverableId = deliverableId, Round = round }, own, cancellationToken);
-            }
-        }
+        IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(request.Items.SelectMany(item => item.Files ?? []).ToList(), cancellationToken);
+        await attachments.ChangeWithFilesAsync(files, stored => changes.ChangeTaskAsReaderAsync(request.TaskId, task => AskAsync((request, stored), task, cancellationToken), cancellationToken), cancellationToken);
     }
 
     /// <summary>The one of <paramref name="items" /> with <paramref name="id" />.</summary>
     private static ExpectedDeliverableView Require(IReadOnlyList<ExpectedDeliverableView> items, long id) => items.FirstOrDefault(item => item.Id == id) ?? throw new RefusedException(Refusal.UnknownExpectedDeliverable);
 
+    /// <summary>Why <paramref name="item" /> is not taken back; null when it was handed over.</summary>
+    private static Refusal? CheckHandedOver(ExpectedDeliverableView item) => item.State switch
+    {
+        ExpectedState.Delivered => null,
+        ExpectedState.InReview => Refusal.ExpectedDeliverableInReview,
+        ExpectedState.NotNeeded => Refusal.ExpectedDeliverableNotNeeded,
+        _ => Refusal.ExpectedDeliverableNotHandedOver,
+    };
+
+    /// <summary>What <paramref name="edit" /> makes of one of the items of the task <paramref name="on" /> names, or of a new one.</summary>
+    private static ExpectedDeliverableForm FormOf(AgentExpectedEdit edit, (long TaskId, IReadOnlyList<ExpectedDeliverableView> Items) on)
+    {
+        ExpectedDeliverableForm form = edit.Id is { } id ? ExpectedDeliverableForm.From(Require(on.Items, id), on.TaskId) : new ExpectedDeliverableForm { TaskId = on.TaskId };
+        edit.Fill(form);
+        return form;
+    }
+
+    /// <summary>The place of files for a request for approval that is not sent yet.</summary>
+    private static AttachmentPlace UnsentOn(long taskId) => new() { TaskId = taskId, IsForReviewRequest = true };
+
+    private static RequestApprovalForm FormOf(AgentApprovalRequest request, List<DeliverableForm> deliverables) => new() { TaskId = request.TaskId, Deliverables = deliverables, Note = request.Note ?? string.Empty };
+
+    private static DeliverableForm PullRequestFormOf(AgentApprovalItem asked) =>
+        new() { ExpectedId = asked.ExpectedId, IsPullRequestKind = true, PullRequestUrl = asked.PullRequestUrl!, Link = asked.Link ?? string.Empty, TeamId = asked.TeamId, ReviewerIds = asked.ReviewerIds ?? [] };
+
+    /// <summary>Asks for the approval of what <paramref name="sent" /> names on <paramref name="task" />, with its files in the order they were sent.</summary>
+    private async Task AskAsync((AgentApprovalRequest Request, IReadOnlyList<StoredFile> Files) sent, TaskItem task, CancellationToken cancellationToken)
+    {
+        AgentApprovalRequest request = sent.Request;
+        IReadOnlyList<ExpectedDeliverableView> items = (await list.ReadAsync(task, canChangeTask: true, cancellationToken)).Items;
+        WorkReviewView? review = await taskReviews.ReadAsync(task, canChange: true, cancellationToken);
+        Queue<StoredFile> left = new(sent.Files);
+        List<Part> parts = request.Items.Select(asked => new Part(asked, Require(items, asked.ExpectedId), review) { Files = (asked.Files ?? []).Select(_ => left.Dequeue()).ToList() }).ToList();
+        await RequireApproversAsync(task, parts, cancellationToken);
+
+        List<DeliverableForm> forms = new();
+        foreach (Part part in parts.Where(part => !part.IsAskedAgain))
+        {
+            DeliverableForm form = FormOf(part);
+            form.Files = (await attachments.AttachAsync(UnsentOn(request.TaskId), part.Files, cancellationToken)).Select(id => new DeliverableFile(id)).ToList();
+            forms.Add(form);
+        }
+
+        if (forms.Count > 0)
+            await reviews.RequestApprovalAsync(FormOf(request, forms), cancellationToken);
+
+        foreach (Part part in parts.Where(part => part.IsAskedAgain))
+        {
+            DeliverableView sentBack = part.SentBack!;
+            await reviews.ResubmitAsync(new ResubmitForm { TaskId = request.TaskId, DeliverableId = sentBack.Id, Link = part.Asked.Link, Note = request.Note ?? string.Empty }, cancellationToken);
+            await attachments.AttachAsync(new AttachmentPlace { TaskId = request.TaskId, DeliverableId = sentBack.Id, Round = sentBack.Rounds[^1].Number + 1 }, part.Files, cancellationToken);
+        }
+    }
+
     /// <summary>The Expected deliverables of <paramref name="task" />, whose rights are those of somebody who may not change it.</summary>
     private async Task<IReadOnlyList<ExpectedDeliverableView>> ReadItemsAsync(TaskItem task, CancellationToken cancellationToken) => (await list.ReadAsync(task, canChangeTask: false, cancellationToken)).Items;
 
-    /// <summary>Refuses unless somebody is to be asked about each of <paramref name="parts" /> that is left to deliver.</summary>
-    private void RequireApprovers(IEnumerable<Part> parts)
+    /// <summary>Refuses unless somebody is to be asked about each of <paramref name="parts" /> of <paramref name="task" /> that is left to deliver.</summary>
+    private async Task RequireApproversAsync(TaskItem task, IReadOnlyList<Part> parts, CancellationToken cancellationToken)
     {
-        List<AgentNamed> unnamed = parts.Where(part => part is { IsAskedAgain: false, IsPullRequest: false, Item.IsLeftToDeliver: true, Asked.IsAskedOfNamed: false } && ApproverOf(part.Item) is null)
-            .Select(part => new AgentNamed(part.Item.Id, part.Item.GoesBy.ForAgent())).ToList();
+        ReviewedTask? reviewed = parts.Any(part => part.IsAskedAgain) ? new ReviewedTask(task, await taskReviews.FindStateAsync(task, cancellationToken)) : null;
+        List<AgentNamed> unnamed = new();
+        foreach (Part part in parts.Where(part => part is { IsPullRequest: false, Item.IsLeftToDeliver: true, Asked.IsAskedOfNamed: false }))
+        {
+            bool hasSomebody = part.IsAskedAgain
+                ? await asks.HasSomebodyToAskAgainAsync(new AskingAgain(reviewed!.Value, reviewed.Value.Reviews.Work!.Deliverables.Single(deliverable => deliverable.Id == part.SentBack!.Id), actor.RequirePersonId()), cancellationToken)
+                : ApproverOf(part.Item) is not null;
+            if (!hasSomebody)
+                unnamed.Add(new AgentNamed(part.Item.Id, part.Item.GoesBy.ForAgent()));
+        }
+
         if (unnamed.Count > 0)
             throw new ApproverNeededException(unnamed);
     }
 
-    /// <summary>The person or team who would approve <paramref name="item" /> now; null for nobody, and for the caller, whose own work it becomes.</summary>
+    /// <summary>The person or team who would approve <paramref name="item" /> now; null for nobody and for the caller.</summary>
     private ExpectedApprover? ApproverOf(ExpectedDeliverableView item) => item.ApproverNow is { Who: var who } && who.PersonId != actor.RequirePersonId() ? who : null;
 
-    private DeliverableForm FormOf(Part part, TaskDetail task)
+    private DeliverableForm FormOf(Part part)
     {
-        (AgentApprovalItem asked, ExpectedDeliverableView item) = part;
-        DeliverableForm form = DeliverableForm.For(item, task.Review);
+        (AgentApprovalItem asked, ExpectedDeliverableView item, WorkReviewView? review) = part;
+        DeliverableForm form = DeliverableForm.For(item, review);
         form.Link = asked.Link ?? form.Link;
         form.PullRequestUrl = asked.PullRequestUrl ?? form.PullRequestUrl;
         ExpectedApprover? approver = asked.IsAskedOfNamed || part.IsPullRequest ? null : ApproverOf(item);
@@ -153,14 +169,17 @@ internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpected
         return form;
     }
 
-    /// <summary>What an agent asks about one Expected deliverable, with that as it stands.</summary>
-    private sealed record Part(AgentApprovalItem Asked, ExpectedDeliverableView Item)
+    /// <summary>What an agent asks about one Expected deliverable, with that as it stands and the review of its task, null for none.</summary>
+    private sealed record Part(AgentApprovalItem Asked, ExpectedDeliverableView Item, WorkReviewView? Review)
     {
-        public IReadOnlyList<AgentFile> Files => Asked.Files ?? [];
+        public IReadOnlyList<StoredFile> Files { get; init; } = [];
+
+        /// <summary>The Deliverable its review sent back; null for none.</summary>
+        public DeliverableView? SentBack => Item.State == ExpectedState.SentBack ? Review?.Deliverables.FirstOrDefault(deliverable => deliverable.Id == Item.DeliverableId) : null;
 
         public bool IsPullRequest => Asked.PullRequestUrl is not null || Item.Kind is { Carries: DeliverableCarries.PullRequest };
 
         /// <summary>Whether the round that sent it back is asked for again as it was.</summary>
-        public bool IsAskedAgain => Item is { State: ExpectedState.SentBack, DeliverableId: not null, Rights.CanAsk: false } && Asked is { IsAskedOfNamed: false, PullRequestUrl: null };
+        public bool IsAskedAgain => !Item.Rights.CanAsk && SentBack is { CanResubmit: true } && Asked is { IsAskedOfNamed: false, PullRequestUrl: null };
     }
 }

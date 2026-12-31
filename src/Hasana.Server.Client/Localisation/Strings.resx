@@ -2664,6 +2664,9 @@
   <data name="FeedModeReviews" xml:space="preserve">
     <value>Reviews</value>
   </data>
+  <data name="ReviewOfSubmitted" xml:space="preserve">
+    <value>asked for review of “{0}”</value>
+  </data>
   <data name="ReviewSubmitted" xml:space="preserve">
     <value>asked for review</value>
   </data>
@@ -17585,6 +17588,9 @@
   </data>
   <data name="RefusalExpectedDeliverableInReview" xml:space="preserve">
     <value>This waits for its review. Cancel the request to change it.</value>
+  </data>
+  <data name="RefusalExpectedDeliverableNotHandedOver" xml:space="preserve">
+    <value>This is not handed over, so there is nothing to take back.</value>
   </data>
   <data name="ExpectedStateInReview" xml:space="preserve">
     <value>In review</value>

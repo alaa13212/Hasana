@@ -21,7 +21,7 @@ public sealed record AgentApprovalItem(
     IReadOnlyList<AgentFile>? Files = null,
     [property: Description("The address of the GitHub pull request, for a kind that carries one; GitHub decides it, so nobody is named.")]
     string? PullRequestUrl = null,
-    [property: Description("The people asked instead of approverNow. Needed, or teamId, when that is null.")]
+    [property: Description("The people asked instead of approverNow. Needed, or teamId, when that is null or the person you act for.")]
     IReadOnlyList<long>? ReviewerIds = null,
     [property: Description("The team asked instead, whose lead or Dispatcher routes it to a teammate.")]
     long? TeamId = null)

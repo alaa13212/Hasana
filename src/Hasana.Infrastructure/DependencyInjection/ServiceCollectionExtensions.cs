@@ -407,6 +407,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IExpectedMoves, ExpectedMoves>();
         services.AddScoped<IExpectedAsks, ExpectedAsks>();
         services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();
+        services.AddScoped<IExpectedListEdits, ExpectedDeliverableService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
@@ -719,7 +720,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentReader, AgentReader>();
         services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
         services.AddScoped<IAgentWriter, AgentWriter>();
-        services.AddScoped<IAgentExpectedDeliverables, AgentExpectedDeliverableActs>();
+        services.AddScoped<IAgentExpectedDeliverableActs, AgentExpectedDeliverableActs>();
         services.AddScoped<IAgentProjectWriter, AgentProjectWriter>();
         services.AddScoped<IAgentTemplateReader, AgentTemplateReader>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();

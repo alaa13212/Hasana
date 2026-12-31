@@ -237,14 +237,18 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     {
         WorkStatus status = completion.IsCompleted ? WorkStatus.Done : WorkStatus.ToDo;
         bool isForSeveral = AgentList.HasSeveralTasks(completion.TaskId, completion.TaskIds);
-        if (isForSeveral)
-            await selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. completion.TaskIds!], Status = status }, cancellationToken);
-        else
-            await tasks.SetStatusAsync(new TaskStatusForm { TaskId = completion.TaskId!.Value, Status = status }, cancellationToken);
+        AgentCompletionResult result = AgentCompletionResult.NOTHING_MISSING;
+        await changes.ChangeTogetherAsync(async () =>
+        {
+            if (isForSeveral)
+                await selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. completion.TaskIds!], Status = status }, cancellationToken);
+            else
+                await tasks.SetStatusAsync(new TaskStatusForm { TaskId = completion.TaskId!.Value, Status = status }, cancellationToken);
 
-        return completion.IsCompleted
-            ? AgentCompletionResult.From(await expected.ReadMissingAsync(isForSeveral ? completion.TaskIds! : [completion.TaskId!.Value], cancellationToken))
-            : AgentCompletionResult.NOTHING_MISSING;
+            if (completion.IsCompleted)
+                result = AgentCompletionResult.From(await expected.ReadMissingAsync(isForSeveral ? completion.TaskIds! : [completion.TaskId!.Value], cancellationToken));
+        }, cancellationToken);
+        return result;
     }
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)

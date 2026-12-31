@@ -6,9 +6,9 @@ namespace Hasana.Application.Agents.Tools;
 public interface IAgentExpectedTools
 {
     [AgentTool("change_expected_deliverables", "Change expected deliverables")]
-    [Description("Changes what a task is expected to hand over: adds the items without an id and changes those with one, then takes off those in removeIds, all or none; the answer has the ids of those added, in the order sent. In a changed item, what you leave out stays. " +
+    [Description("Changes what a task is expected to hand over: adds the items without an id and changes those with one, takes off those in removeIds, as one change, all or none; the answer has the ids of those added, in the order sent. In a changed item, what you leave out stays. " +
                  "Those who ask for the work may, and the lead and Dispatchers of its team and the teams above (ExpectedDeliverableChangeNotAllowed otherwise), while the task is open; the assignee is told. " +
-                 "An item needs a kind (get_expected_options lists them), a name or both, and a task has at most 20. One that is Delivered or InReview is not changed or removed until it is taken back.")]
+                 "An item needs a kind (get_expected_options lists them), a name or both, and a task has at most 20 once the change is made. One that is Delivered or InReview is not changed or removed until it is taken back.")]
     Task<AddedExpectedDeliverables> ChangeExpectedAsync(AgentExpectedChange change, CancellationToken cancellationToken);
 
     [AgentTool("hand_over_expected_deliverable", "Hand over an expected deliverable")]
@@ -18,8 +18,8 @@ public interface IAgentExpectedTools
 
     [AgentTool("request_approval", "Request approval of expected deliverables")]
     [Description("Asks for the approval of one or more expected deliverables of a task, Missing or SentBack, all or none, as anyone may who may change the task; the person you act for becomes the Author, who never approves their own work. " +
-                 "Each is asked of its approverNow; name others with reviewerIds, who must all approve, or teamId to ask them instead. Where nobody can be worked out, name somebody, or the request is refused as MissingReviewer, which says for which ones: ask the person rather than guess. The project's Required reviewers are added. " +
-                 "A pull request goes to GitHub for its approval. One that is SentBack and names nobody is asked of the same reviewers again. " +
+                 "Each is asked of its approverNow; name others with reviewerIds, who must all approve, or teamId to ask them instead. Where approverNow is null or the person you act for, or those asked before can no longer be asked, name somebody, or the request is refused as MissingReviewer, which says for which ones: ask the person rather than guess. The project's Required reviewers are added. " +
+                 "A pull request goes to GitHub for its approval. One that is SentBack and names nobody is asked of the same reviewers again, unless its approver changed since. " +
                  "Those asked are told at once. add_attachments adds files to the waiting round, and cancel_approval_request takes the request back.")]
     Task RequestApprovalAsync(AgentApprovalRequest request, CancellationToken cancellationToken);
 
@@ -28,7 +28,7 @@ public interface IAgentExpectedTools
     Task CancelApprovalRequestAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken);
 
     [AgentTool("take_back_expected_deliverable", "Take back an expected deliverable")]
-    [Description("Makes an expected deliverable that was handed over missing again, while the task is open; its link or file stays on the task. One that is InReview is refused as ExpectedDeliverableInReview: cancel_approval_request takes that back.")]
+    [Description("Makes an expected deliverable that was handed over missing again, while the task is open; its link or file stays on the task. One that is InReview is refused as ExpectedDeliverableInReview: cancel_approval_request takes that back. One that is Missing or SentBack is refused as ExpectedDeliverableNotHandedOver, and one that is NotNeeded as ExpectedDeliverableNotNeeded: put_back_expected_deliverable is for that.")]
     Task TakeBackAsync(
         [Description("The task's id.")] long taskId,
         [Description("The id of the expected deliverable, as get_task gives it.")] long expectedId,

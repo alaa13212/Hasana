@@ -26,7 +26,7 @@ internal sealed class ExpectedDeliverableService(
     ITaskReviewers reviewers,
     ITaskReviews reviews,
     IChangeActor actor,
-    ISharedReads reads) : IExpectedDeliverableService
+    ISharedReads reads) : IExpectedDeliverableService, IExpectedListEdits
 {
     public Task<ExpectedDeliverableOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
@@ -45,38 +45,37 @@ internal sealed class ExpectedDeliverableService(
         return (await expected.ReadMissingAsync([task.Id], cancellationToken))[task.Id].ToList();
     });
 
-    public async Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken)
+    public Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken) => EditAsync(new AskedListEdit(form.TaskId, [form], []), cancellationToken);
+
+    public Task RemoveAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => EditAsync(new AskedListEdit(key.TaskId, [], [key.Id]), cancellationToken);
+
+    public async Task<IReadOnlyList<long>> EditAsync(AskedListEdit asked, CancellationToken cancellationToken)
     {
-        RefusalRules.Enforce(form);
-        await ChangeAsync(form.TaskId, async (task, viewer) =>
+        foreach (ExpectedDeliverableForm form in asked.Forms)
+            RefusalRules.Enforce(form);
+
+        List<ExpectedDeliverable> added = [];
+        await ChangeAsync(asked.TaskId, async (task, viewer) =>
         {
             viewer.CheckAdd()?.ToRefusal().Throw();
-            ExpectedDeliverable item = form.Id is { } id ? await RequireAsync(task.Id, id, cancellationToken) : await AddAsync(task, cancellationToken);
-            item.CheckChange(viewer)?.ToRefusal().Throw();
-            if (form.Id is not null && form.Before != item.Values)
-                throw new RefusedException(Refusal.ExpectedDeliverableChangedMeanwhile);
+            List<ExpectedDeliverable> removed = await FindRemovedAsync(asked, viewer, cancellationToken);
+            await RequireRoomAsync(asked, removed.Count, cancellationToken);
+            added = [];
+            HashSet<ExpectedDeliverable> changed = [];
+            foreach (ExpectedDeliverableForm form in asked.Forms)
+            {
+                ExpectedDeliverable item = form.Id is { } id ? await RequireAsync(task.Id, id, cancellationToken) : db.ExpectedDeliverables.Add(new ExpectedDeliverable { TaskId = task.Id }).Entity;
+                await WriteAsync(new Writing(task, item, form), viewer, cancellationToken);
+                if (form.Id is null)
+                    added.Add(item);
+                else if (db.Entry(item).State != EntityState.Unchanged)
+                    changed.Add(item);
+            }
 
-            Writing writing = new(task, item, form);
-            await SetKindAsync(writing, cancellationToken);
-            await SetApproverAsync(writing, cancellationToken);
-            item.Name = form.Name.Trim();
-            item.Note = form.Note.Trim();
-            if (form.Id is null)
-                await moves.AddAsync([item], cancellationToken);
-            else if (db.Entry(item).State != EntityState.Unchanged)
-                await moves.ChangeAsync(item, cancellationToken);
+            await moves.EditAsync(new ExpectedListEdit(added, changed.Except(removed).ToList(), removed), cancellationToken);
         }, cancellationToken);
+        return added.Select(item => item.Id).ToList();
     }
-
-    public Task RemoveAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => ChangeAsync(key.TaskId, async (task, viewer) =>
-    {
-        viewer.CheckAdd()?.ToRefusal().Throw();
-        if (await expected.FindAsync(task.Id, key.Id, cancellationToken) is not { } item)
-            return;
-
-        item.CheckChange(viewer)?.ToRefusal().Throw();
-        await moves.RemoveAsync(item, cancellationToken);
-    }, cancellationToken);
 
     public Task HandOverAsync(HandOverForm form, CancellationToken cancellationToken) => ChangeAsync(form.Expected, async (item, viewer) =>
     {
@@ -137,12 +136,38 @@ internal sealed class ExpectedDeliverableService(
         await db.ExpectedDeliverables.AnyAsync(item => item.DeliverableId == deliverableId, cancellationToken) ? throw new RefusedException(Refusal.UnknownDeliverable) : (await reviews.FindStateAsync(task, cancellationToken)).Work?.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableId)
         ?? throw new RefusedException(Refusal.UnknownDeliverable);
 
-    private async Task<ExpectedDeliverable> AddAsync(TaskItem task, CancellationToken cancellationToken)
+    /// <summary>The items <paramref name="asked" /> takes off that are there still, refused unless <paramref name="viewer" /> may remove each.</summary>
+    private async Task<List<ExpectedDeliverable>> FindRemovedAsync(AskedListEdit asked, ExpectedViewer viewer, CancellationToken cancellationToken)
     {
-        if (await db.ExpectedDeliverables.CountAsync(item => item.TaskId == task.Id, cancellationToken) >= ExpectedDeliverable.MAX_PER_TASK)
-            throw new RefusedException(Refusal.ExpectedDeliverableLimitReached);
+        List<ExpectedDeliverable> removed = asked.RemovedIds.Count == 0
+            ? []
+            : await db.ExpectedDeliverables.Include(item => item.Kind).Where(item => item.TaskId == asked.TaskId && asked.RemovedIds.Contains(item.Id)).OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        foreach (ExpectedDeliverable item in removed)
+            item.CheckChange(viewer)?.ToRefusal().Throw();
 
-        return db.ExpectedDeliverables.Add(new ExpectedDeliverable { TaskId = task.Id }).Entity;
+        return removed;
+    }
+
+    /// <summary>Refuses unless the list has room for what <paramref name="asked" /> adds once <paramref name="removedCount" /> items are off it.</summary>
+    private async Task RequireRoomAsync(AskedListEdit asked, int removedCount, CancellationToken cancellationToken)
+    {
+        int addedCount = asked.Forms.Count(form => form.Id is null);
+        if (addedCount > 0 && await db.ExpectedDeliverables.CountAsync(item => item.TaskId == asked.TaskId, cancellationToken) - removedCount + addedCount > ExpectedDeliverable.MAX_PER_TASK)
+            throw new RefusedException(Refusal.ExpectedDeliverableLimitReached);
+    }
+
+    /// <summary>Sets on the item of <paramref name="writing" /> what its form says, refused unless <paramref name="viewer" /> may and nobody changed it since they read it.</summary>
+    private async Task WriteAsync(Writing writing, ExpectedViewer viewer, CancellationToken cancellationToken)
+    {
+        (_, ExpectedDeliverable item, ExpectedDeliverableForm form) = writing;
+        item.CheckChange(viewer)?.ToRefusal().Throw();
+        if (form.Id is not null && form.Before != item.Values)
+            throw new RefusedException(Refusal.ExpectedDeliverableChangedMeanwhile);
+
+        await SetKindAsync(writing, cancellationToken);
+        await SetApproverAsync(writing, cancellationToken);
+        item.Name = form.Name.Trim();
+        item.Note = form.Note.Trim();
     }
 
     /// <summary>Gives the item of <paramref name="writing" /> the kind its form asks for, which the task offers unless the item has it already.</summary>

@@ -19,7 +19,7 @@ public sealed record AgentExpectedDeliverable(long Id, string Name, ExpectedStat
     /// <summary>Who is named to approve it; null for nobody.</summary>
     public AgentExpectedApprover? Approver { get; init; }
 
-    /// <summary>The person or team who would be asked now; null for nobody, and when whoever asks has to name somebody.</summary>
+    /// <summary>The person or team who would approve it now, whom a request that names nobody asks unless they make it themselves; null for nobody, and for one who cannot be worked out.</summary>
     public AgentExpectedApprover? ApproverNow { get; init; }
 
     /// <summary>Why it is Not needed; null while it is needed.</summary>
@@ -63,7 +63,7 @@ public sealed record AgentExpectedDeliverable(long Id, string Name, ExpectedStat
             Attachments = item.HandedOver.Attachments.Select(AgentAttachment.From).ToList(),
             CanChange = item.Rights.CanChange,
             CanHandOver = item.Rights.CanHandOver,
-            CanRequestApproval = item.Rights.CanAsk || (item.State == ExpectedState.SentBack && review?.Deliverables.Any(deliverable => deliverable.Id == item.DeliverableId && deliverable.CanResubmit) == true),
+            CanRequestApproval = item.Rights.CanAsk || (item.State == ExpectedState.SentBack && (item.Rights.CanMarkNotNeeded || review?.Deliverables.Any(deliverable => deliverable.Id == item.DeliverableId && deliverable.CanResubmit) == true)),
             CanTakeBack = item.Rights.CanTakeBack,
             CanMarkNotNeeded = item.Rights.CanMarkNotNeeded,
             CanPutBack = item.Rights.CanPutBack,

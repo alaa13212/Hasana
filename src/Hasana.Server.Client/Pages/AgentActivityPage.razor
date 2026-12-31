@@ -31,6 +31,10 @@
                         {
                             <UserText Text="@action.Actor.Name"/>@(" ")<VerdictBadge Verdict="verdict" Names="action.VerdictNames"/>
                         }
+                        else if (action.Deliverable is { } deliverable)
+                        {
+                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer.WithUserText("ReviewOfSubmitted", Localizer.ExpectedName(deliverable))
+                        }
                         else
                         {
                             <UserText Text="@action.Actor.Name"/>@(" ")@Localizer[WordsOf(action.Kind)]

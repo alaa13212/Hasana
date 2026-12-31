@@ -384,19 +384,21 @@ public sealed class AgentScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Changes requested", "answered the decision request", "asked for review")]
-    [InlineData("ar", "طُلبت تعديلات", "ردّ على طلب القرار", "طلب المراجعة")]
-    public void The_activity_page_lists_the_verdicts_decisions_and_requests_agents_gave(string code, string verdict, string decided, string asked)
+    [InlineData("en", "Changes requested", "answered the decision request", "asked for review", "asked for review of “Hero”", "asked for review of “Link”")]
+    [InlineData("ar", "طُلبت تعديلات", "ردّ على طلب القرار", "طلب المراجعة", "طلب مراجعة «Hero»", "طلب مراجعة «رابط»")]
+    public void The_activity_page_lists_the_verdicts_decisions_and_requests_agents_gave(string code, string verdict, string decided, string asked, string askedOfHero, string askedOfLink)
     {
         UseLanguage(code);
         Server.Answer<ITaskActivityService, ActivityPage<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            new ActivityPage<AgentActionView>([AGENT_ACTION with { Kind = AgentActionKind.Verdict, Verdict = Verdict.RequestChanges }, AGENT_ACTION with { Kind = AgentActionKind.DecisionAnswer, Decision = DecisionOutcome.Declined }, AGENT_ACTION with { Kind = AgentActionKind.ReviewRequest }], HasMore: false));
+            new ActivityPage<AgentActionView>([AGENT_ACTION with { Kind = AgentActionKind.Verdict, Verdict = Verdict.RequestChanges }, AGENT_ACTION with { Kind = AgentActionKind.DecisionAnswer, Decision = DecisionOutcome.Declined }, AGENT_ACTION with { Kind = AgentActionKind.ReviewRequest }, AGENT_ACTION with { EntryId = 5, Kind = AgentActionKind.ReviewRequest, Deliverable = new ExpectedDeliverableName("Hero", null) }, AGENT_ACTION with { EntryId = 6, Kind = AgentActionKind.ReviewRequest, Deliverable = new ExpectedDeliverableName(null, DeliverableCarries.Link) }], HasMore: false));
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 
         Assert.Contains($"Sara[bot] {verdict}", page.FindAll("#agent-activity li")[0].TextContent.ReplaceLineEndings(string.Empty), StringComparison.Ordinal);
         Assert.Contains($"Sara[bot] {decided}", page.FindAll("#agent-activity li")[1].TextContent, StringComparison.Ordinal);
         Assert.Contains($"Sara[bot] {asked}", page.FindAll("#agent-activity li")[2].TextContent, StringComparison.Ordinal);
+        Assert.Contains($"Sara[bot] {askedOfHero}", page.FindAll("#agent-activity li")[3].TextContent, StringComparison.Ordinal);
+        Assert.Contains($"Sara[bot] {askedOfLink}", page.FindAll("#agent-activity li")[4].TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(page);
     }
 

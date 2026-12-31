@@ -14,8 +14,11 @@ internal interface IExpectedMoves
     /// <summary>Puts <paramref name="items" />, all of one task and just added to the database context, on the list and tells the assignee once; nothing for none.</summary>
     Task AddAsync(IReadOnlyList<ExpectedDeliverable> items, CancellationToken cancellationToken);
 
-    /// <summary>Takes over what the asking side changed on <paramref name="item" />, which stands as its Deliverable no longer when that does not suit it any more, and tells the assignee.</summary>
-    Task ChangeAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Makes <paramref name="edit" /> of the list as one change and tells the assignee once; nothing for one that is empty. An item changed stands as its Deliverable no longer when that does not
+    ///     suit it any more.
+    /// </summary>
+    Task EditAsync(ExpectedListEdit edit, CancellationToken cancellationToken);
 
     /// <summary>Hands <paramref name="item" /> over as <paramref name="work" />, refused unless its kind carries that, and tells the asking side when it was the last one missing.</summary>
     Task HandOverAsync(ExpectedDeliverable item, HandedWork work, CancellationToken cancellationToken);
@@ -34,7 +37,4 @@ internal interface IExpectedMoves
 
     /// <summary>Puts <paramref name="item" />, marked Not needed before, back where its review has it, missing without one, and tells the assignee.</summary>
     Task PutBackAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
-
-    /// <summary>Takes <paramref name="item" /> off the list and tells the assignee.</summary>
-    Task RemoveAsync(ExpectedDeliverable item, CancellationToken cancellationToken);
 }

@@ -4,7 +4,7 @@ using Hasana.Application.Reviews;
 
 namespace Hasana.Server.Apis.Agents;
 
-internal sealed class AgentExpectedTools(IAgentExpectedDeliverables acts, IExpectedDeliverableService expected, IReviewService reviews) : IAgentExpectedTools
+internal sealed class AgentExpectedTools(IAgentExpectedDeliverableActs acts, IExpectedDeliverableService expected, IReviewService reviews) : IAgentExpectedTools
 {
     public async Task<AddedExpectedDeliverables> ChangeExpectedAsync(AgentExpectedChange change, CancellationToken cancellationToken) => new(await acts.ChangeAsync(change, cancellationToken));
 
