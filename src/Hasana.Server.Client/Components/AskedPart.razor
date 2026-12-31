@@ -3,7 +3,7 @@
         <h4 id="@TitleId"><UserText Text="@Title"/></h4>
         @if (IsRemovable)
         {
-            <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@RemoveText" AriaLabel="@RemoveText" OnClick="OnRemove"/>
+            <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@RemoveText" AriaLabel="@(RemoveLabel ?? RemoveText)" OnClick="OnRemove"/>
         }
     </div>
     @ChildContent
@@ -26,9 +26,13 @@
     [Parameter, EditorRequired]
     public string RemoveId { get; set; } = string.Empty;
 
-    /// <summary>The words a screen reader says for the button that removes the part.</summary>
+    /// <summary>The words of the button that removes the part.</summary>
     [Parameter, EditorRequired]
     public string RemoveText { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader says for that button instead, naming the part; null for the words.</summary>
+    [Parameter]
+    public string? RemoveLabel { get; set; }
 
     /// <summary>Removes the part.</summary>
     [Parameter, EditorRequired]

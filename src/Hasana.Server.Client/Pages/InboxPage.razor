@@ -453,7 +453,7 @@
     private static IconName? IconOf(NoticeKind kind) => kind switch
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
-        NoticeKind.FileInfected => IconName.File,
+        NoticeKind.FileInfected or NoticeKind.ExpectedFileInfected => IconName.File,
         NoticeKind.TurnstileRefused or NoticeKind.SlackRefused => IconName.Key,
         NoticeKind.SlackLinkRefused => IconName.Link,
         NoticeKind.DailyCheckBroken => IconName.Calendar,

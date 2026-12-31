@@ -27,7 +27,7 @@ internal static class WaitingRoundExtensions
                 AskedAt = round.SubmittedAt,
                 ToldId = toldId,
                 CanAsk = !round.Deliverable.Review.Deliverables.Any(deliverable => deliverable.Reviewers.Any(reviewer =>
-                    reviewer.PersonId == toldId && (round.Deliverable.Review.ReturnedAt == null || deliverable.IsAwaited || deliverable.Id == round.DeliverableId || reviewer.IsRequired))),
+                    reviewer.PersonId == toldId && !(reviewer.PersonId == round.Deliverable.Review.Task.AssigneeId && db.ExpectedDeliverables.Any(item => item.DeliverableId == deliverable.Id)) && (round.Deliverable.Review.ReturnedAt == null || deliverable.IsAwaited || deliverable.Id == round.DeliverableId || reviewer.IsRequired))),
             })
             .Concat(db.WaitingDecisionRounds().Where(round => round.Author.DeactivatedAt != null)
                 .SelectMany(round => round.Request.StallToldIds, (round, toldId) => new StalledAsk

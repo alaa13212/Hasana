@@ -435,10 +435,7 @@ public enum Refusal
     /// <summary>Every deliverable of a review is optional, or it has none.</summary>
     NoRequiredDeliverable,
 
-    /// <summary>A review with several deliverables asked without a Review type names each of them.</summary>
-    MissingDeliverableName,
-
-    /// <summary>Two deliverables of a review have the same name, case ignored.</summary>
+    /// <summary>Two deliverables of a review have the same name, case ignored, or are the same pull request without a name.</summary>
     DuplicateDeliverableName,
 
     /// <summary>The deliverable's name is longer than the limit.</summary>
@@ -1954,8 +1951,11 @@ public enum Refusal
     /// <summary>Someone else changed the Expected deliverable after the person who changes it too had read it.</summary>
     ExpectedDeliverableChangedMeanwhile,
 
-    /// <summary>The assignee of a task does not approve what they hand over on it.</summary>
+    /// <summary>The assignee of a task does not review an Expected deliverable of it, nor decline to; somebody else is asked in their place.</summary>
     AssigneeNotApprover,
+
+    /// <summary>While the assignee stalls the review of an Expected deliverable, no change of it needs fewer approvals than it did.</summary>
+    FewerApprovalsAsked,
 
     /// <summary>An Expected deliverable that is handed over is taken back before anything else is done with it.</summary>
     ExpectedDeliverableHandedOver,

@@ -1,6 +1,7 @@
 using System.Text;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -161,12 +162,29 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         Assert.Equal(HUDA_BY_AGENT, Assert.Single(await ToldAsync(Cast.Lina, NoticeKind.ReviewRequested)).Actor.Name);
         IReadOnlyList<AgentActionView> acts = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
         Assert.Equal([HUDA_BY_AGENT, HUDA_BY_AGENT], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Actor.Name));
-        Assert.Equal(["Hero", "Poster"], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Deliverable!.Value.Name).Order());
+        Assert.Equal(["Hero", "Poster"], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Deliverable!.Value.GoesBy.Name).Order());
         Assert.Equal(["Hero", "Logo", "Poster"], (await ReadAsync(agent)).Missing);
 
         await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableInReview, (TAKE_BACK, McpClientCalls.Args(new { taskId = Cast.TaskId, expectedId = hero })));
         await agent.CallOkAsync("cancel_approval_request", new { taskId = Cast.TaskId });
         Assert.All(await StatesAsync(), state => Assert.Equal(ExpectedState.Missing, state));
+    }
+
+    [Fact]
+    public async Task What_an_agent_asked_about_a_deliverable_that_goes_meanwhile_is_left_out_of_its_activity()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        long logo = await ExpectLinkAsync("Logo");
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+        await agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, link = HERO }, new { expectedId = logo, link = HERO }));
+        long gone = (await DetailAsync()).Review!.Deliverables[0].Id;
+        BeforeQuery headingsRead = new(UnnamedDeliverableTests.HEADINGS_READ);
+        Cast.Workspace.Server.Intercept(headingsRead);
+        headingsRead.Run(() => Cast.Workspace.RemoveDeliverableDirectlyAsync(gone));
+
+        IReadOnlyList<AgentActionView> acts = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
+
+        Assert.Equal("Logo", Assert.Single(acts, act => act.Kind == AgentActionKind.ReviewRequest).Deliverable!.Value.GoesBy.Name);
     }
 
     [Fact]
@@ -247,6 +265,21 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
             Assert.Equal(Cast.TaskId, missing.TaskId);
             Assert.Equal(["Hero", "Link"], missing.Missing);
         });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_agent_that_completes_a_Milestone_has_the_asking_side_told_what_is_missing(bool isForSeveral)
+    {
+        await ExpectLinkAsync("Hero");
+        await Cast.Lina.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = Cast.TaskId, IsMilestone = true }, Ct);
+        await using McpClient agent = await OpenAsync(Cast.Huda);
+
+        await CompleteAsync(agent, isForSeveral ? new { isCompleted = true, taskIds = new[] { Cast.TaskId } } : new { isCompleted = true, taskId = Cast.TaskId });
+
+        InboxItemView told = Assert.Single(await ToldAsync(Cast.Mona, NoticeKind.TaskCompleted));
+        Assert.EndsWith("with \u2068Hero\u2069 missing", told.Text, StringComparison.Ordinal);
     }
 
     [Theory]

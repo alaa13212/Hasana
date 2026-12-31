@@ -294,6 +294,85 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task Files_whose_script_does_not_load_are_told_of_until_they_are_picked_again(string code, string told)
+    {
+        UseLanguage(code);
+        _files.Answer.Add(SentFile.UNNAMED);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await pane.Find("#task-attach-file").ChangeAsync("hero.png");
+
+        Assert.Equal(told, pane.Find("#task-attach [role=alert]").TextContent.Trim());
+        AssertFitsAPhone(pane);
+
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Answer[0] = new SentFile("hero.png", 5, 31);
+        Task sending = pane.Find("#task-attach-file").ChangeAsync("hero.png");
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll("#task-attach [role=alert]")));
+        gate.SetResult();
+        await sending;
+
+        Assert.Empty(pane.FindAll("#task-attach [role=alert]"));
+        Assert.Equal(2, _files.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Files_picked_while_the_size_limit_cannot_be_read_are_told_of_and_can_be_picked_again()
+    {
+        UseLanguage("en");
+        Server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), () => throw new HttpRequestException());
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await pane.Find("#task-attach-file").ChangeAsync("hero.png");
+
+        Assert.Equal("What you picked was not sent. Check your connection and try again.", pane.Find(".validation-message[role=alert]").TextContent.Trim());
+        Assert.Equal((0, 1), (_files.Sent.Count, _files.DroppedCount));
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task Files_picked_for_a_comment_whose_editor_is_missing_are_told_of_and_join_it_once_they_are_sent(string code, string told)
+    {
+        UseLanguage(code);
+        _textAreas.IsScriptMissing = true;
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Assert.Equal(told, pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Equal(1, _files.DroppedCount);
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+
+        TaskCompletionSource<IReadOnlyList<OfferedFile>?> taken = new();
+        _files.Taken = taken.Task;
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
+        Task sending = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        await pane.WaitForAssertionAsync(() => Assert.Single(pane.FindAll("#comment-body-uploads-picked")));
+        Assert.True(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+        Assert.Empty(pane.FindAll("#comment-body-field [role=alert]"));
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+        taken.SetResult([new OfferedFile("a", "hero.png", 5), new OfferedFile("b", "notes.txt", 5)]);
+        await sending;
+        await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll("#comment-body-uploads li").Count));
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+        gate.SetResult();
+        await posting;
+
+        NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+        Assert.Equal("![hero.png](hasana:attachment/31)", added.Body.TrimEnd());
+        Assert.Equal([31, 32], added.AttachmentIds);
+        Assert.All(_files.Sent, destination => Assert.Contains($"{AttachmentRoutes.COMMENT_PARAMETER}=true", destination.Address));
+        Assert.Empty(pane.FindAll("#comment-body-uploads-picked"));
+    }
+
+    [Theory]
     [InlineData("en", "hero.png was not attached: You can have at most 100 files that are not sent yet, those in your drafts included, together at most 20 times the size limit for one file. Send or remove some of them.")]
     [InlineData("ar", "لم يُرفق hero.png: يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، بما فيها ملفات مسوداتك، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه.")]
     public void A_file_beyond_the_unsent_ones_a_person_may_have_names_the_limit_and_what_to_do(string code, string refused)

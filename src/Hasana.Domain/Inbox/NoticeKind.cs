@@ -324,7 +324,7 @@ public enum NoticeKind
     /// <summary>Someone other than a Rule commented on a task the recipient is assigned, asked for or follows, without mentioning them.</summary>
     TaskCommented,
 
-    /// <summary>A task, no Milestone, was completed, by hand or by its review: the recipient asked for it, or is otherwise of its asking side and items they expect were missing.</summary>
+    /// <summary>A task was completed, by hand or by its review: the recipient asked for it and it is no Milestone, or they are of its asking side and items they expect were missing.</summary>
     TaskCompleted,
 
     /// <summary>The recipient's task was given to another person or sent to a team.</summary>
@@ -356,4 +356,10 @@ public enum NoticeKind
 
     /// <summary>Somebody marked an Expected deliverable of a task the recipient asks for Not needed.</summary>
     ExpectedDeliverableNotNeeded,
+
+    /// <summary>Malware was found in the file that Expected deliverables of a task assigned to the recipient were handed over as, which are missing again.</summary>
+    ExpectedFileInfected,
+
+    /// <summary>A task was given to a reviewer of one of its Expected deliverables, whose review the recipient asked for or leads in place of its Author, and it cannot go on until somebody else is asked.</summary>
+    ReviewerBecameAssignee,
 }

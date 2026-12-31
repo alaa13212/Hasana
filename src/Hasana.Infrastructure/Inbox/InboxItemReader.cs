@@ -108,7 +108,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 IsGivenToActor = item.GivenToId is { } givenToId && givenToId == item.ActorId,
             }
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
-        return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
+        return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Heading is { } heading ? writer.WriteHeading(heading, language) : placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project)
         {
             IsRuleKnown = placed.IsRuleKnown,

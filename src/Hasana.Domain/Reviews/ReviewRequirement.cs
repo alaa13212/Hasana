@@ -16,8 +16,9 @@ public sealed record ReviewRequirement(IReadOnlyList<long> RequiredIds, IReadOnl
     /// <summary>The ids of the Required reviewers who may no longer review and have nobody standing in for them on <paramref name="deliverable" />, null for a new one.</summary>
     public IReadOnlyList<long> UnableOn(Deliverable? deliverable, long authorId)
     {
-        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, [authorId]);
-        return RequiredIds.Where(id => id != authorId && !AbleIds.Contains(id) && !standIns.ContainsKey(id)).ToList();
+        long[] ownerIds = deliverable?.OwningAssigneeId is { } assigneeId ? [authorId, assigneeId] : [authorId];
+        IReadOnlyDictionary<long, long> standIns = StandInsOn(deliverable, ownerIds);
+        return RequiredIds.Where(id => !ownerIds.Contains(id) && !AbleIds.Contains(id) && !standIns.ContainsKey(id)).ToList();
     }
 
     /// <summary>

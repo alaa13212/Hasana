@@ -136,11 +136,11 @@
     private static bool IsRequired((Named Who, DeliverableView Deliverable) waited) =>
         waited.Who.Person is { } person && waited.Deliverable.Reviewers.Any(reviewer => reviewer.IsRequired && reviewer.Person.Id == person.Id);
 
-    /// <summary>The people and teams, each with the deliverables they answer for in brackets when the line speaks of named ones.</summary>
+    /// <summary>The people and teams, each with the deliverables they answer for in brackets when the line speaks of ones that need telling apart.</summary>
     private RenderFragment Names(IEnumerable<(Named Who, DeliverableView Deliverable)> answering)
     {
         List<(Named Who, List<string> Deliverables)> names = answering
-            .GroupBy(pair => pair.Who, pair => Only is null ? pair.Deliverable.Name : string.Empty)
+            .GroupBy(pair => pair.Who, pair => Only is null ? Localizer.TellingHeading(Review, pair.Deliverable.Id) : string.Empty)
             .Select(group => (group.Key, group.Where(name => name.Length > 0).Distinct().ToList()))
             .ToList();
 

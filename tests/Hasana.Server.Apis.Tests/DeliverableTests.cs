@@ -84,13 +84,30 @@ public sealed class DeliverableTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _cast.RequestApprovalAsync());
         await TestWorkspace.AssertRefusedAsync(Refusal.NoRequiredDeliverable, () => _cast.RequestApprovalAsync(Optional(Asked(CODE, _cast.Sara))));
-        await TestWorkspace.AssertRefusedAsync(Refusal.MissingDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar(" ")));
         await TestWorkspace.AssertRefusedAsync(Refusal.DuplicateDeliverableName, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), _cast.ThroughTariqToOmar("code ")));
         await TestWorkspace.AssertRefusedAsync(Refusal.DeliverableNameTooLong, () => _cast.RequestApprovalAsync(Asked(new string('a', Deliverable.MAX_NAME_LENGTH + 1), _cast.Sara)));
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingReviewer, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO)));
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthorCannotReview, () => _cast.RequestApprovalAsync(Asked(CODE, _cast.Sara), Asked(VIDEO, _cast.Mona)));
 
         Assert.Null((await DetailAsync()).Review);
+    }
+
+    [Fact]
+    public async Task Several_deliverables_without_a_name_are_asked_changed_and_asked_again()
+    {
+        await _cast.RequestApprovalAsync(Asked(string.Empty, _cast.Sara), Asked(" ", _cast.Sara), Asked(CODE, _cast.Sara));
+        List<DeliverableView> asked = [.. (await DetailAsync()).Review!.Deliverables];
+        Assert.Equal([string.Empty, string.Empty, CODE], asked.Select(deliverable => deliverable.Name));
+
+        DeliverableForm[] changed = [.. asked.Take(2).Select(deliverable => new DeliverableForm { Id = deliverable.Id, ReviewerIds = [_cast.Sara.Id, _cast.Huda.Id] }), Asked(string.Empty, _cast.Sara)];
+        await _cast.Mona.Reviews.ChangeRequestAsync(Form(_cast.TaskId, changed), Ct);
+        IReadOnlyList<DeliverableView> left = (await DetailAsync()).Review!.Deliverables;
+        Assert.Equal([asked[0].Id, asked[1].Id], left.Take(2).Select(deliverable => deliverable.Id));
+        Assert.Equal([2, 2, 1], left.Select(deliverable => deliverable.Reviewers.Count));
+
+        await _cast.Sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _cast.TaskId, DeliverableId = left[1].Id, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Darker" }, Ct);
+        await _cast.Mona.Reviews.ResubmitAsync(new ResubmitForm { TaskId = _cast.TaskId, DeliverableId = left[1].Id }, Ct);
+        Assert.Equal([1, 2, 1], (await DetailAsync()).Review!.Deliverables.Select(deliverable => deliverable.Rounds.Count));
     }
 
     [Fact]

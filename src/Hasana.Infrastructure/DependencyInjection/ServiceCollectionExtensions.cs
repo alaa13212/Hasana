@@ -409,6 +409,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();
         services.AddScoped<IExpectedListEdits, ExpectedDeliverableService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IApprovalRequests, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();
         services.AddScoped<IReviewFollowUp, ReviewFollowUp>();
         services.AddJob<RecheckReviews, RecheckReviewsHandler>();

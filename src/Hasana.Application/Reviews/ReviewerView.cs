@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.People;
 using Hasana.Domain.Reviews;
 
@@ -13,8 +14,18 @@ public sealed record ReviewerView(PersonSummary Person, Verdict? Standing = null
     /// <summary>Whether their account is deactivated.</summary>
     public bool IsDeactivated { get; init; }
 
+    /// <summary>Whether it is their own work, as that of the assignee of the task whose Expected deliverable it stands for.</summary>
+    public bool IsOwnWork { get; init; }
+
+    /// <summary>Whether they stay a reviewer of it though it is their own work.</summary>
+    public bool IsKept { get; init; }
+
     /// <summary>Whether they were deactivated before they answered.</summary>
     public bool IsGone => IsDeactivated && Standing is null;
+
+    /// <summary>Whether their Approve or objection is missing and they can give it.</summary>
+    [JsonIgnore]
+    public bool IsWaitedFor => Standing is null && !IsDeactivated && !IsOwnWork;
 
     /// <summary>Those the project requires whose review they took over and whose Approve theirs counts for; empty for none.</summary>
     public IReadOnlyList<PersonSummary> StandsInFor { get; init; } = [];
@@ -26,6 +37,8 @@ public sealed record ReviewerView(PersonSummary Person, Verdict? Standing = null
         {
             IsByAgent = reviewed.Deliverable.IsLastAnswerByAgent(reviewer.PersonId),
             IsDeactivated = reviewer.IsDeactivated,
+            IsOwnWork = reviewed.Deliverable.IsOwnWorkOf(reviewer.PersonId),
+            IsKept = reviewed.Deliverable.KeepsReviewer(reviewer.PersonId),
             StandsInFor = reviewer.IsRequired ? reviewed.Required.Where(person => reviewer.StandsInForIds.Contains(person.Id)).ToList() : [],
         };
 
@@ -33,7 +46,7 @@ public sealed record ReviewerView(PersonSummary Person, Verdict? Standing = null
     public static ReviewerView Asked(PersonSummary person) => new(person);
 
     /// <summary>The reviewer with <paramref name="verdict" /> as what counts now; null for nothing yet.</summary>
-    public ReviewerView Answering(Verdict? verdict) => new(Person, verdict, IsRequired: IsRequired) { IsDeactivated = IsDeactivated, StandsInFor = StandsInFor };
+    public ReviewerView Answering(Verdict? verdict) => new(Person, verdict, IsRequired: IsRequired) { IsDeactivated = IsDeactivated, IsOwnWork = IsOwnWork, IsKept = IsKept, StandsInFor = StandsInFor };
 }
 
 /// <summary>A deliverable under review, and the Required reviewers of the project that owns its task.</summary>

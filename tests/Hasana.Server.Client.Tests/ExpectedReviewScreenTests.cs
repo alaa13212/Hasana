@@ -161,6 +161,23 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
         AssertFitsAPhone(pane);
     }
 
+    [Theory]
+    [InlineData("en", "GitHub pull request", "Add GitHub pull request 2 to the request")]
+    [InlineData("ar", "طلب دمج على GitHub", "إضافة طلب دمج على GitHub 2 إلى الطلب")]
+    public async Task Items_of_one_kind_without_a_name_are_told_apart_by_the_number_they_are_asked_under(string code, string heading, string addSecond)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM, PAGE_ITEM with { Name = string.Empty }, PAGE_ITEM with { Id = HERO, Name = string.Empty }));
+        await pane.Find("#request-approval-open").ClickAsync();
+        Assert.Equal([heading, $"{heading} 2"], pane.FindAll("[id^=ask-item-]").Select(button => button.TextContent.Trim()));
+        Assert.Equal(addSecond, Plain(pane.Find($"#ask-item-{HERO}").GetAttribute("aria-label")!));
+
+        await pane.Find($"#ask-item-{PAGE}").ClickAsync();
+
+        Assert.Equal(["Teaser", heading], pane.FindAll(".asked-part-band h4").Select(title => title.TextContent));
+        Assert.Equal(addSecond, Plain(Assert.Single(pane.FindAll("[id^=ask-item-]")).GetAttribute("aria-label")!));
+    }
+
     [Fact]
     public async Task Removing_a_card_leaves_its_item_to_deliver_and_a_button_that_puts_it_back()
     {
@@ -371,6 +388,21 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Items_that_go_by_their_kind_are_numbered_alike_in_the_request_and_in_review()
+    {
+        ExpectedDeliverableView link = HERO_ITEM with { Name = string.Empty };
+        IRenderedComponent<TaskPane> asking = OpenPane(Bare(link, link with { Id = VIDEO }));
+        await asking.Find("#request-approval-open").ClickAsync();
+        Assert.Equal(["Figma file", "Figma file 2"], asking.FindAll(".asked-part-band h4").Select(title => title.TextContent));
+
+        DeliverableView asked = Asked(21, LINK.Name) with { Kind = LINK };
+        ExpectedDeliverableView inReview = link with { State = ExpectedState.InReview, Rights = default, DeliverableId = 21 };
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(inReview, inReview with { Id = VIDEO, DeliverableId = 22 }) with { Review = ReviewOf(asked, asked with { Id = 22 }) });
+
+        Assert.Equal(["Figma file", "Figma file 2"], pane.FindAll("#expected-in-review .expected-name").Select(name => name.TextContent.Trim()));
+    }
+
+    [Fact]
     public async Task Putting_back_what_was_sent_back_shows_it_sent_back_at_once()
     {
         TaskCompletionSource<object?> sending = Server.Hold<IExpectedDeliverableService>(service => service.PutBackAsync(default!, default));
@@ -397,6 +429,50 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
 
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
         Assert.Equal((22, LINA.Id), (sent.Id!.Value, Assert.Single(sent.ReviewerIds)));
+    }
+
+    [Theory]
+    [InlineData("en", "Now the assignee, so can’t approve this", "This cannot go on until you ask somebody else.", "Ask somebody else in their place")]
+    [InlineData("ar", "أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة", "لا يمكن المتابعة حتى تطلب من شخص آخر.", "اطلب من شخص آخر بدلًا منه")]
+    public async Task A_reviewer_who_became_the_assignee_is_marked_and_somebody_else_is_asked(string code, string mark, string move, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA], IsStalled = true, StalledByAssignee = new StalledRequest(2, []) };
+        TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
+        PersonSummary nora = new(31, "Nora", "nora@example.com");
+        Offer(new ReviewRequestOptions([LINA, HUDA, nora], [], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(detail);
+
+        Assert.Contains(mark, pane.Find($"#reviewer-22-{LINA.Id}").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(mark, pane.Find($"#reviewer-22-{HUDA.Id}").TextContent, StringComparison.Ordinal);
+        Assert.Equal(move, pane.Find("#deliverable-stalled-22").TextContent.Trim());
+
+        await pane.Find("#change-review-open").ClickAsync();
+        Assert.Contains(hint, pane.Find("#review-short-0").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+        pane.Pick("review-reviewers-0-add", 0);
+        Assert.Empty(pane.FindAll("#review-short-0"));
+
+        await pane.Find("#change-review-form").SubmitAsync();
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal([HUDA.Id, nora.Id], sent.ReviewerIds);
+    }
+
+    [Fact]
+    public async Task Editing_the_request_keeps_the_assignee_whose_approval_counts()
+    {
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA, Verdict.Approve) { IsOwnWork = true, IsKept = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA] };
+        TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
+        Offer(new ReviewRequestOptions([LINA, HUDA], [], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(detail);
+
+        await pane.Find("#change-review-open").ClickAsync();
+        await pane.Find("#change-review-form").SubmitAsync();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal([LINA.Id, HUDA.Id], sent.ReviewerIds);
     }
 
     [Theory]

@@ -61,7 +61,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
             return new PullRequestRead(null, Refusal.GitHubNotConnected);
 
         await TakeReadsAsync(readerId, 1, cancellationToken);
-        PullRequestAddress address = new(pull.Owner, pull.Repository, pull.Number);
+        PullRequestAddress address = pull.Address;
         return (await client.ReadAsync(CredentialsOf(connection), [address], cancellationToken))[address];
     }
 

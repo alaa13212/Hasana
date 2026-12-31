@@ -126,6 +126,10 @@ else if (_open is ItemForm.Link || IsAskable)
     [Parameter, EditorRequired]
     public ExpectedDeliverableView Item { get; set; } = null!;
 
+    /// <summary>What it is called in the list.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
     /// <summary>Its task as it was last read.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
@@ -205,8 +209,6 @@ else if (_open is ItemForm.Link || IsAskable)
     /// <summary>Runs when the person takes it off the list.</summary>
     [Parameter]
     public EventCallback OnRemove { get; set; }
-
-    private string Name => Localizer.ExpectedName(Item.GoesBy);
 
     private string MenuId => $"expected-actions-{Item.Id}";
 

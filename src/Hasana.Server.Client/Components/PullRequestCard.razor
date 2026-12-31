@@ -19,7 +19,7 @@
                     <RelativeTime At="closedAt"/>
                 }
             </span>
-            <bdi dir="ltr">@($"{Pull.Repository}#{Pull.Number}")</bdi>
+            <bdi dir="ltr">@Pull.Reference</bdi>
         </p>
         @if (IsFolding)
         {

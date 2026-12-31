@@ -64,6 +64,28 @@ internal sealed class ExpectedMoves(HasanaDbContext db, IExpectedDeliverables ex
         await TakeBackAsync(items, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Attachment>> LoseInfectedAsync(IReadOnlyCollection<Attachment> infected, CancellationToken cancellationToken)
+    {
+        Dictionary<long, Attachment> files = infected.ToDictionary(file => file.Id);
+        List<ExpectedDeliverable> items = await db.ExpectedDeliverables.IgnoreQueryFilters().Include(item => item.Kind).Include(item => item.Task.Project)
+            .Where(item => item.State == ExpectedState.Delivered && item.AttachmentId != null && files.Keys.Contains(item.AttachmentId.Value))
+            .OrderBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+        List<Attachment> toldUploaders = [];
+        foreach (IGrouping<TaskItem, ExpectedDeliverable> onTask in items.Where(item => ExpectedDeliverable.CheckLoseWork(item.Task) is null).GroupBy(item => item.Task))
+        {
+            TaskItem task = onTask.Key;
+            List<InfectedHandOver> lost = onTask.GroupBy(item => files[item.AttachmentId!.Value], item => item.GoesBy).Select(names => new InfectedHandOver(task, names.Key, names.ToList())).ToList();
+            await MoveAsync(onTask.Select(item => new Move(item, ActivityKind.ExpectedDeliverableInfected, moved => moved.Miss(), files[item.AttachmentId!.Value].Name)).ToList(), cancellationToken);
+            foreach (InfectedHandOver handOver in lost)
+                await notices.ProduceExpectedFileInfectedAsync(handOver, cancellationToken);
+
+            toldUploaders.AddRange(lost.Select(handOver => handOver.File).Where(file => file.AddedById is not null && file.AddedById == task.AssigneeId));
+        }
+
+        return toldUploaders;
+    }
+
     public async Task MarkNotNeededAsync(ExpectedDeliverable item, string reason, CancellationToken cancellationToken)
     {
         long personId = actor.RequirePersonId();

@@ -49,6 +49,9 @@ public sealed record AgentTemplateTask(long Id, int Depth, string Name, string D
     /// <summary>The tasks of the template it waits on, by their ids.</summary>
     public IReadOnlyList<TemplateTaskDependency> BlockedBy { get; init; } = [];
 
+    /// <summary>What is expected on the task, in the order it was added; empty for nothing.</summary>
+    public IReadOnlyList<AgentTemplateExpected> Expected { get; init; } = [];
+
     /// <summary>The task <paramref name="view" /> shows, with what <paramref name="readout" /> read beside it.</summary>
     public static AgentTemplateTask From(TemplateTaskView view, AgentTemplateTaskReadout readout) => new(view.Id, view.Depth, view.Name, readout.Description)
     {
@@ -73,5 +76,6 @@ public sealed record AgentTemplateTask(long Id, int Depth, string Name, string D
         PrivateProjectCount = view.PrivateProjectCount,
         Attachments = view.Files.Select(AgentAttachment.From).ToList(),
         BlockedBy = view.BlockedBy,
+        Expected = view.Expected.Select(AgentTemplateExpected.From).ToList(),
     };
 }

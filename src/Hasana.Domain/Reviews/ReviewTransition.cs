@@ -23,10 +23,10 @@ public sealed record ReviewTransition(
     /// <summary>The hand-off the task returns along because the change approved its Work review or left nothing missing that the approval waited for; null when it stays.</summary>
     public ChainReturn? Return { get; init; }
 
-    /// <summary>The ids of those told more of <paramref name="task" />, whose transition this is, than that something was handed over: its Requester that it is completed, and those with <paramref name="receiverIds" /> that it is back with them.</summary>
+    /// <summary>The ids of those told more of <paramref name="task" />, whose transition this is, than that something was handed over: its Requester that it is completed, unless it is a Milestone, and those with <paramref name="receiverIds" /> that it is back with them.</summary>
     public IReadOnlyCollection<long> IdsToldOtherwise(TaskItem task, IReadOnlyCollection<long> receiverIds) =>
-        IsCompletionOf(task) && task.RequesterId is { } requesterId ? [.. receiverIds, requesterId] : receiverIds;
+        IsCompletionOf(task) && !task.IsMilestone && task.RequesterId is { } requesterId ? [.. receiverIds, requesterId] : receiverIds;
 
-    /// <summary>Whether the change completed <paramref name="task" />, whose transition this is.</summary>
-    public bool IsCompletionOf(TaskItem task) => new StatusStep(PreviousStatus, task.Status, task.IsMilestone).IsCompletion;
+    /// <summary>Whether the change completed <paramref name="task" />, whose transition this is, or reached it as a Milestone.</summary>
+    public bool IsCompletionOf(TaskItem task) => new StatusStep(PreviousStatus, task.Status).IsCompletion;
 }

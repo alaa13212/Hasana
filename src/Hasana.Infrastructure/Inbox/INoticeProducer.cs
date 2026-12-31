@@ -181,6 +181,9 @@ internal interface INoticeProducer
     /// <summary>Tells the people with <paramref name="askingPersonIds" />, the caller aside, that <paramref name="expected" />, with its task and kind loaded, was marked Not needed.</summary>
     Task ProduceExpectedNotNeededAsync(ExpectedDeliverable expected, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of the task of <paramref name="infected" />, if it has one, that malware was found in the file and what is missing again.</summary>
+    Task ProduceExpectedFileInfectedAsync(InfectedHandOver infected, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
     ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by
@@ -315,7 +318,7 @@ internal interface INoticeProducer
     /// <summary>Tells the Author of <paramref name="round" /> that a reviewer declined to review it.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, ReviewRound round, CancellationToken cancellationToken);
 
-    /// <summary>Tells whoever has the move on each of <paramref name="stalls" /> of <paramref name="task" />, once for the task, that it cannot go on without a person who was deactivated.</summary>
+    /// <summary>Tells whoever has the move on each of <paramref name="stalls" /> of <paramref name="task" />, once for the task, that it cannot go on without a person who was deactivated or became the assignee.</summary>
     Task ProduceStalledAsync(TaskItem task, IReadOnlyList<Stall> stalls, CancellationToken cancellationToken);
 
     /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>

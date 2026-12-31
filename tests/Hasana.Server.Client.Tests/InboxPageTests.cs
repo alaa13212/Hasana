@@ -631,6 +631,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.PullRequestChangesRequested, IconName.Link)]
     [InlineData(NoticeKind.PullRequestClosed, IconName.Link)]
     [InlineData(NoticeKind.FileInfected, IconName.File)]
+    [InlineData(NoticeKind.ExpectedFileInfected, IconName.File)]
     [InlineData(NoticeKind.CrawlFinished, IconName.Archive)]
     [InlineData(NoticeKind.CrawlFailed, IconName.Archive)]
     [InlineData(NoticeKind.ImportFinished, IconName.Archive)]

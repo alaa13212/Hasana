@@ -9,6 +9,6 @@ internal sealed record RecheckReviews(long? PersonId = null)
     /// <summary>The teams given another lead or place in the tree, whose stalled tasks and those of the teams below are looked at.</summary>
     public long[] TeamIds { get; init; } = [];
 
-    /// <summary>The tasks given another team that are looked at.</summary>
+    /// <summary>The tasks given another team or assignee that are looked at.</summary>
     public long[] TaskIds { get; init; } = [];
 }

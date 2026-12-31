@@ -378,6 +378,8 @@ public sealed class ExpectedDeliverableScreenTests : LocalisedContextBase
     [InlineData("ar", ActivityKind.ExpectedDeliverableApproved, null, "Hero layout", "وافق على «Hero layout»")]
     [InlineData("en", ActivityKind.ExpectedDeliverableMissing, null, "Hero layout", "made “Hero layout” missing again")]
     [InlineData("ar", ActivityKind.ExpectedDeliverableMissing, null, "Hero layout", "أعاد «Hero layout» إلى ما لم يُسلَّم بعد")]
+    [InlineData("en", ActivityKind.ExpectedDeliverableInfected, null, "Hero layout", "made “Hero layout” missing again because malware was found in “The page is gone”")]
+    [InlineData("ar", ActivityKind.ExpectedDeliverableInfected, null, "Hero layout", "أعاد «Hero layout» إلى ما لم يُسلَّم بعد لوجود برنامج ضار في «The page is gone»")]
     [InlineData("en", ActivityKind.ExpectedApproverReplaced, null, "Hero layout", "asked someone other than The page is gone to approve “Hero layout”")]
     [InlineData("ar", ActivityKind.ExpectedApproverReplaced, null, "Hero layout", "طلب الموافقة على «Hero layout» من شخص آخر غير The page is gone")]
     public void The_activity_sentence_names_what_changed(string code, ActivityKind kind, string? carries, string? name, string words)

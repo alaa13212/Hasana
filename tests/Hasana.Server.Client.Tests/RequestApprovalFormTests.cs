@@ -3,6 +3,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -23,6 +24,8 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
 
     private static readonly OfferedReviewType ART_CHECK = new(8, ReviewKind.WorkReview, "Art check", null, 2, null, new DateOnly(2026, 12, 18), ApprovalRule.AnyOne, null, false, false);
+
+    private static readonly DeliverableKindView LINK_KIND = new(32, 5, "Brand", string.Empty, DeliverableCarries.Link, string.Empty, DeliverableIcon.Link, IsOffered: true, IsBuiltIn: true);
 
     private static TaskDetail Reviewed => DefaultServerAnswers.SETUP_TASK_DETAIL with
     {
@@ -76,7 +79,7 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
 
         pane.Find("#remove-deliverable-0").Click();
 
-        Assert.Equal("Deliverable 1", pane.Find("#deliverable-fields-0 > .asked-part-band").TextContent.Trim());
+        Assert.Equal("poster", pane.Find("#deliverable-fields-0 > .asked-part-band").TextContent.Trim());
         Assert.Equal("deliverable-fields-0", _elements.Focused[^1]);
         Assert.Equal("poster", pane.Find("#review-name-0").GetAttribute("value"));
         Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0, #deliverables-hint"));
@@ -85,34 +88,85 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Deliverable 1", "Deliverable name (optional)", "Deliverable name")]
-    [InlineData("ar", "المُخرَج 1", "اسم المُخرَج (اختياري)", "اسم المُخرَج")]
-    public void A_deliverable_keeps_its_card_and_words_as_a_second_comes_and_goes(string code, string title, string optionalName, string name)
+    [InlineData("en", "Deliverable 1", "Deliverable name (optional)")]
+    [InlineData("ar", "المُخرَج 1", "اسم المُخرَج (اختياري)")]
+    public void A_deliverable_keeps_its_card_and_words_as_a_second_comes_and_goes(string code, string place, string name)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Open();
-        AssertAlone();
+        AssertAlone(place);
         pane.Find("#review-name-0").Change("video");
 
         pane.Find("#add-deliverable").Click();
-        Assert.Equal(title, pane.Find("#deliverable-fields-0-title").TextContent);
+        Assert.Equal("video", pane.Find("#deliverable-fields-0-title").TextContent);
         Assert.Equal("video", pane.Find("#review-name-0").GetAttribute("value"));
         Assert.Equal(name, pane.Find("label[for=review-name-0]").TextContent);
         Assert.NotEmpty(pane.FindAll("#remove-deliverable-0"));
         Assert.NotEmpty(pane.FindAll("#review-optional-0"));
 
         pane.Find("#remove-deliverable-1").Click();
-        AssertAlone();
+        AssertAlone("video");
         Assert.Equal("video", pane.Find("#review-name-0").GetAttribute("value"));
         AssertFitsAPhone(pane);
 
-        void AssertAlone()
+        void AssertAlone(string title)
         {
             Assert.Equal(title, pane.Find("#deliverable-fields-0 > .asked-part-band > h4").TextContent);
             Assert.Equal("deliverable-fields-0-title", pane.Find("#deliverable-fields-0").GetAttribute("aria-labelledby"));
-            Assert.Equal(optionalName, pane.Find("label[for=review-name-0]").TextContent);
+            Assert.Equal(name, pane.Find("label[for=review-name-0]").TextContent);
             Assert.Empty(pane.FindAll("#remove-deliverable-0, #review-optional-0"));
         }
+    }
+
+    [Theory]
+    [InlineData("en", "Link", "Deliverable 2", "Deliverable name (optional)", "Remove Link 2")]
+    [InlineData("ar", "رابط", "المُخرَج 2", "اسم المُخرَج (اختياري)", "إزالة رابط 2")]
+    public async Task Deliverables_of_one_kind_without_a_name_are_numbered_and_sent(string code, string link, string second, string name, string remove)
+    {
+        UseLanguage(code);
+        OfferLinks();
+        IRenderedComponent<TaskPane> pane = Open();
+        await pane.Find("#review-kind-0").ChangeAsync("1");
+        Assert.Equal([link], TitlesOf(pane));
+
+        await pane.Find("#add-deliverable").ClickAsync();
+        Assert.Equal([link, second], TitlesOf(pane));
+        await pane.Find("#review-kind-1").ChangeAsync("1");
+        await pane.Find("#add-deliverable").ClickAsync();
+        await pane.Find("#review-kind-2").ChangeAsync("1");
+
+        Assert.Equal([link, $"{link} 2", $"{link} 3"], TitlesOf(pane));
+        Assert.Equal([name, name, name], pane.FindAll("label[for^=review-name-]").Select(label => label.TextContent));
+        Assert.Equal(remove, pane.Find("#remove-deliverable-1").GetAttribute("aria-label")!.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+        AssertFitsAPhone(pane);
+        await pane.Find("#remove-deliverable-1").ClickAsync();
+        Assert.Equal([link, $"{link} 2"], TitlesOf(pane));
+
+        foreach (int index in new[] { 0, 1 })
+        {
+            await pane.Find($"#review-link-{index}").ChangeAsync($"https://drive.example/{index}");
+            pane.Pick($"review-reviewers-{index}", 1);
+        }
+
+        await pane.Find("#request-approval-form").SubmitAsync();
+        Assert.Equal([string.Empty, string.Empty], Assert.Single(Requested).Deliverables.Select(part => part.Name));
+    }
+
+    [Fact]
+    public async Task A_changed_request_is_numbered_as_the_review_it_makes()
+    {
+        UseLanguage("en");
+        OfferLinks();
+        DeliverableView link = Reviewed.Review!.Deliverables[0] with { Kind = DeliverableKindSummary.From(LINK_KIND), Outcome = ReviewOutcome.Pending, IsPending = true };
+        Answer(Reviewed with { Status = WorkStatus.InReview, Review = Reviewed.Review with { Outcome = ReviewOutcome.Pending, CanChange = true, Deliverables = [link, link with { Id = 6 }] } });
+        IRenderedComponent<TaskPane> pane = Show();
+        Assert.Equal(["Link", "Link 2"], pane.FindAll(".deliverable-head > h4").Select(title => title.TextContent));
+
+        await pane.Find("#change-review-open").ClickAsync();
+        Assert.Equal(["Link", "Link 2"], TitlesOf(pane));
+
+        await pane.Find("#remove-deliverable-0").ClickAsync();
+        Assert.Equal(["Link"], TitlesOf(pane));
     }
 
     [Fact]
@@ -329,6 +383,11 @@ public sealed class RequestApprovalFormTests : LocalisedContextBase
         await pane.PickDateAsync("decision-answer-by", new DateOnly(2020, 1, 6));
         Assert.Equal(refused, pane.Find("#decision-answer-by-refusal").TextContent);
     }
+
+    private static IEnumerable<string> TitlesOf(IRenderedComponent<TaskPane> pane) => pane.FindAll(".asked-part-band > h4").Select(title => title.TextContent);
+
+    private void OfferLinks() => Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
+        new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [], [], [], [LINK_KIND]));
 
     private void OfferTypes(params OfferedReviewType[] types) => Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
         new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [], [], types, []));

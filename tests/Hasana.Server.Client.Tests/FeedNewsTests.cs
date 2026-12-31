@@ -89,7 +89,7 @@ public sealed class FeedNewsTests : LocalisedContextBase
     [InlineData(false)]
     public void A_review_the_person_asked_for_is_new_when_their_agent_did(bool isByAgent)
     {
-        FeedEntry asked = Assert.Single(FeedEntry.Of(ReviewAskedBy(isByAgent)));
+        FeedEntry asked = Assert.Single(FeedEntry.Of(ReviewAskedBy(isByAgent), deliverable => deliverable.Name));
 
         Assert.Equal(!isByAgent, asked.IsBy(DefaultServerAnswers.ADMIN.Id));
         Assert.False(asked.IsBy(OTHER.Id));

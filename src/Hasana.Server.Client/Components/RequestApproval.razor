@@ -387,7 +387,8 @@
         RequestApprovalForm review = (RequestApprovalForm)request;
         review.TaskId = Detail.Id;
         List<(DeliverableView, long?)> deliverables = review.Deliverables.Select((form, place) => (ViewOf(form, place).Noting(review.Note.Trim()), form.ExpectedId)).ToList();
-        return Changes.MakeAsync(task => task.AskedToReview(deliverables), () => Reviews.RequestApprovalAsync(review, CancellationToken.None));
+        List<long> standingIds = Detail.Review?.Deliverables.Select(deliverable => deliverable.Id).ToList() ?? [];
+        return Changes.MakeAsync(task => task.AskedToReview(deliverables, standingIds), () => Reviews.RequestApprovalAsync(review, CancellationToken.None));
     }
 
     /// <summary>The Decision request that <paramref name="form" /> asks, as it shows until the server answers.</summary>

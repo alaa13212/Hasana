@@ -35,6 +35,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string OUTSIDE_REQUESTS_KEY = "GroupOutsideRequests";
     private const string GIVERS_KEY = "Givers";
     private const string EXPECTED_KEY = "Expected";
+    private const string PLACE_KEY = "DeliverableNumber";
     private const string MISSING_SUFFIX = "WithMissing";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
@@ -67,7 +68,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.TaskGivenAway, GivenTo: null })
             key += TO_TEAM_SUFFIX;
 
-        if (wording.MissingExpected.Count > 0)
+        if (wording is { Kind: NoticeKind.TaskCompleted, MissingExpected.Count: > 0 })
             key += MISSING_SUFFIX;
 
         if (wording is { IsPrivate: true, AccessKind: null })
@@ -99,6 +100,12 @@ internal sealed class NoticeWriter : INoticeWriter
     {
         CultureInfo culture = language.CreateCulture();
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
+    }
+
+    public string WriteHeading(DeliverableHeading heading, Language language)
+    {
+        CultureInfo culture = language.CreateCulture();
+        return heading.IsByPlace ? string.Format(culture, TemplateOf(PLACE_KEY, culture), heading.Number) : heading.Numbered(NameOf(heading.GoesBy, culture));
     }
 
     public MessageText WriteDailyRoutine(DailyRoutineLeft left)

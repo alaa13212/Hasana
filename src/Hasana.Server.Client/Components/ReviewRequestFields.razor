@@ -12,10 +12,13 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
+@{
+    IReadOnlyDictionary<object, string> titles = Titles;
+}
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
-               RemoveText="@Localizer["RemoveDeliverable"]" OnRemove="() => Remove(index)">
+    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@titles[part]" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
+               RemoveText="@Localizer["RemoveDeliverable"]" RemoveLabel="@Localizer["RemoveNamed", titles[part].Isolated()]" OnRemove="() => Remove(index)">
         @if (ItemOf(part) is { } item)
         {
             <ExpectedDetail Item="item"/>
@@ -27,6 +30,10 @@
         else if (part.TypeId is null)
         {
             @NameField(index, part)
+        }
+        @if (part.Id is not null && AskedOf(part)?.PullRequest is { } pull)
+        {
+            <p id="@($"review-pull-{index}")" class="field-hint text-muted"><bdi dir="ltr">@pull.Reference</bdi> <UserText Text="@pull.Title"/></p>
         }
         @if (IsUnreadable(part))
         {
@@ -42,6 +49,10 @@
                 @Localizer.WithUserText("AskOnGitHub", DueOf(index, part))
             }
         </div>
+        @if (Detail.Assignee is { } assignee && IsShort(part))
+        {
+            <p id="@($"review-short-{index}")" class="text-warning text-sm" role="status">@Localizer.WithUserText("AskInAssigneesPlace", assignee.Name)</p>
+        }
         @if (UnableOn(part) is { Count: > 0 } unable)
         {
             <p id="@($"review-unable-{index}")" class="field-hint text-muted">@Localizer.UnableRequired(unable)</p>
@@ -111,7 +122,7 @@
         <div class="asked-items">
             @foreach (ExpectedDeliverableView item in LeftOut)
             {
-                string name = Localizer.ExpectedName(item.GoesBy);
+                string name = titles[item];
                 <ActionButton @key="item.Id" Id="@($"ask-item-{item.Id}")" Class="btn-outline btn-sm" LeadingIcon="IconName.Plus" Text="@name" AriaLabel="@Localizer["AddNamedToRequest", name.Isolated()]" OnClick="() => AddItem(item)">
                     <Icon Name="IconName.Plus" Class="size-4"/>
                     <span><UserText Text="@name"/></span>
@@ -176,6 +187,10 @@
     [Parameter]
     public WorkReviewView? Review { get; set; }
 
+    /// <summary>Whether the request changes <see cref="Review" /> rather than asking anew.</summary>
+    [Parameter]
+    public bool IsChanging { get; set; }
+
     /// <summary>Runs a write these fields make in the form themselves.</summary>
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
@@ -195,7 +210,7 @@
     private long TaskId => Detail.Id;
 
     /// <summary>The Expected deliverables that approval may be asked of and that the request leaves out; none when it changes the one the task has.</summary>
-    private IEnumerable<ExpectedDeliverableView> LeftOut => Request.Deliverables.Any(part => part.Id is not null)
+    private IEnumerable<ExpectedDeliverableView> LeftOut => IsChanging
         ? []
         : Detail.Expected.Items.Where(item => item.IsAskable && Request.Deliverables.All(part => part.ExpectedId != item.Id));
 
@@ -235,9 +250,9 @@
         OnPartsChanged.InvokeAsync();
     }
 
-    /// <summary>What the deliverable is called, marked optional while it may be left empty.</summary>
+    /// <summary>What the deliverable is called, which may be left empty.</summary>
     private RenderFragment NameField(int index, DeliverableForm part) =>
-        @<TextField Id="@($"review-name-{index}")" Label="@Localizer[IsNameNeeded(part) ? "DeliverableName" : "DeliverableNameOptional"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
+        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableNameOptional"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
 
     /// <summary>The files a new round starts with, and a warning while there are none.</summary>
     private RenderFragment FilesField(int index, DeliverableForm part)
@@ -293,9 +308,37 @@
 
     private static string PartIdOf(int index) => $"deliverable-fields-{index}";
 
-    /// <summary>What heads a deliverable: the name of the Expected deliverable it is asked for, its Review type, or its place in the request.</summary>
-    private string TitleOf(int index, DeliverableForm part) =>
-        ItemOf(part) is { } item ? Localizer.ExpectedName(item.GoesBy) : part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
+    /// <summary>
+    ///     What heads each deliverable of the request: its Review type, or else what will head it in the review that the request makes; and what would head each Expected deliverable of
+    ///     <see cref="LeftOut" /> if all of them were asked for too, in their order.
+    /// </summary>
+    private IReadOnlyDictionary<object, string> Titles
+    {
+        get
+        {
+            List<ExpectedDeliverableView> left = LeftOut.ToList();
+            List<(object? Of, HeadedDeliverable Named)> all = (Review?.Deliverables ?? [])
+                .Select(deliverable => (Deliverable: deliverable, Part: Request.Deliverables.FirstOrDefault(part => StandingIdOf(part) == deliverable.Id)))
+                .Where(pair => pair.Part is not null || !IsChanging || !Detail.Expected.IsChangeable(pair.Deliverable))
+                .Select(pair => pair.Part is { } part ? (part, NamedAs(part)) : ((object?)left.Find(item => item.DeliverableId == pair.Deliverable.Id), pair.Deliverable.Named))
+                .ToList();
+            all.AddRange(Request.Deliverables.Where(part => all.TrueForAll(own => own.Of != part)).Select(part => ((object?)part, NamedAs(part))).ToList());
+            all.AddRange(left.Where(item => all.TrueForAll(own => !item.Equals(own.Of))).Select(item => ((object?)item, new HeadedDeliverable(item.Name, item.Kind?.Named))).ToList());
+            return all.Zip(DeliverableHeading.ListOf(all.Select(own => own.Named).ToList())).Where(headed => headed.First.Of is not null)
+                .ToDictionary(headed => headed.First.Of!, headed => TitleOf(headed.First.Of!, headed.Second));
+        }
+    }
+
+    private string TitleOf(object of, DeliverableHeading heading) => of switch
+    {
+        DeliverableForm { TypeId: not null } typed when ItemOf(typed) is null => TypeText(typed),
+        ExpectedDeliverableView item when heading.IsByPlace => Localizer.ExpectedName(item.GoesBy),
+        _ => Localizer.Heading(heading),
+    };
+
+    /// <summary>What the heading of a deliverable is made of, with the name of the Expected deliverable it is asked for if any.</summary>
+    private HeadedDeliverable NamedAs(DeliverableForm part) =>
+        new(ItemOf(part)?.Name ?? part.Name.Trim(), (AskedOf(part)?.Kind ?? KindOf(part))?.Named);
 
     /// <summary>The Expected deliverable that a deliverable is asked for or that follows it; null for none.</summary>
     private ExpectedDeliverableView? ItemOf(DeliverableForm part) =>
@@ -316,9 +359,6 @@
         else if (party is not null)
             part.ReviewerIds = [party.Id];
     }
-
-    /// <summary>Whether the request is refused while the deliverable has no name.</summary>
-    private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null && ItemOf(asked) is null) > 1;
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()
@@ -353,6 +393,10 @@
     /// <summary>The Required reviewers who can no longer review and so are not asked about a deliverable that takes them.</summary>
     private IReadOnlyList<PersonSummary> UnableOn(DeliverableForm part) =>
         part.IsOptional || part.IsPullRequest ? [] : Options.UnableOn(StandingIdOf(part), OwnersOf(part)).Where(person => person.Id != Me?.Id).ToList();
+
+    /// <summary>Whether the change of a deliverable that its assignee stalls is refused until somebody else is asked in their place.</summary>
+    private bool IsShort(DeliverableForm part) =>
+        part.Id is not null && AskedOf(part)?.IsMoreThan(new DeliverableTerms(part.Name, part.IsOptional, part.ReviewerIds, RequiredOn(part), part.Rule, part.ApprovalsAsked, part.TeamId)) == true;
 
     /// <summary>The id of the Deliverable whose next round <paramref name="part" /> asks for or that it changes; null for a new one.</summary>
     private long? StandingIdOf(DeliverableForm part) => AskedOf(part)?.Id ?? (part.ExpectedId is null ? null : ItemOf(part)?.DeliverableId);
@@ -477,7 +521,7 @@
         if (ItemOf(part) is { } item)
         {
             return Options.Candidates.Concat(Options.Approvers.Where(person => item.ApproverNow?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
-                .Where(person => person.Id != Me?.Id && person.Id != Detail.Assignee?.Id)
+                .Where(person => (person.Id != Me?.Id && person.Id != Detail.Assignee?.Id) || (part.Id is not null && asked?.KeepsReviewer(person.Id) == true))
                 .DistinctBy(person => person.Id)
                 .ToList();
         }

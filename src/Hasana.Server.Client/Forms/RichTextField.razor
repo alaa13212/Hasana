@@ -253,8 +253,12 @@
             await phoneWatch.DisposeAsync();
     }
 
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar.</summary>
-    public Task OfferFilesAsync(ElementReference source) => TextArea.OfferFilesAsync(_textArea, source);
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar, or at the end of the text while its editor's script is missing; ends once they are off it.</summary>
+    public async Task OfferFilesAsync(ElementReference source)
+    {
+        if (!await TextArea.OfferFilesAsync(_textArea, source))
+            await _files.TakePickedAsync(source);
+    }
 
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
     public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);

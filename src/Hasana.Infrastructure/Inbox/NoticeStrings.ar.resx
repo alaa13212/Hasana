@@ -915,6 +915,12 @@
   <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
     <value>عُطّل حساب {0}؛ اطلب من شخص آخر بشأن مهمة خاصة</value>
   </data>
+  <data name="ReviewerBecameAssignee" xml:space="preserve">
+    <value>أُسنِدت {1} إلى {0} فلا يمكنه الموافقة عليها؛ اطلب من شخص آخر</value>
+  </data>
+  <data name="ReviewerBecameAssigneeHidden" xml:space="preserve">
+    <value>أُسنِدت مهمة خاصة إلى {0} فلا يمكنه الموافقة عليها؛ اطلب من شخص آخر</value>
+  </data>
   <data name="DescriptionReplaced" xml:space="preserve">
     <value>استبدل {0} كلامًا حفظته في وصف {1}</value>
   </data>
@@ -1095,6 +1101,9 @@
   <data name="Expected" xml:space="preserve">
     <value>مُخرَج مطلوب</value>
   </data>
+  <data name="DeliverableNumber" xml:space="preserve">
+    <value>المُخرَج {0}</value>
+  </data>
   <data name="ExpectedLink" xml:space="preserve">
     <value>رابط</value>
   </data>
@@ -1112,5 +1121,11 @@
   </data>
   <data name="TaskCompletedWithMissingHidden" xml:space="preserve">
     <value>أكمل {0} مهمة خاصة دون تسليم كل ما طلبته</value>
+  </data>
+  <data name="ExpectedFileInfected" xml:space="preserve">
+    <value>وُجد برنامج ضار في الملف {4} في المهمة {1}، فحُظر الملف. ارفع ملفًا سليمًا لتسليم: {11}</value>
+  </data>
+  <data name="ExpectedFileInfectedHidden" xml:space="preserve">
+    <value>وُجد برنامج ضار في ملف سُلِّم في مهمة خاصة، فحُظر الملف</value>
   </data>
 </root>

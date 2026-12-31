@@ -12,7 +12,7 @@
 @if (!Part.IsListed)
 {
     <div class="deliverable-head">
-        <h4 class="text-sm font-semibold"><UserText Text="@Part.Title"/></h4>
+        <h4 id="deliverable-title-@Deliverable.Id" class="text-sm font-semibold"><UserText Text="@Part.Title"/></h4>
         @if (Deliverable.IsOptional)
         {
             <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
@@ -77,6 +77,10 @@ else if (Deliverable is { IsPending: true, DueDate: not null } || IsSummed)
                     @if (asked is { IsDeactivated: true })
                     {
                         <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                    }
+                    @if (Deliverable.IsPending && asked is { IsOwnWork: true, IsDeactivated: false, Standing: null })
+                    {
+                        <span class="text-muted">@Localizer["ReviewerIsAssignee"]</span>
                     }
                     @if (isFromEarlierRound)
                     {

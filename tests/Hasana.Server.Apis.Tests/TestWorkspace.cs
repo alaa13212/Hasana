@@ -238,6 +238,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await db.SaveChangesAsync(Ct);
     }
 
+    /// <summary>Removes a deliverable with its rounds straight in the database.</summary>
+    public async Task RemoveDeliverableDirectlyAsync(long deliverableId)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        await db.Deliverables.Where(deliverable => deliverable.Id == deliverableId).ExecuteDeleteAsync(Ct);
+    }
+
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>
     public async Task SetStatusDirectlyAsync(long taskId, WorkStatus status)
     {

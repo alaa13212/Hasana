@@ -41,6 +41,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ReviewHanded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewDeclined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, Subject: InboxSubject.Review, Reason: ActivityKind.ReviewDeclined) },
         { NoticeKind.AskedPersonDeactivated, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
+        { NoticeKind.ReviewerBecameAssignee, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewDueSoon, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewLate, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewLateForAuthor, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Others) },
@@ -131,6 +132,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ExpectedDeliverablesChanged, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.ExpectedDeliverablesHandedOver, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
         { NoticeKind.ExpectedDeliverableNotNeeded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, Reason: ActivityKind.ExpectedDeliverableNotNeeded) },
+        { NoticeKind.ExpectedFileInfected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

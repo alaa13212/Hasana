@@ -113,6 +113,19 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task An_agent_reads_what_heads_each_of_several_deliverables_without_a_name()
+    {
+        long kind = (await _cast.Mona.Reviews.GetRequestOptionsAsync(_task, Ct)).Kinds.First(offered => offered.Carries == DeliverableCarries.Link).Id;
+        DeliverableForm[] links = [.. Enumerable.Range(1, 2).Select(number => new DeliverableForm { KindId = kind, Link = $"https://drive.example/{number}", ReviewerIds = [_cast.Sami.Id] })];
+
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [.. links, new DeliverableForm { ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+
+        IReadOnlyList<AgentDeliverable> read = (await ReadAsync()).Review!;
+        Assert.Equal(["Link", "Link 2", "Deliverable 3"], read.Select(deliverable => deliverable.Heading));
+        Assert.All(read, deliverable => Assert.Empty(deliverable.Name));
+    }
+
+    [Fact]
     public async Task What_a_person_answers_themselves_is_not_marked()
     {
         await AskReviewAsync(_cast.Sami);
@@ -336,6 +349,22 @@ public sealed class AgentReviewToolTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal((1, ReviewOutcome.Pending, _cast.Dina.Id), (waiting.Approvals, waiting.Outcome, Assert.Single(waiting.WaitingOn).Id));
         Assert.Equal(WorkStatus.Approved, (await DetailAsync()).Status);
         Assert.Equal("The hand is too big", Assert.Single(await drafts.GetMyDraftsAsync(Ct)).Excerpt);
+    }
+
+    [Fact]
+    public async Task An_agent_of_the_assignee_gives_no_verdict_on_an_Expected_deliverable()
+    {
+        IExpectedDeliverableService expected = _cast.Workspace.Server.Api<IExpectedDeliverableService>(_cast.Mona.Browser);
+        await expected.SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Hero", Approver = ExpectedApprover.Person(_cast.Sami.Id) }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        await _cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ExpectedId = item, ReviewerIds = [_cast.Sami.Id] }] }, Ct);
+        Assert.True((await ReadDeliverableAsync()).CanAnswer);
+
+        await _cast.Mona.AssignAsync(_task, _cast.Sami.Id);
+
+        AgentDeliverable read = await ReadDeliverableAsync();
+        Assert.False(read.CanAnswer);
+        await AssertVerdictRefusedAsync(Refusal.AssigneeNotApprover, VerdictOn(read, new Said(Verdict.Approve)));
     }
 
     [Fact]

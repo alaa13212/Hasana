@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq.Expressions;
 using Hasana.Domain.Reviews;
 using Microsoft.EntityFrameworkCore;
@@ -86,6 +87,10 @@ public sealed class PullRequest : IWorkRecord
     public DateTimeOffset? ReadRequestedAt { get; set; }
 
     public Deliverable Deliverable { get; set; } = null!;
+
+    /// <summary>Where it is on its GitHub server.</summary>
+    [NotMapped]
+    public PullRequestAddress Address => new(Owner, Repository, Number);
 
     /// <summary>Its review state on GitHub: GitHub's decision or, without one, changes requested while anyone's request for them stands, else approved while an approval does.</summary>
     public ReviewDecision ReviewState =>

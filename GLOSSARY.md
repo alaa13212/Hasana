@@ -550,13 +550,13 @@ A Review asking whether the task's output is good to use or merge, in one or mor
 One part of the work under a Work review, such as code or a video, with its own reviewers, Approval rule, rounds and verdicts. An optional one is reviewed like any other but neither holds up the review nor sends the task back.
 
 **Deliverable kind**:
-A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name.
+A team's named sort of Deliverable, such as Link, Figma file or GitHub pull request, which says what it carries (a link, an uploaded file or a Pull request) and how it shows; teams below inherit it, a built-in one while they have not saved their own. A Deliverable with no kind is plain work that goes by its name or its place in the review.
 
 **Expected deliverable**:
 One thing wanted from a task at the least, listed on it by its asking side or a Rule, or on the task a Task template makes; not a Deliverable, which is work under review.
 
 **Reviewer**:
-A person named to give a verdict on a Deliverable, never its Author. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer, **Decline to review**.
+A person named to give a verdict on a Deliverable, never its Author, nor the assignee when it is handed over for an Expected deliverable. Outside their own teams an Author usually names a team instead, whose lead or Dispatcher routes it to a teammate. A reviewer may **Hand to a teammate** or, unless a Required reviewer or that assignee, **Decline to review**.
 
 **Required reviewer**:
 A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own work, nor on a Pull request.

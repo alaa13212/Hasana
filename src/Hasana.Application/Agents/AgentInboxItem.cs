@@ -28,7 +28,7 @@ public sealed record AgentInboxItem
     /// <summary>Whether what it asked is dealt with, by the person or another.</summary>
     public required bool IsSettled { get; init; }
 
-    /// <summary>The Decision request's question or the name of the Deliverable or Wizard round, if any.</summary>
+    /// <summary>The Decision request's question, the title of the Wizard round, or the name of the Deliverable or else its kind or place when it is one of several; null for none.</summary>
     public required string? Asked { get; init; }
 
     /// <summary>The date what it asks is wanted by; null for none.</summary>

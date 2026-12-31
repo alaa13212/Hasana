@@ -2,9 +2,9 @@ using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A task's move from one status to another, and whether the task is a Milestone.</summary>
-public readonly record struct StatusStep(WorkStatus Before, WorkStatus After, bool IsMilestone)
+/// <summary>A task's move from one status to another.</summary>
+public readonly record struct StatusStep(WorkStatus Before, WorkStatus After)
 {
-    /// <summary>Whether the move completed the task; false for a Milestone, which is reached instead.</summary>
-    public bool IsCompletion => !IsMilestone && !Before.IsReached() && After.IsReached();
+    /// <summary>Whether the move completed the task, or reached it as a Milestone.</summary>
+    public bool IsCompletion => !Before.IsReached() && After.IsReached();
 }
