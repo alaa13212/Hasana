@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Hasana.Application.Rules;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 
@@ -27,6 +28,7 @@ public sealed class RuleEffectPartsTests
         Day = new RuleDay(-3, RuleDayUnit.WorkingDays),
         ProjectId = 9,
         NewTasks = RuleNewTasks.Of([new RuleNewTask("Test: {task}", 10, null, new RuleDay(2, RuleDayUnit.Days)), new RuleNewTask("Ship", null, 11, null)]),
+        Expected = RuleExpected.Of([new ExpectedDeliverableValues(15, "Hero image", "Landscape", ExpectedApprover.Person(16)), new ExpectedDeliverableValues(null, "Captions", string.Empty, null)]),
     };
 
     [Fact]
