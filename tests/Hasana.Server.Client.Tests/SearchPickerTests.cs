@@ -59,9 +59,8 @@ public sealed class SearchPickerTests : LocalisedContextBase
     public void A_refused_search_for_the_tasks_of_a_filter_leaves_nothing_to_pick_and_says_why_until_one_is_answered(string code, string reason)
     {
         UseLanguage(code);
-        AnswerSuggestions(CAPE);
         FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
-        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition);
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
         Assert.Single(list.FindAll("[role=option]"));
 
         RefuseSuggestions();
@@ -92,14 +91,91 @@ public sealed class SearchPickerTests : LocalisedContextBase
         Assert.Equal(ENGLISH_REASON, list.Find("#tasks-none").TextContent.Trim());
     }
 
+    [Fact]
+    public async Task Enter_before_the_tasks_of_a_filter_are_found_picks_the_first_of_them_and_none_found_earlier()
+    {
+        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
+        Task typing = list.Find("#tasks-search").InputAsync("mask");
+
+        await list.Find("#tasks-search").KeyDownAsync("Enter");
+        Assert.Empty(condition.Values);
+
+        answer.SetResult([MASK]);
+        await typing;
+        list.WaitForAssertion(() => Assert.Equal(["32"], condition.Values));
+    }
+
+    [Theory]
+    [InlineData(AfterEnter.Refused)]
+    [InlineData(AfterEnter.TypedOn)]
+    [InlineData(AfterEnter.Moved)]
+    public async Task An_Enter_waiting_for_the_tasks_of_a_filter_picks_nothing_once_the_search_is_refused_or_the_person_goes_on(AfterEnter after)
+    {
+        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
+        Task typing = list.Find("#tasks-search").InputAsync("mask");
+        await list.Find("#tasks-search").KeyDownAsync("Enter");
+
+        if (after == AfterEnter.TypedOn)
+            typing = Task.WhenAll(typing, list.Find("#tasks-search").InputAsync("masks"));
+        else if (after == AfterEnter.Moved)
+            await list.Find("#tasks-search").KeyDownAsync("ArrowDown");
+
+        if (after == AfterEnter.Refused)
+            answer.SetException(new RefusedException(Refusal.NoConnection));
+        else
+            answer.SetResult([MASK]);
+        await typing;
+
+        Assert.Empty(condition.Values);
+    }
+
+    [Fact]
+    public async Task An_option_the_person_moved_to_is_picked_while_a_search_is_still_awaited()
+    {
+        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE, MASK);
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
+        Task typing = list.Find("#tasks-search").InputAsync("mask");
+
+        await list.Find("#tasks-search").KeyDownAsync("ArrowDown");
+        await list.Find("#tasks-search").KeyDownAsync("Enter");
+        Assert.Equal(["32"], condition.Values);
+
+        answer.SetResult([CAPE]);
+        await typing;
+        Assert.Equal(["32"], condition.Values);
+    }
+
+    /// <summary>Renders the list of a filter whose first search found <paramref name="found" />.</summary>
+    private IRenderedComponent<FilterTaskList> RenderFilterList(FilterCondition condition, params SearchSuggestion[] found)
+    {
+        AnswerSuggestions(found);
+        return RenderFilterList(condition);
+    }
+
     private IRenderedComponent<FilterTaskList> RenderFilterList(FilterCondition condition) => Render<FilterTaskList>(parameters => parameters
         .Add(shown => shown.Id, "tasks")
         .Add(shown => shown.Label, "Related to")
         .Add(shown => shown.Condition, condition));
 
-    private void AnswerSuggestions(SearchSuggestion found) =>
-        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [found]);
+    private void AnswerSuggestions(params SearchSuggestion[] found) =>
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), found);
+
+    private TaskCompletionSource<IReadOnlyList<SearchSuggestion>> HoldSuggestions() =>
+        Server.Hold<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default));
 
     private void RefuseSuggestions() =>
         Server.Refuse<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), Refusal.NoConnection);
+
+    /// <summary>What happens after Enter is pressed while a search is awaited.</summary>
+    public enum AfterEnter
+    {
+        Refused,
+        TypedOn,
+        Moved,
+    }
 }
