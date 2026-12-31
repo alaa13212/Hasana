@@ -2673,6 +2673,9 @@
   <data name="DeliverableName" xml:space="preserve">
     <value>اسم المُخرَج</value>
   </data>
+  <data name="DeliverableNameOptional" xml:space="preserve">
+    <value>اسم المُخرَج (اختياري)</value>
+  </data>
   <data name="OptionalDeliverable" xml:space="preserve">
     <value>اختياري</value>
   </data>

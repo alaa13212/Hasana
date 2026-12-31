@@ -255,8 +255,8 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "You wrote this but did not send it, and it can no longer be sent.", "Discard draft: ⁨Work review⁩")]
-    [InlineData("ar", "كتبت هذا ولم ترسله، ولم يعد إرساله ممكنًا.", "تجاهل المسودة: ⁨مراجعة العمل⁩")]
+    [InlineData("en", "You wrote this but did not send it, and it can no longer be sent.", "Discard draft: ⁨Deliverable 1⁩")]
+    [InlineData("ar", "كتبت هذا ولم ترسله، ولم يعد إرساله ممكنًا.", "تجاهل المسودة: ⁨المُخرَج 1⁩")]
     public void Words_left_when_a_round_ended_show_read_only_and_can_be_discarded(string code, string note, string discard)
     {
         UseLanguage(code);
