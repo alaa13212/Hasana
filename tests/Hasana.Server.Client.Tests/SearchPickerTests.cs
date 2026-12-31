@@ -59,7 +59,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
     public void A_refused_search_for_the_tasks_of_a_filter_leaves_nothing_to_pick_and_says_why_until_one_is_answered(string code, string reason)
     {
         UseLanguage(code);
-        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        FilterCondition condition = RelatedTo();
         IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
         Assert.Single(list.FindAll("[role=option]"));
 
@@ -85,7 +85,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
         Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Task, 31, CAPE.Name)]));
         RefuseSuggestions();
 
-        IRenderedComponent<FilterTaskList> list = RenderFilterList(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["31"] });
+        IRenderedComponent<FilterTaskList> list = RenderFilterList(RelatedTo("31"));
 
         Assert.Equal(CAPE.Name, Assert.Single(list.FindAll("[role=option]")).TextContent.Trim());
         Assert.Equal(ENGLISH_REASON, list.Find("#tasks-none").TextContent.Trim());
@@ -94,7 +94,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
     [Fact]
     public async Task Enter_before_the_tasks_of_a_filter_are_found_picks_the_first_of_them_and_none_found_earlier()
     {
-        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        FilterCondition condition = RelatedTo();
         IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
         TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
         Task typing = list.Find("#tasks-search").InputAsync("mask");
@@ -113,7 +113,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
     [InlineData(AfterEnter.Moved)]
     public async Task An_Enter_waiting_for_the_tasks_of_a_filter_picks_nothing_once_the_search_is_refused_or_the_person_goes_on(AfterEnter after)
     {
-        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        FilterCondition condition = RelatedTo();
         IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
         TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
         Task typing = list.Find("#tasks-search").InputAsync("mask");
@@ -129,6 +129,8 @@ public sealed class SearchPickerTests : LocalisedContextBase
         else
             answer.SetResult([MASK]);
         await typing;
+        list.WaitForElement(after == AfterEnter.Refused ? "#tasks-none" : "#tasks-32");
+        await list.InvokeAsync(() => { });
 
         Assert.Empty(condition.Values);
     }
@@ -136,7 +138,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
     [Fact]
     public async Task An_option_the_person_moved_to_is_picked_while_a_search_is_still_awaited()
     {
-        FilterCondition condition = new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is };
+        FilterCondition condition = RelatedTo();
         IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE, MASK);
         TaskCompletionSource<IReadOnlyList<SearchSuggestion>> answer = HoldSuggestions();
         Task typing = list.Find("#tasks-search").InputAsync("mask");
@@ -149,6 +151,8 @@ public sealed class SearchPickerTests : LocalisedContextBase
         await typing;
         Assert.Equal(["32"], condition.Values);
     }
+
+    private static FilterCondition RelatedTo(params string[] taskIds) => new() { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = [.. taskIds] };
 
     /// <summary>Renders the list of a filter whose first search found <paramref name="found" />.</summary>
     private IRenderedComponent<FilterTaskList> RenderFilterList(FilterCondition condition, params SearchSuggestion[] found)
