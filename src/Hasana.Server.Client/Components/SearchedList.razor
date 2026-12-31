@@ -1,6 +1,7 @@
 @typeparam TItem
 @implements IAsyncDisposable
 @using System.Globalization
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
@@ -59,6 +60,10 @@
     @if (IsReading && Matches.Count == 0)
     {
         <Loading/>
+    }
+    else if (!IsReading && Refusal is { } refusal)
+    {
+        <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer.Name(refusal)</p>
     }
     else if (Matches.Count == 0)
     {
@@ -143,6 +148,10 @@
     /// <summary>Whether the options are being read.</summary>
     [Parameter]
     public bool IsReading { get; set; }
+
+    /// <summary>What the last search for options was refused for, which the list says below any it still has; null when it was answered.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
 
     /// <summary>Runs with the option the person picks or takes off.</summary>
     [Parameter, EditorRequired]

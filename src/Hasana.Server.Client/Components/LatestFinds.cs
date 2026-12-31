@@ -2,7 +2,7 @@ using Hasana.Application.Refusals;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>What the words last searched for find; an answer to earlier words is dropped, and a refusal leaves what was found before.</summary>
+/// <summary>What the words last searched for find; an answer to earlier words is dropped, and a refusal leaves nothing found.</summary>
 internal sealed class LatestFinds<TItem>
 {
     private long _version;
@@ -29,7 +29,7 @@ internal sealed class LatestFinds<TItem>
         catch (RefusedException refused)
         {
             if (version == _version)
-                Refusal = refused.Reason;
+                (Items, Refusal) = ([], refused.Reason);
         }
         finally
         {
