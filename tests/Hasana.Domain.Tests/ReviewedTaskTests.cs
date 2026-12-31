@@ -420,6 +420,7 @@ public sealed class ReviewedTaskTests
     [Theory]
     [InlineData(SARA, 7, true)]
     [InlineData(OMAR, 7, false)]
+    [InlineData(OMAR, 5, false)]
     [InlineData(OMAR, 9, true)]
     [InlineData(SARA, 9, true)]
     [InlineData(SARA, null, false)]
@@ -431,6 +432,26 @@ public sealed class ReviewedTaskTests
         ReviewTransition settled = Settle(new ReviewedTask(reviewed.Task, reviewed.Reviews with { Return = last }), item);
 
         Assert.Equal((isReturned ? WorkStatus.InProgress : WorkStatus.Approved, isReturned ? last : null), (settled.Status, settled.Return));
+    }
+
+    [Fact]
+    public void An_approval_that_waits_still_returns_the_task_after_an_approved_deliverable_became_optional()
+    {
+        TaskItem task = NewTask(WorkStatus.InReview);
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable copy = new();
+        review.Add(copy, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
+        copy.Apply(new DeliverableTerms("Copy", false, [SARA], [], ApprovalRule.All, null));
+        ExpectedDeliverable item = new() { Name = "Logo" };
+        ChainReturn chainReturn = new(7, OMAR, 8, new HashSet<long> { SARA });
+        TaskReviewState state = new(review, [], true) { Expected = [item], Return = chainReturn };
+        foreach (Deliverable deliverable in review.Deliverables)
+            new ReviewedTask(task, state).GiveVerdict(deliverable, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+
+        new ReviewedTask(task, state).ChangeWork(() => review.Change(copy, new DeliverableTerms("Copy", true, [SARA], [], ApprovalRule.All, null)), NOW);
+        ReviewTransition settled = Settle(new ReviewedTask(task, state), item);
+
+        Assert.Equal((WorkStatus.InProgress, chainReturn), (settled.Status, settled.Return));
     }
 
     [Fact]

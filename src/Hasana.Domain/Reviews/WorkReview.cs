@@ -202,20 +202,20 @@ public sealed class WorkReview : ITaskScoped
         PassedHandOffId = IsApprovedAlong(chainReturn) ? null : chainReturn?.HandOffId;
     }
 
-    /// <summary>Notes that the approval which waits is over when one of the deliverables <paramref name="approvedBefore" /> names is not approved any more.</summary>
+    /// <summary>Notes that the approval which waits is over when the review is not approved any more for want of one of the deliverables in <paramref name="approvedBefore" />.</summary>
     public void EndHoldWithout(IReadOnlyList<Deliverable> approvedBefore)
     {
-        if (approvedBefore.Except(Approved).Any())
+        if (Outcome != ReviewOutcome.Approved && approvedBefore.Except(Approved).Any())
             (IsReturnHeld, PassedHandOffId) = (false, null);
     }
 
     /// <summary>
     ///     Notes that the review has just been approved, or that nothing its approval waited for is missing any more: when someone <paramref name="chainReturn" /> names is among those who approved,
-    ///     or the approval waited and that is not the hand-off it passed over, the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
+    ///     or the approval waited and that is a later hand-off than the one it passed over, the task returns at <paramref name="now" /> and the Approves given so far count in no later round.
     /// </summary>
     public void Approve(ChainReturn? chainReturn, DateTimeOffset now)
     {
-        bool isReturning = IsApprovedAlong(chainReturn) || (IsReturnHeld && chainReturn is not null && chainReturn.HandOffId != PassedHandOffId);
+        bool isReturning = IsApprovedAlong(chainReturn) || (IsReturnHeld && chainReturn is not null && !(chainReturn.HandOffId <= PassedHandOffId));
         (IsReturnHeld, PassedHandOffId) = (false, null);
         ReturnedAt = isReturning ? now : null;
         if (ReturnedAt is null)
