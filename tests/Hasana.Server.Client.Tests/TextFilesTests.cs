@@ -698,8 +698,8 @@ public sealed class TextFilesTests : LocalisedContextBase
     /// <summary>Presses the file button in the bar of the description, and picks a file.</summary>
     private static async Task ChooseAsync(IRenderedComponent<TaskPane> pane)
     {
-        await pane.Find($"{DESCRIPTION}-file-pick").ClickAsync();
-        await pane.FindAll($"{DESCRIPTION}-field input[type=file]")[^1].ChangeAsync(HERO.Name);
+        await pane.WaitForElement($"{DESCRIPTION}-file-pick").ClickAsync();
+        await pane.WaitForElements($"{DESCRIPTION}-field input[type=file]")[^1].ChangeAsync(HERO.Name);
     }
 
     /// <summary>Has the server keep a draft of the comment with <paramref name="count" /> links.</summary>

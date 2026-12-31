@@ -22,8 +22,8 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     private const string RETRY_PARAMETER = "retry";
     private const string CLICK = "click";
 
-    /// <summary>The browser's own function that answers the element it is given.</summary>
-    private const string ELEMENT = "Object";
+    /// <summary>The browser's own function that answers what it is given, here an element to call.</summary>
+    private const string REFER_TO = "Object";
 
     private const string SET_PROPERTY = "Reflect.set";
     private const string VALUE = "value";
@@ -38,7 +38,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     {
         try
         {
-            await using IJSObjectReference input = await js.InvokeAsync<IJSObjectReference>(ELEMENT, source);
+            await using IJSObjectReference input = await js.InvokeAsync<IJSObjectReference>(REFER_TO, source);
             await input.InvokeVoidAsync(CLICK);
         }
         catch (JSException)

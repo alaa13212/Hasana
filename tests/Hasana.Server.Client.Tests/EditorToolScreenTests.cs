@@ -3,6 +3,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -103,6 +104,27 @@ public sealed class EditorToolScreenTests : LocalisedContextBase
         Assert.Equal(name, Assert.Single(pane.FindAll(".editor-bar button")).GetAttribute("aria-label"));
         Assert.Single(_files.Opened);
         AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public async Task A_phone_whose_editor_is_slow_to_start_shows_a_button_that_chooses_files_until_it_has()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        TaskCompletionSource loading = new();
+        _textArea.Loading = loading.Task;
+        await _document.ResizeAsync(true);
+        IRenderedComponent<TaskPane> pane = Show();
+        await pane.EditDescriptionAsync();
+        Assert.Empty(pane.FindAll($"{DESCRIPTION}-file-pick"));
+
+        clock.Advance(IBrowserFiles.LOAD_LIMIT);
+
+        pane.WaitForElement($"{DESCRIPTION}-file-pick");
+
+        loading.SetResult();
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll($"{DESCRIPTION}-file-pick")));
     }
 
     [Fact]

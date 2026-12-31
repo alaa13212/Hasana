@@ -16,6 +16,7 @@
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
 @inject IBrowserFiles Files
+@inject TimeProvider Clock
 @inject IAttachmentService Attachments
 @inject IMentionService Mentions
 @inject NavigationManager Navigation
@@ -81,7 +82,7 @@
     {
         @foreach (FilePick pick in _picks)
         {
-            <input @key="pick" @ref="pick.Source" type="file" multiple hidden accept="@(IsForPicturesOnly ? string.Join(',', AttachmentMedia.PictureExtensions) : null)" @onchange="() => TakeAsync(pick)"/>
+            <input @key="pick" @ref="pick.Source" type="file" multiple hidden data-works-offline accept="@(IsForPicturesOnly ? string.Join(',', AttachmentMedia.PictureExtensions) : null)" @onchange="() => TakeAsync(pick)"/>
         }
     }
     <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" Limit="FileLimit" Count="FileCount" Put="PutFileAsync" OnSent="HandOnFileAsync" OnUnderWay="OnFilesUnderWay" OnScanned="RefreshFilesAsync"/>
@@ -109,7 +110,7 @@
     /// <summary>The file inputs of the bar's button: those whose files are still to be taken, then the one it opens next.</summary>
     private readonly List<FilePick> _picks = [new()];
 
-    /// <summary>Whether the script that starts the editor did not load.</summary>
+    /// <summary>Whether the script that starts the editor did not load, or not in time so far.</summary>
     private bool _isScriptMissing;
 
     private PictureSize? _pictureSize;
@@ -171,7 +172,7 @@
     [Parameter]
     public EventCallback<SentFile> OnFileLate { get; set; }
 
-    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar; a phone's bar keeps its own.</summary>
+    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar and the one a phone shows without a bar; a phone's bar keeps its own.</summary>
     [Parameter]
     public bool HasFileButtonBeside { get; set; }
 
@@ -283,8 +284,14 @@
     public async Task OfferFilesAsync(ElementReference source)
     {
         Task taking = _files.TakePickedAsync(source, () => TextArea.OfferFilesAsync(_textArea, source));
-        await _textArea.FocusAsync();
-        await taking;
+        try
+        {
+            await _textArea.FocusAsync();
+        }
+        finally
+        {
+            await taking;
+        }
     }
 
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
@@ -326,10 +333,7 @@
         if (firstRender)
         {
             _phoneWatch = await Document.WatchPhoneAsync(FitAsync);
-            _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
-            _isScriptMissing = _editor is null;
-            if (_isScriptMissing && !_isGone)
-                StateHasChanged();
+            await StartAsync();
         }
 
         if (_isGone)
@@ -350,6 +354,32 @@
             _shownBox = box;
             await TextArea.ShowBoxAsync(_textArea, box);
         }
+    }
+
+    /// <summary>Starts the editor, and shows meanwhile what stands in for its script once that takes longer than <see cref="IBrowserFiles.LOAD_LIMIT" />.</summary>
+    private async Task StartAsync()
+    {
+        Task<IAsyncDisposable?> starting = TextArea.StartEditorAsync(_textArea, SettingsOf());
+        try
+        {
+            await starting.WaitAsync(IBrowserFiles.LOAD_LIMIT, Clock);
+        }
+        catch (TimeoutException)
+        {
+            ShowScriptMissing(true);
+        }
+
+        _editor = await starting;
+        ShowScriptMissing(_editor is null);
+    }
+
+    private void ShowScriptMissing(bool isMissing)
+    {
+        if (_isGone || _isScriptMissing == isMissing)
+            return;
+
+        _isScriptMissing = isMissing;
+        StateHasChanged();
     }
 
     /// <summary>Takes the files of <paramref name="pick" />, with another file input for those chosen meanwhile.</summary>
@@ -411,7 +441,6 @@
         PictureEndings = AttachmentMedia.PictureExtensions,
         AudioEndings = AttachmentMedia.AudioExtensions,
         CanTakeFiles = FilePlace is not null,
-        IsForPicturesOnly = IsForPicturesOnly,
         PictureSizes = MentionLink.SizeNames,
         DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
         MentionKinds = MentionLink.KindNames,
