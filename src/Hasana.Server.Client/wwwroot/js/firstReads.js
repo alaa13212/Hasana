@@ -19,6 +19,6 @@ export async function take(route) {
 
 async function ask(route) {
     const headers = { "Content-Type": "application/json; charset=utf-8" };
-    const response = await fetch(new URL(`api/v1/${route}`, document.baseURI), { method: "POST", headers, body: "[]" });
+    const response = await fetch(new URL(`api/app/${route}`, document.baseURI), { method: "POST", headers, body: "[]" });
     return response.ok && !response.headers.has(DEACTIVATED) ? new Uint8Array(await response.arrayBuffer()) : null;
 }

@@ -88,7 +88,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 
 - Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
 - Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
-- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand. Only what cannot be a remote service call is mapped by hand, in the `Map…` methods of `Hasana.Server.Apis/Extensions`: the bytes of files, logos and Person pictures, live updates, and protocols others define, such as OAuth, MCP and GitHub's webhooks.
+- The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/app` endpoints; nobody writes either by hand. Only what cannot be a remote service call is mapped by hand, in the `Map…` methods of `Hasana.Server.Apis/Extensions`: the bytes of files, logos and Person pictures, live updates, and protocols others define, such as OAuth, MCP and GitHub's webhooks.
 
 ## Agents' Tools and the CLI
 
@@ -225,7 +225,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Comments that explain why.** Look for "so that", "because" and "as".
 - **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.
 - **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read. So does what was set up earlier, such as a Rule on a field of a project its person has left since: check again when it runs or shows. The live update of a list, such as an Intake or the project list, may tell everyone who watches it that something in it changed, never what.
-- **Helpers that fail or hang.** File storage, the live connection, the scanner or a database read that only dresses a page throws or never answers, and takes the main action down with it. Limit the wait, finish the action without the helper and log it. Test a helper that fails and one that never answers.
+- **Helpers that fail or hang.** File storage, the live connection, the scanner or a database read that only dresses a page throws or never answers, and takes the main action down with it. Limit the wait, finish the action without the helper and log it. An answer that comes after the limit changes nothing, such as putting a file in the next draft. Test a helper that fails, one that never answers and one that answers late.
 - **Tests that race the server.** A test that moves the clock, runs jobs or changes a database setting while the server's own worker or other tests use them, or that asserts on the first thing it reads, passes on a quiet computer and fails on a busy one. Leave the work to one side only, wait for the outcome itself, and read it again before calling it missing.
 - **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
 - **Screen and service ask different rules.** A service rule such as "may change either task" while the screen gates only on the open task's right, or a choice the screen offers or keeps that the service then refuses. Both ask one rule in the Domain.

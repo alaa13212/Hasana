@@ -200,7 +200,7 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
 
         await viewer.InvokeAsync(() => browser.Actions.Open(81));
 
-        Assert.Equal("/api/v1/attachments/81", viewer.Find(selector).GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/81", viewer.Find(selector).GetAttribute("src"));
         Assert.Empty(viewer.FindAll("#viewer-copy-link"));
         await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
         Assert.Equal(2, Server.Sent<IAttachmentService, long>(service => service.GetRunAsync(0, default)).Count);

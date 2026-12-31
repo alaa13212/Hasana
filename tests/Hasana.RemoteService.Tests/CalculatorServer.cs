@@ -13,7 +13,7 @@ namespace Hasana.RemoteService.Tests;
 internal sealed class CalculatorServer : IAsyncDisposable
 {
     /// <summary>The path of an endpoint beside the remote methods, which answers with much JSON.</summary>
-    public const string OTHER_ANSWER = "/api/v1/other";
+    public const string OTHER_ANSWER = "/api/app/other";
 
     private readonly WebApplication _server;
 
@@ -59,6 +59,6 @@ internal sealed class CalculatorServer : IAsyncDisposable
     public async Task<HttpResponseMessage> PostAsync(string method, string body)
     {
         using StringContent content = new(body, Encoding.UTF8, "application/json");
-        return await Http.PostAsync($"/api/v1/Calculator/{method}", content, TestContext.Current.CancellationToken);
+        return await Http.PostAsync($"/api/app/Calculator/{method}", content, TestContext.Current.CancellationToken);
     }
 }

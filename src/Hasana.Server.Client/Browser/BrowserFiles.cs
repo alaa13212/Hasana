@@ -11,7 +11,7 @@ using Microsoft.JSInterop;
 namespace Hasana.Server.Client.Browser;
 
 /// <summary><see cref="IBrowserFiles" /> over <c>js/files.js</c>.</summary>
-internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, IEnumerable<IRemoteExceptionConverter> converters) : IBrowserFiles
+internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, IEnumerable<IRemoteExceptionConverter> converters, TimeProvider clock) : IBrowserFiles
 {
     private const string SEND = "send";
     private const string TAKE = "take";
@@ -20,6 +20,11 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
     private const string IMPORT = "import";
     private const string MODULE = "./js/files.js";
     private const string RETRY_PARAMETER = "retry";
+    private const string CLICK = "click";
+
+    /// <summary>The browser's own function that answers what it is given, here an element to call.</summary>
+    private const string REFER_TO = "Object";
+
     private const string SET_PROPERTY = "Reflect.set";
     private const string VALUE = "value";
 
@@ -28,6 +33,18 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 
     /// <summary>The address the module for picked files is loaded from next.</summary>
     private string Script => _failedLoads == 0 ? MODULE : $"{MODULE}?{RETRY_PARAMETER}={_failedLoads}";
+
+    public async Task OpenAsync(ElementReference source)
+    {
+        try
+        {
+            await using IJSObjectReference input = await js.InvokeAsync<IJSObjectReference>(REFER_TO, source);
+            await input.InvokeVoidAsync(CLICK);
+        }
+        catch (JSException)
+        {
+        }
+    }
 
     public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination, CancellationToken cancellationToken)
     {
@@ -88,17 +105,22 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         }
     }
 
-    /// <summary>Loads the module that sends picked files, at an address of its own after each time that failed.</summary>
+    /// <summary>Loads the module that sends picked files, at an address of its own after each time that failed or took too long.</summary>
     private async Task<IJSObjectReference> LoadAsync()
     {
         try
         {
-            return await js.InvokeAsync<IJSObjectReference>(IMPORT, Script);
+            return await js.InvokeAsync<IJSObjectReference>(IMPORT, Script).AsTask().WaitAsync(IBrowserFiles.LOAD_LIMIT, clock);
         }
         catch (JSException)
         {
             _failedLoads++;
             throw;
+        }
+        catch (TimeoutException exception)
+        {
+            _failedLoads++;
+            throw new JSException("The module for picked files did not load in time.", exception);
         }
     }
 

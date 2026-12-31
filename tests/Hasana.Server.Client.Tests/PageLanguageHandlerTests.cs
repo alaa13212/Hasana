@@ -13,7 +13,7 @@ public sealed class PageLanguageHandlerTests
     {
         Recording server = new();
         using HttpMessageInvoker http = new(new PageLanguageHandler { InnerHandler = server });
-        using HttpRequestMessage request = new(HttpMethod.Get, new Uri("http://localhost/api/v1/InboxService/GetItems"));
+        using HttpRequestMessage request = new(HttpMethod.Get, new Uri("http://localhost/api/app/InboxService/GetItems"));
         request.Headers.AcceptLanguage.ParseAdd("fr-FR, de;q=0.8");
         CultureInfo shown = CultureInfo.CurrentUICulture;
         try

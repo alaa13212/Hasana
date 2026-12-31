@@ -4,6 +4,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Server.Client.Browser;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Tests;
@@ -52,6 +53,18 @@ public sealed class BrowserFilesTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Files_are_chosen_without_a_script_of_the_app()
+    {
+        BunitJSModuleInterop input = JSInterop.SetupModule(invocation => invocation.Identifier == "Object");
+        input.Mode = JSRuntimeMode.Loose;
+
+        await Services.GetRequiredService<IBrowserFiles>().OpenAsync(default);
+
+        Assert.Single(input.Invocations["click"]);
+        Assert.Empty(JSInterop.Invocations["import"]);
+    }
+
+    [Fact]
     public async Task Taken_files_are_sent_by_the_copy_of_the_script_that_keeps_them()
     {
         const string loading = "./js/files.js?retry=1";
@@ -69,6 +82,25 @@ public sealed class BrowserFilesTests : LocalisedContextBase
         Assert.Equal(new OfferedFile("a", "plan.pdf", 7) { Script = loading }, taken);
         _ = files.SendOfferedAsync(new FileToSend(taken, new FileDestination("/files", 10)), _ => { });
         Assert.Single(module.Invocations["sendOffered"]);
+    }
+
+    [Fact]
+    public async Task A_script_that_never_answers_is_given_up_in_time_and_asked_for_at_a_new_address()
+    {
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        JSInterop.AddInvocationHandler(new StubModuleLoading("./js/files.js"));
+        BunitJSModuleInterop module = JSInterop.SetupModule("./js/files.js?retry=1");
+        module.Setup<OfferedFile[]>("take", _ => true).SetResult([new OfferedFile("a", "plan.pdf", 7)]);
+        module.Mode = JSRuntimeMode.Loose;
+        IBrowserFiles files = Services.GetRequiredService<IBrowserFiles>();
+
+        Task<IReadOnlyList<OfferedFile>?> taking = files.TakeAsync(default);
+        Assert.False(taking.IsCompleted);
+        clock.Advance(IBrowserFiles.LOAD_LIMIT);
+
+        Assert.Null(await taking);
+        Assert.Single((await files.TakeAsync(default))!);
     }
 
     /// <summary><paramref name="answer" /> as it is read from the browser.</summary>

@@ -20,7 +20,7 @@ internal static class ServerEmitter
         code.AppendLine("{");
         code.AppendLine("    public static class RemoteServiceEndpoints");
         code.AppendLine("    {");
-        code.AppendLine("        /// <summary>Maps every remote service method under the versioned API prefix as a POST endpoint.</summary>");
+        code.AppendLine("        /// <summary>Maps every remote service method under the prefix of the web app's interface as a POST endpoint.</summary>");
         code.AppendLine("        public static RouteGroupBuilder MapRemoteServices(this IEndpointRouteBuilder endpoints)");
         code.AppendLine("        {");
         code.AppendLine("            RouteGroupBuilder group = endpoints.MapGroup(\"/\" + global::Hasana.RemoteService.RemoteRoutes.PREFIX);");

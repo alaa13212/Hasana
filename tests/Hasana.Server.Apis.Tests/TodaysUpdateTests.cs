@@ -282,7 +282,7 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
 
         Assert.DoesNotContain(tools, tool => (tool.Name + tool.Description).Contains("today's update", StringComparison.OrdinalIgnoreCase));
         foreach (string method in new[] { "Get", "Save" })
-            Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/v1/TodaysUpdateService/{method}", new { }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync($"/api/app/TodaysUpdateService/{method}", new { }, Ct)).StatusCode);
     }
 
     private IDailyRoutineService RoutineOf(TestWorkspace.Member member) => _workspace.Server.Api<IDailyRoutineService>(member.Browser);

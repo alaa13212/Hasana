@@ -32,6 +32,7 @@ if (role.ShouldServePages)
     app.UseAuthorization();
     app.UseReadSharing();
     app.MapRemoteServices().RequireAuthorization();
+    app.MapPublicApiAsNotFound();
     app.MapLiveUpdates();
     app.MapAttachments();
     app.MapRawCrawl();

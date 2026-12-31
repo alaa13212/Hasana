@@ -156,9 +156,9 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
 
         HttpStatusCode[] answers =
         [
-            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct)).StatusCode,
-            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Grant", requestId, Ct)).StatusCode,
-            (await bearer.PostAsJsonAsync("/api/v1/AccessRequestService/Decline", new { RequestId = requestId }, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/app/AccessRequestService/Request", new { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/app/AccessRequestService/Grant", requestId, Ct)).StatusCode,
+            (await bearer.PostAsJsonAsync("/api/app/AccessRequestService/Decline", new { RequestId = requestId }, Ct)).StatusCode,
         ];
 
         Assert.All(answers, status => Assert.Equal(HttpStatusCode.Unauthorized, status));
@@ -355,7 +355,7 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     private async Task<string?> RefusalTextAsync(AccessItemKind kind, long itemId)
     {
         HttpClient browser = _workspace.Server.CreateDefaultClient(new CookieContainerHandler(_omar.Browser));
-        HttpResponseMessage answer = await browser.PostAsJsonAsync("/api/v1/AccessRequestService/Request", new AccessRequestForm { Kind = kind, ItemId = itemId }, Ct);
+        HttpResponseMessage answer = await browser.PostAsJsonAsync("/api/app/AccessRequestService/Request", new AccessRequestForm { Kind = kind, ItemId = itemId }, Ct);
         return $"{(int)answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}";
     }
 

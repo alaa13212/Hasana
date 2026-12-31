@@ -52,7 +52,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Assert.Contains("Huda Karim", viewer.Find(".viewer-facts").TextContent);
         Assert.Single(viewer.FindAll(".viewer-facts time"));
         Assert.Equal(place, viewer.Find("#viewer-place").TextContent);
-        Assert.Equal((download, "/api/v1/attachments/2?download=true"), (viewer.Find("#viewer-download").GetAttribute("aria-label"), viewer.Find("#viewer-download").GetAttribute("href")));
+        Assert.Equal((download, "/api/app/attachments/2?download=true"), (viewer.Find("#viewer-download").GetAttribute("aria-label"), viewer.Find("#viewer-download").GetAttribute("href")));
         Assert.Equal([copy, close, previous, next], new[] { "copy-link", "close", "previous", "next" }.Select(id => viewer.Find($"#viewer-{id}").GetAttribute("aria-label")));
         AssertFitsAPhone(viewer);
     }
@@ -70,7 +70,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(1);
 
         AngleSharp.Dom.IElement shown = viewer.Find(selector);
-        Assert.Equal("/api/v1/attachments/1", shown.GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1", shown.GetAttribute("src"));
         Assert.False(shown.HasAttribute("autoplay"));
         Assert.Empty(viewer.FindAll("iframe, object, embed, #viewer-card"));
     }
@@ -86,12 +86,12 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         viewer.Find("#viewer-next").Click();
         Assert.Equal("notes.docx", viewer.Find("#viewer-card .viewer-card-name").TextContent);
         Assert.Contains("Huda Karim", viewer.Find("#viewer-card").TextContent);
-        Assert.Equal("/api/v1/attachments/2?download=true", viewer.Find("#viewer-card-download").GetAttribute("href"));
+        Assert.Equal("/api/app/attachments/2?download=true", viewer.Find("#viewer-card-download").GetAttribute("href"));
         Assert.Empty(viewer.FindAll("#viewer-new-tab"));
 
         await viewer.InvokeAsync(() => _browser.Actions.Move(1));
         Assert.Equal("3 of 3", viewer.Find("#viewer-place").TextContent);
-        Assert.Equal(("/api/v1/attachments/3", "_blank"), (viewer.Find("#viewer-new-tab").GetAttribute("href"), viewer.Find("#viewer-new-tab").GetAttribute("target")));
+        Assert.Equal(("/api/app/attachments/3", "_blank"), (viewer.Find("#viewer-new-tab").GetAttribute("href"), viewer.Find("#viewer-new-tab").GetAttribute("target")));
         Assert.Empty(viewer.FindAll("#viewer-next"));
 
         await viewer.InvokeAsync(() => _browser.Actions.Move(1));
@@ -124,7 +124,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Run(File(1, "hero.png"));
         await ChangeAsync(viewer);
 
-        Assert.Equal("/api/v1/attachments/1", viewer.Find("img").GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1", viewer.Find("img").GetAttribute("src"));
     }
 
     [Theory]
@@ -183,7 +183,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Run(File(1, "a.png"), File(2, "hero.png"));
         await ChangeAsync(viewer);
 
-        Assert.Equal("/api/v1/attachments/2", viewer.Find("img").GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/2", viewer.Find("img").GetAttribute("src"));
         Assert.Empty(viewer.FindAll("#viewer-card"));
     }
 
@@ -240,7 +240,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         Assert.Single(viewer.FindAll("img"));
 
         viewer.Find("#viewer-next").Click();
-        Assert.Equal("/api/v1/attachments/2", viewer.Find("img").GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/2", viewer.Find("img").GetAttribute("src"));
     }
 
     [Fact]

@@ -43,10 +43,6 @@ public sealed record EditorSettings
     /// <summary>Whether pictures and other files may be put in the text.</summary>
     public required bool CanTakeFiles { get; init; }
 
-    /// <summary>Whether the person is offered only pictures when they choose files for the text.</summary>
-    // ReSharper disable once UnusedAutoPropertyAccessor.Global
-    public required bool IsForPicturesOnly { get; init; }
-
     /// <summary>The sizes a picture's address may carry.</summary>
     public required IReadOnlyCollection<string> PictureSizes { get; init; }
 
@@ -82,6 +78,10 @@ public sealed record EditorSettings
     /// <summary>Runs with a link the person pressed, and with null once the cursor left it.</summary>
     [JsonIgnore]
     public Func<LinkText?, Task> LinkPressed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs at once when files are pasted or dropped in the text, also in one that takes none; <see cref="FilesOffered" /> runs with them later, once the editor has loaded or failed.</summary>
+    [JsonIgnore]
+    public Func<Task> FilesComing { get; init; } = () => Task.CompletedTask;
 
     /// <summary>Runs with files pasted, dropped or chosen for the text, also for a text that takes none.</summary>
     [JsonIgnore]

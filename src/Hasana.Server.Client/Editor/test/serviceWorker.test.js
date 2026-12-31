@@ -251,10 +251,10 @@ test("calls to Hasana never go through this device", async () => {
     const worker = startWorker("1");
     await worker.install();
 
-    assert.equal(await worker.read("/api/v1/TaskService/GetTask"), null);
+    assert.equal(await worker.read("/api/app/TaskService/GetTask"), null);
 });
 
-for (const path of ["/api/v1/attachments/7", "/raw-crawl/3", "/mcp", "/.well-known/oauth-protected-resource", "/oauth/token", "/js/page.js"]) {
+for (const path of ["/api/app/attachments/7", "/api/v1", "/raw-crawl/3", "/mcp", "/.well-known/oauth-protected-resource", "/oauth/token", "/js/page.js"]) {
     test(`opening ${path} is left to Hasana`, async () => {
         const worker = startWorker("1");
         await worker.install();

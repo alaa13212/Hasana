@@ -94,8 +94,8 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         server.Clock.Advance(RECHECK);
 
         Assert.True(await IsToldAsync(browser, "/"));
-        Assert.True(await IsToldAsync(browser, "/api/v1/SignInService/GetState"));
-        Assert.True(await IsToldAsync(browser, "/api/v1/InviteService/List"));
+        Assert.True(await IsToldAsync(browser, "/api/app/SignInService/GetState"));
+        Assert.True(await IsToldAsync(browser, "/api/app/InviteService/List"));
     }
 
     [Fact]
@@ -112,9 +112,9 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         using HttpClient stranger = server.CreateDefaultClient(new CookieContainerHandler(new CookieContainer()));
         await DeactivateAsync(server.Api<IPersonService>(admin), email);
 
-        Assert.False(await IsToldAsync(ended, "/api/v1/SignInService/GetState"));
-        Assert.False(await IsToldAsync(ended, "/api/v1/SignInService/GetState"));
-        Assert.False(await IsToldAsync(stranger, "/api/v1/SignInService/GetState"));
+        Assert.False(await IsToldAsync(ended, "/api/app/SignInService/GetState"));
+        Assert.False(await IsToldAsync(ended, "/api/app/SignInService/GetState"));
+        Assert.False(await IsToldAsync(stranger, "/api/app/SignInService/GetState"));
     }
 
     [Fact]

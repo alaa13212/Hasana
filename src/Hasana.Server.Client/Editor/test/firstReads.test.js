@@ -13,7 +13,7 @@ async function open(answer = route => new Response(route)) {
     asked = [];
     globalThis.document = { baseURI: `${SITE}/` };
     globalThis.fetch = async (address, options) => {
-        const route = String(address).replace(`${SITE}/api/v1/`, "");
+        const route = String(address).replace(`${SITE}/api/app/`, "");
         asked.push([route, options.method, options.body]);
         return answer(route);
     };

@@ -61,7 +61,7 @@ public sealed class AnswerCompressionTests : IAsyncLifetime
 
     private async Task<HttpResponseMessage> PostAsync((string Path, string Body) call, string? acceptEncoding)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, $"/api/v1/{call.Path}");
+        using HttpRequestMessage request = new(HttpMethod.Post, $"/api/app/{call.Path}");
         request.Content = new StringContent(call.Body, Encoding.UTF8, "application/json");
         if (acceptEncoding is not null)
             request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);

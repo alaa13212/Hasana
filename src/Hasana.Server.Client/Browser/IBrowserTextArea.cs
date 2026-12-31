@@ -8,9 +8,9 @@ public interface IBrowserTextArea
 {
     /// <summary>
     ///     Shows the text of <paramref name="textArea" /> formatted, in the empty element after it, while the person writes, and each text the page
-    ///     puts there later; the text box takes each change as Markdown. Dispose once the text box is gone.
+    ///     puts there later; the text box takes each change as Markdown. Dispose once the text box is gone. Null when the browser could not.
     /// </summary>
-    Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings);
+    Task<IAsyncDisposable?> StartEditorAsync(ElementReference textArea, EditorSettings settings);
 
     /// <summary>
     ///     Applies <paramref name="format" /> to the text selected in <paramref name="textArea" /> and answers the text box's new
@@ -60,10 +60,7 @@ public interface IBrowserTextArea
     /// <summary>Has <paramref name="textArea" /> take what was typed in its editor up to now.</summary>
     Task FlushAsync(ElementReference textArea);
 
-    /// <summary>Lets the person choose files for the text of <paramref name="textArea" />, which <see cref="EditorSettings.FilesOffered" /> then hears of.</summary>
-    Task PickFilesAsync(ElementReference textArea);
-
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, for the text of <paramref name="textArea" />, as if they were chosen there; whether it took them, which it cannot while its editor's script is missing.</summary>
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, for the text of <paramref name="textArea" />, which <see cref="EditorSettings.FilesOffered" /> then hears of; whether it took any, which it cannot while its editor's script is missing.</summary>
     Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source);
 
     /// <summary>

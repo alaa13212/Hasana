@@ -49,7 +49,7 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     {
         using StringContent form = new("[2,3]", Encoding.UTF8, "text/plain");
 
-        HttpResponseMessage response = await _server.Http.PostAsync("/api/v1/Calculator/Add", form, Ct);
+        HttpResponseMessage response = await _server.Http.PostAsync("/api/app/Calculator/Add", form, Ct);
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
         RemoteEnvelope? envelope = await response.Content.ReadFromJsonAsync<RemoteEnvelope>(RemoteJson.OPTIONS, Ct);
@@ -99,7 +99,7 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     [Fact]
     public async Task A_call_over_the_limit_is_answered_as_too_large_when_it_does_not_say_its_size()
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/Calculator/CountLetters");
+        using HttpRequestMessage request = new(HttpMethod.Post, "/api/app/Calculator/CountLetters");
         request.Content = new StringContent($"[\"{new string('a', 100_000)}\"]", Encoding.UTF8, "application/json");
         request.Headers.TransferEncodingChunked = true;
 
@@ -136,8 +136,8 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     {
         RouteEndpoint[] endpoints = _server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
 
-        Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/api/v1/Calculator/Add");
-        RouteEndpoint secret = Assert.Single(endpoints, endpoint => endpoint.RoutePattern.RawText == "/api/v1/Calculator/Secret");
+        Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/api/app/Calculator/Add");
+        RouteEndpoint secret = Assert.Single(endpoints, endpoint => endpoint.RoutePattern.RawText == "/api/app/Calculator/Secret");
         Assert.Equal("Admins", Assert.Single(secret.Metadata.GetOrderedMetadata<IAuthorizeData>()).Policy);
     }
 

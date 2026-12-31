@@ -42,11 +42,11 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The sizes set for the selected picture, in order.</summary>
     public List<PictureSize> Sizes { get; } = new();
 
-    /// <summary>How many times the person was let choose files.</summary>
-    public int PickCount { get; private set; }
-
     /// <summary>What a file input beside the text holds, offered to the text whose editor started first.</summary>
     public List<OfferedFile> Picked { get; } = new();
+
+    /// <summary>What the editor waits for before it takes picked files.</summary>
+    public Task Offering { get; set; } = Task.CompletedTask;
 
     /// <summary>Whether the editor's script did not load, which leaves picked files to the page.</summary>
     public bool IsScriptMissing { get; set; }
@@ -75,11 +75,11 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The boxes shown at the cursor, in order, with null for each time none did.</summary>
     public List<EditorBox?> Boxes { get; } = new();
 
-    public async Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
+    public async Task<IAsyncDisposable?> StartEditorAsync(ElementReference textArea, EditorSettings settings)
     {
         Started.Add(settings);
         await Loading;
-        return new MemoryStream();
+        return IsScriptMissing ? null : new MemoryStream();
     }
 
     public async Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown)
@@ -151,18 +151,13 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return flush?.Invoke() ?? Task.CompletedTask;
     }
 
-    public Task PickFilesAsync(ElementReference textArea)
-    {
-        PickCount++;
-        return Task.CompletedTask;
-    }
-
     public async Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source)
     {
         if (IsScriptMissing)
             return false;
 
-        await Started[0].FilesOffered(Picked);
+        await Offering;
+        _ = Started[0].FilesOffered(Picked);
         return true;
     }
 

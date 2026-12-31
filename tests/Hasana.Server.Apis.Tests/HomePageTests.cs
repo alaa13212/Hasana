@@ -255,7 +255,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         IList<McpClientTool> tools = await agent.ListToolsAsync(cancellationToken: Ct);
 
         Assert.DoesNotContain(tools, tool => (tool.Name + tool.Description).Contains("widget", StringComparison.OrdinalIgnoreCase) || tool.Description.Contains("home page", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/v1/HomePageService/GetArrangement", new { }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bearer.PostAsJsonAsync("/api/app/HomePageService/GetArrangement", new { }, Ct)).StatusCode);
     }
 
     private IHomePageService Home(TestWorkspace.Member member) => _workspace.Server.Api<IHomePageService>(member.Browser);

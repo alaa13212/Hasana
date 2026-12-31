@@ -72,7 +72,7 @@ public sealed class RichTextFieldTests : LocalisedContextBase
         EditorSettings description = Assert.Single(_textArea.Started, settings => settings.ToolbarId == $"{DESCRIPTION[1..]}-toolbar");
         Assert.True(comment.IsSentByKeys);
         Assert.False(description.IsSentByKeys);
-        Assert.Equal((language, noLanguage, "/api/v1/attachments/"), (comment.CodeLanguage, comment.NoLanguage, comment.FilePath));
+        Assert.Equal((language, noLanguage, "/api/app/attachments/"), (comment.CodeLanguage, comment.NoLanguage, comment.FilePath));
         Assert.Contains(".png", comment.PictureEndings);
         Assert.DoesNotContain(".pdf", comment.PictureEndings);
         Assert.Equal(["small", "medium", "full"], comment.PictureSizes);

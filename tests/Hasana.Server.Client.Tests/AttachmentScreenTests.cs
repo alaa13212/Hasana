@@ -14,9 +14,11 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -29,6 +31,8 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     private readonly StubBrowserFiles _files = new();
     private readonly StubBrowserTextArea _textAreas = new();
     private readonly StubChangeFeed _changes = new();
+
+    private IReadOnlyList<NewCommentForm> AddedComments => Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)).ToList();
 
     public AttachmentScreenTests()
     {
@@ -49,9 +53,9 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(heading, pane.Find("#task-attachments h3").TextContent.Trim());
-        Assert.Equal(["/api/v1/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
+        Assert.Equal(["/api/app/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
         Assert.All(pane.FindAll("#task-files a"), anchor => Assert.Equal(("_blank", "noopener"), (anchor.GetAttribute("target"), anchor.GetAttribute("rel"))));
-        Assert.Equal("/api/v1/attachments/1/small", pane.Find("#task-files-1 img").GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1/small", pane.Find("#task-files-1 img").GetAttribute("src"));
         Assert.Equal("2 KB", pane.Find("#task-files-1 span[dir=ltr]").TextContent);
         Assert.Equal(attach, pane.Find("#task-attach label span").TextContent);
         Assert.Equal(link, pane.Find("#task-attach-link-open").TextContent.Trim());
@@ -72,7 +76,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#comment-attach-file").Change("draft.png");
 
         Assert.Equal(["1", "2", "3", "4", null, null, null], pane.FindAll("#task-files a").Select(link => link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE)));
-        Assert.Equal([("/api/v1/attachments/8", "8"), ("/api/v1/attachments/9", null)],
+        Assert.Equal([("/api/app/attachments/8", "8"), ("/api/app/attachments/9", null)],
             pane.FindAll("#comment-files a").Select(link => (link.GetAttribute("href"), link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE))));
     }
 
@@ -87,7 +91,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal("/api/v1/attachments/1/small", Assert.Single(pane.FindAll("#task-files img")).GetAttribute("src"));
+        Assert.Equal("/api/app/attachments/1/small", Assert.Single(pane.FindAll("#task-files img")).GetAttribute("src"));
         IconName[] icons = [IconName.Image, IconName.Image, IconName.Video, IconName.File, IconName.Link, IconName.Image];
         Assert.Equal(icons.Select(icon => Render<Icon>(parameters => parameters.Add(shown => shown.Name, icon)).FindAll("path").Select(path => path.GetAttribute("d"))),
             pane.FindAll("#task-files span.attachment-thumb").Select(thumb => thumb.QuerySelectorAll("path").Select(path => path.GetAttribute("d"))));
@@ -365,11 +369,147 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         gate.SetResult();
         await posting;
 
-        NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+        NewCommentForm added = Assert.Single(AddedComments);
         Assert.Equal("![hero.png](hasana:attachment/31)", added.Body.TrimEnd());
         Assert.Equal([31, 32], added.AttachmentIds);
         Assert.All(_files.Sent, destination => Assert.Contains($"{AttachmentRoutes.COMMENT_PARAMETER}=true", destination.Address));
         Assert.Empty(pane.FindAll("#comment-body-uploads-picked"));
+    }
+
+    [Theory]
+    [InlineData("en", "Uploading…")]
+    [InlineData("ar", "جارٍ الرفع…")]
+    public async Task A_comment_posted_while_its_editor_loads_waits_for_the_file_picked_for_it(string code, string uploading)
+    {
+        UseLanguage(code);
+        TaskCompletionSource loading = new();
+        IRenderedComponent<TaskPane> pane = ShowPicking(loading.Task);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Assert.Equal(uploading, pane.Find("#comment-body-uploads-picked").TextContent.Trim());
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+        loading.SetResult();
+        await picking;
+        await posting;
+
+        Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
+        Assert.Empty(pane.FindAll("#comment-files, #comment-body-uploads-picked"));
+    }
+
+    [Fact]
+    public async Task A_comment_posted_while_its_editor_loads_stays_when_its_file_cannot_be_sent()
+    {
+        UseLanguage("en");
+        TaskCompletionSource loading = new();
+        IRenderedComponent<TaskPane> pane = ShowPicking(loading.Task);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        loading.SetResult();
+        await picking;
+        await posting;
+
+        Assert.Contains("hero.png", pane.Find("#comment-body-field [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(AddedComments);
+        Assert.Equal("Look", pane.Find("#comment-body").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task A_file_picked_for_a_comment_whose_editor_never_answers_goes_without_it()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([new OfferedFile("a", "hero.png", 5)]);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
+    }
+
+    [Fact]
+    public async Task A_picture_goes_in_a_comment_whose_editor_never_started_and_leaves_the_next_draft_alone()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        TaskCompletionSource stalled = new();
+        (_textAreas.Loading, _textAreas.Putting) = (stalled.Task, stalled.Task);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([new OfferedFile("a", "hero.png", 5)]);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);
+        stalled.SetResult();
+
+        Assert.Contains("hasana:attachment/31", Assert.Single(AddedComments).Body, StringComparison.Ordinal);
+        Assert.Empty(_textAreas.Files);
+        Assert.Equal(string.Empty, pane.Find("#comment-body").GetAttribute("value") ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task A_comment_stays_when_neither_its_editor_nor_the_script_for_picked_files_answers(string code, string told)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        Services.Add(Services.First(service => service.ServiceType == typeof(IBrowserFiles)));
+        JSInterop.AddInvocationHandler(new StubModuleLoading("./js/files.js"));
+        Task never = new TaskCompletionSource().Task;
+        (_textAreas.Loading, _textAreas.Reading, _textAreas.Unflushed) = (never, never, () => never);
+        IRenderedComponent<TaskPane> pane = ShowPicking(never);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await pane.WaitForAssertionAsync(() => Assert.Contains(JSInterop.Invocations["import"], invocation => "./js/files.js".Equals(invocation.Arguments[0])));
+        clock.Advance(IBrowserFiles.LOAD_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal(told, pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#comment-body-uploads-picked"));
+        Assert.Equal("Look", pane.Find("#comment-body").GetAttribute("value"));
+        Assert.Empty(AddedComments);
+        Assert.False(pane.Find("#comment-attach-file").HasAttribute("disabled"));
+
+        await pane.Find("#comment-form").SubmitAsync();
+
+        Assert.Equal("Look", Assert.Single(AddedComments).Body);
+    }
+
+    [Fact]
+    public async Task A_comment_stays_when_its_editor_took_the_picked_files_off_and_never_answered()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([]);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal("What you picked was not sent. Check your connection and try again.", pane.Find("#comment-body-field [role=alert]").TextContent.Trim());
+        Assert.Empty(AddedComments);
     }
 
     [Theory]
@@ -441,7 +581,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         pane.WaitForAssertion(() =>
         {
-            NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+            NewCommentForm added = Assert.Single(AddedComments);
             Assert.Equal(("![hero.png](hasana:attachment/31)", "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
             Assert.Equal([31], added.AttachmentIds);
             Assert.Empty(pane.FindAll("#comment-files"));
@@ -490,7 +630,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Contains(stale, pane.Find("#reviewer-5-7").TextContent);
-        Assert.Equal("/api/v1/attachments/1", pane.Find("#round-files-5 a").GetAttribute("href"));
+        Assert.Equal("/api/app/attachments/1", pane.Find("#round-files-5 a").GetAttribute("href"));
         Assert.Single(pane.FindAll("#round-attach-5-file"));
         pane.Find("#feed-mode-Reviews").Change("on");
         Assert.Contains(change, pane.Find("#task-feed").TextContent.Replace("⁨", string.Empty).Replace("⁩", string.Empty));
@@ -605,6 +745,14 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [reviewer], [HUDA], [round], CanAnswer: true, CanAttach: true);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
+    }
+
+    /// <summary>Shows a pane where hero.png is picked next for the comment, whose editor takes it once <paramref name="loading" /> ends.</summary>
+    private IRenderedComponent<TaskPane> ShowPicking(Task loading)
+    {
+        _textAreas.Offering = loading;
+        _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
+        return Show();
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));

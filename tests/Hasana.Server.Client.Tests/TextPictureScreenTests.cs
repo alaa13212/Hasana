@@ -9,6 +9,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
@@ -79,7 +80,8 @@ public sealed class TextPictureScreenTests : LocalisedContextBase
         IRenderedComponent<IComponent> page = Open(text);
         string id = IdOf(text);
         EditorSettings editor = Editor(text);
-        Assert.Equal((true, true, button), (editor.CanTakeFiles, editor.IsForPicturesOnly, page.Find($"#{id}-file-pick").GetAttribute("aria-label")));
+        Assert.Equal((true, button), (editor.CanTakeFiles, page.Find($"#{id}-file-pick").GetAttribute("aria-label")));
+        Assert.Equal(string.Join(',', AttachmentMedia.PictureExtensions), page.Find($"#{id}-field input[type=file]").GetAttribute("accept"));
 
         await editor.FilesOffered([SONG, HERO, PLAN]);
 

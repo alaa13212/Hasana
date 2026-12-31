@@ -23,7 +23,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     {
         HttpClient http = HttpAnsweringWith(HttpStatusCode.Unauthorized);
 
-        HttpResponseMessage response = await http.GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await http.GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
@@ -38,7 +38,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     {
         await _browser.MarkAsync(IBrowserCopies.OWNER, "1");
 
-        await HttpAnsweringWith(status).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        await HttpAnsweringWith(status).GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.Equal(count, _browser.Texts.Count);
     }
@@ -51,7 +51,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     {
         HttpClient http = HttpAnsweringWith(status);
 
-        await http.GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        await http.GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(SignInPage.ROUTE, Services.GetRequiredService<NavigationManager>().Uri);
     }
@@ -62,7 +62,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     [InlineData(HttpStatusCode.Unauthorized, false, 0)]
     public async Task Every_text_of_the_person_goes_before_the_page_does_only_when_the_account_is_deactivated(HttpStatusCode status, bool isDeactivated, int count)
     {
-        await HttpAnsweringWith(status, isDeactivated).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        await HttpAnsweringWith(status, isDeactivated).GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.Equal(count, _clearCount);
         Assert.False(_isLeftBeforeCleared);
@@ -73,7 +73,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("/projects/1?task=1");
 
-        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.EndsWith("/sign-in?return-to=%2Fprojects%2F1%3Ftask%3D1", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
@@ -83,7 +83,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     {
         _signingOut.Begin();
 
-        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+        await HttpAnsweringWith(HttpStatusCode.Unauthorized).GetAsync("/api/app/anything", Xunit.TestContext.Current.CancellationToken);
 
         Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
     }

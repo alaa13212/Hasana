@@ -321,6 +321,9 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.False(_textArea.Started[0].CanTakeFiles);
         Assert.Empty(page.FindAll("#status-update-current-file-pick"));
 
+        await _textArea.Started[0].FilesComing();
+        Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
+        Assert.Empty(page.FindAll("#status-update-current-uploads-picked"));
         await _textArea.Started[0].FilesOffered([HERO]);
 
         Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
@@ -344,7 +347,73 @@ public sealed class TextFilesTests : LocalisedContextBase
 
         pane.Find($"{DESCRIPTION}-file-pick").Click();
 
-        Assert.Equal(1, _textArea.PickCount);
+        Assert.Single(_files.Opened);
+        Assert.True(pane.Find($"{DESCRIPTION}-field input[type=file]").HasAttribute("hidden"));
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task Files_chosen_in_the_bar_while_the_editors_script_is_missing_are_told_of_and_go_in_when_chosen_again(string code, string words)
+    {
+        UseLanguage(code);
+        _textArea.IsScriptMissing = true;
+        IRenderedComponent<TaskPane> pane = Show();
+        await pane.EditDescriptionAsync();
+
+        await ChooseAsync(pane);
+
+        Assert.Equal(words, pane.Find($"{DESCRIPTION}-field [role=alert]").TextContent.Trim());
+
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([HERO]);
+        await ChooseAsync(pane);
+
+        await pane.WaitForAssertionAsync(() => Assert.EndsWith("![hero1.png](hasana:attachment/31)", pane.Find(DESCRIPTION).GetAttribute("value")!.TrimEnd(), StringComparison.Ordinal));
+        Assert.Empty(pane.FindAll($"{DESCRIPTION}-field [role=alert]"));
+        Assert.Single(_files.Sent);
+    }
+
+    [Fact]
+    public async Task Files_chosen_while_earlier_ones_wait_for_the_editor_are_kept_apart_from_them()
+    {
+        TaskCompletionSource loading = new();
+        _textArea.Offering = loading.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+        await pane.EditDescriptionAsync();
+
+        Task first = ChooseAsync(pane);
+        await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll($"{DESCRIPTION}-field input[type=file]").Count));
+        JSInterop.VerifyFocusAsyncInvoke();
+        Task second = ChooseAsync(pane);
+
+        Assert.Equal(2, _files.Opened.Select(source => source.Id).Distinct().Count());
+        Assert.Single(pane.FindAll($"{DESCRIPTION}-uploads-picked"));
+        loading.SetResult();
+        await first;
+        await second;
+        await pane.WaitForAssertionAsync(() => Assert.Single(pane.FindAll($"{DESCRIPTION}-field input[type=file]")));
+        Assert.Empty(pane.FindAll($"{DESCRIPTION}-uploads-picked"));
+    }
+
+    [Fact]
+    public async Task The_form_waits_for_all_files_chosen_when_the_later_ones_are_taken_first()
+    {
+        TaskCompletionSource<IReadOnlyList<OfferedFile>?> earlier = new();
+        _textArea.IsScriptMissing = true;
+        IRenderedComponent<TaskPane> pane = Show();
+        await pane.EditDescriptionAsync();
+        _files.Taken = earlier.Task;
+        Task first = ChooseAsync(pane);
+        await pane.WaitForAssertionAsync(() => Assert.Equal(2, pane.FindAll($"{DESCRIPTION}-field input[type=file]").Count));
+
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([PLAN]);
+        await ChooseAsync(pane);
+
+        await pane.WaitForAssertionAsync(() => Assert.Single(pane.FindAll($"{DESCRIPTION}-uploads-picked")));
+        earlier.SetResult([HERO]);
+        await first;
+        await pane.WaitForAssertionAsync(() => Assert.Empty(pane.FindAll($"{DESCRIPTION}-uploads-picked")));
+        Assert.Equal(2, _files.Sent.Count);
     }
 
     [Theory]
@@ -520,6 +589,63 @@ public sealed class TextFilesTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_comment_posted_while_its_editor_loads_waits_for_each_file_pasted_into_it()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesComing();
+        await _textArea.Started[0].FilesComing();
+        Assert.Single(pane.FindAll($"{COMMENT}-uploads-picked"));
+
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        await _textArea.Started[0].FilesOffered([HERO]);
+        Assert.Empty(Added);
+        await _textArea.Started[0].FilesOffered([PLAN]);
+        await posting;
+
+        Assert.Equal([31, 33], Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).AttachmentIds);
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task A_comment_stays_when_the_files_its_editor_told_of_never_come(string code, string told)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = UseClock();
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await posting;
+
+        Assert.Equal(told, pane.Find($"{COMMENT}-field [role=alert]").TextContent.Trim());
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+        Assert.Empty(Added);
+
+        await pane.Find("#comment-form").SubmitAsync();
+
+        Assert.Single(Added);
+    }
+
+    [Fact]
+    public async Task A_comment_whose_pane_closes_before_its_editor_loads_stays_in_the_draft()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        await CloseAsync();
+        await posting;
+
+        Assert.Empty(Added);
+        Assert.Equal("Look", Saves[^1].Text);
+    }
+
+    [Fact]
     public async Task Leaving_a_description_waits_for_its_files_unless_the_person_returns_to_it()
     {
         TaskCompletionSource gate = new();
@@ -567,6 +693,13 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal(["hasana:attachment/31"], _textArea.Removed);
         Assert.Equal("Look", pane.Find(COMMENT).GetAttribute("value"));
         Assert.Empty(pane.FindAll("#comment-files li"));
+    }
+
+    /// <summary>Presses the file button in the bar of the description, and picks a file.</summary>
+    private static async Task ChooseAsync(IRenderedComponent<TaskPane> pane)
+    {
+        await pane.WaitForElement($"{DESCRIPTION}-file-pick").ClickAsync();
+        await pane.WaitForElements($"{DESCRIPTION}-field input[type=file]")[^1].ChangeAsync(HERO.Name);
     }
 
     /// <summary>Has the server keep a draft of the comment with <paramref name="count" /> links.</summary>

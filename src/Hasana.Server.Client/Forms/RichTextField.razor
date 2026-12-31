@@ -15,6 +15,8 @@
 @inject IBrowserTextArea TextArea
 @inject IBrowserDocument Document
 @inject IBrowserElements Elements
+@inject IBrowserFiles Files
+@inject TimeProvider Clock
 @inject IAttachmentService Attachments
 @inject IMentionService Mentions
 @inject NavigationManager Navigation
@@ -61,6 +63,12 @@
     {
         <EditorPhoneBar Id="@PhoneBarId" ToolbarId="@ToolbarId" Formats="_barTools" Mention="@(CanMention ? _mentionTool : null)" File="@(FilePlace is null ? null : _fileTool)" Undo="_undoTool" IsMentioning="IsMentioning"
                         Table="_table" OnEdit="EditTableAsync"/>
+        @if (_isScriptMissing && HasFileButton)
+        {
+            <div class="editor-bar editor-phone-row" @onmousedown:preventDefault>
+                <EditorButton Id="@FileButtonId" Tool="_fileTool"/>
+            </div>
+        }
     }
     else if (IsLabelHidden)
     {
@@ -69,6 +77,13 @@
     @if (_plainReason is { } reason)
     {
         <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
+    }
+    @if (FilePlace is not null)
+    {
+        @foreach (FilePick pick in _picks)
+        {
+            <input @key="pick" @ref="pick.Source" type="file" multiple hidden data-works-offline accept="@(IsForPicturesOnly ? string.Join(',', AttachmentMedia.PictureExtensions) : null)" @onchange="() => TakeAsync(pick)"/>
+        }
     }
     <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" Limit="FileLimit" Count="FileCount" Put="PutFileAsync" OnSent="HandOnFileAsync" OnUnderWay="OnFilesUnderWay" OnScanned="RefreshFilesAsync"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
@@ -91,6 +106,13 @@
     private bool _isMoreOpen;
     private TableAtCursor? _table;
     private EditorFiles _files = null!;
+
+    /// <summary>The file inputs of the bar's button: those whose files are still to be taken, then the one it opens next.</summary>
+    private readonly List<FilePick> _picks = [new()];
+
+    /// <summary>Whether the script that starts the editor did not load, or not in time so far.</summary>
+    private bool _isScriptMissing;
+
     private PictureSize? _pictureSize;
     private ElementReference _textArea;
     private IAsyncDisposable? _editor;
@@ -150,7 +172,7 @@
     [Parameter]
     public EventCallback<SentFile> OnFileLate { get; set; }
 
-    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar; a phone's bar keeps its own.</summary>
+    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar and the one a phone shows without a bar; a phone's bar keeps its own.</summary>
     [Parameter]
     public bool HasFileButtonBeside { get; set; }
 
@@ -212,15 +234,20 @@
     /// <summary>What the / menu offers: all that the bar does, first what gives a line its form or adds a piece, since no word is selected.</summary>
     private IReadOnlyList<EditorTool> Tools => [.. _menuTools, .. CanMention ? [_mentionTool] : Array.Empty<EditorTool>(), .. FilePlace is null ? [] : new[] { _fileTool }];
 
+    /// <summary>Whether the text takes files and has no button for them beside it.</summary>
+    private bool HasFileButton => FilePlace is not null && !HasFileButtonBeside;
+
+    private string FileButtonId => $"{Id}-file-pick";
+
     private RenderFragment Bar =>
         @<div class="editor-bar">
             @if (CanMention)
             {
                 <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="IsMentioning"/>
             }
-            @if (FilePlace is not null && !HasFileButtonBeside)
+            @if (HasFileButton)
             {
-                <EditorButton Id="@($"{Id}-file-pick")" Tool="_fileTool"/>
+                <EditorButton Id="@FileButtonId" Tool="_fileTool"/>
             }
             <div id="@ToolbarId" class="editor-toolbar overflow-row" role="toolbar" aria-label="@Localizer["Formatting"]" aria-labelledby="@ToolbarId @LabelId" @onmousedown:preventDefault>
                 @foreach (EditorTool tool in _barTools)
@@ -253,21 +280,32 @@
             await phoneWatch.DisposeAsync();
     }
 
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar, or at the end of the text while its editor's script is missing; ends once they are off it.</summary>
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar, or at the end of the text when its editor's script is missing or the editor does not answer in time; ends once they are off it. The text takes the focus at once.</summary>
     public async Task OfferFilesAsync(ElementReference source)
     {
-        if (!await TextArea.OfferFilesAsync(_textArea, source))
-            await _files.TakePickedAsync(source);
+        Task taking = _files.TakePickedAsync(source, () => TextArea.OfferFilesAsync(_textArea, source));
+        try
+        {
+            await _textArea.FocusAsync();
+        }
+        finally
+        {
+            await taking;
+        }
     }
 
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
     public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);
 
     /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
-    public Task FlushAsync() => TextArea.FlushAsync(_textArea);
+    public Task FlushAsync() => _editor is null ? Task.CompletedTask : TextArea.FlushAsync(_textArea);
 
     /// <summary>The HTML a page shows for <paramref name="markdown" />, written here, before the server has made its own of it.</summary>
-    public async Task<string> ReadHtmlAsync(string markdown) => await TextArea.ReadHtmlAsync(_textArea, markdown) ?? $"<p>{WebUtility.HtmlEncode(markdown).ReplaceLineEndings("<br>")}</p>";
+    public async Task<string> ReadHtmlAsync(string markdown)
+    {
+        string? html = _editor is null ? null : await TextArea.ReadHtmlAsync(_textArea, markdown);
+        return html ?? $"<p>{WebUtility.HtmlEncode(markdown).ReplaceLineEndings("<br>")}</p>";
+    }
 
     /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
     public async Task RemoveFileAsync(long id)
@@ -286,7 +324,7 @@
         _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Italic ? new[] { ToolOf(format), link } : [ToolOf(format)])];
         _menuTools = [.. FORMATS.Except(WORD_FORMATS).Concat(WORD_FORMATS).Select(ToolOf), link];
         _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync) with { IsOnlineOnly = true };
-        _fileTool = ToolOf(IsForPicturesOnly ? "TextPicture" : "PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea)) with { IsOnlineOnly = true };
+        _fileTool = ToolOf(IsForPicturesOnly ? "TextPicture" : "PictureOrFile", IconName.Image, () => Files.OpenAsync(_picks[^1].Source)) with { IsOnlineOnly = true };
         _undoTool = ToolOf("Undo", IconName.ArrowBackUp, () => ChangeWithAsync(TextArea.UndoAsync(_textArea)));
     }
 
@@ -295,7 +333,7 @@
         if (firstRender)
         {
             _phoneWatch = await Document.WatchPhoneAsync(FitAsync);
-            _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
+            await StartAsync();
         }
 
         if (_isGone)
@@ -315,6 +353,46 @@
         {
             _shownBox = box;
             await TextArea.ShowBoxAsync(_textArea, box);
+        }
+    }
+
+    /// <summary>Starts the editor, and shows meanwhile what stands in for its script once that takes longer than <see cref="IBrowserFiles.LOAD_LIMIT" />.</summary>
+    private async Task StartAsync()
+    {
+        Task<IAsyncDisposable?> starting = TextArea.StartEditorAsync(_textArea, SettingsOf());
+        try
+        {
+            await starting.WaitAsync(IBrowserFiles.LOAD_LIMIT, Clock);
+        }
+        catch (TimeoutException)
+        {
+            ShowScriptMissing(true);
+        }
+
+        _editor = await starting;
+        ShowScriptMissing(_editor is null);
+    }
+
+    private void ShowScriptMissing(bool isMissing)
+    {
+        if (_isGone || _isScriptMissing == isMissing)
+            return;
+
+        _isScriptMissing = isMissing;
+        StateHasChanged();
+    }
+
+    /// <summary>Takes the files of <paramref name="pick" />, with another file input for those chosen meanwhile.</summary>
+    private async Task TakeAsync(FilePick pick)
+    {
+        _picks.Add(new FilePick());
+        try
+        {
+            await OfferFilesAsync(pick.Source);
+        }
+        finally
+        {
+            _picks.Remove(pick);
         }
     }
 
@@ -363,7 +441,6 @@
         PictureEndings = AttachmentMedia.PictureExtensions,
         AudioEndings = AttachmentMedia.AudioExtensions,
         CanTakeFiles = FilePlace is not null,
-        IsForPicturesOnly = IsForPicturesOnly,
         PictureSizes = MentionLink.SizeNames,
         DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
         MentionKinds = MentionLink.KindNames,
@@ -376,6 +453,7 @@
         MentionPressed = FindPathAsync,
         AddressPasted = FindPastedAsync,
         Left = () => InvokeAsync(() => _isGone ? Task.CompletedTask : OnLeft.InvokeAsync()),
+        FilesComing = () => InvokeAsync(_files.Expect),
         FilesOffered = files => InvokeAsync(() => _files.SendAsync(files)),
         FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
         PictureSelected = size => InvokeAsync(() => ShowSizes(size)),
@@ -507,7 +585,7 @@
         _isPuttingFile = true;
         try
         {
-            string? text = await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
+            string? text = _editor is null ? null : await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
             if (text is not null && text != Value)
                 await ChangeAsync(text);
             else if (text is null && sent.Markdown is { } markdown && !_isGone)
@@ -520,4 +598,10 @@
     }
 
     private Task HandOnFileAsync(SentFile sent) => (_isGone ? OnFileLate : OnFileSent).InvokeAsync(sent);
+
+    /// <summary>A file input on the page that files are chosen in once.</summary>
+    private sealed class FilePick
+    {
+        public ElementReference Source { get; set; }
+    }
 }
