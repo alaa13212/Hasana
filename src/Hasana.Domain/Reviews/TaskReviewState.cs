@@ -129,7 +129,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
         foreach (Deliverable deliverable in Work?.Deliverables ?? [])
         {
             bool isExpected = Expected.Any(item => item.Deliverable is { } handed ? handed == deliverable : item.DeliverableId is { } id && id == deliverable.Id);
-            deliverable.NoteOwningAssignee(isExpected ? assigneeId : null);
+            deliverable.NoteOwningAssignee(new OwnWork(assigneeId, isExpected).OwningAssigneeId);
         }
     }
 

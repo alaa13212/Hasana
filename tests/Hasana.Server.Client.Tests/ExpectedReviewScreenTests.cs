@@ -400,33 +400,38 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Now the assignee, so can’t approve this", "This cannot go on until you ask somebody else.")]
-    [InlineData("ar", "أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة", "لا يمكن المتابعة حتى تطلب من شخص آخر.")]
-    public async Task A_reviewer_who_became_the_assignee_is_marked_and_somebody_else_is_asked(string code, string mark, string move)
+    [InlineData("en", "Now the assignee, so can’t approve this", "This cannot go on until you ask somebody else.", "Ask somebody else in their place")]
+    [InlineData("ar", "أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة", "لا يمكن المتابعة حتى تطلب من شخص آخر.", "اطلب من شخص آخر بدلًا منه")]
+    public async Task A_reviewer_who_became_the_assignee_is_marked_and_somebody_else_is_asked(string code, string mark, string move, string hint)
     {
         UseLanguage(code);
         Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
-        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA], IsStalled = true };
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA], IsStalled = true, StalledByAssignee = new StalledRequest(2, []) };
         TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
-        Offer(new ReviewRequestOptions([LINA, HUDA], [], [], [], []));
+        PersonSummary nora = new(31, "Nora", "nora@example.com");
+        Offer(new ReviewRequestOptions([LINA, HUDA, nora], [], [], [], []));
         IRenderedComponent<TaskPane> pane = OpenPane(detail);
 
         Assert.Contains(mark, pane.Find($"#reviewer-22-{LINA.Id}").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain(mark, pane.Find($"#reviewer-22-{HUDA.Id}").TextContent, StringComparison.Ordinal);
         Assert.Equal(move, pane.Find("#deliverable-stalled-22").TextContent.Trim());
-        AssertFitsAPhone(pane);
 
         await pane.Find("#change-review-open").ClickAsync();
+        Assert.Contains(hint, pane.Find("#review-short-0").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+        pane.Pick("review-reviewers-0-add", 0);
+        Assert.Empty(pane.FindAll("#review-short-0"));
+
         await pane.Find("#change-review-form").SubmitAsync();
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
-        Assert.Equal([HUDA.Id], sent.ReviewerIds);
+        Assert.Equal([HUDA.Id, nora.Id], sent.ReviewerIds);
     }
 
     [Fact]
     public async Task Editing_the_request_keeps_the_assignee_whose_approval_counts()
     {
         Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
-        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA, Verdict.Approve) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA] };
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA, Verdict.Approve) { IsOwnWork = true, IsKept = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA] };
         TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
         Offer(new ReviewRequestOptions([LINA, HUDA], [], [], [], []));
         IRenderedComponent<TaskPane> pane = OpenPane(detail);

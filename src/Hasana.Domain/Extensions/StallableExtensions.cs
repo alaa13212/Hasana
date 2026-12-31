@@ -14,8 +14,8 @@ public static class StallableExtensions
         leadIds.Count > 0 && !leadIds.Contains(task.AssigneeId ?? 0) && task.Status is not (WorkStatus.ChangesRequested or WorkStatus.ReviewRejected);
 
     /// <summary>
-    ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told of it before; they are noted as told until it goes
-    ///     on without the person who stalls it, also while its round is ended or its task closed.
+    ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told before of the person who stalls it; they are noted as told until
+    ///     it goes on without that person, also while its round is ended or its task closed.
     /// </summary>
     public static IReadOnlyList<Stall> TakeStalls(this IStallable stallable, bool isTaskClosed, IReadOnlyList<long> leadIds)
     {
@@ -26,20 +26,23 @@ public static class StallableExtensions
         if (!stallable.IsStalled)
             return [];
 
+        Staller staller = stallable.Stallers.OrderByDescending(staller => staller.PersonId == stallable.StallToldOfId).First();
+        if (staller.PersonId != stallable.StallToldOfId)
+            (stallable.StallToldOfId, stallable.StallToldIds) = (staller.PersonId, []);
+
         IReadOnlyList<long> moverIds = stallable.IsLeftToLeads(isTaskClosed) ? leadIds : [stallable.AuthorId];
         long[] untold = moverIds.Except(stallable.StallToldIds).ToArray();
         if (untold.Length == 0)
             return [];
 
         stallable.StallToldIds = [.. stallable.StallToldIds, .. untold];
-        Stall stall = new(stallable.StalledById, default) { IsByAssignee = stallable.IsStalledByAssignee };
-        return untold.Select(moverId => stall with { MoverId = moverId }).ToList();
+        return untold.Select(moverId => new Stall(staller, moverId)).ToList();
     }
 
     /// <summary>Forgets who was told of a stall when it is no longer stalled.</summary>
     public static void ForgetEndedStall(this IStallable stallable)
     {
-        if (!stallable.IsStalled && stallable.StallToldIds.Length > 0)
-            stallable.StallToldIds = [];
+        if (!stallable.IsStalled && stallable.StallToldOfId is not null)
+            (stallable.StallToldOfId, stallable.StallToldIds) = (null, []);
     }
 }

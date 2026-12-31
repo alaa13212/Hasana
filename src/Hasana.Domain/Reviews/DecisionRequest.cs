@@ -23,6 +23,9 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
     /// <summary>The ids of those told that it is stalled, kept while its round is ended or its task closed; empty once it goes on.</summary>
     public long[] StallToldIds { get; set; } = [];
 
+    /// <summary>The id of the person those with <see cref="StallToldIds" /> were told stalls it; null once it goes on.</summary>
+    public long? StallToldOfId { get; set; }
+
     /// <summary>Counts the changes to the request; of two made at once, one is refused.</summary>
     [ConcurrencyCheck]
     public int Version { get; set; }
@@ -63,9 +66,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
 
     bool IStallable.IsOver => CurrentRound.EndedAt is not null;
 
-    long IStallable.StalledById => CurrentRound.DeciderId!.Value;
-
-    bool IStallable.IsStalledByAssignee => false;
+    IReadOnlyList<Staller> IStallable.Stallers => [new Staller(CurrentRound.DeciderId!.Value)];
 
     long IStallable.AuthorId => CurrentRound.AuthorId;
 

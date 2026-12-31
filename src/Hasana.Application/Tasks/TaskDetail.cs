@@ -268,7 +268,7 @@ public sealed record TaskDetail(
     public TaskDetail Reviewed(long deliverableId, Func<DeliverableView, DeliverableView> change) => Review is { } review ? Reviewed(review.Changing(deliverableId, change)) : this;
 
     /// <summary>The ids of those whose own work a Deliverable is that <paramref name="authorId" /> asks about: them, and the assignee when it is <paramref name="item" />, an Expected deliverable; null for none.</summary>
-    public IReadOnlyList<long> OwnersOf(ExpectedDeliverableView? item, long? authorId) => new[] { authorId, item is null ? null : Assignee?.Id }.OfType<long>().ToList();
+    public IReadOnlyList<long> OwnersOf(ExpectedDeliverableView? item, long? authorId) => new OwnWork(Assignee?.Id, item is not null).OwnersWith(authorId);
 
     /// <summary>The task waiting for the review of <paramref name="asked" />, which joins the review it has when it lists Expected deliverables.</summary>
     public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked)

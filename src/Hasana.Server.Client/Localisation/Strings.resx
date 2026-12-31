@@ -17509,7 +17509,13 @@
     <value>Someone else changed this meanwhile. What you left as it was now shows what they set. Save again to keep your changes.</value>
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
-    <value>The assignee can’t approve what they hand over themselves. Pick someone else.</value>
+    <value>The assignee doesn’t review the expected deliverables of their own task. Ask somebody else instead.</value>
+  </data>
+  <data name="RefusalFewerApprovalsAsked" xml:space="preserve">
+    <value>Fewer people would approve this than were asked, now that one of its reviewers is the assignee. Ask somebody else in their place.</value>
+  </data>
+  <data name="AskInAssigneesPlace" xml:space="preserve">
+    <value>{0} is now the assignee, so can’t approve this. Ask somebody else in their place, so that no fewer people approve it.</value>
   </data>
   <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>Delivered</value>

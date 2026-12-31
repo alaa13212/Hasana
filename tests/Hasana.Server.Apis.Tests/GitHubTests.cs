@@ -221,6 +221,23 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GitHub_decides_an_expected_Pull_request_whoever_becomes_the_assignee()
+    {
+        await ConnectAsync();
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(new DeliverableForm { ExpectedId = Assert.Single((await DetailAsync()).Expected.Items).Id, PullRequestUrl = pull.Url });
+
+        await _lead.AssignAsync(_task, _sara.Id);
+        DeliverableView waiting = await OnlyAsync(_sara);
+        Assert.Equal((false, true, ExpectedState.InReview), (waiting.IsStalled, waiting.IsLeftToGitHub, Assert.Single((await DetailAsync()).Expected.Items).State));
+
+        pull.Decision = "APPROVED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ExpectedState.Delivered, Assert.Single((await DetailAsync()).Expected.Items).State);
+    }
+
+    [Fact]
     public async Task An_agent_asks_GitHub_again_for_one_sent_back_while_others_change_the_task()
     {
         await ConnectAsync();

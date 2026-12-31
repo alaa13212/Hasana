@@ -17509,7 +17509,13 @@
     <value>عدّل شخص آخر هذا المُخرَج في هذه الأثناء. ويظهر الآن ما ضبطه في كل ما لم تغيّره، فاحفظ من جديد لتبقى تعديلاتك.</value>
   </data>
   <data name="RefusalAssigneeNotApprover" xml:space="preserve">
-    <value>لا يوافق المُسنَد إليه على ما يسلّمه بنفسه. اختر شخصًا آخر.</value>
+    <value>لا يراجع المُسنَد إليه المُخرَجات المطلوبة من مهمته. اطلب من شخص آخر بدلًا منه.</value>
+  </data>
+  <data name="RefusalFewerApprovalsAsked" xml:space="preserve">
+    <value>سيقل عدد الموافقين على هذا عمّن طُلب منهم، بعد أن أصبحت المهمة مُسنَدة إلى أحد مراجعيه. اطلب من شخص آخر بدلًا منه.</value>
+  </data>
+  <data name="AskInAssigneesPlace" xml:space="preserve">
+    <value>أصبحت المهمة مُسنَدة إلى {0}، فلا يمكنه الموافقة على هذا. اطلب من شخص آخر بدلًا منه حتى لا يقل عدد الموافقين.</value>
   </data>
   <data name="ExpectedStateDelivered" xml:space="preserve">
     <value>سُلِّم</value>

@@ -47,6 +47,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>The ids of those told that it is stalled, kept while its round is ended or its task closed; empty once it goes on.</summary>
     public long[] StallToldIds { get; set; } = [];
 
+    /// <summary>The id of the person those with <see cref="StallToldIds" /> were told stalls it; null once it goes on.</summary>
+    public long? StallToldOfId { get; set; }
+
     /// <summary>The id of the task's assignee while it stands for an Expected deliverable, which makes it their own work; null otherwise, as <see cref="NoteOwningAssignee" /> last noted.</summary>
     [NotMapped]
     public long? OwningAssigneeId { get; private set; }
@@ -141,6 +144,11 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         }
     }
 
+    /// <summary>What the request needs while the assignee whose own work it is stalls it; null otherwise. Needs each reviewer's person loaded.</summary>
+    public StalledRequest? StalledByAssignee => IsStalled && Unanswered.Any(reviewer => IsOwnWorkOf(reviewer.PersonId))
+        ? new StalledRequest(ApprovalsNeeded, Reviewers.Select(reviewer => reviewer.PersonId).Where(id => HasApproved(id) || HasEarlierObjection(id)).ToList())
+        : null;
+
     /// <summary>Whether the current round was ended by a cancelled request or a status set by hand.</summary>
     public bool IsOver => CurrentRound.EndedAt is not null;
 
@@ -199,12 +207,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
-    /// <summary>The reviewer it cannot go on without while it is stalled.</summary>
-    private ReviewReviewer Staller => Unanswered.Where(IsUnable).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First();
-
-    long IStallable.StalledById => Staller.PersonId;
-
-    bool IStallable.IsStalledByAssignee => !Staller.IsDeactivated;
+    IReadOnlyList<Staller> IStallable.Stallers => Unanswered.Where(IsUnable).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId)
+        .Select(reviewer => new Staller(reviewer.PersonId, !reviewer.IsDeactivated)).ToList();
 
     long IStallable.AuthorId => CurrentRound.AuthorId;
 
@@ -354,13 +358,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>Whether it stands for an Expected deliverable of a task assigned to the person with <paramref name="personId" />.</summary>
     public bool IsOwnWorkOf(long personId) => OwningAssigneeId == personId;
 
-    /// <summary>Whether the person with <paramref name="personId" /> stays one of its reviewers though it is their own work: it is approved, or their Approve counts.</summary>
-    public bool KeepsReviewer(long personId) => IsReviewer(personId) && (Outcome == ReviewOutcome.Approved || HasApproved(personId));
-
-    /// <summary>Whether <paramref name="terms" /> would have fewer people approve it than were asked while it is stalled by the assignee whose own work it is.</summary>
-    public bool IsAskedOfFewerBy(DeliverableTerms terms) =>
-        IsStalled && Unanswered.Any(reviewer => IsOwnWorkOf(reviewer.PersonId)) && (Rule, terms.Rule) == (ApprovalRule.All, ApprovalRule.All)
-        && terms.ReviewerIds.Count + (terms.TeamId is null ? 0 : 1) < Reviewers.Count + (TeamId is null ? 0 : 1);
+    /// <summary>Whether the assignee with <paramref name="personId" /> stays one of its reviewers though it is their own work: it is approved, or their Approve counts.</summary>
+    public bool KeepsReviewer(long personId) => IsOwnWorkOf(personId) && IsReviewer(personId) && (Outcome == ReviewOutcome.Approved || HasApproved(personId));
 
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
     public DeliverableRights RightsFor(ReviewViewer viewer)
@@ -530,7 +529,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     private static bool IsStanding(ReviewRound round, ReviewVerdict verdict) => verdict.Kind != Verdict.Approve || verdict.Revision == round.Revision;
 
     /// <summary>Whether the deliverable is not approved without the reviewer: a project rule requires them, or their objection to an earlier round stands.</summary>
-    private bool IsNeeded(ReviewReviewer reviewer) => reviewer.IsRequired || EarlierAnswerOf(reviewer.PersonId) is Verdict.RequestChanges or Verdict.Reject;
+    private bool IsNeeded(ReviewReviewer reviewer) => reviewer.IsRequired || HasEarlierObjection(reviewer.PersonId);
+
+    /// <summary>Whether the person's objection to an earlier round stands.</summary>
+    private bool HasEarlierObjection(long personId) => EarlierAnswerOf(personId) is Verdict.RequestChanges or Verdict.Reject;
 
     /// <summary>
     ///     The Approve or objection the person last gave, on an earlier round or as a stale Approve of the current one; null once they

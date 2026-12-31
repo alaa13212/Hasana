@@ -634,7 +634,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         WorkReview review = state.Work ?? throw new RefusedException(Refusal.NoReview);
         long personId = session.RequirePersonId();
         review.CheckChange(new ReviewViewer(personId, CanChange: true, task.IsClosed))?.ToRefusal().Throw();
-        if (form.Deliverables.Any(next => next.ReviewerIds.Contains(personId) && !review.Deliverables.Any(deliverable => deliverable.Id == next.Id && IsKeptOn(deliverable, personId))))
+        if (form.Deliverables.Any(next => next.ReviewerIds.Contains(personId) && !review.Deliverables.Any(deliverable => deliverable.Id == next.Id && deliverable.KeepsReviewer(personId))))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
         List<long> named = form.Deliverables.Select(deliverable => deliverable.Id).OfType<long>().ToList();
@@ -661,8 +661,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                     ? PullRequestTermsOf(next, new PullRequestDefaults(DefaultNameOf(form, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number))))
                     : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
             new OwnWork(task, item).RequireOthers(existing is null ? deliverableForm.ReviewerIds : deliverableForm.ReviewerIds.Where(id => !existing.KeepsReviewer(id)).ToList());
-            if (existing is not null && existing.IsAskedOfFewerBy(terms))
-                throw new RefusedException(Refusal.AssigneeNotApprover);
+            if (existing?.StalledByAssignee is { } stalled && stalled.IsMoreThan(terms))
+                throw new RefusedException(Refusal.FewerApprovalsAsked);
 
             if (item is not null)
                 terms = terms with { IsOptional = item.State == ExpectedState.NotNeeded && existing!.IsOptional };
@@ -678,7 +678,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             throw new RefusedException(Refusal.GitHubDecidesReview);
 
         bool isReviewing = review.Deliverables.Any(deliverable => deliverable.IsReviewer(personId));
-        if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId) && !(pair.Existing is { } standing && IsKeptOn(standing, personId))))
+        if (isReviewing && asked.Any(pair => pair.Terms.ReviewerIds.Contains(personId) && pair.Existing?.KeepsReviewer(personId) != true))
             throw new RefusedException(Refusal.AuthorCannotReview);
 
         List<Deliverable> removed = review.Deliverables.Where(deliverable => !named.Contains(deliverable.Id) && !deliverable.IsSetAside && state.ExpectedAs(deliverable) is not { State: ExpectedState.NotNeeded }).ToList();
@@ -808,9 +808,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         if (earliest.IsBrokenBy(form.DueDate))
             throw new RefusedException(Refusal.AnswerDueInPast);
     }
-
-    /// <summary>Whether the person with <paramref name="personId" />, the assignee whose own work <paramref name="deliverable" /> is, stays one of its reviewers.</summary>
-    private static bool IsKeptOn(Deliverable deliverable, long personId) => deliverable.IsOwnWorkOf(personId) && deliverable.KeepsReviewer(personId);
 
     /// <summary>The due date a typed round gets unless one is named: as many working days as the round before, or as its type says.</summary>
     private static ReviewDue DefaultDueOf(TypedRound round, WorkingCalendar calendar) =>

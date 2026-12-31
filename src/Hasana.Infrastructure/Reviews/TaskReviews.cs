@@ -95,9 +95,8 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         if (review is null)
             return null;
 
-        HashSet<long> expectedIds = await db.ExpectedDeliverables.Where(item => item.TaskId == task.Id && item.DeliverableId != null).Select(item => item.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
-        foreach (Deliverable deliverable in review.Deliverables.Where(deliverable => expectedIds.Contains(deliverable.Id)))
-            deliverable.NoteOwningAssignee(task.AssigneeId);
+        List<ExpectedDeliverable> expected = await db.ExpectedDeliverables.AsNoTracking().Where(item => item.TaskId == task.Id && item.DeliverableId != null).ToListAsync(cancellationToken);
+        new TaskReviewState(review, [], task.Project.ShouldCompleteOnApproval) { Expected = expected }.NoteOwningAssignee(task.AssigneeId);
 
         long viewerId = session.RequirePersonId();
         bool isBarred = review.Deliverables.Any(deliverable => deliverable.IsReviewer(viewerId)) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
