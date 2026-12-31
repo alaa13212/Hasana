@@ -294,6 +294,9 @@
         }
     }
 
+    /// <summary>Takes files dropped beside the text, whose pictures and audio go in it at the cursor.</summary>
+    public Task DropFilesAsync(IReadOnlyList<OfferedFile> files) => _files.SendAsync(files);
+
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
     public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);
 

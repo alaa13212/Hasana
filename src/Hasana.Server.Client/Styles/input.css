@@ -18027,10 +18027,56 @@
         vertical-align: middle;
     }
 
-    .editor-box.is-dropping {
+    .editor-box.is-dropping,
+    .composer-box:is(.is-dropping, :has(.editor-box.is-dropping)) {
         border-radius: var(--radius-field);
         outline: 2px dashed var(--color-primary);
         outline-offset: 2px;
+    }
+
+    .composer-box .editor-box.is-dropping {
+        outline: none;
+    }
+
+    /* Clear of the comment box, which lies over the end of the pane on a phone. */
+    #task-uploads {
+        scroll-margin-block-end: 1rem;
+    }
+
+    @media (width < 64rem) {
+        #task-uploads {
+            scroll-margin-block-end: 14rem;
+        }
+    }
+
+    /* Lies over a part of the page that takes files, while they are held over it. */
+    .file-drop-hint {
+        display: none;
+        position: absolute;
+        z-index: 40;
+        inset: 0.25rem;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed var(--color-primary);
+        border-radius: var(--radius-box);
+        background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+        pointer-events: none;
+    }
+
+    .is-dropping > .file-drop-hint {
+        display: flex;
+    }
+
+    .file-drop-hint > p {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-inline: 1rem;
+        padding: 0.625rem 1rem;
+        border-radius: var(--radius-field);
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+        font-weight: 500;
     }
 
     .editor-uploads {
