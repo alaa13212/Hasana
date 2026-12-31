@@ -15519,6 +15519,9 @@
   <data name="Menu" xml:space="preserve">
     <value>Menu</value>
   </data>
+  <data name="CreateTaskIn" xml:space="preserve">
+    <value>in {0}</value>
+  </data>
   <data name="CreateMenuNone" xml:space="preserve">
     <value>You can create tasks and projects once a team lets you work on its projects. Ask its lead.</value>
   </data>

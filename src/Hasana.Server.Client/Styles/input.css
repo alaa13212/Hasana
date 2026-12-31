@@ -2010,21 +2010,66 @@
         background: var(--color-base-100);
     }
 
-    /* The button that folds the sidebar stands in the margin before the search, which keeps in line with the page. */
+    /* The button that folds the sidebar stands in the margin before the Create button, which keeps in line with the page. */
     .topbar-fold {
         margin-inline: -1.25rem 0.3rem;
     }
 
-    #create-menu {
-        margin-inline-end: 0.375rem;
+    /* On a phone Create is a round button where the thumb is; it makes way for the keyboard, the bar of a Selection or an unsaved form, and an open pane. */
+    @media (width < 40rem) {
+        .create-place {
+            position: fixed;
+            inset-block-end: calc(var(--foot) + 1rem);
+            inset-inline-end: 1rem;
+            z-index: 13;
+        }
+
+        .create-place:has(.dropdown-open) {
+            z-index: 20;
+        }
+
+        #create-menu {
+            inline-size: 3.6rem;
+            block-size: 3.6rem;
+            padding: 0;
+            border-radius: 9999px;
+            box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+        }
+
+        #create-menu > .icon {
+            inline-size: 1.5rem;
+            block-size: 1.5rem;
+        }
+
+        .create-place > .dropdown > .dropdown-content {
+            inset-block: auto calc(100% + 0.5rem);
+            inset-inline: auto 0;
+        }
+
+        body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus, .selection-bar, .form-save-bar, .template-save) .create-place {
+            display: none;
+        }
+
+        /* The last of the page scrolls clear of the button. */
+        .page-content,
+        .page-main:not(:has(.page-content)) {
+            padding-block-end: 5.5rem;
+        }
     }
 
-    /* Without the word Create only its icon is left on a phone. */
-    @media (width < 40rem) {
-        #create-menu {
-            inline-size: 2.6rem;
-            padding: 0;
-        }
+    .create-in {
+        display: grid;
+        min-inline-size: 0;
+        text-align: start;
+    }
+
+    .create-in-project {
+        overflow: hidden;
+        font-size: 0.75rem;
+        font-weight: 400;
+        opacity: 0.7;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     /* The Daily routine: a ring that fills as its steps are done, and the panel that lists them. */
@@ -2057,7 +2102,7 @@
 
     /* From the reminder until the deadline. */
     .daily-routine-button.is-warning {
-        margin-inline-end: 0.5rem;
+        margin-inline-start: 0.5rem;
         background: color-mix(in oklab, var(--color-warning) 18%, transparent);
     }
 
@@ -2440,7 +2485,7 @@
         font-weight: 600;
     }
 
-    /* Beside the sidebar the search starts where the page under it does. */
+    /* Beside the sidebar the Create button starts where the page under it does. */
     @media (width >= 64rem) {
         .app-topbar {
             padding-inline: 2rem 1rem;
@@ -6781,70 +6826,11 @@
         }
     }
 
-    /* On a phone what a page adds is a round button where the thumb is; it makes way for the keyboard, the bar of a Selection and an open pane. */
+    /* On a phone the Create menu offers what a page adds. */
     @media (width < 40rem) {
-        .view-toolbar > .add-task {
-            display: contents;
-        }
-
-        .view-toolbar > .add-task > .dropdown {
+        .btn.page-create,
+        .add-task.page-create {
             display: none;
-        }
-
-        :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary:has(> .icon:first-child) {
-            position: fixed;
-            inset-block-end: calc(var(--foot) + 1rem);
-            inset-inline-end: 1rem;
-            z-index: 13;
-            inline-size: 3.6rem;
-            block-size: 3.6rem;
-            padding: 0;
-            border-radius: 9999px;
-            box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
-            font-size: 0;
-            gap: 0;
-        }
-
-        :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary > .icon:first-child {
-            inline-size: 1.5rem;
-            block-size: 1.5rem;
-        }
-
-        body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus, .selection-bar) :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary:has(> .icon:first-child) {
-            display: none;
-        }
-
-        .view-toolbar > .add-picked {
-            position: fixed;
-            inset-block-end: calc(var(--foot) + 1rem);
-            inset-inline-end: 1rem;
-            z-index: 13;
-        }
-
-        .view-toolbar > .add-picked > .btn {
-            inline-size: 3.6rem;
-            block-size: 3.6rem;
-            padding: 0;
-            border-radius: 9999px;
-            box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
-        }
-
-        .view-toolbar > .add-picked > .btn > :not(.icon:first-child) {
-            position: absolute;
-            inline-size: 1px;
-            block-size: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-        }
-
-        .view-toolbar > .add-picked > .btn > .icon:first-child {
-            inline-size: 1.5rem;
-            block-size: 1.5rem;
-        }
-
-        /* The last of the page scrolls clear of the button. */
-        .page-content:has(> .view-toolbar) {
-            padding-block-end: 5.5rem;
         }
     }
 
@@ -6991,7 +6977,7 @@
         }
 
         /* A lone tool stands on the line of the tabs. */
-        .view-toolbar.is-by-tabs {
+        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
             margin-block-start: -3.75rem;
             pointer-events: none;
         }

@@ -35,7 +35,8 @@ else
         @if (forms.CanChange)
         {
             <div class="view-toolbar">
-                <FormDialog Id="create-form" Title="@Localizer["CreateForm"]" Model="_newForm" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+                <PageCreateOffer Create="@(new PageCreate(FormDialog<object>.OpenIdOf("create-form"), Localizer["CreateForm"]))"/>
+                <FormDialog Id="create-form" Title="@Localizer["CreateForm"]" Model="_newForm" Send="CreateAsync" ButtonClass="btn-primary btn-sm page-create" OnAccepted="OpenCreated">
                     <TextField Id="new-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newForm.Name"/>
                 </FormDialog>
             </div>

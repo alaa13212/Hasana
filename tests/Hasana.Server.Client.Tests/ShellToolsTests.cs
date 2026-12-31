@@ -1,13 +1,16 @@
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Palette;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -17,11 +20,13 @@ public sealed class ShellToolsTests : LocalisedContextBase
 {
     private readonly StubBrowserAppearance _appearance = new();
     private readonly StubBrowserStorage _storage = new();
+    private readonly StubBrowserElements _elements = new();
 
     public ShellToolsTests()
     {
         Services.AddSingleton<IBrowserAppearance>(_appearance);
         Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<IBrowserElements>(_elements);
     }
 
     [Theory]
@@ -67,6 +72,56 @@ public sealed class ShellToolsTests : LocalisedContextBase
         shell.Find("#create-menu").Click();
 
         Assert.NotEmpty(shell.FindAll("#create-CreateTask"));
+    }
+
+    [Fact]
+    public void Create_offers_on_a_phone_what_the_page_creates_and_presses_its_button()
+    {
+        AnswerRights(TeamRight.WorkOnProjects);
+        IRenderedComponent<PageCreateOffer> offer = Render<PageCreateOffer>(parameters => parameters.Add(made => made.Create, new PageCreate("add-my-task", "New task") { SameAs = PaletteEntry.CREATE_TASK_KEY }));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#create-menu").Click();
+        Assert.Contains("sm:hidden", shell.Find("#create-here-add-my-task").ClassList);
+        Assert.Contains("max-sm:hidden", shell.Find("#create-CreateTask").ClassList);
+        Assert.DoesNotContain("max-sm:hidden", shell.Find("#create-CreateProject").ClassList);
+
+        shell.Find("#create-here-add-my-task").Click();
+
+        Assert.Equal(["add-my-task"], _elements.Pressed);
+        Assert.Empty(shell.FindAll("#create-menu-content"));
+        offer.Instance.Dispose();
+        shell.Find("#create-menu").Click();
+        Assert.Empty(shell.FindAll("#create-here-add-my-task"));
+        Assert.DoesNotContain("max-sm:hidden", shell.Find("#create-CreateTask").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en", "in ")]
+    [InlineData("ar", "في ")]
+    public void Create_names_the_open_project_to_whoever_may_change_it(string code, string into)
+    {
+        UseLanguage(code);
+        AnswerRights(default);
+        Services.GetRequiredService<IPageInView>().Follow(new StubOpenProject(DefaultServerAnswers.LAUNCH_DETAIL));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.Find("#create-menu").Click();
+
+        Assert.Equal(into + DefaultServerAnswers.LAUNCH_DETAIL.Name, shell.Find("#create-CreateTask .create-in-project").TextContent);
+        AssertFitsAPhone(shell);
+    }
+
+    [Fact]
+    public void Create_offers_no_task_in_an_open_project_its_reader_may_not_change()
+    {
+        AnswerRights(default);
+        Services.GetRequiredService<IPageInView>().Follow(new StubOpenProject(DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = false }));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        shell.Find("#create-menu").Click();
+
+        Assert.Empty(shell.FindAll("#create-CreateTask"));
+        Assert.NotEmpty(shell.FindAll("#create-none"));
     }
 
     [Theory]
@@ -127,4 +182,12 @@ public sealed class ShellToolsTests : LocalisedContextBase
 
     private void AnswerRights(TeamRight right) =>
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, right)));
+
+    /// <summary>A project whose page is open.</summary>
+    private sealed record StubOpenProject(ProjectDetail? Detail) : IOpenProject
+    {
+        public IReadOnlyList<ProjectTab> Tabs => [];
+
+        public Task PinAsync(bool isPinned) => Task.CompletedTask;
+    }
 }

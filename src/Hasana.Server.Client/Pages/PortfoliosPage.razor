@@ -31,7 +31,8 @@
             <div class="view-toolbar">
                 @if (CanCreate)
                 {
-                    <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="PrepareAsync"
+                    <PageCreateOffer Create="@(new PageCreate(FormDialog<object>.OpenIdOf(CREATE_ID), Localizer["CreatePortfolio"]) { SameAs = PaletteEntry.CREATE_PORTFOLIO_KEY })"/>
+                    <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm page-create" OnOpening="PrepareAsync"
                                 OnAccepted="OpenCreated">
                         <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
                         <NamedField TValue="long?" Id="portfolio-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>

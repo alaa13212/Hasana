@@ -25,6 +25,12 @@ namespace Hasana.Server.Client.Palette;
 /// <summary>One line of the Command palette and what picking it does.</summary>
 public sealed record PaletteEntry
 {
+    /// <summary>The key of the entry that creates a task.</summary>
+    public const string CREATE_TASK_KEY = "CreateTask";
+
+    /// <summary>The key of the entry that creates a portfolio.</summary>
+    public const string CREATE_PORTFOLIO_KEY = "CreatePortfolio";
+
     private const string INTAKE_KEY = "IntakeOf";
     private const string APPEARANCE_KEY = "Appearance";
     private const string THEME_KEY = "Theme";

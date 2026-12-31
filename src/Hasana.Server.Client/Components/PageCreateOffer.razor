@@ -1,0 +1,29 @@
+@implements IDisposable
+@using Hasana.Server.Client.Navigation
+@inject IPageInView Page
+
+@code {
+    private PageCreate? _offered;
+
+    /// <summary>What the page creates.</summary>
+    [Parameter, EditorRequired]
+    public PageCreate Create { get; set; } = null!;
+
+    public void Dispose()
+    {
+        if (_offered is not null)
+            Page.Withdraw(_offered);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_offered == Create)
+            return;
+
+        if (_offered is not null)
+            Page.Withdraw(_offered);
+
+        _offered = Create;
+        Page.Offer(Create);
+    }
+}

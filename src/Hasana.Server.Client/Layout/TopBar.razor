@@ -18,13 +18,13 @@
                       aria-expanded="@(IsSideNavFolded ? "false" : "true")" data-works-offline="true"/>
     </div>
     <span class="hidden px-2 sm:inline lg:hidden"><span class="brand text-lg">Hasana</span></span>
-    <OrganisationMark Class="flex-none px-1 lg:hidden"/>
-    <div class="min-w-0 flex-1 px-2 lg:px-0">
+    <OrganisationMark Class="hidden flex-none px-1 sm:inline lg:hidden"/>
+    <CreateMenu/>
+    <DailyRoutineRing/>
+    <div class="min-w-0 flex-1 px-2">
         <SearchBox/>
     </div>
     <UnsentMark/>
-    <DailyRoutineRing/>
-    <CreateMenu/>
     <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["AccountMenu"]" AriaLabel="@Localizer["AccountMenu"]" ButtonClass="btn-circle btn-ghost"
               ContentClass="action-menu" @bind-IsOpen="_isMenuOpen">
         <ButtonContent>

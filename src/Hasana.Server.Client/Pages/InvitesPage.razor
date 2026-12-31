@@ -9,6 +9,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Formatting
+@using Hasana.Server.Client.Navigation
 @inject IInviteService InviteService
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
@@ -25,7 +26,8 @@
             @if (_isPasswordSignInOn == true)
             {
                 <div class="view-toolbar">
-                    <FormDialog Id="@FORM_ID" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync" OnRefused="AskWhomForAsync">
+                    <PageCreateOffer Create="@(new PageCreate(FormDialog<object>.OpenIdOf(FORM_ID), Localizer["SendInvite"]))"/>
+                    <FormDialog Id="@FORM_ID" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm page-create" OnAccepted="ShowSentAsync" OnRefused="AskWhomForAsync">
                         <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
                                    @bind-Value="_form.Name"/>
                         <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
