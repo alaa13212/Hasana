@@ -53,6 +53,7 @@ public static class FilterFields
         FilterField.Status => new(FilterFieldKind.Fixed, FilterValueType.Status),
         FilterField.ReviewState => new(FilterFieldKind.Fixed, FilterValueType.ReviewState),
         FilterField.DueVersusRequested => new(FilterFieldKind.Fixed, FilterValueType.DueVersusRequested),
+        FilterField.ExpectedDeliverables => new(FilterFieldKind.Fixed, FilterValueType.ExpectedOutcome),
         FilterField.WhoMustAct => new(FilterFieldKind.Fixed, FilterValueType.Person),
         FilterField.Assignee or FilterField.Requester or FilterField.Follower or FilterField.Reviewer => PERSON,
         FilterField.AssigneeTeam or FilterField.Intake => TEAM,

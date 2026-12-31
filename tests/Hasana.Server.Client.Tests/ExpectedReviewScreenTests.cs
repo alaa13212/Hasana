@@ -33,10 +33,10 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
 
     private static readonly ExpectedRights ASKING = new() { CanMarkNotNeeded = true, CanAsk = true };
 
-    private static readonly ExpectedDeliverableView HERO_ITEM = new(HERO, "Hero layout", "Three sizes", LINK, ExpectedApproverView.From(HUDA)) { Rights = ASKING };
+    private static readonly ExpectedDeliverableView HERO_ITEM = new(HERO, "Hero layout", "Three sizes", LINK, ExpectedApproverView.From(HUDA)) { ApproverNow = ExpectedApproverView.From(HUDA), Rights = ASKING };
     private static readonly ExpectedDeliverableView PAGE_ITEM = new(PAGE, "Store page", string.Empty, PULL, null) { Rights = ASKING };
     private static readonly ExpectedDeliverableView NOTES_ITEM = new(NOTES, "Release notes", string.Empty, null, null) { Rights = new ExpectedRights { CanHandOver = true, CanMarkNotNeeded = true } };
-    private static readonly ExpectedDeliverableView VIDEO_ITEM = new(VIDEO, "Teaser", string.Empty, null, ExpectedApproverView.From(LINA)) { Rights = ASKING };
+    private static readonly ExpectedDeliverableView VIDEO_ITEM = new(VIDEO, "Teaser", string.Empty, null, ExpectedApproverView.From(LINA)) { ApproverNow = ExpectedApproverView.From(LINA), Rights = ASKING };
 
     private static readonly ExpectedDeliverablesView MISSING = new([HERO_ITEM, PAGE_ITEM, NOTES_ITEM, VIDEO_ITEM], CanAdd: false);
 
@@ -224,7 +224,7 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Offer(new ReviewRequestOptions([OMAR, LINA], [], [], [], []));
-        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM with { Approver = ExpectedApproverView.From(OMAR) }) with { Assignee = OMAR }, HUDA);
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(VIDEO_ITEM with { Approver = ExpectedApproverView.From(OMAR), ApproverNow = null }) with { Assignee = OMAR }, HUDA);
         await pane.Find($"#ask-expected-{VIDEO}").ClickAsync();
         Assert.Empty(pane.FindAll(".asked-party"));
 
@@ -336,14 +336,14 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Lina approves it")]
-    [InlineData("ar", "بموافقة Lina")]
+    [InlineData("en", "Lina, who gave the task, approves it")]
+    [InlineData("ar", "بموافقة Lina، من كلّف بالمهمة")]
     public void What_was_sent_back_names_its_approver_when_its_review_asked_somebody_else(string code, string approves)
     {
         UseLanguage(code);
         DeliverableView asked = SentBack(HUDA);
 
-        IRenderedComponent<TaskPane> replaced = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = default, DeliverableId = 21, Approver = ExpectedApproverView.From(LINA) }) with { Review = ReviewOf(asked) });
+        IRenderedComponent<TaskPane> replaced = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = default, DeliverableId = 21, Approver = ExpectedApproverView.ASKER, ApproverNow = ExpectedApproverView.From(LINA) }) with { Review = ReviewOf(asked) });
         Assert.Equal(approves, Plain(replaced.Find("#expected-list .expected-approver").TextContent));
 
         IRenderedComponent<TaskPane> same = OpenPane(Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = default, DeliverableId = 21 }) with { Review = ReviewOf(asked) });
@@ -429,13 +429,17 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     /// <summary>The Hero layout as <paramref name="reviewer" /> sent it back.</summary>
     private static DeliverableView SentBack(PersonSummary reviewer) => Asked(21, "Hero layout") with
     {
-        Outcome = ReviewOutcome.ChangesRequested, IsPending = false, Reviewers = [new ReviewerView(reviewer, Verdict.RequestChanges)], WaitingOn = [], CanResubmit = true,
+        Outcome = ReviewOutcome.ChangesRequested,
+        IsPending = false,
+        Reviewers = [new ReviewerView(reviewer, Verdict.RequestChanges)],
+        WaitingOn = [],
+        CanResubmit = true,
         Rounds = [Round(new VerdictView(reviewer, Verdict.RequestChanges, "Too small", ASKED_AT))],
     };
 
     /// <summary>A task of <paramref name="reviewer" /> on which they had sent the Hero layout back, with <paramref name="rights" /> on it, and the Teaser is missing.</summary>
     private static TaskDetail SentBackTo(PersonSummary reviewer, ExpectedRights rights) =>
-        Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = rights, DeliverableId = 21, Approver = ExpectedApproverView.From(reviewer) }, VIDEO_ITEM) with { Assignee = reviewer, Review = ReviewOf(SentBack(reviewer)) };
+        Bare(HERO_ITEM with { State = ExpectedState.SentBack, Rights = rights, DeliverableId = 21, Approver = ExpectedApproverView.From(reviewer), ApproverNow = null }, VIDEO_ITEM) with { Assignee = reviewer, Review = ReviewOf(SentBack(reviewer)) };
 
     /// <summary>A task on which the Hero layout, reviewed as <paramref name="deliverable" />, is Not needed beside <paramref name="others" />.</summary>
     private static TaskDetail Dismissed(DeliverableView deliverable, params ExpectedDeliverableView[] others) =>

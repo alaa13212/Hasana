@@ -89,7 +89,7 @@ public sealed class InboxItem
     [StringLength(Attachment.MAX_NAME_LENGTH)] public string? FileName { get; set; }
 
     /// <summary>The name of the Expected deliverable marked Not needed; null for one that goes by its built-in kind and for any other kind of item.</summary>
-    [StringLength(ExpectedDeliverable.MAX_NAME_LENGTH)] public string? ExpectedName { get; set; }
+    [StringLength(ExpectedDeliverableBase.MAX_NAME_LENGTH)] public string? ExpectedName { get; set; }
 
     /// <summary>What the Expected deliverable marked Not needed carries when it goes by its built-in kind; null for any other.</summary>
     public DeliverableCarries? ExpectedCarries { get; set; }

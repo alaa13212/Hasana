@@ -83,6 +83,9 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
 
     public List<TemplateTaskProject> Projects { get; set; } = new();
 
+    /// <summary>What is expected on the task, in the order it was added.</summary>
+    public List<TemplateExpectedDeliverable> Expected { get; set; } = new();
+
     /// <summary>The files and links the task gets copies of.</summary>
     public List<Attachment> Attachments { get; set; } = new();
 

@@ -114,7 +114,7 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
         long form = await Forms.OpenAsync(content => content.Target = new FormTarget(film.Id));
         await Templates.Of(Cast.Mona).DeleteTemplateAsync(template, Ct);
         await Forms.Of(Cast.Dina).DeleteFormAsync(form, Ct);
-        Assert.Empty((await Removals.CheckAsync(film.Id, TeamRemoval.Delete, Ct)).Uses.Assigning);
+        Assert.Empty((await Removals.CheckAsync(film.Id, TeamRemoval.Delete, Ct)).Uses.TemplatesAndForms);
 
         await Removals.DeleteAsync(film.Id, Ct);
         await Api<IDeletionService>(Workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.TaskTemplate, Id = template }, Ct);
@@ -152,7 +152,7 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
 
         TeamUses uses = (await Removals.CheckAsync(film.Id, TeamRemoval.Delete, Ct)).Uses;
         Assert.Equal(["Send films on"], uses.Rules.Rules.Select(rule => rule.Name));
-        Assert.Equal([(TeamUseKind.Form, "Banner request"), (TeamUseKind.TaskTemplate, "Launch")], uses.Assigning.Select(use => (use.Kind, use.Name)));
+        Assert.Equal([(TeamUseKind.Form, "Banner request"), (TeamUseKind.TaskTemplate, "Launch")], uses.TemplatesAndForms.Select(use => (use.Kind, use.Name)));
         Assert.Equal(0, uses.HiddenCount);
 
         await Removals.DeleteAsync(film.Id, Ct);

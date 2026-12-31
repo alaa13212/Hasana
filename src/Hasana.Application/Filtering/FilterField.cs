@@ -48,6 +48,9 @@ public enum FilterField
     /// <summary>Whether an Approve on the current round went stale and does not count.</summary>
     StaleApprovals,
 
+    /// <summary>Whether some of the task's Expected deliverables are missing or all are delivered.</summary>
+    ExpectedDeliverables,
+
     /// <summary>The team in whose Intake the task waits.</summary>
     Intake,
 

@@ -72,7 +72,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 : new ReviewedTask(task, asking.Reviews).AskWork(asked, now);
             List<Deliverable> created = asked.Select(resubmission => resubmission.Deliverable).ToList();
             await AttachAsync(task, created.Zip(form.Deliverables).ToList(), cancellationToken);
-            expected.Begin(task, request.Asked.Zip(created).Where(pair => pair.First.Asked.Item is not null).Select(pair => (pair.First.Asked.Item!, pair.Second)));
+            await expected.BeginAsync(task, request.Asked.Zip(created).Where(pair => pair.First.Asked.Item is not null).Select(pair => (pair.First.Asked.Item!, pair.Second)).ToList(), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await TellAskedAsync(task, created, cancellationToken);
         }, cancellationToken);
@@ -170,7 +170,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = RequireResubmittable(new ReviewedTask(task, state), form);
-            RoundSeats seats = SeatsAgain(deliverable, state.ExpectedAs(deliverable));
+            RoundSeats seats = await SeatsAgainAsync(new ReviewedTask(task, state), deliverable, cancellationToken);
             await db.RequireTeamsInUseAsync(seats.AllTeamIds, cancellationToken);
             long authorId = session.RequirePersonId();
             if (deliverable.IsMirrored)
@@ -334,8 +334,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
         List<PersonSummary> required = eligible.Where(person => requirement.RequiredIds.Contains(person.Id)).ToList();
-        List<long> approverIds = await db.ExpectedDeliverables.Where(item => item.TaskId == taskId && item.ApproverId != null && item.ApproverId != personId && item.ApproverId != task.AssigneeId)
-            .Select(item => item.ApproverId!.Value).ToListAsync(cancellationToken);
+        List<ExpectedDeliverable> approved = await db.ExpectedDeliverables.AsNoTracking().Where(item => item.TaskId == taskId && item.ApproverKind != null).ToListAsync(cancellationToken);
+        List<long> approverIds = (await expected.FindApproversAsync(task, approved, cancellationToken)).Values.Select(approver => approver.Who.PersonId).OfType<long>().Where(id => id != personId).ToList();
         List<PersonSummary> approvers = eligible.Where(person => approverIds.Contains(person.Id)).ToList();
         IReadOnlySet<long> outsiders = await readers.FindOutsidersAsync(named.Concat(approvers).Concat(required).Select(person => person.Id).Distinct().ToArray(), taskId, cancellationToken);
         AskableReviewers askable = new(named, required, teams, offered)
@@ -623,7 +623,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             return (next, terms with { IsTyped = next.Item is not null });
         }).ToList();
         Require([.. asked.Select(pair => pair.Terms), .. (state.Work?.Deliverables ?? []).Except(askedAgain).Select(standing => StandingTermsOf(standing, state.ExpectedAs(standing)))]);
-        HashSet<long> kept = OwnApproversIn(named.Select(next => (next.Item, (IEnumerable<long>)next.Form.ReviewerIds)).ToList());
+        HashSet<long> kept = await ReadOwnApproversAsync(task, named.Select(next => (next.Item, (IEnumerable<long>)next.Form.ReviewerIds)).ToList(), cancellationToken);
         await RequireReviewersAsync(task, new ReviewerSelection(NamedIn(form), TeamsIn(form), authorId, kept), cancellationToken);
         return new CheckedRequest(asked, links);
     }
@@ -694,7 +694,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
         HashSet<long> kept = SeatsOf(review).Select(seat => seat.Person).ToHashSet();
         List<(ExpectedDeliverable? Item, IEnumerable<long> PersonIds)> newlyNamed = asked.Select(pair => (state.ExpectedAs(pair.Existing), pair.Form.ReviewerIds.Where(id => pair.Existing?.StandingOf(id) is null))).ToList();
-        kept.UnionWith(OwnApproversIn(newlyNamed));
+        kept.UnionWith(await ReadOwnApproversAsync(task, newlyNamed, cancellationToken));
         List<long> newlyAsked = newlyNamed.SelectMany(ask => ask.PersonIds).Distinct().ToList();
         await RequireReviewersAsync(task, new ReviewerSelection(newlyAsked, TeamsIn(form), personId, kept), cancellationToken);
         return new CheckedChange(review, kindOf, links) { Asked = asked, Taken = taken, Removed = removed };
@@ -820,14 +820,18 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private static HashSet<(long Deliverable, long Team)> TeamSeatsOf(WorkReview review) =>
         review.Deliverables.Where(deliverable => deliverable.TeamId is not null).Select(deliverable => (deliverable.Id, deliverable.TeamId!.Value)).ToHashSet();
 
-    /// <summary>The ids of those who are named only for Expected deliverables they are to approve, out of <paramref name="asks" />, each with the ids of who it names.</summary>
-    private static HashSet<long> OwnApproversIn(IReadOnlyList<(ExpectedDeliverable? Item, IEnumerable<long> PersonIds)> asks) =>
-        asks.Select(ask => ask.Item?.ApproverId).OfType<long>().Where(id => asks.Where(ask => ask.PersonIds.Contains(id)).All(ask => ask.Item?.ApproverId == id)).ToHashSet();
+    /// <summary>The ids of those who are named only for Expected deliverables of <paramref name="task" /> they are to approve, out of <paramref name="asks" />, each with the ids of who it names.</summary>
+    private async Task<HashSet<long>> ReadOwnApproversAsync(TaskItem task, IReadOnlyList<(ExpectedDeliverable? Item, IEnumerable<long> PersonIds)> asks, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView> approvers = await expected.FindApproversAsync(task, asks.Select(ask => ask.Item).OfType<ExpectedDeliverable>().ToList(), cancellationToken);
+        List<(long? ApproverId, IEnumerable<long> PersonIds)> named = asks.Select(ask => (ask.Item is null ? null : approvers.GetValueOrDefault(ask.Item)?.Who.PersonId, ask.PersonIds)).ToList();
+        return named.Select(ask => ask.ApproverId).OfType<long>().Where(id => named.Where(ask => ask.PersonIds.Contains(id)).All(ask => ask.ApproverId == id)).ToHashSet();
+    }
 
-    /// <summary>Whom the next round of <paramref name="deliverable" /> asks: those its last one did, or whoever is to approve <paramref name="item" />, which stands as it, when the last one did not ask them.</summary>
-    private static RoundSeats SeatsAgain(Deliverable deliverable, ExpectedDeliverable? item) =>
-        item is { NamedApprover: { } approver } && !item.IsApproverAsked(deliverable)
-            ? new RoundSeats(approver.IsTeam ? [] : [approver.Id], approver.IsTeam ? approver.Id : null, [])
+    /// <summary>Whom the next round of <paramref name="deliverable" /> of <paramref name="reviewed" /> asks: those its last one did, or whoever is to approve the Expected deliverable that stands as it, when the last one did not ask them.</summary>
+    private async Task<RoundSeats> SeatsAgainAsync(ReviewedTask reviewed, Deliverable deliverable, CancellationToken cancellationToken) =>
+        reviewed.Reviews.ExpectedAs(deliverable) is { } item && (await expected.FindApproversAsync(reviewed.Task, [item], cancellationToken)).GetValueOrDefault(item)?.Who is { } approver && !ExpectedDeliverable.IsAsked(approver, deliverable)
+            ? new RoundSeats(approver.PersonId is { } personId ? [personId] : [], approver.TeamId, [])
             : new RoundSeats(deliverable.Reviewers.Select(reviewer => reviewer.PersonId).ToList(), deliverable.TeamId, deliverable.Reviewers.Select(reviewer => reviewer.TeamId).OfType<long>().ToList());
 
     /// <summary>Refuses when <paramref name="deliverable" /> is that of an Expected deliverable marked Not needed.</summary>

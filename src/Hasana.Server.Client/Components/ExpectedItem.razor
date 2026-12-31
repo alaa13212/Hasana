@@ -30,7 +30,7 @@
     }
     else if (Item.Approver is { } approver && IsApproverShown)
     {
-        <span class="expected-approver text-muted text-sm">@Localizer.WithUserText("ApprovesIt", approver.Name)</span>
+        <span class="expected-approver text-muted text-sm">@Localizer.ApproverNow(approver, Item.ApproverNow)</span>
     }
     <HandedOverLinks HandedOver="@(Review is null || Deliverable is null ? Item.HandedOver : HandedOverView.From(Deliverable.Link))"/>
 </div>
@@ -220,8 +220,10 @@ else if (_open is ItemForm.Link || IsAskable)
     /// <summary>Whether it says who is to approve it: while it is left to deliver, unless its review names them already.</summary>
     private bool IsApproverShown => Item.IsLeftToDeliver && (Item.State == ExpectedState.Missing || !IsNamedInReview);
 
-    /// <summary>Whether the review names whoever is to approve it among those asked.</summary>
-    private bool IsNamedInReview => Item.Approver?.Who is { } approver && (approver.IsTeam ? Deliverable?.Team?.Id == approver.Id : Deliverable?.Reviewers.Any(reviewer => reviewer.Person.Id == approver.Id) == true);
+    /// <summary>Whether the review names whoever is to approve it among those asked, or whoever hands it over names somebody and did.</summary>
+    private bool IsNamedInReview => Item.ApproverNow is { Who: var approver }
+        ? approver.TeamId is { } teamId ? Deliverable?.Team?.Id == teamId : Deliverable?.Reviewers.Any(reviewer => reviewer.Person.Id == approver.PersonId) == true
+        : !Item.IsAskable;
 
     /// <summary>The address of the pull request whose review was cancelled; empty for none.</summary>
     private string CancelledUrl => DeliverableForm.For(Item, Detail.Review).PullRequestUrl;

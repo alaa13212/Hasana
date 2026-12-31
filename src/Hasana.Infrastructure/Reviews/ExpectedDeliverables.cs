@@ -1,4 +1,7 @@
+using Hasana.Application.People;
 using Hasana.Application.Reviews;
+using Hasana.Application.Teams;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -9,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews reviews, IChangeActor actor) : IExpectedDeliverables
+internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews reviews, ITaskReviewers reviewers, IChangeActor actor) : IExpectedDeliverables
 {
     public async Task<ExpectedDeliverablesView> ReadAsync(TaskItem task, bool canChangeTask, CancellationToken cancellationToken)
     {
@@ -24,7 +27,8 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews revi
             .Where(item => item.TaskId == task.Id)
             .OrderBy(item => item.Id)
             .ToListAsync(cancellationToken);
-        return ExpectedDeliverablesView.From(items, await ReadViewerAsync(task, canChangeTask, cancellationToken));
+        List<ExpectedApprover> named = items.Select(item => item.NamedApprover).OfType<ExpectedApprover>().Distinct().ToList();
+        return ExpectedDeliverablesView.From(items, new ExpectedReadout(await ReadViewerAsync(task, canChangeTask, cancellationToken), await WorkOutApproversAsync(task, named, cancellationToken)));
     }
 
     public Task<ExpectedDeliverable?> FindAsync(long taskId, long id, CancellationToken cancellationToken) =>
@@ -36,6 +40,25 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews revi
             IsClosedByReview = task.IsClosed && (await reviews.FindAsync(task.Id, cancellationToken))?.IsClosing(task.Status) == true,
             AssigneeId = task.AssigneeId,
         };
+
+    public async Task<IReadOnlyDictionary<ExpectedApprover, ExpectedApproverView>> WorkOutApproversAsync(TaskItem task, IReadOnlyCollection<ExpectedApprover> named, CancellationToken cancellationToken)
+    {
+        if (named.Count == 0)
+            return new Dictionary<ExpectedApprover, ExpectedApproverView>();
+
+        long? askerId = named.Contains(ExpectedApprover.ASKER) ? task.AskerId(await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken)) : null;
+        long[] personIds = named.Select(approver => approver.PersonId).Append(askerId).OfType<long>().Where(id => id != task.AssigneeId).Distinct().ToArray();
+        long[] teamIds = named.Select(approver => approver.TeamId).OfType<long>().ToArray();
+        List<Person> people = personIds.Length == 0 ? [] : await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
+        IReadOnlyList<long> unableIds = await reviewers.ReadUnableAsync(task, people, cancellationToken);
+        List<Team> teams = teamIds.Length == 0 ? [] : await db.Teams.AsNoTracking().InUse().Where(team => teamIds.Contains(team.Id)).ToListAsync(cancellationToken);
+        Dictionary<ExpectedApprover, ExpectedApproverView> able = people.Where(person => !unableIds.Contains(person.Id)).Select(person => ExpectedApproverView.From(PersonSummary.From(person)))
+            .Concat(teams.Select(team => ExpectedApproverView.From(TeamSummary.From(team)))).ToDictionary(view => view.Who);
+        if (askerId is { } personId && able.TryGetValue(ExpectedApprover.Person(personId), out ExpectedApproverView? asker))
+            able[ExpectedApprover.ASKER] = asker;
+
+        return named.Where(able.ContainsKey).ToDictionary(approver => approver, approver => able[approver]);
+    }
 
     public async Task<IReadOnlySet<long>> ReadFixedAttachmentIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
         ExpectedDeliverable.CheckLoseWork(task) is null

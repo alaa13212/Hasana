@@ -16,9 +16,9 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     [JsonIgnore]
     public bool HasItems => Items.Count > 0;
 
-    /// <summary>The view of <paramref name="items" /> for <paramref name="viewer" />; their kinds, approvers and what they were handed over as are loaded.</summary>
-    public static ExpectedDeliverablesView From(IEnumerable<ExpectedDeliverable> items, ExpectedViewer viewer) =>
-        new(items.Select(item => ExpectedDeliverableView.From(item, viewer)).ToList(), viewer.CheckAdd() is null);
+    /// <summary>The view of <paramref name="items" />; their kinds, approvers and what they were handed over as are loaded.</summary>
+    public static ExpectedDeliverablesView From(IEnumerable<ExpectedDeliverable> items, ExpectedReadout readout) =>
+        new(items.Select(item => ExpectedDeliverableView.From(item, readout)).ToList(), readout.Viewer.CheckAdd() is null);
 
     /// <summary>The one that stands as the Deliverable with <paramref name="deliverableId" />, also when it is marked Not needed since; null for none.</summary>
     public ExpectedDeliverableView? StandingAs(long? deliverableId) => deliverableId is null ? null : Items.FirstOrDefault(item => item.DeliverableId == deliverableId);

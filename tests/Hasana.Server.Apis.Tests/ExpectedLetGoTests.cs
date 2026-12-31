@@ -80,13 +80,4 @@ public sealed class ExpectedLetGoTests(PostgresContainer postgres) : ExpectedRev
     }
 
     private Task DismissAsync(long id) => Expected(Cast.Huda).MarkNotNeededAsync(new NotNeededForm { Expected = KeyOf(id), Reason = "Gone" }, Ct);
-
-    /// <summary>Has Lina send back what Huda delivers as Mona expects, and gives the id of that.</summary>
-    private async Task<long> SentBackAsync()
-    {
-        long hero = await ExpectLinkAsync("Hero");
-        await AskAsync(Asked(hero));
-        await AnswerAsync(hero, Verdict.RequestChanges);
-        return hero;
-    }
 }

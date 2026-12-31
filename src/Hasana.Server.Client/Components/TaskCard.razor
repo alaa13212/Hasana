@@ -96,7 +96,7 @@
     private bool HasLikes => AreLikesShown && Task.Likes is { Count: > 0 };
 
     /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
-    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || HasLikes;
+    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.Expected.Needed > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || HasLikes;
 
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);

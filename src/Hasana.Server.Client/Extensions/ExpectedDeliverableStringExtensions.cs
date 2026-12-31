@@ -1,16 +1,32 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Localisation;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>The words for an Expected deliverable's name, read from <see cref="Strings" />.</summary>
+/// <summary>The words for an Expected deliverable's name and approver, read from <see cref="Strings" />.</summary>
 public static class ExpectedDeliverableStringExtensions
 {
     /// <summary>What an Expected deliverable goes by, with Hasana's words for one with no name of its own or its team's.</summary>
     public static string ExpectedName(this IStringLocalizer<Strings> localizer, ExpectedDeliverableName name) =>
         name.Name ?? (name.Carries is { } carries ? localizer.KindName(carries, string.Empty) : localizer["ExpectedDeliverable"]);
+
+    /// <summary>Who approves an Expected deliverable of a template, <paramref name="approver" />.</summary>
+    public static RenderFragment ApproverInTemplate(this IStringLocalizer<Strings> localizer, ExpectedApproverView approver) => approver.Who.Kind switch
+    {
+        ExpectedApproverKind.Asker => localizer.WithUserText("AskerApprovesIt"),
+        ExpectedApproverKind.Role => localizer.WithUserText("RoleApprovesIt", approver.Name),
+        ExpectedApproverKind.Somebody => localizer.WithUserText("ApproverPickedAtHandOver"),
+        _ => localizer.WithUserText("ApprovesIt", approver.Name),
+    };
+
+    /// <summary>Who approves an Expected deliverable of a task that names <paramref name="approver" />: the person or team <paramref name="now" />, or whom the one who hands it over picks when that is null.</summary>
+    public static RenderFragment ApproverNow(this IStringLocalizer<Strings> localizer, ExpectedApproverView approver, ExpectedApproverView? now) => now is null
+        ? localizer.WithUserText("ApproverPickedAtHandOver")
+        : localizer.WithUserText(approver.Who == ExpectedApprover.ASKER ? "AskerNowApprovesIt" : "ApprovesIt", now.Name);
 
     /// <summary>Why words about an Expected deliverable that stands as <paramref name="state" /> by now can no longer be sent; null for one that is gone.</summary>
     public static string ExpectedEnding(this IStringLocalizer<Strings> localizer, ExpectedState? state) => state switch

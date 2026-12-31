@@ -59,6 +59,15 @@ public abstract class ExpectedReviewTestsBase(PostgresContainer postgres) : Stud
         await member.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = Cast.TaskId, DeliverableId = deliverableId, Round = round.Number, Revision = round.Revision, Verdict = verdict, Comment = verdict == Verdict.Approve ? string.Empty : "The small size cuts the logo" }, Ct);
     }
 
+    /// <summary>Has Lina send back what Huda delivers as Mona expects, and gives the id of that.</summary>
+    private protected async Task<long> SentBackAsync()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await AskAsync(Asked(hero));
+        await AnswerAsync(hero, Verdict.RequestChanges);
+        return hero;
+    }
+
     private protected Task<IReadOnlyList<ActivityView>> HistoryAsync() => Cast.HistoryAsync(Ct);
 
     private protected Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member, NoticeKind kind) => Cast.ToldAsync(member, kind, Ct);

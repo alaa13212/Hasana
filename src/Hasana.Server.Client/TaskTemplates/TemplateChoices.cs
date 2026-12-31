@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
@@ -42,6 +43,9 @@ public sealed record TemplateChoices
 
     /// <summary>Runs with the id of a task and its description once that was saved, and answers the description.</summary>
     public required Func<long, SavedDescription, Task<SavedDescription>> OnDescribed { get; init; }
+
+    /// <summary>What the Expected deliverables of every task are picked from.</summary>
+    public required ExpectedDeliverableOptions Expected { get; init; }
 
     /// <summary>Whether a task may be marked as a Milestone, which only a Delivery project owns.</summary>
     public bool CanHoldMilestones => Template.Project.Kind == ProjectKind.Delivery;
@@ -92,6 +96,13 @@ public sealed record TemplateChoices
         IReadOnlySet<long> projectIds = ProjectsOf(task);
         return ByName(Projects.Where(project => !projectIds.Contains(project.Id)), KnownProjects.Where(project => task.ProjectIds.Contains(project.Id)));
     }
+
+    /// <summary>What an Expected deliverable of <paramref name="task" /> is picked from, its assignee left out of those who approve.</summary>
+    public ExpectedDeliverableOptions ExpectedFor(TemplateTaskForm task) => Expected.Without(task.Assignee);
+
+    /// <summary>How <paramref name="expected" /> shows, picked from what is on offer or held by the template.</summary>
+    public ExpectedDeliverableView ViewOf(TemplateExpectedForm expected) =>
+        (Template.Tasks.SelectMany(saved => saved.Expected).FirstOrDefault(saved => saved.Id == expected.Id) ?? ExpectedDeliverableView.NEW).Changed(expected, Expected);
 
     /// <summary>The subtasks <paramref name="task" /> could wait on, in their order; none for the task the template makes.</summary>
     public IReadOnlyList<TemplateTaskForm> BlockersFor(TemplateTaskForm task) => task.Depth == 0 ? [] : Tasks.Skip(1).Where(other => other != task && !other.BlockedBy.Any(link => link.BlockingKey == task.Key)).ToList();

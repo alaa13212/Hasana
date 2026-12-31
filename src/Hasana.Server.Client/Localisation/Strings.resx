@@ -270,8 +270,8 @@
   <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
     <value>Tasks waiting for its decision</value>
   </data>
-  <data name="TeamUseAssigning" xml:space="preserve">
-    <value>These assign to nobody until someone changes them:</value>
+  <data name="TeamUseTemplatesAndForms" xml:space="preserve">
+    <value>In these, nobody takes the team’s place until someone changes them:</value>
   </data>
   <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
     <value>Task template in {0}</value>
@@ -4911,6 +4911,9 @@
   <data name="FilterFieldLate" xml:space="preserve">
     <value>Late (excluding review wait)</value>
   </data>
+  <data name="FilterFieldExpectedDeliverables" xml:space="preserve">
+    <value>Expected deliverables</value>
+  </data>
   <data name="FilterFieldStaleApprovals" xml:space="preserve">
     <value>Stale approvals</value>
   </data>
@@ -5048,6 +5051,12 @@
   </data>
   <data name="ReviewStateWithdrawn" xml:space="preserve">
     <value>Request ended</value>
+  </data>
+  <data name="ExpectedOutcomeSomeMissing" xml:space="preserve">
+    <value>Some missing</value>
+  </data>
+  <data name="ExpectedOutcomeAllDelivered" xml:space="preserve">
+    <value>All delivered</value>
   </data>
   <data name="DueVersusRequestedDueAfterRequested" xml:space="preserve">
     <value>Due after Requested</value>
@@ -17549,5 +17558,41 @@
   </data>
   <data name="AddNamedToRequest" xml:space="preserve">
     <value>Add {0} to the request</value>
+  </data>
+  <data name="WhoeverAsks" xml:space="preserve">
+    <value>Whoever asks for the task</value>
+  </data>
+  <data name="PickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks</value>
+  </data>
+  <data name="AskerApprovesIt" xml:space="preserve">
+    <value>Whoever asks for the task approves it</value>
+  </data>
+  <data name="AskerNowApprovesIt" xml:space="preserve">
+    <value>{0}, who gave the task, approves it</value>
+  </data>
+  <data name="RoleApprovesIt" xml:space="preserve">
+    <value>Whoever has the role {0} approves it</value>
+  </data>
+  <data name="ApproverPickedAtHandOver" xml:space="preserve">
+    <value>Whoever hands it over picks who approves it</value>
+  </data>
+  <data name="ExpectedDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="PickPersonTeamOrRole" xml:space="preserve">
+    <value>Pick a person, team or role</value>
+  </data>
+  <data name="FindPersonTeamOrRole" xml:space="preserve">
+    <value>Find a person, team or role</value>
+  </data>
+  <data name="AnotherApprover" xml:space="preserve">
+    <value>Another person, team or role…</value>
+  </data>
+  <data name="AnotherApproverApproves" xml:space="preserve">
+    <value>Another person, team or role approves it</value>
+  </data>
+  <data name="ApproverGone" xml:space="preserve">
+    <value>{0} can no longer approve it, so whoever hands it over picks who does.</value>
   </data>
 </root>

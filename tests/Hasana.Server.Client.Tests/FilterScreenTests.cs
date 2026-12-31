@@ -99,6 +99,25 @@ public sealed class FilterScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Expected deliverables", "Some missing", "All delivered")]
+    [InlineData("ar", "المُخرَجات المطلوبة", "بعضها لم يُسلَّم", "سُلِّمت كلها")]
+    public void What_is_expected_is_asked_for_as_some_missing_or_all_delivered(string code, string field, string missing, string delivered)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        PickField(page, field);
+        Assert.Equal([missing, delivered], page.FindAll("#filter-new-values-options [role=option]").Select(option => option.TextContent.Trim()));
+
+        page.Find("#filter-new-values-SomeMissing").Click();
+
+        FilterCondition asked = Assert.Single(Written()!.Conditions);
+        Assert.Equal((FilterField.ExpectedDeliverables, FilterOperator.Is, nameof(ExpectedOutcome.SomeMissing)), (asked.Field, asked.Operator, Assert.Single(asked.Values)));
+        Assert.Equal($"{field}: {missing}", Plain(page.Find("#filter-chip-0-button").TextContent));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "1h 30m", "Write hours and minutes, such as 1h 30m, 1.5h or 90m.")]
     [InlineData("ar", "1 س 30 د", "اكتب الساعات والدقائق، مثل 1 س 30 د أو 1.5 س أو 90 د.")]
     public void A_duration_is_typed_as_hours_and_minutes_and_one_that_cannot_be_read_says_so(string code, string shown, string unreadable)

@@ -46,13 +46,20 @@ internal sealed class ExpectedAsks(HasanaDbContext db, IExpectedDeliverables exp
         return asked;
     }
 
-    public void Begin(TaskItem task, IEnumerable<(ExpectedDeliverable Item, Deliverable Deliverable)> asked)
+    public async Task BeginAsync(TaskItem task, IReadOnlyList<(ExpectedDeliverable Item, Deliverable Deliverable)> asked, CancellationToken cancellationToken)
     {
+        IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView> approvers = await FindApproversAsync(task, asked.Select(pair => pair.Item).ToList(), cancellationToken);
         foreach ((ExpectedDeliverable item, Deliverable deliverable) in asked)
         {
             item.Ask(deliverable);
-            if (!item.IsApproverAsked(deliverable))
-                activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedApproverReplaced, item.GoesBy) with { Reason = item.Approver?.Name ?? item.ApproverTeam?.Name });
+            if ((approvers.GetValueOrDefault(item) ?? ExpectedApproverView.Of(item)) is { Name.Length: > 0 } approver && !ExpectedDeliverable.IsAsked(approver.Who, deliverable))
+                activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedApproverReplaced, item.GoesBy) with { Reason = approver.Name });
         }
+    }
+
+    public async Task<IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView>> FindApproversAsync(TaskItem task, IReadOnlyCollection<ExpectedDeliverable> items, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<ExpectedApprover, ExpectedApproverView> now = await expected.WorkOutApproversAsync(task, items.Select(item => item.NamedApprover).OfType<ExpectedApprover>().Distinct().ToList(), cancellationToken);
+        return items.Where(item => item.NamedApprover is { } named && now.ContainsKey(named)).ToDictionary(item => item, item => now[item.NamedApprover!.Value]);
     }
 }

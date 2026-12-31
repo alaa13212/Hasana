@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.People;
+using Hasana.Application.Reviews;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -73,7 +74,10 @@ public sealed record TemplateTaskView : IDescribedItem
     /// <summary>The subtasks of the template it waits on, by their <see cref="Id" />.</summary>
     public required IReadOnlyList<TemplateTaskDependency> BlockedBy { get; init; }
 
-    /// <summary>The view of <paramref name="task" />, whose assignee, Followers, attachments and dependencies are loaded.</summary>
+    /// <summary>What is expected on the task, in the order it was added.</summary>
+    public IReadOnlyList<ExpectedDeliverableView> Expected { get; init; } = [];
+
+    /// <summary>The view of <paramref name="task" />, whose assignee, Followers, Expected deliverables, attachments and dependencies are loaded.</summary>
     public static TemplateTaskView From(TaskTemplateTask task, TemplateTaskReadout readout) => new()
     {
         Id = task.Id,
@@ -99,5 +103,6 @@ public sealed record TemplateTaskView : IDescribedItem
         PrivateProjectCount = task.Projects.Count - readout.Projects.Count,
         Files = AttachmentView.ListOf(task.Attachments, _ => false),
         BlockedBy = task.BlockedBy.Select(link => new TemplateTaskDependency(link.BlockingTaskId, link.Type)).ToList(),
+        Expected = task.Expected.OrderBy(expected => expected.Id).Select(ExpectedDeliverableView.From).ToList(),
     };
 }

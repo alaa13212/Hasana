@@ -1,8 +1,20 @@
+using System.Linq.Expressions;
+using Hasana.Domain.Extensions;
+
 namespace Hasana.Domain.Reviews;
 
 /// <summary>How many of the Expected deliverables of a task are delivered, out of those still needed.</summary>
 public readonly record struct ExpectedProgress(int Delivered, int Needed)
 {
+    /// <summary>Whether an item counts, as <see cref="Of" /> counts it, for the database.</summary>
+    public static readonly Expression<Func<ExpectedDeliverable, bool>> IS_NEEDED = item => item.State != ExpectedState.NotNeeded;
+
+    /// <summary>Whether an item is delivered, as <see cref="Of" /> counts it, for the database.</summary>
+    public static readonly Expression<Func<ExpectedDeliverable, bool>> IS_DELIVERED = item => item.State == ExpectedState.Delivered;
+
+    /// <summary>Whether an item is needed and not delivered, for the database.</summary>
+    public static readonly Expression<Func<ExpectedDeliverable, bool>> IS_MISSING = IS_NEEDED.And(IS_DELIVERED.Not());
+
     /// <summary>Whether nothing is missing, which holds for a list that is empty or of which nothing is needed too.</summary>
     public bool HasNothingMissing => Delivered == Needed;
 

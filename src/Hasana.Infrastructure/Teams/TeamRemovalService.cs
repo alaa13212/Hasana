@@ -40,7 +40,7 @@ internal sealed class TeamRemovalService(
         db.GoneTeams.Add(new GoneTeam { Id = teamId, Name = held.Team.Name });
         Record(held, TeamStanding.Deleted);
         await changes.SaveSoFarAsync(cancellationToken);
-        await uses.AssignToNobodyAsync(teamId, cancellationToken);
+        await uses.ForgetAsync(teamId, cancellationToken);
         await ForgetInImportAsync(teamId, cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
         db.Teams.Remove(held.Team);

@@ -50,6 +50,7 @@ public static class ConditionWordsText
             FilterValueType.Status => start.Then(localizer.Enums<WorkStatus>(condition)),
             FilterValueType.ReviewState => start.Then(localizer.Enums<ReviewState>(condition)),
             FilterValueType.DueVersusRequested => start.Then(localizer.Enums<DueVersusRequested>(condition)),
+            FilterValueType.ExpectedOutcome => start.Then(localizer.Enums<ExpectedOutcome>(condition)),
             FilterValueType.ProjectKind => start.Then(localizer.Enums<ProjectKind>(condition)),
             FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
             { } type when FilterFields.NamedTypes.Contains(type) => start with { Values = condition.Values.Select(value => localizer.NamedValue((type, value), naming)).ToList() },

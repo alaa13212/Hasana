@@ -307,10 +307,10 @@
     /// <summary>Asks whoever is to approve the Expected deliverable of <paramref name="part" />, unless they cannot be asked or GitHub decides.</summary>
     private void NameApprover(DeliverableForm part)
     {
-        if (part.IsPullRequest || ItemOf(part)?.Approver is not { Who: var approver })
+        if (part.IsPullRequest || ItemOf(part)?.ApproverNow is not { Who: var approver })
             return;
 
-        AskedParty? party = PartiesFor(part).FirstOrDefault(party => party.IsTeam == approver.IsTeam && party.Id == approver.Id);
+        AskedParty? party = PartiesFor(part).FirstOrDefault(party => party.Approver == approver);
         if (party is { IsTeam: true })
             part.TeamId = party.Id;
         else if (party is not null)
@@ -476,7 +476,7 @@
         IEnumerable<ReviewerView> askable = (part.Id is null ? asked?.AskedAgain : asked?.Reviewers.Where(reviewer => !reviewer.IsGone)) ?? [];
         if (ItemOf(part) is { } item)
         {
-            return Options.Candidates.Concat(Options.Approvers.Where(person => item.Approver?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
+            return Options.Candidates.Concat(Options.Approvers.Where(person => item.ApproverNow?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
                 .Where(person => person.Id != Me?.Id && person.Id != Detail.Assignee?.Id)
                 .DistinctBy(person => person.Id)
                 .ToList();

@@ -1,0 +1,16 @@
+@using System.Globalization
+@using Hasana.Domain.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="expected-count @(Progress.IsComplete ? "is-complete" : null)" title="@Words">
+    <span class="sr-only">@Words</span>
+    <span class="expected-count-short" aria-hidden="true"><Icon Name="@(Progress.IsComplete ? IconName.Check : IconName.Box)" Class="size-3.5"/><bdi dir="ltr">@Progress.Delivered.ToString(CultureInfo.CurrentCulture)/@Progress.Needed.ToString(CultureInfo.CurrentCulture)</bdi></span>
+</span>
+
+@code {
+    /// <summary>How many of the Expected deliverables of a task that needs some are delivered.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedProgress Progress { get; set; }
+
+    private string Words => Localizer["DeliveredCount", Progress.Delivered, Progress.Needed];
+}

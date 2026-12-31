@@ -14,5 +14,8 @@ internal interface IExpectedAsks
     Task<IReadOnlyList<AskedDeliverable>> RequireAskedAsync(TaskItem task, IReadOnlyList<DeliverableForm> forms, CancellationToken cancellationToken);
 
     /// <summary>Has each Expected deliverable of <paramref name="asked" /> stand as the Deliverable it was asked as, and records on <paramref name="task" /> each approver somebody else was asked in place of.</summary>
-    void Begin(TaskItem task, IEnumerable<(ExpectedDeliverable Item, Deliverable Deliverable)> asked);
+    Task BeginAsync(TaskItem task, IReadOnlyList<(ExpectedDeliverable Item, Deliverable Deliverable)> asked, CancellationToken cancellationToken);
+
+    /// <summary>The person or team that would approve each of <paramref name="items" /> of <paramref name="task" /> were it handed over now, without those that nobody in particular would.</summary>
+    Task<IReadOnlyDictionary<ExpectedDeliverable, ExpectedApproverView>> FindApproversAsync(TaskItem task, IReadOnlyCollection<ExpectedDeliverable> items, CancellationToken cancellationToken);
 }

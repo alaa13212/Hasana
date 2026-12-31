@@ -113,15 +113,6 @@ public sealed class ExpectedAskAgainTests(PostgresContainer postgres) : Expected
 
     private static DeliverableForm Part(DeliverableView deliverable, long reviewerId) => new() { Id = deliverable.Id, Name = deliverable.Name, Link = deliverable.Link, ReviewerIds = [reviewerId] };
 
-    /// <summary>Has Lina send back what Huda delivers as Mona expects, and gives the id of that.</summary>
-    private async Task<long> SentBackAsync()
-    {
-        long hero = await ExpectLinkAsync("Hero");
-        await AskAsync(Asked(hero));
-        await AnswerAsync(hero, Verdict.RequestChanges);
-        return hero;
-    }
-
     private async Task AskAgainAsync(TestWorkspace.Member member, long id) =>
         await member.Reviews.ResubmitAsync(new ResubmitForm { TaskId = Cast.TaskId, DeliverableId = (await ItemAsync(id)).DeliverableId!.Value }, Ct);
 

@@ -67,6 +67,24 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
     public async Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
     {
         IReadOnlyList<PersonSummary> eligible = await ReadEligibleAsync(task, cancellationToken);
+        HashSet<long> allowed = [.. await ReadNearIdsAsync(authorId, cancellationToken)];
+        if (task.RequesterId is { } requesterId)
+            allowed.Add(requesterId);
+
+        if (await PersonBeforeInChainAsync(task, authorId, cancellationToken) is { } beforeId)
+            allowed.Add(beforeId);
+
+        List<long> required = await db.ProjectRequiredReviewers.AsNoTracking()
+            .Where(rule => rule.ProjectId == task.ProjectId)
+            .Select(rule => rule.PersonId)
+            .ToListAsync(cancellationToken);
+        allowed.UnionWith(required);
+
+        return eligible.Where(person => person.Id != authorId && allowed.Contains(person.Id)).ToList();
+    }
+
+    public async Task<IReadOnlySet<long>> ReadNearIdsAsync(long authorId, CancellationToken cancellationToken)
+    {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         WorkspaceStanding standing = await db.ReadStandingAsync(authorId, cancellationToken);
 
@@ -99,19 +117,7 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
             allowed.UnionWith(leadersAbove);
         }
 
-        if (task.RequesterId is { } requesterId)
-            allowed.Add(requesterId);
-
-        if (await PersonBeforeInChainAsync(task, authorId, cancellationToken) is { } beforeId)
-            allowed.Add(beforeId);
-
-        List<long> required = await db.ProjectRequiredReviewers.AsNoTracking()
-            .Where(rule => rule.ProjectId == task.ProjectId)
-            .Select(rule => rule.PersonId)
-            .ToListAsync(cancellationToken);
-        allowed.UnionWith(required);
-
-        return eligible.Where(person => person.Id != authorId && allowed.Contains(person.Id)).ToList();
+        return allowed;
     }
 
     public async Task<long?> FindSuggestedAsync(TaskItem task, ReviewAsking asking, CancellationToken cancellationToken)
