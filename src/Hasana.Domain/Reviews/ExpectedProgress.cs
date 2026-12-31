@@ -15,6 +15,9 @@ public readonly record struct ExpectedProgress(int Delivered, int Needed)
     /// <summary>Whether an item is needed and not delivered, for the database.</summary>
     public static readonly Expression<Func<ExpectedDeliverable, bool>> IS_MISSING = IS_NEEDED.And(IS_DELIVERED.Not());
 
+    /// <summary>How many are needed and not delivered.</summary>
+    public int Missing => Needed - Delivered;
+
     /// <summary>Whether nothing is missing, which holds for a list that is empty or of which nothing is needed too.</summary>
     public bool HasNothingMissing => Delivered == Needed;
 

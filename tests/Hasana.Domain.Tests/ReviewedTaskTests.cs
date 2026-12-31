@@ -288,14 +288,14 @@ public sealed class ReviewedTaskTests
         reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.RequestChanges, At = NOW });
         item.Follow();
 
-        ExpectedStanding sentBack = ExpectedStanding.Of(item);
+        ExpectedChange dismissal = ExpectedChange.Of(reviewed.Reviews, [item]);
         item.MarkNotNeeded("Gone", OMAR);
-        ReviewTransition dismissed = reviewed.ChangeExpected([sentBack], NOW);
+        ReviewTransition dismissed = reviewed.ChangeExpected(dismissal, NOW);
         Assert.Equal((WorkStatus.ChangesRequested, WorkStatus.InProgress), (dismissed.PreviousStatus, dismissed.Status));
 
-        ExpectedStanding notNeeded = ExpectedStanding.Of(item);
+        ExpectedChange puttingBack = ExpectedChange.Of(reviewed.Reviews, [item]);
         item.Follow();
-        ReviewTransition putBack = reviewed.ChangeExpected([notNeeded], NOW);
+        ReviewTransition putBack = reviewed.ChangeExpected(puttingBack, NOW);
         Assert.Equal((WorkStatus.InProgress, WorkStatus.ChangesRequested), (putBack.PreviousStatus, putBack.Status));
     }
 
@@ -316,10 +316,10 @@ public sealed class ReviewedTaskTests
         reviewed.GiveVerdict(objected, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Reject, At = NOW });
         reviewed.GiveVerdict(approved, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
         item.Follow();
-        ExpectedStanding rejected = ExpectedStanding.Of(item);
+        ExpectedChange dismissal = ExpectedChange.Of(reviewed.Reviews, [item]);
         item.MarkNotNeeded("Gone", OMAR);
 
-        ReviewTransition dismissed = reviewed.ChangeExpected([rejected], NOW);
+        ReviewTransition dismissed = reviewed.ChangeExpected(dismissal, NOW);
         Assert.Equal((WorkStatus.ReviewRejected, WorkStatus.InProgress, ReviewState.Withdrawn), (dismissed.PreviousStatus, dismissed.Status, review.State));
         Assert.Null(reviewed.CheckManualStatus(WorkStatus.Done));
 
@@ -387,12 +387,86 @@ public sealed class ReviewedTaskTests
         reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
         reviewed.CancelWork(NOW);
         item.Follow();
-        ExpectedStanding missing = ExpectedStanding.Of(item);
+        ExpectedChange dismissal = ExpectedChange.Of(reviewed.Reviews, [item]);
         item.MarkNotNeeded("Gone", OMAR);
 
-        reviewed.ChangeExpected([missing], NOW);
+        reviewed.ChangeExpected(dismissal, NOW);
 
         Assert.Equal(WorkStatus.Approved, task.Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_approval_waits_for_what_is_missing_before_it_completes_or_returns_the_task(bool isHandedOff)
+    {
+        TaskItem task = NewTask(WorkStatus.InReview);
+        WorkReview review = NewWorkReview(SARA);
+        ExpectedDeliverable item = new() { Name = "Logo" };
+        ChainReturn? chainReturn = isHandedOff ? new ChainReturn(7, OMAR, 8, new HashSet<long> { SARA }) : null;
+        ReviewedTask reviewed = new(task, new TaskReviewState(review, [], true) { Expected = [item], Return = chainReturn });
+
+        reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+        Assert.Equal((WorkStatus.InProgress, true, null), (task.Status, review.IsReturnHeld, review.ReturnedAt));
+
+        ExpectedChange dismissal = ExpectedChange.Of(reviewed.Reviews, [item]);
+        item.MarkNotNeeded("Gone", OMAR);
+        reviewed.ChangeExpected(dismissal, NOW);
+
+        Assert.Equal((isHandedOff ? WorkStatus.InProgress : WorkStatus.Approved, false), (task.Status, review.IsReturnHeld));
+        Assert.Equal(isHandedOff ? NOW : null, review.ReturnedAt);
+    }
+
+    [Theory]
+    [InlineData(SARA, 7, true)]
+    [InlineData(OMAR, 7, false)]
+    [InlineData(OMAR, 5, false)]
+    [InlineData(OMAR, 9, true)]
+    [InlineData(SARA, 9, true)]
+    [InlineData(SARA, null, false)]
+    public void An_approval_that_waited_returns_the_task_along_the_hand_off_that_is_the_last_then(long approverId, int? lastHandOffId, bool isReturned)
+    {
+        (ReviewedTask reviewed, ExpectedDeliverable item) = ApprovedWhileMissing(approverId);
+        ChainReturn? last = lastHandOffId is { } id ? new ChainReturn(id, OMAR, 8, new HashSet<long> { id == 7 ? SARA : AUTHOR }) : null;
+
+        ReviewTransition settled = Settle(new ReviewedTask(reviewed.Task, reviewed.Reviews with { Return = last }), item);
+
+        Assert.Equal((isReturned ? WorkStatus.InProgress : WorkStatus.Approved, isReturned ? last : null), (settled.Status, settled.Return));
+    }
+
+    [Fact]
+    public void An_approval_that_waits_still_returns_the_task_after_an_approved_deliverable_became_optional()
+    {
+        TaskItem task = NewTask(WorkStatus.InReview);
+        WorkReview review = NewWorkReview(SARA);
+        Deliverable copy = new();
+        review.Add(copy, new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false));
+        copy.Apply(new DeliverableTerms("Copy", false, [SARA], [], ApprovalRule.All, null));
+        ExpectedDeliverable item = new() { Name = "Logo" };
+        ChainReturn chainReturn = new(7, OMAR, 8, new HashSet<long> { SARA });
+        TaskReviewState state = new(review, [], true) { Expected = [item], Return = chainReturn };
+        foreach (Deliverable deliverable in review.Deliverables)
+            new ReviewedTask(task, state).GiveVerdict(deliverable, new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+
+        new ReviewedTask(task, state).ChangeWork(() => review.Change(copy, new DeliverableTerms("Copy", true, [SARA], [], ApprovalRule.All, null)), NOW);
+        ReviewTransition settled = Settle(new ReviewedTask(task, state), item);
+
+        Assert.Equal((WorkStatus.InProgress, chainReturn), (settled.Status, settled.Return));
+    }
+
+    [Fact]
+    public void An_approval_that_waited_and_was_taken_back_leaves_the_next_one_to_return_nothing_by_itself()
+    {
+        (ReviewedTask reviewed, ExpectedDeliverable item) = ApprovedWhileMissing(SARA);
+        ReviewedTask later = new(reviewed.Task, reviewed.Reviews with { Return = new ChainReturn(9, OMAR, 8, new HashSet<long> { AUTHOR }) });
+        WorkReview review = later.Reviews.Work!;
+        later.Resubmit(new Resubmission(review.Deliverables[0], new DeliverableTerms(string.Empty, false, [SARA], [], ApprovalRule.All, null), new RoundStart(AUTHOR, NOW, ShouldKeepApprovals: false)));
+        Assert.False(review.IsReturnHeld);
+
+        Settle(new ReviewedTask(later.Task, later.Reviews), item);
+        ReviewTransition approved = new ReviewedTask(later.Task, later.Reviews).GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = SARA, Kind = Verdict.Approve, At = NOW });
+
+        Assert.Equal((WorkStatus.Approved, null), (approved.Status, approved.Return));
     }
 
     [Fact]
@@ -508,6 +582,24 @@ public sealed class ReviewedTaskTests
         new ReviewedTask(task, new TaskReviewState(review, [decision], false)).ChangeVerdict(new VerdictChange(deliverable, comment, CALENDAR));
 
         Assert.Equal((isOpened, isOpened), (decision.IsOpen, !task.IsClosed));
+    }
+
+    /// <summary>A task whose review <paramref name="approverId" /> approved while a Logo is missing, after hand-off 7, which Sara's Approve returns it along.</summary>
+    private static (ReviewedTask Reviewed, ExpectedDeliverable Item) ApprovedWhileMissing(long approverId)
+    {
+        WorkReview review = NewWorkReview(approverId);
+        ExpectedDeliverable item = new() { Name = "Logo" };
+        ReviewedTask reviewed = new(NewTask(WorkStatus.InReview), new TaskReviewState(review, [], true) { Expected = [item], Return = new ChainReturn(7, OMAR, 8, new HashSet<long> { SARA }) });
+        reviewed.GiveVerdict(review.Deliverables[0], new ReviewVerdict { ReviewerId = approverId, Kind = Verdict.Approve, At = NOW });
+        return (reviewed, item);
+    }
+
+    /// <summary>Marks <paramref name="item" />, the last one missing, Not needed.</summary>
+    private static ReviewTransition Settle(ReviewedTask reviewed, ExpectedDeliverable item)
+    {
+        ExpectedChange change = ExpectedChange.Of(reviewed.Reviews, [item]);
+        item.MarkNotNeeded("Gone", OMAR);
+        return reviewed.ChangeExpected(change, NOW);
     }
 
     private static TaskItem NewTask(WorkStatus status) => new() { Id = 1, Status = status };

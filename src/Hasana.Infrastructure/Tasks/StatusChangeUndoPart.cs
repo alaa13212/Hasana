@@ -122,7 +122,7 @@ internal sealed class StatusChangeUndoPart(
 
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsDecline), NoticeKind.Declined, cancellationToken);
         await notices.ProduceToRequestersAsync(TasksOf(change => change.IsMerge), NoticeKind.MergedAsDuplicate, cancellationToken);
-        await notices.ProduceToRequestersAsync(TasksOf(change => change.DidComplete).Where(task => task.Status.IsReached()).ToList(), NoticeKind.TaskCompleted, cancellationToken);
+        await expected.TellCompletedAsync(TasksOf(change => change.DidComplete).Where(task => task.Status.IsReached()).ToList(), cancellationToken);
         await dependencies.TellReleasedAsync(standing, cancellationToken);
         return;
 

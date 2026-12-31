@@ -17646,4 +17646,49 @@
   <data name="RuleApproverGone" xml:space="preserve">
     <value>لم يعد بإمكان {0} الموافقة عليه، لذا تتخطى القاعدة هذا الإجراء حتى تختار غيره.</value>
   </data>
+  <data name="ExpectedMissingOne" xml:space="preserve">
+    <value>لم يُسلَّم مُخرَج مطلوب: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedOne" xml:space="preserve">
+    <value>لم يُسلَّم مُخرَج مطلوب.</value>
+  </data>
+  <data name="SelectionMissingExpectedOne" xml:space="preserve">
+    <value>في مهمة محددة مُخرَجات مطلوبة لم تُسلَّم.</value>
+  </data>
+  <data name="ExpectedMissingTwo" xml:space="preserve">
+    <value>لم يُسلَّم مُخرَجان مطلوبان: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedTwo" xml:space="preserve">
+    <value>لم يُسلَّم مُخرَجان مطلوبان.</value>
+  </data>
+  <data name="SelectionMissingExpectedTwo" xml:space="preserve">
+    <value>في مهمتين محددتين مُخرَجات مطلوبة لم تُسلَّم.</value>
+  </data>
+  <data name="ExpectedMissingFew" xml:space="preserve">
+    <value>لم تُسلَّم {0} مُخرَجات مطلوبة: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedFew" xml:space="preserve">
+    <value>لم تُسلَّم {0} مُخرَجات مطلوبة.</value>
+  </data>
+  <data name="SelectionMissingExpectedFew" xml:space="preserve">
+    <value>في {0} مهام محددة مُخرَجات مطلوبة لم تُسلَّم.</value>
+  </data>
+  <data name="ExpectedMissingMany" xml:space="preserve">
+    <value>لم يُسلَّم {0} مُخرَجًا مطلوبًا: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedMany" xml:space="preserve">
+    <value>لم يُسلَّم {0} مُخرَجًا مطلوبًا.</value>
+  </data>
+  <data name="SelectionMissingExpectedMany" xml:space="preserve">
+    <value>في {0} مهمة محددة مُخرَجات مطلوبة لم تُسلَّم.</value>
+  </data>
+  <data name="ExpectedMissingOther" xml:space="preserve">
+    <value>لم يُسلَّم {0} مُخرَج مطلوب: {1}.</value>
+  </data>
+  <data name="ExpectedMissingUnnamedOther" xml:space="preserve">
+    <value>لم يُسلَّم {0} مُخرَج مطلوب.</value>
+  </data>
+  <data name="SelectionMissingExpectedOther" xml:space="preserve">
+    <value>في {0} مهمة محددة مُخرَجات مطلوبة لم تُسلَّم.</value>
+  </data>
 </root>

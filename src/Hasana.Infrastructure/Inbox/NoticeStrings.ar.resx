@@ -1107,4 +1107,10 @@
   <data name="ExpectedDeliverableNotNeededHidden" xml:space="preserve">
     <value>حدّد {0} شيئًا مما طلبته في مهمة خاصة كغير لازم</value>
   </data>
+  <data name="TaskCompletedWithMissing" xml:space="preserve">
+    <value>أكمل {0} المهمة {1} دون تسليم: {11}</value>
+  </data>
+  <data name="TaskCompletedWithMissingHidden" xml:space="preserve">
+    <value>أكمل {0} مهمة خاصة دون تسليم كل ما طلبته</value>
+  </data>
 </root>

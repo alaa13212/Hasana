@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231084846_ExpectDeliverablesByRule";
+    public override string LastMigrationId => "20261231094756_HoldReturnsForMissing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3702,6 +3702,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("mapping_rows");
 
+                b.Property<string>("MissingExpected")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("missing_expected");
+
                 b.PrimitiveCollection<long[]>("OtherCommentIds")
                     .IsRequired()
                     .HasColumnType("bigint[]")
@@ -7262,6 +7266,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsObjectionSetAside")
                     .HasColumnType("boolean")
                     .HasColumnName("is_objection_set_aside");
+
+                b.Property<bool>("IsReturnHeld")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_return_held");
+
+                b.Property<long?>("PassedHandOffId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("passed_hand_off_id");
 
                 b.Property<DateTimeOffset?>("ReturnedAt")
                     .HasColumnType("timestamp with time zone")

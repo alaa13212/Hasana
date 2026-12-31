@@ -27,4 +27,10 @@ internal interface IExpectedDeliverables
 
     /// <summary>The ids of the people who ask for the work of <paramref name="task" />, the leads and Dispatchers of its team not among them.</summary>
     Task<IReadOnlySet<long>> ReadAskingPersonIdsAsync(TaskItem task, CancellationToken cancellationToken);
+
+    /// <summary>Does as <see cref="ReadAskingPersonIdsAsync(TaskItem, CancellationToken)" /> for each of <paramref name="tasks" />, by task id, in the same queries however many there are.</summary>
+    Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ReadAskingPersonIdsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
+
+    /// <summary>What the missing Expected deliverables of the tasks with <paramref name="taskIds" /> go by, by task id, as they were last saved.</summary>
+    Task<ILookup<long, ExpectedDeliverableName>> ReadMissingAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 }

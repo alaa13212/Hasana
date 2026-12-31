@@ -104,6 +104,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 IsVerdictChange = item is { Verdict.IsChange: true, MentionPlace: null, Kind: not NoticeKind.WorkRejected },
                 GivenTo = item.GivenTo?.Name,
                 Expected = item.Kind == NoticeKind.ExpectedDeliverableNotNeeded ? new ExpectedDeliverableName(item.ExpectedName, item.ExpectedCarries) : null,
+                MissingExpected = item.MissingExpected ?? [],
                 IsGivenToActor = item.GivenToId is { } givenToId && givenToId == item.ActorId,
             }
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));

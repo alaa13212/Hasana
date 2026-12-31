@@ -233,6 +233,37 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         async Task<ExpectedState> StateAsync() => Assert.Single((await DetailAsync()).Expected.Items).State;
     }
 
+    [Theory]
+    [InlineData("OPEN", false, false)]
+    [InlineData("MERGED", false, false)]
+    [InlineData("OPEN", true, false)]
+    [InlineData("OPEN", true, true)]
+    public async Task Linking_an_approved_pull_request_as_the_last_missing_item_completes_or_returns_the_task_at_once(string state, bool isAskedBefore, bool isHandedOff)
+    {
+        await ConnectAsync();
+        TestWorkspace.Member author = isHandedOff ? _lead : _mona;
+        if (isHandedOff)
+            await HandOffToDesignAsync();
+
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind, Name = "Hero page" }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        if (isAskedBefore)
+        {
+            await author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { Name = "Copy", ReviewerIds = [_sara.Id] }] }, Ct);
+            await _sara.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = (await OnlyAsync()).Id, Round = 1, Verdict = Verdict.Approve }, Ct);
+            Assert.Equal(WorkStatus.InProgress, (await DetailAsync()).Status);
+        }
+
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.State = state;
+        pull.Decision = "APPROVED";
+        await author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url }] }, Ct);
+
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal((isHandedOff ? WorkStatus.InProgress : WorkStatus.Approved, _mona.Id), (detail.Status, detail.Assignee!.Id));
+        Assert.Equal(ExpectedState.Delivered, Assert.Single(detail.Expected.Items).State);
+    }
+
     [Fact]
     public async Task The_Author_whom_GitHub_s_approval_returns_the_task_to_is_told_and_follows_it_again()
     {

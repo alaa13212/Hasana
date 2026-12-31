@@ -1107,4 +1107,10 @@
   <data name="ExpectedDeliverableNotNeededHidden" xml:space="preserve">
     <value>{0} marked something you expect on a private task as not needed</value>
   </data>
+  <data name="TaskCompletedWithMissing" xml:space="preserve">
+    <value>{0} completed {1} with {11} missing</value>
+  </data>
+  <data name="TaskCompletedWithMissingHidden" xml:space="preserve">
+    <value>{0} completed a private task with something you expect missing</value>
+  </data>
 </root>

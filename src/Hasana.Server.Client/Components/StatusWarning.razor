@@ -20,7 +20,7 @@
     [Parameter, EditorRequired]
     public WorkStatus Status { get; set; }
 
-    /// <summary>What waits on open tasks.</summary>
+    /// <summary>What waits on open tasks or misses Expected deliverables.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 

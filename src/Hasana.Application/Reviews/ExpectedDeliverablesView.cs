@@ -12,6 +12,10 @@ public sealed record ExpectedDeliverablesView(IReadOnlyList<ExpectedDeliverableV
     /// <summary>How many are delivered.</summary>
     public ExpectedProgress Progress => ExpectedProgress.Of(Items.Select(item => item.State));
 
+    /// <summary>What those that are needed and not delivered go by.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<ExpectedDeliverableName> MissingNames => Items.Where(item => item.IsMissing).Select(item => item.GoesBy).ToList();
+
     /// <summary>Whether the task lists any.</summary>
     [JsonIgnore]
     public bool HasItems => Items.Count > 0;

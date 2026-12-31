@@ -270,6 +270,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync([new Delivery(notice, [task.AssigneeId!.Value], ShouldIncludeActor: true)], cancellationToken);
     }
 
+    public Task ProduceCompletedAsync(IReadOnlyCollection<CompletedTask> completed, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(completed.SelectMany(done => done.AskingIds.Cast<long?>().Append(done.Task.RequesterId).Distinct(), (done, personId) => new OnePersonNotice(done.Task, NoticeKind.TaskCompleted, personId) { MissingExpected = done.Missing }), cancellationToken);
+
     public Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken) =>
         ProduceToRequestersAsync([task], kind, cancellationToken);
 
@@ -799,7 +802,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         foreach (OnePersonNotice told in notices)
         {
             if (told.PersonId is { } personId)
-                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.ActorId ?? MakerId(), TaskId = told.Task.Id, Expected = told.Expected, At = clock.GetUtcNow() }, [personId]));
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = told.ActorId ?? MakerId(), TaskId = told.Task.Id, Expected = told.Expected, MissingExpected = told.MissingExpected ?? [], At = clock.GetUtcNow() }, [personId]));
         }
 
         await DeliverAsync(deliveries, cancellationToken);
@@ -863,6 +866,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         /// <summary>What the Expected deliverable it tells of goes by; null for none.</summary>
         public ExpectedDeliverableName? Expected { get; init; }
+
+        /// <summary>What the missing Expected deliverables of a completed task go by; null for none.</summary>
+        public IReadOnlyList<ExpectedDeliverableName>? MissingExpected { get; init; }
 
         /// <summary>The id of who did what it tells of; null for whoever makes the change.</summary>
         public long? ActorId { get; init; }

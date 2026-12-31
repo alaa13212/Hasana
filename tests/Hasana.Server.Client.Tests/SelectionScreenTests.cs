@@ -392,6 +392,27 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", 0, "2 selected tasks have expected deliverables missing.")]
+    [InlineData("ar", 0, "في مهمتين محددتين مُخرَجات مطلوبة لم تُسلَّم.")]
+    [InlineData("en", 1, "1 selected task still waits on open blocking tasks. 2 selected tasks have expected deliverables missing.")]
+    public async Task Completing_tasks_with_items_missing_asks_once_with_how_many_they_are(string code, int waiting, string words)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0) { WaitingToCompleteCount = waiting, MissingExpectedCount = 2 });
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-13", "task-14");
+
+        await page.Find("#selection-complete").ClickAsync();
+        Assert.Equal(words, string.Join(' ', page.Find("#selection-status-warning span").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        await page.Find("#selection-status-cancel").ClickAsync();
+        Assert.Empty(SentStatuses());
+
+        await page.Find("#selection-complete").ClickAsync();
+        await page.Find("#selection-status-anyway").ClickAsync();
+        Assert.Equal(WorkStatus.Done, Assert.Single(SentStatuses()).Status);
+    }
+
+    [Theory]
     [InlineData("en", WorkStatus.Done, "2 selected tasks still wait on open blocking tasks.", "Complete anyway")]
     [InlineData("ar", WorkStatus.Done, "ما زالت مهمتان محددتان تنتظران مهام معترضة مفتوحة.", "أكمل على أي حال")]
     [InlineData("en", WorkStatus.InProgress, "1 selected task still waits on open blocking tasks.", "Start anyway")]
@@ -426,7 +447,6 @@ public sealed class SelectionScreenTests : LocalisedContextBase
             await page.Find(status == WorkStatus.InProgress ? "#selection-setinprogress" : "#selection-complete").ClickAsync();
         }
 
-        IReadOnlyList<SelectionStatusForm> SentStatuses() => Server.Sent<ISelectionService, SelectionStatusForm>(service => service.SetStatusAsync(default!, default));
     }
 
     [Theory]
@@ -618,6 +638,8 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     private void AnswerProject(ProjectDetail detail) => Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), detail);
 
     private void AnswerStanding(SelectionStanding standing) => Server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), standing);
+
+    private IReadOnlyList<SelectionStatusForm> SentStatuses() => Server.Sent<ISelectionService, SelectionStatusForm>(service => service.SetStatusAsync(default!, default));
 
     private IRenderedComponent<ShortcutKeys> ShowKeys() => Render<ShortcutKeys>(parameters => parameters.Add(keys => keys.Me, DefaultServerAnswers.ADMIN));
 

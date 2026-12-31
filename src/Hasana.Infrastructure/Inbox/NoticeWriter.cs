@@ -6,6 +6,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.DailyRoutines;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -34,6 +35,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string OUTSIDE_REQUESTS_KEY = "GroupOutsideRequests";
     private const string GIVERS_KEY = "Givers";
     private const string EXPECTED_KEY = "Expected";
+    private const string MISSING_SUFFIX = "WithMissing";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
     private const string ROUTINE_KEY = "DailyRoutineLeft";
@@ -65,13 +67,16 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.TaskGivenAway, GivenTo: null })
             key += TO_TEAM_SUFFIX;
 
+        if (wording.MissingExpected.Count > 0)
+            key += MISSING_SUFFIX;
+
         if (wording is { IsPrivate: true, AccessKind: null })
             return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
 
         if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null, IsOfMyRule: false })
             key += INTAKE_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated(), wording.GivenTo.Isolated(), ExpectedOf(wording, culture).Isolated());
+        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated(), wording.GivenTo.Isolated(), ExpectedOf(wording, culture).Isolated(), MissingOf(wording, culture));
     }
 
     public string WriteGroup(GroupWording wording, Language language)
@@ -120,10 +125,17 @@ internal sealed class NoticeWriter : INoticeWriter
     private static string GiversOf(NamesAndOthers givers, CultureInfo culture)
     {
         string[] names = givers.Names.Select(name => name.Isolated()).ToArray();
-        return givers.Others > 0 ? string.Format(culture, TemplateOf(GIVERS_KEY + OTHERS_SUFFIX + givers.Others.PluralForm(), culture), names[0], names[1], givers.Others)
-            : names.Length == 1 ? names[0]
-            : string.Format(culture, TemplateOf(GIVERS_KEY + names.Length.PluralForm(), culture), names.Cast<object>().ToArray());
+        return givers.Others > 0 ? string.Format(culture, TemplateOf(GIVERS_KEY + OTHERS_SUFFIX + givers.Others.PluralForm(), culture), names[0], names[1], givers.Others) : ListOf(names, culture);
     }
+
+    /// <summary>The isolated <paramref name="names" /> as one line.</summary>
+    private static string ListOf(string[] names, CultureInfo culture) => names.Length switch
+    {
+        0 => string.Empty,
+        1 => names[0],
+        <= NamesAndOthers.MOST_NAMED => string.Format(culture, TemplateOf(GIVERS_KEY + names.Length.PluralForm(), culture), names.Cast<object>().ToArray()),
+        _ => string.Join(TemplateOf(SEPARATOR_KEY, culture), names),
+    };
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team or of the Organisation; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)
@@ -142,7 +154,12 @@ internal sealed class NoticeWriter : INoticeWriter
 
     /// <summary>What the Expected deliverable of a notice goes by, in words when it has no name of its own; null for a notice about none.</summary>
     private static string? ExpectedOf(NoticeWording wording, CultureInfo culture) =>
-        wording.Expected is { } expected ? expected.Name ?? TemplateOf(EXPECTED_KEY + expected.Carries, culture) : null;
+        wording.Expected is { } expected ? NameOf(expected, culture) : null;
+
+    /// <summary>What the missing Expected deliverables of a notice go by, isolated and in one line; empty for none.</summary>
+    private static string MissingOf(NoticeWording wording, CultureInfo culture) => ListOf(wording.MissingExpected.Select(name => NameOf(name, culture).Isolated()).ToArray(), culture);
+
+    private static string NameOf(ExpectedDeliverableName expected, CultureInfo culture) => expected.Name ?? TemplateOf(EXPECTED_KEY + expected.Carries, culture);
 
     private static string TemplateOf(string key, CultureInfo culture) => STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");
 }

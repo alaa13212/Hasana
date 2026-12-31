@@ -66,7 +66,22 @@ internal sealed class ExpectedDeliverables(HasanaDbContext db, ITaskReviews revi
             : await db.ExpectedDeliverables.Where(item => item.TaskId == task.Id && item.AttachmentId != null).Select(item => item.AttachmentId!.Value).ToHashSetAsync(cancellationToken);
 
     public async Task<IReadOnlySet<long>> ReadAskingPersonIdsAsync(TaskItem task, CancellationToken cancellationToken) =>
-        task.AskingPersonIds(await db.ReadHandOffsAsync(task.Id, cancellationToken), await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken));
+        (await ReadAskingPersonIdsAsync([task], cancellationToken))[task.Id];
+
+    public async Task<IReadOnlyDictionary<long, IReadOnlySet<long>>> ReadAskingPersonIdsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken)
+    {
+        if (tasks.Count == 0)
+            return new Dictionary<long, IReadOnlySet<long>>();
+
+        long[] taskIds = tasks.Select(task => task.Id).ToArray();
+        ILookup<long, HandOff> handOffs = (await db.HandOffsOf(taskIds).ToListAsync(cancellationToken)).ToLookup(handOff => handOff.TaskId);
+        ILookup<long, long?> creatorIds = (await db.CreationsOf(taskIds).OrderBy(entry => entry.Id).Select(entry => new { entry.TaskId, entry.ActorId }).ToListAsync(cancellationToken)).ToLookup(entry => entry.TaskId, entry => entry.ActorId);
+        return tasks.ToDictionary(task => task.Id, task => task.AskingPersonIds(handOffs[task.Id].ToList(), creatorIds[task.Id].FirstOrDefault()));
+    }
+
+    public async Task<ILookup<long, ExpectedDeliverableName>> ReadMissingAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken) =>
+        (await db.ExpectedDeliverables.AsNoTracking().Include(item => item.Kind).Where(ExpectedProgress.IS_MISSING).Where(item => taskIds.Contains(item.TaskId)).OrderBy(item => item.Id).ToListAsync(cancellationToken))
+        .ToLookup(item => item.TaskId, item => item.GoesBy);
 
     /// <summary>Whether the caller is of the asking side of <paramref name="task" />, or dispatches the work of its team.</summary>
     private async Task<bool> MayWriteAsync(TaskItem task, CancellationToken cancellationToken)

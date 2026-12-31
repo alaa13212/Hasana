@@ -416,7 +416,7 @@ A saved task of one project or Project template, with its subtasks, that new tas
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:
-The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review; with nobody assigned, the Requester decides, else the person asking.
+The people a task has passed through by hand-off, from its Requester to its assignee; a Forward, return or Claim adds nobody. The person just before the assignee, else the assignee, decides which Review types the task offers, and gets it back once they or their team approved its Work review and no Expected deliverable is missing; with nobody assigned, the Requester decides, else the person asking.
 
 **Follower**:
 A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
@@ -523,7 +523,7 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, one Intake or their own My Tasks, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, which have in common their kind, their day and the person they come from, or the Rules of one project, one Intake or their own My Tasks; outside requests group by their Form. Not every item groups, and one that asks the member for an answer never does.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:

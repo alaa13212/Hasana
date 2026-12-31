@@ -106,9 +106,16 @@ public sealed record TaskDetail(
     [JsonIgnore]
     public bool IsReviewUnread => Review is { Deliverables.Count: 0 };
 
+    /// <summary>How many Expected deliverables are missing, also while only the row of the task is known.</summary>
+    [JsonIgnore]
+    public int MissingExpectedCount => (ToldExpected ?? Expected.Progress).Missing;
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
+
+    /// <summary>What the row of the task tells of its Expected deliverables; null once the task is read.</summary>
+    private ExpectedProgress? ToldExpected { get; init; }
 
     /// <summary>The Appreciations of the task.</summary>
     public AppreciationsView Appreciations { get; init; } = AppreciationsView.NONE;
@@ -130,6 +137,7 @@ public sealed record TaskDetail(
             StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
         {
             Likes = row.Likes,
+            ToldExpected = row.Expected,
             CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
             CanDuplicate = rights?.Allows(TaskActs.Duplicate) == true,
         };

@@ -84,6 +84,16 @@ public static class UserTextExtensions
         _ => NameOf(names.Names[0]),
     };
 
+    /// <summary>Each of <paramref name="names" />, one or more, in one line of words.</summary>
+    public static RenderFragment EveryNameOf(this IStringLocalizer<Strings> localizer, IReadOnlyList<string> names) => names.Count <= NamesAndOthers.MOST_NAMED
+        ? localizer.NamesOf(new NamesAndOthers(names, 0))
+        : builder =>
+        {
+            builder.OpenComponent<UserTextList>(0);
+            builder.AddComponentParameter(1, nameof(UserTextList.Texts), names);
+            builder.CloseComponent();
+        };
+
     /// <summary>
     ///     <paramref name="option" /> as plain text for an option of a list: its name as it is typed, and each text among <paramref name="others" />,
     ///     which fill <c>{1}</c> on, isolated.

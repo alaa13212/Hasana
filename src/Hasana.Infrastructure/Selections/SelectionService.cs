@@ -59,6 +59,7 @@ internal sealed class SelectionService(
             FollowedCount = await reader.CountFollowedAsync(tasks, cancellationToken),
             WaitingToStartCount = reviewed.IdsNotAt(WorkStatus.InProgress).Count(waitingIds.Contains),
             WaitingToCompleteCount = reviewed.IdsNotAt(WorkStatus.Done).Count(waitingIds.Contains),
+            MissingExpectedCount = reviewed.IdsNotAt(WorkStatus.Done).Count(id => reviewed.States[id].Missing.Any()),
             Fields = await reader.ReadFieldsAsync(selectedProjects.SharedIds, cancellationToken),
             Projects = selectedProjects.ListStanding(),
         });

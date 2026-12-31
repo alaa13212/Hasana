@@ -206,6 +206,9 @@ internal interface INoticeProducer
     /// <summary>Does as <see cref="ProduceToRequesterAsync" /> for each of <paramref name="tasks" />, in the same queries however many there are.</summary>
     Task ProduceToRequestersAsync(IReadOnlyCollection<TaskItem> tasks, NoticeKind kind, CancellationToken cancellationToken);
 
+    /// <summary>Tells the Requester of each of <paramref name="completed" /> and those of its asking side it names, all but the caller, that it was completed and what was missing, in the same queries however many there are.</summary>
+    Task ProduceCompletedAsync(IReadOnlyCollection<CompletedTask> completed, CancellationToken cancellationToken);
+
     /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
