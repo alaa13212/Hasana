@@ -13,9 +13,9 @@
 
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" HasBand="!IsTyped && IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
+    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
                RemoveText="@Localizer["RemoveDeliverable"]" OnRemove="() => Remove(index)">
-        @if (!IsTyped && part.TypeId is null && (IsOneOfSeveral || part.Name.Length > 0))
+        @if (part.TypeId is null)
         {
             @NameField(index, part)
         }
@@ -80,7 +80,7 @@
             <NumberField TValue="int?" Id="@($"review-github-approvals-{index}")" Label="@Localizer["GitHubApprovalsAsked"]" Hint="@(part is { Id: null, TypeId: not null } ? null : Localizer["GitHubApprovalsAskedHint"].Value)"
                          @bind-Value="part.ApprovalsAsked"/>
         }
-        @if (!IsTyped && IsOneOfSeveral || part.IsOptional)
+        @if (IsOneOfSeveral || part.IsOptional)
         {
             <ToggleField Id="@($"review-optional-{index}")" Label="@Localizer["OptionalDeliverableToggle"]" Value="part.IsOptional"
                          ValueChanged="isOptional => SetOptional(part, isOptional)" ValueExpression="() => part.IsOptional"/>
@@ -167,9 +167,9 @@
             @Localizer["AddDeliverable"]
         </button>;
 
-    /// <summary>What the deliverable is called, which only several need.</summary>
+    /// <summary>What the deliverable is called, marked optional while it may be left empty.</summary>
     private RenderFragment NameField(int index, DeliverableForm part) =>
-        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableName"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
+        @<TextField Id="@($"review-name-{index}")" Label="@Localizer[IsNameNeeded(part) ? "DeliverableName" : "DeliverableNameOptional"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
 
     /// <summary>The files a new round starts with, and a warning while there are none.</summary>
     private RenderFragment FilesField(int index, DeliverableForm part)
@@ -216,9 +216,12 @@
 
     private static string PartIdOf(int index) => $"deliverable-fields-{index}";
 
-    /// <summary>What heads a deliverable: its Review type, or its place among several.</summary>
+    /// <summary>What heads a deliverable: its Review type, or its place in the request.</summary>
     private string TitleOf(int index, DeliverableForm part) =>
-        part.TypeId is not null ? TypeText(part) : IsOneOfSeveral ? Localizer["DeliverableNumber", index + 1] : Localizer["AskApproval"];
+        part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
+
+    /// <summary>Whether the request is refused while the deliverable has no name: when it is one of several without a Review type, save a pull request, which takes its own.</summary>
+    private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null) > 1;
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()

@@ -8637,6 +8637,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
+        min-block-size: calc(2.65rem + 1px);
         margin-inline: -0.75rem;
         padding-block: 0.25rem;
         padding-inline: 0.75rem 0.25rem;

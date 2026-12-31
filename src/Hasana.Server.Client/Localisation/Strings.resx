@@ -2673,6 +2673,9 @@
   <data name="DeliverableName" xml:space="preserve">
     <value>Deliverable name</value>
   </data>
+  <data name="DeliverableNameOptional" xml:space="preserve">
+    <value>Deliverable name (optional)</value>
+  </data>
   <data name="OptionalDeliverable" xml:space="preserve">
     <value>Optional</value>
   </data>

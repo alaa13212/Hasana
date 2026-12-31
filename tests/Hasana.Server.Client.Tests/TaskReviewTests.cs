@@ -246,7 +246,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#request-approval-open").Click();
 
-        Assert.Empty(pane.FindAll(".asked-part, #review-name-0, #review-optional-0, #remove-deliverable-0, #deliverables-hint"));
+        Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0, #deliverables-hint"));
         Assert.Equal(required, pane.Find("#review-reviewers-0-asked .is-locked .text-muted").TextContent);
         Assert.Empty(pane.FindAll($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
         Assert.Empty(pane.FindAll("#request-approval details"));
@@ -271,6 +271,30 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal([("video", false), ("poster", true)], sent.Select(part => (part.Name, part.IsOptional)));
         Assert.Equal([DefaultServerAnswers.OMAR.Id], sent[0].ReviewerIds);
         Assert.Equal([DefaultServerAnswers.SARA.Id], sent[1].ReviewerIds);
+    }
+
+    [Theory]
+    [InlineData("en", "Deliverable 1", "Deliverable 2", "File")]
+    [InlineData("ar", "المُخرَج 1", "المُخرَج 2", "ملف")]
+    public void A_deliverable_is_headed_by_its_name_or_its_kind_or_its_place(string code, string first, string second, string file)
+    {
+        UseLanguage(code);
+        DeliverableView plain = Deliverable(ReviewOutcome.Pending);
+        DeliverableView ofKind = plain with { Kind = new DeliverableKindSummary(3, string.Empty, DeliverableCarries.File, DeliverableIcon.File) };
+
+        Assert.Equal([first], TitlesOf(plain));
+        Assert.Equal([file], TitlesOf(ofKind));
+        Assert.Equal(["video"], TitlesOf(ofKind with { Name = "video" }));
+        Assert.Equal([first, second], TitlesOf(plain, plain with { Id = 6 }));
+
+        IEnumerable<string> TitlesOf(params DeliverableView[] deliverables)
+        {
+            Reviewed(deliverables);
+            IRenderedComponent<TaskPane> pane = Show();
+            AssertFitsAPhone(pane);
+            Assert.Equal(deliverables[0] is { Kind: not null, Name.Length: > 0 } ? 1 : 0, pane.FindAll($"#deliverable-kind-{DELIVERABLE}").Count);
+            return pane.FindAll(".deliverable-head > h4").Select(title => title.TextContent).ToList();
+        }
     }
 
     [Theory]

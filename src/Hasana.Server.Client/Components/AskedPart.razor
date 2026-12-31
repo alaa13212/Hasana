@@ -1,11 +1,11 @@
-<fieldset id="@Id" class="@(HasBand ? "asked-part" : null)" tabindex="-1" aria-label="@(HasBand ? null : Title)" aria-labelledby="@(HasBand ? TitleId : null)">
-    @if (HasBand)
-    {
-        <div class="asked-part-band">
-            <h4 id="@TitleId"><UserText Text="@Title"/></h4>
+<fieldset id="@Id" class="asked-part" tabindex="-1" aria-labelledby="@TitleId">
+    <div class="asked-part-band">
+        <h4 id="@TitleId"><UserText Text="@Title"/></h4>
+        @if (IsRemovable)
+        {
             <ActionButton Id="@RemoveId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@RemoveText" AriaLabel="@RemoveText" OnClick="OnRemove"/>
-        </div>
-    }
+        }
+    </div>
     @ChildContent
 </fieldset>
 
@@ -18,9 +18,9 @@
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>Whether a band shows the title and the button that removes the part; otherwise only a screen reader gets the title.</summary>
+    /// <summary>Whether the band has a button that removes the part.</summary>
     [Parameter]
-    public bool HasBand { get; set; } = true;
+    public bool IsRemovable { get; set; } = true;
 
     /// <summary>The element id of the button that removes the part.</summary>
     [Parameter, EditorRequired]

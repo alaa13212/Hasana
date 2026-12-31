@@ -22,43 +22,31 @@
 {
     <PageSection Id="task-review" Heading="@Localizer["Review"]" HeadingLevel="3" Class="@Class" Actions="review.Deliverables is [{ IsPending: true, CanAnswer: false, DueDate: not null } dated] ? DueOf(dated) : null">
         <ChildContent>
-            @foreach (DeliverableView deliverable in review.Deliverables)
+            @foreach ((int index, DeliverableView deliverable) in review.Deliverables.Index())
             {
                 DeliverableView read = ReadOf(deliverable);
                 <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(review.Deliverables.Count > 1 ? "deliverable" : "deliverable-only")">
-                    @if (deliverable.Name.Length > 0 || review.Deliverables.Count > 1)
-                    {
-                        <div class="deliverable-head">
-                            <h4 class="text-sm font-semibold">
-                                @if (deliverable.Name.Length > 0)
-                                {
-                                    <UserText Text="@deliverable.Name"/>
-                                }
-                                else
-                                {
-                                    @Localizer.Name(ReviewKind.WorkReview)
-                                }
-                            </h4>
-                            @if (deliverable.IsOptional)
+                    <div class="deliverable-head">
+                        <h4 class="text-sm font-semibold"><UserText Text="@TitleOf(index, deliverable)"/></h4>
+                        @if (deliverable.IsOptional)
+                        {
+                            <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
+                        }
+                        @if (review.Deliverables.Count > 1)
+                        {
+                            @if (!deliverable.CanAnswer)
                             {
-                                <span class="badge badge-ghost badge-sm">@Localizer["OptionalDeliverable"]</span>
+                                @DueOf(deliverable)
                             }
-                            @if (review.Deliverables.Count > 1)
-                            {
-                                @if (!deliverable.CanAnswer)
-                                {
-                                    @DueOf(deliverable)
-                                }
-                                <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="deliverable.Reviewers.Count == 0"/>
-                            }
-                        </div>
-                    }
+                            <ReviewSummary Id="@($"deliverable-state-{deliverable.Id}")" Review="review" Only="deliverable" IsWaitingShown="deliverable.Reviewers.Count == 0"/>
+                        }
+                    </div>
                     @if (deliverable.CanAnswer)
                     {
                         <p id="deliverable-asked-@deliverable.Id" class="@($"review-asked {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@AskedWordsOf(deliverable)</p>
                     }
                     <RoundWords Id="@($"round-words-{deliverable.Id}")" Deliverable="deliverable"/>
-                    @if (deliverable.Kind is { } kind && (deliverable.PullRequest is null || kind.Name.Length > 0))
+                    @if (deliverable.Kind is { } kind && (deliverable.PullRequest is null || kind.Name.Length > 0) && (deliverable.Name.Length > 0 || deliverable.Link.Length > 0))
                     {
                         <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
                     }
@@ -347,6 +335,15 @@
     {
         await OnChanged.InvokeAsync();
         _changing.Remove(deliverableId);
+    }
+
+    /// <summary>What heads a deliverable: its name, or else its kind, or else its place in the review.</summary>
+    private string TitleOf(int index, DeliverableView deliverable)
+    {
+        if (deliverable.Name.Length > 0)
+            return deliverable.Name;
+
+        return deliverable.Kind is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : Localizer["DeliverableNumber", index + 1];
     }
 
     /// <summary>The deliverable's name, or what it is when it has none.</summary>
