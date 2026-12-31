@@ -30,7 +30,10 @@
                     </FormSection>
                 </ChildContent>
                 <Buttons Context="isSending">
-                    <SubmitButton Id="@SubmitId" Class="btn-primary btn-sm" Text="@(SubmitText ?? Title)" IsSending="isSending" IsDisabled="!CanSend"/>
+                    @if (IsSubmitShown)
+                    {
+                        <SubmitButton Id="@SubmitId" Class="btn-primary btn-sm" Text="@(SubmitText ?? Title)" IsSending="isSending" IsDisabled="!CanSend"/>
+                    }
                     <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="CloseAsync"/>
                 </Buttons>
             </RefusalForm>
@@ -91,6 +94,14 @@
     [Parameter]
     public RenderFragment? ButtonContent { get; set; }
 
+    /// <summary>Whether it has a submit button; false for one whose content sends by itself.</summary>
+    [Parameter]
+    public bool IsSubmitShown { get; set; } = true;
+
+    /// <summary>The element id of what opens the form when that is no button of its own, where focus returns; null for its own.</summary>
+    [Parameter]
+    public string? OpenerId { get; set; }
+
     /// <summary>Whether something other than a button of its own opens the form.</summary>
     [Parameter]
     public bool IsOpenedElsewhere { get; set; }
@@ -133,7 +144,7 @@
 
     private bool IsShown => _isOpen && !_isSending;
 
-    private string OpenId => OpenIdOf(Id);
+    private string OpenId => OpenerId ?? OpenIdOf(Id);
 
     private string SubmitId => $"{Id}-submit";
 

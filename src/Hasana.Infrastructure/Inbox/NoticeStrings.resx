@@ -1083,4 +1083,16 @@
   <data name="ExpectedDeliverablesChangedHidden" xml:space="preserve">
     <value>{0} changed what is expected of you on a private task</value>
   </data>
+  <data name="ExpectedDeliverablesHandedOver" xml:space="preserve">
+    <value>{0} handed over the last thing you expect on {1}</value>
+  </data>
+  <data name="ExpectedDeliverablesHandedOverHidden" xml:space="preserve">
+    <value>{0} handed over the last thing you expect on a private task</value>
+  </data>
+  <data name="ExpectedDeliverableNotNeeded" xml:space="preserve">
+    <value>{0} marked something you expect on {1} as not needed</value>
+  </data>
+  <data name="ExpectedDeliverableNotNeededHidden" xml:space="preserve">
+    <value>{0} marked something you expect on a private task as not needed</value>
+  </data>
 </root>

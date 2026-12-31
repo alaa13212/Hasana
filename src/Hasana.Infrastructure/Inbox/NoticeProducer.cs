@@ -211,6 +211,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesChanged, task.AssigneeId), cancellationToken);
 
+    public Task ProduceExpectedHandedOverAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(task, NoticeKind.ExpectedDeliverablesHandedOver, personId)), cancellationToken);
+
+    public Task ProduceExpectedNotNeededAsync(TaskItem task, IReadOnlySet<long> askingPersonIds, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(askingPersonIds.Select(personId => new OnePersonNotice(task, NoticeKind.ExpectedDeliverableNotNeeded, personId)), cancellationToken);
+
     public async Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
         foreach (TaskItem task in await conflicts.AssignedInConflictAsync(taskIds, cancellationToken))

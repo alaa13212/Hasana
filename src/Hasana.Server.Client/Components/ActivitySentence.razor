@@ -124,6 +124,10 @@
         ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
         ActivityKind.ExpectedDeliverableAdded => Localizer.WithUserText("ActivityExpectedDeliverableAdded", ExpectedName),
         ActivityKind.ExpectedDeliverableChanged => Localizer.WithUserText("ActivityExpectedDeliverableChanged", ExpectedName),
+        ActivityKind.ExpectedDeliverableHandedOver => Localizer.WithUserText("ActivityExpectedDeliverableHandedOver", ExpectedName),
+        ActivityKind.ExpectedDeliverableTakenBack => Localizer.WithUserText("ActivityExpectedDeliverableTakenBack", ExpectedName),
+        ActivityKind.ExpectedDeliverableNotNeeded => Localizer.WithUserText("ActivityExpectedDeliverableNotNeeded", ExpectedName, Entry.Reason!),
+        ActivityKind.ExpectedDeliverablePutBack => Localizer.WithUserText("ActivityExpectedDeliverablePutBack", ExpectedName),
         ActivityKind.ExpectedDeliverableRemoved => Localizer.WithUserText("ActivityExpectedDeliverableRemoved", ExpectedName),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };

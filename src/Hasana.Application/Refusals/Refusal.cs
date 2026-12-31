@@ -1953,4 +1953,22 @@ public enum Refusal
 
     /// <summary>The assignee of a task does not approve what they hand over on it.</summary>
     AssigneeNotApprover,
+
+    /// <summary>An Expected deliverable that is handed over is taken back before anything else is done with it.</summary>
+    ExpectedDeliverableHandedOver,
+
+    /// <summary>An Expected deliverable marked Not needed is put back before it is handed over.</summary>
+    ExpectedDeliverableNotNeeded,
+
+    /// <summary>An Expected deliverable that somebody approves, or a Pull request, is not handed over without a review.</summary>
+    ExpectedDeliverableNeedsReview,
+
+    /// <summary>Only the asking side of a task, the lead and Dispatchers of its team or a team above it, and whoever marked an Expected deliverable Not needed, put it back.</summary>
+    ExpectedDeliverablePutBackNotAllowed,
+
+    /// <summary>An Expected deliverable is marked Not needed with a reason.</summary>
+    MissingNotNeededReason,
+
+    /// <summary>The reason an Expected deliverable is Not needed is longer than the limit.</summary>
+    NotNeededReasonTooLong,
 }

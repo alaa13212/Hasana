@@ -1,0 +1,130 @@
+@using Hasana.Application.Attachments
+@using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Item.Kind is not { } kind)
+{
+    <ActionButton Id="@Id" Class="btn-outline btn-sm" Text="@Localizer["MarkDelivered"]" AriaLabel="@Localizer["MarkNamedDelivered", Localizer.ExpectedName(Item.GoesBy).Isolated()]"
+                  OnClick="() => OnHandOver.InvokeAsync((new HandOverForm(Key), HandedOverView.NOTHING))"/>
+}
+else if (kind.Carries == DeliverableCarries.File && !IsInForm)
+{
+    @Adder
+}
+else
+{
+    <InlineForm Id="@Id" Title="@Localizer["AddNamed", KindName.Isolated()]" ButtonClass="btn-outline btn-sm" ButtonContent="Face" SubmitText="@Localizer["Add"]" IsSubmitShown="kind.Carries == DeliverableCarries.Link" Model="Link" Send="Send"
+                FocusId="@(kind.Carries == DeliverableCarries.Link ? $"{Id}-url" : $"{Id}-upload-file")" IsUnsaved="() => Link.Url.Length + Link.Name.Length > 0" OnOpening="() => OnOpen.InvokeAsync(true)" OnClosed="() => OnOpen.InvokeAsync(false)" OnAccepted="AcceptedAsync">
+        @if (kind.Carries == DeliverableCarries.Link)
+        {
+            <TextField Id="@($"{Id}-url")" Label="@Localizer["LinkAddress"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr" MaxLength="Attachment.MAX_URL_LENGTH"
+                       HintWords="@(kind.LinkHost.Length > 0 ? Localizer.WithUserText("DeliverableLinkOnHost", kind.LinkHost) : null)" @bind-Value="Link.Url"/>
+            <TextField Id="@($"{Id}-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="Link.Name"/>
+        }
+        else
+        {
+            @Adder
+        }
+        @if (HasPicks)
+        {
+            <div class="expected-picks" role="group" aria-labelledby="@($"{Id}-picks")">
+                <span id="@($"{Id}-picks")" class="label">@Localizer["AlreadyOnTask"]</span>
+                @foreach (AttachmentView attachment in Attachments)
+                {
+                    <ActionButton @key="attachment.Id" Id="@($"{Id}-attachment-{attachment.Id}")" Class="btn-ghost btn-sm" Text="@attachment.Name" OnClick="() => OnHandOver.InvokeAsync((new HandOverForm(Key, AttachmentId: attachment.Id), HandedOverView.From(attachment)))">
+                        <Icon Name="attachment.ToIconName()" Class="size-4 shrink-0"/>
+                        <span class="truncate"><UserText Text="@attachment.Name"/></span>
+                    </ActionButton>
+                }
+                @foreach (DeliverableView deliverable in Deliverables)
+                {
+                    <ActionButton @key="deliverable" Id="@($"{Id}-deliverable-{deliverable.Id}")" Class="btn-ghost btn-sm" Text="@NameOf(deliverable)" OnClick="() => OnHandOver.InvokeAsync((new HandOverForm(Key, DeliverableId: deliverable.Id), HandedOverView.From(deliverable)))">
+                        <Icon Name="IconName.Checks" Class="size-4 shrink-0"/>
+                        <span class="truncate"><UserText Text="@NameOf(deliverable)"/></span>
+                    </ActionButton>
+                }
+            </div>
+        }
+    </InlineForm>
+}
+
+@code {
+    /// <summary>Whether the file on its way was picked in the form that also lists what is on the task; null while none is on its way.</summary>
+    private bool? _isUploadingInForm;
+
+    /// <summary>The element id, which the ids of its fields and buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The missing Expected deliverable.</summary>
+    [Parameter, EditorRequired]
+    public ExpectedDeliverableView Item { get; set; } = null!;
+
+    /// <summary>Its task, whose attachments and approved Deliverables it may be handed over as.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The link being typed for it.</summary>
+    [Parameter, EditorRequired]
+    public NewLinkForm Link { get; set; } = null!;
+
+    /// <summary>Sends the link to the server, failing with the reason it is refused for.</summary>
+    [Parameter, EditorRequired]
+    public Func<NewLinkForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs with what the person picks to hand it over as, and how that shows.</summary>
+    [Parameter]
+    public EventCallback<(HandOverForm Form, HandedOverView Shown)> OnHandOver { get; set; }
+
+    /// <summary>Runs with whether its form is open, as it opens and closes.</summary>
+    [Parameter]
+    public EventCallback<bool> OnOpen { get; set; }
+
+    /// <summary>Runs once the server took a file or a link, or refused a file.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private ExpectedDeliverableKey Key => new(Detail.Id, Item.Id);
+
+    private string KindName => Item.Kind is { } kind ? Localizer.KindName(kind.Carries, kind.Name) : string.Empty;
+
+    private IEnumerable<AttachmentView> Attachments => (Detail.Attachments ?? []).Where(Item.Takes);
+
+    private IEnumerable<DeliverableView> Deliverables => (Detail.Review?.Deliverables ?? []).Where(Item.Takes);
+
+    private bool HasPicks => Attachments.Any() || Deliverables.Any();
+
+    /// <summary>Whether a file is picked in the form that also lists what is on the task.</summary>
+    private bool IsInForm => _isUploadingInForm ?? HasPicks;
+
+    /// <summary>The words that say what to add, with the item's own name for a screen reader.</summary>
+    private RenderFragment Face => __builder =>
+    {
+        <span>@Localizer.WithUserText("AddNamed", KindName)</span>
+        @if (Item.Name.Length > 0)
+        {
+            <span class="sr-only">@(" ")@Localizer.WithUserText("ForNamed", Item.Name)</span>
+        }
+    };
+
+    private RenderFragment Adder => __builder =>
+    {
+        <AttachmentAdder Id="@(IsInForm ? $"{Id}-upload" : Id)" Offer="AttachmentOffer.Files" IsSingle="true" FileFace="@(IsInForm ? null : Face)" FileClass="btn-outline btn-sm" Place="@(new AttachmentPlace { TaskId = Detail.Id, ExpectedDeliverableId = Item.Id })"
+                         OnSending="isSending => _isUploadingInForm = isSending ? IsInForm : null" OnChanged="OnChanged"/>
+    };
+
+    private async Task AcceptedAsync()
+    {
+        await OnOpen.InvokeAsync(false);
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>What <paramref name="deliverable" /> is told from others by.</summary>
+    private static string NameOf(DeliverableView deliverable) =>
+        deliverable.Name.Length > 0 ? deliverable.Name : deliverable.Link.Length > 0 ? deliverable.Link : deliverable.Rounds[^1].Attachments is [var first, ..] ? first.Name : string.Empty;
+}

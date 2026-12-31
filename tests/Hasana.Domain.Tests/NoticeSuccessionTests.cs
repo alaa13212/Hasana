@@ -29,6 +29,7 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.ReviewRequested, NoticeKind.ReviewFilesChanged)]
     [InlineData(NoticeKind.ReviewFilesChanged, NoticeKind.ReviewFilesChanged)]
     [InlineData(NoticeKind.ExpectedDeliverablesChanged, NoticeKind.ExpectedDeliverablesChanged)]
+    [InlineData(NoticeKind.ExpectedDeliverablesHandedOver, NoticeKind.ExpectedDeliverablesHandedOver)]
     [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleSkipsAction)]
     [InlineData(NoticeKind.RuleSkipsAction, NoticeKind.RuleStopped)]
     [InlineData(NoticeKind.RuleStopped, NoticeKind.RuleSkipsAction)]
@@ -46,6 +47,7 @@ public sealed class NoticeSuccessionTests
     [InlineData(NoticeKind.PastTargetFinish, NoticeKind.StatusLate)]
     [InlineData(NoticeKind.MentionedYou, NoticeKind.MentionedYou)]
     [InlineData(NoticeKind.TaskCommented, NoticeKind.MentionedYou)]
+    [InlineData(NoticeKind.ExpectedDeliverableNotNeeded, NoticeKind.ExpectedDeliverableNotNeeded)]
     public void What_asks_for_something_else_or_more_stays(NoticeKind earlier, NoticeKind later) =>
         Assert.False(NoticeSuccession.IsReplacedBy(ItemOf(earlier), ItemOf(later)));
 

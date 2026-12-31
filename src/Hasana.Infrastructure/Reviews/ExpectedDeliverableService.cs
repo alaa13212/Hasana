@@ -5,6 +5,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -24,8 +25,10 @@ internal sealed class ExpectedDeliverableService(
     IWorkChanges changes,
     ITaskAccess tasks,
     IExpectedDeliverables expected,
+    IExpectedHandOver handOver,
     IDeliverableKinds kinds,
     ITaskReviewers reviewers,
+    ITaskReviews reviews,
     IActivityLog activity,
     INoticeProducer notices,
     IChangeActor actor,
@@ -34,7 +37,7 @@ internal sealed class ExpectedDeliverableService(
     public Task<ExpectedDeliverableOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        if (await expected.FindBarAsync(task, cancellationToken) is not null)
+        if ((await ReadViewerAsync(task, cancellationToken)).CheckAdd() is not null)
             return ExpectedDeliverableOptions.NONE;
 
         IReadOnlyList<DeliverableKind> offered = (await kinds.ReadOfferedAsync(task, cancellationToken)).Offered;
@@ -45,11 +48,11 @@ internal sealed class ExpectedDeliverableService(
     public async Task SaveAsync(ExpectedDeliverableForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await ChangeAsync(form.TaskId, async task =>
+        await ChangeAsync(form.TaskId, async (task, viewer) =>
         {
-            ExpectedDeliverable item = form.Id is { } id
-                ? await FindAsync(task.Id, id, cancellationToken) ?? throw new RefusedException(Refusal.UnknownExpectedDeliverable)
-                : await AddAsync(task, cancellationToken);
+            viewer.CheckAdd().ThrowIfDenied();
+            ExpectedDeliverable item = form.Id is { } id ? await RequireAsync(task.Id, id, cancellationToken) : await AddAsync(task, cancellationToken);
+            item.CheckChange(viewer).ThrowIfDenied();
             if (form.Id is not null && form.Before != item.Values)
                 throw new RefusedException(Refusal.ExpectedDeliverableChangedMeanwhile);
 
@@ -66,27 +69,96 @@ internal sealed class ExpectedDeliverableService(
         }, cancellationToken);
     }
 
-    public Task RemoveAsync(RemoveExpectedDeliverableForm form, CancellationToken cancellationToken) => ChangeAsync(form.TaskId, async task =>
+    public Task RemoveAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => ChangeAsync(key.TaskId, async (task, viewer) =>
     {
-        if (await FindAsync(task.Id, form.Id, cancellationToken) is not { } item)
+        viewer.CheckAdd().ThrowIfDenied();
+        if (await expected.FindAsync(task.Id, key.Id, cancellationToken) is not { } item)
             return;
 
+        item.CheckChange(viewer).ThrowIfDenied();
         db.ExpectedDeliverables.Remove(item);
-        activity.Record(task, await EntryOfAsync(item, ActivityKind.ExpectedDeliverableRemoved, cancellationToken));
+        activity.Record(task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableRemoved, item.GoesBy));
         await notices.ProduceExpectedChangedAsync(task, cancellationToken);
     }, cancellationToken);
 
-    /// <summary>Runs <paramref name="decide" /> on the task with <paramref name="taskId" /> when the caller may change its Expected deliverables now.</summary>
-    private Task ChangeAsync(long taskId, Func<TaskItem, Task> decide, CancellationToken cancellationToken) => changes.ChangeTaskAsReaderAsync(taskId, async task =>
+    public Task HandOverAsync(HandOverForm form, CancellationToken cancellationToken) => ChangeAsync(form.Expected, async (item, viewer) =>
     {
-        if (await expected.FindBarAsync(task, cancellationToken) is { } bar)
-            throw new RefusedException(bar);
+        item.CheckHandOver(viewer).ThrowIfDenied();
+        if (form.DeliverableId is { } deliverableId)
+            item.HandOver(await RequireFinishedAsync(item, deliverableId, cancellationToken));
+        else if (form.AttachmentId is not null || item.Kind is not null)
+        {
+            await handOver.HandOverAsync(item, await RequireAttachmentAsync(item.TaskId, form.AttachmentId, cancellationToken), cancellationToken);
+            return;
+        }
+        else
+            item.HandOver();
 
-        await decide(task);
+        await handOver.FollowUpAsync(item, cancellationToken);
     }, cancellationToken);
 
-    private Task<ExpectedDeliverable?> FindAsync(long taskId, long id, CancellationToken cancellationToken) =>
-        db.ExpectedDeliverables.Include(item => item.Kind).SingleOrDefaultAsync(item => item.Id == id && item.TaskId == taskId, cancellationToken);
+    public Task TakeBackAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => ChangeAsync(key, (item, viewer) =>
+    {
+        item.CheckTakeBack(viewer).ThrowIfDenied();
+        if (item.State != ExpectedState.Delivered)
+            return Task.CompletedTask;
+
+        item.Miss();
+        activity.Record(item.Task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableTakenBack, item.GoesBy));
+        return Task.CompletedTask;
+    }, cancellationToken);
+
+    public async Task MarkNotNeededAsync(NotNeededForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await ChangeAsync(new ExpectedDeliverableKey(form.TaskId, form.Id), async (item, viewer) =>
+        {
+            item.CheckMarkNotNeeded(viewer).ThrowIfDenied();
+            string reason = form.Reason.Trim();
+            item.MarkNotNeeded(reason, actor.RequirePersonId());
+            activity.Record(item.Task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverableNotNeeded, item.GoesBy) with { Reason = reason });
+            await notices.ProduceExpectedNotNeededAsync(item.Task, await expected.ReadAskingPersonIdsAsync(item.Task, cancellationToken), cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task PutBackAsync(ExpectedDeliverableKey key, CancellationToken cancellationToken) => ChangeAsync(key, async (item, viewer) =>
+    {
+        if (item.State != ExpectedState.NotNeeded)
+            return;
+
+        item.CheckPutBack(viewer).ThrowIfDenied();
+        item.Miss();
+        activity.Record(item.Task, ActivityChange.OfExpected(ActivityKind.ExpectedDeliverablePutBack, item.GoesBy));
+        await notices.ProduceExpectedChangedAsync(item.Task, cancellationToken);
+    }, cancellationToken);
+
+    /// <summary>Runs <paramref name="decide" /> on the task with <paramref name="taskId" /> the caller may read, and on what they may do with its Expected deliverables.</summary>
+    private Task ChangeAsync(long taskId, Func<TaskItem, ExpectedViewer, Task> decide, CancellationToken cancellationToken) =>
+        changes.ChangeTaskAsReaderAsync(taskId, async task => await decide(task, await ReadViewerAsync(task, cancellationToken)), cancellationToken);
+
+    /// <summary>Runs <paramref name="decide" /> on the Expected deliverable <paramref name="key" /> names, with its task and kind loaded, and on what the caller may do.</summary>
+    private Task ChangeAsync(ExpectedDeliverableKey key, Func<ExpectedDeliverable, ExpectedViewer, Task> decide, CancellationToken cancellationToken) =>
+        ChangeAsync(key.TaskId, async (task, viewer) => await decide(await RequireAsync(task.Id, key.Id, cancellationToken), viewer), cancellationToken);
+
+    private async Task<ExpectedViewer> ReadViewerAsync(TaskItem task, CancellationToken cancellationToken) =>
+        await expected.ReadViewerAsync(task, await tasks.CanChangeAsync(task, cancellationToken), cancellationToken);
+
+    private async Task<ExpectedDeliverable> RequireAsync(long taskId, long id, CancellationToken cancellationToken) =>
+        await expected.FindAsync(taskId, id, cancellationToken) ?? throw new RefusedException(Refusal.UnknownExpectedDeliverable);
+
+    /// <summary>The attachment with <paramref name="attachmentId" /> on the task itself, unless the malware scanner holds it back.</summary>
+    private async Task<Attachment> RequireAttachmentAsync(long taskId, long? attachmentId, CancellationToken cancellationToken) =>
+        await db.Attachments.SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.TaskId == taskId && !attachment.IsDraft && attachment.CommentId == null && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null
+                                                                && (attachment.Scan == ScanState.Ready || attachment.Scan == ScanState.Scanning), cancellationToken)
+        ?? throw new RefusedException(Refusal.UnknownAttachment);
+
+    /// <summary>The Deliverable with <paramref name="deliverableId" /> of the task of <paramref name="item" />, which is approved and holds what its kind carries.</summary>
+    private async Task<Deliverable> RequireFinishedAsync(ExpectedDeliverable item, long deliverableId, CancellationToken cancellationToken)
+    {
+        WorkReview? review = (await reviews.FindStateAsync(item.Task, cancellationToken)).Work;
+        return review?.Deliverables.SingleOrDefault(deliverable => deliverable.Id == deliverableId && item.Kind is { } kind && kind.Carried.Takes(FinishedWork.Of(deliverable)))
+               ?? throw new RefusedException(Refusal.UnknownDeliverable);
+    }
 
     private async Task<ExpectedDeliverable> AddAsync(TaskItem task, CancellationToken cancellationToken)
     {
@@ -148,7 +220,7 @@ internal sealed class ExpectedDeliverableService(
     {
         DeliverableKind? expectedKind = item.KindId is { } kindId ? await db.DeliverableKinds.FindAsync([kindId], cancellationToken) : null;
         ExpectedDeliverableName name = ExpectedDeliverableName.Of(item.Name, expectedKind is null ? null : (expectedKind.Name, expectedKind.Carries));
-        return new ActivityChange(kind, name.Carries?.ToString(), name.Name);
+        return ActivityChange.OfExpected(kind, name);
     }
 
     /// <summary>What a form writes on an item of a task.</summary>

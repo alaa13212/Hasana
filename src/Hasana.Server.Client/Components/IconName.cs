@@ -169,4 +169,5 @@ public enum IconName
     Appearance,
     World,
     Split,
+    Minus,
 }

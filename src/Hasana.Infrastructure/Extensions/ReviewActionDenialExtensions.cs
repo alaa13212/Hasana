@@ -5,13 +5,6 @@ namespace Hasana.Infrastructure.Extensions;
 
 internal static class ReviewActionDenialExtensions
 {
-    /// <summary>Throws a <see cref="RefusedException" /> when <paramref name="denial" /> is present.</summary>
-    public static void ThrowIfDenied(this ReviewActionDenial? denial)
-    {
-        if (denial is { } reason)
-            throw new RefusedException(reason.ToRefusal());
-    }
-
     /// <summary>The <see cref="Refusal" /> that <paramref name="denial" /> stands for.</summary>
     public static Refusal ToRefusal(this ReviewActionDenial denial) =>
         denial switch

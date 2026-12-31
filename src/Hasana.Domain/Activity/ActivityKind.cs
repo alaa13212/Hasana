@@ -248,4 +248,16 @@ public enum ActivityKind
 
     /// <summary>An Expected deliverable was removed, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
     ExpectedDeliverableRemoved,
+
+    /// <summary>An Expected deliverable was handed over, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableHandedOver,
+
+    /// <summary>An Expected deliverable that was handed over was taken back, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverableTakenBack,
+
+    /// <summary>An Expected deliverable was marked Not needed, with the values of <see cref="ExpectedDeliverableAdded" /> and the reason given.</summary>
+    ExpectedDeliverableNotNeeded,
+
+    /// <summary>An Expected deliverable marked Not needed was put back, with the values of <see cref="ExpectedDeliverableAdded" />.</summary>
+    ExpectedDeliverablePutBack,
 }

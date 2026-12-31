@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace Hasana.Application.Attachments;
 
 /// <summary>
-///     Where an attachment goes: on the task itself unless it is for a comment or review request not sent yet, or names a deliverable or a Decision
+///     Where an attachment goes: on the task itself, handed over there as an Expected deliverable when it names one, unless it is for a comment or review request not sent yet, or names a deliverable or a Decision
 ///     request, whose current round it goes on. One that names a project, a Form, a Task template, a Private note, a goal or a project template goes there and names nothing else.
 /// </summary>
 public sealed class AttachmentPlace
@@ -44,9 +46,16 @@ public sealed class AttachmentPlace
     /// <summary>Whether it is added as a Text picture.</summary>
     public bool IsTextPicture => IsInText || (GoalId ?? ProjectTemplateId) is not null;
 
+    /// <summary>Whether it goes on the task itself and not on a comment, a round or anything else.</summary>
+    [JsonIgnore]
+    public bool IsOnTaskItself => !IsUnsentOnTask && !IsInText && (ProjectId ?? RecordedDecisionId ?? FormId ?? TaskTemplateId ?? PrivateNoteId ?? GoalId ?? ProjectTemplateId ?? DeliverableId ?? DecisionRequestId) is null;
+
     public long? DeliverableId { get; set; }
 
     public long? DecisionRequestId { get; set; }
+
+    /// <summary>The Expected deliverable of the task it is handed over as, while it goes on the task itself; null for none.</summary>
+    public long? ExpectedDeliverableId { get; set; }
 
     /// <summary>The number of the round on the caller's screen; a round that is no longer current is refused.</summary>
     public int? Round { get; set; }

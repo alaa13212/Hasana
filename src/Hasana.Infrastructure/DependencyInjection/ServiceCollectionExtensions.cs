@@ -400,6 +400,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReviewTypes, ReviewTypes>();
         services.AddScoped<IDeliverableKinds, DeliverableKinds>();
         services.AddScoped<IExpectedDeliverables, ExpectedDeliverables>();
+        services.AddScoped<IExpectedHandOver, ExpectedHandOver>();
         services.AddScoped<IExpectedDeliverableService, ExpectedDeliverableService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITaskReviewers, TaskReviewers>();

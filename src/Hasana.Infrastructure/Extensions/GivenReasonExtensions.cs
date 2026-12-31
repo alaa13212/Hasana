@@ -22,6 +22,6 @@ internal static class GivenReasonExtensions
             {
                 item.Id,
                 Reason = db.TaskActivities.Where(entry => entry.TaskId == item.TaskId && kinds.Contains(entry.Kind) && entry.At <= item.CreatedAt).OrderByDescending(entry => entry.Id)
-                    .Select(entry => REASONED.Contains(entry.Kind) ? entry.To : entry.Kind == ActivityKind.DueDateChanged ? entry.Reason : null).FirstOrDefault(),
+                    .Select(entry => REASONED.Contains(entry.Kind) ? entry.Reason ?? entry.To : entry.Kind == ActivityKind.DueDateChanged ? entry.Reason : null).FirstOrDefault(),
             }).ToDictionaryAsync(item => item.Id, item => item.Reason, cancellationToken);
 }
