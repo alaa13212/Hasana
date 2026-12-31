@@ -2734,7 +2734,7 @@
     <value>أبقِ مُخرَجًا واحدًا على الأقل غير اختياري.</value>
   </data>
   <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
-    <value>يوجد مُخرَجان بالاسم نفسه.</value>
+    <value>يوجد مُخرَجان بالاسم نفسه أو لطلب الدمج نفسه.</value>
   </data>
   <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
     <value>اسم المُخرَج طويل جدًا.</value>

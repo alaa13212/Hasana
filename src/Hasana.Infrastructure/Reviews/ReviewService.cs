@@ -619,7 +619,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             DeliverableTerms terms = links.ContainsKey(next.Form)
                 ? PullRequestTermsOf(next)
                 : TermsOf(next, new Seating(requirement.SeatsOn(next.Item?.Deliverable, new OwnWork(task, next.Item).OwnersWith(authorId)), authorId));
-            return (next, terms with { IsTyped = next.Item is not null });
+            return (next, terms with { IsTyped = next.Item is not null, Pull = links.GetValueOrDefault(next.Form)?.Address });
         }).ToList();
         Require([.. asked.Select(pair => pair.Terms), .. (state.Work?.Deliverables ?? []).Except(askedAgain).Select(standing => StandingTermsOf(standing, state.ExpectedAs(standing)))]);
         HashSet<long> kept = await ReadOwnApproversAsync(task, named.Select(next => (next.Item, (IEnumerable<long>)next.Form.ReviewerIds)).ToList(), cancellationToken);
@@ -660,6 +660,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
                 : TermsOf(next, new Seating(existing?.PullRequest is null ? requirement.SeatsOn(existing, new OwnWork(task, item).OwnersWith(authorId)) : [], authorId));
             new OwnWork(task, item).RequireOthers(existing is { Outcome: ReviewOutcome.Approved } ? deliverableForm.ReviewerIds.Where(id => !existing.IsReviewer(id)).ToList() : deliverableForm.ReviewerIds);
 
+            terms = terms with { Pull = links.GetValueOrDefault(deliverableForm)?.Address ?? existing?.PullRequest?.Address };
             if (item is not null)
                 terms = terms with { IsOptional = item.State == ExpectedState.NotNeeded && existing!.IsOptional };
 
@@ -763,11 +764,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(snapshot, cancellationToken));
     }
 
-    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type or an Expected deliverable, also one that let go of it, names it.</summary>
+    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on what a review has twice: nothing when a type or an Expected deliverable, also one that let go of it, names it.</summary>
     /// <param name="standing">A deliverable the review has.</param>
     /// <param name="item">The Expected deliverable that stands as it; null for none.</param>
     private static DeliverableTerms StandingTermsOf(Deliverable standing, ExpectedDeliverable? item) =>
-        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.IsLetGo || item is not null);
+        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.IsLetGo || item is not null, Pull: standing.PullRequest?.Address);
 
     /// <summary>What a pull request asks of GitHub.</summary>
     /// <param name="asked">The pull request.</param>

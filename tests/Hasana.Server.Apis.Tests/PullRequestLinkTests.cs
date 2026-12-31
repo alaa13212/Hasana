@@ -142,6 +142,19 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task One_pull_request_is_not_asked_twice_in_a_review_without_a_name()
+    {
+        GitHub.Pull(7);
+        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => RequestAsync(_task, Linked(7), Linked(7)));
+        await RequestAsync(_task, Linked(7), Linked(8));
+
+        DeliverableForm[] standing = await StandingFormsAsync();
+        await AssertRefusedUnaskedAsync(Refusal.DuplicateDeliverableName, () => ChangeAsync([.. standing, Linked(7)]));
+        await ChangeAsync([.. standing, Linked(9)]);
+        Assert.Equal(3, (await StandingFormsAsync()).Length);
+    }
+
+    [Fact]
     public async Task GitHub_is_not_asked_for_a_round_that_cannot_start()
     {
         GitHub.Pull(7);

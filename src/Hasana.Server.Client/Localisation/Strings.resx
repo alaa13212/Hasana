@@ -2734,7 +2734,7 @@
     <value>Keep at least one deliverable that is not optional.</value>
   </data>
   <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
-    <value>Two deliverables have the same name.</value>
+    <value>Two deliverables have the same name or are the same pull request.</value>
   </data>
   <data name="RefusalDeliverableNameTooLong" xml:space="preserve">
     <value>That deliverable name is too long.</value>
