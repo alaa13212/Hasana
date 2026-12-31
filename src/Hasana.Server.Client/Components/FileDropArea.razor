@@ -1,0 +1,44 @@
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@inject IBrowserFiles Files
+
+@if (Hint is not null)
+{
+    <div class="file-drop-hint" aria-hidden="true"><p><Icon Name="IconName.Paperclip" Class="size-4"/>@Hint</p></div>
+}
+
+@code {
+    private IAsyncDisposable? _drops;
+    private bool _isDisposed;
+
+    /// <summary>The element id of the part of the page that takes files, save where an editor or another such part inside it does; it holds this component when there is a <see cref="Hint" />.</summary>
+    [Parameter, EditorRequired]
+    public string AreaId { get; set; } = string.Empty;
+
+    /// <summary>What dropping does, shown while files are held over the area; null for its outline alone.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>Takes the files dropped.</summary>
+    [Parameter, EditorRequired]
+    public Func<IReadOnlyList<OfferedFile>, Task> OnDropped { get; set; } = null!;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_drops is not null)
+            await _drops.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        IAsyncDisposable drops = await Files.WatchDropsAsync(AreaId, files => InvokeAsync(() => OnDropped(files)));
+        if (_isDisposed)
+            await drops.DisposeAsync();
+        else
+            _drops = drops;
+    }
+}

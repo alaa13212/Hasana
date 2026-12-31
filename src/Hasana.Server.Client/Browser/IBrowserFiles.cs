@@ -22,4 +22,10 @@ public interface IBrowserFiles
 
     /// <summary>Sends a <paramref name="file" />, telling <paramref name="sent" /> how many percent of it were sent, and forgets it.</summary>
     Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent);
+
+    /// <summary>
+    ///     Runs <paramref name="dropped" /> with files dropped from the computer on the element with <paramref name="areaId" />, which are kept as <see cref="TakeAsync" />
+    ///     keeps them, until the answer is disposed. An editor, a dialog or another such element inside it takes its own.
+    /// </summary>
+    Task<IAsyncDisposable> WatchDropsAsync(string areaId, Func<IReadOnlyList<OfferedFile>, Task> dropped);
 }

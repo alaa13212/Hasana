@@ -1,0 +1,30 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Files.Count > 0)
+{
+    <ul id="@Id" class="editor-uploads">
+        @foreach (OfferedFile file in Files)
+        {
+            <li @key="file.Key">
+                <UserText Text="@file.Name"/>
+                <progress class="progress progress-primary" max="100" value="@(file == Files[0] ? Percent : 0)" aria-label="@Localizer["UploadingNamed", file.Name.Isolated()]"></progress>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The list's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The files on their way, the one being sent first; nothing shows when there are none.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<OfferedFile> Files { get; set; } = [];
+
+    /// <summary>How many percent of the first file were sent.</summary>
+    [Parameter, EditorRequired]
+    public int Percent { get; set; }
+}

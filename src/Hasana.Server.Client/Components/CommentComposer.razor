@@ -30,7 +30,7 @@
     {
         <PersonAvatar PersonId="me.Id" Name="@me.Name"/>
     }
-    <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
+    <fieldset id="@BOX_ID" class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
         @if (_form.HasAttachments)
         {
             <ul id="comment-files" class="composer-attachments">
@@ -65,11 +65,14 @@
             }
         </div>
     </fieldset>
+    <FileDropArea AreaId="@BOX_ID" OnDropped="files => _editor!.DropFilesAsync(files)"/>
 </div>
 
 @code {
     /// <summary>The element id of the box the comment is written in.</summary>
     public const string FIELD_ID = "comment-body";
+
+    private const string BOX_ID = "comment-box";
 
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();

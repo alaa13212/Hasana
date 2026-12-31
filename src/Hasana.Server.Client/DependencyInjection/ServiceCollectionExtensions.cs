@@ -19,6 +19,7 @@ using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Triage;
 using Hasana.Server.Client.Undo;
+using Hasana.Server.Client.Uploads;
 using Hasana.Server.Client.Viewing;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -51,6 +52,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<IBrowserPush, BrowserPush>();
         services.AddScoped<IBrowserFiles, BrowserFiles>();
+        services.AddScoped<ITaskUploads, TaskUploads>();
         services.AddSingleton<IBrowserRobotCheck, BrowserRobotCheck>();
         services.AddSingleton<IBrowserViewer, BrowserViewer>();
         services.AddScoped<IViewerRequests, ViewerRequests>();
