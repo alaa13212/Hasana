@@ -102,6 +102,7 @@ public sealed class NamedItemsTests
         [typeof(TriageRights)] = Of(),
         [typeof(DeliverableView)] = Of((nameof(DeliverableView.Name), OF_COPY), (nameof(DeliverableView.Link), OF_COPY)),
         [typeof(ReviewerView)] = Of(),
+        [typeof(StalledRequest)] = Of(),
         [typeof(ReviewRoundView)] = Of((nameof(ReviewRoundView.Note), OF_COPY)),
         [typeof(ReviewDeclineView)] = Of((nameof(ReviewDeclineView.Reason), OF_COPY)),
         [typeof(VerdictNames)] = Of((nameof(VerdictNames.Approve), OF_COPY), (nameof(VerdictNames.RequestChanges), OF_COPY), (nameof(VerdictNames.Reject), OF_COPY)),
