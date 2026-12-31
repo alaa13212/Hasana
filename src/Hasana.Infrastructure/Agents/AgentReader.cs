@@ -66,7 +66,8 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.IsMilestone,
             AgentLikes.From(detail.Likes),
             given[taskId].Select(AgentAppreciation.From).ToList(),
-            await ReadDecisionRequestsAsync(detail, cancellationToken));
+            await ReadDecisionRequestsAsync(detail, cancellationToken),
+            AgentExpectedDeliverables.Of(detail));
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)

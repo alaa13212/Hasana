@@ -112,6 +112,7 @@ public sealed class WorkReview : ITaskScoped
         {
             Number = deliverable.Rounds.Count + 1,
             AuthorId = start.AuthorId,
+            IsByAgent = start.IsByAgent,
             SubmittedAt = start.At,
             Note = start.Note ?? string.Empty,
             EndedAt = start.IsEnded ? start.At : null,

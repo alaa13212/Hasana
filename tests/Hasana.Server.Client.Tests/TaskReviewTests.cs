@@ -330,6 +330,22 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_review_an_agent_asked_for_names_it_on_the_words_and_in_the_activity(string code)
+    {
+        UseLanguage(code);
+        ReviewRoundView round = Round(1);
+        Reviewed(Deliverable(ReviewOutcome.Pending) with { IsPending = true, Rounds = [round with { IsByAgent = true, Note = "Look at the hand" }] });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Contains($"{round.Author.Name}[bot]", pane.Find(".round-words").TextContent, StringComparison.Ordinal);
+        Assert.Contains($"{round.Author.Name}[bot]", pane.Find("#task-feed li").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+    }
+
+    [Theory]
     [InlineData("en", "Answered by an agent")]
     [InlineData("ar", "أجاب عنه وكيل")]
     public void An_answer_an_agent_gave_is_marked_and_the_persons_own_is_not(string code, string mark)

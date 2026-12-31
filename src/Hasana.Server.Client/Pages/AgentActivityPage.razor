@@ -33,7 +33,7 @@
                         }
                         else
                         {
-                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer[action.Decision is null ? "AgentCommented" : "DecisionAnswered"]
+                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer[WordsOf(action.Kind)]
                         }
                     </p>
                     @if (!string.IsNullOrEmpty(action.CommentStart))
@@ -111,6 +111,14 @@
     /// <summary>Reads the page of the actions before <paramref name="place" />, or the newest page for null.</summary>
     private Task<ActivityPage<AgentActionView>> ReadBeforeAsync(AgentActionCursor? place, CancellationToken cancellationToken) =>
         Activity.GetByAgentsAsync(new AgentActivityQuery { PersonId = PersonId, Since = Since.ParseUnixSeconds(), Before = place }, cancellationToken);
+
+    /// <summary>The key of the words for an action of <paramref name="kind" /> that no sentence of its own tells.</summary>
+    private static string WordsOf(AgentActionKind kind) => kind switch
+    {
+        AgentActionKind.ReviewRequest => "ReviewSubmitted",
+        AgentActionKind.DecisionAnswer => "DecisionAnswered",
+        _ => "AgentCommented",
+    };
 
     /// <summary>Joins the next page on, unless the list was read anew meanwhile.</summary>
     private Task ShowMoreAsync() => ReadMoreAsync(async () =>

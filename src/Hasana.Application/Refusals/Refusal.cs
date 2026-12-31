@@ -1792,6 +1792,9 @@ public enum Refusal
     /// <summary>An agent names a Due date for a task it does not assign out of an Intake.</summary>
     AgentDueDateOnlyFromIntake,
 
+    /// <summary>An agent hands an Expected deliverable over as more than one thing.</summary>
+    AgentHandOverUnclear,
+
     /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
     InboxItemWaitsForAnswer,
 

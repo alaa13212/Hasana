@@ -7,7 +7,7 @@ using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Activity;
 
-/// <summary>Something an agent of a person did: a change of a task or a project, a comment, a verdict or an answer to a Decision request.</summary>
+/// <summary>Something an agent of a person did: a change of a task or a project, a comment, a request for a review, a verdict or an answer to a Decision request.</summary>
 /// <param name="EntryId">The id of what records the action, among those of its <paramref name="Kind" />.</param>
 public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentActionPlace Place, ActorSummary Actor, DateTimeOffset At)
 {
@@ -36,6 +36,10 @@ public sealed record AgentActionView(AgentActionKind Kind, long EntryId, AgentAc
     /// <summary>The verdict an agent gave at <paramref name="place" />, which needs its reviewer and deliverable loaded.</summary>
     public static AgentActionView From(AgentActionPlace place, ReviewVerdict verdict) =>
         new(AgentActionKind.Verdict, verdict.Id, place, ActorSummary.Of(verdict.Reviewer, ActorKind.Agent), verdict.At) { Verdict = verdict.Kind, VerdictNames = verdict.Round.Deliverable.Verdicts };
+
+    /// <summary>The request for the review <paramref name="round" /> an agent made at <paramref name="place" />, which needs its author loaded.</summary>
+    public static AgentActionView From(AgentActionPlace place, ReviewRound round) =>
+        new(AgentActionKind.ReviewRequest, round.Id, place, ActorSummary.Of(round.Author, ActorKind.Agent), round.SubmittedAt);
 
     /// <summary>The answer an agent gave in <paramref name="round" /> of a Decision request at <paramref name="place" />, which needs its decider loaded.</summary>
     public static AgentActionView From(AgentActionPlace place, DecisionRound round) =>

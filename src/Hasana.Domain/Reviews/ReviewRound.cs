@@ -23,6 +23,9 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
     /// <summary>The id of the person who asked for the round.</summary>
     public long AuthorId { get; set; }
 
+    /// <summary>Whether the Author's agent asked for them.</summary>
+    public bool IsByAgent { get; set; }
+
     public DateTimeOffset SubmittedAt { get; set; }
 
     /// <summary>The Author's words to the reviewers, such as what to look at or what changed since the round before; empty for none.</summary>

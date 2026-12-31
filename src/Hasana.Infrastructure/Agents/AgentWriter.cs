@@ -18,13 +18,14 @@ using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskTemplates;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates, ITaskTemplateAccess templateAccess, IProjectAccess projectAccess) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates, ITaskTemplateAccess templateAccess, IProjectAccess projectAccess, IExpectedDeliverables expected) : IAgentWriter
 {
     /// <summary>What the files and links of a comment are called together.</summary>
     private const string COMMENT_ATTACHMENTS = "filesAndLinks";
@@ -232,12 +233,18 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         return result;
     }
 
-    public Task SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken)
+    public async Task<AgentCompletionResult> SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken)
     {
         WorkStatus status = completion.IsCompleted ? WorkStatus.Done : WorkStatus.ToDo;
-        return AgentList.HasSeveralTasks(completion.TaskId, completion.TaskIds)
-            ? selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. completion.TaskIds!], Status = status }, cancellationToken)
-            : tasks.SetStatusAsync(new TaskStatusForm { TaskId = completion.TaskId!.Value, Status = status }, cancellationToken);
+        bool isForSeveral = AgentList.HasSeveralTasks(completion.TaskId, completion.TaskIds);
+        if (isForSeveral)
+            await selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. completion.TaskIds!], Status = status }, cancellationToken);
+        else
+            await tasks.SetStatusAsync(new TaskStatusForm { TaskId = completion.TaskId!.Value, Status = status }, cancellationToken);
+
+        return completion.IsCompleted
+            ? AgentCompletionResult.From(await expected.ReadMissingAsync(isForSeveral ? completion.TaskIds! : [completion.TaskId!.Value], cancellationToken))
+            : AgentCompletionResult.NOTHING_MISSING;
     }
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)

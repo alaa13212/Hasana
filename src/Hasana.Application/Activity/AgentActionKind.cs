@@ -9,6 +9,9 @@ public enum AgentActionKind
     /// <summary>A comment on a task.</summary>
     Comment,
 
+    /// <summary>A request for the review of a deliverable.</summary>
+    ReviewRequest,
+
     /// <summary>A verdict on a review.</summary>
     Verdict,
 

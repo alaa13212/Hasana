@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231084909_HoldReturnsForMissing";
+    public override string LastMigrationId => "20261231093842_MarkReviewsAskedByAgents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6913,6 +6913,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsApprovedByMerge")
                     .HasColumnType("boolean")
                     .HasColumnName("is_approved_by_merge");
+
+                b.Property<bool>("IsByAgent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_by_agent");
 
                 b.Property<bool>("IsEndedByRule")
                     .HasColumnType("boolean")

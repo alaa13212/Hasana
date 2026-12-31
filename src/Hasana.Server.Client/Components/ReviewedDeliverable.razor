@@ -192,7 +192,7 @@ else if (Deliverable is { IsPending: true, DueDate: not null } || IsSummed)
     {
         get
         {
-            string author = Deliverable.Rounds[^1].Author.Name;
+            string author = Deliverable.Rounds[^1].AskedBy.Name;
             return Deliverable.DueDate is { } due
                 ? Localizer.WithUserText("AsksYouToApproveBy", author, Localizer.ShortDate(due, Calendar))
                 : Localizer.WithUserText("AsksYouToApprove", author);

@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 
@@ -24,7 +25,7 @@ public sealed record AgentDeliverable(long Id, string Name, ReviewOutcome Outcom
     {
         ReviewRoundView? round = deliverable.Rounds.MaxBy(candidate => candidate.Number);
         return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, round?.Revision ?? 0, deliverable.CanAnswer, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList(), verdicts,
-            deliverable.Kind is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null, deliverable.Link.Length == 0 ? null : deliverable.Link)
+            deliverable.Kind?.NameForAgent(), deliverable.Link.Length == 0 ? null : deliverable.Link)
         {
             Note = string.IsNullOrEmpty(round?.Note) ? null : round.Note,
             CanChangeVerdict = deliverable.CanChangeVerdict,
