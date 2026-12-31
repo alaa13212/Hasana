@@ -102,7 +102,6 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine WaitingOn(WaitingTask waiting, IStringLocalizer<Strings> localizer) =>
         new($"waiting-task-{waiting.Row.Task.Id}", waiting.Row.Task.Name, Home.PathOf(waiting.Row.Task.Id), localizer["WaitingOnOthers"])
         {
-            Kind = AttentionKind.Waiting,
             TaskId = waiting.Row.Task.Id,
             IsOwnTask = true,
             Waiting = waiting,

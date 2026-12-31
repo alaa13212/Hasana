@@ -108,6 +108,7 @@ public sealed class TodayStripTests : LocalisedContextBase
                 new TodayAnswer(new OwedOnTask(16, "Review layout", new OwedOfKind(OwedKind.Review, 1, TODAY)), false),
                 new TodayAnswer(new OwedOnTask(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 1, TODAY)), false),
                 new TodayAnswer(new OwedOnTask(17, "Answer scope", new OwedOfKind(OwedKind.WizardRound, 1, null)), false),
+                new TodayAnswer(new OwedOnTask(18, "Reroute review", new OwedOfKind(OwedKind.StalledAsk, 1, TODAY)), false),
             ],
             [new TodayIntakeItem(13, "A new prop", 4, "Props")],
             [new TodayStatusUpdate(21, "Spring release", TODAY.AddDays(-2), IsLate: true)]));
@@ -126,6 +127,7 @@ public sealed class TodayStripTests : LocalisedContextBase
         Assert.Contains("is-review", home.Find("#today-review-16 .home-cue").ClassList);
         Assert.Contains("is-decision", home.Find("#today-decision-12 .home-cue").ClassList);
         Assert.Contains("is-wizardround", home.Find("#today-wizardround-17 .home-cue").ClassList);
+        Assert.Contains("is-stalledask", home.Find("#today-stalledask-18 .home-cue").ClassList);
         Assert.Contains("is-intake", home.Find("#today-intake-13 .home-cue").ClassList);
         Assert.Contains("is-late", home.Find("#today-intake-13 .home-cue").ClassList);
         Assert.Contains("is-statusupdate", home.Find("#today-status-21 .home-cue").ClassList);

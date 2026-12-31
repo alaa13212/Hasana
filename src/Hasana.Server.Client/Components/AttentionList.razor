@@ -79,7 +79,7 @@
 
     /// <summary>Whether the person's own tasks show their action cue visually instead of only to screen readers.</summary>
     [Parameter]
-    public bool ShowsTaskCue { get; set; }
+    public bool ShouldShowTaskCue { get; set; }
 
     /// <summary>Runs with the status the person's tick asks for.</summary>
     [Parameter]
@@ -102,10 +102,10 @@
 
     private string RowClass(AttentionLine line) => IsOpen(line) ? "row-linked task-row-open" : "row-linked";
 
-    private string MarkClass(AttentionLine line) => $"home-mark is-{KindName(line.Kind)}{(line.IsLate ? " is-late" : null)}";
+    private string MarkClass(AttentionLine line) => $"home-mark {ToneClass(line)}";
 
     private string CueClass(AttentionLine line) =>
-        $"home-cue is-{KindName(line.Kind)}{(line.IsLate ? " is-late" : null)}{(line.IsOwnTask && !ShowsTaskCue ? " sr-only" : null)}";
+        $"home-cue {ToneClass(line)}{(line.IsOwnTask && !ShouldShowTaskCue ? " sr-only" : null)}";
 
-    private static string KindName(AttentionKind kind) => kind.ToString().ToLowerInvariant();
+    private static string ToneClass(AttentionLine line) => $"is-{line.Kind.ToString().ToLowerInvariant()}{(line.IsLate ? " is-late" : null)}";
 }

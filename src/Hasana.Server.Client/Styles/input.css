@@ -3283,7 +3283,7 @@
         scroll-margin-block-start: calc(var(--topbar-size) + 1rem);
     }
 
-    /* Today leads the page with a tinted header band while it holds items to act on. */
+    /* Today wears a tinted header band unless it is quiet. */
     #widget-todaystrip:has(> #today:not(.is-quiet)) {
         border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-base-300));
         padding-block-start: 0;

@@ -16,6 +16,4 @@ public enum AttentionKind
     Intake,
 
     StatusUpdate,
-
-    Waiting,
 }

@@ -57,7 +57,7 @@
                 @switch (kind)
                 {
                     case WidgetKind.TodayStrip:
-                        <AttentionWidget @ref="_today" Id="today" Lines="_attention?.TodayLines(Localizer)" Mine="_attention?.Mine" ShowsTaskCue="true" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_today" Id="today" Lines="_attention?.TodayLines(Localizer)" Mine="_attention?.Mine" ShouldShowTaskCue="true" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.UpNext:
                         <AttentionWidget @ref="_next" Id="up-next" Lines="_attention?.NextLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
