@@ -2,8 +2,10 @@ using System.Text;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Deletion;
+using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
+using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -46,10 +48,12 @@ public sealed class ExpectedInfectedTests(PostgresContainer postgres) : IAsyncLi
         HoldScans();
         await UploadAsync(_cast.Omar, hero);
         Assert.Equal((1, 1), await CountAsync(_cast.TaskId));
+        Assert.False(await IsFoundMissingAsync());
 
         await FindInfectedAsync();
 
         Assert.Equal((0, 1), await CountAsync(_cast.TaskId));
+        Assert.True(await IsFoundMissingAsync());
         ExpectedDeliverableView item = Assert.Single(await ItemsAsync(_cast.TaskId));
         Assert.Equal(ExpectedState.Missing, item.State);
         Assert.Empty(item.HandedOver.Attachments);
@@ -244,5 +248,12 @@ public sealed class ExpectedInfectedTests(PostgresContainer postgres) : IAsyncLi
     {
         ExpectedProgress progress = (await _cast.Mona.Tasks.GetTaskAsync(taskId, Ct)).Expected.Progress;
         return (progress.Delivered, progress.Needed);
+    }
+
+    /// <summary>Whether the filter for missing items finds the task in its project.</summary>
+    private async Task<bool> IsFoundMissingAsync()
+    {
+        FilterGroup missing = new() { Conditions = [new FilterCondition { Field = FilterField.ExpectedDeliverables, Operator = FilterOperator.Is, Values = [nameof(ExpectedOutcome.SomeMissing)] }] };
+        return (await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Where = missing }, Ct)).Sections.SelectMany(section => section.Tasks).Any(task => task.Id == _cast.TaskId);
     }
 }

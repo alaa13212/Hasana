@@ -14,7 +14,7 @@ public sealed record Notice
 {
     public required NoticeKind Kind { get; init; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, or for a row sent back the signer; null when no person did, as for a date that passed.</summary>
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, or for a row sent back the signer; null when no person did, as for a date that passed or an Expected deliverable missing again over malware.</summary>
     public required long? ActorId { get; init; }
 
     public ActorKind ActorKind { get; init; }

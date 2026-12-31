@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture and those named for a clean Wizard round told; deletes the content of an infected one, makes the Expected deliverables handed over as it missing again, and tells their assignee or whoever uploaded it, once it is on a task or a project.</summary>
+/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture and those named for a clean Wizard round told; deletes the content of an infected one, makes the Expected deliverables handed over as it missing again, and tells their assignee and whoever uploaded it, once it is on a task or a project.</summary>
 internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, IWizardAsks wizardAsks, IExpectedMoves expected, IChangeActor actor, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's failures or missing content leave it unscannable.</summary>
