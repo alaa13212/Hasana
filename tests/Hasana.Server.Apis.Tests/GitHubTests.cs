@@ -221,6 +221,38 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_asks_GitHub_again_for_one_sent_back_while_others_change_the_task()
+    {
+        await ConnectAsync();
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(new DeliverableForm { ExpectedId = item, PullRequestUrl = pull.Url });
+        pull.Review("octocat", "CHANGES_REQUESTED");
+        pull.Decision = "CHANGES_REQUESTED";
+        await DeliverAsync("pull_request_review.submitted", pull);
+        Assert.Equal(ExpectedState.SentBack, Assert.Single((await DetailAsync()).Expected.Items).State);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+        int asked = GitHub.Queries;
+        TaskCompletionSource answer = GitHub.Hold();
+
+        Task asking = agent.CallOkAsync("request_approval", new { request = new { taskId = _task, items = new[] { new { expectedId = item } } } });
+        try
+        {
+            await CodeWaits.UntilAsync(() => Task.FromResult(GitHub.Queries > asked || asking.IsCompleted));
+            Assert.False(asking.IsCompleted);
+            await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, Name = "Copy" }, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await asking;
+        Assert.Equal(2, (await OnlyAsync()).Rounds.Count);
+    }
+
+    [Fact]
     public async Task An_expected_Pull_request_is_in_review_once_linked_and_delivered_once_GitHub_approves_the_one_that_took_its_place()
     {
         await ConnectAsync();

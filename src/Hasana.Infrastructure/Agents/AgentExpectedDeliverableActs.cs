@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Attachments;
@@ -12,7 +13,7 @@ using Hasana.Infrastructure.Reviews;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentExpectedDeliverableActs(IExpectedDeliverableService expected, IExpectedListEdits edits, IExpectedDeliverables list, IExpectedAsks asks, IReviewService reviews, ITaskReviews taskReviews, IAgentAttachments attachments, IWorkChanges changes, IChangeActor actor) : IAgentExpectedDeliverableActs
+internal sealed class AgentExpectedDeliverableActs(ITaskService tasks, IExpectedDeliverableService expected, IExpectedListEdits edits, IExpectedDeliverables list, IExpectedAsks asks, IReviewService reviews, ITaskReviews taskReviews, IAgentAttachments attachments, IWorkChanges changes, IChangeActor actor) : IAgentExpectedDeliverableActs
 {
     public async Task<AgentExpectedOptions> GetOptionsAsync(long taskId, CancellationToken cancellationToken) =>
         AgentExpectedOptions.From(await expected.GetOptionsAsync(taskId, cancellationToken), await reviews.GetRequestOptionsAsync(taskId, cancellationToken));
@@ -72,6 +73,12 @@ internal sealed class AgentExpectedDeliverableActs(IExpectedDeliverableService e
             return;
         }
 
+        if (request.Items.All(item => item.Files is null or []) && await ReadPullRequestsAsync(request, cancellationToken) is { } pullRequests)
+        {
+            await SendAsync(request, pullRequests, cancellationToken);
+            return;
+        }
+
         IReadOnlyList<FileIntake> files = await attachments.DecodeAsync(request.Items.SelectMany(item => item.Files ?? []).ToList(), cancellationToken);
         await attachments.ChangeWithFilesAsync(files, stored => changes.ChangeTaskAsReaderAsync(request.TaskId, task => AskAsync((request, stored), task, cancellationToken), cancellationToken), cancellationToken);
     }
@@ -113,7 +120,20 @@ internal sealed class AgentExpectedDeliverableActs(IExpectedDeliverableService e
         Queue<StoredFile> left = new(sent.Files);
         List<Part> parts = request.Items.Select(asked => new Part(asked, Require(items, asked.ExpectedId), review) { Files = (asked.Files ?? []).Select(_ => left.Dequeue()).ToList() }).ToList();
         await RequireApproversAsync(task, parts, cancellationToken);
+        await SendAsync(request, parts, cancellationToken);
+    }
 
+    /// <summary>What <paramref name="request" /> asks, read without holding the task, when it is all about pull requests and one call sends it; null when it is not.</summary>
+    private async Task<IReadOnlyList<Part>?> ReadPullRequestsAsync(AgentApprovalRequest request, CancellationToken cancellationToken)
+    {
+        TaskDetail detail = await tasks.GetTaskAsync(request.TaskId, cancellationToken);
+        List<Part> parts = request.Items.Select(asked => new Part(asked, Require(detail.Expected.Items, asked.ExpectedId), detail.Review)).ToList();
+        return parts.All(part => part.IsPullRequest) && (parts.Count == 1 || !parts.Any(part => part.IsAskedAgain)) ? parts : null;
+    }
+
+    /// <summary>Sends <paramref name="parts" /> of <paramref name="request" /> with their files.</summary>
+    private async Task SendAsync(AgentApprovalRequest request, IReadOnlyList<Part> parts, CancellationToken cancellationToken)
+    {
         List<DeliverableForm> forms = new();
         foreach (Part part in parts.Where(part => !part.IsAskedAgain))
         {
@@ -145,7 +165,7 @@ internal sealed class AgentExpectedDeliverableActs(IExpectedDeliverableService e
         {
             bool hasSomebody = part.IsAskedAgain
                 ? await asks.HasSomebodyToAskAgainAsync(new AskingAgain(reviewed!.Value, reviewed.Value.Reviews.Work!.Deliverables.Single(deliverable => deliverable.Id == part.SentBack!.Id), actor.RequirePersonId()), cancellationToken)
-                : ApproverOf(part.Item) is not null;
+                : part.SentBack is not { CanResubmit: false } && ApproverOf(part.Item) is not null;
             if (!hasSomebody)
                 unnamed.Add(new AgentNamed(part.Item.Id, part.Item.GoesBy.ForAgent()));
         }

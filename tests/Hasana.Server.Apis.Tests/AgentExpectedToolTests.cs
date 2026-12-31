@@ -295,6 +295,19 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
     public async Task One_sent_back_that_its_approver_asks_about_again_is_asked_of_somebody_named() => await AssertAskedOnceNamedAsync(Cast.Lina, await SentBackAsync());
 
     [Fact]
+    public async Task One_sent_back_that_a_reviewer_beside_the_approver_asks_about_again_drops_nobody_unsaid()
+    {
+        long hero = await ExpectLinkAsync("Hero");
+        await RequestAsync(Cast.Huda, Asked(hero, Cast.Lina.Id, Cast.Mona.Id));
+        await AnswerAsync(Cast.Mona, (hero, Verdict.RequestChanges));
+        await using McpClient agent = await OpenAsync(Cast.Mona);
+
+        Assert.StartsWith("Refused: MissingReviewer.", await RefusalAsync(agent, Request(new { expectedId = hero })), StringComparison.Ordinal);
+
+        Assert.Single(Assert.Single((await DetailAsync()).Review!.Deliverables).Rounds);
+    }
+
+    [Fact]
     public async Task One_sent_back_by_somebody_named_in_place_of_the_approver_is_asked_of_them_again()
     {
         long hero = await ExpectLinkAsync("Hero");
