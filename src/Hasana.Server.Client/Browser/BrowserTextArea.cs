@@ -14,7 +14,6 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string FORMAT = "format";
     private const string IMPORT = "import";
     private const string OFFER_FILES = "offerFiles";
-    private const string PICK_FILES = "pickFiles";
     private const string PUT_FILE = "putFile";
     private const string READ_HTML = "readHtml";
     private const string READ_LINK = "readLink";
@@ -29,10 +28,14 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string UNDO = "undo";
     private const string MODULE = "./js/textarea.js";
 
-    public async Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
+    public async Task<IAsyncDisposable?> StartEditorAsync(ElementReference textArea, EditorSettings settings)
     {
         DotNetObjectReference<EditorListener> listener = DotNetObjectReference.Create(new EditorListener(settings));
-        return new StartedEditor(await AskAsync<IJSObjectReference>(START, textArea, settings, listener), listener);
+        if (await AskAsync<IJSObjectReference>(START, textArea, settings, listener) is { } editor)
+            return new StartedEditor(editor, listener);
+
+        listener.Dispose();
+        return null;
     }
 
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format) =>
@@ -59,8 +62,6 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     public Task FlushAsync(ElementReference textArea) => TellAsync(FLUSH, textArea);
 
     public Task<string?> ReadHtmlAsync(ElementReference textArea, string markdown) => AskAsync<string>(READ_HTML, textArea, markdown);
-
-    public Task PickFilesAsync(ElementReference textArea) => TellAsync(PICK_FILES, textArea);
 
     public Task<bool> OfferFilesAsync(ElementReference textArea, ElementReference source) => AskAsync<bool>(OFFER_FILES, textArea, source);
 

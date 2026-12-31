@@ -12,6 +12,27 @@ public sealed class BrowserTextAreaTests : BunitContext
 {
     private const string MODULE = "./js/textarea.js";
 
+    private static readonly EditorSettings SETTINGS = new()
+    {
+        ToolbarId = "bar",
+        PhoneBarId = "phone-bar",
+        TableToolsId = "table-tools",
+        IsSentByKeys = true,
+        IsLeftByKeys = false,
+        CodeLanguage = "Language {0}",
+        NoLanguage = "None",
+        FilePath = "/",
+        PictureEndings = [".png"],
+        AudioEndings = [".mp3"],
+        CanTakeFiles = true,
+        IsForPicturesOnly = true,
+        PictureSizes = ["small"],
+        DefaultPictureSize = "small",
+        MentionKinds = ["task"],
+        MentionWords = new Dictionary<string, string> { ["task"] = "Task:" },
+        LinkSchemes = ["https"],
+    };
+
     private IBrowserTextArea TextArea => Services.AddServerClient().BuildServiceProvider().GetRequiredService<IBrowserTextArea>();
 
     [Fact]
@@ -50,30 +71,19 @@ public sealed class BrowserTextAreaTests : BunitContext
     }
 
     [Fact]
+    public async Task An_editor_whose_module_does_not_load_is_not_started()
+    {
+        StubModuleLoading failing = new(MODULE);
+        JSInterop.AddInvocationHandler(failing);
+        failing.Fail();
+
+        Assert.Null(await TextArea.StartEditorAsync(new ElementReference("box"), SETTINGS));
+    }
+
+    [Fact]
     public void The_settings_reach_the_browser_without_what_only_the_page_can_run()
     {
-        EditorSettings settings = new()
-        {
-            ToolbarId = "bar",
-            PhoneBarId = "phone-bar",
-            TableToolsId = "table-tools",
-            IsSentByKeys = true,
-            IsLeftByKeys = false,
-            CodeLanguage = "Language {0}",
-            NoLanguage = "None",
-            FilePath = "/",
-            PictureEndings = [".png"],
-            AudioEndings = [".mp3"],
-            CanTakeFiles = true,
-            IsForPicturesOnly = true,
-            PictureSizes = ["small"],
-            DefaultPictureSize = "small",
-            MentionKinds = ["task"],
-            MentionWords = new Dictionary<string, string> { ["task"] = "Task:" },
-            LinkSchemes = ["https"],
-        };
-
-        string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
+        string sent = JsonSerializer.Serialize(SETTINGS, JsonSerializerOptions.Web);
 
         Assert.Equal("""{"toolbarId":"bar","phoneBarId":"phone-bar","tableToolsId":"table-tools","isSentByKeys":true,"isLeftByKeys":false,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"isForPicturesOnly":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
     }

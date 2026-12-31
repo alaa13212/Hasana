@@ -16,11 +16,13 @@ public sealed class EditorToolScreenTests : LocalisedContextBase
 
     private readonly StubBrowserTextArea _textArea = new() { Answer = "Changed" };
     private readonly StubBrowserDocument _document = new();
+    private readonly StubBrowserFiles _files = new();
 
     public EditorToolScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserDocument>(_document);
+        Services.AddSingleton<IBrowserFiles>(_files);
     }
 
     [Theory]
@@ -79,9 +81,28 @@ public sealed class EditorToolScreenTests : LocalisedContextBase
         pane.Find($"{PHONE_BAR}-undo").Click();
 
         Assert.Equal(['@'], _textArea.Signs);
-        Assert.Equal(1, _textArea.PickCount);
+        Assert.Single(_files.Opened);
         Assert.Equal(1, _textArea.UndoCount);
         Assert.Equal("Changed", pane.Find(COMMENT).GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Picture or file")]
+    [InlineData("ar", "صورة أو ملف")]
+    public async Task A_phone_whose_editor_cannot_start_keeps_a_button_that_chooses_files(string code, string name)
+    {
+        UseLanguage(code);
+        _textArea.IsScriptMissing = true;
+        await _document.ResizeAsync(true);
+        IRenderedComponent<TaskPane> pane = Show();
+        await pane.EditDescriptionAsync();
+
+        await pane.WaitForElement($"{DESCRIPTION}-file-pick").ClickAsync();
+
+        Assert.Single(pane.FindAll(".editor-bar"));
+        Assert.Equal(name, Assert.Single(pane.FindAll(".editor-bar button")).GetAttribute("aria-label"));
+        Assert.Single(_files.Opened);
+        AssertFitsAPhone(pane);
     }
 
     [Fact]

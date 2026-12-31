@@ -64,15 +64,20 @@ test("a text takes the focus as files are given to it, and not again once its ed
     assert.equal(focusCount, 1);
 });
 
-test("files picked beside the text, which the page knows are coming, are offered when the editor does not load", async t => {
+test("files picked in a file input, which the page knows are coming, are offered without taking the focus when the editor does not load", async t => {
     t.mock.method(console, "error", () => {});
     const { promise, reject } = Promise.withResolvers();
-    const { told, source, offering } = offer(promise);
+    let focusCount = 0;
+    const { told, source, offering } = offer(promise, (textArea, picked) => {
+        textArea.focus = () => focusCount++;
+        return offerFiles(textArea, picked);
+    });
     assert.deepEqual(told, []);
 
     reject(new Error("offline"));
 
     assert.equal(await offering, true);
+    assert.equal(focusCount, 0);
     assert.equal(source.value, "");
     assert.deepEqual(told, ["PlainAsync", ["FilesOfferedAsync", "hero.png"]]);
 });

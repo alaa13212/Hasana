@@ -53,6 +53,18 @@ public sealed class BrowserFilesTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Files_are_chosen_without_a_script_of_the_app()
+    {
+        BunitJSModuleInterop input = JSInterop.SetupModule(invocation => invocation.Identifier == "Object");
+        input.Mode = JSRuntimeMode.Loose;
+
+        await Services.GetRequiredService<IBrowserFiles>().OpenAsync(default);
+
+        Assert.Single(input.Invocations["click"]);
+        Assert.Empty(JSInterop.Invocations["import"]);
+    }
+
+    [Fact]
     public async Task Taken_files_are_sent_by_the_copy_of_the_script_that_keeps_them()
     {
         const string loading = "./js/files.js?retry=1";
