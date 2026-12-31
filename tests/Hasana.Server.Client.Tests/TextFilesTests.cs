@@ -520,6 +520,39 @@ public sealed class TextFilesTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_comment_posted_while_its_editor_loads_waits_for_each_file_pasted_into_it()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesComing();
+        await _textArea.Started[0].FilesComing();
+        Assert.Single(pane.FindAll($"{COMMENT}-uploads-picked"));
+
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        await _textArea.Started[0].FilesOffered([HERO]);
+        Assert.Empty(Added);
+        await _textArea.Started[0].FilesOffered([PLAN]);
+        await posting;
+
+        Assert.Equal([31, 33], Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).AttachmentIds);
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+    }
+
+    [Fact]
+    public async Task A_comment_whose_pane_closes_before_its_editor_loads_stays_in_the_draft()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        await CloseAsync();
+        await posting;
+
+        Assert.Empty(Added);
+        Assert.Equal("Look", Saves[^1].Text);
+    }
+
+    [Fact]
     public async Task Leaving_a_description_waits_for_its_files_unless_the_person_returns_to_it()
     {
         TaskCompletionSource gate = new();

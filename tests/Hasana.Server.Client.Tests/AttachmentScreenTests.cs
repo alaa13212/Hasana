@@ -14,9 +14,11 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -29,6 +31,8 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     private readonly StubBrowserFiles _files = new();
     private readonly StubBrowserTextArea _textAreas = new();
     private readonly StubChangeFeed _changes = new();
+
+    private IReadOnlyList<NewCommentForm> AddedComments => Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)).ToList();
 
     public AttachmentScreenTests()
     {
@@ -373,6 +377,65 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Uploading…")]
+    [InlineData("ar", "جارٍ الرفع…")]
+    public async Task A_comment_posted_while_its_editor_loads_waits_for_the_file_picked_for_it(string code, string uploading)
+    {
+        UseLanguage(code);
+        TaskCompletionSource loading = new();
+        IRenderedComponent<TaskPane> pane = ShowPicking(loading.Task);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Assert.Equal(uploading, pane.Find("#comment-body-uploads-picked").TextContent.Trim());
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+        loading.SetResult();
+        await picking;
+        await posting;
+
+        Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
+        Assert.Empty(pane.FindAll("#comment-files, #comment-body-uploads-picked"));
+    }
+
+    [Fact]
+    public async Task A_comment_posted_while_its_editor_loads_stays_when_its_file_cannot_be_sent()
+    {
+        UseLanguage("en");
+        TaskCompletionSource loading = new();
+        IRenderedComponent<TaskPane> pane = ShowPicking(loading.Task);
+        pane.Find("#comment-body").Input("Look");
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        loading.SetResult();
+        await picking;
+        await posting;
+
+        Assert.Contains("hero.png", pane.Find("#comment-body-field [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(AddedComments);
+        Assert.Equal("Look", pane.Find("#comment-body").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task A_file_picked_for_a_comment_whose_editor_never_answers_goes_without_it()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<TaskPane> pane = ShowPicking(new TaskCompletionSource().Task);
+        _files.Taken = Task.FromResult<IReadOnlyList<OfferedFile>?>([new OfferedFile("a", "hero.png", 5)]);
+        _files.Answer.Add(new SentFile("hero.png", 5, 31));
+
+        Task picking = pane.Find("#comment-attach-file").ChangeAsync("hero.png");
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await picking;
+        await posting;
+
+        Assert.Equal([31], Assert.Single(AddedComments).AttachmentIds);
+    }
+
+    [Theory]
     [InlineData("en", "hero.png was not attached: You can have at most 100 files that are not sent yet, those in your drafts included, together at most 20 times the size limit for one file. Send or remove some of them.")]
     [InlineData("ar", "لم يُرفق hero.png: يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، بما فيها ملفات مسوداتك، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه.")]
     public void A_file_beyond_the_unsent_ones_a_person_may_have_names_the_limit_and_what_to_do(string code, string refused)
@@ -605,6 +668,14 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [reviewer], [HUDA], [round], CanAnswer: true, CanAttach: true);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
+    }
+
+    /// <summary>Shows a pane where hero.png is picked next for the comment, whose editor takes it once <paramref name="loading" /> ends.</summary>
+    private IRenderedComponent<TaskPane> ShowPicking(Task loading)
+    {
+        _textAreas.Offering = loading;
+        _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
+        return Show();
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));

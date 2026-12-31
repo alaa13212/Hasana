@@ -220,21 +220,27 @@ class Editing {
         input.click();
     }
 
-    /** Marks where the pictures and audio among files go in the text, which is at the cursor, and tells the page to send them all. */
+    /** Tells the page that files are coming, marks where the pictures and audio among them go in the text, which is at the cursor, once the editor has loaded or failed, and tells the page to send them all. */
     async offerFiles(files) {
-        await this.#load();
-        if (files.length === 0 || this.#leaving.signal.aborted)
+        if (files.length === 0)
             return;
 
-        this.#textArea.focus();
-        const keys = files.map(offer);
-        if (this.isShown && this.#settings.canTakeFiles) {
-            const placed = keys.filter((_, index) => this.#editor.showsFile(files[index].name));
-            this.#notePlaced(placed);
-            this.#editor.markPlaces(placed);
-        }
+        this.#listener.invokeMethodAsync("FilesComingAsync");
+        await this.#load();
+        if (this.#leaving.signal.aborted)
+            return;
 
-        this.#tellOffered(keys);
+        const keys = files.map(offer);
+        try {
+            this.#textArea.focus();
+            if (this.isShown && this.#settings.canTakeFiles) {
+                const placed = keys.filter((_, index) => this.#editor.showsFile(files[index].name));
+                this.#notePlaced(placed);
+                this.#editor.markPlaces(placed);
+            }
+        } finally {
+            this.#tellOffered(keys);
+        }
     }
 
     /**

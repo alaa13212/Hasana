@@ -33,9 +33,9 @@
         }
     </ul>
 }
-@if (_isTakingPicked)
+@if (IsAwaiting)
 {
-    <p id="@($"{Id}-picked")" class="text-muted text-sm" role="status">@Localizer["Uploading"]</p>
+    <p id="@($"{Id}-picked")" class="editor-coming text-muted text-sm" role="status">@Localizer["Uploading"]</p>
 }
 @if (_isRefused)
 {
@@ -51,8 +51,15 @@
     /// <summary>How long the size limit, putting a file in the text, and what follows a file that was sent may each take before the files go on without it.</summary>
     public static readonly TimeSpan ANSWER_LIMIT = TimeSpan.FromSeconds(5);
 
+    /// <summary>How long the editor may take to answer whether it took picked files before they go on without it.</summary>
+    public static readonly TimeSpan OFFER_LIMIT = TimeSpan.FromSeconds(15);
+
     private readonly List<OfferedFile> _waiting = new();
     private readonly List<SentFile> _failed = new();
+
+    /// <summary>What ends for each time the editor told of files to come, once it offers them.</summary>
+    private readonly Queue<TaskCompletionSource<bool>> _coming = new();
+
     private LiveWatches? _scans;
     private Task<bool> _sending = Task.FromResult(true);
     private long _sizeLimit;
@@ -103,8 +110,14 @@
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
+    /// <summary>Whether files were picked, pasted or dropped that are not offered yet.</summary>
+    private bool IsAwaiting => _isTakingPicked || _coming.Count > 0;
+
     public async ValueTask DisposeAsync()
     {
+        while (_coming.TryDequeue(out TaskCompletionSource<bool>? coming))
+            coming.SetResult(false);
+
         SigningOut.RemoveUploads(IsSending);
         if (_scans is not null)
             await _scans.DisposeAsync();
@@ -114,15 +127,31 @@
     public Task SendAsync(IReadOnlyList<OfferedFile> offered)
     {
         StartAnew();
-        return SendRoomForAsync(offered);
+        _coming.TryDequeue(out TaskCompletionSource<bool>? coming);
+        Task sending = SendRoomForAsync(offered);
+        coming?.SetResult(true);
+        return sending;
     }
 
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, and sends them as <see cref="SendAsync(IReadOnlyList{OfferedFile})" /> does, or says that they were not sent; ends once they are off it.</summary>
-    public Task TakePickedAsync(ElementReference source)
+    /// <summary>Has the form wait for files that <see cref="SendAsync(IReadOnlyList{OfferedFile})" /> is given once the editor has loaded.</summary>
+    public void Await()
+    {
+        StartAnew();
+        TaskCompletionSource<bool> coming = new();
+        _coming.Enqueue(coming);
+        FormUploads.Of(EditContext).Add(coming.Task);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    ///     Has the form wait while <paramref name="offer" /> gives the editor the files picked in <paramref name="source" />, a file input. Those it does not take are
+    ///     sent as <see cref="SendAsync(IReadOnlyList{OfferedFile})" /> does, or said not to be sent. Ends once they are off the input.
+    /// </summary>
+    public Task TakePickedAsync(ElementReference source, Func<Task<bool>> offer)
     {
         StartAnew();
         _isTakingPicked = true;
-        Task<IReadOnlyList<OfferedFile>?> taking = TakeAsync(source);
+        Task<IReadOnlyList<OfferedFile>?> taking = TakeAsync(source, offer);
         FormUploads.Of(EditContext).Add(SendTakenAsync(taking));
         StateHasChanged();
         return taking;
@@ -164,8 +193,8 @@
             _failed.RemoveAll(file => file.Refusal == limit.TooMany);
     }
 
-    /// <summary>Whether a file is on its way, waits for its turn or is still to be taken off its file input.</summary>
-    private bool IsSending() => _waiting.Count > 0 || _isTakingPicked;
+    /// <summary>Whether a file is on its way, waits for its turn or is still to be offered.</summary>
+    private bool IsSending() => _waiting.Count > 0 || IsAwaiting;
 
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are, and refuses at once those left over; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
@@ -219,11 +248,14 @@
         return sending;
     }
 
-    /// <summary>Takes the files picked in <paramref name="source" /> off it; null, with that noted, when the browser could not read them.</summary>
-    private async Task<IReadOnlyList<OfferedFile>?> TakeAsync(ElementReference source)
+    /// <summary>Takes the files picked in <paramref name="source" /> off it, unless the editor does by <paramref name="offer" />; null, with that noted, when the browser could not read them.</summary>
+    private async Task<IReadOnlyList<OfferedFile>?> TakeAsync(ElementReference source, Func<Task<bool>> offer)
     {
         try
         {
+            if (await IsTakenAsync(offer))
+                return [];
+
             IReadOnlyList<OfferedFile>? taken = await Files.TakeAsync(source);
             if (taken is null)
                 _failed.AddRange(await Files.DropAsync(source));
@@ -236,14 +268,29 @@
         }
     }
 
+    /// <summary>Whether the editor took files by <paramref name="offer" /> in time.</summary>
+    private async Task<bool> IsTakenAsync(Func<Task<bool>> offer)
+    {
+        try
+        {
+            return await offer().WaitAsync(OFFER_LIMIT, Clock);
+        }
+        catch (TimeoutException exception)
+        {
+            Logger.LogWarning(exception, "Editor files: the editor did not take picked files in time for TextId={TextId}.", Id);
+            return false;
+        }
+    }
+
     /// <summary>Sends the files <paramref name="taking" /> ends with; whether all became attachments.</summary>
     private async Task<bool> SendTakenAsync(Task<IReadOnlyList<OfferedFile>?> taking)
     {
-        if (await taking is { } taken)
+        IReadOnlyList<OfferedFile>? taken = await taking;
+        if (taken is { Count: > 0 })
             return await SendRoomForAsync(taken);
 
         StateHasChanged();
-        return false;
+        return taken is not null;
     }
 
     /// <summary>Puts <paramref name="sent" /> in the text and hands it on, or notes that it failed; whether it became an attachment.</summary>

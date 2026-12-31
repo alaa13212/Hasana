@@ -48,6 +48,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>What a file input beside the text holds, offered to the text whose editor started first.</summary>
     public List<OfferedFile> Picked { get; } = new();
 
+    /// <summary>What the editor waits for before it takes picked files.</summary>
+    public Task Offering { get; set; } = Task.CompletedTask;
+
     /// <summary>Whether the editor's script did not load, which leaves picked files to the page.</summary>
     public bool IsScriptMissing { get; set; }
 
@@ -162,7 +165,8 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         if (IsScriptMissing)
             return false;
 
-        await Started[0].FilesOffered(Picked);
+        await Offering;
+        _ = Started[0].FilesOffered(Picked);
         return true;
     }
 

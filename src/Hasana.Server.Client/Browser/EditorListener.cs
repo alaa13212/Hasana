@@ -22,6 +22,9 @@ internal sealed class EditorListener(EditorSettings settings)
     public Task LinkPressedAsync(LinkText? link) => settings.LinkPressed(link);
 
     [JSInvokable]
+    public Task FilesComingAsync() => settings.FilesComing();
+
+    [JSInvokable]
     public Task FilesOfferedAsync(IReadOnlyList<OfferedFile> files) => settings.FilesOffered(files);
 
     [JSInvokable]
