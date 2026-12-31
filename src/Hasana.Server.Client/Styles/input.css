@@ -3250,6 +3250,22 @@
         margin-inline: auto;
     }
 
+    /* Home keeps its greeting on one line and the date underneath. */
+    .home > .page-head > .page-head-text {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.1rem;
+    }
+
+    .home > .page-head .page-facts {
+        flex-basis: auto;
+        min-block-size: 1.35rem;
+    }
+
+    .home > .page-head .page-facts::before {
+        content: none;
+    }
+
     .home-arranging {
         display: flex;
         gap: 0.25rem;
@@ -3265,6 +3281,46 @@
         min-inline-size: 0;
         padding: 0.75rem 1.25rem 1rem;
         scroll-margin-block-start: calc(var(--topbar-size) + 1rem);
+    }
+
+    /* Today leads the page with a tinted header band while it holds items to act on. */
+    #widget-todaystrip:has(> #today:not(.is-quiet)) {
+        border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-base-300));
+        padding-block-start: 0;
+    }
+
+    #today:not(.is-quiet) {
+        gap: 0.25rem;
+    }
+
+    #today:not(.is-quiet) > .section-head {
+        min-block-size: 2.65rem;
+        margin-inline: -1.25rem;
+        padding: 0.45rem 1.25rem;
+        border-block-end: 1px solid color-mix(in oklab, var(--color-primary) 18%, var(--color-base-300));
+        border-start-start-radius: calc(var(--radius-card) - 1px);
+        border-start-end-radius: calc(var(--radius-card) - 1px);
+        background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+    }
+
+    #today .item-table > .list {
+        border-block-start: 0;
+    }
+
+    #today:not(.is-quiet) > .section-head .section-title {
+        color: color-mix(in oklab, var(--color-primary) 78%, var(--color-base-content));
+    }
+
+    #today:not(.is-quiet) > .section-head .section-count {
+        padding: 0.05rem 0.5rem;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        color: color-mix(in oklab, var(--color-primary) 82%, var(--color-base-content));
+        font-weight: 600;
+    }
+
+    :is(#widget-mynumbers, #widget-teamnumbers):not(:has(> .is-quiet)) {
+        padding-block: 0.6rem 0.8rem;
     }
 
     .widget.is-wide {
@@ -3332,18 +3388,18 @@
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.5rem;
-        padding-block-start: 0.25rem;
+        padding-block-start: 0.15rem;
     }
 
     .number-tile {
         display: flex;
         flex-direction: column;
         grid-column: span 2;
-        gap: 0.15rem;
-        padding: 0.65rem 0.75rem;
+        gap: 0.1rem;
+        padding: 0.5rem 0.7rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-field);
-        background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+        background: color-mix(in oklab, var(--color-base-200) 40%, var(--color-base-100));
         transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
         transition-property: border-color, box-shadow, translate;
     }
@@ -3360,16 +3416,22 @@
         translate: 0 -1px;
     }
 
+    .number-tile.is-late {
+        border-color: color-mix(in oklab, var(--color-error) 30%, var(--color-base-300));
+        background: color-mix(in oklab, var(--color-error) 6%, var(--color-base-100));
+    }
+
     .number-value {
-        font-size: 1.5rem;
+        font-size: 1.3rem;
         font-weight: 600;
-        line-height: 1.2;
+        line-height: 1.15;
         font-variant-numeric: tabular-nums;
     }
 
     .number-name {
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-size: 0.8125rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        line-height: 1.3;
         overflow-wrap: anywhere;
     }
 
@@ -3542,17 +3604,23 @@
 
         .widget.is-wide .number-tiles > .number-tile {
             grid-column: auto;
+            padding: 0.45rem 0.7rem;
         }
     }
 
     /* A Widget with nothing to show keeps its place in the order as a slim card, whatever stands beside it. */
     .widget:has(> .is-quiet) {
         align-self: start;
-        padding-block: 0.4rem;
+        padding-block: 0.45rem 0.55rem;
+    }
+
+    .widget > .is-quiet {
+        gap: 0.15rem;
     }
 
     .is-quiet .empty-line {
-        padding-block: 0 0.35rem;
+        padding-block: 0 0.15rem;
+        font-size: 0.8125rem;
     }
 
     /* With a whole row, its name and what it says stand on one line, its menu at the end. */
@@ -3594,7 +3662,8 @@
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        padding: 0.75rem 1.25rem 1rem;
+        padding: 0.85rem 1.25rem 1.05rem;
+        border-color: color-mix(in oklab, var(--color-primary) 26%, var(--color-base-300));
     }
 
     .home-start-head {
@@ -3617,9 +3686,19 @@
         block-size: auto;
         padding: 0.65rem 0.75rem;
         border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-200) 40%, var(--color-base-100));
         font-weight: 400;
         text-align: start;
         white-space: normal;
+        transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition-property: border-color, box-shadow, translate;
+    }
+
+    .home-start-step:hover {
+        border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-base-300));
+        box-shadow: var(--shadow-card-hover);
+        translate: 0 -1px;
     }
 
     .home-start-step > svg {
@@ -3691,6 +3770,46 @@
         font-size: 0.8125rem;
         font-weight: 500;
         white-space: nowrap;
+    }
+
+    /* Today marks each row with a badge in the colour of what it asks for. */
+    #today :is(.home-mark, .home-cue) {
+        --cue-tone: var(--color-primary);
+        --cue-ink: color-mix(in oklab, var(--cue-tone) 82%, var(--color-base-content));
+    }
+
+    #today :is(.is-task.is-late, .is-stalledask, .is-statusupdate.is-late) {
+        --cue-tone: var(--color-error);
+    }
+
+    #today .is-decision {
+        --cue-tone: var(--color-info);
+    }
+
+    #today .is-intake {
+        --cue-tone: var(--color-secondary);
+    }
+
+    #today :is(.is-wizardround, .is-statusupdate:not(.is-late)) {
+        --cue-tone: var(--color-warning);
+        --cue-ink: var(--color-warning-ink);
+    }
+
+    #today .home-mark {
+        color: var(--cue-ink);
+    }
+
+    #today .home-cue {
+        max-inline-size: 100%;
+        padding: 0.1rem 0.5rem;
+        overflow: hidden;
+        border: 1px solid color-mix(in oklab, var(--cue-tone) 24%, transparent);
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--cue-tone) 10%, var(--color-base-100));
+        color: var(--cue-ink);
+        font-size: 0.75rem;
+        line-height: 1.35;
+        text-overflow: ellipsis;
     }
 
     /* The Projects Widget: a project in two lines, a Backlog's health across the columns it has no facts for. */
@@ -3884,7 +4003,7 @@
     }
 
     /* The counts of a team keep their place while they are read. */
-    #team-numbers {
+    #team-numbers:not(.is-quiet) {
         min-block-size: 4.75rem;
     }
 
@@ -17187,6 +17306,21 @@
 
         :is(.home-table, .deadline-table, .found-task-table) .list-row {
             --item-indent: 1.8rem;
+        }
+
+        #today .item-name {
+            flex-wrap: wrap;
+            row-gap: 0.2rem;
+            padding-block: 0.15rem;
+            padding-inline-start: var(--item-indent);
+        }
+
+        #today .item-name > :first-child {
+            margin-inline-start: calc(-1 * var(--item-indent));
+        }
+
+        #today .item-name > .row-link {
+            max-inline-size: calc(100% - 1px);
         }
 
         .intake-table :is(.list-row, .item-row),

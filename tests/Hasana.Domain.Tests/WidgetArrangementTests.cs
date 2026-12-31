@@ -35,6 +35,20 @@ public sealed class WidgetArrangementTests
     }
 
     [Fact]
+    public void The_start_arrangement_leads_with_Today_and_My_numbers_at_full_width_and_pairs_Up_next_with_Waiting_on_others()
+    {
+        Assert.Equal(
+            [
+                new WidgetPlace(WidgetKind.TodayStrip, true),
+                new WidgetPlace(WidgetKind.MyNumbers, true),
+                new WidgetPlace(WidgetKind.UpNext),
+                new WidgetPlace(WidgetKind.WaitingOnOthers),
+            ],
+            WidgetArrangement.START.Places.Take(4));
+        Assert.False(WidgetArrangement.START.Sized(WidgetKind.TodayStrip, false).Places[0].IsFullWidth);
+    }
+
+    [Fact]
     public void The_Activity_grid_has_a_whole_row_however_it_is_added_sized_or_put_back()
     {
         WidgetArrangement without = WidgetArrangement.START.Without(WidgetKind.ActivityGrid);

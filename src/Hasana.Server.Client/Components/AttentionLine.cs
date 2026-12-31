@@ -11,6 +11,9 @@ namespace Hasana.Server.Client.Components;
 /// <summary>One thing Home lists for the person to see to: its element id, its name, where it opens, and what it is to them.</summary>
 public sealed record AttentionLine(string Id, string Name, string Href, string What)
 {
+    /// <summary>What kind of action this line represents.</summary>
+    public AttentionKind Kind { get; private init; } = AttentionKind.Task;
+
     /// <summary>The icon that stands before it; its task's tick stands there instead when it is the person's own task.</summary>
     public IconName Icon { get; private init; } = IconName.Check;
 
@@ -59,6 +62,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine From(TodayIntakeItem item, IStringLocalizer<Strings> localizer) =>
         new($"today-intake-{item.TaskId}", item.Name, IntakePage.PathOf(item.TeamId, item.TaskId), localizer["TodayIntake"])
         {
+            Kind = AttentionKind.Intake,
             Icon = IconName.Inbox,
             IsLate = true,
             TeamName = item.TeamName,
@@ -68,6 +72,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine From(TodayStatusUpdate owed, IStringLocalizer<Strings> localizer) =>
         new($"today-status-{owed.ProjectId}", owed.ProjectName, ProjectLink.NewStatusUpdatePathOf(owed.ProjectId), localizer[owed.IsLate ? "TodayStatusUpdateLate" : "TodayStatusUpdateDue"])
         {
+            Kind = AttentionKind.StatusUpdate,
             Icon = IconName.Pencil,
             DueDate = owed.DueDate,
             IsLate = owed.IsLate,
@@ -77,6 +82,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine OwedNext(OwedOnTask answers, IStringLocalizer<Strings> localizer) =>
         new($"next-{KeyOf(answers)}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed))
         {
+            Kind = KindOf(answers.Owed.Kind),
             Icon = answers.Owed.Kind.IconOf(),
             TaskId = answers.TaskId,
             DueDate = answers.Owed.DueDate,
@@ -96,6 +102,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static AttentionLine WaitingOn(WaitingTask waiting, IStringLocalizer<Strings> localizer) =>
         new($"waiting-task-{waiting.Row.Task.Id}", waiting.Row.Task.Name, Home.PathOf(waiting.Row.Task.Id), localizer["WaitingOnOthers"])
         {
+            Kind = AttentionKind.Waiting,
             TaskId = waiting.Row.Task.Id,
             IsOwnTask = true,
             Waiting = waiting,
@@ -105,6 +112,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
     public static IEnumerable<AttentionLine> IntakeNext(IntakeGroup group, IStringLocalizer<Strings> localizer) =>
         group.Tasks.Select(row => new AttentionLine($"next-intake-{row.Id}", row.Name, IntakePage.PathOf(group.TeamId, row.Id), localizer["UpNextIntake"])
         {
+            Kind = AttentionKind.Intake,
             Icon = IconName.Inbox,
             DueDate = row.RequestedDate,
             IsRequestedDate = true,
@@ -120,6 +128,15 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
         (true, false) => "TodayDueMilestone",
         (false, true) => "TodayLateTask",
         _ => "TodayDueTask",
+    };
+
+    private static AttentionKind KindOf(OwedKind kind) => kind switch
+    {
+        OwedKind.Review => AttentionKind.Review,
+        OwedKind.Decision => AttentionKind.Decision,
+        OwedKind.WizardRound => AttentionKind.WizardRound,
+        OwedKind.StalledAsk => AttentionKind.StalledAsk,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No attention kind matches this owed kind."),
     };
 
     private static string KeyOf(OwedOnTask answers) => $"{answers.Owed.Kind.ToString().ToLowerInvariant()}-{answers.TaskId}";

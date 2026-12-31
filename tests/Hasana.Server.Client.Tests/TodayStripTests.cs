@@ -1,6 +1,8 @@
 using Bunit;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,6 +93,45 @@ public sealed class TodayStripTests : LocalisedContextBase
         Assert.Contains(due, home.Find("#today-status-22").TextContent);
         Assert.Empty(home.FindAll("#today-status-22 .text-error"));
         Assert.Equal(ProjectLink.NewStatusUpdatePathOf(22), home.Find("#today-status-22 a").GetAttribute("href"));
+        AssertFitsAPhone(home);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Today_shows_visible_action_kind_cues_for_every_row_while_Up_next_keeps_regular_tasks_quiet(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
+            [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true), new TodayTask(15, "Ship release", TODAY, false)],
+            [
+                new TodayAnswer(new OwedOnTask(16, "Review layout", new OwedOfKind(OwedKind.Review, 1, TODAY)), false),
+                new TodayAnswer(new OwedOnTask(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 1, TODAY)), false),
+                new TodayAnswer(new OwedOnTask(17, "Answer scope", new OwedOfKind(OwedKind.WizardRound, 1, null)), false),
+            ],
+            [new TodayIntakeItem(13, "A new prop", 4, "Props")],
+            [new TodayStatusUpdate(21, "Spring release", TODAY.AddDays(-2), IsLate: true)]));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
+            MyTaskLists.Of(new MyTaskRow(new TaskRow(30, "Later work", WorkStatus.ToDo, 0, DueDate: TODAY.AddDays(4)), 1, true)));
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Contains("is-wide", home.Find("#widget-todaystrip").ClassList);
+        Assert.DoesNotContain("sr-only", home.Find("#today-task-11 .home-cue").ClassList);
+        Assert.Contains("is-task", home.Find("#today-task-11 .home-cue").ClassList);
+        Assert.Contains("is-late", home.Find("#today-task-11 .home-cue").ClassList);
+        Assert.DoesNotContain("sr-only", home.Find("#today-task-15 .home-cue").ClassList);
+        Assert.Contains("is-task", home.Find("#today-task-15 .home-cue").ClassList);
+        Assert.DoesNotContain("is-late", home.Find("#today-task-15 .home-cue").ClassList);
+        Assert.Contains("is-review", home.Find("#today-review-16 .home-cue").ClassList);
+        Assert.Contains("is-decision", home.Find("#today-decision-12 .home-cue").ClassList);
+        Assert.Contains("is-wizardround", home.Find("#today-wizardround-17 .home-cue").ClassList);
+        Assert.Contains("is-intake", home.Find("#today-intake-13 .home-cue").ClassList);
+        Assert.Contains("is-late", home.Find("#today-intake-13 .home-cue").ClassList);
+        Assert.Contains("is-statusupdate", home.Find("#today-status-21 .home-cue").ClassList);
+        Assert.Contains("is-late", home.Find("#today-status-21 .home-cue").ClassList);
+        Assert.Contains("sr-only", home.Find("#next-task-30 .home-cue").ClassList);
+        Assert.NotNull(home.Find(".home > .page-head > .page-head-text > .page-facts > #home-date"));
         AssertFitsAPhone(home);
     }
 }
