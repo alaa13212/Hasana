@@ -80,16 +80,26 @@ public sealed class TaskShownAtOnceTests
         TaskDetail task = Bare() with { Review = WorkReviewView.Empty.Asking([standing]), Expected = new ExpectedDeliverablesView([hero, hero with { Id = 4, Name = "Logo" }], CanAdd: false) };
         (DeliverableView, long?)[] asked = [(Named("Hero", -1), 3), (Named("Notes", -2), null)];
 
-        TaskDetail once = task.AskedToReview(asked);
+        TaskDetail once = task.AskedToReview(asked, [5]);
 
         Assert.Equal([5, -1, -2], once.Review!.Deliverables.Select(deliverable => deliverable.Id));
         Assert.Equal([ExpectedState.InReview, ExpectedState.Missing], once.Expected.Items.Select(item => item.State));
         Assert.Equal((-1, false), (once.Expected.Items[0].DeliverableId!.Value, once.Expected.Items[0].Rights.CanAsk));
-        Assert.Equal(3, once.AskedToReview(asked).Review!.Deliverables.Count);
+        Assert.Equal(3, once.AskedToReview(asked, [5]).Review!.Deliverables.Count);
 
         TaskDetail sentBack = once.Reviewed(-1, deliverable => deliverable with { Outcome = ReviewOutcome.ChangesRequested });
         Assert.Equal(ExpectedState.SentBack, sentBack.Expected.Items[0].State);
         Assert.Equal(ExpectedState.Missing, once.Reviewed(once.Review.Cancelled(OMAR)).Expected.Items[0].State);
+    }
+
+    [Fact]
+    public void Several_without_a_name_join_the_review_at_once_beside_one_that_waits()
+    {
+        TaskDetail task = Bare() with { Review = WorkReviewView.Empty.Asking([Named(string.Empty, 5)]), Expected = new ExpectedDeliverablesView([new ExpectedDeliverableView(3, "Hero", string.Empty, null, null)], CanAdd: false) };
+
+        TaskDetail asked = task.AskedToReview([(Named(string.Empty, -1), null), (Named(string.Empty, -2), null)], [5]);
+
+        Assert.Equal([5, -1, -2], asked.Review!.Deliverables.Select(deliverable => deliverable.Id));
     }
 
     [Fact]
@@ -98,7 +108,7 @@ public sealed class TaskShownAtOnceTests
         DeliverableView rejected = Named("Hero", 5) with { Outcome = ReviewOutcome.Rejected, IsPending = false };
         TaskDetail task = Bare() with { Review = WorkReviewView.Empty.With([rejected]), Expected = new ExpectedDeliverablesView([new ExpectedDeliverableView(3, "Hero", string.Empty, null, null) { DeliverableId = 5 }], CanAdd: false) };
 
-        TaskDetail asked = task.AskedToReview([(Named("Hero", 5), 3)]);
+        TaskDetail asked = task.AskedToReview([(Named("Hero", 5), 3)], [5]);
 
         Assert.Equal(ReviewOutcome.Pending, Assert.Single(asked.Review!.Deliverables).Outcome);
         Assert.Equal(ExpectedState.InReview, asked.Expected.Items[0].State);

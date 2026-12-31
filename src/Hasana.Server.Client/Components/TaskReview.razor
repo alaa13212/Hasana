@@ -24,7 +24,7 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
         <ChildContent>
             @foreach (DeliverableView deliverable in shown)
             {
-                <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(shown.Count > 1 ? "deliverable" : "deliverable-only")">
+                <div @key="deliverable.Id" id="deliverable-@deliverable.Id" class="@(shown.Count > 1 ? "deliverable" : "deliverable-only")" role="group" aria-labelledby="deliverable-title-@deliverable.Id">
                     <ReviewedDeliverable Part="PartOf(deliverable)"/>
                 </div>
             }
@@ -209,7 +209,7 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
             {
                 <InlineForm Id="change-review" Class="request-form" Title="@Localizer[IsAskingAnew ? "AskSomeoneElse" : "ChangeReview"]" SubmitText="@Localizer["SaveReview"]" ButtonIcon="IconName.Pencil" ButtonClass="@(IsAskingAnew || review.Deliverables.Any(deliverable => deliverable.IsStallMoveOf(Me?.Id)) ? "btn-primary btn-sm" : "btn-ghost btn-sm")" Model="_request" Send="ChangeAsync"
                             OnAccepted="ChangedAsync" OnClosed="() => Abandon(standing)" IsUnsaved="() => _guard.IsChanged(Print(_request.Deliverables))">
-                    <ReviewRequestFields Detail="LastRead" Request="_request" Options="_options" Review="standing" Prefill="Prefill"/>
+                    <ReviewRequestFields Detail="LastRead" Request="_request" Options="_options" Review="standing" IsChanging="true" Prefill="Prefill"/>
                 </InlineForm>
             }
             @if (LastRead.Review is { CanCancel: true })
@@ -242,15 +242,7 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
     }
 
     /// <summary>What heads a deliverable: its name, or else its kind, or else its place in the review.</summary>
-    private string TitleOf(DeliverableView deliverable)
-    {
-        if (deliverable.Name.Length > 0)
-            return deliverable.Name;
-
-        return deliverable.Kind is { } kind
-            ? Localizer.KindName(kind.Carries, kind.Name)
-            : Localizer["DeliverableNumber", Detail.Review!.Deliverables.TakeWhile(other => other.Id != deliverable.Id).Count() + 1];
-    }
+    private string TitleOf(DeliverableView deliverable) => Localizer.Heading(Detail.Review!.HeadingOf(deliverable.Id));
 
     /// <summary>The deliverable as it was last read; as it shows when it was not read yet.</summary>
     private DeliverableView ReadOf(DeliverableView deliverable) => LastRead.Review?.Deliverables.FirstOrDefault(read => read.Id == deliverable.Id) ?? deliverable;
@@ -258,7 +250,7 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
     private bool IsAnySettling(WorkReviewView review) => review.CanCancel != LastRead.Review?.CanCancel || review.Deliverables.Any(deliverable => PartOf(deliverable).IsSettling);
 
     /// <summary>The deliverables of <paramref name="review" /> the person may change the request for: all but those of Expected deliverables marked Not needed and, beside a list, those set aside.</summary>
-    private IEnumerable<DeliverableView> ChangeableIn(WorkReviewView review) => review.Deliverables.Where(deliverable => !LastRead.Expected.IsNotNeeded(deliverable.Id) && !(deliverable.IsSetAside && LastRead.Expected.HasItems));
+    private IEnumerable<DeliverableView> ChangeableIn(WorkReviewView review) => review.Deliverables.Where(LastRead.Expected.IsChangeable);
 
     /// <summary>The ids of those asked to review <paramref name="deliverable" /> who still may be, without the person and, for an Expected deliverable not approved yet, its assignee.</summary>
     private List<long> AskedIn(DeliverableView deliverable)

@@ -12,10 +12,13 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
+@{
+    IReadOnlyDictionary<DeliverableForm, string> titles = Titles;
+}
 @foreach ((int index, DeliverableForm part) in Request.Deliverables.Index())
 {
-    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@TitleOf(index, part)" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
-               RemoveText="@Localizer["RemoveDeliverable"]" OnRemove="() => Remove(index)">
+    <AskedPart @key="part" Id="@PartIdOf(index)" Title="@titles[part]" IsRemovable="IsOneOfSeveral" RemoveId="@($"remove-deliverable-{index}")"
+               RemoveText="@Localizer["RemoveDeliverable"]" RemoveLabel="@Localizer["RemoveNamed", titles[part].Isolated()]" OnRemove="() => Remove(index)">
         @if (ItemOf(part) is { } item)
         {
             <ExpectedDetail Item="item"/>
@@ -176,6 +179,10 @@
     [Parameter]
     public WorkReviewView? Review { get; set; }
 
+    /// <summary>Whether the request changes <see cref="Review" /> rather than asking anew.</summary>
+    [Parameter]
+    public bool IsChanging { get; set; }
+
     /// <summary>Runs a write these fields make in the form themselves.</summary>
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
@@ -195,7 +202,7 @@
     private long TaskId => Detail.Id;
 
     /// <summary>The Expected deliverables that approval may be asked of and that the request leaves out; none when it changes the one the task has.</summary>
-    private IEnumerable<ExpectedDeliverableView> LeftOut => Request.Deliverables.Any(part => part.Id is not null)
+    private IEnumerable<ExpectedDeliverableView> LeftOut => IsChanging
         ? []
         : Detail.Expected.Items.Where(item => item.IsAskable && Request.Deliverables.All(part => part.ExpectedId != item.Id));
 
@@ -235,9 +242,9 @@
         OnPartsChanged.InvokeAsync();
     }
 
-    /// <summary>What the deliverable is called, marked optional while it may be left empty.</summary>
+    /// <summary>What the deliverable is called, which may be left empty.</summary>
     private RenderFragment NameField(int index, DeliverableForm part) =>
-        @<TextField Id="@($"review-name-{index}")" Label="@Localizer[IsNameNeeded(part) ? "DeliverableName" : "DeliverableNameOptional"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
+        @<TextField Id="@($"review-name-{index}")" Label="@Localizer["DeliverableNameOptional"]" MaxLength="Deliverable.MAX_NAME_LENGTH" @bind-Value="part.Name"/>;
 
     /// <summary>The files a new round starts with, and a warning while there are none.</summary>
     private RenderFragment FilesField(int index, DeliverableForm part)
@@ -293,9 +300,26 @@
 
     private static string PartIdOf(int index) => $"deliverable-fields-{index}";
 
-    /// <summary>What heads a deliverable: the name of the Expected deliverable it is asked for, its Review type, or its place in the request.</summary>
-    private string TitleOf(int index, DeliverableForm part) =>
-        ItemOf(part) is { } item ? Localizer.ExpectedName(item.GoesBy) : part.TypeId is not null ? TypeText(part) : Localizer["DeliverableNumber", index + 1];
+    /// <summary>What heads each deliverable of the request: its Review type, or else what will head it in the review that the request makes.</summary>
+    private IReadOnlyDictionary<DeliverableForm, string> Titles
+    {
+        get
+        {
+            List<(DeliverableForm? Part, (string, (string, DeliverableCarries)?) Named)> standing = (Review?.Deliverables ?? [])
+                .Select(deliverable => (Deliverable: deliverable, Part: Request.Deliverables.FirstOrDefault(part => StandingIdOf(part) == deliverable.Id)))
+                .Where(pair => pair.Part is not null || !IsChanging || !Detail.Expected.IsChangeable(pair.Deliverable))
+                .Select(pair => (pair.Part, pair.Part is { } part ? NamedAs(part) : pair.Deliverable.Named))
+                .ToList();
+            List<(DeliverableForm? Part, (string, (string, DeliverableCarries)?) Named)> all =
+                [.. standing, .. Request.Deliverables.Where(part => standing.All(own => own.Part != part)).Select(part => ((DeliverableForm?)part, NamedAs(part)))];
+            return all.Zip(DeliverableHeading.ListOf(all.Select(own => own.Named).ToList())).Where(headed => headed.First.Part is not null)
+                .ToDictionary(headed => headed.First.Part!, headed => headed.First.Part is { TypeId: not null } typed && ItemOf(typed) is null ? TypeText(typed) : Localizer.Heading(headed.Second));
+        }
+    }
+
+    /// <summary>The name of a deliverable, or of the Expected deliverable it is asked for, empty for none, and its kind.</summary>
+    private (string Name, (string Name, DeliverableCarries Carries)? Kind) NamedAs(DeliverableForm part) =>
+        (ItemOf(part)?.Name ?? part.Name.Trim(), (AskedOf(part)?.Kind ?? KindOf(part))?.Named);
 
     /// <summary>The Expected deliverable that a deliverable is asked for or that follows it; null for none.</summary>
     private ExpectedDeliverableView? ItemOf(DeliverableForm part) =>
@@ -316,9 +340,6 @@
         else if (party is not null)
             part.ReviewerIds = [party.Id];
     }
-
-    /// <summary>Whether the request is refused while the deliverable has no name.</summary>
-    private bool IsNameNeeded(DeliverableForm part) => !part.IsPullRequest && Request.Deliverables.Count(asked => asked.TypeId is null && ItemOf(asked) is null) > 1;
 
     /// <summary>Puts the default Review due date in the deliverables that name none, once the calendar is read.</summary>
     private void DateUndated()

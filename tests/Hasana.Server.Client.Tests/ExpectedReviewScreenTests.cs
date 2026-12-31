@@ -371,6 +371,21 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Items_that_go_by_their_kind_are_numbered_alike_in_the_request_and_in_review()
+    {
+        ExpectedDeliverableView link = HERO_ITEM with { Name = string.Empty };
+        IRenderedComponent<TaskPane> asking = OpenPane(Bare(link, link with { Id = VIDEO }));
+        await asking.Find("#request-approval-open").ClickAsync();
+        Assert.Equal(["Figma file", "Figma file 2"], asking.FindAll(".asked-part-band h4").Select(title => title.TextContent));
+
+        DeliverableView asked = Asked(21, LINK.Name) with { Kind = LINK };
+        ExpectedDeliverableView inReview = link with { State = ExpectedState.InReview, Rights = default, DeliverableId = 21 };
+        IRenderedComponent<TaskPane> pane = OpenPane(Bare(inReview, inReview with { Id = VIDEO, DeliverableId = 22 }) with { Review = ReviewOf(asked, asked with { Id = 22 }) });
+
+        Assert.Equal(["Figma file", "Figma file 2"], pane.FindAll("#expected-in-review .expected-name").Select(name => name.TextContent.Trim()));
+    }
+
+    [Fact]
     public async Task Putting_back_what_was_sent_back_shows_it_sent_back_at_once()
     {
         TaskCompletionSource<object?> sending = Server.Hold<IExpectedDeliverableService>(service => service.PutBackAsync(default!, default));

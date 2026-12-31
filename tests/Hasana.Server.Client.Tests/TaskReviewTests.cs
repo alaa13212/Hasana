@@ -235,8 +235,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add deliverable", "Deliverable name", "Optional: approval does not wait for it", "Remove deliverable", "Required", "Deliverable 1", "Deliverable 2")]
-    [InlineData("ar", "إضافة مُخرَج", "اسم المُخرَج", "اختياري: الاعتماد لا ينتظره", "إزالة المُخرَج", "إلزامي", "المُخرَج 1", "المُخرَج 2")]
+    [InlineData("en", "Add deliverable", "Deliverable name (optional)", "Optional: approval does not wait for it", "Remove deliverable", "Required", "Deliverable 1", "Deliverable 2")]
+    [InlineData("ar", "إضافة مُخرَج", "اسم المُخرَج (اختياري)", "اختياري: الاعتماد لا ينتظره", "إزالة المُخرَج", "إلزامي", "المُخرَج 1", "المُخرَج 2")]
     public void A_request_takes_several_deliverables_and_keeps_the_required_reviewers_on_those_not_optional(
         string code, string add, string name, string optional, string remove, string required, string first, string second)
     {
@@ -286,6 +286,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal([file], TitlesOf(ofKind));
         Assert.Equal(["video"], TitlesOf(ofKind with { Name = "video" }));
         Assert.Equal([first, second], TitlesOf(plain, plain with { Id = 6 }));
+        Assert.Equal([file, "video", $"{file} 2", second.Replace('2', '4'), $"{file} 3"],
+            TitlesOf(ofKind, ofKind with { Id = 6, Name = "video" }, ofKind with { Id = 7 }, plain with { Id = 8 }, ofKind with { Id = 9 }));
 
         IEnumerable<string> TitlesOf(params DeliverableView[] deliverables)
         {
@@ -293,8 +295,29 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
             IRenderedComponent<TaskPane> pane = Show();
             AssertFitsAPhone(pane);
             Assert.Equal(deliverables[0] is { Kind: not null, Name.Length: > 0 } ? 1 : 0, pane.FindAll($"#deliverable-kind-{DELIVERABLE}").Count);
+            Assert.All(deliverables.Skip(1), own => Assert.Equal(own is { Kind: not null, Name.Length: > 0 } ? 1 : 0, pane.FindAll($"#deliverable-kind-{own.Id}").Count));
             return pane.FindAll(".deliverable-head > h4").Select(title => title.TextContent).ToList();
         }
+    }
+
+    [Theory]
+    [InlineData("en", "Link")]
+    [InlineData("ar", "رابط")]
+    public void Two_links_without_a_name_are_told_apart_in_the_status_line_and_the_activity(string code, string link)
+    {
+        UseLanguage(code);
+        DeliverableView first = Deliverable(ReviewOutcome.Pending) with { Kind = new DeliverableKindSummary(3, string.Empty, DeliverableCarries.Link, DeliverableIcon.Link), WaitingOn = [DefaultServerAnswers.SARA] };
+        Reviewed(first, first with { Id = 6, WaitingOn = [DefaultServerAnswers.OMAR] });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal([link, $"{link} 2"], pane.FindAll("#review-pinned .font-semibold").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([link, $"{link} 2"], pane.FindAll("#task-review [role=group][id^=deliverable-]").Select(group => pane.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent));
+        Assert.Contains($"({link} 2)", pane.Find("#task-status-line").TextContent, StringComparison.Ordinal);
+        Assert.Single(pane.FindAll("#task-feed li"), entry => entry.TextContent.Contains($"{link} 2", StringComparison.Ordinal));
+
+        Reviewed(first);
+        Assert.Empty(Show().FindAll("#review-pinned .font-semibold"));
     }
 
     [Theory]

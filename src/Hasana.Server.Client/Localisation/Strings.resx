@@ -2673,9 +2673,6 @@
   <data name="NoReviewActivity" xml:space="preserve">
     <value>No review activity yet.</value>
   </data>
-  <data name="DeliverableName" xml:space="preserve">
-    <value>Deliverable name</value>
-  </data>
   <data name="DeliverableNameOptional" xml:space="preserve">
     <value>Deliverable name (optional)</value>
   </data>
@@ -2735,9 +2732,6 @@
   </data>
   <data name="RefusalNoRequiredDeliverable" xml:space="preserve">
     <value>Keep at least one deliverable that is not optional.</value>
-  </data>
-  <data name="RefusalMissingDeliverableName" xml:space="preserve">
-    <value>Name every deliverable when there are several.</value>
   </data>
   <data name="RefusalDuplicateDeliverableName" xml:space="preserve">
     <value>Two deliverables have the same name.</value>

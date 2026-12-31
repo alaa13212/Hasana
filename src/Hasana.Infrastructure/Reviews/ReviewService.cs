@@ -765,11 +765,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         return start.MirroredIn(task.Project, await pulls.ReadingOfAsync(snapshot, cancellationToken));
     }
 
-    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type, an Expected deliverable, also one that let go of it, or nobody names it.</summary>
+    /// <summary>What <paramref name="standing" />, which a request leaves as it is, adds to the rules on the names of a review: nothing when a type or an Expected deliverable, also one that let go of it, names it.</summary>
     /// <param name="standing">A deliverable the review has.</param>
     /// <param name="item">The Expected deliverable that stands as it; null for none.</param>
     private static DeliverableTerms StandingTermsOf(Deliverable standing, ExpectedDeliverable? item) =>
-        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.Name.Length == 0 || standing.IsLetGo || item is not null);
+        new(standing.Name, standing.IsOptional, [], [], standing.Rule, standing.ApprovalsAsked, IsTyped: standing.TypeName.Length > 0 || standing.IsLetGo || item is not null);
 
     private static DeliverableTerms PullRequestTermsOf(AskedDeliverable asked, PullRequestDefaults defaults)
     {
@@ -861,7 +861,6 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewRequestDenial.AuthorReviews => Refusal.AuthorCannotReview,
         ReviewRequestDenial.ApprovalCount => Refusal.InvalidApprovalCount,
         ReviewRequestDenial.NoRequiredDeliverable => Refusal.NoRequiredDeliverable,
-        ReviewRequestDenial.UnnamedDeliverable => Refusal.MissingDeliverableName,
         ReviewRequestDenial.DeliverableTwice => Refusal.DuplicateDeliverableName,
         _ => throw new ArgumentOutOfRangeException(nameof(denial)),
     };

@@ -15,9 +15,6 @@ public enum ReviewRequestDenial
     /// <summary>Every deliverable is optional, or there is none.</summary>
     NoRequiredDeliverable,
 
-    /// <summary>One of several deliverables has no name.</summary>
-    UnnamedDeliverable,
-
     /// <summary>Two deliverables have the same name, case ignored.</summary>
     DeliverableTwice,
 }

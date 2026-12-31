@@ -38,6 +38,6 @@
         (task.Review?.Deliverables ?? []).Where(deliverable => item.Takes(deliverable) && task.Expected.Items.All(other => other.DeliverableId != deliverable.Id));
 
     /// <summary>What <paramref name="deliverable" /> is told from others by.</summary>
-    private static string NameOf(DeliverableView deliverable) =>
-        deliverable.Name.Length > 0 ? deliverable.Name : deliverable.Link.Length > 0 ? deliverable.Link : deliverable.PullRequest?.Title ?? (deliverable.Rounds[^1].Attachments is [var first, ..] ? first.Name : string.Empty);
+    private string NameOf(DeliverableView deliverable) =>
+        deliverable.Name.Length > 0 ? deliverable.Name : deliverable.Link.Length > 0 ? deliverable.Link : deliverable.PullRequest?.Title ?? (deliverable.Rounds[^1].Attachments is [var first, ..] ? first.Name : Localizer.Heading(Detail.Review!.HeadingOf(deliverable.Id)));
 }

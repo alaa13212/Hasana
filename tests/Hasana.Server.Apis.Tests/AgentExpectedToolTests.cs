@@ -161,7 +161,7 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
         Assert.Equal(HUDA_BY_AGENT, Assert.Single(await ToldAsync(Cast.Lina, NoticeKind.ReviewRequested)).Actor.Name);
         IReadOnlyList<AgentActionView> acts = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Huda.Browser).GetByAgentsAsync(new AgentActivityQuery(), Ct)).Items;
         Assert.Equal([HUDA_BY_AGENT, HUDA_BY_AGENT], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Actor.Name));
-        Assert.Equal(["Hero", "Poster"], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Deliverable!.Value.Name).Order());
+        Assert.Equal(["Hero", "Poster"], acts.Where(act => act.Kind == AgentActionKind.ReviewRequest).Select(act => act.Deliverable!.Value.GoesBy.Name).Order());
         Assert.Equal(["Hero", "Logo", "Poster"], (await ReadAsync(agent)).Missing);
 
         await agent.AssertRefusedAsync(Refusal.ExpectedDeliverableInReview, (TAKE_BACK, McpClientCalls.Args(new { taskId = Cast.TaskId, expectedId = hero })));

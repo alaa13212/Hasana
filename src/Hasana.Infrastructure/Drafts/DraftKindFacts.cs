@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -61,9 +62,16 @@ internal sealed class DraftKindFacts
             ItemId = draft => draft.DeliverableId,
             FindHeldAsync = async (db, deliverableId, cancellationToken) =>
                 new DraftHold(TaskId: await db.Deliverables.Where(deliverable => deliverable.Id == deliverableId).Select(deliverable => (long?)deliverable.Review.TaskId).SingleOrDefaultAsync(cancellationToken)),
-            ReadAsync = (db, asked, cancellationToken) => db.Deliverables.WherePart(deliverable => deliverable.Review.Task, asked.Scope.Tasks).Where(deliverable => asked.Ids.Contains(deliverable.Id))
-                .Select(deliverable => new { deliverable.Id, deliverable.Name, deliverable.Review.TaskId, TaskName = deliverable.Review.Task.Name })
-                .ToDictionaryAsync(deliverable => deliverable.Id, deliverable => new DraftItem(deliverable.TaskName, deliverable.Name, deliverable.TaskId, null, false), cancellationToken),
+            ReadAsync = async (db, asked, cancellationToken) =>
+            {
+                var deliverables = await db.Deliverables.WherePart(deliverable => deliverable.Review.Task, asked.Scope.Tasks).Where(deliverable => asked.Ids.Contains(deliverable.Id))
+                    .Select(deliverable => new { deliverable.Id, deliverable.Review.TaskId, TaskName = deliverable.Review.Task.Name }).ToListAsync(cancellationToken);
+                IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(deliverables.Select(deliverable => deliverable.Id).ToList(), cancellationToken);
+                return deliverables.ToDictionary(deliverable => deliverable.Id, deliverable => new DraftItem(deliverable.TaskName, string.Empty, deliverable.TaskId, null, false)
+                {
+                    Deliverable = headings[deliverable.Id] is { IsTelling: true } heading ? heading : null,
+                });
+            },
         },
         [DraftKind.Form] = new DraftKindFacts
         {

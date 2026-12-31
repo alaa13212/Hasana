@@ -121,7 +121,8 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             : await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Reviewer).Include(verdict => verdict.Round.Deliverable.Review).Where(verdict => verdictIds.Contains(verdict.Id)).ToListAsync(cancellationToken);
         List<ReviewRound> asked = askedIds.Length == 0
             ? []
-            : await db.ReviewRounds.AsNoTracking().Include(round => round.Author).Include(round => round.Deliverable.Review).Include(round => round.Deliverable.Kind).Where(round => askedIds.Contains(round.Id)).ToListAsync(cancellationToken);
+            : await db.ReviewRounds.AsNoTracking().Include(round => round.Author).Include(round => round.Deliverable.Review).Where(round => askedIds.Contains(round.Id)).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, DeliverableHeading> headings = await db.ReadHeadingsAsync(asked.Select(round => round.DeliverableId).ToList(), cancellationToken);
         List<DecisionRound> rounds = roundIds.Length == 0
             ? []
             : await db.DecisionRounds.AsNoTracking().Include(round => round.Decider).Include(round => round.Request).Where(round => roundIds.Contains(round.Id)).ToListAsync(cancellationToken);
@@ -141,7 +142,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             .. entries.Where(entry => places.ContainsKey(entry.TaskId)).Select(entry => AgentActionView.From(places[entry.TaskId], taskViews[entry.Id])),
             .. comments.Zip(starts).Where(written => places.ContainsKey(written.First.TaskId)).Select(written => AgentActionView.From(written.First, new AgentCommentReadout(places[written.First.TaskId], written.Second))),
             .. verdicts.Where(verdict => places.ContainsKey(verdict.Round.Deliverable.Review.TaskId)).Select(verdict => AgentActionView.From(places[verdict.Round.Deliverable.Review.TaskId], verdict)),
-            .. asked.Where(round => places.ContainsKey(round.Deliverable.Review.TaskId)).Select(round => AgentActionView.From(places[round.Deliverable.Review.TaskId], round)),
+            .. asked.Where(round => places.ContainsKey(round.Deliverable.Review.TaskId)).Select(round => AgentActionView.From(round, new AgentReviewReadout(places[round.Deliverable.Review.TaskId], headings[round.DeliverableId]))),
             .. rounds.Where(round => places.ContainsKey(round.Request.TaskId)).Select(round => AgentActionView.From(places[round.Request.TaskId], round)),
             .. changes.Select(entry => AgentActionView.From(entry.Project, projectViews[entry.Id])),
         ];

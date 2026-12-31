@@ -73,11 +73,8 @@ public static class VerdictRule
         if (!HasRequired(deliverables.Select(deliverable => deliverable.IsOptional)))
             return ReviewRequestDenial.NoRequiredDeliverable;
 
-        List<DeliverableTerms> untyped = deliverables.Where(deliverable => !deliverable.IsTyped).ToList();
-        if (untyped.Count > 1 && untyped.Any(deliverable => deliverable.Name.Length == 0))
-            return ReviewRequestDenial.UnnamedDeliverable;
-
-        bool isNamedTwice = untyped.Select(deliverable => deliverable.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != untyped.Count;
+        List<string> names = deliverables.Where(deliverable => deliverable is { IsTyped: false, Name.Length: > 0 }).Select(deliverable => deliverable.Name).ToList();
+        bool isNamedTwice = names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count;
         return isNamedTwice ? ReviewRequestDenial.DeliverableTwice : null;
     }
 

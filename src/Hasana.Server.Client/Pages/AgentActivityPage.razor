@@ -33,7 +33,7 @@
                         }
                         else if (action.Deliverable is { } deliverable)
                         {
-                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer.WithUserText("ReviewOfSubmitted", Localizer.ExpectedName(deliverable))
+                            <UserText Text="@action.Actor.Name"/>@(" ")@Localizer.WithUserText("ReviewOfSubmitted", Localizer.Heading(deliverable))
                         }
                         else
                         {

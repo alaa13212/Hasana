@@ -22,7 +22,7 @@ public sealed class DeliverableForm : DueFormBase
     /// <summary>The Review type the request is asked with; null for none.</summary>
     public long? TypeId { get; set; }
 
-    /// <summary>Needed only when the review has several deliverables asked without a Review type; a typed one takes its type's name.</summary>
+    /// <summary>Empty for a deliverable without a name; a typed one takes its type's name.</summary>
     [MaxTextLength(Refusal.DeliverableNameTooLong, Deliverable.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;
 

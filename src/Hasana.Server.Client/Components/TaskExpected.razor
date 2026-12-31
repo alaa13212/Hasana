@@ -45,7 +45,7 @@ else
                         <ItemTemplate Context="row">
                             @if (row.Item is { } item)
                             {
-                                <ExpectedItem Item="item" Deliverable="row.Deliverable" Review="ReviewOf(row)" IsAsked="Asked.Contains(item.Id)" OnAsk="() => OnAsk.InvokeAsync(item.Id)" Link="form => SendAsync(item.Id, () => LinkAsync(form))" Detail="LastRead" Options="_options" Words="_words" Save="SaveAsync" MarkNotNeeded="form => SendAsync(item.Id, () => ExpectedService.MarkNotNeededAsync(form, CancellationToken.None))"
+                                <ExpectedItem Item="item" Name="@NameOf(item, row.Deliverable)" Deliverable="row.Deliverable" Review="ReviewOf(row)" IsAsked="Asked.Contains(item.Id)" OnAsk="() => OnAsk.InvokeAsync(item.Id)" Link="form => SendAsync(item.Id, () => LinkAsync(form))" Detail="LastRead" Options="_options" Words="_words" Save="SaveAsync" MarkNotNeeded="form => SendAsync(item.Id, () => ExpectedService.MarkNotNeededAsync(form, CancellationToken.None))"
                                               SendLink="link => SendAsync(item.Id, () => Attachments.AddLinkAsync(link, CancellationToken.None))" OnHandOver="picked => MoveAsync(item, own => HandedOver(own, picked), () => ExpectedService.HandOverAsync(picked.Form, CancellationToken.None))"
                                               OnTakeBack="() => MoveAsync(item, own => own.Missing(), () => ExpectedService.TakeBackAsync(KeyOf(item), CancellationToken.None))" OnPutBack="() => MoveAsync(item, own => own.PutBack(LastRead.Review), () => ExpectedService.PutBackAsync(KeyOf(item), CancellationToken.None))"
                                               Untaken="UntakenOf(item)" OnUntaken="untaken => Note(item, untaken)" OnOpening="ReadOptionsAsync" OnSaved="() => ShowSavedAsync(item)" OnRefused="() => _refusedId = item.Id" OnRemove="() => Remove(item)"/>
@@ -144,6 +144,10 @@ else
             return ExpectedStateLook.Groups.Where(rows.Contains).Select(group => (group, (IReadOnlyList<ExpectedRow>)rows[group].ToList()));
         }
     }
+
+    /// <summary>What <paramref name="item" /> is called: what it goes by, with the number that <paramref name="deliverable" />, null for none, has beside others of its kind in the review.</summary>
+    private string NameOf(ExpectedDeliverableView item, DeliverableView? deliverable) =>
+        deliverable is not null && Detail.Review!.HeadingOf(deliverable.Id) is { Number: not null } heading && heading.GoesBy == item.GoesBy ? Localizer.Heading(heading) : Localizer.ExpectedName(item.GoesBy);
 
     /// <summary>Whether <paramref name="task" /> has no Expected deliverables and the person may add the first.</summary>
     public static bool IsAddable(TaskDetail task) => task.Expected is { CanAdd: true, HasItems: false };

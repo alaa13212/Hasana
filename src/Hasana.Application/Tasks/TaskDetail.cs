@@ -270,18 +270,18 @@ public sealed record TaskDetail(
     /// <summary>The ids of those whose own work a Deliverable is that <paramref name="authorId" /> asks about: them, and the assignee when it is <paramref name="item" />, an Expected deliverable; null for none.</summary>
     public IReadOnlyList<long> OwnersOf(ExpectedDeliverableView? item, long? authorId) => new[] { authorId, item is null ? null : Assignee?.Id }.OfType<long>().ToList();
 
-    /// <summary>The task waiting for the review of <paramref name="asked" />, which joins the review it has when it lists Expected deliverables.</summary>
-    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked)
+    /// <summary>The task waiting for the review of <paramref name="asked" />, which joins the review it has, with the Deliverables with <paramref name="standingIds" /> as they were asked, when it lists Expected deliverables.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked, IReadOnlyCollection<long> standingIds)
     {
         WorkReviewView review = Review ?? WorkReviewView.Empty;
-        return Reviewed(Expected.HasItems ? review.Joining(asked) : review.Asking(asked));
+        return Reviewed(Expected.HasItems ? review.Joining(asked, standingIds) : review.Asking(asked));
     }
 
-    /// <summary>The task waiting for the review of <paramref name="asked" />, with the ids of the Expected deliverables that some of them are asked for; those that wait already are left as they are.</summary>
-    public TaskDetail AskedToReview(IReadOnlyList<(DeliverableView Asked, long? ExpectedId)> asked)
+    /// <summary>The task waiting for the review of <paramref name="asked" />, with the ids of the Expected deliverables that some of them are asked for, beside the Deliverables with <paramref name="standingIds" /> that its review had then; those that wait already are left as they are.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<(DeliverableView Asked, long? ExpectedId)> asked, IReadOnlyCollection<long> standingIds)
     {
         List<(DeliverableView Asked, long? ExpectedId)> left = asked.Where(part => part.ExpectedId is not { } id || Expected.Items.Any(item => item.Id == id && item.IsLeftToDeliver)).ToList();
-        return left.Count == 0 ? this : Expecting(left.Aggregate(Expected, (list, part) => part.ExpectedId is { } id ? list.With(id, item => item.Asked(part.Asked.Id)) : list)).AskedToReview(left.Select(part => part.Asked).ToList());
+        return left.Count == 0 ? this : Expecting(left.Aggregate(Expected, (list, part) => part.ExpectedId is { } id ? list.With(id, item => item.Asked(part.Asked.Id)) : list)).AskedToReview(left.Select(part => part.Asked).ToList(), standingIds);
     }
 
     /// <summary>The task waiting for the answer to <paramref name="asked" />.</summary>
