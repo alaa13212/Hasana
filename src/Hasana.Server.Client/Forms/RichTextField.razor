@@ -253,21 +253,21 @@
             await phoneWatch.DisposeAsync();
     }
 
-    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar, or at the end of the text while its editor's script is missing; ends once they are off it.</summary>
-    public async Task OfferFilesAsync(ElementReference source)
-    {
-        if (!await TextArea.OfferFilesAsync(_textArea, source))
-            await _files.TakePickedAsync(source);
-    }
+    /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar, or at the end of the text when its editor's script is missing or the editor does not answer in time; ends once they are off it.</summary>
+    public Task OfferFilesAsync(ElementReference source) => _files.TakePickedAsync(source, () => TextArea.OfferFilesAsync(_textArea, source));
 
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
     public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);
 
     /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
-    public Task FlushAsync() => TextArea.FlushAsync(_textArea);
+    public Task FlushAsync() => _editor is null ? Task.CompletedTask : TextArea.FlushAsync(_textArea);
 
     /// <summary>The HTML a page shows for <paramref name="markdown" />, written here, before the server has made its own of it.</summary>
-    public async Task<string> ReadHtmlAsync(string markdown) => await TextArea.ReadHtmlAsync(_textArea, markdown) ?? $"<p>{WebUtility.HtmlEncode(markdown).ReplaceLineEndings("<br>")}</p>";
+    public async Task<string> ReadHtmlAsync(string markdown)
+    {
+        string? html = _editor is null ? null : await TextArea.ReadHtmlAsync(_textArea, markdown);
+        return html ?? $"<p>{WebUtility.HtmlEncode(markdown).ReplaceLineEndings("<br>")}</p>";
+    }
 
     /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
     public async Task RemoveFileAsync(long id)
@@ -376,6 +376,7 @@
         MentionPressed = FindPathAsync,
         AddressPasted = FindPastedAsync,
         Left = () => InvokeAsync(() => _isGone ? Task.CompletedTask : OnLeft.InvokeAsync()),
+        FilesComing = () => InvokeAsync(_files.Expect),
         FilesOffered = files => InvokeAsync(() => _files.SendAsync(files)),
         FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
         PictureSelected = size => InvokeAsync(() => ShowSizes(size)),
@@ -507,7 +508,7 @@
         _isPuttingFile = true;
         try
         {
-            string? text = await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
+            string? text = _editor is null ? null : await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
             if (text is not null && text != Value)
                 await ChangeAsync(text);
             else if (text is null && sent.Markdown is { } markdown && !_isGone)

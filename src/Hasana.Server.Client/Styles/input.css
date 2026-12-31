@@ -18224,8 +18224,8 @@
         resize: none;
     }
 
-    /* What the comment was refused for stands over the row of tools, which is the last line of the box. */
-    .composer :is(.field-refusal, [role=alert]):not(.editor-link > *) {
+    /* What the comment was refused for, or waits for, stands over the row of tools, which is the last line of the box. */
+    .composer :is(.field-refusal, .editor-coming, [role=alert]):not(.editor-link > *) {
         padding-inline: 0.75rem;
     }
 
@@ -18307,7 +18307,7 @@
     }
 
     /* Away from the box it is one line, the first of what was written, with its icons at the end; a press on its button, which in Safari takes the focus out of the box, leaves it as it is. */
-    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])) {
+    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, .editor-coming, [role=alert])) {
         flex-direction: row;
         align-items: center;
 

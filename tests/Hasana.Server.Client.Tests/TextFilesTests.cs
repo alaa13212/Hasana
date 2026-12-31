@@ -321,6 +321,9 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.False(_textArea.Started[0].CanTakeFiles);
         Assert.Empty(page.FindAll("#status-update-current-file-pick"));
 
+        await _textArea.Started[0].FilesComing();
+        Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
+        Assert.Empty(page.FindAll("#status-update-current-uploads-picked"));
         await _textArea.Started[0].FilesOffered([HERO]);
 
         Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
@@ -517,6 +520,63 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal(["Rig it"], Described.Select(form => form.Description));
         TaskDescriptionAdditionForm added = Assert.Single(Server.Sent<ITaskService, TaskDescriptionAdditionForm>(service => service.AddToTaskDescriptionAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "![hero1.png](hasana:attachment/31)"), (added.TaskId, added.Markdown));
+    }
+
+    [Fact]
+    public async Task A_comment_posted_while_its_editor_loads_waits_for_each_file_pasted_into_it()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesComing();
+        await _textArea.Started[0].FilesComing();
+        Assert.Single(pane.FindAll($"{COMMENT}-uploads-picked"));
+
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+        await _textArea.Started[0].FilesOffered([HERO]);
+        Assert.Empty(Added);
+        await _textArea.Started[0].FilesOffered([PLAN]);
+        await posting;
+
+        Assert.Equal([31, 33], Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default))).AttachmentIds);
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+    }
+
+    [Theory]
+    [InlineData("en", "What you picked was not sent. Check your connection and try again.")]
+    [InlineData("ar", "لم يُرسل ما اخترته. تحقق من الاتصال ثم أعد المحاولة.")]
+    public async Task A_comment_stays_when_the_files_its_editor_told_of_never_come(string code, string told)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = UseClock();
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        clock.Advance(EditorFiles.OFFER_LIMIT);
+        await posting;
+
+        Assert.Equal(told, pane.Find($"{COMMENT}-field [role=alert]").TextContent.Trim());
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-picked"));
+        Assert.Empty(Added);
+
+        await pane.Find("#comment-form").SubmitAsync();
+
+        Assert.Single(Added);
+    }
+
+    [Fact]
+    public async Task A_comment_whose_pane_closes_before_its_editor_loads_stays_in_the_draft()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        await _textArea.Started[0].FilesComing();
+        Task posting = pane.Find("#comment-form").SubmitAsync();
+
+        await CloseAsync();
+        await posting;
+
+        Assert.Empty(Added);
+        Assert.Equal("Look", Saves[^1].Text);
     }
 
     [Fact]

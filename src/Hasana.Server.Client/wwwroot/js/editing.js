@@ -7,7 +7,7 @@ import { replaceText } from "./plainText.js";
 import { TableTools } from "./tableTools.js";
 import { runsIntoWord, TypedBoxes } from "./typed.js";
 
-/** How long the editor's script may take before the person writes in the plain text box. */
+/** How long the editor's script may take before the person writes in the plain text box; shorter than OFFER_LIMIT in EditorFiles.razor. */
 const LOAD_LIMIT_MS = 10000;
 /** How long the page may take to tell where files stand before they show as if nothing were known of them. */
 const STATE_LIMIT_MS = 5000;
@@ -220,21 +220,40 @@ class Editing {
         input.click();
     }
 
-    /** Marks where the pictures and audio among files go in the text, which is at the cursor, and tells the page to send them all. */
+    /** Tells the page that files are coming, and offers them as offerExpected does. */
     async offerFiles(files) {
-        await this.#load();
-        if (files.length === 0 || this.#leaving.signal.aborted)
+        if (files.length === 0)
             return;
 
+        this.#listener.invokeMethodAsync("FilesComingAsync");
+        await this.offerExpected(files);
+    }
+
+    /**
+     * Gives the text the focus, marks where the pictures and audio among files, which the page knows are coming, go in it, which is at the cursor,
+     * once the editor has loaded or failed, and tells the page to send them all; whether it did, which it does not once the text left the page
+     * or when claim, asked just before, answers that they went elsewhere meanwhile.
+     */
+    async offerExpected(files, claim = () => true) {
         this.#textArea.focus();
+        try {
+            await this.#load();
+        } catch (error) {
+            console.error(error);
+        }
+
+        if (this.#leaving.signal.aborted || !claim())
+            return false;
+
         const keys = files.map(offer);
-        if (this.isShown && this.#settings.canTakeFiles) {
-            const placed = keys.filter((_, index) => this.#editor.showsFile(files[index].name));
-            this.#notePlaced(placed);
-            this.#editor.markPlaces(placed);
+        try {
+            this.#markPlaces(files, keys);
+        } catch (error) {
+            console.error(error);
         }
 
         this.#tellOffered(keys);
+        return true;
     }
 
     /**
@@ -534,6 +553,16 @@ class Editing {
             this.flush();
             this.#listener.invokeMethodAsync("FilesLeftOutAsync");
         });
+    }
+
+    /** Marks where the pictures and audio among files, kept under keys, go in the editor, if it takes them. */
+    #markPlaces(files, keys) {
+        if (!this.isShown || !this.#settings.canTakeFiles)
+            return;
+
+        const placed = keys.filter((_, index) => this.#editor.showsFile(files[index].name));
+        this.#notePlaced(placed);
+        this.#editor.markPlaces(placed);
     }
 
     #notePlaced(keys) {

@@ -7,7 +7,8 @@ internal sealed class FormUploads
 {
     private static readonly object KEY = new();
 
-    private readonly List<Task<bool>> _running = new();
+    private readonly List<Task> _running = new();
+    private int _failedCount;
 
     /// <summary>Whether any file is on its way.</summary>
     public bool IsAny => _running.Exists(upload => !upload.IsCompleted);
@@ -27,19 +28,24 @@ internal sealed class FormUploads
     public void Add(Task<bool> upload)
     {
         _running.RemoveAll(earlier => earlier.IsCompleted);
-        _running.Add(upload);
+        _running.Add(CountAsync(upload));
     }
 
     /// <summary>Waits until no file is on its way, also of those that set off meanwhile; whether all became attachments.</summary>
     public async Task<bool> WhenSentAsync()
     {
-        bool isAllSent = true;
+        int failedBefore = _failedCount;
         while (_running.Find(sending => !sending.IsCompleted) is { } upload)
-        {
-            await Task.WhenAny(upload);
-            isAllSent &= upload is { IsCompletedSuccessfully: true, Result: true };
-        }
+            await upload;
 
-        return isAllSent;
+        return _failedCount == failedBefore;
+    }
+
+    /// <summary>Ends with <paramref name="upload" />, counted when not all its files became attachments.</summary>
+    private async Task CountAsync(Task<bool> upload)
+    {
+        await Task.WhenAny(upload);
+        if (upload is not { IsCompletedSuccessfully: true, Result: true })
+            _failedCount++;
     }
 }
