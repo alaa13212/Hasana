@@ -13,6 +13,9 @@ internal interface IRuleExpectedItems
     /// </summary>
     Task<RuleRunNote?> AddAsync(RuleDeed deed, CancellationToken cancellationToken);
 
-    /// <summary>What each of <paramref name="actions" /> that adds items, by its place in the whole Rule, would add to the task with <paramref name="taskId" /> as it stands, one after the other.</summary>
-    Task<IReadOnlyList<RuleTrialAddition>> TryAsync(long taskId, IReadOnlyList<(int Position, RuleExpected Expected)> actions, CancellationToken cancellationToken);
+    /// <summary>
+    ///     What each complete action of the Rule in <paramref name="form" /> that adds items, on the way through the Branches with <paramref name="takenIds" />, would add to the task as it
+    ///     stands, one after the other, or why it would be skipped.
+    /// </summary>
+    Task<IReadOnlyList<RuleTrialAddition>> TryAsync(RuleTrialForm form, IReadOnlySet<Guid> takenIds, CancellationToken cancellationToken);
 }

@@ -135,7 +135,7 @@ public sealed class RuleExpectedScreenTests : RuleScreenContextBase
 
         async Task<string> OutcomeAsync(RuleTrialAddition addition)
         {
-            Server.Answer<IRuleTrialService, RuleTrial>(service => service.FindRouteAsync(default!, default), new RuleTrial(RuleTrialOutcome.Passed, [], DidMatchNone: false).Adding([addition]));
+            Server.Answer<IRuleTrialService, RuleTrial>(service => service.FindRouteAsync(default!, default), new RuleTrial(RuleTrialOutcome.Passed, [], DidMatchNone: false) { Additions = [addition] });
             IRenderedComponent<RulePage> page = Show();
             Assert.Empty(page.FindAll("#rule-action-0-outcome"));
             await page.Find("#rule-try-task").ClickAsync();

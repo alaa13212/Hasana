@@ -20,7 +20,7 @@ public static class RuleExpectedText
     /// <summary>What a tried task would get from the action of <paramref name="addition" />, or why it would get nothing.</summary>
     public static RenderFragment Tried(this IStringLocalizer<Strings> localizer, RuleTrialAddition addition) => (addition switch
     {
-        { SkippedFor: { } reason } => new RulePhrase("RuleTrySkips", localizer.ReasonOf(reason).Value),
+        { SkippedFor: { } reason } => new RulePhrase("RuleTrySkips", new RulePhrase(localizer.ReasonOf(reason).Name)),
         { Added.Count: 0, HasLeftOut: true } => new RulePhrase("RuleTryAddsNoneFull", ExpectedDeliverable.MAX_PER_TASK),
         { Added.Count: 0 } => new RulePhrase("RuleTryAddsNone"),
         { HasLeftOut: true } => new RulePhrase("RuleTryAddsSome", localizer.NamesOf(addition), ExpectedDeliverable.MAX_PER_TASK),

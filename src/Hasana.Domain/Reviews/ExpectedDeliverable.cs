@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Reviews;
 
-/// <summary>One thing the asking side of a task wants handed over at the least.</summary>
+/// <summary>One thing to be handed over at the least on a task, which its asking side or a Rule added.</summary>
 [Index(nameof(TaskId))]
 public sealed class ExpectedDeliverable : ExpectedDeliverableBase, ITaskScoped
 {

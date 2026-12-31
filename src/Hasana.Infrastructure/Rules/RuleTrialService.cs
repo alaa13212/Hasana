@@ -59,8 +59,7 @@ internal sealed class RuleTrialService(HasanaDbContext db, IRuleAccess access, I
         RouteReading reading = new(taskId, await ReadScopeOfRuleAsync(form, cancellationToken) ?? scope) { TriedBy = scope };
         return await conditions.FindRouteAsync(rule.ToRuleWithoutActions(), reading, cancellationToken) switch
         {
-            FoundRouteBase.Chosen { Route: var route } => RuleTrial.Of(route.Taken, route.Route)
-                .Adding(await expected.TryAsync(taskId, rule.ExpectedOnRoute(route.Taken.Select(branch => branch.Id).ToHashSet()), cancellationToken)),
+            FoundRouteBase.Chosen { Route: var route } => RuleTrial.Of((route.Taken, route.Route), await expected.TryAsync(form, route.Taken.Select(branch => branch.Id).ToHashSet(), cancellationToken)),
             FoundRouteBase.Gone => RuleTrial.Without(RuleTrialOutcome.Gone),
             _ => RuleTrial.Without(RuleTrialOutcome.NotPassed),
         };

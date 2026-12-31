@@ -38,7 +38,7 @@ public sealed record ExpectedDeliverableOptions(IReadOnlyList<DeliverableKindVie
         Roles = Roles.Where(role => role.Id != assignee.RoleId).ToList(),
     };
 
-    /// <summary>Why the kind or the approver that <paramref name="added" /> names cannot be picked from these; null when both can. The assignee of a task in a template is let through: it may be given to them after they were named.</summary>
+    /// <summary>Why the kind or the approver that <paramref name="added" /> names cannot be picked from these; null when both can, also when the approver is the assignee of the task.</summary>
     public Refusal? CheckOffered(ExpectedDeliverableValues added)
     {
         if (added.KindId is { } kindId && Kinds.All(kind => kind.Id != kindId))

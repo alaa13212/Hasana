@@ -179,6 +179,14 @@ public sealed class RuleExpectedTests(PostgresContainer postgres) : RuleActionTe
         await Rules.StartAsync(task);
         Assert.Empty(await ItemsAsync(task));
         Assert.Equal([Refusal.UnknownPerson], await Rules.SkippedAsync(ofPerson));
+        RuleForm tried = new()
+        {
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
+            Trigger = Started,
+            Actions = [RuleCast.Expect(new RuleExpectedForm { Name = "Hero", Approver = ExpectedApprover.Person(Cast.Dina.Id) }), RuleCast.Expect(new RuleExpectedForm { Name = "Copy", Approver = ExpectedApprover.Team(design) }), RuleCast.Expect(new RuleExpectedForm { Name = "Hero" })],
+        };
+        RuleTrial trial = await Cast.Workspace.Server.Api<IRuleTrialService>(Cast.Lina.Browser).FindRouteAsync(new RuleTrialForm { TaskId = task, Rule = tried }, Ct);
+        Assert.Equal([(Refusal.UnknownPerson, 0), (Refusal.UnknownTeam, 0), (null, 1)], trial.Additions.Select(addition => (addition.SkippedFor, addition.Added.Count)));
 
         async Task<(RuleThing, string?, RuleFaultReason)> FaultAsync(long projectId, long ruleId)
         {

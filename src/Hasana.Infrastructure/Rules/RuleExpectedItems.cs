@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleExpectedItems(HasanaDbContext db, IWorkChanges changes, IExpectedDeliverables expected, IExpectedMoves moves) : IRuleExpectedItems
+internal sealed class RuleExpectedItems(HasanaDbContext db, IWorkChanges changes, IExpectedDeliverables expected, IExpectedMoves moves, IRuleFaults faults) : IRuleExpectedItems
 {
     public async Task<RuleRunNote?> AddAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
@@ -30,19 +30,37 @@ internal sealed class RuleExpectedItems(HasanaDbContext db, IWorkChanges changes
         return note;
     }
 
-    public async Task<IReadOnlyList<RuleTrialAddition>> TryAsync(long taskId, IReadOnlyList<(int Position, RuleExpected Expected)> actions, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleTrialAddition>> TryAsync(RuleTrialForm form, IReadOnlySet<Guid> takenIds, CancellationToken cancellationToken)
     {
+        IReadOnlyList<(int Position, RuleExpected Expected)> actions = form.Rule.ExpectedOnRoute(takenIds);
         if (actions.Count == 0)
             return [];
 
-        TaskItem task = await db.Tasks.AsNoTracking().Include(item => item.Project).SingleAsync(item => item.Id == taskId, cancellationToken);
+        TaskItem task = await db.Tasks.AsNoTracking().Include(item => item.Project).SingleAsync(item => item.Id == form.TaskId, cancellationToken);
         if ((await expected.ReadViewerAsync(task, canChangeTask: true, cancellationToken)).CheckOpen()?.ToRefusal() is { } refusal)
             return actions.Select(action => RuleTrialAddition.Skipped(action.Position, refusal)).ToList();
 
+        Rule rule = new()
+        {
+            Holder = form.Rule.Holder,
+            Actions = actions.Select(action =>
+            {
+                RuleAction adding = RuleAction.Of(RuleEffect.Of(RuleActionKind.AddExpected) with { Expected = action.Expected }, branchPosition: null);
+                adding.Position = action.Position;
+                return adding;
+            }).ToList(),
+        };
+        ILookup<int?, RuleFault> gone = (await faults.ReadAsync([rule], reader: null, cancellationToken))[rule].ToLookup(fault => fault.Part.ActionPosition);
         ExpectedList list = await ReadAsync((task.Id, task.Project.TeamId), actions.SelectMany(action => action.Expected.Items), cancellationToken);
         List<RuleTrialAddition> tried = [];
         foreach ((int position, RuleExpected wanted) in actions)
         {
+            if (gone[position].FirstOrDefault() is { } fault)
+            {
+                tried.Add(RuleTrialAddition.Skipped(position, fault.ToRefusal()));
+                continue;
+            }
+
             ExpectedAdditions additions = list.AdditionsOf(wanted.Items);
             list = list with { Items = [.. list.Items, .. additions.Added] };
             tried.Add(RuleTrialAddition.Of(position, (additions.Added.Select(list.NameOf).ToList(), additions.HasLeftOut)));
