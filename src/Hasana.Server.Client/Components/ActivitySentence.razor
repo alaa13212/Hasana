@@ -5,6 +5,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.People
+@using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -121,8 +122,14 @@
         ActivityKind.WizardRoundClosed => Localizer.WithUserText("ActivityWizardRoundClosed", Entry.To!),
         ActivityKind.WizardRoundReopened => Localizer.WithUserText("ActivityWizardRoundReopened", Entry.To!),
         ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
+        ActivityKind.ExpectedDeliverableAdded => Localizer.WithUserText("ActivityExpectedDeliverableAdded", ExpectedName),
+        ActivityKind.ExpectedDeliverableChanged => Localizer.WithUserText("ActivityExpectedDeliverableChanged", ExpectedName),
+        ActivityKind.ExpectedDeliverableRemoved => Localizer.WithUserText("ActivityExpectedDeliverableRemoved", ExpectedName),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
+
+    /// <summary>The name of the Expected deliverable the entry is about, or of the built-in kind it goes by.</summary>
+    private string ExpectedName => Entry.To ?? (Entry.From is { } carries ? Localizer.KindName(Enum.Parse<DeliverableCarries>(carries), string.Empty) : Localizer["ExpectedDeliverable"]);
 
     /// <summary>A Custom field's value as the activity holds <paramref name="value" />, a date or a duration in the reader's language.</summary>
     private string ValueText(string value) => Entry.ValueKind switch

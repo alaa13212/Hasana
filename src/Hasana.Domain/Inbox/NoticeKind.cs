@@ -347,4 +347,7 @@ public enum NoticeKind
 
     /// <summary>A Daily check came to be unable to run, which the recipient, a workspace admin, can repair.</summary>
     DailyCheckBroken,
+
+    /// <summary>Somebody changed the Expected deliverables of a task assigned to the recipient.</summary>
+    ExpectedDeliverablesChanged,
 }

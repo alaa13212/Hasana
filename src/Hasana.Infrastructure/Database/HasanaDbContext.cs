@@ -363,6 +363,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<DeliverableKind> DeliverableKinds => Set<DeliverableKind>();
 
+    public DbSet<ExpectedDeliverable> ExpectedDeliverables => Set<ExpectedDeliverable>();
+
     public DbSet<DueDatePause> DueDatePauses => Set<DueDatePause>();
 
     public DbSet<DateChange> DateChanges => Set<DateChange>();

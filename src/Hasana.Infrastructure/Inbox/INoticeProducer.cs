@@ -172,6 +172,9 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
+    /// <summary>Tells the assignee of <paramref name="task" />, unless that is the caller, that its Expected deliverables changed.</summary>
+    Task ProduceExpectedChangedAsync(TaskItem task, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
     ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by

@@ -212,6 +212,9 @@ internal sealed class TaskHands(
             activity.Record(task, placement.AssigneeId is { } assigneeId
                 ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId }
                 : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId) { AssigneeTeamId = placement.TeamId });
+            if (placement.AssigneeId is { } givenToId)
+                task.NoteAssigner(actor.PersonId, givenToId);
+
             task.Place(placement, now);
             if (!task.IsInIntake)
                 continue;
@@ -321,6 +324,7 @@ internal sealed class TaskHands(
             AssigneeIdBefore = task.AssigneeId,
             AssigneeTeamIdBefore = task.AssigneeTeamId,
             SuggestedAssigneeIdBefore = task.SuggestedAssigneeId,
+            LastAssignedByIdBefore = task.LastAssignedById,
             AssignedAtBefore = task.AssignedAt,
             IntakeEnteredAtBefore = task.IntakeEnteredAt,
             TriageTargetRemindedAtBefore = task.TriageTargetRemindedAt,
@@ -488,6 +492,7 @@ internal sealed class TaskHands(
         bool isHandOff = await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         if (assigneeId != task.AssigneeId)
         {
+            task.NoteAssigner(actor.PersonId, assigneeId);
             TaskActivity entry = activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId });
             trace?.Entries.Add(entry);
             if (await FollowAsync(task, assigneeId, cancellationToken))

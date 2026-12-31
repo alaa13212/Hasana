@@ -1077,4 +1077,10 @@
   <data name="NewInInboxOther" xml:space="preserve">
     <value>{0} عنصر جديد في الوارد</value>
   </data>
+  <data name="ExpectedDeliverablesChanged" xml:space="preserve">
+    <value>غيّر {0} المُخرَجات المطلوبة منك في المهمة {1}</value>
+  </data>
+  <data name="ExpectedDeliverablesChangedHidden" xml:space="preserve">
+    <value>غيّر {0} المُخرَجات المطلوبة منك في مهمة خاصة</value>
+  </data>
 </root>

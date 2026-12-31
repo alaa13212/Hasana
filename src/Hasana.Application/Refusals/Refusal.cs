@@ -1929,4 +1929,22 @@ public enum Refusal
 
     /// <summary>The reminder of the Daily routine is not one Hasana has.</summary>
     UnknownDailyRoutineReminder,
+
+    /// <summary>Only the asking side of a task, and the lead and Dispatchers of its team or a team above it, change its Expected deliverables.</summary>
+    ExpectedDeliverableChangeNotAllowed,
+
+    /// <summary>A closed task is reopened before its Expected deliverables change.</summary>
+    ClosedTaskExpectedNotChanged,
+
+    /// <summary>The Expected deliverable was removed.</summary>
+    UnknownExpectedDeliverable,
+
+    /// <summary>An Expected deliverable without a kind has a name.</summary>
+    MissingExpectedDeliverableName,
+
+    /// <summary>The note of an Expected deliverable is longer than the limit.</summary>
+    ExpectedDeliverableNoteTooLong,
+
+    /// <summary>The task lists as many Expected deliverables as it can.</summary>
+    ExpectedDeliverableLimitReached,
 }

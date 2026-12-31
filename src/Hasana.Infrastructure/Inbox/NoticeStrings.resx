@@ -1077,4 +1077,10 @@
   <data name="NewInInboxOther" xml:space="preserve">
     <value>{0} new items in your Inbox</value>
   </data>
+  <data name="ExpectedDeliverablesChanged" xml:space="preserve">
+    <value>{0} changed what is expected of you on {1}</value>
+  </data>
+  <data name="ExpectedDeliverablesChangedHidden" xml:space="preserve">
+    <value>{0} changed what is expected of you on a private task</value>
+  </data>
 </root>
