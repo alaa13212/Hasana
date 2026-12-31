@@ -78,6 +78,10 @@ else if (Deliverable is { IsPending: true, DueDate: not null } || IsSummed)
                     {
                         <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
                     }
+                    @if (Deliverable.IsPending && asked is { IsOwnWork: true, IsDeactivated: false, Standing: null })
+                    {
+                        <span class="text-muted">@Localizer["ReviewerIsAssignee"]</span>
+                    }
                     @if (isFromEarlierRound)
                     {
                         <span class="text-muted">@Localizer["ApprovedEarlier"]</span>

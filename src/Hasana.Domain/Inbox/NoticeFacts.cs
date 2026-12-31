@@ -41,6 +41,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.ReviewHanded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewDeclined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, Subject: InboxSubject.Review, Reason: ActivityKind.ReviewDeclined) },
         { NoticeKind.AskedPersonDeactivated, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
+        { NoticeKind.ReviewerBecameAssignee, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewDueSoon, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewLate, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewLateForAuthor, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Others) },

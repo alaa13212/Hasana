@@ -477,7 +477,7 @@
         if (ItemOf(part) is { } item)
         {
             return Options.Candidates.Concat(Options.Approvers.Where(person => item.ApproverNow?.Who == ExpectedApprover.Person(person.Id))).Concat(askable.Select(reviewer => reviewer.Person))
-                .Where(person => person.Id != Me?.Id && person.Id != Detail.Assignee?.Id)
+                .Where(person => (person.Id != Me?.Id && person.Id != Detail.Assignee?.Id) || (part.Id is not null && asked?.KeepsReviewer(person.Id) == true))
                 .DistinctBy(person => person.Id)
                 .ToList();
         }

@@ -75,6 +75,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Reader, InboxPlace.ProjectOverview },
         { NoticeKind.StatusLate, InboxQueue.Activity, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Others, InboxPlace.ProjectOverview },
         { NoticeKind.AskedPersonDeactivated, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.ReviewerBecameAssignee, InboxQueue.Activity, NoticeStake.Requester | NoticeStake.Assignee, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.OwedStatusLate, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.StatusUpdate, InboxAnswerer.Reader, InboxPlace.ProjectOverview },
         { NoticeKind.MentionedInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },
         { NoticeKind.MentionedYourTeamInRecordedDecision, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectDecisions },

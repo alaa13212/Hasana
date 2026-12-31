@@ -400,6 +400,45 @@ public sealed class ExpectedReviewScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Now the assignee, so can’t approve this", "This cannot go on until you ask somebody else.")]
+    [InlineData("ar", "أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة", "لا يمكن المتابعة حتى تطلب من شخص آخر.")]
+    public async Task A_reviewer_who_became_the_assignee_is_marked_and_somebody_else_is_asked(string code, string mark, string move)
+    {
+        UseLanguage(code);
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA], IsStalled = true };
+        TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
+        Offer(new ReviewRequestOptions([LINA, HUDA], [], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(detail);
+
+        Assert.Contains(mark, pane.Find($"#reviewer-22-{LINA.Id}").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(mark, pane.Find($"#reviewer-22-{HUDA.Id}").TextContent, StringComparison.Ordinal);
+        Assert.Equal(move, pane.Find("#deliverable-stalled-22").TextContent.Trim());
+        AssertFitsAPhone(pane);
+
+        await pane.Find("#change-review-open").ClickAsync();
+        await pane.Find("#change-review-form").SubmitAsync();
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal([HUDA.Id], sent.ReviewerIds);
+    }
+
+    [Fact]
+    public async Task Editing_the_request_keeps_the_assignee_whose_approval_counts()
+    {
+        Server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
+        DeliverableView teaser = Asked(22, "Teaser") with { Reviewers = [new ReviewerView(LINA, Verdict.Approve) { IsOwnWork = true }, new ReviewerView(HUDA)], WaitingOn = [HUDA] };
+        TaskDetail detail = Bare(VIDEO_ITEM with { State = ExpectedState.InReview, Rights = default, DeliverableId = 22 }) with { Assignee = LINA, Review = ReviewOf(teaser) with { CanChange = true } };
+        Offer(new ReviewRequestOptions([LINA, HUDA], [], [], [], []));
+        IRenderedComponent<TaskPane> pane = OpenPane(detail);
+
+        await pane.Find("#change-review-open").ClickAsync();
+        await pane.Find("#change-review-form").SubmitAsync();
+
+        DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);
+        Assert.Equal([LINA.Id, HUDA.Id], sent.ReviewerIds);
+    }
+
+    [Theory]
     [InlineData("en", "Changes requested by Huda")]
     [InlineData("ar", "Huda")]
     public async Task What_was_set_aside_is_not_still_to_deliver_and_its_verdict_stays_in_the_activity(string code, string verdict)

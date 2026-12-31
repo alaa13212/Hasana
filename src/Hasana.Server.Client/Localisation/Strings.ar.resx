@@ -16503,6 +16503,9 @@
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>بانتظار أن يُطلب من شخص آخر.</value>
   </data>
+  <data name="ReviewerIsAssignee" xml:space="preserve">
+    <value>أصبحت المهمة مُسنَدة إليه، فلا يمكنه الموافقة</value>
+  </data>
   <data name="ReviewersLeftOut" xml:space="preserve">
     <value>لن يُطلب منهم مجددًا، إذ لم يعد بإمكانهم المراجعة: {0}</value>
   </data>

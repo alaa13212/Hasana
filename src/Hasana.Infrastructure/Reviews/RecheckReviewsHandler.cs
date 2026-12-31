@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-/// <summary>Gives each task that waited for the person to its Author, or back to them, and each stalled one whose Author is deactivated to the leads of its team, as accounts, seats and teams now stand.</summary>
+/// <summary>Gives each task that waited for the person to its Author, or back to them, and each stalled one whose Author is deactivated to the leads of its team, as accounts, seats, teams and assignees now stand.</summary>
 internal sealed class RecheckReviewsHandler(HasanaDbContext db, IWorkChanges changes, ITaskReviews reviews, IReviewFollowUp followUp, IChangeActor actor) : IJobHandler<RecheckReviews>
 {
     public async Task HandleAsync(RecheckReviews job, CancellationToken cancellationToken)

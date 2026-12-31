@@ -356,4 +356,7 @@ public enum NoticeKind
 
     /// <summary>Somebody marked an Expected deliverable of a task the recipient asks for Not needed.</summary>
     ExpectedDeliverableNotNeeded,
+
+    /// <summary>A task was given to a reviewer of one of its Expected deliverables, whose review the recipient asked for or leads in place of its Author, and it cannot go on until somebody else is asked.</summary>
+    ReviewerBecameAssignee,
 }

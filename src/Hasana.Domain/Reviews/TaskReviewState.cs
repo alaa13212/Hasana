@@ -9,7 +9,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// <summary>Whether a decider's answer is waited for.</summary>
     public bool IsWaitingForDecision => DecisionRequests.Any(decision => decision.IsWaiting);
 
-    /// <summary>Whether a deliverable or a Decision request cannot go on without a deactivated person, which gives the move to the Author, or to the lead in place of a deactivated one.</summary>
+    /// <summary>Whether a deliverable or a Decision request cannot go on without a person who cannot answer now, which gives the move to the Author, or to the lead in place of a deactivated one.</summary>
     public bool IsStalled => Stallables.Any(stallable => stallable.IsStalled);
 
     /// <summary>Whether any deliverable sits with its reviewers, or a decider's answer is waited for, as <see cref="NoteAwaited" /> last noted the former, and nothing is stalled.</summary>
@@ -90,6 +90,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     /// </summary>
     public void NoteAwaitedOn(TaskItem task, DateTimeOffset now)
     {
+        NoteOwningAssignee(task.AssigneeId);
         task.PendingTypeName = PendingTypeName(task.Status);
         NoteAwaited();
         task.IsWithReviewers = IsWithReviewers && !task.IsClosed;
@@ -110,7 +111,7 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     public bool IsLeftToLeads(bool isTaskClosed) => Stallables.Any(stallable => stallable.IsLeftToLeads(isTaskClosed));
 
     /// <summary>
-    ///     What a deactivated person stalls on <paramref name="task" />, whose reviews these are, for each who has the move, <paramref name="leadIds" /> in place of a deactivated Author, and was not
+    ///     What somebody who cannot answer now stalls on <paramref name="task" />, whose reviews these are, for each who has the move, <paramref name="leadIds" /> in place of a deactivated Author, and was not
     ///     told before; it is noted as told.
     /// </summary>
     public IReadOnlyList<Stall> TakeStalls(TaskItem task, IReadOnlyList<long> leadIds) => Stallables.ToList().SelectMany(stallable => stallable.TakeStalls(task.IsClosed, leadIds)).ToList();
@@ -120,6 +121,16 @@ public sealed record TaskReviewState(WorkReview? Work, IReadOnlyList<DecisionReq
     {
         foreach (IStallable stallable in Stallables)
             stallable.ForgetEndedStall();
+    }
+
+    /// <summary>Notes on every deliverable whose own work it is, while the person with <paramref name="assigneeId" /> is assigned the task, null for nobody: theirs when it stands for an Expected deliverable.</summary>
+    public void NoteOwningAssignee(long? assigneeId)
+    {
+        foreach (Deliverable deliverable in Work?.Deliverables ?? [])
+        {
+            bool isExpected = Expected.Any(item => item.Deliverable is { } handed ? handed == deliverable : item.DeliverableId is { } id && id == deliverable.Id);
+            deliverable.NoteOwningAssignee(isExpected ? assigneeId : null);
+        }
     }
 
     /// <summary>Notes on every deliverable who is waited for.</summary>

@@ -47,6 +47,28 @@ public sealed class StalledReviewTests
         Assert.Equal((false, 1), (deliverable.IsStalled, deliverable.Approvals));
     }
 
+    [Theory]
+    [InlineData(ApprovalRule.All, null, true)]
+    [InlineData(ApprovalRule.AnyOne, null, false)]
+    [InlineData(ApprovalRule.AtLeast, 2, true)]
+    public void A_reviewer_whose_own_work_it_became_stalls_it_as_a_deactivated_one_does(ApprovalRule rule, int? approvals, bool isStalled)
+    {
+        (WorkReview review, Deliverable deliverable) = AskedOfSaraAndOmar(new DeliverableTerms("Code", false, [SARA, OMAR], [], rule, approvals));
+        TaskItem task = new() { Id = 1, Status = WorkStatus.InReview, AssigneeId = SARA };
+        ExpectedDeliverable item = new();
+        item.Ask(deliverable);
+        TaskReviewState state = new(review, [], IsCompletedByApproval: true) { Expected = [item] };
+
+        state.NoteAwaitedOn(task, NOW);
+        Assert.Equal((isStalled, SARA), (deliverable.IsStalled, deliverable.OwningAssigneeId));
+        Assert.Equal([OMAR], deliverable.WaitingOn);
+        Assert.Equal(isStalled ? [new Stall(SARA, MONA) { IsByAssignee = true }] : [], state.TakeStalls(task, []));
+
+        (state with { Expected = [] }).NoteAwaitedOn(task, NOW);
+        Assert.Equal((false, null), (deliverable.IsStalled, deliverable.OwningAssigneeId));
+        Assert.Equal([SARA, OMAR], deliverable.WaitingOn);
+    }
+
     [Fact]
     public void A_stall_is_told_once_to_each_of_the_Author_and_the_leads_until_the_person_is_back()
     {

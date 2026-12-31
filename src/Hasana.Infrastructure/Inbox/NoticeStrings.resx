@@ -915,6 +915,12 @@
   <data name="AskedPersonDeactivatedHidden" xml:space="preserve">
     <value>{0} was deactivated; ask somebody else about a private task</value>
   </data>
+  <data name="ReviewerBecameAssignee" xml:space="preserve">
+    <value>{0} now has {1} and can’t approve it; ask somebody else</value>
+  </data>
+  <data name="ReviewerBecameAssigneeHidden" xml:space="preserve">
+    <value>{0} now has a private task and can’t approve it; ask somebody else</value>
+  </data>
   <data name="DescriptionReplaced" xml:space="preserve">
     <value>{0} replaced words you saved in the description of {1}</value>
   </data>

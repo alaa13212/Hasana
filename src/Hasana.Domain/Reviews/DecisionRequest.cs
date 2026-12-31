@@ -65,6 +65,8 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable, IStallable
 
     long IStallable.StalledById => CurrentRound.DeciderId!.Value;
 
+    bool IStallable.IsStalledByAssignee => false;
+
     long IStallable.AuthorId => CurrentRound.AuthorId;
 
     Person? IStallable.Author => CurrentRound.Author;

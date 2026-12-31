@@ -15,7 +15,7 @@ public static class StallableExtensions
 
     /// <summary>
     ///     The stall for each person who has the move, which are <paramref name="leadIds" /> in place of a deactivated Author, and was not told of it before; they are noted as told until it goes
-    ///     on without the deactivated person, also while its round is ended or its task closed.
+    ///     on without the person who stalls it, also while its round is ended or its task closed.
     /// </summary>
     public static IReadOnlyList<Stall> TakeStalls(this IStallable stallable, bool isTaskClosed, IReadOnlyList<long> leadIds)
     {
@@ -32,8 +32,8 @@ public static class StallableExtensions
             return [];
 
         stallable.StallToldIds = [.. stallable.StallToldIds, .. untold];
-        long stalledById = stallable.StalledById;
-        return untold.Select(moverId => new Stall(stalledById, moverId)).ToList();
+        Stall stall = new(stallable.StalledById, default) { IsByAssignee = stallable.IsStalledByAssignee };
+        return untold.Select(moverId => stall with { MoverId = moverId }).ToList();
     }
 
     /// <summary>Forgets who was told of a stall when it is no longer stalled.</summary>

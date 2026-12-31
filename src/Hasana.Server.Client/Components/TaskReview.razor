@@ -4,7 +4,6 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -260,11 +259,11 @@ else if (Detail.Review is { } review && ShownIn(review) is { Count: > 0 } shown)
     /// <summary>The deliverables of <paramref name="review" /> the person may change the request for: all but those of Expected deliverables marked Not needed and, beside a list, those set aside.</summary>
     private IEnumerable<DeliverableView> ChangeableIn(WorkReviewView review) => review.Deliverables.Where(deliverable => !LastRead.Expected.IsNotNeeded(deliverable.Id) && !(deliverable.IsSetAside && LastRead.Expected.HasItems));
 
-    /// <summary>The ids of those asked to review <paramref name="deliverable" /> who still may be, without the person and, for an Expected deliverable not approved yet, its assignee.</summary>
+    /// <summary>The ids of those asked to review <paramref name="deliverable" /> who still may be, without the person and, for an Expected deliverable, its assignee unless they stay one of its reviewers.</summary>
     private List<long> AskedIn(DeliverableView deliverable)
     {
-        ExpectedDeliverableView? item = deliverable.Outcome == ReviewOutcome.Approved ? null : LastRead.Expected.StandingAs(deliverable.Id);
-        return deliverable.Reviewers.Where(reviewer => !reviewer.IsGone).Select(reviewer => reviewer.Person.Id).Except(LastRead.OwnersOf(item, Me?.Id)).ToList();
+        IReadOnlyList<long> ownerIds = LastRead.OwnersOf(LastRead.Expected.StandingAs(deliverable.Id), Me?.Id);
+        return deliverable.Reviewers.Where(reviewer => !reviewer.IsGone).Select(reviewer => reviewer.Person.Id).Where(id => !ownerIds.Contains(id) || deliverable.KeepsReviewer(id)).ToList();
     }
 
     /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>

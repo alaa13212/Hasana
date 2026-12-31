@@ -379,7 +379,7 @@ public sealed class WorkReview : ITaskScoped
     public ReviewActionDenial? CheckChange(ReviewViewer viewer) =>
         !viewer.CanChange ? ReviewActionDenial.ProjectChangeNotAllowed :
         viewer.IsTaskClosed ? ReviewActionDenial.ClosedTaskNotReviewed :
-        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId) && (ReturnedAt is null || deliverable.IsPending || deliverable.IsRequiredReviewer(viewer.PersonId)))
+        Deliverables.Any(deliverable => deliverable.IsReviewer(viewer.PersonId) && !deliverable.IsOwnWorkOf(viewer.PersonId) && (ReturnedAt is null || deliverable.IsPending || deliverable.IsRequiredReviewer(viewer.PersonId)))
             ? ReviewActionDenial.AuthorCannotReview :
         null;
 

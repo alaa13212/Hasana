@@ -16503,6 +16503,9 @@
   <data name="StalledUntilSomebodyAsks" xml:space="preserve">
     <value>Waiting for somebody else to be asked.</value>
   </data>
+  <data name="ReviewerIsAssignee" xml:space="preserve">
+    <value>Now the assignee, so can’t approve this</value>
+  </data>
   <data name="ReviewersLeftOut" xml:space="preserve">
     <value>Not asked again, can no longer review: {0}</value>
   </data>

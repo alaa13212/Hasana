@@ -14,6 +14,7 @@ internal static class ReviewActionDenialExtensions
             ReviewActionDenial.ReviewRoundOver => Refusal.ReviewRoundOver,
             ReviewActionDenial.ReviewStillPending => Refusal.ReviewStillPending,
             ReviewActionDenial.AuthorCannotReview => Refusal.AuthorCannotReview,
+            ReviewActionDenial.AssigneeNotApprover => Refusal.AssigneeNotApprover,
             ReviewActionDenial.DecisionNotSentBack => Refusal.DecisionNotSentBack,
             ReviewActionDenial.DecisionNotWaiting => Refusal.DecisionNotWaiting,
             ReviewActionDenial.DecisionNotOpen => Refusal.DecisionNotOpen,

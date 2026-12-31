@@ -1954,7 +1954,7 @@ public enum Refusal
     /// <summary>Someone else changed the Expected deliverable after the person who changes it too had read it.</summary>
     ExpectedDeliverableChangedMeanwhile,
 
-    /// <summary>The assignee of a task does not approve what they hand over on it.</summary>
+    /// <summary>The assignee of a task gives no verdict on an Expected deliverable of it, and somebody else is asked in their place.</summary>
     AssigneeNotApprover,
 
     /// <summary>An Expected deliverable that is handed over is taken back before anything else is done with it.</summary>

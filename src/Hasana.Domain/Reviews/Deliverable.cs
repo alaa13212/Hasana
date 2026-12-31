@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
@@ -45,6 +46,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
 
     /// <summary>The ids of those told that it is stalled, kept while its round is ended or its task closed; empty once it goes on.</summary>
     public long[] StallToldIds { get; set; } = [];
+
+    /// <summary>The id of the task's assignee while it stands for an Expected deliverable, which makes it their own work; null otherwise, as <see cref="NoteOwningAssignee" /> last noted.</summary>
+    [NotMapped]
+    public long? OwningAssigneeId { get; private set; }
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
@@ -120,10 +125,10 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>The round that stands approved, which is the current one; null while the deliverable is not approved.</summary>
     public ReviewRound? ApprovedRound => Outcome == ReviewOutcome.Approved ? CurrentRound : null;
 
-    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated; needs each reviewer's person loaded.</summary>
-    public IEnumerable<long> WaitingOn => Unanswered.Where(reviewer => !reviewer.IsDeactivated).Select(reviewer => reviewer.PersonId);
+    /// <summary>The ids of the reviewers whose Approve or objection the deliverable still waits for, none of them deactivated or the assignee whose own work it is; needs each reviewer's person loaded.</summary>
+    public IEnumerable<long> WaitingOn => Unanswered.Where(reviewer => !IsUnable(reviewer)).Select(reviewer => reviewer.PersonId);
 
-    /// <summary>Whether the review waits for it and it cannot be approved without a reviewer who is deactivated, until somebody else is asked; needs each reviewer's person loaded.</summary>
+    /// <summary>Whether the review waits for it and it cannot be approved without a reviewer who is deactivated or the assignee whose own work it is, until somebody else is asked; needs each reviewer's person loaded.</summary>
     public bool IsStalled
     {
         get
@@ -131,8 +136,8 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
             if (IsOptional || IsMirrored || !IsPending)
                 return false;
 
-            List<ReviewReviewer> gone = Unanswered.Where(reviewer => reviewer.IsDeactivated).ToList();
-            return gone.Count > 0 && (gone.Any(IsNeeded) || Approvals + WaitingOn.Count() + (TeamId is null ? 0 : 1) < RuleNeeds);
+            List<ReviewReviewer> unable = Unanswered.Where(IsUnable).ToList();
+            return unable.Count > 0 && (unable.Any(IsNeeded) || Approvals + WaitingOn.Count() + (TeamId is null ? 0 : 1) < RuleNeeds);
         }
     }
 
@@ -166,7 +171,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     public bool CanBecomeOptional => IsOptional || !HasOpenObjection;
 
     /// <summary>
-    ///     Whether nobody is asked to answer: no team and no reviewer who is not deactivated is left, until someone is named, or the pull request
+    ///     Whether nobody is asked to answer: no team and no reviewer who can answer is left, until someone is named, or the pull request
     ///     GitHub decides is a draft; needs each reviewer's person loaded.
     /// </summary>
     public bool HasNobodyToAnswer => IsMirrored ? PullRequest is { IsDraft: true } : TeamId is null && !WaitingOn.Any();
@@ -179,7 +184,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         ? [Askee.GIT_HUB]
         : [.. WaitingOn.Select(Askee.OfPerson), .. TeamId is { } teamId ? [Askee.OfTeam(teamId)] : Array.Empty<Askee>()];
 
-    /// <summary>The reviewers whose Approve or objection is still missing, deactivated or not.</summary>
+    /// <summary>The reviewers whose Approve or objection is still missing, whether they can answer or not.</summary>
     private IEnumerable<ReviewReviewer> Unanswered
     {
         get
@@ -194,11 +199,19 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
             ? asked
             : VerdictRule.ApprovalsNeeded(new ApprovalTerms(Rule, Reviewers.Count + (TeamId is not null ? 1 : 0), ApprovalsAsked));
 
-    long IStallable.StalledById => Unanswered.Where(reviewer => reviewer.IsDeactivated).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First().PersonId;
+    /// <summary>The reviewer it cannot go on without while it is stalled.</summary>
+    private ReviewReviewer Staller => Unanswered.Where(IsUnable).OrderByDescending(IsNeeded).ThenBy(reviewer => reviewer.PersonId).First();
+
+    long IStallable.StalledById => Staller.PersonId;
+
+    bool IStallable.IsStalledByAssignee => !Staller.IsDeactivated;
 
     long IStallable.AuthorId => CurrentRound.AuthorId;
 
     Person? IStallable.Author => CurrentRound.Author;
+
+    /// <summary>Notes whose own work it is: that of the assignee with <paramref name="assigneeId" />, or of none when null.</summary>
+    public void NoteOwningAssignee(long? assigneeId) => OwningAssigneeId = assigneeId;
 
     /// <summary>Notes on the deliverable and each of its reviewers whether an answer is waited for from them.</summary>
     public void NoteAwaited()
@@ -277,6 +290,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         if (Reviewers.All(reviewer => reviewer.PersonId != attempt.ReviewerId))
             return VerdictDenial.NotAReviewer;
 
+        if (IsOwnWorkOf(attempt.ReviewerId))
+            return VerdictDenial.AssigneeNotApprover;
+
         if (attempt.Verdict == Verdict.Reject && Verdicts.IsRejectHidden)
             return VerdictDenial.RejectNotOffered;
 
@@ -335,19 +351,31 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
     /// <summary>Whether <paramref name="personId" /> is a reviewer a project rule requires here.</summary>
     public bool IsRequiredReviewer(long personId) => Reviewers.Any(reviewer => reviewer.PersonId == personId && reviewer.IsRequired);
 
+    /// <summary>Whether it stands for an Expected deliverable of a task assigned to the person with <paramref name="personId" />.</summary>
+    public bool IsOwnWorkOf(long personId) => OwningAssigneeId == personId;
+
+    /// <summary>Whether the person with <paramref name="personId" /> stays one of its reviewers though it is their own work: it is approved, or their Approve counts.</summary>
+    public bool KeepsReviewer(long personId) => IsReviewer(personId) && (Outcome == ReviewOutcome.Approved || HasApproved(personId));
+
+    /// <summary>Whether <paramref name="terms" /> would have fewer people approve it than were asked while it is stalled by the assignee whose own work it is.</summary>
+    public bool IsAskedOfFewerBy(DeliverableTerms terms) =>
+        IsStalled && Unanswered.Any(reviewer => IsOwnWorkOf(reviewer.PersonId)) && (Rule, terms.Rule) == (ApprovalRule.All, ApprovalRule.All)
+        && terms.ReviewerIds.Count + (terms.TeamId is null ? 0 : 1) < Reviewers.Count + (TeamId is null ? 0 : 1);
+
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
     public DeliverableRights RightsFor(ReviewViewer viewer)
     {
         bool isAsked = IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId);
+        bool isJudge = !viewer.IsBarredFromReview && !IsOwnWorkOf(viewer.PersonId);
         bool isRequired = Reviewers.FirstOrDefault(reviewer => reviewer.PersonId == viewer.PersonId)?.IsRequired ?? false;
         return new DeliverableRights(
-            isAsked && !viewer.IsBarredFromReview,
+            isAsked && isJudge,
             CheckResubmit(viewer) is null,
             CheckAttach(viewer, CurrentRound.Number) is null,
-            isAsked && !isRequired,
+            isAsked && !isRequired && !IsOwnWorkOf(viewer.PersonId),
             isAsked,
             TeamId is not null && !IsOver && viewer.CanRoute,
-            IsReviewer(viewer.PersonId) && !viewer.IsBarredFromReview && CheckChange(viewer.PersonId, CurrentRound.Number) is null);
+            IsReviewer(viewer.PersonId) && isJudge && CheckChange(viewer.PersonId, CurrentRound.Number) is null);
     }
 
     /// <summary>Why <paramref name="personId" /> may not decline to review, or null when they may.</summary>
@@ -361,6 +389,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
 
         if (HasAnswered(personId))
             return VerdictDenial.AlreadyAnswered;
+
+        if (IsOwnWorkOf(personId))
+            return VerdictDenial.AssigneeNotApprover;
 
         return seat.IsRequired ? VerdictDenial.RequiredReviewerCannotDecline : null;
     }
@@ -383,6 +414,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         if (targetId == CurrentRound.AuthorId)
             return VerdictDenial.AuthorCannotReview;
 
+        if (IsOwnWorkOf(targetId))
+            return VerdictDenial.AssigneeNotApprover;
+
         return IsReviewer(targetId) ? VerdictDenial.AlreadyReviewer : null;
     }
 
@@ -402,6 +436,7 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         IsOver ? ReviewActionDenial.ReviewRoundOver :
         !viewer.CanRoute ? ReviewActionDenial.RouteNotAllowed :
         targetId == CurrentRound.AuthorId ? ReviewActionDenial.AuthorCannotReview :
+        IsOwnWorkOf(targetId) ? ReviewActionDenial.AssigneeNotApprover :
         IsReviewer(targetId) ? ReviewActionDenial.AlreadyReviewer :
         null;
 
@@ -529,6 +564,9 @@ public sealed class Deliverable : IWorkRecord, ISearchable, IStallable
         bool isStillAsked = askee.PersonId is { } reviewerId ? IsReviewer(reviewerId) : askee.TeamId == TeamId;
         return new AskEnd(isStillAsked ? AskEnding.Settled : AskEnding.TakenBack, now);
     }
+
+    /// <summary>Whether <paramref name="reviewer" /> cannot answer now: deactivated, or the assignee whose own work it is.</summary>
+    private bool IsUnable(ReviewReviewer reviewer) => reviewer.IsDeactivated || IsOwnWorkOf(reviewer.PersonId);
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;
 

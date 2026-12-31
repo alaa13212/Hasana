@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Hasana.Infrastructure.Reviews;
 
-/// <summary>Queues, with any save that gives a team another lead or place in the tree, or a task or project another team, a look at the stalled reviews and decisions whose move that may give to other leads.</summary>
+/// <summary>Queues, with any save that gives a team another lead or place in the tree, or a task or project another team, a look at the stalled reviews and decisions whose move that may give to other leads; and with one that gives a task another assignee, a look at the reviews of its Expected deliverables that ask the one before or after.</summary>
 internal sealed class StallRecheckInterceptor : SaveChangesInterceptor
 {
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -27,10 +27,27 @@ internal sealed class StallRecheckInterceptor : SaveChangesInterceptor
             .Select(entry => entry.Entity.Id)
             .ToArray();
         long[] taskIds = movedIds.Length == 0 ? [] : await db.Tasks.PossiblyLeftToLeads().Where(task => movedIds.Contains(task.Id)).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        taskIds = [.. taskIds.Union(await FindAskingAssigneesAsync(db, cancellationToken))];
         if (teamIds.Length > 0 || taskIds.Length > 0)
             eventData.Scoped<IJobQueue>().EnqueueOnSave(new RecheckReviews { TeamIds = teamIds, TaskIds = taskIds });
 
         return result;
+    }
+
+    /// <summary>The ids of the tasks the save gives another assignee with an Expected deliverable whose review asks the one before or after.</summary>
+    private static async Task<long[]> FindAskingAssigneesAsync(HasanaDbContext db, CancellationToken cancellationToken)
+    {
+        List<EntityEntry<TaskItem>> given = db.ChangeTracker.TrackedEntries<TaskItem>().Where(entry => IsChanged(entry, nameof(TaskItem.AssigneeId))).ToList();
+        if (given.Count == 0)
+            return [];
+
+        long[] givenIds = given.Select(entry => entry.Entity.Id).ToArray();
+        long[] personIds = given.SelectMany(entry => new[] { entry.Property(task => task.AssigneeId).OriginalValue, entry.Entity.AssigneeId }).OfType<long>().Distinct().ToArray();
+        return await db.ExpectedDeliverables
+            .Where(item => givenIds.Contains(item.TaskId) && item.Deliverable!.Reviewers.Any(reviewer => personIds.Contains(reviewer.PersonId)))
+            .Select(item => item.TaskId)
+            .Distinct()
+            .ToArrayAsync(cancellationToken);
     }
 
     /// <summary>Whether the save gives or takes a lead's seat.</summary>
