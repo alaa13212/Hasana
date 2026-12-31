@@ -1792,6 +1792,9 @@ public enum Refusal
     /// <summary>An agent names a Due date for a task it does not assign out of an Intake.</summary>
     AgentDueDateOnlyFromIntake,
 
+    /// <summary>An agent hands an Expected deliverable over as more than one thing.</summary>
+    AgentHandOverUnclear,
+
     /// <summary>An agent asks to archive an Inbox item that waits for its person's own answer.</summary>
     InboxItemWaitsForAnswer,
 
@@ -1974,4 +1977,7 @@ public enum Refusal
 
     /// <summary>An Expected deliverable in review is not changed, asked about or marked until its review is answered or taken back.</summary>
     ExpectedDeliverableInReview,
+
+    /// <summary>An Expected deliverable that is missing or sent back is not taken back by an agent.</summary>
+    ExpectedDeliverableNotHandedOver,
 }

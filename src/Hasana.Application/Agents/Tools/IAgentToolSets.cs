@@ -14,6 +14,8 @@ public interface IAgentToolSets
 
     IAgentDecisionTools Decisions { get; }
 
+    IAgentExpectedTools Expected { get; }
+
     IAgentFormTools Forms { get; }
 
     IAgentGoalTools Goals { get; }

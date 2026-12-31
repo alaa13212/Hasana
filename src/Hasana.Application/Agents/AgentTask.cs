@@ -37,4 +37,5 @@ public sealed record AgentTask(
     bool IsMilestone = false,
     AgentLikes? Likes = null,
     IReadOnlyList<AgentAppreciation>? Appreciations = null,
-    IReadOnlyList<AgentDecisionRequest>? DecisionRequests = null);
+    IReadOnlyList<AgentDecisionRequest>? DecisionRequests = null,
+    AgentExpectedDeliverables? ExpectedDeliverables = null);

@@ -92,8 +92,9 @@ public interface IAgentWriteTools
     [AgentTool("set_completed", "Complete or reopen tasks")]
     [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused. " +
                  AgentToolText.ONE_OR_SEVERAL_TASKS +
-                 "Several tasks are not completed while a review or any Decision request of one is open. This has no Undo.")]
-    Task SetCompletedAsync(
+                 "Several tasks are not completed while a review or any Decision request of one is open. This has no Undo. " +
+                 "Tasks with expected deliverables missing are completed all the same: the answer names those in completedWithMissing, each with what is missing, so tell the person.")]
+    Task<AgentCompletionResult> SetCompletedAsync(
         [Description("Whether the tasks are to be Done; false puts them back to To do.")] bool isCompleted,
         CancellationToken cancellationToken,
         [Description(AgentTaskText.ONE)] long? taskId = null,
@@ -105,6 +106,6 @@ public interface IAgentWriteTools
     Task<CreatedItem> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken);
 
     [AgentTool("add_attachments", "Attach files and links")]
-    [Description("Attaches files (name and Base64 content) and http or https links, at most 100 of each in one call, to a task, or, with deliverableId and round as get_task shows them, to a waiting review round.")]
+    [Description("Attaches files (name and Base64 content) and http or https links, at most 100 of each in one call, to a task, or, with deliverableId and round as get_task shows them, to a waiting review round. This hands no expected deliverable over: hand_over_expected_deliverable does.")]
     Task AddAttachmentsAsync(NewAgentAttachments attachments, CancellationToken cancellationToken);
 }

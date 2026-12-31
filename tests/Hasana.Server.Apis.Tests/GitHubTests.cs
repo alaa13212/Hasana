@@ -27,6 +27,7 @@ using Hasana.Server.Apis.Extensions;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
 namespace Hasana.Server.Apis.Tests;
@@ -204,6 +205,19 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(BY_GITHUB, Assert.Single(await ItemsAsync(_mona), item => item.Kind == NoticeKind.PullRequestApproved).Actor);
         ActivityGridView grid = await _workspace.Server.Api<IActivityGridService>(_sara.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Project, _project) }, Ct);
         Assert.Equal((FinishedWorkKind.TaskClosed, 1), Assert.Single(grid.Days).Counts.Select(count => (count.Kind, count.Count)).Single());
+    }
+
+    [Fact]
+    public async Task An_agent_asks_GitHub_for_the_approval_of_an_expected_Pull_request_naming_nobody()
+    {
+        await ConnectAsync();
+        await _workspace.Server.Api<IExpectedDeliverableService>(_lead.Browser).SaveAsync(new ExpectedDeliverableForm { TaskId = _task, KindId = _pullKind }, Ct);
+        long item = Assert.Single((await DetailAsync()).Expected.Items).Id;
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_sara.Browser)).AccessToken);
+
+        await agent.CallOkAsync("request_approval", new { request = new { taskId = _task, items = new[] { new { expectedId = item, pullRequestUrl = GitHub.Pull(7).Url } } } });
+
+        Assert.Equal((ExpectedState.InReview, GitHub.Pull(7).Url), (Assert.Single((await DetailAsync()).Expected.Items).State, (await OnlyAsync()).PullRequest!.Url));
     }
 
     [Fact]

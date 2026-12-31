@@ -7,6 +7,12 @@ namespace Hasana.Application.Reviews;
 /// <summary>A round of a deliverable with who asked for it, its verdicts, the first given first, its attachments, how often the work it asks about changed and its Review due date.</summary>
 public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeOffset SubmittedAt, IReadOnlyList<VerdictView> Verdicts, IReadOnlyList<AttachmentView>? Attachments = null, int Revision = 0, DateOnly? DueDate = null, IReadOnlyList<GitHubReviewView>? GitHubReviews = null, bool IsStartedByGitHub = false)
 {
+    /// <summary>Whether the Author's agent asked for them.</summary>
+    public bool IsByAgent { get; init; }
+
+    /// <summary>The Author as who asked: their agent when it did for them.</summary>
+    public PersonSummary AskedBy => IsByAgent ? Author.AsAgent() : Author;
+
     /// <summary>The Author's words to the reviewers; empty for none.</summary>
     public string Note { get; init; } = string.Empty;
 
@@ -30,6 +36,7 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
             round.GitHubReviews.OrderBy(review => review.At).Select(GitHubReviewView.From).ToList(),
             round.IsStartedByGitHub)
         {
+            IsByAgent = round.IsByAgent,
             Note = round.Note,
             IsMirrored = round.IsMirrored,
             MirroredAt = round.MirroredAt,
