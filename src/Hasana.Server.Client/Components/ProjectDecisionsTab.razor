@@ -9,6 +9,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Layout
+@using Hasana.Server.Client.Navigation
 @inject IProjectDecisionsService Decisions
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
@@ -21,7 +22,8 @@
         <div class="view-toolbar">
             @if (Shown is { CanRecord: true })
             {
-                <ActionButton Id="@(InlineForm<object>.OpenIdOf(RECORD_ID))" Class="btn-primary btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["RecordADecision"]" OnClick="() => _record!.OpenAsync()"/>
+                <PageCreateOffer Create="@(new PageCreate(InlineForm<object>.OpenIdOf(RECORD_ID), Localizer["RecordADecision"]))"/>
+                <ActionButton Id="@(InlineForm<object>.OpenIdOf(RECORD_ID))" Class="btn-primary btn-sm page-create" LeadingIcon="IconName.Plus" Text="@Localizer["RecordADecision"]" OnClick="() => _record!.OpenAsync()"/>
             }
             @if (CanFilter)
             {

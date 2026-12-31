@@ -1,6 +1,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="add-task">
+<div class="add-task page-create">
     <ActionButton Id="@Id" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="OnClick"/>
     <TaskTemplateMenu Id="@($"{Id}-template")" ProjectId="ProjectId" Label="@Localizer["AddFromTemplate"]" ButtonIcon="IconName.ChevronDown" ButtonClass="btn-primary" IsStartAligned="true" OnPick="template => _dialog.Open(template)"/>
 </div>

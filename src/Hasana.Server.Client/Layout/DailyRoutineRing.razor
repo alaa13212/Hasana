@@ -21,7 +21,7 @@
 @if (_isSayingDone || IsOpen)
 {
     <Dropdown ButtonId="@BUTTON_ID" ContentId="@PANEL_ID" Title="@Localizer["DailyRoutine"]" AriaLabel="@ButtonLabel" ButtonClass="@($"btn-ghost btn-sm daily-routine-button {(WarnedMinutes is null ? null : "is-warning")}".TrimEnd())" ContentClass="daily-routine-panel"
-              IsOpen="_isPanelOpen" IsOpenChanged="TurnPanel">
+              IsStartAligned="true" IsOpen="_isPanelOpen" IsOpenChanged="TurnPanel">
         <ButtonContent>
             <svg class="daily-routine-ring" viewBox="0 0 24 24" aria-hidden="true">
                 <circle class="daily-routine-track" cx="12" cy="12" r="9.5"/>
@@ -40,7 +40,7 @@
             }
             else
             {
-                <span dir="ltr">@($"{_routine.DoneCount}/{_routine.Steps.Count}")</span>
+                <span class="hidden sm:inline" dir="ltr">@($"{_routine.DoneCount}/{_routine.Steps.Count}")</span>
             }
         </ButtonContent>
         <ChildContent>

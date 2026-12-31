@@ -19,6 +19,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.GoalEdits
 @using Hasana.Server.Client.Palette
+@using Hasana.Server.Client.Navigation
 @inject IGoalService GoalService
 @inject IGoalEditor Editor
 @inject ITeamService TeamService
@@ -47,7 +48,8 @@
             <div class="view-toolbar">
                 @if (CanCreate)
                 {
-                    <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="PrepareAsync" OnAccepted="OpenCreated">
+                    <PageCreateOffer Create="@(new PageCreate(FormDialog<object>.OpenIdOf("create-goal"), Localizer["CreateGoal"]))"/>
+                    <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm page-create" OnOpening="PrepareAsync" OnAccepted="OpenCreated">
                         <TextField Id="goal-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newGoal.Name"/>
                         <NamedField TValue="long?" Id="goal-team" Kind="NamedKind.Team" IsNoneOffered="true" Label="@Localizer["Team"]" Items="Makeable" ItemText="TeamText" @bind-Value="_newGoal.TeamId"/>
                         @if (LedTeams.Count > 0)

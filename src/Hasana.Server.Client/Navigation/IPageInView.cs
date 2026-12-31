@@ -6,6 +6,15 @@ public interface IPageInView
     /// <summary>The project whose page is open; null on any other page.</summary>
     IOpenProject? Project { get; }
 
+    /// <summary>What the page creates with buttons of its own.</summary>
+    IReadOnlyList<PageCreate> Creates { get; }
+
+    /// <summary>Adds <paramref name="create" /> to what the page creates.</summary>
+    void Offer(PageCreate create);
+
+    /// <summary>Takes <paramref name="create" /> off what the page creates.</summary>
+    void Withdraw(PageCreate create);
+
     /// <summary>Has <paramref name="project" /> be the one open.</summary>
     void Follow(IOpenProject project);
 

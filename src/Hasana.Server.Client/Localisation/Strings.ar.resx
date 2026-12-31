@@ -15513,6 +15513,9 @@
   <data name="Menu" xml:space="preserve">
     <value>القائمة</value>
   </data>
+  <data name="CreateTaskIn" xml:space="preserve">
+    <value>في {0}</value>
+  </data>
   <data name="CreateMenuNone" xml:space="preserve">
     <value>يمكنك إنشاء المهام والمشاريع حين يتيح لك أحد الفرق العمل على مشاريعه. اسأل قائد الفريق.</value>
   </data>

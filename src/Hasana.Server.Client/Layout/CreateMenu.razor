@@ -1,43 +1,66 @@
 @using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Palette
 @implements IDisposable
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IOfferedForms Offered
+@inject IPageInView Page
+@inject IBrowserElements Elements
 @inject IPaletteActions Actions
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 @inject ILogger<CreateMenu> Logger
 
-<Dropdown ButtonId="@BUTTON_ID" ContentId="create-menu-content" Title="@Localizer["CreateMenu"]" AriaLabel="@Localizer["CreateMenu"]" ButtonClass="btn-primary btn-sm"
-          ContentClass="action-menu" IsOpen="_isOpen" IsOpenChanged="TurnAsync">
-    <ButtonContent>
-        <Icon Name="IconName.Plus" Class="size-4"/>
-        <span class="hidden sm:inline">@Localizer["CreateMenu"]</span>
-    </ButtonContent>
-    <ChildContent>
-        @if (_creates is null)
-        {
-            <Loading Shape="LoadingShape.Lines" RowCount="2"/>
-        }
-        else
-        {
-            @foreach (PaletteEntry entry in _creates)
+<div class="create-place">
+    <Dropdown ButtonId="@BUTTON_ID" ContentId="create-menu-content" Title="@Localizer["CreateMenu"]" AriaLabel="@Localizer["CreateMenu"]" ButtonClass="btn-primary btn-sm"
+              ContentClass="action-menu" IsStartAligned="true" IsOpen="_isOpen" IsOpenChanged="TurnAsync">
+        <ButtonContent>
+            <Icon Name="IconName.Plus" Class="size-4"/>
+            <span class="hidden sm:inline">@Localizer["CreateMenu"]</span>
+        </ButtonContent>
+        <ChildContent>
+            @foreach (PageCreate create in Page.Creates)
             {
-                <ActionButton @key="entry.Key" Id="@($"create-{entry.Key}")" Class="btn-ghost btn-sm" Text="@entry.Names[0]" LeadingIcon="entry.Icon" Shortcut="entry.Shortcut" OnClick="() => PickAsync(entry)"/>
+                <ActionButton @key="create.ButtonId" Id="@($"create-here-{create.ButtonId}")" Class="btn-ghost btn-sm sm:hidden" Text="@create.Name" LeadingIcon="IconName.Plus" OnClick="() => PressAsync(create)"/>
             }
-            @if (Offered.HasAny)
+            @if (_creates is null)
             {
-                <a id="create-request-work" class="btn btn-ghost btn-sm justify-start" href="@RequestWorkPage.ROUTE" @onclick="Close">
-                    <Icon Name="IconName.File" Class="size-4"/>
-                    @Localizer["RequestWork"]
-                </a>
+                <Loading Shape="LoadingShape.Lines" RowCount="2"/>
             }
-            else if (_creates.Count == 0)
+            else
             {
-                <p id="create-none" class="create-menu-none text-muted">@Localizer[_didFail ? "CreateMenuFailed" : "CreateMenuNone"]</p>
+                @foreach (PaletteEntry entry in _creates)
+                {
+                    <ActionButton @key="entry.Key" Id="@($"create-{entry.Key}")" Class="@($"btn-ghost btn-sm {(IsOnPage(entry) ? "max-sm:hidden" : null)}".TrimEnd())" Text="@entry.Names[0]" Shortcut="entry.Shortcut" OnClick="() => PickAsync(entry)">
+                        <Icon Name="entry.Icon" Class="size-4"/>
+                        @if (entry.Key == PaletteEntry.CREATE_TASK_KEY && ProjectName is { } project)
+                        {
+                            <span class="create-in">
+                                <span>@entry.Label</span>
+                                <span class="create-in-project">@Localizer.WithUserText("CreateTaskIn", project)</span>
+                            </span>
+                        }
+                        else
+                        {
+                            @entry.Label
+                        }
+                    </ActionButton>
+                }
+                @if (Offered.HasAny)
+                {
+                    <a id="create-request-work" class="btn btn-ghost btn-sm justify-start" href="@RequestWorkPage.ROUTE" @onclick="Close">
+                        <Icon Name="IconName.File" Class="size-4"/>
+                        @Localizer["RequestWork"]
+                    </a>
+                }
+                else if (_creates.Count == 0)
+                {
+                    <p id="create-none" class="@($"create-menu-none text-muted {(Page.Creates.Count > 0 ? "max-sm:hidden" : null)}".TrimEnd())">@Localizer[_didFail ? "CreateMenuFailed" : "CreateMenuNone"]</p>
+                }
             }
-        }
-    </ChildContent>
-</Dropdown>
+        </ChildContent>
+    </Dropdown>
+</div>
 
 @code {
     /// <summary>The id of the button that opens the menu.</summary>
@@ -79,6 +102,20 @@
             Navigation.NavigateTo(href);
         else
             await entry.ActAsync();
+    }
+
+    /// <summary>The name of the project whose page is open, which a task created there goes in; null for none.</summary>
+    private string? ProjectName => Page.Project?.Detail is { CanEdit: true } detail ? detail.Name : null;
+
+    /// <summary>Whether the page has a button of its own that creates what <paramref name="entry" /> does.</summary>
+    private bool IsOnPage(PaletteEntry entry) => Page.Creates.Any(create => create.SameAs == entry.Key);
+
+    /// <summary>Presses the page's own button for <paramref name="create" />, the focus going back to the menu's button afterwards.</summary>
+    private async Task PressAsync(PageCreate create)
+    {
+        _isOpen = false;
+        await Elements.FocusAsync(BUTTON_ID);
+        await Elements.PressAsync(create.ButtonId);
     }
 
     private void Close() => _isOpen = false;

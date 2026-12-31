@@ -441,11 +441,11 @@ public sealed class DailyRoutineRingTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Every_page_has_the_ring_in_its_top_bar_beside_search_create_and_account()
+    public void Every_page_has_create_and_the_ring_before_the_search_in_its_top_bar()
     {
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
-        Assert.Equal(["daily-routine", "create-menu", "account-menu"], shell.FindAll("nav.app-topbar .dropdown > button").Select(button => button.Id));
+        Assert.Equal(["create-menu", "daily-routine", "search-box", "account-menu"], shell.FindAll("nav.app-topbar .dropdown > button, nav.app-topbar #search-box").Select(button => button.Id));
         Assert.Empty(shell.FindAll("#daily-routine-panel"));
     }
 

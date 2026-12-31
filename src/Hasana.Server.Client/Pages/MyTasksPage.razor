@@ -21,6 +21,7 @@
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Undo
 @using Hasana.Server.Client.Offline
+@using Hasana.Server.Client.Palette
 @inject IMyWorkService MyWork
 @inject IPageInView PageInView
 @inject IConnection Connection
@@ -71,7 +72,8 @@
         @if (!IsCalendar)
         {
             <div class="view-toolbar">
-                <ActionButton Id="add-my-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="PageInView.BeginTaskAsync"/>
+                <PageCreateOffer Create="@(new PageCreate("add-my-task", Localizer["CreateTask"]) { SameAs = PaletteEntry.CREATE_TASK_KEY })"/>
+                <ActionButton Id="add-my-task" Class="btn-primary btn-sm page-create" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="PageInView.BeginTaskAsync"/>
                 @Narrowed
                 <div class="view-tools">
                     @Narrowing

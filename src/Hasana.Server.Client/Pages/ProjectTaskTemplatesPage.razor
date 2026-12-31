@@ -4,6 +4,7 @@
 @using Hasana.Application.TaskTemplates
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.TaskTemplates
+@using Hasana.Server.Client.Navigation
 @inject ITaskTemplateService Templates
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -24,7 +25,8 @@ else
         @if (list.CanChange)
         {
             <div class="view-toolbar">
-                <FormDialog Id="create-task-template" Title="@Localizer["CreateTaskTemplate"]" Model="_newTemplate" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+                <PageCreateOffer Create="@(new PageCreate(FormDialog<object>.OpenIdOf("create-task-template"), Localizer["CreateTaskTemplate"]))"/>
+                <FormDialog Id="create-task-template" Title="@Localizer["CreateTaskTemplate"]" Model="_newTemplate" Send="CreateAsync" ButtonClass="btn-primary btn-sm page-create" OnAccepted="OpenCreated">
                     <TextField Id="new-task-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTemplate.Name"/>
                 </FormDialog>
             </div>
