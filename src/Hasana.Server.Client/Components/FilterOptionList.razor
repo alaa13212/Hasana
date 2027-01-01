@@ -1,4 +1,5 @@
 @inherits KeyHandlingBase
+@using System.Globalization
 @using Hasana.Server.Client.Browser
 @inject IBrowserElements Elements
 
@@ -40,6 +41,10 @@
                 @if (option.Asked is { } asked)
                 {
                     <span class="filter-option-asked">@asked</span>
+                }
+                else if (option.Count is { } count)
+                {
+                    <span class="@($"picker-option-end filter-option-count {(count == 0 ? "is-none" : null)}".TrimEnd())">@count.ToString("N0", CultureInfo.CurrentCulture)</span>
                 }
                 else if (option.IsField)
                 {

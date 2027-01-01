@@ -39,7 +39,7 @@ public sealed class FilterCondition
 
     /// <summary>
     ///     Whether the condition names something that is gone or that the reader may not read, so it narrows nothing and shows as unavailable.
-    ///     The server works it out each time it reads a saved filter or runs one; a page address never holds it and a request's value is replaced.
+    ///     The server works it out each time it reads a saved filter or runs one, and a page that narrows what it has read does so itself; a page address never holds it and a request's value is replaced.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsUnavailable { get; set; }

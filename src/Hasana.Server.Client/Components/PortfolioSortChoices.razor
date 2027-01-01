@@ -1,0 +1,24 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div role="group" aria-labelledby="sort-heading">
+    <h3 id="sort-heading" class="menu-heading">@Localizer["SortBy"]</h3>
+    @foreach (PortfolioSort sort in SORTS)
+    {
+        bool isPicked = sort == Ordering.By;
+        <MenuChoice @key="sort" Id="@($"portfolio-sort-{sort}")" Text="@Localizer.Name(sort)" IsPicked="isPicked" IsRising="@(isPicked && sort != PortfolioSort.Position ? Ordering.IsRising : null)"
+                    OnPick="() => OnPick.InvokeAsync(Ordering.AfterPicking(sort))"/>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<PortfolioSort> SORTS = Enum.GetValues<PortfolioSort>();
+
+    /// <summary>The order the items are in now.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioOrdering Ordering { get; set; }
+
+    /// <summary>Runs with the order the person picks.</summary>
+    [Parameter]
+    public EventCallback<PortfolioOrdering> OnPick { get; set; }
+}

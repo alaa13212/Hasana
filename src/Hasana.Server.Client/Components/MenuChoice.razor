@@ -1,4 +1,3 @@
-@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -19,10 +18,10 @@
     {
         @Text
     }
-    @if (Direction is { } direction)
+    @if (IsRising is { } isRising)
     {
-        <Icon Name="@(direction.IsRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 ms-auto"/>
-        <span class="sr-only">@Localizer.DirectionOf(direction)</span>
+        <Icon Name="@(isRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 ms-auto"/>
+        <span class="sr-only">@Localizer.DirectionOf(isRising)</span>
     }
 </button>
 
@@ -42,9 +41,9 @@
     [Parameter]
     public bool IsPicked { get; set; }
 
-    /// <summary>The order the choice stands for, whose direction shows after the words; null for a choice without one.</summary>
+    /// <summary>Whether the order the choice stands for has the lowest value first, which shows after the words; null for a choice without a direction.</summary>
     [Parameter]
-    public TaskOrdering? Direction { get; set; }
+    public bool? IsRising { get; set; }
 
     [Parameter, EditorRequired]
     public EventCallback OnPick { get; set; }

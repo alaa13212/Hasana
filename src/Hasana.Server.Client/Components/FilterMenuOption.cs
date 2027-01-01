@@ -20,6 +20,9 @@ public sealed record FilterMenuOption(string Key, string Text)
     /// <summary>What is asked of the field, at the end of its line; null for nothing.</summary>
     public string? Asked { get; init; }
 
+    /// <summary>How many the page would show with the value, at the end of its line; null where that is not known.</summary>
+    public int? Count { get; init; }
+
     /// <summary>The words above the lines this one stands with; null for none.</summary>
     public string? Group { get; init; }
 

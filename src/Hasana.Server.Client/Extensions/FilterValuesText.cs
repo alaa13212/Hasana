@@ -72,7 +72,7 @@ public static class FilterValuesText
     /// <summary>The values that stand for whoever reads and for whoever fills a Template role.</summary>
     private static IEnumerable<ChecklistItem> Standing(this IStringLocalizer<Strings> localizer, FilterValueType type, FilterEditorSetup setup) =>
     [
-        .. setup.HasReader ? [new ChecklistItem(FilterValues.ME, localizer.Me(type))] : Array.Empty<ChecklistItem>(),
+        .. setup.HasReader && (type != FilterValueType.Team || setup.HasMyTeams) ? [new ChecklistItem(FilterValues.ME, localizer.Me(type))] : Array.Empty<ChecklistItem>(),
         .. setup.Roles.Select(role => new ChecklistItem(FilterValues.OfRole(role.Id), localizer.OptionText(new OptionWords("RoleAsAssignee", role.Name)))),
     ];
 

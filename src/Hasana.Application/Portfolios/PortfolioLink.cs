@@ -21,6 +21,12 @@ public static class PortfolioLink
     /// <summary>The <see cref="GROUP_BY_QUERY" /> of no grouping.</summary>
     public const string NO_GROUP = "none";
 
+    /// <summary>The query that has a portfolio's page show completed projects too, as <see cref="EVERY_PROJECT" /> says; without it they are hidden.</summary>
+    public const string SHOW_QUERY = "show";
+
+    /// <summary>The <see cref="SHOW_QUERY" /> of completed projects too.</summary>
+    public const string EVERY_PROJECT = "all";
+
     /// <summary>The path of a portfolio's page.</summary>
     public static string PathOf(long portfolioId) => $"{ROOT}/{portfolioId}";
 

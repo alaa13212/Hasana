@@ -7222,16 +7222,6 @@
             inline-size: 1.25rem;
             block-size: 1.25rem;
         }
-
-        /* A lone tool stands on the line of the tabs. */
-        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -2.6rem;
-            pointer-events: none;
-        }
-
-        .view-toolbar.is-by-tabs > * {
-            pointer-events: auto;
-        }
     }
 
     .page-head-text {
@@ -7430,12 +7420,6 @@
     @media (width < 40rem) {
         .view-bar > .tabs:has(> .tab:nth-of-type(3)) > .tab > .icon {
             display: none;
-        }
-    }
-
-    @media (pointer: coarse) and (width < 40rem) {
-        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -3.5rem;
         }
     }
 
@@ -8295,6 +8279,12 @@
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
         font-size: 0.8125rem;
         font-weight: 400;
+    }
+
+    .menu-note {
+        max-inline-size: 16rem;
+        padding: 0.3rem 0.6rem;
+        font-size: 0.8125rem;
     }
 
     /* The point a right click was at, which the menu of a row opens from. */
@@ -9610,21 +9600,6 @@
         color: var(--color-primary);
     }
 
-    .filter-popover {
-        display: flex;
-        flex-direction: column;
-        gap: 0.9rem;
-        inline-size: min(34rem, calc(100vw - 1.5rem));
-        max-block-size: min(36rem, calc(100dvh - 8rem));
-        margin-block-start: 0.35rem;
-        padding: 1rem 1.1rem 1.1rem;
-        overflow-y: auto;
-        border: 1px solid var(--color-base-300);
-        border-radius: var(--radius-box);
-        background: var(--color-base-100);
-        box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.5);
-    }
-
     /* In a filter panel or a dialog an open list of values takes room of its own. */
     :is(.filter-menu, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
         position: relative;
@@ -9635,18 +9610,6 @@
 
     :is(.filter-menu, .modal-box) .filter-condition > div:has(.checklist-menu) {
         align-items: flex-start;
-    }
-
-    /* On a phone the panel spans the page whichever way the page reads, so it never leaves the screen. */
-    @media (width < 40rem) {
-        .dropdown:has(> .filter-popover) {
-            position: static;
-        }
-
-        .dropdown > .dropdown-content.filter-popover {
-            inset-inline: 0.75rem;
-            inline-size: auto;
-        }
     }
 
     .filter-panel h3 {
@@ -9941,6 +9904,19 @@
     /* Enter takes the marked line only while the box has the focus. */
     .filter-options:focus-within .filter-option.is-highlighted:not(:hover) {
         background: transparent;
+    }
+
+    .filter-option-count {
+        flex: none;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .filter-option-count.is-none {
+        opacity: 0.7;
     }
 
     .filter-option-words {
@@ -10707,6 +10683,13 @@
         box-shadow: inset 0 0 0 1px var(--color-primary);
     }
 
+    /* The filter asks for a part of what the count counts. */
+    .standing-key[aria-pressed=mixed] {
+        background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+        outline: 1px dashed var(--color-primary);
+        outline-offset: -1px;
+    }
+
     .standing-key:focus-visible {
         outline: 2px solid var(--color-primary);
         outline-offset: 1px;
@@ -10933,11 +10916,6 @@
     [dir=ltr] .item-asked:dir(rtl) {
         margin-inline-end: -1em;
         padding-inline-end: 1em;
-    }
-
-    .filter-popover.portfolio-columns-panel {
-        gap: 0.15rem;
-        inline-size: 17rem;
     }
 
     .portfolio-label,

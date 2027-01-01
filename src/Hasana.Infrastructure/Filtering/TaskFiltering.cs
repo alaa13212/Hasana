@@ -1,9 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Application.Filtering;
-using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Filtering;
 
@@ -29,7 +27,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
         ConditionExpressions.DateTest dated = new(condition, run.Calendar);
         return condition.Field switch
         {
-            FilterField.Name or FilterField.Description => Words(condition),
+            FilterField.Name => ConditionExpressions.Worded(condition, new ConditionExpressions.WordColumn<TaskItem>(task => task.Name, task => task.NameSearchText)),
+            FilterField.Description => ConditionExpressions.Worded(condition, new ConditionExpressions.WordColumn<TaskItem>(task => task.Description, task => task.SearchText)),
             FilterField.PushCount => Number(condition, task => task.PushCount),
             FilterField.ShiftPushCount => Number(condition, task => task.ShiftPushCount),
             FilterField.RoundCount => Number(condition, computed.LatestRound()),
@@ -55,20 +54,6 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };
-    }
-
-    private static Expression<Func<TaskItem, bool>>? Words(FilterCondition condition)
-    {
-        if (condition.Operator == FilterOperator.IsNotEmpty)
-            return condition.Field == FilterField.Name ? task => task.Name != "" : task => task.Description != "";
-
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(condition.Values[0]);
-        if (terms.Count == 0)
-            return null;
-
-        return condition.Field == FilterField.Name
-            ? SearchExtensions.MatchesAll<TaskItem>(task => task.NameSearchText, terms)
-            : SearchExtensions.MatchesAll<TaskItem>(task => task.SearchText, terms);
     }
 
     private static Expression<Func<TaskItem, bool>> Statuses(FilterCondition condition)

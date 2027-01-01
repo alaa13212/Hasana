@@ -7,7 +7,7 @@
     <div class="standing-statuses">
         <PortfolioStatusMix Rollup="Rollup"/>
         <div class="standing-keys">
-            @foreach (PortfolioStanding standing in PortfolioStatusMix.PARTS.Where(standing => Rollup.CountOf(standing) > 0 || standing == Picked))
+            @foreach (PortfolioStanding standing in PortfolioStatusMix.PARTS.Where(standing => Rollup.CountOf(standing) > 0 || IsPicked(standing) != false))
             {
                 @KeyOf(standing)
             }
@@ -15,7 +15,7 @@
     </div>
     <div class="standing-facts">
         <span class="standing-fact"><span class="number-value">@Rollup.ProjectCount.ToString(CultureInfo.CurrentCulture)</span><span class="number-name">@Localizer["Projects"]</span></span>
-        @if (Rollup.LateCount > 0 || Picked == PortfolioStanding.Late)
+        @if (Rollup.LateCount > 0 || IsPicked(PortfolioStanding.Late) != false)
         {
             @KeyOf(PortfolioStanding.Late)
         }
@@ -31,17 +31,17 @@
     [Parameter, EditorRequired]
     public PortfolioRollup Rollup { get; set; } = null!;
 
-    /// <summary>The way of counting that narrows the rows; null for none.</summary>
-    [Parameter]
-    public PortfolioStanding? Picked { get; set; }
+    /// <summary>Whether the filter asks for the projects counted in a way; null when it asks for a part of them.</summary>
+    [Parameter, EditorRequired]
+    public Func<PortfolioStanding, bool?> IsPicked { get; set; } = null!;
 
-    /// <summary>Runs with the way of counting whose projects alone the person wants to see, or null for all of them.</summary>
+    /// <summary>Runs with the way of counting whose projects the person wants to see, or no more when the filter asks for them.</summary>
     [Parameter]
-    public EventCallback<PortfolioStanding?> PickedChanged { get; set; }
+    public EventCallback<PortfolioStanding> OnTurn { get; set; }
 
     private RenderFragment KeyOf(PortfolioStanding standing) =>
-        @<button id="@($"standing-{standing}")" type="button" class="standing-key" data-standing="@standing" aria-pressed="@(standing == Picked ? "true" : "false")" title="@Localizer["ShowOnlyThese"]"
-                 @onclick="() => PickedChanged.InvokeAsync(standing == Picked ? null : standing)">
+        @<button id="@($"standing-{standing}")" type="button" class="standing-key" data-standing="@standing" aria-pressed="@(IsPicked(standing) switch { true => "true", false => "false", null => "mixed" })" title="@Localizer["ShowTheseProjects"]"
+                 @onclick="() => OnTurn.InvokeAsync(standing)">
             <span class="standing-count">@Rollup.CountOf(standing).ToString(CultureInfo.CurrentCulture)</span>
             <span>@Localizer.Name(standing)</span>
         </button>;

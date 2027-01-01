@@ -35,7 +35,7 @@
     private FilterFieldOption Current => Setup.Fields.FirstOrDefault(option => option.IsOf(Condition)) ?? FilterFieldOption.Of(Condition);
 
     /// <summary>The fields offered, with the one the condition is on when it is offered no more.</summary>
-    private IReadOnlyList<FilterFieldOption> Fields => Setup.Fields.Any(option => option.IsOf(Condition)) || Setup.Of == FilterOf.Projects ? Setup.Fields : [.. Setup.Fields, Current];
+    private IReadOnlyList<FilterFieldOption> Fields => Setup.Fields.Any(option => option.IsOf(Condition)) || Setup is { Of: FilterOf.Projects, Offered: null } ? Setup.Fields : [.. Setup.Fields, Current];
 
     private string FieldText(FilterFieldOption option) => option == FilterFieldOption.Of(Condition) ? Localizer.FieldText(Condition, Setup.Choices) : Localizer.FieldText(option, Setup.Choices);
 

@@ -78,6 +78,14 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_name_narrows_to_the_projects_with_every_word_in_it_or_to_the_others()
+    {
+        Assert.Equal([_spring], Ids(await SearchAsync(_cast.Mona, Projects(Named(FilterOperator.Contains, "RELEASE spr")))));
+        Assert.Empty(Ids(await SearchAsync(_cast.Mona, Projects(Named(FilterOperator.Contains, "spring chores")))));
+        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(Named(FilterOperator.DoesNotContain, "spring")))));
+    }
+
+    [Fact]
     public async Task Start_date_and_Target_finish_take_the_date_comparisons_and_relative_days_and_late_means_open_and_past_its_Target_finish()
     {
         await SetDatesAsync(_spring, (TODAY.AddDays(-20), TODAY.AddDays(-1)));
@@ -185,6 +193,8 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
     private static FilterGroup Projects(params FilterCondition[] conditions) => new() { Of = FilterOf.Projects, Conditions = [.. conditions] };
 
     private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+
+    private static FilterCondition Named(FilterOperator filterOperator, string words) => new() { Field = FilterField.ProjectName, Operator = filterOperator, Values = [words] };
 
     private static FilterCondition Owned(FilterOperator filterOperator, long personId) => new() { Field = FilterField.ProjectOwner, Operator = filterOperator, Values = [personId.ToString()] };
 

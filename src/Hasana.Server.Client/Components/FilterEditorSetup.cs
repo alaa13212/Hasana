@@ -19,13 +19,22 @@ public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, 
     /// <summary>The Template roles a condition on a person or team may name whoever fills; empty but in a Rule of a project template.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
 
+    /// <summary>The fields a page offers, in its order; null for every one of what the filter narrows.</summary>
+    public IReadOnlyList<FilterField>? Offered { get; init; }
+
+    /// <summary>Whether a condition on a team may name the teams of whoever reads.</summary>
+    public bool HasMyTeams { get; init; } = true;
+
+    /// <summary>How many the page would show with a condition in place of what the filter asks of its field; null where that is not known.</summary>
+    public Func<FilterCondition, int>? CountOf { get; init; }
+
     /// <summary>The conditions and groups a refusal found unfinished, marked until they are finished; empty for none.</summary>
     public UnfinishedConditions Refused { get; init; } = UnfinishedConditions.NONE;
 
     /// <summary>The fields a condition can be on, the built-in ones first.</summary>
     public IReadOnlyList<FilterFieldOption> Fields =>
         Of == FilterOf.Projects
-            ? FilterFields.FieldsOf(FilterOf.Projects).Select(built => new FilterFieldOption(built)).ToList()
+            ? (Offered ?? FilterFields.FieldsOf(FilterOf.Projects)).Select(built => new FilterFieldOption(built)).ToList()
             :
             [
                 .. FilterFields.FieldsOf(FilterOf.Tasks).Where(built => built != (IsInProject ? FilterField.Project : FilterField.Section)).Select(built => new FilterFieldOption(built)),

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Teams;
 using Hasana.Domain;
 using Hasana.Domain.Projects;
@@ -37,4 +38,7 @@ public sealed record FilterChoice(long Id, string Name) : INamed
 
     /// <summary>The choice of <paramref name="team" />.</summary>
     public static FilterChoice OfTeam(TeamSummary team) => new(team.Id, team.Name) { IsRetired = team.IsRetired };
+
+    /// <summary>The choice of the owning team of <paramref name="project" />.</summary>
+    public static FilterChoice OfOwningTeam(PortfolioProjectRow project) => new(project.TeamId, project.TeamName);
 }
