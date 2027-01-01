@@ -36,6 +36,18 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
     }
 
     [Fact]
+    public async Task A_person_found_by_their_email_matches_no_better_than_in_part()
+    {
+        OrionItems orion = await CreateOrionAsync();
+        string domain = orion.Person.Email.Split('@')[1];
+
+        IReadOnlyList<PaletteItem> found = await FindAsync(Omar, domain);
+
+        Assert.All(found.Where(item => item.Kind == PaletteKind.Person), person => Assert.Equal(NameMatch.Part, person.Match));
+        Assert.Contains(found, item => item.Kind == PaletteKind.Person);
+    }
+
+    [Fact]
     public async Task A_task_is_found_by_its_name_alone()
     {
         long task = await Mona.QuickAddAsync(Public, "Poster");

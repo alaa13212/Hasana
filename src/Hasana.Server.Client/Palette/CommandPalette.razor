@@ -364,6 +364,7 @@
             return;
 
         _didFail = found is null || _didOwnFail;
+        _shouldPick &= found is not null;
         _found = found ?? [];
         _isFinding = false;
         await ShowAndPickAsync();

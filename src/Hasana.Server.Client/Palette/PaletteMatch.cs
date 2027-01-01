@@ -5,7 +5,7 @@ using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Palette;
 
-/// <summary>Finds and orders entries of the Command palette by typed words, in the browser alone.</summary>
+/// <summary>Orders entries of the Command palette by how well they match typed words, as the server says of what it found and by their names for the others.</summary>
 public static class PaletteMatch
 {
     /// <summary>The heading the best match stands under.</summary>

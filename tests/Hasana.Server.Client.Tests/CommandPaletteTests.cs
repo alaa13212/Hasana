@@ -207,6 +207,21 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Enter_pressed_before_the_names_fail_to_arrive_opens_no_page_and_the_failure_is_said()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
+        Task typing = shell.Find(FIELD).InputAsync("re");
+
+        await PressAsync(shell, KeyNames.ENTER);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+
+        Assert.Equal(string.Empty, Address);
+        Assert.NotEmpty(shell.Find("#palette-status").TextContent);
+    }
+
+    [Fact]
     public async Task Enter_waits_for_the_persons_own_saved_searches_when_one_may_be_the_best_match()
     {
         TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));

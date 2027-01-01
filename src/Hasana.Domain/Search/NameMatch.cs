@@ -12,9 +12,9 @@ public enum NameMatch
     /// <summary>The start of the name.</summary>
     Start,
 
-    /// <summary>The start of a later word, which what was typed goes on from.</summary>
+    /// <summary>The words typed, in their order, from the start of a later word.</summary>
     Word,
 
-    /// <summary>Another way search finds it by.</summary>
+    /// <summary>Every word typed, anywhere or in any order, or in what else search finds it by.</summary>
     Part,
 }
