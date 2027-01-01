@@ -41,7 +41,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.False(home.IsChanged);
         Assert.Equal(
             [
-                new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.WaitingOnOthers),
+                new WidgetPlace(WidgetKind.TodayStrip, true), new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.WaitingOnOthers),
                 new WidgetPlace(WidgetKind.UpcomingDeadlines), new WidgetPlace(WidgetKind.Projects, true), new WidgetPlace(WidgetKind.TeamNumbers, true), new WidgetPlace(WidgetKind.ActivityGrid, true),
                 new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
             ],
@@ -60,14 +60,14 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
 
         WidgetArrangement arranged = await _workspace.Server.Api<IHomePageService>(_workspace.Server.CreateSessionBrowser(_mona.Id)).GetArrangementAsync(Ct);
         Assert.True(arranged.IsChanged);
-        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.UpNext, true), new WidgetPlace(WidgetKind.TodayStrip)], arranged.Places);
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.UpNext, true), new WidgetPlace(WidgetKind.TodayStrip, true)], arranged.Places);
         Assert.False((await Home(_sara).GetArrangementAsync(Ct)).IsChanged);
 
         await RemoveAsync(WidgetKind.UpNext);
         await AddAsync(WidgetKind.UpNext);
         await AddAsync(WidgetKind.UpNext);
 
-        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip, true), new WidgetPlace(WidgetKind.UpNext)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.HomePageChangedSince, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct));
 
-        Assert.Equal([WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.MyNumbers, WidgetKind.WaitingOnOthers, WidgetKind.UpcomingDeadlines, WidgetKind.Projects, WidgetKind.TeamNumbers, WidgetKind.ActivityGrid, WidgetKind.PrivateNotes], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
+        Assert.Equal([WidgetKind.TodayStrip, WidgetKind.MyNumbers, WidgetKind.UpNext, WidgetKind.WaitingOnOthers, WidgetKind.UpcomingDeadlines, WidgetKind.Projects, WidgetKind.TeamNumbers, WidgetKind.ActivityGrid, WidgetKind.PrivateNotes], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
             RemoveAsync(WidgetKind.WaitingOnOthers),
             Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct));
 
-        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext, true)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+        Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip, true), new WidgetPlace(WidgetKind.UpNext, true)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
     }
 
     [Fact]

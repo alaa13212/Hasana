@@ -509,7 +509,7 @@ What the member must act on among their My Tasks: tasks they owe a verdict, deci
 The tasks assigned to the member that wait on a reviewer, a decider or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers and nothing left to deliver.
 
 **Home page**:
-The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, on a row of its own when its neighbour has something to show, and a member without work first sees what they can begin with.
+The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, and a member without work first sees what they can begin with.
 _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Private note**:
