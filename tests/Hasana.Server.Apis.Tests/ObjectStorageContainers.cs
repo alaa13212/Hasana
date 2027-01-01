@@ -31,6 +31,9 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
         .WithCreateParameterModifier(TestContainers.RunInit)
         .Build();
 
+    /// <summary>Ends once both stores take files, which every test waits for first.</summary>
+    public Task Ready { get; private set; } = Task.CompletedTask;
+
     /// <summary>The install configuration that keeps files in the S3-compatible store.</summary>
     public IReadOnlyDictionary<string, string?> S3 => new Dictionary<string, string?>
     {
@@ -51,13 +54,20 @@ public sealed class ObjectStorageContainers : IAsyncLifetime
 
     public static IConfiguration Configuration(IReadOnlyDictionary<string, string?> settings) => new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
-    public async ValueTask InitializeAsync()
+    /// <summary>Starts the stores without waiting for them, as xUnit would queue the tests that use them, which take seconds each, behind all others.</summary>
+    public ValueTask InitializeAsync()
+    {
+        Ready = StartAsync();
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync() => await Task.WhenAll(_s3.DisposeAsync().AsTask(), _azurite.DisposeAsync().AsTask());
+
+    private async Task StartAsync()
     {
         await Task.WhenAll(_s3.StartAsync(), _azurite.StartAsync());
         S3StorageSettings bucket = S3StorageSettings.Read(Configuration(S3));
         await bucket.Client.PutBucketAsync(BUCKET_NAME);
         await new BlobContainerClient(_azurite.GetConnectionString(), BUCKET_NAME).CreateAsync();
     }
-
-    public async ValueTask DisposeAsync() => await Task.WhenAll(_s3.DisposeAsync().AsTask(), _azurite.DisposeAsync().AsTask());
 }

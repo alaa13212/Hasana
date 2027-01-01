@@ -95,7 +95,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             return null;
 
         Expression value = Expression.Convert(field.Body, typeof(decimal));
-        Expression constant = Expression.Constant(number, typeof(decimal));
+        decimal target = number;
+        Expression constant = ((Expression<Func<decimal>>)(() => target)).Body;
         Expression test = condition.Operator switch
         {
             FilterOperator.AtLeast => Expression.GreaterThanOrEqual(value, constant),

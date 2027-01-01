@@ -21,12 +21,14 @@ internal sealed class RawCrawlItems(HasanaDbContext db, IJobQueue jobs, ILiveRea
             .Where(item => item.ProjectId == found.ProjectId && paths.Contains(item.Path))
             .ToDictionaryAsync(item => item.Path, cancellationToken);
         string[] files = found.Items.Where(item => item.Kind == RawItemKind.File).Select(item => item.Gid).ToArray();
-        Dictionary<string, string> heldFiles = (await db.RawItems
-                .Where(item => item.Kind == RawItemKind.File && item.IsStored && files.Contains(item.Gid))
-                .Select(item => new { item.Gid, item.StorageKey })
-                .ToListAsync(cancellationToken))
-            .DistinctBy(item => item.Gid)
-            .ToDictionary(item => item.Gid, item => item.StorageKey);
+        Dictionary<string, string> heldFiles = files.Length == 0
+            ? []
+            : (await db.RawItems
+                    .Where(item => item.Kind == RawItemKind.File && item.IsStored && files.Contains(item.Gid))
+                    .Select(item => new { item.Gid, item.StorageKey })
+                    .ToListAsync(cancellationToken))
+                .DistinctBy(item => item.Gid)
+                .ToDictionary(item => item.Gid, item => item.StorageKey);
 
         foreach (FoundItem item in found.Items.DistinctBy(item => item.Path))
         {

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Pins;
 using Hasana.Application.About;
 using Hasana.Application.AccessRequests;
@@ -312,13 +313,11 @@ internal static class DefaultServerAnswers
         new ActivityView(MONA_AL_SAUD.AsActor(), POSTED, ActivityKind.Created, null, null, null),
     ];
 
+    /// <summary>The route handlers registered by <see cref="Configure" />, built once and shared across tests.</summary>
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> DEFAULTS = BuildDefaults();
+
     /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>
-    public static void Configure(FakeRemoteServer server)
-    {
-        ConfigureIdentityAndAdmin(server);
-        ConfigureTeamsAndProjects(server);
-        ConfigureTasksAndCollaboration(server);
-    }
+    public static void Configure(FakeRemoteServer server) => server.UseDefaults(DEFAULTS);
 
     /// <summary>A list of <paramref name="goals" />, each at the top, nowhere yet and without sub-goals.</summary>
     public static GoalList GoalsAtTop(params GoalSummary[] goals) =>
@@ -359,6 +358,15 @@ internal static class DefaultServerAnswers
 
     /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
     public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
+
+    private static IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> BuildDefaults()
+    {
+        FakeRemoteServer server = new();
+        ConfigureIdentityAndAdmin(server);
+        ConfigureTeamsAndProjects(server);
+        ConfigureTasksAndCollaboration(server);
+        return server.SnapshotHandlers();
+    }
 
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {

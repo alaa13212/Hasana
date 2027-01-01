@@ -1,5 +1,4 @@
 using Hasana.Application.Comments;
-using Hasana.Application.Import;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
@@ -267,21 +266,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         _crawl.Asana.Changed.TryAdd("projects/1001/tasks", """{"data":[{"gid":"2001","name":"Build the hero","num_subtasks":1}]}""");
         _crawl.Asana.Changed["tasks/2001/subtasks"] = "{\"data\":[" + string.Join(",", subtasks) + "]}";
         await _crawl.CrawlAsync();
-        long project = (await _crawl.Import.GetAsync(Ct)).Projects.Single().Id;
-        await _workspace.Server.Api<IImportLoadService>(_workspace.Admin.Browser).StartAsync(new ImportLoadForm { Kind = ImportLoadKind.Bulk }, Ct);
-        for (int attempt = 0; attempt < 400; attempt++)
-        {
-            if ((await _crawl.Import.GetAsync(Ct)).Load is { State: not ImportLoadState.Running } load)
-            {
-                Assert.Equal(ImportLoadState.Finished, load.State);
-                return;
-            }
-
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail($"The load of project {project} did not end.");
+        await _crawl.LoadEverythingAsync();
     }
 
     private static Task<WorkReview> ReviewOfAsync(HasanaDbContext db, TaskItem task) =>

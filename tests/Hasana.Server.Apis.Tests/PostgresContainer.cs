@@ -1,10 +1,13 @@
 using System.Collections.Concurrent;
 using System.Net;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -23,7 +26,13 @@ public sealed class PostgresContainer : IAsyncLifetime
     ///     How many statements a connection keeps planned. PostgreSQL plans a statement again on every connection, whenever
     ///     it was dropped for another, and after an ANALYZE of its tables, which took it longer than running the statements.
     /// </summary>
-    private const int STATEMENTS_KEPT_PLANNED = 1500;
+    private const int STATEMENTS_KEPT_PLANNED = 400;
+
+    /// <summary>How many bytes each connection of PostgreSQL may keep without using them, which were hundreds of megabytes for all.</summary>
+    private const string UNUSED_MEMORY_KEPT = "4194304";
+
+    /// <summary>The bytes from which a block of PostgreSQL's memory is given back as soon as it is not used.</summary>
+    private const string BLOCK_GIVEN_BACK = "1048576";
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
     private const int IDLE_CONNECTION_SECONDS = 3600;
@@ -54,12 +63,19 @@ public sealed class PostgresContainer : IAsyncLifetime
         ALTER TABLE attachments ALTER COLUMN id SET START WITH 9530001 RESTART;
         """;
 
+    /// <summary>How often PostgreSQL is asked whether it takes connections yet; each second by default.</summary>
+    private static readonly TimeSpan READY_INTERVAL = TimeSpan.FromMilliseconds(50);
+
     /// <summary>The directory PostgreSQL answers in, beside its port, where its container shares the kernel with the tests; null elsewhere.</summary>
     private static readonly string? SOCKETS = OperatingSystem.IsLinux() ? Directory.CreateTempSubdirectory("hasana-postgres-").CreateSubdirectory("sockets").FullName : null;
 
     private readonly PostgreSqlContainer _container = WithSockets(new PostgreSqlBuilder("postgres:16"))
         .WithCreateParameterModifier(TestContainers.RunInit)
         .WithCreateParameterModifier(container => container.StopSignal = STOP_AT_ONCE)
+        .WithEnvironment("POSTGRES_INITDB_ARGS", "--no-sync")
+        .WithEnvironment("MALLOC_TRIM_THRESHOLD_", UNUSED_MEMORY_KEPT)
+        .WithEnvironment("MALLOC_MMAP_THRESHOLD_", BLOCK_GIVEN_BACK)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted(["pg_isready", "-h", "localhost"], wait => wait.WithInterval(READY_INTERVAL)))
         .WithCommand(
             "-c", $"max_connections={MAX_CONNECTIONS}",
             "-c", "fsync=off",
@@ -69,6 +85,8 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "jit=off",
             "-c", "enable_seqscan=off",
             "-c", "plan_cache_mode=force_generic_plan",
+            "-c", "join_collapse_limit=1",
+            "-c", "from_collapse_limit=1",
             "-c", $"track_activity_query_size={LONGEST_WATCHED_STATEMENT}",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
@@ -78,6 +96,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly ConcurrentDictionary<ServerKind, Lazy<HasanaServer>> _servers = new();
+    private Task _startingRedis = Task.CompletedTask;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
     private Uri _sharedBaseAddress = null!;
@@ -87,9 +106,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The connection string of the shared, already-migrated and set-up database.</summary>
     public string SharedDatabase => _sharedDatabase;
 
-    /// <summary>The Redis connection string for multi-container live update tests.</summary>
-    public string RedisAddress => _redis.GetConnectionString();
-
     /// <summary>The workspace admin created once during shared workspace setup.</summary>
     public long AdminId { get; private set; }
 
@@ -98,7 +114,9 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
+        Task compiling = Task.Run(CompileMigrations);
+        _startingRedis = _redis.StartAsync();
+        await _container.StartAsync();
         if (SOCKETS is not null)
             await _container.ExecAsync(["chmod", "0777", SOCKETS_INSIDE]);
 
@@ -107,14 +125,15 @@ public sealed class PostgresContainer : IAsyncLifetime
 
         _sharedDatabase = ConnectionTo(DATABASE);
         await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {DATABASE}");
+        Task<HasanaServer> starting = Task.Run(() => ServerOf(ServerKind.WebAndWorkers));
+        await compiling;
         await using (HasanaDbContext db = TestDatabase.Open(_sharedDatabase))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
         await ExecuteAsync(_sharedDatabase, NUMBER_APART);
         await ExecuteAsync(_sharedDatabase, OwnInstall.Schema);
+        _sharedServer = await starting;
         NpgsqlConnection.ClearAllPools();
-
-        _sharedServer = ServerOf(ServerKind.WebAndWorkers);
 
         await SetUpAsync();
         _sharedBaseAddress = _sharedServer.Server.BaseAddress;
@@ -128,6 +147,13 @@ public sealed class PostgresContainer : IAsyncLifetime
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
         if (SOCKETS is not null)
             Directory.Delete(Path.GetDirectoryName(SOCKETS)!, true);
+    }
+
+    /// <summary>The Redis connection string for multi-container live update tests, once Redis has started, for which no other test waits.</summary>
+    public async Task<string> RedisAddressAsync()
+    {
+        await _startingRedis;
+        return _redis.GetConnectionString();
     }
 
     /// <summary>A monotonically increasing number unique within this test run.</summary>
@@ -259,6 +285,22 @@ public sealed class PostgresContainer : IAsyncLifetime
         ServerKind.AgentTools => AgentTestTools.ConfigureWebOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
+
+    /// <summary>
+    ///     Has the migrations compiled, on every processor while the containers start: each holds the whole model of its time, and compiling them one by one took most of the time to migrate.
+    /// </summary>
+    private static void CompileMigrations()
+    {
+        using HasanaDbContext db = TestDatabase.Open(string.Empty);
+        IMigrationsAssembly migrations = db.GetService<IMigrationsAssembly>();
+        Parallel.ForEach(migrations.Migrations.Values, type =>
+        {
+            Migration migration = migrations.CreateMigration(type, db.Database.ProviderName!);
+            _ = migration.TargetModel;
+            _ = migration.UpOperations;
+        });
+        _ = db.GetService<IMigrator>().GenerateScript();
+    }
 
     private static async Task ExecuteAsync(string database, string sql)
     {

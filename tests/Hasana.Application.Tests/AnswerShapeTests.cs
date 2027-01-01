@@ -20,6 +20,8 @@ public sealed class AnswerShapeTests
     /// <summary>JSON of only the parts that are read, without those worked out from them.</summary>
     private static readonly JsonSerializerOptions READ_PARTS = new(RemoteJson.OPTIONS) { TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RemoveUnread } } };
 
+    private static readonly Uri BASE_ADDRESS = new("https://hasana.example/");
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public static TheoryData<Type> Answers =>
@@ -43,6 +45,7 @@ public sealed class AnswerShapeTests
 
     private static async Task CompareAsync<TResult>()
     {
+        using FixedServer server = new();
         int variants = 1;
         for (int variant = 0; variant < variants; variant++)
         {
@@ -53,8 +56,8 @@ public sealed class AnswerShapeTests
                 continue;
 
             string sent = node.ToJsonString(variant % 2 == 0 ? RemoteJson.OPTIONS : ESCAPED);
-            RemoteAnswer<TResult> atOnce = await AskAsync<TResult>($$"""{"status":"Ok","result":{{sent}}}""");
-            RemoteAnswer<TResult> throughEnvelope = await AskAsync<TResult>($$"""{"status":"Ok","result":{{sent}},"message":""}""");
+            RemoteAnswer<TResult> atOnce = await server.AskAsync<TResult>($$"""{"status":"Ok","result":{{sent}}}""");
+            RemoteAnswer<TResult> throughEnvelope = await server.AskAsync<TResult>($$"""{"status":"Ok","result":{{sent}},"message":""}""");
 
             Assert.Null(throughEnvelope.Json);
             Assert.NotNull(atOnce.Json);
@@ -65,11 +68,12 @@ public sealed class AnswerShapeTests
 
     private static async Task CutAsync<TResult>()
     {
+        using FixedServer server = new();
         string envelope = $$"""{"status":"Ok","result":{{new SampleAnswer(1).Build(typeof(TResult))!.ToJsonString(RemoteJson.OPTIONS)}}}""";
         for (int cut = 0; cut < CUTS; cut++)
         {
             string part = envelope[..(envelope.Length - 1 - (envelope.Length - 1) * cut / CUTS)];
-            await Assert.ThrowsAsync<RemoteServiceException>(() => AskAsync<TResult>(part));
+            await Assert.ThrowsAsync<RemoteServiceException>(() => server.AskAsync<TResult>(part));
         }
     }
 
@@ -85,18 +89,25 @@ public sealed class AnswerShapeTests
             form.Properties.Remove(part);
     }
 
-    /// <summary>What a call returns when the server sends <paramref name="envelope" />.</summary>
-    private static async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string envelope)
+    /// <summary>Answers every call with the envelope it is asked with.</summary>
+    private sealed class FixedServer : HttpMessageHandler
     {
-        using HttpClient http = new(new FixedServer(envelope));
-        http.BaseAddress = new Uri("https://hasana.example/");
-        return await new RemoteServiceInvoker(http, []).AskAsync<TResult>("Any/Answer", [], Ct);
-    }
+        private readonly RemoteServiceInvoker _invoker;
+        private string _envelope = string.Empty;
 
-    /// <summary>Answers every request with <paramref name="envelope" />.</summary>
-    private sealed class FixedServer(string envelope) : HttpMessageHandler
-    {
+        public FixedServer()
+        {
+            _invoker = new RemoteServiceInvoker(new HttpClient(this) { BaseAddress = BASE_ADDRESS }, []);
+        }
+
+        /// <summary>What a call returns when the server sends <paramref name="envelope" />.</summary>
+        public Task<RemoteAnswer<TResult>> AskAsync<TResult>(string envelope)
+        {
+            _envelope = envelope;
+            return _invoker.AskAsync<TResult>("Any/Answer", [], Ct);
+        }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(envelope, Encoding.UTF8, "application/json") });
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(_envelope, Encoding.UTF8, "application/json") });
     }
 }

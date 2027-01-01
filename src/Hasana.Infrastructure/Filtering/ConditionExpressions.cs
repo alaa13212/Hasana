@@ -84,8 +84,10 @@ internal static class ConditionExpressions
     private static Expression<Func<TRow, bool>> Within<TRow, T>(Expression<Func<TRow, T?>> field, AskedPeriod<T> asked)
         where T : struct
     {
-        Expression start = Expression.Constant(asked.Start, typeof(T?));
-        Expression end = Expression.Constant(asked.End, typeof(T?));
+        T? startValue = asked.Start;
+        T? endValue = asked.End;
+        Expression start = ((Expression<Func<T?>>)(() => startValue)).Body;
+        Expression end = ((Expression<Func<T?>>)(() => endValue)).Body;
         Expression notBeforeStart = Expression.GreaterThanOrEqual(field.Body, start);
         Expression beforeEnd = Expression.LessThan(field.Body, end);
         Expression test = asked.Operator switch

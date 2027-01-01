@@ -262,6 +262,9 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         await SetNextPageAsync(pages.Item, null, cancellationToken);
         await StoreAsync(pages.Item, pages.Records, cancellationToken);
+        if (!await db.RawItems.AnyAsync(row => row.Id == pages.Item.Id, cancellationToken))
+            await jobs.EnqueueAsync(new ReleaseRawCrawlContent([pages.Item.PendingKey!]), cancellationToken);
+
         await SetNextPageAsync(pages.Item, pages.Next, cancellationToken);
     }
 
@@ -290,8 +293,6 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         }
 
         await storage.SaveAsync(item.PendingKey, content, cancellationToken);
-        if (!await db.RawItems.AnyAsync(row => row.Id == item.Id, cancellationToken))
-            await jobs.EnqueueAsync(new ReleaseRawCrawlContent([item.PendingKey]), cancellationToken);
     }
 
     private Task RecordAsync(Fetch fetch, Fetched fetched, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>

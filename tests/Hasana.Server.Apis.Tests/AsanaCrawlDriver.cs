@@ -59,11 +59,16 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     public async Task CrawlAgainAsync()
     {
         await Import.StartCrawlAsync(Ct);
+        await DrainJobsAsync();
         await UntilAsync(view => view.Crawl.State == CrawlState.Finished, "The crawl did not finish.");
     }
 
     /// <summary>Waits for the load that runs to end and returns the view it ends with.</summary>
-    public Task<AsanaImportView> UntilLoadedAsync() => UntilAsync(view => view.Load is { State: not ImportLoadState.Running }, "The load did not end.");
+    public async Task<AsanaImportView> UntilLoadedAsync()
+    {
+        await DrainJobsAsync();
+        return await UntilAsync(view => view.Load is { State: not ImportLoadState.Running }, "The load did not end.");
+    }
 
     /// <summary>Runs the bulk import to its end and returns the view it ends with.</summary>
     public async Task<AsanaImportView> LoadEverythingAsync()
@@ -311,6 +316,15 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
         Assert.Fail(failure);
         return null!;
+    }
+
+    /// <summary>Runs the crawl's and the load's jobs that are due, until none is.</summary>
+    private async Task DrainJobsAsync()
+    {
+        using DueJobs jobs = new(workspace.Server, JobRunner<CrawlSlice>.Type, JobRunner<ImportSlice>.Type);
+        while (await jobs.TryRunNextAsync())
+        {
+        }
     }
 
     private async Task<bool> HasProjectLeftAsync(long load)
