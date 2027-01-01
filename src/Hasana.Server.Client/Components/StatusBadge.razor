@@ -1,9 +1,10 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="badge status-badge" data-status="@Status">
-    @if (Status is WorkStatus.InReview or WorkStatus.AwaitingDecision && TypeName is { } name)
+    @if (Status.TypeNameShown(TypeName) is { } name)
     {
         <UserText Text="@name"/>
     }

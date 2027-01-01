@@ -20,4 +20,7 @@ internal interface IOwedAnswers
 
     /// <summary>Every verdict, decision and finished set of answers waited for on the open tasks among <paramref name="taskIds" />, and what leads have to ask somebody else for there, with the people who owe them.</summary>
     Task<WaitingAnswers> ReadOwedAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>The ids among <paramref name="taskIds" /> on which the person with <paramref name="personId" /> owes a verdict, those of the unrouted teams they route among them, a decision or the answers to a Wizard round.</summary>
+    Task<IReadOnlySet<long>> FindOwedTaskIdsAsync(long personId, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 }

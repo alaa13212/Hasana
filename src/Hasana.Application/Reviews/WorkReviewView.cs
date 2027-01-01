@@ -32,6 +32,14 @@ public sealed record WorkReviewView(
     [JsonIgnore]
     public IReadOnlyList<long> WaitingTypeIds => Deliverables.Where(deliverable => deliverable.IsPending).Select(deliverable => deliverable.TypeId).OfType<long>().ToList();
 
+    /// <summary>How many of the deliverables that are not optional are approved, out of all of those; none needed once withdrawn.</summary>
+    [JsonIgnore]
+    public ReviewProgress Progress => IsWithdrawn
+        ? default
+        : new ReviewProgress(
+            Deliverables.Count(deliverable => !deliverable.IsOptional && deliverable.Outcome == ReviewOutcome.Approved),
+            Deliverables.Count(deliverable => !deliverable.IsOptional));
+
     /// <summary>The view of <paramref name="review" /> with what <paramref name="readout" /> read beside it.</summary>
     public static WorkReviewView From(WorkReview review, WorkReviewReadout readout) =>
         new(review.Outcome, review.IsWithdrawn, readout.Deliverables, readout.Rights.CanChange, readout.Rights.CanCancel)

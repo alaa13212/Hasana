@@ -110,12 +110,29 @@ public sealed record TaskDetail(
     [JsonIgnore]
     public int MissingExpectedCount => (ToldExpected ?? Expected.Progress).Missing;
 
+    /// <summary>How far the Work review of the open task is, also while only the row of the task is known.</summary>
+    [JsonIgnore]
+    public ReviewProgress ReviewProgress => Status.IsClosed() || !Status.IsOnReviewPath() || Review is { Outcome: ReviewOutcome.Approved }
+        ? default
+        : (IsReviewUnread ? ToldReviewProgress : Review?.Progress) ?? default;
+
+    /// <summary>Whether the open task waits for the reader to give or route a verdict or a decision, or to triage it.</summary>
+    [JsonIgnore]
+    public bool IsAnswerOwed =>
+        !Status.IsClosed()
+        && ((Triage.CanTriage && !IsWaitingOnRequester)
+            || (Review?.Deliverables.Any(deliverable => deliverable.CanAnswer || deliverable.CanRoute) ?? false)
+            || (DecisionRequests?.Any(decision => decision.IsOpen && (decision.CanAnswer || decision.CanRoute)) ?? false));
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
 
     /// <summary>What the row of the task tells of its Expected deliverables; null once the task is read.</summary>
     private ExpectedProgress? ToldExpected { get; init; }
+
+    /// <summary>What the row of the task tells of how far its Work review is; null once the task is read.</summary>
+    private ReviewProgress? ToldReviewProgress { get; init; }
 
     /// <summary>The Appreciations of the task.</summary>
     public AppreciationsView Appreciations { get; init; } = AppreciationsView.NONE;
@@ -138,6 +155,7 @@ public sealed record TaskDetail(
         {
             Likes = row.Likes,
             ToldExpected = row.Expected,
+            ToldReviewProgress = row.ReviewProgress,
             CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
             CanDuplicate = rights?.Allows(TaskActs.Duplicate) == true,
         };

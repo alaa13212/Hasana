@@ -17,7 +17,7 @@
             }
             else
             {
-                <span class="home-mark"><Icon Name="line.Icon" Class="size-4"/></span>
+                <span class="@MarkClass(line)"><Icon Name="line.Icon" Class="size-4"/></span>
             }
             <a id="@line.LinkId" class="row-link" data-opens-task="@line.TaskId" href="@line.Href" title="@line.Name" aria-current="@(IsOpen(line) ? "true" : null)" @onclick="click => OpenAsync(click, line)"><UserText Text="@line.Name"/></a>
             @if (line.Waiting is { } waiting)
@@ -26,7 +26,7 @@
             }
             else
             {
-                <span class="@(line.IsOwnTask ? "home-cue sr-only" : "home-cue")">@line.What</span>
+                <span class="@CueClass(line)">@line.What</span>
             }
         </span>
         <span class="item-cell home-place">
@@ -77,6 +77,10 @@
     [Parameter]
     public EventCallback<AttentionLine> OnOpen { get; set; }
 
+    /// <summary>Whether the person's own tasks show their action cue visually instead of only to screen readers.</summary>
+    [Parameter]
+    public bool ShouldShowTaskCue { get; set; }
+
     /// <summary>Runs with the status the person's tick asks for.</summary>
     [Parameter]
     public EventCallback<StatusRequest> OnStatus { get; set; }
@@ -97,4 +101,11 @@
     private bool IsOpen(AttentionLine line) => OpenTaskId is { } taskId && line.Opens(taskId);
 
     private string RowClass(AttentionLine line) => IsOpen(line) ? "row-linked task-row-open" : "row-linked";
+
+    private string MarkClass(AttentionLine line) => $"home-mark {ToneClass(line)}";
+
+    private string CueClass(AttentionLine line) =>
+        $"home-cue {ToneClass(line)}{(line.IsOwnTask && !ShouldShowTaskCue ? " sr-only" : null)}";
+
+    private static string ToneClass(AttentionLine line) => $"is-{line.Kind.ToString().ToLowerInvariant()}{(line.IsLate ? " is-late" : null)}";
 }

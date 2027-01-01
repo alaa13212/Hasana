@@ -99,6 +99,7 @@ public sealed class NamedItemsTests
         [typeof(DependencyView)] = Of((nameof(DependencyView.Name), "DependencyView.TaskId")),
         [typeof(AssigneeTeam)] = Of((nameof(AssigneeTeam.Name), TEAMS)),
         [typeof(WorkReviewView)] = Of(),
+        [typeof(ReviewProgress)] = Of(),
         [typeof(TriageRights)] = Of(),
         [typeof(DeliverableView)] = Of((nameof(DeliverableView.Name), OF_COPY), (nameof(DeliverableView.Link), OF_COPY)),
         [typeof(ReviewerView)] = Of(),

@@ -2991,7 +2991,7 @@
 
     /* Page furniture */
     .page-title {
-        font-size: 1.35rem;
+        font-size: 1.25rem;
         font-weight: 650;
         letter-spacing: -0.025em;
         line-height: 1.2;
@@ -3054,6 +3054,7 @@
     }
 
     .entry-card > .page-title {
+        font-size: 1.35rem;
         margin-block-end: 0.25rem;
         text-wrap: balance;
     }
@@ -3267,6 +3268,46 @@
         scroll-margin-block-start: calc(var(--topbar-size) + 1rem);
     }
 
+    /* Today wears a tinted header band unless it is quiet. */
+    #widget-todaystrip:has(> #today:not(.is-quiet)) {
+        border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-base-300));
+        padding-block-start: 0;
+    }
+
+    #today:not(.is-quiet) {
+        gap: 0.25rem;
+    }
+
+    #today:not(.is-quiet) > .section-head {
+        min-block-size: 2.65rem;
+        margin-inline: -1.25rem;
+        padding: 0.45rem 1.25rem;
+        border-block-end: 1px solid color-mix(in oklab, var(--color-primary) 18%, var(--color-base-300));
+        border-start-start-radius: calc(var(--radius-card) - 1px);
+        border-start-end-radius: calc(var(--radius-card) - 1px);
+        background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+    }
+
+    #today .item-table > .list {
+        border-block-start: 0;
+    }
+
+    #today:not(.is-quiet) > .section-head .section-title {
+        color: color-mix(in oklab, var(--color-primary) 78%, var(--color-base-content));
+    }
+
+    #today:not(.is-quiet) > .section-head .section-count {
+        padding: 0.05rem 0.5rem;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        color: color-mix(in oklab, var(--color-primary) 82%, var(--color-base-content));
+        font-weight: 600;
+    }
+
+    :is(#widget-mynumbers, #widget-teamnumbers):not(:has(> .is-quiet)) {
+        padding-block: 0.6rem 0.8rem;
+    }
+
     .widget.is-wide {
         grid-column: 1 / -1;
     }
@@ -3332,18 +3373,18 @@
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.5rem;
-        padding-block-start: 0.25rem;
+        padding-block-start: 0.15rem;
     }
 
     .number-tile {
         display: flex;
         flex-direction: column;
         grid-column: span 2;
-        gap: 0.15rem;
-        padding: 0.65rem 0.75rem;
+        gap: 0.1rem;
+        padding: 0.5rem 0.7rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-field);
-        background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+        background: color-mix(in oklab, var(--color-base-200) 40%, var(--color-base-100));
         transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
         transition-property: border-color, box-shadow, translate;
     }
@@ -3360,16 +3401,22 @@
         translate: 0 -1px;
     }
 
+    .number-tile.is-late {
+        border-color: color-mix(in oklab, var(--color-error) 30%, var(--color-base-300));
+        background: color-mix(in oklab, var(--color-error) 6%, var(--color-base-100));
+    }
+
     .number-value {
-        font-size: 1.5rem;
+        font-size: 1.3rem;
         font-weight: 600;
-        line-height: 1.2;
+        line-height: 1.15;
         font-variant-numeric: tabular-nums;
     }
 
     .number-name {
-        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-size: 0.8125rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        line-height: 1.3;
         overflow-wrap: anywhere;
     }
 
@@ -3542,17 +3589,23 @@
 
         .widget.is-wide .number-tiles > .number-tile {
             grid-column: auto;
+            padding: 0.45rem 0.7rem;
         }
     }
 
     /* A Widget with nothing to show keeps its place in the order as a slim card, whatever stands beside it. */
     .widget:has(> .is-quiet) {
         align-self: start;
-        padding-block: 0.4rem;
+        padding-block: 0.45rem 0.55rem;
+    }
+
+    .widget > .is-quiet {
+        gap: 0.15rem;
     }
 
     .is-quiet .empty-line {
-        padding-block: 0 0.35rem;
+        padding-block: 0 0.15rem;
+        font-size: 0.8125rem;
     }
 
     /* With a whole row, its name and what it says stand on one line, its menu at the end. */
@@ -3594,7 +3647,8 @@
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        padding: 0.75rem 1.25rem 1rem;
+        padding: 0.85rem 1.25rem 1.05rem;
+        border-color: color-mix(in oklab, var(--color-primary) 26%, var(--color-base-300));
     }
 
     .home-start-head {
@@ -3617,9 +3671,19 @@
         block-size: auto;
         padding: 0.65rem 0.75rem;
         border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-200) 40%, var(--color-base-100));
         font-weight: 400;
         text-align: start;
         white-space: normal;
+        transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition-property: border-color, box-shadow, translate;
+    }
+
+    .home-start-step:hover {
+        border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-base-300));
+        box-shadow: var(--shadow-card-hover);
+        translate: 0 -1px;
     }
 
     .home-start-step > svg {
@@ -3691,6 +3755,46 @@
         font-size: 0.8125rem;
         font-weight: 500;
         white-space: nowrap;
+    }
+
+    /* Today marks each row with a badge in the colour of what it asks for. */
+    #today :is(.home-mark, .home-cue) {
+        --cue-tone: var(--color-primary);
+        --cue-ink: color-mix(in oklab, var(--cue-tone) 82%, var(--color-base-content));
+    }
+
+    #today :is(.is-task.is-late, .is-stalledask, .is-statusupdate.is-late) {
+        --cue-tone: var(--color-error);
+    }
+
+    #today .is-decision {
+        --cue-tone: var(--color-info);
+    }
+
+    #today .is-intake {
+        --cue-tone: var(--color-secondary);
+    }
+
+    #today :is(.is-wizardround, .is-statusupdate:not(.is-late)) {
+        --cue-tone: var(--color-warning);
+        --cue-ink: var(--color-warning-ink);
+    }
+
+    #today .home-mark {
+        color: var(--cue-ink);
+    }
+
+    #today .home-cue {
+        max-inline-size: 100%;
+        padding: 0.1rem 0.5rem;
+        overflow: hidden;
+        border: 1px solid color-mix(in oklab, var(--cue-tone) 24%, transparent);
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--cue-tone) 10%, var(--color-base-100));
+        color: var(--cue-ink);
+        font-size: 0.75rem;
+        line-height: 1.35;
+        text-overflow: ellipsis;
     }
 
     /* The Projects Widget: a project in two lines, a Backlog's health across the columns it has no facts for. */
@@ -3884,7 +3988,7 @@
     }
 
     /* The counts of a team keep their place while they are read. */
-    #team-numbers {
+    #team-numbers:not(.is-quiet) {
         min-block-size: 4.75rem;
     }
 
@@ -6757,13 +6861,13 @@
         flex-wrap: wrap;
         align-items: end;
         justify-content: space-between;
-        gap: 0.25rem 1rem;
-        min-block-size: calc(2.3rem + 1px);
+        gap: 0.25rem 0.75rem;
+        min-block-size: calc(2.25rem + 1px);
         border-block-end: 1px solid var(--color-base-300);
     }
 
     .view-bar > :not(.tabs) {
-        margin-block-end: 0.15rem;
+        margin-block-end: 0.1rem;
     }
 
     /* The tabs keep to one line that scrolls, with the views button always in sight at its end. */
@@ -6777,6 +6881,9 @@
 
     .view-bar > .tabs > .tab {
         flex: none;
+        block-size: 2.15rem;
+        padding-block: 0;
+        font-size: 0.875rem;
     }
 
     /* A page opened on a tab past the edge shows that tab; the first four fit any phone without scrolling. */
@@ -6952,7 +7059,21 @@
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
-        .view-tools > .btn > span {
+        .view-tools > .btn > .btn-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    /* Many tools beside the common filters, and any beside an open task, are their icons until there is room for their words. */
+    @media (40rem <= width < 90rem) {
+        .view-toolbar:has(> .filter-bar) :is(.view-tools:has(> :nth-child(5)), .view-tools:has(> :nth-child(5)) > .dropdown) > .btn > .btn-words,
+        .page-content:has(+ aside) .view-tools > .dropdown > .btn > .btn-words,
+        .page-content:has(+ aside) .view-tools > .btn > .btn-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7009,19 +7130,24 @@
     }
 
     .page-content:has(> .view-bar) {
-        gap: 0.75rem;
+        gap: 0.5rem;
+        padding-block-start: 0.75rem;
     }
 
-    .view-bar + .view-toolbar {
+    .page-head + .view-bar {
+        margin-block-start: -0.25rem;
+    }
+
+    .page-content:has(> .view-bar) .view-toolbar {
         margin-block-start: 0;
     }
 
-    /* Every page opens on its name: a tile for what has one, the pages above it over the name, and under it one line of what it is and whose. */
+    /* Every page opens on its name: a tile for what has one, the pages above it over the name, and its facts flowing inline beside the name or wrapping beneath when narrow. */
     .page-head {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        min-block-size: 2.25rem;
+        gap: 0.625rem;
+        min-block-size: 2.15rem;
     }
 
     /* The back arrow's own edge is a little outside: its arrow lines up with what is under it. */
@@ -7029,34 +7155,41 @@
         margin-inline: -0.65rem -0.35rem;
     }
 
+    .page-head > .name-tile,
+    .page-head > .avatar-initials {
+        inline-size: 2rem;
+        block-size: 2rem;
+        font-size: 0.875rem;
+    }
+
+    /* However many lines the facts wrap to, the tile stays beside the name. */
     .page-head:has(> :is(.name-tile, .avatar-initials)) {
-        margin-block: -0.35rem -0.65rem;
+        align-items: flex-start;
     }
 
-    /* The heads of a project, a team, a portfolio and a person are one height, so that their tabs stand in one place. */
+    .page-head > :is(.name-tile, .avatar-initials) {
+        margin-block-start: 0.075rem;
+    }
+
+    /* Under breadcrumbs on a wide page it stands in the middle of the two lines. */
     @media (width >= 40rem) {
-        .page-head:has(> :is(.name-tile, .avatar-initials)) {
-            min-block-size: 3.635rem;
+        .page-head:has(.breadcrumbs) {
+            align-items: center;
+        }
+
+        .page-head:has(.breadcrumbs) > :is(.name-tile, .avatar-initials) {
+            margin-block-start: 0;
         }
     }
 
-    /* On a phone the facts wrap to more lines, and the tile stays beside the name. */
     @media (width < 40rem) {
-        .page-head:has(> :is(.name-tile, .avatar-initials)) {
-            align-items: flex-start;
-        }
-
-        .page-head > :is(.name-tile, .avatar-initials, .page-actions) {
-            margin-block-start: 0.3rem;
-        }
-
         /* Buttons with words stand on a line of their own under the name. */
         .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) {
             flex-wrap: wrap;
         }
 
         .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) > .page-head-text {
-            flex-basis: calc(100% - 4rem);
+            flex-basis: calc(100% - 3rem);
         }
 
         .page-actions:has(> a, > .btn > .btn-words) {
@@ -7092,7 +7225,7 @@
 
         /* A lone tool stands on the line of the tabs. */
         .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -3.75rem;
+            margin-block-start: -2.6rem;
             pointer-events: none;
         }
 
@@ -7101,30 +7234,56 @@
         }
     }
 
-    .page-head > .avatar-initials {
-        inline-size: 2.25rem;
-        block-size: 2.25rem;
-        font-size: 0.875rem;
-    }
-
     .page-head-text {
         display: flex;
         flex: 1;
-        flex-direction: column;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.15rem 0.75rem;
         min-inline-size: 0;
+    }
+
+    .page-head-text > .breadcrumbs {
+        flex-basis: 100%;
+    }
+
+    /* Home keeps its two-line greeting with the date beneath. */
+    .home .page-head-text {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .home .page-head .page-head-name {
+        min-block-size: 0;
+    }
+
+    .home .page-title {
+        font-size: 1.35rem;
+    }
+
+    .home .page-facts {
+        min-block-size: 1.48rem;
+        font-size: 0.875rem;
     }
 
     .page-head-name {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.2rem;
+        min-block-size: 2.15rem;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+    }
+
+    .page-head-name > .page-title {
         min-inline-size: 0;
     }
 
     /* What is rarely done on the page stands by its name, where the eye already is however wide the window. */
     .page-menu {
         flex: none;
-        margin-inline-start: 0.35rem;
+        margin-inline-start: 0.2rem;
     }
 
     :is(.page-menu, .page-actions) .sheet-menu-button {
@@ -7147,18 +7306,26 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0 0.5rem;
-        min-block-size: 1.48rem;
-        font-size: 0.875rem;
+        gap: 0.15rem 0.5rem;
+        min-inline-size: 0;
+        font-size: 0.8125rem;
+    }
+
+    .page-facts:empty {
+        display: none;
+    }
+
+    .page-facts > .placeholder-line {
+        inline-size: min(14rem, 50vw);
     }
 
     .project-dates-toggle {
         gap: 0.35rem;
-        block-size: 1.6rem;
+        block-size: 1.5rem;
         margin-block: -0.1rem;
         margin-inline-start: -0.35rem;
         padding-inline: 0.35rem;
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 500;
     }
 
@@ -7166,11 +7333,11 @@
     .owning-team-link {
         display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.4rem;
         min-inline-size: 0;
         border-radius: var(--radius-field);
         color: var(--color-base-content);
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 500;
     }
 
@@ -7205,7 +7372,8 @@
     }
 
     .page-facts > .owning-team {
-        flex: none;
+        flex: 0 1 auto;
+        min-inline-size: 0;
         gap: 0.15rem;
         color: var(--color-base-content);
         font-weight: 500;
@@ -7216,7 +7384,7 @@
     }
 
     .owning-team .cell-button {
-        max-inline-size: 16rem;
+        max-inline-size: min(16rem, 100%);
         padding-block: 0.1rem;
         padding-inline-end: 0.35rem;
         border-radius: var(--radius-field);
@@ -7262,6 +7430,12 @@
     @media (width < 40rem) {
         .view-bar > .tabs:has(> .tab:nth-of-type(3)) > .tab > .icon {
             display: none;
+        }
+    }
+
+    @media (pointer: coarse) and (width < 40rem) {
+        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
+            margin-block-start: -3.5rem;
         }
     }
 
@@ -7329,7 +7503,7 @@
     }
 
     main > .page-head {
-        margin-block-end: 1rem;
+        margin-block-end: 0.75rem;
     }
 
     .page-actions {
@@ -7417,32 +7591,33 @@
         inline-size: 5rem;
     }
 
-    /* The page's name, its tabs and its tools stand exactly where the page then has them. */
+    /* One line for the page's name and facts, as on a wide page; facts that wrap to more lines push the tabs down when they come. */
     .placeholder-head {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        block-size: 3.635rem;
-        margin-block: -0.35rem 0.35rem;
+        gap: 0.625rem;
+        block-size: 2.15rem;
+        margin-block-end: 0.25rem;
     }
 
     .placeholder-words {
         display: flex;
         flex: 1;
-        flex-direction: column;
-        gap: 0.7rem;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.75rem;
     }
 
     .placeholder-words > .placeholder-line {
-        inline-size: min(18rem, 70%);
+        inline-size: min(14rem, 50%);
     }
 
     .placeholder-tabs {
         display: flex;
         align-items: center;
         gap: 1.5rem;
-        block-size: 2.37rem;
-        margin-block-end: 1rem;
+        block-size: calc(2.25rem + 1px);
+        margin-block-end: 0.5rem;
         border-block-end: 1px solid var(--color-base-300);
         overflow: hidden;
     }
@@ -7455,12 +7630,12 @@
     .placeholder-toolbar {
         display: flex;
         align-items: center;
-        block-size: 2.15rem;
-        margin-block-end: 1rem;
+        block-size: 2rem;
+        margin-block-end: 0.75rem;
     }
 
     .placeholder-tabs + .placeholder-toolbar {
-        margin-block-start: -0.5rem;
+        margin-block-start: 0;
     }
 
     .placeholder-tabs + .placeholder-row {
@@ -7528,8 +7703,8 @@
     }
 
     .placeholder .placeholder-tile {
-        inline-size: 2.25rem;
-        block-size: 2.25rem;
+        inline-size: 2rem;
+        block-size: 2rem;
         border-radius: var(--radius-field);
     }
 
@@ -9399,11 +9574,34 @@
         margin-inline-start: -0.75rem;
     }
 
+    /* The tools keep to one line, where a long name is cut short. */
     .view-tools {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    .view-tools:has(> :is(.directory-tools, #page-default)) {
+        flex-wrap: wrap;
+    }
+
+    .view-tools > .dropdown {
+        min-inline-size: 0;
+    }
+
+    .view-tools > .dropdown > .btn,
+    .view-tools > .btn:has(> .btn-words) {
+        flex-wrap: nowrap;
+        max-inline-size: 100%;
+    }
+
+    .view-tools > .dropdown > .btn > .btn-words,
+    .view-tools > .btn > .btn-words {
+        max-inline-size: 10rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .btn.filter-on {
@@ -9635,6 +9833,16 @@
         min-inline-size: 0;
     }
 
+    /* The common filters keep to one line that scrolls, with room inside it for the outline of the one in focus. */
+    .filter-bar > .quick-filters {
+        flex-wrap: nowrap;
+        max-inline-size: calc(100% + 0.4rem);
+        margin: -0.2rem;
+        padding: 0.2rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
     .search-tools > .filter-bar {
         flex: 1 1 14rem;
     }
@@ -9733,22 +9941,63 @@
         }
     }
 
+    /* The common filters scroll on one line with the tools, and the other filters set go under them. */
+    .view-toolbar:has(> .filter-bar) {
+        flex-wrap: wrap;
+    }
+
     .view-toolbar > .filter-bar {
+        display: contents;
+    }
+
+    .view-toolbar > .filter-bar > .quick-filters {
         flex: 1 1 0;
     }
 
-    /* Beside an open task the filters take a line of their own under the tools. */
-    @media (width < 110rem) {
-        .page-content:has(+ aside) .view-toolbar:has(> .filter-bar) {
-            flex-wrap: wrap;
-        }
+    .view-toolbar > .filter-bar > :not(.quick-filters) {
+        order: 1;
+        flex-basis: 100%;
+    }
 
-        .page-content:has(+ aside) .view-toolbar > .filter-bar {
+    .view-toolbar:has(> .filter-bar) > .view-tools {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+
+    .filter-bar > .quick-filters {
+        flex-wrap: nowrap;
+        max-inline-size: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    /* The outline of a focused filter shows whole inside the line that scrolls. */
+    .view-toolbar > .filter-bar > .quick-filters {
+        margin: -0.25rem;
+        padding: 0.25rem;
+    }
+
+    .filter-bar > .quick-filters > .is-on {
+        scroll-initial-target: nearest;
+    }
+
+    /* On narrow pages, or beside an open task, the common filters take a line of their own under the tools. */
+    @media (40rem <= width < 64rem) {
+        .view-toolbar > .filter-bar > .quick-filters {
             order: 1;
             flex-basis: 100%;
         }
+    }
 
-        /* The tabs draw closer, so that they all stay in sight. */
+    @media (40rem <= width < 135rem) {
+        .page-content:has(+ aside) .view-toolbar > .filter-bar > .quick-filters {
+            order: 1;
+            flex-basis: 100%;
+        }
+    }
+
+    @media (width < 110rem) {
+        /* Beside an open task the tabs draw closer, so that they all stay in sight. */
         .page-content:has(+ aside) .view-bar .tab {
             --tab-p: 0.45rem;
             gap: 0.35rem;
@@ -9759,36 +10008,10 @@
         }
     }
 
-    /* On a phone the common filters scroll on one line with the tools, and the other filters set go under them. */
     @media (width < 40rem) {
-        .view-toolbar:has(> .filter-bar) {
-            flex-wrap: wrap;
-        }
-
-        .view-toolbar > .filter-bar {
-            display: contents;
-        }
-
-        .view-toolbar > .filter-bar > .quick-filters {
-            flex: 1 1 0;
-        }
-
-        .view-toolbar > .filter-bar > :not(.quick-filters) {
-            order: 1;
-            flex-basis: 100%;
-        }
-
         .view-toolbar > .view-tools {
             flex: none;
-            flex-wrap: nowrap;
             gap: 0;
-        }
-
-        .filter-bar > .quick-filters {
-            flex-wrap: nowrap;
-            max-inline-size: 100%;
-            overflow-x: auto;
-            scrollbar-width: none;
         }
 
         .filter-chip {
@@ -10012,7 +10235,7 @@
     }
 
     .row-linked:hover {
-        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+        background-color: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
     .row-link::after {
@@ -10164,10 +10387,6 @@
         align-items: center;
         gap: 0.75rem 2.5rem;
         padding: 0.9rem 1.25rem;
-    }
-
-    .page-head + .portfolio-standing {
-        margin-block-start: 0.5rem;
     }
 
     .standing-statuses {
@@ -11203,7 +11422,14 @@
     }
 
     .my-task-table {
-        --task-fold-lane: 1.25rem;
+        --task-fold-lane: 2.25rem;
+        --handle: 1.75rem;
+    }
+
+    @media (width < 40rem) {
+        .my-task-table {
+            --task-fold-lane: 1.25rem;
+        }
     }
 
     /* What stands first in the card follows its corners. */
@@ -11978,7 +12204,7 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
-    /* What waits on others or is completed folds at the foot of its group, under the names of its tasks. */
+    /* What waits on others or is completed folds at the foot of its group. */
     .expand-button.my-task-fold-button {
         display: flex;
         align-items: center;
@@ -11988,15 +12214,33 @@
         min-block-size: 2.5rem;
         padding-inline: 0.25rem 0.5rem;
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
     }
 
     .my-task-fold-button .section-count {
         margin-inline-start: 0.25rem;
+        font-size: inherit;
     }
 
+    /* In the list it is a heading a step under its section's: a quiet band across the table, its chevron and its name on the lanes of the rows' ticks and names. */
     .task-table .my-task-fold-button {
-        margin-inline-start: calc(var(--task-name-start) - 0.25rem);
+        gap: 0;
+        inline-size: 100%;
+        min-block-size: 2.25rem;
+        padding-inline: calc(var(--task-fold-lane) + 0.075rem) 0.75rem;
+        border-block-end: 1px solid var(--task-rule);
+        border-radius: 0;
+        background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+    }
+
+    .task-table .my-task-fold-button:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-200));
+    }
+
+    .task-table .my-task-fold-button > .icon {
+        flex: none;
+        margin-inline-end: calc(var(--task-check-lane) - 1.075rem);
     }
 
     .task-table .my-task-fold-button::after {
@@ -12115,7 +12359,6 @@
     }
 
     .board-card[data-highlighted] {
-        outline: 2px solid var(--color-primary);
         scroll-margin-block: 5rem;
     }
 
@@ -12146,11 +12389,6 @@
             -webkit-touch-callout: none;
             user-select: none;
         }
-    }
-
-    .board-card[data-highlighted] {
-        border-radius: var(--radius-box);
-        outline-offset: -1px;
     }
 
     /* The Command palette: a box near the top that keeps its height. */
@@ -12313,11 +12551,6 @@
     .item-table [data-selected],
     .board-card[data-selected] {
         background-color: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
-    }
-
-    .board-card[data-selected]:not([data-highlighted]) {
-        outline: 1px solid var(--color-primary);
-        outline-offset: -1px;
     }
 
     /* What these rows show starts at their very edge, so their highlight and their fill reach into the page's margin. */
@@ -12599,13 +12832,13 @@
         padding-inline-start: calc(var(--task-name-start) + 0.25rem);
     }
 
-    /* A handle stands before its row, at the edge of the card. */
-    .task-table .drag-handle {
+    /* A handle stands before its row, at the edge of the card, and is as tall as the row. */
+    .task-table :is(.list-row, .section-heading) .drag-handle {
         position: absolute;
         inset-block: 0;
         inset-inline-start: 0;
-        margin-block: auto;
-        inline-size: 1.25rem;
+        block-size: auto;
+        inline-size: var(--handle, 1.25rem);
     }
 
     .task-table .section-heading {
@@ -13681,13 +13914,16 @@
         background: linear-gradient(var(--card-state, color-mix(in oklab, var(--color-base-content) 22%, var(--color-base-100))) 3px, transparent 3px) border-box var(--color-base-100);
         box-shadow: var(--shadow-card);
         cursor: pointer;
-        transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) {
         .board-card:hover {
             box-shadow: var(--shadow-card-hover);
-            transform: translateY(-1px);
+        }
+
+        .board-card:not([data-selected]):hover {
+            background-color: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
         }
     }
 
@@ -13735,26 +13971,66 @@
         flex-wrap: wrap;
     }
 
+    /* How much of a review is approved: a slim bar across the card, its figure at the end. */
+    .card-review {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1rem;
+    }
+
+    .card-review > .progress {
+        flex: 1;
+        inline-size: auto;
+        min-inline-size: 0;
+        block-size: 0.25rem;
+    }
+
+    /* One line, however much there is to say. */
     .card-facts {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem 0.5rem;
+        gap: 0.5rem;
         min-inline-size: 0;
         min-block-size: 1.6rem;
         font-size: 0.8125rem;
         white-space: nowrap;
     }
 
-    .card-facts > :not(.card-who, .status-badge, .owed-marks) {
+    .card-facts > :not(.card-who, .status-badge, .owed-marks, .card-extras) {
         flex: none;
     }
 
-    /* What is owed is read whole, so a team beside it gives up its name. */
+    /* The counts give way first: one that does not fit whole wraps out of sight. */
+    .card-extras {
+        display: flex;
+        flex: 0 1000 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-inline-size: 0;
+        block-size: 1.6rem;
+        overflow: hidden;
+    }
+
+    .card-extras::before {
+        content: "";
+        block-size: 1.6rem;
+        margin-inline-end: -0.5rem;
+    }
+
+    .card-facts > .card-move {
+        color: var(--color-primary);
+        font-weight: 500;
+    }
+
+    /* What is owed keeps its words until the counts and a team's name beside it have given way. */
     .card-facts > .owed-marks {
         flex: none;
-        flex-wrap: wrap;
-        max-inline-size: calc(100% - 2.225rem);
+        max-inline-size: calc(100% - 2.6rem);
     }
 
     .card-facts .text-sm {
@@ -13762,12 +14038,14 @@
     }
 
     .card-facts > .status-badge {
-        flex: none;
+        flex: 0 1 auto;
         justify-content: flex-start;
-        max-inline-size: 100%;
+        min-inline-size: 0;
+        overflow: hidden;
         block-size: auto;
         font-size: 0.8125rem;
         font-weight: 400;
+        text-overflow: ellipsis;
     }
 
     /* A team's name that does not fit whole wraps out of sight, which leaves its mark. */
@@ -13864,10 +14142,20 @@
     }
 
     .board-card.board-card-open {
+        background-color: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+    }
+
+    /* The line around a card that is open, selected or highlighted leaves its upper edge to where the task stands. */
+    .board-card:is(.board-card-open, [data-selected], [data-highlighted]) {
+        --line: 1px;
         border-inline-color: var(--color-primary);
         border-block-end-color: var(--color-primary);
-        background-color: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
-        box-shadow: 0 0 0 1px var(--color-primary);
+        outline: 2px solid transparent;
+        box-shadow: calc(-1 * var(--line)) 0 var(--color-primary), var(--line) 0 var(--color-primary), 0 var(--line) var(--color-primary);
+    }
+
+    .board-card[data-highlighted] {
+        --line: 2px;
     }
 
     /* The card SortableJS lifts while it is dragged and the gap it leaves behind. */
@@ -17189,6 +17477,21 @@
             --item-indent: 1.8rem;
         }
 
+        #today .item-name {
+            flex-wrap: wrap;
+            row-gap: 0.2rem;
+            padding-block: 0.15rem;
+            padding-inline-start: var(--item-indent);
+        }
+
+        #today .item-name > :first-child {
+            margin-inline-start: calc(-1 * var(--item-indent));
+        }
+
+        #today .item-name > .row-link {
+            max-inline-size: calc(100% - 1px);
+        }
+
         .intake-table :is(.list-row, .item-row),
         .reassign-table :is(.list-row, .item-row) {
             --item-indent: 0rem;
@@ -17297,48 +17600,39 @@
                 max-inline-size: calc(100% - var(--pane-rail) - 1rem);
             }
         }
-
-        .is-expanded > .task-pane-head > .task-lifecycle {
-            margin-inline: 0;
-            border-inline: 1px solid var(--color-base-300);
-            border-radius: var(--radius-field);
-            overflow: hidden;
-        }
     }
 
-    /* The stages of a task's way, in one strip above its name: those behind it, the one it is at, those ahead. */
+    /* The stages of a task's way, inline in its status line: those behind it, the one it is at, those ahead. */
     .task-lifecycle {
-        display: grid;
-        grid-auto-columns: minmax(0, 1fr);
-        grid-auto-flow: column;
-        margin-inline: -1.25rem -0.75rem;
-        margin-block: 0.25rem 0.375rem;
-        border-block: 1px solid var(--color-base-300);
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.125rem;
+        max-inline-size: 100%;
+        padding: 0.125rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-selector);
         background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
     }
 
     .lifecycle-step {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
+        gap: 0.325rem;
         min-inline-size: 0;
-        padding: 0.45rem 0.75rem;
-        border-inline-end: 1px solid var(--color-base-300);
-        color: color-mix(in oklab, var(--color-base-content) 64%, transparent);
-        font-size: 0.78rem;
+        padding: 0.15rem 0.45rem;
+        border-radius: calc(var(--radius-selector) - 2px);
+        color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+        font-size: 0.75rem;
         font-weight: 500;
-        line-height: 1.2;
-    }
-
-    .lifecycle-step:last-child {
-        border-inline-end: 0;
+        line-height: 1.3;
     }
 
     .lifecycle-step::before {
         content: "";
         flex: none;
-        inline-size: 0.45rem;
-        block-size: 0.45rem;
+        inline-size: 0.4rem;
+        block-size: 0.4rem;
         border-radius: 9999px;
         background: color-mix(in oklab, var(--color-base-content) 24%, transparent);
     }
@@ -17353,8 +17647,8 @@
 
     .lifecycle-step[aria-current] {
         --stage: color-mix(in oklab, var(--color-base-content) 55%, transparent);
-        background: var(--color-base-100);
-        box-shadow: inset 0 -2px 0 var(--stage);
+        background: color-mix(in oklab, var(--stage) 15%, var(--color-base-100));
+        box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stage) 28%, transparent);
         color: var(--color-base-content);
         font-weight: 600;
     }
@@ -17371,19 +17665,11 @@
     .lifecycle-step[aria-current][data-status=Done] { --stage: var(--color-success); }
     .lifecycle-step[aria-current][data-status=Approved] { --stage: var(--color-hasana); }
 
-    /* Four stages stand two by two in a narrow pane. */
+    /* Stages stand closer in a narrow pane. */
     @container task-pane (width < 28rem) {
-        .task-lifecycle:has(> :nth-child(4)) {
-            grid-auto-flow: row;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .lifecycle-step:nth-child(2):nth-last-child(3) {
-            border-inline-end: 0;
-        }
-
-        .lifecycle-step:nth-child(-n + 2):nth-last-child(n + 3) {
-            border-block-end: 1px solid var(--color-base-300);
+        .lifecycle-step {
+            gap: 0.25rem;
+            padding-inline: 0.3rem;
         }
     }
 
@@ -17438,14 +17724,30 @@
         color: var(--color-success);
     }
 
+    /* Why completing the task by hand is held back, as a quiet pill beside asking for a review. */
+    .pane-complete-reason {
+        display: inline-flex;
+        align-items: center;
+        max-inline-size: 100%;
+        padding: 0.2rem 0.6rem;
+        border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+        border-radius: var(--radius-selector);
+        background: color-mix(in oklab, var(--color-base-200) 75%, var(--color-base-100));
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.78rem;
+        font-weight: 500;
+        line-height: 1.3;
+    }
+
     /* Where the task stands and whose move it is, then what is known of its review, under the name. */
     .task-status-line {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem 0.625rem;
+        gap: 0.375rem 0.625rem;
         min-inline-size: 0;
         min-block-size: 2.15rem;
+        padding-block-start: 0.125rem;
     }
 
     .task-status-line > .btn {
@@ -17457,15 +17759,6 @@
     .task-status-line > p:not(.task-move) {
         font-weight: 400;
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
-    }
-
-    /* The status is a pill beside whose move it is. */
-    .task-status-line > .badge.status-badge {
-        block-size: 1.6rem;
-        padding-inline: 0.5rem;
-        border-radius: var(--radius-selector);
-        background: color-mix(in oklab, var(--status-dot) 13%, transparent);
-        font-weight: 500;
     }
 
     /* A Due date that stands still says so in amber. */
@@ -17645,16 +17938,7 @@
         box-shadow: var(--shadow-card);
     }
 
-    /* In a wide pane what the task is and what is said of it stand side by side. */
-    @container task-pane (width >= 44rem) {
-        .task-split:has(> .task-brief > *) {
-            display: grid;
-            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-            align-items: start;
-        }
-    }
-
-    /* With more room still the task is worked on in one column, and its details stay in sight in a rail beside it. */
+    /* The cards stand in one column, until a wide pane has room for the details in a rail beside them, where they stay in sight. */
     @container task-pane (width >= 54rem) {
         .task-pane-body.has-cards:has(> .task-properties) {
             display: grid;
@@ -17693,8 +17977,7 @@
             line-height: var(--property-row);
         }
 
-        .has-cards > .task-split:has(> .task-brief > *) {
-            grid-template-columns: minmax(0, 1fr);
+        .has-cards > .task-split {
             margin-block-end: 0;
         }
     }
@@ -18833,19 +19116,13 @@
         }
     }
 
-    /* A task's details: the first ones two or four to a line, each name over its answer, then the longer ones on lines of their own. */
+    /* A task's details: the first ones as many to a line as have room, each name over its answer, then the longer ones on lines of their own. */
     .task-properties {
         --property-name: 6.75rem;
         --property-row: 2.125rem;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
         gap: 0.5rem 1rem;
-    }
-
-    @container task-pane (width >= 44rem) {
-        .task-properties {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
     }
 
     .task-properties > :is(.is-wide, :not(.task-property)) {
@@ -19146,8 +19423,9 @@
 
         .due-date-line .date-picker > .btn {
             position: absolute;
-            inset-block-start: calc((var(--property-row) - var(--size)) / 2);
+            inset-block-start: calc(var(--property-row) / 2);
             inset-inline-end: 0;
+            translate: 0 -50%;
         }
     }
 
@@ -19160,6 +19438,13 @@
         max-inline-size: calc(100% + 0.5rem);
         gap: 0.5rem;
         font-weight: 500;
+    }
+
+    .property-words {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .picker-menu {
@@ -19683,6 +19968,7 @@
     /* The task's projects, across the pane: a row each with its section, and under it that project's own fields as a small table. */
     .task-projects {
         --fold: 1.5rem;
+        --home-line: 1.75rem;
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
@@ -19692,13 +19978,19 @@
     .task-homes {
         display: flex;
         flex-direction: column;
+        gap: 0.25rem;
     }
 
+    /* The buttons at either end stand on the line of the project's name, also when its section goes under it. */
     .task-home-head {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0;
-        min-block-size: 2.25rem;
+        padding-block: 0.25rem 0.375rem;
+    }
+
+    .task-home-head > :is(.expand-button, .task-home-remove) {
+        block-size: var(--home-line);
     }
 
     .task-home-head > .expand-button {
@@ -19718,7 +20010,7 @@
         flex: 1;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0 1rem;
+        gap: 0.125rem 1rem;
         min-inline-size: 0;
     }
 
@@ -19731,6 +20023,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
+        min-block-size: var(--home-line);
         min-inline-size: 0;
         font-size: 0.875rem;
         font-weight: 500;
@@ -19837,8 +20130,28 @@
         min-block-size: 2rem;
     }
 
+    /* A field's button is as wide as its column, whatever it holds. A long value, also of the assignee and their team, goes onto more lines: its words are never cut. */
     .task-fields > .field-row > .property-picker {
-        justify-self: start;
+        min-inline-size: 0;
+    }
+
+    .task-fields > .field-row > .property-picker > .property-button {
+        inline-size: calc(100% + 0.5rem);
+        min-block-size: 2rem;
+        justify-content: flex-start;
+    }
+
+    :is(.task-fields > .field-row, .task-property, .assignee-property) > .property-picker > .property-button {
+        block-size: auto;
+        padding-block: 0.25rem;
+        text-align: start;
+    }
+
+    :is(.task-fields > .field-row, .task-property, .assignee-property) > .property-picker > .property-button > .property-words {
+        display: inline;
+        overflow: visible;
+        overflow-wrap: break-word;
+        white-space: normal;
     }
 
     .task-fields > .inline-add {
@@ -20331,6 +20644,11 @@
         min-block-size: 2rem;
     }
 
+    /* What the Activity shows goes under its name where both do not fit on one line. */
+    .task-pane-body .section-head:has(> .choice-chips) {
+        flex-wrap: wrap;
+    }
+
     .task-pane-body .section-head .btn-ghost {
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         font-weight: 400;
@@ -20364,6 +20682,10 @@
             --property-row: 2.95rem;
         }
 
+        .task-projects {
+            --home-line: 2.95rem;
+        }
+
         .task-pane .task-status-line {
             min-block-size: 2.95rem;
         }
@@ -20372,7 +20694,8 @@
         .task-pane .verdict-form .form-buttons > .btn,
         .task-property .date-picker .input,
         .task-property .property-button,
-        .task-home-facts .property-button {
+        .task-home-facts .property-button,
+        .task-fields > .field-row > .property-picker > .property-button {
             min-block-size: 2.95rem;
         }
 
@@ -20394,12 +20717,6 @@
             content: "";
             position: absolute;
             inset: -0.75rem;
-        }
-
-        .task-pane .task-home-name {
-            display: inline-flex;
-            align-items: center;
-            min-block-size: 2.95rem;
         }
 
         .task-pane .task-followers > .dropdown > .btn {
@@ -20503,15 +20820,9 @@
             background: var(--color-base-100);
         }
 
-        #task-pane > .task-pane-head > :not(.task-pane-bar, .task-lifecycle, .sr-only, dialog) {
+        #task-pane > .task-pane-head > :not(.task-pane-bar, .sr-only, dialog) {
             flex: none;
             margin-inline: 1.25rem 0.75rem;
-        }
-
-        #task-pane .task-lifecycle {
-            flex: none;
-            margin: 0 0 0.375rem;
-            border-block-start: 0;
         }
 
         #task-pane .task-status-line {
@@ -20555,9 +20866,9 @@
             min-inline-size: 9rem;
         }
 
-        #pane-complete-reason {
-            font-size: 0.78rem;
-            line-height: 1.3;
+        .pane-complete-reason {
+            padding: 0.175rem 0.5rem;
+            font-size: 0.75rem;
         }
 
         #task-pane .task-pane-actions dialog .btn {

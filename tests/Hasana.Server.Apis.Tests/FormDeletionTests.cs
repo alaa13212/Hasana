@@ -151,8 +151,11 @@ public sealed class FormDeletionTests(PostgresContainer postgres) : PublicFormTe
     public async Task A_draft_saved_as_the_form_is_deleted_does_not_return_with_it()
     {
         long form = await Forms.OpenAsync();
+        SaveFormDraftForm draft = await FillDraftAsync((Cast.Omar, form));
 
-        Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => SaveDraftAsync((Cast.Omar, form))), TestWorkspace.OutcomeAsync(() => DeleteAsync(Cast.Dina, form)));
+        Refusal?[] outcomes = await Task.WhenAll(
+            TestWorkspace.OutcomeAsync(() => Of<IFormDraftService>(Cast.Omar).SaveFormDraftAsync(draft, Ct)),
+            TestWorkspace.OutcomeAsync(() => DeleteAsync(Cast.Dina, form)));
 
         Assert.True(outcomes[0] is null or Refusal.FormClosed);
         Assert.Null(outcomes[1]);
@@ -304,14 +307,17 @@ public sealed class FormDeletionTests(PostgresContainer postgres) : PublicFormTe
     }
 
     /// <summary>Has the sender begin to fill the Form in, with <paramref name="file" /> as the answer to its last question when it is given.</summary>
-    private async Task SaveDraftAsync((TestWorkspace.Member Sender, long FormId) draft, long? file = null)
+    private async Task SaveDraftAsync((TestWorkspace.Member Sender, long FormId) draft, long? file = null) =>
+        await Of<IFormDraftService>(draft.Sender).SaveFormDraftAsync(await FillDraftAsync(draft, file), Ct);
+
+    private async Task<SaveFormDraftForm> FillDraftAsync((TestWorkspace.Member Sender, long FormId) draft, long? file = null)
     {
         FormFilling filling = new(await Forms.ReadAsync(draft.Sender, draft.FormId), DateOnly.MinValue);
         filling.Answers[0].Line = "A banner";
         if (file is { } id)
             filling.Answers[^1].Files = [new AnswerFile("hero.png", id)];
 
-        await Of<IFormDraftService>(draft.Sender).SaveFormDraftAsync(filling.ToDraft(), Ct);
+        return filling.ToDraft();
     }
 
     private Task<IReadOnlyList<ProjectActivityView>> ActivityAsync() => Of<IProjectOverviewService>(Cast.Mona).GetActivityAsync(Cast.ProjectId, Ct);

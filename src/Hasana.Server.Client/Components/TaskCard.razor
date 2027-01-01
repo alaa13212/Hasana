@@ -1,5 +1,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
 
 <div class="card-name">
     <CompletionCheck Task="Task" CanEdit="CanEdit" OnToggle="OnToggle"/>
@@ -10,6 +12,10 @@
 {
     <div class="card-note">@Note</div>
 }
+@if (Task.ReviewProgress is { HasSeveral: true } progress)
+{
+    <ProgressFigure Class="card-review" DoneCount="progress.Approved" Count="progress.Needed" Text="@Localizer["DeliverablesApproved", progress.Approved, progress.Needed]"/>
+}
 @if (HasFacts || HasWho)
 {
     <div class="card-facts">
@@ -19,17 +25,30 @@
         }
         else
         {
-            @if (IsStatusShown)
+            @if (IsMoveShown)
+            {
+                <span class="card-move" title="@(Task.StatusName ?? Localizer.Name(Task.Status))">@Localizer["YourMove"]</span>
+            }
+            else if (IsStatusShown)
             {
                 <StatusBadge Status="Task.Status" TypeName="@Task.StatusName"/>
             }
             <TaskDue Task="Task"/>
         }
-        @if (Task.SubtaskCount > 0)
+        @if (HasExtras)
         {
-            <SubtaskCount Count="Task.SubtaskCount"/>
+            <span class="card-extras">
+                @if (Task.SubtaskCount > 0)
+                {
+                    <SubtaskCount Count="Task.SubtaskCount"/>
+                }
+                <TaskFlags Task="Task"/>
+            </span>
         }
-        <TaskFlags Task="Task"/>
+        else
+        {
+            <TaskFlags Task="Task"/>
+        }
         @if (HasLikes)
         {
             <TaskRowLikes Id="@($"board-task-like-{Task.Id}")" Task="Task" OnChanged="OnLiked"/>
@@ -91,12 +110,18 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
+    /// <summary>Whether the card says that the reader owes something on the task, in place of its status.</summary>
+    private bool IsMoveShown => Cue is null && Task.IsYourMove;
+
     private bool IsStatusShown => Task.Status is not (WorkStatus.ToDo or WorkStatus.Done);
 
     private bool HasLikes => AreLikesShown && Task.Likes is { Count: > 0 };
 
+    /// <summary>Whether the card has counts or flags, which give way first when its line is full.</summary>
+    private bool HasExtras => Task.SubtaskCount > 0 || Task.Expected.Needed > 0 || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0;
+
     /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
-    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.Expected.Needed > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || HasLikes;
+    private bool HasFacts => Cue is not null || IsMoveShown || IsStatusShown || HasExtras || Task.DueDate is not null || Task.StartDate is not null || HasLikes;
 
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);

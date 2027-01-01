@@ -59,13 +59,13 @@ public sealed class ChangesAtOnceScreenTests : ProjectPageContextBase
     {
         TaskCompletionSource<StatusChangeResult> ticking = Server.Hold<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default));
         IRenderedComponent<ProjectPage> page = ShowBesideTask("list");
-        string before = page.Find("#task-status-line").TextContent;
+        string before = page.Find("#task-status-line [aria-current=step]").TextContent;
 
         page.Find($"#check-{TASK}").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("Done", page.Find("#task-status-line").TextContent, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Equal("Done", page.Find("#task-status-line [aria-current=step]").TextContent.Trim()));
         ticking.SetException(new RefusedException(Refusal.UnknownTask));
-        page.WaitForAssertion(() => Assert.Equal(before, page.Find("#task-status-line").TextContent));
+        page.WaitForAssertion(() => Assert.Equal(before, page.Find("#task-status-line [aria-current=step]").TextContent));
     }
 
     [Theory]

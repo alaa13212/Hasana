@@ -39,7 +39,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     private static readonly DateTimeOffset NOW = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>A Home page of the Widgets that list something, all at half width.</summary>
-    private static readonly WidgetArrangement LISTS = WidgetArrangement.START.Without(WidgetKind.MyNumbers).Without(WidgetKind.TeamNumbers).Without(WidgetKind.PrivateNotes)
+    private static readonly WidgetArrangement LISTS = WidgetArrangement.START.Sized(WidgetKind.TodayStrip, false).Without(WidgetKind.MyNumbers).Without(WidgetKind.TeamNumbers).Without(WidgetKind.PrivateNotes)
         .Without(WidgetKind.ActivityGrid).Without(WidgetKind.UpcomingDeadlines).Without(WidgetKind.Projects);
 
     private readonly StubBrowserDragging _dragging = new();
@@ -65,8 +65,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "Today", "Up next", "My numbers", "Waiting on others", "Upcoming deadlines", "Projects", "Team numbers", "Finished work", "Private notes", "Drafts" }, "More actions for \u2068Today\u2069")]
-    [InlineData("ar", new[] { "اليوم", "التالي", "أرقامي", "بانتظار الآخرين", "المواعيد القادمة", "المشاريع", "أرقام الفريق", "العمل المنجز", "ملاحظات خاصة", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
+    [InlineData("en", new[] { "Today", "My numbers", "Up next", "Waiting on others", "Upcoming deadlines", "Drafts", "Projects", "Team numbers", "Finished work", "Private notes" }, "More actions for \u2068Today\u2069")]
+    [InlineData("ar", new[] { "اليوم", "أرقامي", "التالي", "بانتظار الآخرين", "المواعيد القادمة", "المسودات", "المشاريع", "أرقام الفريق", "العمل المنجز", "ملاحظات خاصة" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
     public void Home_starts_with_all_Widgets_but_Recent_activity_under_a_chip_for_each_and_the_wide_ones_at_full_width(string code, string[] names, string actions)
     {
         UseLanguage(code);
@@ -74,10 +74,10 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
         Assert.Equal(names, home.FindAll(".widget h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(names, home.FindAll("#widget-chips button").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal([MY_NUMBERS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK], Wide(home));
+        Assert.Equal([TODAY, MY_NUMBERS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Wide(home));
         Assert.Equal(actions, home.Find($"#{TODAY}-actions-button").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
@@ -235,7 +235,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         Reset(home);
 
-        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
         message.WaitForAssertion(() => Assert.Contains(words, message.Markup));
 
         message.Find("#undo-button").Click();
@@ -248,7 +248,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         message.Find("#undo-button").Click();
 
         Assert.Contains(refused, message.Find("#undo-message").TextContent);
-        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         home.Find("#add-widget-drafts").Click();
 
-        Assert.Equal([UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, "widget-recentactivity", DRAFTS], Order(home));
+        Assert.Equal([MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, "widget-recentactivity", DRAFTS], Order(home));
         Assert.Contains("is-marked", home.Find($"#{DRAFTS}").ClassList);
         Assert.Equal([DRAFTS], _elements.ScrolledInto);
 
@@ -424,14 +424,15 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void An_empty_half_beside_a_full_one_leaves_it_the_row_and_the_order_and_what_is_stored_stay()
+    public void An_empty_half_beside_a_full_one_stays_side_by_side_and_the_order_and_what_is_stored_stay()
     {
         AnswerWaiting(1, Waiting(7, TimeSpan.FromHours(2)));
         WidgetArrangement stored = _stored;
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        home.WaitForAssertion(() => Assert.Equal([WAITING, DRAFTS], Wide(home)));
+        Assert.Empty(Wide(home));
+        Assert.Equal(["today", "up-next", "drafts"], home.FindAll(".widget > .is-quiet").Select(widget => widget.Id));
         Assert.Equal([TODAY, UP_NEXT, WAITING, DRAFTS], Order(home));
         Assert.Same(stored, _stored);
         Assert.Empty(Server.CallsTo<IHomePageService>(service => service.SizeWidgetAsync(default!, default)));

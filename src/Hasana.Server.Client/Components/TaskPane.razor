@@ -89,7 +89,7 @@
                 }
                 @if (!acted.IsTriageAwaited() && CompletionReasons.KeyOf(acted) is { } reason)
                 {
-                    <p id="pane-complete-reason" class="text-muted text-sm">@Localizer[reason]</p>
+                    <p id="pane-complete-reason" class="pane-complete-reason">@Localizer[reason]</p>
                 }
                 <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnAsked="asked => _asked = asked" OnChanged="ReloadPaneAsync"/>
             }
@@ -156,10 +156,6 @@
         }
     </Tools>
     <Head>
-        @if (Lifecycle is { } lifecycle)
-        {
-            <TaskLifecycleStepper Lifecycle="lifecycle"/>
-        }
         <SelectionNote/>
         <StatusGuard @ref="_guard" OnApproved="SetStatus"/>
         @if (Shown is { CanMarkMilestone: true } dated && MilestoneLoss.From(dated) is { IsAny: true } loss)
@@ -201,7 +197,7 @@
                 }
             </div>
             <div id="task-status-line" class="task-status-line">
-                <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
+                <TaskLifecycleStepper Lifecycle="TaskLifecycle.From(titled)"/>
                 <TaskMove Detail="titled"/>
                 @if (standing.CanStart && !IsAttentionAwaited(titled))
                 {
@@ -585,14 +581,6 @@
 
     /// <summary>The task with the changes made in the pane; null while it is read and when it is missing.</summary>
     private TaskDetail? Shown => _changes.Shown;
-
-    /// <summary>The way of the task, from its row until it is read; null while neither is known and when it is missing or being deleted.</summary>
-    private TaskLifecycle? Lifecycle => Shown switch
-    {
-        { IsBeingDeleted: false } task => TaskLifecycle.From(task),
-        null when !_isMissing && _knownRow is { } row => TaskLifecycle.From(row),
-        _ => null,
-    };
 
     private TaskDetail? Parent => _surroundings.Shown?.Parent;
 
