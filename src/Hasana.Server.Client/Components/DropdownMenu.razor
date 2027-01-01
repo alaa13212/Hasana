@@ -1,4 +1,4 @@
-<Dropdown IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" IsStartAligned="IsStartAligned" ButtonId="@ButtonId" ContentId="@ContentId" Title="@(IsTextShown ? null : ButtonText)" AriaLabel="@AriaLabel" Shortcut="Shortcut"
+<Dropdown IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" IsStartAligned="IsStartAligned" ButtonId="@ButtonId" ContentId="@ContentId" Title="@ButtonText" AriaLabel="@AriaLabel" Shortcut="Shortcut"
           ButtonClass="@($"btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" ContentClass="@ContentClass">
     <ButtonContent>
         <Icon Name="ButtonIcon" Class="size-4"/>
@@ -34,7 +34,7 @@
     [Parameter, EditorRequired]
     public IconName ButtonIcon { get; set; }
 
-    /// <summary>The words on the button, which name the icon on hover unless <see cref="IsTextShown" />.</summary>
+    /// <summary>The words on the button, which also name it on hover, where a narrow page leaves only the icon.</summary>
     [Parameter, EditorRequired]
     public string ButtonText { get; set; } = string.Empty;
 
@@ -42,7 +42,7 @@
     [Parameter]
     public RenderFragment? ButtonWords { get; set; }
 
-    /// <summary>Whether the words stand beside the icon instead of naming it on hover.</summary>
+    /// <summary>Whether the words stand beside the icon.</summary>
     [Parameter]
     public bool IsTextShown { get; set; }
 

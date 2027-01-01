@@ -35,11 +35,16 @@
             }
             <TaskDue Task="Task"/>
         }
-        @if (Task.SubtaskCount > 0)
+        @if (HasExtras)
         {
-            <SubtaskCount Count="Task.SubtaskCount"/>
+            <span class="card-extras">
+                @if (Task.SubtaskCount > 0)
+                {
+                    <SubtaskCount Count="Task.SubtaskCount"/>
+                }
+                <TaskFlags Task="Task"/>
+            </span>
         }
-        <TaskFlags Task="Task"/>
         @if (HasLikes)
         {
             <TaskRowLikes Id="@($"board-task-like-{Task.Id}")" Task="Task" OnChanged="OnLiked"/>
@@ -108,8 +113,11 @@
 
     private bool HasLikes => AreLikesShown && Task.Likes is { Count: > 0 };
 
+    /// <summary>Whether the card has counts or flags, which give way first when its line is full.</summary>
+    private bool HasExtras => Task.SubtaskCount > 0 || Task.Expected.Needed > 0 || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0;
+
     /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
-    private bool HasFacts => Cue is not null || IsMoveShown || IsStatusShown || Task.SubtaskCount > 0 || Task.Expected.Needed > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || HasLikes;
+    private bool HasFacts => Cue is not null || IsMoveShown || IsStatusShown || HasExtras || Task.DueDate is not null || Task.StartDate is not null || HasLikes;
 
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);

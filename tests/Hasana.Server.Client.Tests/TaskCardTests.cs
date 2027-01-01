@@ -68,6 +68,13 @@ public sealed class TaskCardTests : LocalisedContextBase
     }
 
     [Fact]
+    public void The_subtask_count_is_among_what_gives_way_on_a_full_line()
+    {
+        Assert.Single(Show(TASK with { SubtaskCount = 3 }).FindAll(".card-facts > .card-extras > .subtask-count"));
+        Assert.Empty(Show(TASK).FindAll(".card-extras"));
+    }
+
+    [Fact]
     public void A_card_follows_a_verdict_given_in_the_pane_beside_it()
     {
         DeliverableView code = Pending(1) with { CanAnswer = true };
